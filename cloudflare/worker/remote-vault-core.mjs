@@ -1,0 +1,1160 @@
+// Zero-knowledge encrypted vault cloud mirror core for opt-in Pharmasoins remote access.
+// Stores ONLY opaque salted auth verifiers, SHA-256 email hashes, and client-encrypted AES-GCM blobs
+// (vault.meta.json in passphrase mode only, events/*.enc, snapshot, and inbox/*.enc).
+// Zero static `node:*` imports so Cloudflare Workers/Pages bundles cleanly without nodejs_compat.
+
+import { sendRemoteAccessCodeEmail, emailConfigured } from './consultation-email.mjs';
+import {
+  apiJson,
+  clientIpFromRequest,
+  isLoopbackHost,
+  readBoundedJsonWithSize,
+  takeRateLimit,
+} from './pages-guard.mjs';
+
+const VAULT_ID_RE = /^[a-f0-9]{32}$/;
+const MONTH_DIR_RE = /^\d{4}-\d{2}$/;
+const SAFE_FILE_RE = /^[A-Za-z0-9._-]+\.(?:enc|json)$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const CODE_RE = /^\d{6}$/;
+const HEX_64_RE = /^[a-f0-9]{64}$/;
+
+const MAX_SMALL_BODY = 256 * 1024;
+const MAX_SNAPSHOT_BODY = 10 * 1024 * 1024;
+const CHALLENGE_TTL_MS = 15 * 60_000;
+const CHALLENGE_MAX_ATTEMPTS = 5;
+const SESSION_TTL_MS = 30 * 24 * 60 * 60_000;
+const LOGIN_LOCKOUT_MS = 15 * 60_000;
+const LOGIN_MAX_FAILURES = 5;
+const SERVER_PBKDF2_ITERATIONS = 100_000;
+
+const FORBIDDEN_PLAINTEXT_KEYS = new Set([
+  'form', 'identity', 'answers', 'cases', 'followUps', 'openingHours', 'profile', 'auditLog', 'notes',
+]);
+
+const enc = new TextEncoder();
+
+function randomBytes(n) {
+  return crypto.getRandomValues(new Uint8Array(n));
+}
+
+function hex(bytes) {
+  return [...(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes))]
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function toBase64Url(bytes) {
+  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  let binary = '';
+  for (let i = 0; i < view.length; i += 0x8000) {
+    binary += String.fromCharCode(...view.subarray(i, i + 0x8000));
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(value) {
+  if (typeof value !== 'string' || !value || !/^[A-Za-z0-9_-]+$/.test(value)) {
+    throw new Error('remote-encoding-invalid');
+  }
+  const padded = value.replace(/-/g, '+').replace(/_/g, '/');
+  const binary = atob(padded + '='.repeat((4 - (padded.length % 4)) % 4));
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) out[i] = binary.charCodeAt(i);
+  return out;
+}
+
+async function sha256Hex(value) {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(String(value))));
+  return hex(digest);
+}
+
+function constantTimeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || !a || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function normalizeEmail(raw) {
+  const clean = String(raw ?? '').trim().toLowerCase();
+  if (!clean || clean.length > 254 || !EMAIL_RE.test(clean)) return '';
+  return clean;
+}
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function resolvePepper(env) {
+  if (typeof env?.REMOTE_VAULT_PEPPER === 'string' && env.REMOTE_VAULT_PEPPER.trim()) {
+    return env.REMOTE_VAULT_PEPPER.trim();
+  }
+  return 'pharmasoins-remote-vault-default-pepper';
+}
+
+async function hashEmail(pepper, email) {
+  return sha256Hex(`${pepper}|email|${email}`);
+}
+
+async function deterministicFakeSalt(pepper, emailHash) {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`${pepper}|fake-salt|${emailHash}`)));
+  return toBase64Url(digest.subarray(0, 16));
+}
+
+async function hashServerVerifier(clientAuthKey, serverSalt) {
+  const key = await crypto.subtle.importKey('raw', enc.encode(String(clientAuthKey)), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt: fromBase64Url(serverSalt), iterations: SERVER_PBKDF2_ITERATIONS, hash: 'SHA-256' },
+    key,
+    256,
+  );
+  return toBase64Url(new Uint8Array(bits));
+}
+
+function generateSixDigitCode() {
+  const arr = randomBytes(4);
+  const val = ((arr[0] << 24) | (arr[1] << 16) | (arr[2] << 8) | arr[3]) >>> 0;
+  return String(val % 1_000_000).padStart(6, '0');
+}
+
+function cookieNameForUrl(url) {
+  return url.protocol === 'https:' ? '__Host-ps_remote_vault' : 'ps_remote_vault';
+}
+
+function formatSessionCookie(url, token, maxAgeSec) {
+  const name = cookieNameForUrl(url);
+  const base = `${name}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAgeSec}`;
+  return url.protocol === 'https:' ? `${base}; Secure` : base;
+}
+
+function parseSessionCookie(request, url) {
+  const name = cookieNameForUrl(url);
+  const rawCookie = request.headers.get('cookie') ?? '';
+  if (!rawCookie) return '';
+  for (const part of rawCookie.split(';')) {
+    const trimmed = part.trim();
+    const eq = trimmed.indexOf('=');
+    if (eq <= 0) continue;
+    if (trimmed.slice(0, eq) !== name) continue;
+    const val = trimmed.slice(eq + 1).trim();
+    if (HEX_64_RE.test(val)) return val;
+  }
+  return '';
+}
+
+function validateRemoteMeta(meta, expectedVaultId = null) {
+  if (!isPlainObject(meta)) return 'meta-invalid';
+  if (meta.format !== 'pharmasoins-vault-meta' || meta.version !== 1) return 'meta-invalid';
+  if (!VAULT_ID_RE.test(String(meta.vaultId ?? ''))) return 'meta-invalid';
+  if (expectedVaultId && meta.vaultId !== expectedVaultId) return 'meta-vault-mismatch';
+  if (meta.accessMode !== 'passphrase') return 'direct-mode-forbidden';
+  if ('directKey' in meta || meta.directWrap) return 'direct-mode-forbidden';
+  if (!isPlainObject(meta.passphraseWrap) || !isPlainObject(meta.passphraseWrap.kdf)
+      || meta.passphraseWrap.kdf.name !== 'PBKDF2'
+      || Number(meta.passphraseWrap.kdf.iterations) < 10_000
+      || typeof meta.passphraseWrap.kdf.salt !== 'string'
+      || typeof meta.passphraseWrap.iv !== 'string'
+      || typeof meta.passphraseWrap.ct !== 'string') {
+    return 'meta-invalid';
+  }
+  if (!isPlainObject(meta.recoveryWrap) || typeof meta.recoveryWrap.iv !== 'string' || typeof meta.recoveryWrap.ct !== 'string') {
+    return 'meta-invalid';
+  }
+  return null;
+}
+
+function validateCipherBlob(obj, kind) {
+  if (!isPlainObject(obj)) return 'blob-invalid';
+  for (const key of FORBIDDEN_PLAINTEXT_KEYS) {
+    if (key in obj) return 'plaintext-refused';
+  }
+  if (kind === 'event') {
+    if (obj.v !== 1 || typeof obj.id !== 'string' || typeof obj.iv !== 'string' || typeof obj.ct !== 'string') {
+      return 'event-invalid';
+    }
+    return null;
+  }
+  if (kind === 'snapshot') {
+    if (obj.v !== 1 || typeof obj.iv !== 'string' || typeof obj.ct !== 'string') {
+      return 'snapshot-invalid';
+    }
+    return null;
+  }
+  if (kind === 'inbox') {
+    if (obj.v !== 1 || obj.alg !== 'P-256+HKDF-SHA256+AES-256-GCM'
+        || typeof obj.iv !== 'string' || typeof obj.ct !== 'string') {
+      return 'inbox-invalid';
+    }
+    return null;
+  }
+  return 'blob-invalid';
+}
+
+function validateClientAuthInputs({ authSalt, clientAuthKey }) {
+  try {
+    if (fromBase64Url(authSalt).length < 16) return false;
+    if (fromBase64Url(clientAuthKey).length < 16) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function parseBlobListKey(blobKey, prefix) {
+  return String(blobKey ?? '').startsWith(prefix) ? String(blobKey).slice(prefix.length) : '';
+}
+
+function jsonError(status, code, extra = {}, headers = {}) {
+  return apiJson(status, { ok: false, code, ...extra }, headers);
+}
+
+/**
+ * In-memory zero-knowledge remote vault store for isolated unit tests.
+ */
+export function createMemoryRemoteVaultStore() {
+  const accounts = new Map();
+  const emailIndex = new Map();
+  const challenges = new Map();
+  const sessions = new Map();
+  const blobs = new Map();
+
+  const blobCompositeKey = (vaultId, blobKey) => `${vaultId}|${blobKey}`;
+
+  return {
+    async getAccountByEmailHash(emailHash) {
+      const vaultId = emailIndex.get(emailHash);
+      return vaultId ? structuredClone(accounts.get(vaultId) ?? null) : null;
+    },
+    async getAccountByVaultId(vaultId) {
+      return structuredClone(accounts.get(vaultId) ?? null);
+    },
+    async getAccountBySyncTokenHash(syncTokenHash) {
+      for (const acc of accounts.values()) {
+        if (acc.syncTokenHash === syncTokenHash) return structuredClone(acc);
+      }
+      return null;
+    },
+    async saveAccount(account) {
+      const prev = accounts.get(account.vaultId);
+      if (prev && prev.emailHash !== account.emailHash) emailIndex.delete(prev.emailHash);
+      accounts.set(account.vaultId, structuredClone(account));
+      emailIndex.set(account.emailHash, account.vaultId);
+    },
+    async updateAccount(vaultId, patch) {
+      const cur = accounts.get(vaultId);
+      if (!cur) return null;
+      const next = { ...cur, ...patch };
+      accounts.set(vaultId, next);
+      if (patch.emailHash && patch.emailHash !== cur.emailHash) {
+        emailIndex.delete(cur.emailHash);
+        emailIndex.set(patch.emailHash, vaultId);
+      }
+      return structuredClone(next);
+    },
+    async saveChallenge(challenge) {
+      for (const [id, ch] of challenges) {
+        if (ch.vaultId === challenge.vaultId || ch.expiresAt <= Date.now()) challenges.delete(id);
+      }
+      challenges.set(challenge.challengeId, structuredClone(challenge));
+    },
+    async getLatestChallenge(vaultId, emailHash) {
+      for (const ch of challenges.values()) {
+        if (ch.vaultId === vaultId && ch.emailHash === emailHash) return structuredClone(ch);
+      }
+      return null;
+    },
+    async incrementChallengeAttempts(challengeId) {
+      const ch = challenges.get(challengeId);
+      if (ch) ch.attempts += 1;
+    },
+    async deleteChallengesForVault(vaultId) {
+      for (const [id, ch] of challenges) {
+        if (ch.vaultId === vaultId) challenges.delete(id);
+      }
+    },
+    async createSession(session) {
+      sessions.set(session.sessionHash, structuredClone(session));
+    },
+    async getSession(sessionHash) {
+      const s = sessions.get(sessionHash);
+      return s ? structuredClone(s) : null;
+    },
+    async deleteSession(sessionHash) {
+      sessions.delete(sessionHash);
+    },
+    async putBlob({ vaultId, blobKey, kind, payloadText, updatedAt }) {
+      blobs.set(blobCompositeKey(vaultId, blobKey), { vaultId, blobKey, kind, payload: payloadText, updatedAt });
+    },
+    async getBlob({ vaultId, blobKey }) {
+      const row = blobs.get(blobCompositeKey(vaultId, blobKey));
+      return row ? structuredClone(row) : null;
+    },
+    async listBlobs({ vaultId, kind }) {
+      const out = [];
+      for (const row of blobs.values()) {
+        if (row.vaultId === vaultId && (!kind || row.kind === kind)) {
+          out.push({ blobKey: row.blobKey, kind: row.kind, updatedAt: row.updatedAt });
+        }
+      }
+      out.sort((a, b) => a.blobKey.localeCompare(b.blobKey));
+      return out;
+    },
+    async deleteBlob({ vaultId, blobKey }) {
+      blobs.delete(blobCompositeKey(vaultId, blobKey));
+    },
+    async deleteVaultAccountAndAllBlobs(vaultId) {
+      const cur = accounts.get(vaultId);
+      if (cur) emailIndex.delete(cur.emailHash);
+      accounts.delete(vaultId);
+      for (const [id, ch] of challenges) if (ch.vaultId === vaultId) challenges.delete(id);
+      for (const [id, s] of sessions) if (s.vaultId === vaultId) sessions.delete(id);
+      for (const [k, row] of blobs) if (row.vaultId === vaultId) blobs.delete(k);
+    },
+  };
+}
+
+/**
+ * Local JSON-on-disk store used by `scripts/pharmacy-vault-server.mjs --enable-remote-vault` in E2E tests.
+ */
+export function createFsRemoteVaultStore(dir, deps = {}) {
+  const fs = deps.fs ?? globalThis.process?.getBuiltinModule?.('node:fs');
+  const path = deps.path ?? globalThis.process?.getBuiltinModule?.('node:path');
+  if (!fs || !path) throw new Error('fs-store-unavailable');
+
+  const baseDir = path.resolve(dir);
+  const statePath = path.join(baseDir, 'state.json');
+  const blobsRoot = path.join(baseDir, 'blobs');
+
+  const ensureDir = (target) => {
+    if (!fs.existsSync(target)) fs.mkdirSync(target, { recursive: true });
+  };
+
+  const atomicWriteText = (target, text) => {
+    ensureDir(path.dirname(target));
+    const tmp = `${target}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`;
+    fs.writeFileSync(tmp, text, 'utf8');
+    fs.renameSync(tmp, target);
+  };
+
+  const readState = () => {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+      return {
+        accounts: parsed?.accounts && typeof parsed.accounts === 'object' ? parsed.accounts : {},
+        challenges: parsed?.challenges && typeof parsed.challenges === 'object' ? parsed.challenges : {},
+        sessions: parsed?.sessions && typeof parsed.sessions === 'object' ? parsed.sessions : {},
+      };
+    } catch {
+      return { accounts: {}, challenges: {}, sessions: {} };
+    }
+  };
+
+  const writeState = (state) => {
+    atomicWriteText(statePath, JSON.stringify(state, null, 2));
+  };
+
+  const resolveBlobFile = (vaultId, blobKey) => {
+    if (!VAULT_ID_RE.test(String(vaultId ?? ''))) throw new Error('vault-id-invalid');
+    const vaultDir = path.join(blobsRoot, vaultId);
+    if (blobKey === 'meta') return path.join(vaultDir, 'meta.json');
+    if (blobKey === 'snapshot') return path.join(vaultDir, 'snapshot.json');
+    if (blobKey.startsWith('event:')) {
+      const rel = blobKey.slice('event:'.length);
+      const parts = rel.split('/');
+      if (parts.length !== 2 || !MONTH_DIR_RE.test(parts[0]) || !SAFE_FILE_RE.test(parts[1])) {
+        throw new Error('blob-key-invalid');
+      }
+      return path.join(vaultDir, 'events', parts[0], parts[1]);
+    }
+    if (blobKey.startsWith('inbox:')) {
+      const name = blobKey.slice('inbox:'.length);
+      if (!SAFE_FILE_RE.test(name) || name.includes('..')) throw new Error('blob-key-invalid');
+      return path.join(vaultDir, 'inbox', name);
+    }
+    throw new Error('blob-key-invalid');
+  };
+
+  return {
+    async getAccountByEmailHash(emailHash) {
+      const state = readState();
+      for (const acc of Object.values(state.accounts)) {
+        if (acc.emailHash === emailHash) return structuredClone(acc);
+      }
+      return null;
+    },
+    async getAccountByVaultId(vaultId) {
+      const state = readState();
+      return state.accounts[vaultId] ? structuredClone(state.accounts[vaultId]) : null;
+    },
+    async getAccountBySyncTokenHash(syncTokenHash) {
+      const state = readState();
+      for (const acc of Object.values(state.accounts)) {
+        if (acc.syncTokenHash === syncTokenHash) return structuredClone(acc);
+      }
+      return null;
+    },
+    async saveAccount(account) {
+      const state = readState();
+      state.accounts[account.vaultId] = structuredClone(account);
+      writeState(state);
+    },
+    async updateAccount(vaultId, patch) {
+      const state = readState();
+      const cur = state.accounts[vaultId];
+      if (!cur) return null;
+      state.accounts[vaultId] = { ...cur, ...patch };
+      writeState(state);
+      return structuredClone(state.accounts[vaultId]);
+    },
+    async saveChallenge(challenge) {
+      const state = readState();
+      const now = Date.now();
+      for (const [id, ch] of Object.entries(state.challenges)) {
+        if (ch.vaultId === challenge.vaultId || ch.expiresAt <= now) delete state.challenges[id];
+      }
+      state.challenges[challenge.challengeId] = structuredClone(challenge);
+      writeState(state);
+    },
+    async getLatestChallenge(vaultId, emailHash) {
+      const state = readState();
+      for (const ch of Object.values(state.challenges)) {
+        if (ch.vaultId === vaultId && ch.emailHash === emailHash) return structuredClone(ch);
+      }
+      return null;
+    },
+    async incrementChallengeAttempts(challengeId) {
+      const state = readState();
+      if (state.challenges[challengeId]) {
+        state.challenges[challengeId].attempts += 1;
+        writeState(state);
+      }
+    },
+    async deleteChallengesForVault(vaultId) {
+      const state = readState();
+      for (const [id, ch] of Object.entries(state.challenges)) {
+        if (ch.vaultId === vaultId) delete state.challenges[id];
+      }
+      writeState(state);
+    },
+    async createSession(session) {
+      const state = readState();
+      state.sessions[session.sessionHash] = structuredClone(session);
+      writeState(state);
+    },
+    async getSession(sessionHash) {
+      const state = readState();
+      return state.sessions[sessionHash] ? structuredClone(state.sessions[sessionHash]) : null;
+    },
+    async deleteSession(sessionHash) {
+      const state = readState();
+      if (sessionHash in state.sessions) {
+        delete state.sessions[sessionHash];
+        writeState(state);
+      }
+    },
+    async putBlob({ vaultId, blobKey, kind, payloadText, updatedAt }) {
+      const target = resolveBlobFile(vaultId, blobKey);
+      atomicWriteText(target, JSON.stringify({ kind, updatedAt, payload: payloadText }));
+    },
+    async getBlob({ vaultId, blobKey }) {
+      const target = resolveBlobFile(vaultId, blobKey);
+      try {
+        const parsed = JSON.parse(fs.readFileSync(target, 'utf8'));
+        return { blobKey, kind: parsed.kind, updatedAt: parsed.updatedAt, payload: parsed.payload };
+      } catch {
+        return null;
+      }
+    },
+    async listBlobs({ vaultId, kind }) {
+      const vaultDir = path.join(blobsRoot, vaultId);
+      const out = [];
+      const addIfExists = (blobKey, k, file) => {
+        if (fs.existsSync(file)) {
+          let updatedAt = 0;
+          try { updatedAt = JSON.parse(fs.readFileSync(file, 'utf8')).updatedAt ?? 0; } catch { /* ignore */ }
+          out.push({ blobKey, kind: k, updatedAt });
+        }
+      };
+      if (!kind || kind === 'meta') addIfExists('meta', 'meta', path.join(vaultDir, 'meta.json'));
+      if (!kind || kind === 'snapshot') addIfExists('snapshot', 'snapshot', path.join(vaultDir, 'snapshot.json'));
+      if (!kind || kind === 'event') {
+        const evDir = path.join(vaultDir, 'events');
+        if (fs.existsSync(evDir)) {
+          for (const monthEntry of fs.readdirSync(evDir, { withFileTypes: true })) {
+            if (!monthEntry.isDirectory() || !MONTH_DIR_RE.test(monthEntry.name)) continue;
+            const monthPath = path.join(evDir, monthEntry.name);
+            for (const f of fs.readdirSync(monthPath)) {
+              if (!SAFE_FILE_RE.test(f)) continue;
+              addIfExists(`event:${monthEntry.name}/${f}`, 'event', path.join(monthPath, f));
+            }
+          }
+        }
+      }
+      if (!kind || kind === 'inbox') {
+        const inDir = path.join(vaultDir, 'inbox');
+        if (fs.existsSync(inDir)) {
+          for (const f of fs.readdirSync(inDir)) {
+            if (!SAFE_FILE_RE.test(f)) continue;
+            addIfExists(`inbox:${f}`, 'inbox', path.join(inDir, f));
+          }
+        }
+      }
+      out.sort((a, b) => a.blobKey.localeCompare(b.blobKey));
+      return out;
+    },
+    async deleteBlob({ vaultId, blobKey }) {
+      const target = resolveBlobFile(vaultId, blobKey);
+      try { fs.unlinkSync(target); } catch { /* ignore */ }
+    },
+    async deleteVaultAccountAndAllBlobs(vaultId) {
+      const state = readState();
+      delete state.accounts[vaultId];
+      for (const [id, ch] of Object.entries(state.challenges)) {
+        if (ch.vaultId === vaultId) delete state.challenges[id];
+      }
+      for (const [id, s] of Object.entries(state.sessions)) {
+        if (s.vaultId === vaultId) delete state.sessions[id];
+      }
+      writeState(state);
+      const vaultDir = path.join(blobsRoot, vaultId);
+      try { fs.rmSync(vaultDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    },
+  };
+}
+
+function mapAccountRow(row) {
+  if (!row) return null;
+  return {
+    vaultId: row.vault_id,
+    emailHash: row.email_hash,
+    authSalt: row.auth_salt,
+    serverSalt: row.server_salt,
+    authVerifierHash: row.auth_verifier_hash,
+    syncTokenHash: row.sync_token_hash,
+    failedAttempts: Number(row.failed_attempts ?? 0),
+    lockedUntil: Number(row.locked_until ?? 0),
+    updatedAt: Number(row.updated_at ?? 0),
+    createdAt: Number(row.created_at ?? 0),
+  };
+}
+
+/**
+ * Production Cloudflare D1 (+ optional R2 snapshot offload) zero-knowledge remote vault store.
+ */
+export function createD1RemoteVaultStore(db, r2Bucket = null) {
+  if (!db) throw new Error('d1-database-required');
+  return {
+    async getAccountByEmailHash(emailHash) {
+      const row = await db.prepare('SELECT * FROM remote_vault_accounts WHERE email_hash = ? LIMIT 1').bind(emailHash).first();
+      return mapAccountRow(row);
+    },
+    async getAccountByVaultId(vaultId) {
+      const row = await db.prepare('SELECT * FROM remote_vault_accounts WHERE vault_id = ? LIMIT 1').bind(vaultId).first();
+      return mapAccountRow(row);
+    },
+    async getAccountBySyncTokenHash(syncTokenHash) {
+      const row = await db.prepare('SELECT * FROM remote_vault_accounts WHERE sync_token_hash = ? LIMIT 1').bind(syncTokenHash).first();
+      return mapAccountRow(row);
+    },
+    async saveAccount(account) {
+      await db.prepare(
+        `INSERT INTO remote_vault_accounts (
+          vault_id, email_hash, auth_salt, server_salt, auth_verifier_hash,
+          sync_token_hash, failed_attempts, locked_until, updated_at, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(vault_id) DO UPDATE SET
+          email_hash = excluded.email_hash,
+          auth_salt = excluded.auth_salt,
+          server_salt = excluded.server_salt,
+          auth_verifier_hash = excluded.auth_verifier_hash,
+          sync_token_hash = excluded.sync_token_hash,
+          failed_attempts = excluded.failed_attempts,
+          locked_until = excluded.locked_until,
+          updated_at = excluded.updated_at`,
+      ).bind(
+        account.vaultId, account.emailHash, account.authSalt, account.serverSalt, account.authVerifierHash,
+        account.syncTokenHash, account.failedAttempts, account.lockedUntil, account.updatedAt, account.createdAt,
+      ).run();
+    },
+    async updateAccount(vaultId, patch) {
+      const current = await this.getAccountByVaultId(vaultId);
+      if (!current) return null;
+      const merged = { ...current, ...patch };
+      await this.saveAccount(merged);
+      return merged;
+    },
+    async saveChallenge(challenge) {
+      await db.prepare('DELETE FROM remote_vault_challenges WHERE vault_id = ? OR expires_at <= ?')
+        .bind(challenge.vaultId, Date.now()).run();
+      await db.prepare(
+        `INSERT INTO remote_vault_challenges (
+          challenge_id, vault_id, email_hash, code_hash, attempts, expires_at, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      ).bind(
+        challenge.challengeId, challenge.vaultId, challenge.emailHash, challenge.codeHash,
+        challenge.attempts, challenge.expiresAt, challenge.createdAt,
+      ).run();
+    },
+    async getLatestChallenge(vaultId, emailHash) {
+      const row = await db.prepare(
+        'SELECT * FROM remote_vault_challenges WHERE vault_id = ? AND email_hash = ? ORDER BY created_at DESC LIMIT 1',
+      ).bind(vaultId, emailHash).first();
+      if (!row) return null;
+      return {
+        challengeId: row.challenge_id,
+        vaultId: row.vault_id,
+        emailHash: row.email_hash,
+        codeHash: row.code_hash,
+        attempts: Number(row.attempts ?? 0),
+        expiresAt: Number(row.expires_at ?? 0),
+        createdAt: Number(row.created_at ?? 0),
+      };
+    },
+    async incrementChallengeAttempts(challengeId) {
+      await db.prepare('UPDATE remote_vault_challenges SET attempts = attempts + 1 WHERE challenge_id = ?')
+        .bind(challengeId).run();
+    },
+    async deleteChallengesForVault(vaultId) {
+      await db.prepare('DELETE FROM remote_vault_challenges WHERE vault_id = ?').bind(vaultId).run();
+    },
+    async createSession(session) {
+      await db.prepare(
+        'INSERT INTO remote_vault_sessions (session_hash, vault_id, expires_at, created_at) VALUES (?, ?, ?, ?)',
+      ).bind(session.sessionHash, session.vaultId, session.expiresAt, session.createdAt).run();
+    },
+    async getSession(sessionHash) {
+      const row = await db.prepare(
+        'SELECT session_hash, vault_id, expires_at, created_at FROM remote_vault_sessions WHERE session_hash = ? LIMIT 1',
+      ).bind(sessionHash).first();
+      if (!row) return null;
+      return {
+        sessionHash: row.session_hash,
+        vaultId: row.vault_id,
+        expiresAt: Number(row.expires_at ?? 0),
+        createdAt: Number(row.created_at ?? 0),
+      };
+    },
+    async deleteSession(sessionHash) {
+      await db.prepare('DELETE FROM remote_vault_sessions WHERE session_hash = ?').bind(sessionHash).run();
+    },
+    async putBlob({ vaultId, blobKey, kind, payloadText, updatedAt }) {
+      let storedPayload = payloadText;
+      let r2Key = null;
+      if (kind === 'snapshot' && r2Bucket && typeof r2Bucket.put === 'function') {
+        r2Key = `vaults/${vaultId}/snapshot.json`;
+        await r2Bucket.put(r2Key, payloadText);
+        storedPayload = null;
+      }
+      await db.prepare(
+        `INSERT INTO remote_vault_blobs (vault_id, blob_key, kind, payload, r2_key, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT(vault_id, blob_key) DO UPDATE SET
+          kind = excluded.kind,
+          payload = excluded.payload,
+          r2_key = excluded.r2_key,
+          updated_at = excluded.updated_at`,
+      ).bind(vaultId, blobKey, kind, storedPayload, r2Key, updatedAt).run();
+    },
+    async getBlob({ vaultId, blobKey }) {
+      const row = await db.prepare(
+        'SELECT blob_key, kind, payload, r2_key, updated_at FROM remote_vault_blobs WHERE vault_id = ? AND blob_key = ? LIMIT 1',
+      ).bind(vaultId, blobKey).first();
+      if (!row) return null;
+      let payload = row.payload;
+      if (row.r2_key && r2Bucket && typeof r2Bucket.get === 'function') {
+        const obj = await r2Bucket.get(row.r2_key);
+        if (!obj) return null;
+        payload = await obj.text();
+      }
+      return { blobKey: row.blob_key, kind: row.kind, payload, updatedAt: Number(row.updated_at ?? 0) };
+    },
+    async listBlobs({ vaultId, kind }) {
+      const stmt = kind
+        ? db.prepare('SELECT blob_key, kind, updated_at FROM remote_vault_blobs WHERE vault_id = ? AND kind = ? ORDER BY blob_key ASC')
+          .bind(vaultId, kind)
+        : db.prepare('SELECT blob_key, kind, updated_at FROM remote_vault_blobs WHERE vault_id = ? ORDER BY blob_key ASC')
+          .bind(vaultId);
+      const res = await stmt.all();
+      const rows = Array.isArray(res?.results) ? res.results : [];
+      return rows.map((row) => ({ blobKey: row.blob_key, kind: row.kind, updatedAt: Number(row.updated_at ?? 0) }));
+    },
+    async deleteBlob({ vaultId, blobKey }) {
+      await db.prepare('DELETE FROM remote_vault_blobs WHERE vault_id = ? AND blob_key = ?').bind(vaultId, blobKey).run();
+    },
+    async deleteVaultAccountAndAllBlobs(vaultId) {
+      if (r2Bucket && typeof r2Bucket.delete === 'function') {
+        const r2Rows = await db.prepare(
+          'SELECT r2_key FROM remote_vault_blobs WHERE vault_id = ? AND r2_key IS NOT NULL',
+        ).bind(vaultId).all();
+        for (const row of r2Rows?.results ?? []) {
+          if (row?.r2_key) await r2Bucket.delete(row.r2_key).catch(() => null);
+        }
+      }
+      await db.prepare('DELETE FROM remote_vault_blobs WHERE vault_id = ?').bind(vaultId).run();
+      await db.prepare('DELETE FROM remote_vault_sessions WHERE vault_id = ?').bind(vaultId).run();
+      await db.prepare('DELETE FROM remote_vault_challenges WHERE vault_id = ?').bind(vaultId).run();
+      await db.prepare('DELETE FROM remote_vault_accounts WHERE vault_id = ?').bind(vaultId).run();
+    },
+  };
+}
+
+/**
+ * Handle `/api/remote-vault/*` HTTP requests cleanly against Memory, FS, or D1+R2 stores.
+ */
+export async function handleRemoteVaultRequest(request, env = {}, { store = null, fetchImpl = fetch } = {}) {
+  const url = new URL(request.url);
+  const method = (request.method || 'GET').toUpperCase();
+  const rawSub = url.pathname.replace(/^\/api\/remote-vault/, '') || '/';
+  const sub = rawSub === '' ? '/' : rawSub;
+  const publicOrigin = String(env?.PUBLIC_ORIGIN || url.origin).replace(/\/+$/, '');
+  const allowedOrigin = isLoopbackHost(url.hostname) ? url.origin : publicOrigin;
+  const reqOrigin = request.headers.get('origin');
+  const fetchSite = request.headers.get('sec-fetch-site');
+
+  if (method !== 'GET' && method !== 'HEAD') {
+    if (reqOrigin && reqOrigin !== allowedOrigin) {
+      return jsonError(403, 'origin-refused');
+    }
+    if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none') {
+      return jsonError(403, 'origin-refused');
+    }
+  }
+
+  const resolveSessionAuth = async () => {
+    if (!store) return null;
+    const token = parseSessionCookie(request, url);
+    if (!token) return null;
+    const sessionHash = await sha256Hex(token);
+    const session = await store.getSession(sessionHash);
+    if (!session || session.expiresAt <= Date.now()) {
+      if (session) await store.deleteSession(sessionHash);
+      return null;
+    }
+    const account = await store.getAccountByVaultId(session.vaultId);
+    if (!account) {
+      await store.deleteSession(sessionHash);
+      return null;
+    }
+    return { kind: 'session', account, sessionHash };
+  };
+
+  const resolveSyncTokenAuth = async () => {
+    if (!store) return null;
+    const rawSync = String(request.headers.get('x-ps-remote-sync') ?? '').trim();
+    if (!HEX_64_RE.test(rawSync)) return null;
+    const syncTokenHash = await sha256Hex(rawSync);
+    const account = await store.getAccountBySyncTokenHash(syncTokenHash);
+    if (!account) return null;
+    return { kind: 'sync', account };
+  };
+
+  const resolvePrincipal = async () => {
+    return (await resolveSessionAuth()) ?? (await resolveSyncTokenAuth());
+  };
+
+  if (sub === '/status' && method === 'GET') {
+    if (!store) return apiJson(200, { ok: true, configured: false, authenticated: false });
+    const sessionAuth = await resolveSessionAuth();
+    return apiJson(200, {
+      ok: true,
+      configured: true,
+      authenticated: Boolean(sessionAuth),
+      ...(sessionAuth ? { vaultId: sessionAuth.account.vaultId, updatedAt: sessionAuth.account.updatedAt } : {}),
+    });
+  }
+
+  if (!store) {
+    return jsonError(503, 'remote-vault-not-configured');
+  }
+
+  const pepper = resolvePepper(env);
+  const ip = clientIpFromRequest(request);
+  const now = Date.now();
+
+  if (sub === '/enroll/start' && method === 'POST') {
+    const ipLimit = takeRateLimit('remote-vault-enroll-ip', ip, { limit: 15, windowMs: 15 * 60_000, now });
+    if (!ipLimit.allowed) return jsonError(429, 'rate-limited', { retryAfterSec: ipLimit.retryAfterSec });
+    let body;
+    try { ({ data: body } = await readBoundedJsonWithSize(request, MAX_SMALL_BODY)); } catch (err) {
+      return jsonError(err?.message === 'body-too-large' ? 413 : 400, err?.message || 'body-invalid');
+    }
+    const email = normalizeEmail(body?.email);
+    const vaultId = String(body?.vaultId ?? '').trim();
+    if (!email) return jsonError(400, 'email-invalid');
+    if (!VAULT_ID_RE.test(vaultId)) return jsonError(400, 'vault-id-invalid');
+    const emailHash = await hashEmail(pepper, email);
+    const emailLimit = takeRateLimit('remote-vault-enroll-email', emailHash, { limit: 5, windowMs: 15 * 60_000, now });
+    if (!emailLimit.allowed) return jsonError(429, 'wait-before-resend', { retryAfterSec: emailLimit.retryAfterSec });
+
+    const existing = await store.getAccountByEmailHash(emailHash);
+    if (existing && existing.vaultId !== vaultId) {
+      return jsonError(409, 'email-in-use');
+    }
+
+    const code = generateSixDigitCode();
+    const challengeId = hex(randomBytes(16));
+    const codeHash = await sha256Hex(`${pepper}|code|${vaultId}|${emailHash}|${code}`);
+    await store.saveChallenge({
+      challengeId,
+      vaultId,
+      emailHash,
+      codeHash,
+      attempts: 0,
+      expiresAt: now + CHALLENGE_TTL_MS,
+      createdAt: now,
+    });
+
+    const mailRes = await sendRemoteAccessCodeEmail(env, {
+      to: email,
+      code,
+      pharmacyName: String(body?.pharmacyName ?? ''),
+      locale: body?.locale === 'en' ? 'en' : 'fr',
+    }, fetchImpl);
+    const devAllowed = !emailConfigured(env)
+      && (isLoopbackHost(url.hostname) || env?.REMOTE_VAULT_ALLOW_DEV_CODE === 'true');
+    if (!mailRes.ok && mailRes.code === 'email-unavailable' && devAllowed) {
+      return apiJson(200, { ok: true, challengeId, devCode: code, simulated: true });
+    }
+    if (!mailRes.ok) {
+      return jsonError(mailRes.code === 'email-unavailable' ? 503 : 502, mailRes.code || 'email-failed');
+    }
+    return apiJson(200, { ok: true, challengeId, simulated: false });
+  }
+
+  if (sub === '/enroll/complete' && method === 'POST') {
+    let body;
+    try { ({ data: body } = await readBoundedJsonWithSize(request, MAX_SMALL_BODY)); } catch (err) {
+      return jsonError(err?.message === 'body-too-large' ? 413 : 400, err?.message || 'body-invalid');
+    }
+    const email = normalizeEmail(body?.email);
+    const code = String(body?.code ?? '').trim();
+    const vaultId = String(body?.vaultId ?? '').trim();
+    const authSalt = String(body?.authSalt ?? '').trim();
+    const clientAuthKey = String(body?.clientAuthKey ?? '').trim();
+    if (!email) return jsonError(400, 'email-invalid');
+    if (!CODE_RE.test(code)) return jsonError(400, 'code-invalid');
+    if (!VAULT_ID_RE.test(vaultId)) return jsonError(400, 'vault-id-invalid');
+    if (!validateClientAuthInputs({ authSalt, clientAuthKey })) return jsonError(400, 'auth-params-invalid');
+
+    const metaErr = validateRemoteMeta(body?.meta, vaultId);
+    if (metaErr) return jsonError(400, metaErr);
+
+    const emailHash = await hashEmail(pepper, email);
+    const existing = await store.getAccountByEmailHash(emailHash);
+    if (existing && existing.vaultId !== vaultId) return jsonError(409, 'email-in-use');
+
+    const challenge = await store.getLatestChallenge(vaultId, emailHash);
+    if (!challenge || challenge.expiresAt <= now) return jsonError(400, 'code-expired');
+    if (challenge.attempts >= CHALLENGE_MAX_ATTEMPTS) return jsonError(429, 'code-locked');
+
+    const presentedHash = await sha256Hex(`${pepper}|code|${vaultId}|${emailHash}|${code}`);
+    if (!constantTimeEqual(presentedHash, challenge.codeHash)) {
+      await store.incrementChallengeAttempts(challenge.challengeId);
+      return jsonError(400, 'code-invalid');
+    }
+    await store.deleteChallengesForVault(vaultId);
+
+    const serverSalt = toBase64Url(randomBytes(16));
+    const authVerifierHash = await hashServerVerifier(clientAuthKey, serverSalt);
+    const syncToken = hex(randomBytes(32));
+    const syncTokenHash = await sha256Hex(syncToken);
+
+    await store.saveAccount({
+      vaultId,
+      emailHash,
+      authSalt,
+      serverSalt,
+      authVerifierHash,
+      syncTokenHash,
+      failedAttempts: 0,
+      lockedUntil: 0,
+      updatedAt: now,
+      createdAt: existing?.createdAt ?? now,
+    });
+    await store.putBlob({
+      vaultId,
+      blobKey: 'meta',
+      kind: 'meta',
+      payloadText: JSON.stringify(body.meta),
+      updatedAt: now,
+    });
+
+    const sessionToken = hex(randomBytes(32));
+    const sessionHash = await sha256Hex(sessionToken);
+    await store.createSession({ sessionHash, vaultId, expiresAt: now + SESSION_TTL_MS, createdAt: now });
+
+    return apiJson(200, { ok: true, vaultId, syncToken }, {
+      'set-cookie': formatSessionCookie(url, sessionToken, Math.floor(SESSION_TTL_MS / 1000)),
+    });
+  }
+
+  if (sub === '/auth-params' && method === 'POST') {
+    const ipLimit = takeRateLimit('remote-vault-auth-params', ip, { limit: 60, windowMs: 60_000, now });
+    if (!ipLimit.allowed) return jsonError(429, 'rate-limited', { retryAfterSec: ipLimit.retryAfterSec });
+    let body;
+    try { ({ data: body } = await readBoundedJsonWithSize(request, MAX_SMALL_BODY)); } catch (err) {
+      return jsonError(err?.message === 'body-too-large' ? 413 : 400, err?.message || 'body-invalid');
+    }
+    const email = normalizeEmail(body?.email);
+    if (!email) return jsonError(400, 'email-invalid');
+    const emailHash = await hashEmail(pepper, email);
+    const account = await store.getAccountByEmailHash(emailHash);
+    const authSalt = account?.authSalt ?? (await deterministicFakeSalt(pepper, emailHash));
+    return apiJson(200, { ok: true, authSalt });
+  }
+
+  if (sub === '/login' && method === 'POST') {
+    const ipLimit = takeRateLimit('remote-vault-login', ip, { limit: 30, windowMs: 15 * 60_000, now });
+    if (!ipLimit.allowed) return jsonError(429, 'signin-locked', { retryAfterSec: ipLimit.retryAfterSec });
+    let body;
+    try { ({ data: body } = await readBoundedJsonWithSize(request, MAX_SMALL_BODY)); } catch (err) {
+      return jsonError(err?.message === 'body-too-large' ? 413 : 400, err?.message || 'body-invalid');
+    }
+    const email = normalizeEmail(body?.email);
+    const clientAuthKey = String(body?.clientAuthKey ?? '').trim();
+    if (!email || !clientAuthKey) return jsonError(401, 'credentials-invalid');
+
+    const emailHash = await hashEmail(pepper, email);
+    const account = await store.getAccountByEmailHash(emailHash);
+    if (!account) return jsonError(401, 'credentials-invalid');
+    if (account.lockedUntil > now) return jsonError(429, 'signin-locked');
+
+    let computedHash = '';
+    try {
+      computedHash = await hashServerVerifier(clientAuthKey, account.serverSalt);
+    } catch {
+      return jsonError(401, 'credentials-invalid');
+    }
+
+    if (!constantTimeEqual(computedHash, account.authVerifierHash)) {
+      const nextFailures = (account.failedAttempts ?? 0) + 1;
+      await store.updateAccount(account.vaultId, {
+        failedAttempts: nextFailures,
+        lockedUntil: nextFailures >= LOGIN_MAX_FAILURES ? now + LOGIN_LOCKOUT_MS : 0,
+      });
+      return jsonError(nextFailures >= LOGIN_MAX_FAILURES ? 429 : 401,
+        nextFailures >= LOGIN_MAX_FAILURES ? 'signin-locked' : 'credentials-invalid');
+    }
+
+    await store.updateAccount(account.vaultId, { failedAttempts: 0, lockedUntil: 0, updatedAt: now });
+    const sessionToken = hex(randomBytes(32));
+    const sessionHash = await sha256Hex(sessionToken);
+    await store.createSession({ sessionHash, vaultId: account.vaultId, expiresAt: now + SESSION_TTL_MS, createdAt: now });
+    const metaBlob = await store.getBlob({ vaultId: account.vaultId, blobKey: 'meta' });
+    let meta = null;
+    try { meta = metaBlob?.payload ? JSON.parse(metaBlob.payload) : null; } catch { meta = null; }
+
+    return apiJson(200, { ok: true, vaultId: account.vaultId, meta }, {
+      'set-cookie': formatSessionCookie(url, sessionToken, Math.floor(SESSION_TTL_MS / 1000)),
+    });
+  }
+
+  if (sub === '/logout' && method === 'POST') {
+    const token = parseSessionCookie(request, url);
+    if (token) await store.deleteSession(await sha256Hex(token));
+    return apiJson(200, { ok: true }, { 'set-cookie': formatSessionCookie(url, '', 0) });
+  }
+
+  const principal = await resolvePrincipal();
+  if (!principal) {
+    return jsonError(401, 'unauthorized');
+  }
+  const { account } = principal;
+  const vaultId = account.vaultId;
+
+  if (sub === '/password' && method === 'POST') {
+    let body;
+    try { ({ data: body } = await readBoundedJsonWithSize(request, MAX_SMALL_BODY)); } catch (err) {
+      return jsonError(err?.message === 'body-too-large' ? 413 : 400, err?.message || 'body-invalid');
+    }
+    const currentClientAuthKey = String(body?.currentClientAuthKey ?? '').trim();
+    const newAuthSalt = String(body?.newAuthSalt ?? '').trim();
+    const newClientAuthKey = String(body?.newClientAuthKey ?? '').trim();
+    if (!currentClientAuthKey || !validateClientAuthInputs({ authSalt: newAuthSalt, clientAuthKey: newClientAuthKey })) {
+      return jsonError(400, 'auth-params-invalid');
+    }
+    const metaErr = validateRemoteMeta(body?.meta, vaultId);
+    if (metaErr) return jsonError(400, metaErr);
+
+    const currentComputed = await hashServerVerifier(currentClientAuthKey, account.serverSalt).catch(() => '');
+    if (!constantTimeEqual(currentComputed, account.authVerifierHash)) {
+      return jsonError(401, 'credentials-invalid');
+    }
+
+    const newServerSalt = toBase64Url(randomBytes(16));
+    const newAuthVerifierHash = await hashServerVerifier(newClientAuthKey, newServerSalt);
+    await store.updateAccount(vaultId, {
+      authSalt: newAuthSalt,
+      serverSalt: newServerSalt,
+      authVerifierHash: newAuthVerifierHash,
+      updatedAt: now,
+    });
+    await store.putBlob({ vaultId, blobKey: 'meta', kind: 'meta', payloadText: JSON.stringify(body.meta), updatedAt: now });
+    return apiJson(200, { ok: true, vaultId });
+  }
+
+  if (sub === '/rotate-sync-token' && method === 'POST') {
+    let body;
+    try { ({ data: body } = await readBoundedJsonWithSize(request, MAX_SMALL_BODY)); } catch (err) {
+      return jsonError(err?.message === 'body-too-large' ? 413 : 400, err?.message || 'body-invalid');
+    }
+    const currentClientAuthKey = String(body?.currentClientAuthKey ?? '').trim();
+    if (!currentClientAuthKey) return jsonError(400, 'auth-params-invalid');
+    const currentComputed = await hashServerVerifier(currentClientAuthKey, account.serverSalt).catch(() => '');
+    if (!constantTimeEqual(currentComputed, account.authVerifierHash)) {
+      return jsonError(401, 'credentials-invalid');
+    }
+    const syncToken = hex(randomBytes(32));
+    const syncTokenHash = await sha256Hex(syncToken);
+    await store.updateAccount(vaultId, { syncTokenHash, updatedAt: now });
+    return apiJson(200, { ok: true, syncToken });
+  }
+
+  if (sub === '/account' && method === 'DELETE') {
+    await store.deleteVaultAccountAndAllBlobs(vaultId);
+    return apiJson(200, { ok: true }, { 'set-cookie': formatSessionCookie(url, '', 0) });
+  }
+
+  if (sub === '/meta') {
+    if (method === 'GET') {
+      const row = await store.getBlob({ vaultId, blobKey: 'meta' });
+      if (!row?.payload) return jsonError(404, 'meta-missing');
+      let meta = null;
+      try { meta = JSON.parse(row.payload); } catch { meta = null; }
+      return apiJson(200, { ok: true, meta });
+    }
+    if (method === 'PUT') {
+      let body;
+      try { ({ data: body } = await readBoundedJsonWithSize(request, MAX_SMALL_BODY)); } catch (err) {
+        return jsonError(err?.message === 'body-too-large' ? 413 : 400, err?.message || 'body-invalid');
+      }
+      const meta = isPlainObject(body?.meta) ? body.meta : body;
+      const metaErr = validateRemoteMeta(meta, vaultId);
+      if (metaErr) return jsonError(400, metaErr);
+      await store.putBlob({ vaultId, blobKey: 'meta', kind: 'meta', payloadText: JSON.stringify(meta), updatedAt: now });
+      await store.updateAccount(vaultId, { updatedAt: now });
+      return apiJson(200, { ok: true });
+    }
+  }
+
+  if (sub === '/manifest' && method === 'GET') {
+    const all = await store.listBlobs({ vaultId });
+    let updatedAt = account.updatedAt ?? 0;
+    let hasSnapshot = false;
+    let eventCount = 0;
+    let inboxCount = 0;
+    for (const row of all) {
+      if (row.updatedAt > updatedAt) updatedAt = row.updatedAt;
+      if (row.kind === 'snapshot') hasSnapshot = true;
+      else if (row.kind === 'event') eventCount += 1;
+      else if (row.kind === 'inbox') inboxCount += 1;
+    }
+    return apiJson(200, { ok: true, updatedAt, hasSnapshot, eventCount, inboxCount });
+  }
+
+  if (sub === '/events' && method === 'GET') {
+    const monthsParam = url.searchParams.get('months');
+    const filterMonths = monthsParam
+      ? new Set(monthsParam.split(',').map((m) => m.trim()).filter((m) => MONTH_DIR_RE.test(m)))
+      : null;
+    const rows = await store.listBlobs({ vaultId, kind: 'event' });
+    const files = [];
+    for (const row of rows) {
+      const rel = parseBlobListKey(row.blobKey, 'event:');
+      if (!rel) continue;
+      const [month] = rel.split('/');
+      if (!filterMonths || filterMonths.has(month)) files.push(rel);
+    }
+    return apiJson(200, { ok: true, files });
+  }
+
+  const eventMatch = /^\/events\/(\d{4}-\d{2})\/([A-Za-z0-9._-]+\.(?:enc|json))$/.exec(sub);
+  if (eventMatch) {
+    const [, month, file] = eventMatch;
+    if (!MONTH_DIR_RE.test(month) || !SAFE_FILE_RE.test(file) || file.includes('..')) {
+      return jsonError(400, 'path-invalid');
+    }
+    const blobKey = `event:${month}/${file}`;
+    if (method === 'GET') {
+      const row = await store.getBlob({ vaultId, blobKey });
+      if (!row?.payload) return jsonError(404, 'event-missing');
+      let sealed = null;
+      try { sealed = JSON.parse(row.payload); } catch { sealed = null; }
+      return apiJson(200, { ok: true, sealed });
+    }
+    if (method === 'PUT') {
+      const existing = await store.getBlob({ vaultId, blobKey });
+      if (existing) return apiJson(200, { ok: true });
+      let body;
+      try { ({ data: body } = await readBoundedJsonWithSize(request, MAX_SMALL_BODY)); } catch (err) {
+        return jsonError(err?.message === 'body-too-large' ? 413 : 400, err?.message || 'body-invalid');
+      }
+      const err = validateCipherBlob(body, 'event');
+      if (err) return jsonError(400, err);
+      await store.putBlob({ vaultId, blobKey, kind: 'event', payloadText: JSON.stringify(body), updatedAt: now });
+      await store.updateAccount(vaultId, { updatedAt: now });
+      return apiJson(201, { ok: true });
+    }
+  }
+
+  if (sub === '/snapshot') {
+    if (method === 'GET') {
+      const row = await store.getBlob({ vaultId, blobKey: 'snapshot' });
+      if (!row?.payload) return jsonError(404, 'snapshot-missing');
+      let snapshot = null;
+      try { snapshot = JSON.parse(row.payload); } catch { snapshot = null; }
+      return apiJson(200, { ok: true, snapshot });
+    }
+    if (method === 'PUT') {
+      let body;
+      try { ({ data: body } = await readBoundedJsonWithSize(request, MAX_SNAPSHOT_BODY)); } catch (err) {
+        return jsonError(err?.message === 'body-too-large' ? 413 : 400, err?.message || 'body-invalid');
+      }
+      const err = validateCipherBlob(body, 'snapshot');
+      if (err) return jsonError(400, err);
+      await store.putBlob({ vaultId, blobKey: 'snapshot', kind: 'snapshot', payloadText: JSON.stringify(body), updatedAt: now });
+      await store.updateAccount(vaultId, { updatedAt: now });
+      return apiJson(200, { ok: true });
+    }
+  }
+
+  if (sub === '/inbox' && method === 'GET') {
+    const rows = await store.listBlobs({ vaultId, kind: 'inbox' });
+    const files = rows.map((row) => parseBlobListKey(row.blobKey, 'inbox:')).filter(Boolean);
+    return apiJson(200, { ok: true, files });
+  }
+
+  const inboxMatch = /^\/inbox\/([A-Za-z0-9._-]+\.(?:enc|json))$/.exec(sub);
+  if (inboxMatch) {
+    const file = decodeURIComponent(inboxMatch[1]);
+    if (!SAFE_FILE_RE.test(file) || file.includes('..')) return jsonError(400, 'path-invalid');
+    const blobKey = `inbox:${file}`;
+    if (method === 'GET') {
+      const row = await store.getBlob({ vaultId, blobKey });
+      if (!row?.payload) return jsonError(404, 'inbox-missing');
+      let envelope = null;
+      try { envelope = JSON.parse(row.payload); } catch { envelope = null; }
+      return apiJson(200, { ok: true, envelope });
+    }
+    if (method === 'PUT') {
+      let body;
+      try { ({ data: body } = await readBoundedJsonWithSize(request, MAX_SMALL_BODY)); } catch (err) {
+        return jsonError(err?.message === 'body-too-large' ? 413 : 400, err?.message || 'body-invalid');
+      }
+      const err = validateCipherBlob(body, 'inbox');
+      if (err) return jsonError(400, err);
+      await store.putBlob({ vaultId, blobKey, kind: 'inbox', payloadText: JSON.stringify(body), updatedAt: now });
+      await store.updateAccount(vaultId, { updatedAt: now });
+      return apiJson(201, { ok: true });
+    }
+    if (method === 'DELETE') {
+      await store.deleteBlob({ vaultId, blobKey });
+      return apiJson(200, { ok: true });
+    }
+  }
+
+  return jsonError(404, 'not-found');
+}

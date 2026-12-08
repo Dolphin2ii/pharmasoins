@@ -1,16 +1,14 @@
 // First-party branded short-link redirect (/p/<pharmacyId>[?l=en][&c=nouveau-dossier])
 // onto /formulaire?pharmacy=<id>... Keeps SMS messages <= 160 GSM-7 chars without third-party
 // URL shorteners (bit.ly / tinyurl) that Canadian carriers block. Same-origin only, zero PHI.
+import { API_SECURITY_HEADERS } from '../../cloudflare/worker/pages-guard.mjs';
+
 const VALID_ID = /^[a-zA-Z0-9_-]{3,80}$/;
 const VALID_LOCALES = new Set(['fr', 'en', 'vi', 'es', 'el', 'it', 'zh-Hans', 'zh-Hant']);
 const VALID_CATEGORIES = new Set(['consultation', 'voyage', 'cou', 'nouveau-dossier']);
 
 const HEADERS = {
-  'cache-control': 'no-store',
-  'x-content-type-options': 'nosniff',
-  'x-frame-options': 'DENY',
-  'referrer-policy': 'no-referrer',
-  'strict-transport-security': 'max-age=31536000',
+  ...API_SECURITY_HEADERS,
   'x-robots-tag': 'noindex',
 };
 

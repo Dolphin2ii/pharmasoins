@@ -1,0 +1,614 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-supplementation-vitaminique-perinatalite",
+  "title": {
+    "fr": "Supplémentation vitaminique en périnatalité et prévention des ATN (PL 41 / PL 67)",
+    "en": "Perinatal Vitamin & Folic Acid Supplementation (Bill 41 / Bill 67)"
+  },
+  "framework": "PL41",
+  "category": "prevention-prophylaxis",
+  "clinicalDomains": ["perinatalite", "prevention", "gynecologie-obstetrique", "nutrition"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Stratification périconceptionnelle du risque d’anomalies du tube neural (ATN) en 3 paliers selon la SOGC et Santé Canada (faible 0,4 mg, modéré 1,0 mg, élevé 4–5 mg/jour jusqu’à 12 semaines de gestation puis 0,4–1,0 mg), dépistage préalable de la carence en vitamine B12 avant les fortes doses, éviction stricte des excès de vitamine A préformée (> 10 000 UI/jour) et optimisation de l’absorption du fer prénatal.",
+    "en": "Periconceptional 3-tier neural tube defect (NTD) risk stratification grounded in SOGC and Health Canada guidelines (low 0.4 mg, moderate 1.0 mg, high 4–5 mg/day through 12 weeks GA then step-down to 0.4–1.0 mg), B12 deficiency screening before high-dose folate, strict avoidance of excess preformed vitamin A (> 10,000 IU/day), and prenatal iron absorption spacing."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers l’urgence en cas de convulsion active, déficit neurologique focal aigu, ataxie sévère brutale, déshydratation grave sur hyperémèse gravidique ou réaction anaphylactique.",
+      "en": "Call 911 or send immediately to the emergency department for active seizure, acute focal neurologic deficit, sudden severe ataxia, severe hyperemesis dehydration, or anaphylaxis."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 hors des heures d’ouverture en l’absence de drapeau rouge aigu pour un soutien infirmier périnatal.",
+      "en": "Direct to Info-Santé 811 after hours when acute red flags are absent for perinatal nursing guidance."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from SOGC Clinical Practice Guideline on Folic Acid and Multivitamin Supplementation (No. 427, 2022), Health Canada Prenatal Folic Acid & Vitamin A nutrition guidance, and OPQ Bill 67 practice guide (2026-10-14).",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-08"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "Dans le prolongement de la loi 41 et du cadre élargi du projet de loi 67 (OPQ), le pharmacien peut évaluer les facteurs de risque périnataux et prescrire une supplémentation en acide folique et multivitamines prénatales (0,4 mg, 1 mg ou 4–5 mg selon le palier SOGC) dès la préconception.",
+      "en": "Continuing Bill 41 into Québec Bill 67 (OPQ), pharmacists may assess perinatal NTD risk factors and prescribe appropriately dosed folic acid and prenatal multivitamins (0.4 mg, 1.0 mg, or 4–5 mg per SOGC risk tier) starting preconception."
+    },
+    "prerequisites": [
+      {
+        "id": "periconceptional-or-pregnant-lactating-status",
+        "label": {
+          "fr": "Personne en âge de procréer planifiant une grossesse (>= 2–3 mois avant conception), susceptible d’être enceinte, enceinte ou en période post-partum/allaitement.",
+          "en": "Individual of childbearing potential planning pregnancy (>= 2–3 months preconception), capable of becoming pregnant, currently pregnant, or postpartum/lactating."
+        },
+        "citationRef": "sogc-folic-acid"
+      },
+      {
+        "id": "ntd-b12-and-vitamin-a-screened",
+        "label": {
+          "fr": "Évaluation des 3 paliers de risque d’ATN (SOGC), vérification du risque de carence en vitamine B12 avant > 1 mg/j de folate et vérification de la limite de vitamine A préformée (<= 10 000 UI/jour).",
+          "en": "Completed 3-tier SOGC NTD risk stratification, B12 deficiency screen before > 1 mg/day folate, and preformed vitamin A upper limit verification (<= 10,000 IU/day)."
+        },
+        "citationRef": "health-canada-folic-acid"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "uninvestigated-neuro-seizure-or-severe-gi",
+        "label": {
+          "fr": "Symptômes neurologiques inexpliqués, convulsions mal maîtrisées, malabsorption grave non investiguée ou exposition à un rétinoïde systémique tératogène : référence médicale urgente requise.",
+          "en": "Unexplained neurologic symptoms, poorly controlled seizures, uninvestigated severe GI malabsorption, or teratogenic systemic retinoid exposure: prompt medical referral required."
+        },
+        "citationRef": "sogc-folic-acid"
+      },
+      {
+        "id": "unscreened-b12-deficiency-high-dose-folate",
+        "label": {
+          "fr": "Risque ou soupçon de carence en vitamine B12 (véganisme strict, chirurgie bariatrique, anémie macrocytaire, metformine/IPP prolongés) : doser la B12 sérique avant d’administrer > 1 mg/j d’acide folique.",
+          "en": "Suspected or high risk of vitamin B12 deficiency (strict vegan diet, bariatric surgery, macrocytic anemia, chronic metformin/PPI): verify serum B12 before > 1 mg/day folic acid."
+        },
+        "citationRef": "health-canada-folic-acid"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner le palier de risque d’ATN (faible/modéré/élevé), l’âge gestationnel ou le délai préconceptionnel, le dépistage B12 et vitamine A (< 10 000 UI/j), la posologie prescrite (incluant la réduction après 12 semaines) et la séparation fer-calcium.",
+        "en": "Document NTD risk tier (low/moderate/high), gestational age or preconception lead time, B12 and vitamin A (< 10,000 IU/d) checks, exact dosing including 12-week step-down plan, and iron-calcium spacing."
+      },
+      {
+        "fr": "Transmettre au médecin traitant, à l’obstétricien ou à la sage-femme l’avis de prescription à haute dose (>= 4–5 mg) ou la demande de dosage B12/suivi de médication tératogène.",
+        "en": "Send prescription summary for high-dose (>= 4–5 mg) regimens, B12 testing requests, or teratogenic-medication optimization referrals to treating physician, OB, or midwife."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Réconciliation PL 41 -> PL 67 (Décrets 1340-2026 et 1341-2026 en vigueur le 2026-12-09; Guide OPQ 2026-10-14) : inclut les 4 exceptions nommées MVL sous la Règle 31 (supplémentation vitaminique en périnatalité). Ne jamais doubler les multivitamines prénatales (ajouter l’acide folique seul).",
+      "en": "Bill 41 -> Bill 67 reconciliation (Decrees 1340-2026 & 1341-2026 effective 2026-12-09; OPQ Guide 2026-10-14): covers 4 named OTC exceptions under Rule 31 (perinatal vitamin supplementation). Never double prenatal multivitamins—add single-agent folic acid tablets."
+    }
+  },
+  "citations": [
+    {
+      "id": "sogc-folic-acid",
+      "authority": "SOGC",
+      "title": "Directive clinique — Supplémentation en acide folique et multivitamines pour la prévention des anomalies congénitales (No 427)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/35691683/",
+      "publishedDate": "2022-06-01"
+    },
+    {
+      "id": "health-canada-folic-acid",
+      "authority": "Santé Canada / ASPC",
+      "title": "Acide folique, grossesse saine et prévention des anomalies du tube neural",
+      "url": "https://www.canada.ca/fr/sante-publique/services/prevention/maladies-et-affections/acide-folique-grossesse-saine.html",
+      "publishedDate": "2022-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "unexplained_neuro_or_seizure_emergency",
+      "type": "boolean",
+      "label": {
+        "fr": "Convulsions actives, déficit neurologique aigu, ataxie sévère ou déshydratation gravidique grave ?",
+        "en": "Active seizures, acute focal neurologic deficit, severe ataxia, or severe pregnancy dehydration?"
+      }
+    },
+    {
+      "id": "gestational_stage",
+      "type": "single-select",
+      "label": { "fr": "Moment périnatal actuel", "en": "Current perinatal timing" },
+      "options": [
+        { "value": "preconception", "label": { "fr": "Préconception (idéalement >= 2–3 mois avant la grossesse)", "en": "Preconception (ideally >= 2–3 months before conception)" } },
+        { "value": "pregnancy-le-12w", "label": { "fr": "Grossesse <= 12 semaines de gestation (1er trimestre)", "en": "Pregnancy <= 12 weeks gestation (first trimester)" } },
+        { "value": "pregnancy-gt-12w", "label": { "fr": "Grossesse > 12 semaines de gestation (2e ou 3e trimestre)", "en": "Pregnancy > 12 weeks gestation (second or third trimester)" } },
+        { "value": "postpartum-lactation", "label": { "fr": "Post-partum (<= 4–6 semaines) ou allaitement en cours", "en": "Postpartum (<= 4–6 weeks) or currently breastfeeding" } }
+      ]
+    },
+    {
+      "id": "personal_or_prior_pregnancy_ntd",
+      "type": "boolean",
+      "label": {
+        "fr": "Risque ÉLEVÉ — Antécédent personnel d’ATN (patiente ou partenaire) OU grossesse antérieure atteinte d’une ATN ?",
+        "en": "HIGH RISK — Personal NTD history (patient or partner) OR prior NTD-affected pregnancy?"
+      }
+    },
+    {
+      "id": "preexisting_diabetes",
+      "type": "boolean",
+      "label": {
+        "fr": "Risque MODÉRÉ — Diabète préexistant (type 1 ou type 2 avant la grossesse) ?",
+        "en": "MODERATE RISK — Pre-existing diabetes mellitus (type 1 or type 2)?"
+      }
+    },
+    {
+      "id": "obesity_bmi_gt_30",
+      "type": "boolean",
+      "label": {
+        "fr": "Risque MODÉRÉ — Obésité maternelle (IMC > 30 kg/m² [SOGC] / >= 35 kg/m² [Santé Canada]) ?",
+        "en": "MODERATE RISK — Maternal obesity (BMI > 30 kg/m² [SOGC] / >= 35 kg/m² [Health Canada])?"
+      }
+    },
+    {
+      "id": "antiseizure_or_folate_antagonist",
+      "type": "boolean",
+      "label": {
+        "fr": "Risque MODÉRÉ — Prise d’anticonvulsivants (valproate, carbamazépine, phénytoïne, etc.) ou d’antagoniste du folate (méthotrexate, sulfasalazine, TMP-SMX) ?",
+        "en": "MODERATE RISK — Taking antiseizure medication (valproate, carbamazepine, phenytoin, etc.) or folate antagonist (methotrexate, sulfasalazine, TMP-SMX)?"
+      }
+    },
+    {
+      "id": "gi_malabsorption_or_bariatric",
+      "type": "boolean",
+      "label": {
+        "fr": "Risque MODÉRÉ — Malabsorption digestive (maladie cœliaque, MII/Crohn, chirurgie bariatrique) ou hépatopathie avancée ?",
+        "en": "MODERATE RISK — GI malabsorption (celiac disease, IBD, bariatric surgery) or advanced liver disease?"
+      }
+    },
+    {
+      "id": "family_history_ntd",
+      "type": "boolean",
+      "label": {
+        "fr": "Risque MODÉRÉ — Antécédent familial d’ATN au 1er ou 2e degré (sans antécédent personnel ni grossesse antérieure atteinte) ?",
+        "en": "MODERATE RISK — First- or second-degree family history of NTD (without personal or prior-pregnancy NTD)?"
+      }
+    },
+    {
+      "id": "b12_deficiency_risk_or_unexplained_neuro",
+      "type": "boolean",
+      "label": {
+        "fr": "Facteur de carence en vitamine B12 (régime végane, chirurgie bariatrique, metformine/IPP, paresthésies ou anémie macrocytaire non investiguée) ?",
+        "en": "Vitamin B12 deficiency risk or unexplained neuropathy (vegan diet, bariatric surgery, chronic metformin/PPI, paresthesias, or uninvestigated macrocytic anemia)?"
+      }
+    },
+    {
+      "id": "excess_preformed_vit_a_or_retinoid",
+      "type": "boolean",
+      "label": {
+        "fr": "Apport en vitamine A préformée > 10 000 UI/jour (rétinol, foie, multivitamines doubles) ou exposition à un rétinoïde (isotrétinoïne/acitrétine) ?",
+        "en": "Preformed vitamin A intake > 10,000 IU/day (retinol, liver, doubled multivitamins) or systemic retinoid exposure (isotretinoin/acitretin)?"
+      }
+    },
+    {
+      "id": "calcium_antacid_ppi_coadmin",
+      "type": "boolean",
+      "label": {
+        "fr": "Prise de suppléments de calcium, produits laitiers abondants, antiacides ou IPP pouvant réduire l’absorption du fer prénatal ?",
+        "en": "Taking calcium supplements, high-dairy meals, antacids, or PPIs that reduce prenatal iron absorption?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "acute-seizure-neuro-emergency-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Convulsions actives, déficit neurologique aigu ou déshydratation sévère — urgence 911 immédiate.",
+        "en": "Active seizures, acute neurologic deficit, or severe dehydration — immediate 911 emergency."
+      },
+      "when": { "questionId": "unexplained_neuro_or_seizure_emergency", "equals": true },
+      "citationRef": "sogc-folic-acid"
+    },
+    {
+      "code": "teratogenic-excess-vitamin-a-or-retinoid",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Vitamine A préformée > 10 000 UI/jour ou rétinoïde systémique — risque tératogène majeur; CESSER immédiatement et consulter le médecin le jour même.",
+        "en": "Preformed vitamin A > 10,000 IU/day or systemic retinoid — severe teratogenic hazard; STOP immediately and seek same-day physician evaluation."
+      },
+      "when": { "questionId": "excess_preformed_vit_a_or_retinoid", "equals": true },
+      "citationRef": "health-canada-folic-acid"
+    },
+    {
+      "code": "antiseizure-or-folate-antagonist-md-review",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Anticonvulsivant (valproate, carbamazépine, etc.) ou antagoniste du folate : coordination médicale requise pour optimiser le traitement tératogène et ajuster la dose de folate.",
+        "en": "Antiseizure drug (valproate, carbamazepine, etc.) or folate antagonist: medical coordination required to optimize teratogen safety and folate dosing."
+      },
+      "when": { "questionId": "antiseizure_or_folate_antagonist", "equals": true },
+      "citationRef": "sogc-folic-acid"
+    },
+    {
+      "code": "b12-deficiency-masking-caution",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Risque de carence en vitamine B12 ou symptômes neurologiques : l’acide folique > 1 mg/j peut masquer l’anémie mégaloblastique tout en laissant progresser les lésions nerveuses — doser la B12 sérique.",
+        "en": "Vitamin B12 deficiency risk or neurologic symptoms: folic acid > 1 mg/day can mask megaloblastic anemia while neuropathy progresses — order serum B12 testing."
+      },
+      "when": { "questionId": "b12_deficiency_risk_or_unexplained_neuro", "equals": true },
+      "citationRef": "health-canada-folic-acid"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "sogc-ntd-folate-risk-tier",
+      "name": {
+        "fr": "Stratification SOGC du risque d’anomalies du tube neural (ATN) en 3 paliers",
+        "en": "SOGC 3-Tier Neural Tube Defect (NTD) Risk Stratifier"
+      },
+      "description": {
+        "fr": "Classe le risque périconceptionnel en 3 paliers déterministes : faible (score 0 -> 0,4 mg/j), modéré (score 1–9 -> 1,0 mg/j jusqu’à 12 sem.) et élevé (score >= 10 -> 4–5 mg/j jusqu’à 12 sem., puis réduction à 0,4–1,0 mg/j).",
+        "en": "Assigns periconceptional risk into 3 deterministic tiers: low (score 0 -> 0.4 mg/day), moderate (score 1–9 -> 1.0 mg/day until 12 wk GA), and high (score >= 10 -> 4–5 mg/day until 12 wk GA, then step down to 0.4–1.0 mg/day)."
+      },
+      "citationRef": "sogc-folic-acid",
+      "items": [
+        {
+          "id": "ntd-high-personal-or-prior-preg",
+          "questionId": "personal_or_prior_pregnancy_ntd",
+          "label": { "fr": "Antécédent personnel d’ATN ou grossesse antérieure atteinte (+10)", "en": "Personal NTD history or prior NTD-affected pregnancy (+10)" },
+          "points": 10,
+          "when": { "questionId": "personal_or_prior_pregnancy_ntd", "equals": true }
+        },
+        {
+          "id": "ntd-mod-diabetes",
+          "questionId": "preexisting_diabetes",
+          "label": { "fr": "Diabète préexistant (+1)", "en": "Pre-existing diabetes (+1)" },
+          "points": 1,
+          "when": { "questionId": "preexisting_diabetes", "equals": true }
+        },
+        {
+          "id": "ntd-mod-obesity",
+          "questionId": "obesity_bmi_gt_30",
+          "label": { "fr": "Obésité IMC > 30 kg/m² (+1)", "en": "Obesity BMI > 30 kg/m² (+1)" },
+          "points": 1,
+          "when": { "questionId": "obesity_bmi_gt_30", "equals": true }
+        },
+        {
+          "id": "ntd-mod-aed-antagonist",
+          "questionId": "antiseizure_or_folate_antagonist",
+          "label": { "fr": "Anticonvulsivant ou antagoniste du folate (+1)", "en": "Antiseizure medication or folate antagonist (+1)" },
+          "points": 1,
+          "when": { "questionId": "antiseizure_or_folate_antagonist", "equals": true }
+        },
+        {
+          "id": "ntd-mod-malabsorption",
+          "questionId": "gi_malabsorption_or_bariatric",
+          "label": { "fr": "Malabsorption digestive / chirurgie bariatrique (+1)", "en": "GI malabsorption / bariatric surgery (+1)" },
+          "points": 1,
+          "when": { "questionId": "gi_malabsorption_or_bariatric", "equals": true }
+        },
+        {
+          "id": "ntd-mod-family-history",
+          "questionId": "family_history_ntd",
+          "label": { "fr": "Antécédent familial d’ATN au 1er/2e degré (+1)", "en": "First/second-degree family history of NTD (+1)" },
+          "points": 1,
+          "when": { "questionId": "family_history_ntd", "equals": true }
+        }
+      ],
+      "bands": [
+        {
+          "id": "low-risk",
+          "minScore": 0,
+          "maxScore": 0,
+          "label": { "fr": "Palier 1 — Risque faible (score 0)", "en": "Tier 1 — Low NTD risk (score 0)" },
+          "recommendation": {
+            "fr": "0,4 mg/jour d’acide folique (dans une multivitamine prénatale à 0,4–1,0 mg avec B12) dès >= 2–3 mois avant la conception, durant toute la grossesse et 4–6 semaines post-partum/allaitement.",
+            "en": "0.4 mg/day folic acid (via prenatal multivitamin containing 0.4–1.0 mg plus B12) starting >= 2–3 months preconception, throughout pregnancy, and 4–6 weeks postpartum/lactation."
+          }
+        },
+        {
+          "id": "moderate-risk",
+          "minScore": 1,
+          "maxScore": 9,
+          "label": { "fr": "Palier 2 — Risque modéré (score 1 à 9)", "en": "Tier 2 — Moderate NTD risk (score 1 to 9)" },
+          "recommendation": {
+            "fr": "1,0 mg/jour d’acide folique (multivitamine prénatale contenant 1 mg + B12) dès >= 3 mois avant la conception jusqu’à 12 semaines de gestation, puis 0,4–1,0 mg/jour durant le reste de la grossesse et 4–6 semaines post-partum/allaitement.",
+            "en": "1.0 mg/day folic acid (prenatal multivitamin containing 1 mg + B12) from >= 3 months preconception until 12 weeks GA, then 0.4–1.0 mg/day through pregnancy and 4–6 weeks postpartum/lactation."
+          }
+        },
+        {
+          "id": "high-risk",
+          "minScore": 10,
+          "maxScore": 20,
+          "label": { "fr": "Palier 3 — Risque élevé (score >= 10)", "en": "Tier 3 — High NTD risk (score >= 10)" },
+          "recommendation": {
+            "fr": "4 à 5 mg/jour d’acide folique (1 multivitamine prénatale + comprimé d’acide folique seul, après vérification B12) dès >= 3 mois avant la conception jusqu’à 12 semaines de gestation, puis réduction à 0,4–1,0 mg/jour jusqu’à 4–6 semaines post-partum/allaitement.",
+            "en": "4 to 5 mg/day folic acid (1 prenatal multivitamin + single-agent folic acid tablet, after B12 screening) from >= 3 months preconception to 12 weeks GA, then step down to 0.4–1.0 mg/day through 4–6 weeks postpartum/lactation."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-911-neuro-seizure-hyperemesis",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence 911 — convulsions, déficit neurologique aigu ou hyperémèse grave", "en": "911 emergency — acute seizures, neurologic deficit, or severe hyperemesis" },
+      "rationale": {
+        "fr": "Situation médicale ou obstétricale aiguë nécessitant une stabilisation immédiate aux urgences.",
+        "en": "Acute neurologic or obstetric emergency requiring immediate hospital stabilization."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "sogc-folic-acid"
+    },
+    {
+      "id": "refer-teratogen-vit-a-or-retinoid",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même — excès de vitamine A (> 10 000 UI) ou rétinoïde", "en": "Same-day medical referral — excess vitamin A (> 10,000 IU) or retinoid" },
+      "rationale": {
+        "fr": "Risque tératogène grave imposant l’arrêt immédiat du rétinoïde ou du supplément excédentaire de rétinol et un suivi obstétrical sans délai.",
+        "en": "Major teratogenic risk requiring immediate cessation of retinoids or excess retinol supplements and prompt obstetric review."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "health-canada-folic-acid"
+    },
+    {
+      "id": "refer-b12-or-teratogen-aed-72h",
+      "priority": 25,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Coordination médicale <= 72 h — risque de carence B12 ou anticonvulsivant/antagoniste du folate", "en": "Medical coordination <= 72 h — B12 deficiency risk or antiseizure/folate-antagonist drug" },
+      "rationale": {
+        "fr": "Doser la vitamine B12 sérique avant toute supplémentation > 1 mg/j d’acide folique (éviter le masquage hématologique) et coordonner avec le médecin la sécurité de l’anticonvulsivant ou de l’antagoniste du folate.",
+        "en": "Check serum vitamin B12 prior to > 1 mg/day folic acid (prevent masking megaloblastic anemia) and coordinate antiseizure or folate-antagonist safety with the physician."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-72h" }] },
+      "citationRef": "health-canada-folic-acid"
+    },
+    {
+      "id": "step-down-maintenance-folate-0-4-to-1mg",
+      "priority": 28,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Palier > 12 sem. GA / post-partum — réduire à 0,4–1,0 mg/jour en entretien", "en": "Gestation > 12 wk / postpartum — step down to 0.4–1.0 mg/day maintenance" },
+      "rationale": {
+        "fr": "Après 12 semaines de gestation ou en post-partum/allaitement, la fermeture du tube neural est achevée : réduire la dose de 4–5 mg (ou 1,0 mg) vers 0,4–1,0 mg/jour d’acide folique via multivitamine prénatale.",
+        "en": "After 12 weeks GA or during postpartum/lactation, neural tube closure is complete: step down 4–5 mg (or 1.0 mg) regimens to 0.4–1.0 mg/day folic acid via daily prenatal multivitamin."
+      },
+      "when": {
+        "all": [
+          { "questionId": "gestational_stage", "in": ["pregnancy-gt-12w", "postpartum-lactation"] },
+          { "calculatorId": "sogc-ntd-folate-risk-tier", "gte": 1 },
+          { "questionId": "unexplained_neuro_or_seizure_emergency", "equals": false },
+          { "questionId": "excess_preformed_vit_a_or_retinoid", "equals": false },
+          { "questionId": "antiseizure_or_folate_antagonist", "equals": false },
+          { "questionId": "b12_deficiency_risk_or_unexplained_neuro", "equals": false }
+        ]
+      },
+      "citationRef": "sogc-folic-acid"
+    },
+    {
+      "id": "initiate-high-risk-folate-4-to-5mg",
+      "priority": 30,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Prescrire acide folique 4–5 mg/jour (risque élevé <= 12 sem. GA) + suivi à 12 semaines", "en": "Prescribe high-dose folic acid 4–5 mg/day (high NTD risk <= 12 wk GA) + 12-week step-down" },
+      "rationale": {
+        "fr": "Antécédent personnel/partenaire ou de grossesse antérieure d’ATN en préconception ou <= 12 sem. GA : 4–5 mg/j jusqu’à 12 semaines (puis 0,4–1,0 mg/j), sans carence B12 ni doublement de multivitamine.",
+        "en": "Personal/partner or prior-pregnancy NTD history in preconception or <= 12 wk GA: 4–5 mg/day until 12 weeks GA (then step down to 0.4–1.0 mg/day), with B12 cleared and without doubling MVs."
+      },
+      "when": {
+        "all": [
+          { "calculatorId": "sogc-ntd-folate-risk-tier", "gte": 10 },
+          { "questionId": "gestational_stage", "in": ["preconception", "pregnancy-le-12w"] },
+          { "questionId": "unexplained_neuro_or_seizure_emergency", "equals": false },
+          { "questionId": "excess_preformed_vit_a_or_retinoid", "equals": false },
+          { "questionId": "antiseizure_or_folate_antagonist", "equals": false },
+          { "questionId": "b12_deficiency_risk_or_unexplained_neuro", "equals": false }
+        ]
+      },
+      "citationRef": "sogc-folic-acid"
+    },
+    {
+      "id": "initiate-moderate-risk-folate-1mg",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Prescrire acide folique 1,0 mg/jour (risque modéré <= 12 sem. GA)", "en": "Prescribe folic acid 1.0 mg/day (moderate NTD risk <= 12 wk GA)" },
+      "rationale": {
+        "fr": "Facteur modéré (diabète, obésité, malabsorption, histoire familiale) en préconception ou <= 12 sem. GA : 1,0 mg/j jusqu’à 12 semaines puis 0,4–1,0 mg/j.",
+        "en": "Moderate NTD risk factor (diabetes, obesity, malabsorption, family NTD) in preconception or <= 12 wk GA: 1.0 mg/day through 12 weeks GA then 0.4–1.0 mg/day."
+      },
+      "when": {
+        "all": [
+          { "calculatorId": "sogc-ntd-folate-risk-tier", "gte": 1 },
+          { "calculatorId": "sogc-ntd-folate-risk-tier", "lte": 9 },
+          { "questionId": "gestational_stage", "in": ["preconception", "pregnancy-le-12w"] },
+          { "questionId": "personal_or_prior_pregnancy_ntd", "equals": false },
+          { "questionId": "unexplained_neuro_or_seizure_emergency", "equals": false },
+          { "questionId": "excess_preformed_vit_a_or_retinoid", "equals": false },
+          { "questionId": "antiseizure_or_folate_antagonist", "equals": false },
+          { "questionId": "b12_deficiency_risk_or_unexplained_neuro", "equals": false }
+        ]
+      },
+      "citationRef": "sogc-folic-acid"
+    },
+    {
+      "id": "initiate-low-risk-folate-0-4mg",
+      "priority": 50,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Recommander/prescrire multivitamine prénatale avec 0,4 mg/jour d’acide folique (risque faible)", "en": "Recommend/prescribe prenatal multivitamin with 0.4 mg/day folic acid (low NTD risk)" },
+      "rationale": {
+        "fr": "Aucun facteur de risque modéré ni élevé : multivitamine prénatale standard (0,4 à 1,0 mg d’acide folique, vitamine B12, fer et vitamine D) dès >= 2–3 mois préconception jusqu’à 4–6 sem. post-partum/allaitement.",
+        "en": "No moderate or high NTD risk factors: daily prenatal multivitamin (0.4–1.0 mg folic acid, vitamin B12, iron, vitamin D) from >= 2–3 months preconception through 4–6 weeks postpartum/lactation."
+      },
+      "when": {
+        "all": [
+          { "questionId": "gestational_stage", "in": ["preconception", "pregnancy-le-12w", "pregnancy-gt-12w", "postpartum-lactation"] },
+          { "questionId": "unexplained_neuro_or_seizure_emergency", "equals": false },
+          { "questionId": "excess_preformed_vit_a_or_retinoid", "equals": false },
+          { "questionId": "b12_deficiency_risk_or_unexplained_neuro", "equals": false },
+          { "questionId": "personal_or_prior_pregnancy_ntd", "equals": false },
+          { "questionId": "preexisting_diabetes", "equals": false },
+          { "questionId": "obesity_bmi_gt_30", "equals": false },
+          { "questionId": "antiseizure_or_folate_antagonist", "equals": false },
+          { "questionId": "gi_malabsorption_or_bariatric", "equals": false },
+          { "questionId": "family_history_ntd", "equals": false }
+        ]
+      },
+      "citationRef": "health-canada-folic-acid"
+    },
+    {
+      "id": "complete-perinatal-ntd-and-b12-screening",
+      "priority": 95,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Compléter la stratification ATN en 3 paliers, le dépistage B12 et la limite de vitamine A", "en": "Complete 3-tier NTD risk stratification, B12 screen, and vitamin A safety check" },
+      "rationale": {
+        "fr": "Données insuffisantes pour déterminer le palier de dose (0,4 mg, 1,0 mg ou 4–5 mg) : évaluer l’ensemble des facteurs de risque d’ATN, l’âge gestationnel, les anticonvulsivants, le risque B12 et l’apport en vitamine A.",
+        "en": "Incomplete intake: verify gestational timing, all NTD risk factors, antiseizure/folate-antagonist medications, B12 deficiency risk, and preformed vitamin A intake first."
+      },
+      "when": { "fallback": true },
+      "citationRef": "sogc-folic-acid"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "folic-acid-low-risk-0-4mg",
+      "line": "first-line",
+      "population": "pregnancy",
+      "medicationInn": "Folic acid + Prenatal multivitamin (0.4 mg tier)",
+      "route": "PO",
+      "regimen": {
+        "fr": "Multivitamine prénatale quotidienne fournissant 0,4 mg à 1,0 mg d’acide folique, >= 2,6 mcg de vitamine B12, 16–27 mg de fer et 400–600 UI de vitamine D",
+        "en": "Daily prenatal multivitamin supplying 0.4 mg to 1.0 mg folic acid, >= 2.6 mcg vitamin B12, 16–27 mg elemental iron, and 400–600 IU vitamin D"
+      },
+      "duration": {
+        "fr": "Dès >= 2–3 mois avant la conception, pendant toute la grossesse et 4–6 semaines post-partum (ou toute la durée de l’allaitement)",
+        "en": "From >= 2–3 months preconception, throughout pregnancy, and 4–6 weeks postpartum (or full duration of breastfeeding)"
+      },
+      "cautions": {
+        "fr": "Vérifier que la vitamine A préformée (rétinol) reste très inférieure à 10 000 UI/jour (privilégier le bêta-carotène). Espacer le fer de >= 2 heures du calcium, antiacides et IPP.",
+        "en": "Ensure preformed vitamin A (retinol) stays well below 10,000 IU/day (prefer beta-carotene formulas). Separate iron by >= 2 hours from calcium, antacids, and PPIs."
+      },
+      "citationRef": "sogc-folic-acid"
+    },
+    {
+      "id": "folic-acid-moderate-risk-1mg",
+      "line": "first-line",
+      "population": "pregnancy",
+      "medicationInn": "Folic acid + Prenatal multivitamin (1.0 mg tier)",
+      "route": "PO",
+      "regimen": {
+        "fr": "1,0 mg/jour d’acide folique (via multivitamine prénatale dosée à 1 mg + vitamine B12) jusqu’à 12 semaines de gestation, puis 0,4–1,0 mg/jour ensuite",
+        "en": "1.0 mg/day folic acid (prenatal multivitamin containing 1 mg + vitamin B12) through 12 weeks gestation, then 0.4–1.0 mg/day thereafter"
+      },
+      "duration": {
+        "fr": ">= 3 mois préconception jusqu’à 12 semaines GA (puis palier d’entretien 0,4–1,0 mg jusqu’à 4–6 sem. post-partum/allaitement)",
+        "en": ">= 3 months preconception through 12 weeks GA (then 0.4–1.0 mg/day maintenance until 4–6 wk postpartum/lactation)"
+      },
+      "cautions": {
+        "fr": "Indiqué si diabète préexistant, obésité (IMC > 30 SOGC / >= 35 Santé Canada), anticonvulsivant/antagoniste, malabsorption GI ou ATN familial. Doser la B12 si facteur de carence et limiter la vitamine A < 10 000 UI/j.",
+        "en": "Indicated for pre-existing diabetes, obesity (BMI > 30 SOGC / >= 35 Health Canada), AED/folate antagonist, GI malabsorption, or family NTD. Check serum B12 if risk factors exist and cap vitamin A < 10,000 IU/day."
+      },
+      "citationRef": "sogc-folic-acid"
+    },
+    {
+      "id": "folic-acid-high-risk-4-to-5mg",
+      "line": "special-population",
+      "population": "pregnancy",
+      "medicationInn": "Folic acid (high-dose 4–5 mg) + 1 Prenatal multivitamin",
+      "route": "PO",
+      "regimen": {
+        "fr": "4 à 5 mg/jour au total jusqu’à 12 sem. GA : 1 multivitamine prénatale (0,4–1 mg) + 3 à 4 cp de 1 mg d’acide folique (total 4 mg), OU 5 mg/j en cp unique + MV sans acide folique/avis MD (aucun cp de 4 mg au Canada); réduire à 0,4–1,0 mg/j après 12 sem.",
+        "en": "4 to 5 mg/day total until 12 wk GA: 1 prenatal MV (0.4–1 mg) + 3–4 x 1 mg folic acid tablets (4 mg total), OR 5 mg/day single-agent + folate-free MV/MD guidance (Canadian tablets: 0.4, 1, 5 mg—no 4 mg tablet); step down to 0.4–1.0 mg/day after 12 wk"
+      },
+      "duration": {
+        "fr": ">= 3 mois préconception jusqu’à 12 semaines GA, suivi d’un palier à 0,4–1,0 mg/jour jusqu’à 4–6 sem. post-partum/allaitement",
+        "en": ">= 3 months preconception to 12 weeks GA, then step down to 0.4–1.0 mg/day through 4–6 wk postpartum/lactation"
+      },
+      "maxDose": { "fr": "5 mg/jour jusqu’à 12 semaines de gestation", "en": "5 mg/day through 12 weeks gestation" },
+      "cautions": {
+        "fr": "NE JAMAIS doubler/multiplier les comprimés de multivitamines prénatales (risque de toxicité tératogène en vitamine A > 10 000 UI et surcharge en fer). Exclure une carence en vitamine B12 avant > 1 mg/j pour éviter le masquage hématologique.",
+        "en": "NEVER double/triple prenatal multivitamin tablets (risks teratogenic vitamin A > 10,000 IU and iron overload). Exclude vitamin B12 deficiency prior to > 1 mg/day to prevent masking anemia while neuropathy advances."
+      },
+      "citationRef": "health-canada-folic-acid"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "iron-calcium-antacid-ppi-separation",
+      "label": {
+        "fr": "Optimiser l’absorption du fer prénatal : espacer le comprimé contenant du fer d’au moins 2 heures des suppléments de calcium, produits laitiers abondants, antiacides et IPP; privilégier la prise avec de l’eau ou une source de vitamine C (ou au coucher si nausées).",
+        "en": "Optimize prenatal iron absorption: separate iron-containing supplements by >= 2 hours from calcium tablets, high-dairy meals, antacids, and PPIs; take with water or vitamin C (or at bedtime if morning nausea)."
+      },
+      "citationRef": "health-canada-folic-acid"
+    },
+    {
+      "id": "folate-rich-diet-and-teratogen-avoidance",
+      "label": {
+        "fr": "Alimentation riche en folates (légumes verts feuillus, légumineuses, produits céréaliers enrichis) et éviction stricte du foie/huile de foie de morue en excès, des mégadoses vitaminiques, de l’alcool et du tabac.",
+        "en": "Encourage folate-rich foods (leafy greens, legumes, fortified grains) alongside strict avoidance of excess liver/cod-liver oil, megadose vitamin A, alcohol, and tobacco."
+      },
+      "citationRef": "sogc-folic-acid"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-12-weeks-stepdown",
+      "timeframe": { "fr": "À 12 semaines de gestation (fin du 1er trimestre)", "en": "At 12 weeks gestational age (end of first trimester)" },
+      "criteria": {
+        "fr": "Fermeture du tube neural complétée et réduction planifiée des doses élevées (4–5 mg ou 1 mg) vers 0,4–1,0 mg/jour.",
+        "en": "Neural tube closure complete and planned step-down from high/moderate doses (4–5 mg or 1 mg) to 0.4–1.0 mg/day maintenance."
+      },
+      "actionIfNotImproved": {
+        "fr": "Vérifier l’observance, l’état nutritionnel, la tolérance digestive au fer et les résultats sériques de vitamine B12/ferritine avec le clinicien périnatal.",
+        "en": "Review adherence, GI iron tolerability, and serum B12/ferritin labs with the prenatal care provider."
+      },
+      "citationRef": "sogc-folic-acid"
+    },
+    {
+      "id": "followup-postpartum-lactation-4-6w",
+      "timeframe": { "fr": "4 à 6 semaines post-partum et durant l’allaitement", "en": "4 to 6 weeks postpartum and during lactation" },
+      "criteria": {
+        "fr": "Poursuite de la multivitamine prénatale à 0,4–1,0 mg d’acide folique tant que l’allaitement se poursuit.",
+        "en": "Continued prenatal multivitamin providing 0.4–1.0 mg folic acid for 4–6 weeks postpartum and throughout breastfeeding."
+      },
+      "actionIfNotImproved": {
+        "fr": "Réévaluer les apports en fer, vitamine D et calcium en cas de fatigue post-partum ou de carence persistante.",
+        "en": "Reassess iron, vitamin D, and calcium status if postpartum fatigue or persistent deficiency occurs."
+      },
+      "citationRef": "health-canada-folic-acid"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "stratify-3-tier-sogc-ntd-risk",
+      "label": { "fr": "Classer dans le palier SOGC exact (faible 0,4 mg, modéré 1,0 mg, élevé 4–5 mg) et planifier le palier à 12 semaines.", "en": "Assign exact SOGC NTD risk tier (low 0.4 mg, moderate 1.0 mg, high 4–5 mg) and schedule 12-week step-down." },
+      "citationRef": "sogc-folic-acid"
+    },
+    {
+      "id": "screen-b12-and-vitamin-a-10000-limit",
+      "label": { "fr": "Vérifier le risque de carence en B12 avant > 1 mg/j de folate et limiter la vitamine A préformée <= 10 000 UI/j (sans doubler les MV).", "en": "Screen B12 deficiency before > 1 mg/day folate and enforce preformed vitamin A <= 10,000 IU/day (never double MVs)." },
+      "citationRef": "health-canada-folic-acid"
+    },
+    {
+      "id": "counsel-iron-separation-2h",
+      "label": { "fr": "Conseiller l’espacement de >= 2 h entre le fer prénatal et le calcium, les antiacides ou les IPP.", "en": "Counsel >= 2 h separation between prenatal iron and calcium, antacids, or PPIs." },
+      "citationRef": "health-canada-folic-acid"
+    }
+  ],
+  "actionTemplates": [
+    { "id": "record-perinatal-folate-tier", "label": { "fr": "Consigner le palier de risque ATN, le statut B12/vitamine A et le calendrier de réduction à 12 sem. au dossier chiffré local.", "en": "Record NTD risk tier, B12/vitamin A screening, and 12-week step-down plan in local encrypted chart." } },
+    { "id": "notify-obstetric-provider", "label": { "fr": "Transmettre l’avis de supplémentation (ou demande de bilan B12/révision anticonvulsivant) au médecin ou à la sage-femme.", "en": "Send supplementation notice (or B12 lab / AED optimization request) to physician, OB, or midwife." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-supplementation-vitaminique-en-perinatalite"
+  ]
+}

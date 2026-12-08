@@ -17,7 +17,7 @@ test.after(() => fs.rmSync(root, { recursive: true, force: true }));
 test('the static build produces every public page and generated module', () => {
   for (const file of [
     'index.html', 'formulaire.html', 'intake.js', 'intake.css', 'date-input.js', 'connexion.html', 'equipe.html', 'staff-discovery.js',
-    'inscription.html', 'register.js', 'invitation.html', 'invite-central.js', 'documents.html', 'llms.txt',
+    'inscription.html', 'register.js', 'invitation.html', 'invite-central.js', 'documents.html', 'llms.txt', 'manifest.webmanifest',
     'demo-origin.html', 'demo-origin.css', 'remise.html', 'remise.js', 'consultation-handoff.js', 'don.html', 'don.js', 'site-lang.js', '_redirects',
     'robots.txt', 'sitemap.xml', '404.html', '_headers',
   ]) assert.ok(exists(file), file);
@@ -106,7 +106,7 @@ test('the build ships crawl assets and a real 404 without inline code', () => {
   assert.match(notFound, /href="\/">/);
   assert.match(notFound, /href="\/patient">/);
   assert.match(notFound, /styles\.css\?v=20261206-ux1/);
-  assert.match(notFound, /theme\.js\?v=20261130-s5a-r4/);
+  assert.match(notFound, /theme\.js\?v=20261207-audit/);
   assert.doesNotMatch(notFound, /<style\b|<script(?![^>]*\bsrc=)/i);
   assert.doesNotMatch(notFound, /\son[a-z]+=/i);
 });
@@ -144,7 +144,8 @@ test('public pages canonicalize to clean URLs and carry complete metadata', () =
 
 test('_routes.json keeps the CDN modules out of the API proxy function', () => {
   const routes = JSON.parse(read('_routes.json'));
-  assert.deepEqual(routes.include, ['/relay/v1/*', '/mcp', '/status', '/api/donate/*', '/api/email-receipt', '/api/ai/*', '/api/telnyx/*', '/p/*']);
+  assert.deepEqual(routes.include, ['/relay/v1/*', '/mcp', '/status', '/api/donate/*', '/api/email-receipt', '/api/direct-link', '/api/ai/*', '/api/places/*', '/api/telnyx/*', '/api/remote-vault/*', '/p/*']);
+  assert.match(CSP, /manifest-src 'self'/);
   for (const file of ['/relay/v1/envelope.js', '/relay/v1/ramq.js', '/relay/v1/clinical-metrics.js']) {
     assert.ok(routes.exclude.includes(file), file);
   }
@@ -488,6 +489,42 @@ test('relay proxy defaults to local-first 404 for handoff routes unless CONSULTA
   assert.equal((await enabledRes.json()).seen, '/relay/v1/handoff/pharmacy-config');
 });
 
+test('relay proxy forwards BYOK AI headers strictly on AI handoff routes', async () => {
+  const { onRequest } = await import('../functions/relay/v1/[[path]].js');
+  const seenHeaders = {};
+  const upstream = {
+    fetch: async (req) => {
+      const p = new URL(req.url).pathname;
+      seenHeaders[p] = {
+        provider: req.headers.get('x-ps-ai-provider'),
+        key: req.headers.get('x-ps-ai-key'),
+      };
+      return Response.json({ ok: true });
+    },
+  };
+  const aiHeaders = {
+    'content-type': 'application/json',
+    'x-ps-ai-provider': 'openrouter',
+    'x-ps-ai-key': 'sk-or-byok-test',
+  };
+  await onRequest({
+    request: new Request('https://pharmasoins.ca/relay/v1/handoff/pharmacy-ai-analyze', {
+      method: 'POST', headers: aiHeaders, body: '{}',
+    }),
+    env: { CONSULTATION: upstream, RELAY: upstream, CONSULTATION_CLOUD_ENABLED: 'true' },
+  });
+  await onRequest({
+    request: new Request('https://pharmasoins.ca/relay/v1/handoff/pharmacy-config', {
+      method: 'GET', headers: aiHeaders,
+    }),
+    env: { CONSULTATION: upstream, RELAY: upstream, CONSULTATION_CLOUD_ENABLED: 'true' },
+  });
+  assert.equal(seenHeaders['/relay/v1/handoff/pharmacy-ai-analyze']?.provider, 'openrouter');
+  assert.equal(seenHeaders['/relay/v1/handoff/pharmacy-ai-analyze']?.key, 'sk-or-byok-test');
+  assert.equal(seenHeaders['/relay/v1/handoff/pharmacy-config']?.provider, null);
+  assert.equal(seenHeaders['/relay/v1/handoff/pharmacy-config']?.key, null);
+});
+
 test('all Pages Functions emit Strict-Transport-Security and anti-sniff/framing headers', async () => {
   const cases = [
     ['../functions/status.js', () => new Request('https://pharmasoins.ca/status', { method: 'GET' }), {}],
@@ -496,16 +533,23 @@ test('all Pages Functions emit Strict-Transport-Security and anti-sniff/framing 
     ['../functions/relay/v1/[[path]].js', () => new Request('https://pharmasoins.ca/relay/v1/terms', { method: 'GET' }), {}],
     ['../functions/api/donate/checkout.js', () => new Request('https://pharmasoins.ca/api/donate/checkout', { method: 'GET' }), {}],
     ['../functions/api/email-receipt.js', () => new Request('https://pharmasoins.ca/api/email-receipt', { method: 'GET' }), {}],
+    ['../functions/api/direct-link.js', () => new Request('https://pharmasoins.ca/api/direct-link', { method: 'GET' }), {}],
     ['../functions/api/ai/questions.js', () => new Request('https://pharmasoins.ca/api/ai/questions', { method: 'GET' }), {}],
     ['../functions/api/ai/analyze.js', () => new Request('https://pharmasoins.ca/api/ai/analyze', { method: 'GET' }), {}],
     ['../functions/api/ai/assist.js', () => new Request('https://pharmasoins.ca/api/ai/assist', { method: 'GET' }), {}],
     ['../functions/api/ai/translate.js', () => new Request('https://pharmasoins.ca/api/ai/translate', { method: 'GET' }), {}],
+    ['../functions/api/ai/status.js', () => new Request('https://pharmasoins.ca/api/ai/status', { method: 'GET' }), {}],
+    ['../functions/api/ai/test.js', () => new Request('https://pharmasoins.ca/api/ai/test', { method: 'GET' }), {}],
+    ['../functions/api/ai/openrouter-exchange.js', () => new Request('https://pharmasoins.ca/api/ai/openrouter-exchange', { method: 'GET' }), {}],
+    ['../functions/api/places/search.js', () => new Request('https://pharmasoins.ca/api/places/search', { method: 'GET' }), {}],
+    ['../functions/api/places/detail.js', () => new Request('https://pharmasoins.ca/api/places/detail', { method: 'GET' }), {}],
     ['../functions/api/telnyx/fax-webhook.js', () => new Request('https://pharmasoins.ca/api/telnyx/fax-webhook', { method: 'GET' }), {}],
   ];
   for (const [modPath, makeReq, params] of cases) {
     const mod = await import(modPath);
     const res = await mod.onRequest({ request: makeReq(), env: {}, params });
     for (const [name, value] of [
+      ['content-security-policy', "default-src 'none'; frame-ancestors 'none'"],
       ['strict-transport-security', 'max-age=31536000'],
       ['x-content-type-options', 'nosniff'],
       ['x-frame-options', 'DENY'],
@@ -514,5 +558,197 @@ test('all Pages Functions emit Strict-Transport-Security and anti-sniff/framing 
     ]) {
       assert.equal(res.headers.get(name), value, `${modPath} missing ${name}`);
     }
+  }
+});
+
+test('/api/ai/* and /api/places/* enforce strict same-origin POSTs, rate limits, and BYOK validation without silent server fallback', async () => {
+  const { resetPagesRateLimits } = await import('../cloudflare/worker/pages-guard.mjs');
+  const { onRequest: onAiTest } = await import('../functions/api/ai/test.js');
+  const { onRequest: onAiQuestions } = await import('../functions/api/ai/questions.js');
+  const { onRequest: onPlacesSearch } = await import('../functions/api/places/search.js');
+  const { placesSearch } = await import('../cloudflare/worker/consultation-places.mjs');
+
+  resetPagesRateLimits();
+  try {
+    // Missing Origin on POST is refused (no anonymous non-browser API bypass).
+    const noOriginRes = await onAiQuestions({
+      request: new Request('https://pharmasoins.ca/api/ai/questions', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ locale: 'fr', motif: 'Mal de gorge' }),
+      }),
+      env: {},
+    });
+    assert.equal(noOriginRes.status, 403);
+    assert.equal((await noOriginRes.json()).code, 'origin-refused');
+
+    // Cross-site sec-fetch-site is refused even with matching Origin.
+    const crossSiteRes = await onPlacesSearch({
+      request: new Request('https://pharmasoins.ca/api/places/search', {
+        method: 'POST',
+        headers: {
+          origin: 'https://pharmasoins.ca',
+          'sec-fetch-site': 'cross-site',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ query: 'Pharmaprix' }),
+      }),
+      env: { PLACES_STUB: '1' },
+    });
+    assert.equal(crossSiteRes.status, 403);
+
+    // Invalid BYOK headers/body fail closed 400 config-invalid rather than falling back to server OPENCODE_GO_API_KEY.
+    const badByokTest = await onAiTest({
+      request: new Request('https://pharmasoins.ca/api/ai/test', {
+        method: 'POST',
+        headers: {
+          origin: 'https://pharmasoins.ca',
+          'sec-fetch-site': 'same-origin',
+          'cf-connecting-ip': '198.51.100.10',
+          'content-type': 'application/json',
+          'x-ps-ai-provider': 'openrouter',
+          'x-ps-ai-key': 'bad',
+        },
+        body: '{}',
+      }),
+      env: { OPENCODE_GO_API_KEY: 'sk-server-must-not-run' },
+    });
+    assert.equal(badByokTest.status, 400);
+    assert.equal((await badByokTest.json()).code, 'config-invalid');
+
+    // Non-loopback /api/ai/test without BYOK returns readiness statusOnly without invoking upstream LLM keys.
+    const statusOnlyTest = await onAiTest({
+      request: new Request('https://pharmasoins.ca/api/ai/test', {
+        method: 'POST',
+        headers: {
+          origin: 'https://pharmasoins.ca',
+          'sec-fetch-site': 'same-origin',
+          'cf-connecting-ip': '198.51.100.11',
+          'content-type': 'application/json',
+        },
+        body: '{}',
+      }),
+      env: { OPENCODE_GO_API_KEY: 'sk-server-status-check' },
+    });
+    assert.equal(statusOnlyTest.status, 200);
+    const statusJson = await statusOnlyTest.json();
+    assert.equal(statusJson.ok, true);
+    assert.equal(statusJson.statusOnly, true);
+    assert.equal(statusJson.code, 'managed-ready');
+
+    // /api/ai/test enforces 6 requests/min per IP.
+    for (let i = 0; i < 6; i += 1) {
+      const ok = await onAiTest({
+        request: new Request('https://pharmasoins.ca/api/ai/test', {
+          method: 'POST',
+          headers: {
+            origin: 'https://pharmasoins.ca',
+            'cf-connecting-ip': '198.51.100.12',
+            'content-type': 'application/json',
+          },
+          body: '{}',
+        }),
+        env: {},
+      });
+      assert.equal(ok.status, 200);
+    }
+    const throttled = await onAiTest({
+      request: new Request('https://pharmasoins.ca/api/ai/test', {
+        method: 'POST',
+        headers: {
+          origin: 'https://pharmasoins.ca',
+          'cf-connecting-ip': '198.51.100.12',
+          'content-type': 'application/json',
+        },
+        body: '{}',
+      }),
+      env: {},
+    });
+    assert.equal(throttled.status, 429);
+    assert.equal((await throttled.json()).code, 'rate-limited');
+
+    // placesSearch avoids automatic 3-call Google API fan-out for non-address tokens returning 0 pharmacy autocomplete hits.
+    let googleCalls = 0;
+    const oneCallRes = await placesSearch(
+      { GOOGLE_PLACES_API_KEY: 'AIzaTestGooglePlacesKey_1234567890' },
+      { query: 'zzzznotanaddress' },
+      async () => {
+        googleCalls += 1;
+        return Response.json({ suggestions: [] });
+      },
+      { mode: 'pharmacy' },
+    );
+    assert.equal(oneCallRes.status, 200);
+    assert.equal(googleCalls, 1);
+  } finally {
+    resetPagesRateLimits();
+  }
+});
+
+test('Wave 3A: Pages API endpoints cover POST validation, 400/403/405/413, and stub responses', async () => {
+  const { resetPagesRateLimits } = await import('../cloudflare/worker/pages-guard.mjs');
+  const { onRequest: onExchange } = await import('../functions/api/ai/openrouter-exchange.js');
+  const { onRequest: onAiTest } = await import('../functions/api/ai/test.js');
+  const { onRequest: onAiStatus } = await import('../functions/api/ai/status.js');
+  const { onRequest: onPlacesSearch } = await import('../functions/api/places/search.js');
+  const { onRequest: onPlacesDetail } = await import('../functions/api/places/detail.js');
+
+  const mkPost = (url, body, headers = {}) => new Request(url, {
+    method: 'POST',
+    headers: {
+      origin: 'https://pharmasoins.ca',
+      'sec-fetch-site': 'same-origin',
+      'cf-connecting-ip': '198.51.100.77',
+      'content-type': 'application/json',
+      ...headers,
+    },
+    body,
+  });
+
+  resetPagesRateLimits();
+  try {
+    // /api/ai/status: GET 200, POST 405.
+    assert.equal((await onAiStatus({ request: new Request('https://pharmasoins.ca/api/ai/status', { method: 'POST' }), env: {} })).status, 405);
+    const statusOk = await onAiStatus({ request: new Request('https://pharmasoins.ca/api/ai/status'), env: { OPENCODE_GO_API_KEY: 'sk-secret-must-not-leak' } });
+    assert.equal(statusOk.status, 200);
+    const statusBody = await statusOk.json();
+    assert.equal(statusBody.defaultConfigured, true);
+    assert.equal(JSON.stringify(statusBody).includes('sk-secret-must-not-leak'), false);
+
+    // /api/ai/openrouter-exchange: 405 GET, 403 bad Origin, 400 malformed/missing code, 413 >4KB.
+    assert.equal((await onExchange({ request: new Request('https://pharmasoins.ca/api/ai/openrouter-exchange') })).status, 405);
+    assert.equal((await onExchange({ request: new Request('https://pharmasoins.ca/api/ai/openrouter-exchange', { method: 'POST', body: '{}' }) })).status, 403);
+    assert.equal((await onExchange({ request: mkPost('https://pharmasoins.ca/api/ai/openrouter-exchange', '{bad') })).status, 400);
+    assert.equal((await onExchange({ request: mkPost('https://pharmasoins.ca/api/ai/openrouter-exchange', JSON.stringify({ code: '' })) })).status, 400);
+    assert.equal((await onExchange({ request: mkPost('https://pharmasoins.ca/api/ai/openrouter-exchange', JSON.stringify({ code: 'x'.repeat(5000) })) })).status, 413);
+
+    // /api/ai/test: 405 GET, 400 invalid-provider BYOK body, 413 >16KB.
+    assert.equal((await onAiTest({ request: new Request('https://pharmasoins.ca/api/ai/test'), env: {} })).status, 405);
+    assert.equal((await onAiTest({ request: mkPost('https://pharmasoins.ca/api/ai/test', JSON.stringify({ provider: 'bogus', apiKey: 'sk-1234567890' })), env: {} })).status, 400);
+    assert.equal((await onAiTest({ request: mkPost('https://pharmasoins.ca/api/ai/test', JSON.stringify({ pad: 'a'.repeat(17000) })), env: {} })).status, 413);
+
+    // /api/places/search: 200 GET, 405 DELETE, 403 bad Origin, 400 invalid JSON, 413 >16KB, 404 disabled, 200 stub.
+    const placesStatus = await onPlacesSearch({ request: new Request('https://pharmasoins.ca/api/places/search'), env: { PLACES_STUB: '1' } });
+    assert.equal(placesStatus.status, 200);
+    assert.equal((await placesStatus.json()).stub, true);
+    assert.equal((await onPlacesSearch({ request: new Request('https://pharmasoins.ca/api/places/search', { method: 'DELETE' }), env: {} })).status, 405);
+    assert.equal((await onPlacesSearch({ request: new Request('https://pharmasoins.ca/api/places/search', { method: 'POST', body: '{}' }), env: {} })).status, 403);
+    assert.equal((await onPlacesSearch({ request: mkPost('https://pharmasoins.ca/api/places/search', '{bad'), env: { PLACES_STUB: '1' } })).status, 400);
+    assert.equal((await onPlacesSearch({ request: mkPost('https://pharmasoins.ca/api/places/search', JSON.stringify({ query: 'a'.repeat(17000) })), env: { PLACES_STUB: '1' } })).status, 413);
+    assert.equal((await onPlacesSearch({ request: mkPost('https://pharmasoins.ca/api/places/search', JSON.stringify({ query: 'Pharmacie' })), env: {} })).status, 404);
+    const searchStub = await onPlacesSearch({ request: mkPost('https://pharmasoins.ca/api/places/search', JSON.stringify({ query: 'Pharmacie', mode: 'address' })), env: { PLACES_STUB: '1' } });
+    assert.equal(searchStub.status, 200);
+    assert.ok((await searchStub.json()).suggestions.length >= 1);
+
+    // /api/places/detail: 405 GET, 403 missing Origin, 400 invalid placeId, 413 >16KB, 200 stub.
+    assert.equal((await onPlacesDetail({ request: new Request('https://pharmasoins.ca/api/places/detail'), env: {} })).status, 405);
+    assert.equal((await onPlacesDetail({ request: new Request('https://pharmasoins.ca/api/places/detail', { method: 'POST', body: '{}' }), env: {} })).status, 403);
+    assert.equal((await onPlacesDetail({ request: mkPost('https://pharmasoins.ca/api/places/detail', JSON.stringify({ placeId: '../bad' })), env: { PLACES_STUB: '1' } })).status, 400);
+    assert.equal((await onPlacesDetail({ request: mkPost('https://pharmasoins.ca/api/places/detail', JSON.stringify({ placeId: 'a'.repeat(17000) })), env: { PLACES_STUB: '1' } })).status, 413);
+    const detailStub = await onPlacesDetail({ request: mkPost('https://pharmasoins.ca/api/places/detail', JSON.stringify({ placeId: 'stub-pharmacie-nord' })), env: { PLACES_STUB: '1' } });
+    assert.equal(detailStub.status, 200);
+    assert.equal((await detailStub.json()).address.province, 'QC');
+  } finally {
+    resetPagesRateLimits();
   }
 });

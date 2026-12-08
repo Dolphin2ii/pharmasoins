@@ -17,6 +17,7 @@ import { handoffCopy } from '/consultation-handoff-copy.js';
 import { bindHandoff, closedHandoff, drawHandoff, handoffFetch } from '/consultation-handoff.js';
 import { clearDraft, readContact, readDraft, saveDraft, saveLocalHandoff } from '/consultation-local.js';
 import { followupCopy, followupDate, statusLabel } from '/consultation-followup-copy.js';
+import { getPlacesStatus, attachPlacesAutocomplete } from '/places-autocomplete.js';
 
 const $ = (id) => document.getElementById(id);
 const PUBLIC_OPERATIONS = new Set(['intake.verifyKey', 'intake.create', 'intake.load', 'intake.save', 'intake.submit', 'intake.slots', 'tracking.status']);
@@ -906,6 +907,15 @@ const FORM_CHROME_UX = {
     directSentTitle: 'Demande transmise directement à la pharmacie',
     directBanner: 'Envoi direct : votre demande sera transmise directement à {pharmacy}.',
     addressStubHint: 'Saisie libre de l’adresse (autocomplétion Google Places inactive en aperçu local).',
+    phoneHandoffBtn: 'Continuer sur mon téléphone',
+    phoneHandoffTitle: 'Continuer sur votre téléphone',
+    phoneHandoffDesc: 'Scannez ce code QR avec l’appareil photo de votre téléphone pour ouvrir ce formulaire et utiliser la dictée vocale ou l’appareil photo.',
+    phoneHandoffQrAlt: 'Code QR pour ouvrir le formulaire sur votre téléphone',
+    phoneHandoffNote: 'Aucun renseignement personnel n’est inclus dans ce code QR.',
+    phoneHandoffCopy: 'Copier le lien',
+    phoneHandoffCopied: 'Lien copié.',
+    phoneHandoffCopyFail: 'Impossible de copier le lien.',
+    phoneHandoffClose: 'Fermer',
   },
   en: {
     brandSub: 'Pharmacy · Quebec', navPatient: 'Patient', navMyRequests: 'My requests', navHome: 'Home',
@@ -923,6 +933,15 @@ const FORM_CHROME_UX = {
     directSentTitle: 'Request sent directly to your pharmacy',
     directBanner: 'Direct delivery: your request will go straight to {pharmacy}.',
     addressStubHint: 'Enter your address manually (Google Places autocomplete inactive in local preview).',
+    phoneHandoffBtn: 'Continue on my phone',
+    phoneHandoffTitle: 'Continue on your phone',
+    phoneHandoffDesc: 'Scan this QR code with your phone camera to open this form and use voice dictation or your camera.',
+    phoneHandoffQrAlt: 'QR code to open this form on your phone',
+    phoneHandoffNote: 'No personal information is included in this QR code.',
+    phoneHandoffCopy: 'Copy link',
+    phoneHandoffCopied: 'Link copied.',
+    phoneHandoffCopyFail: 'Could not copy link.',
+    phoneHandoffClose: 'Close',
   },
   vi: {
     brandSub: 'Nhà thuốc · Québec', navPatient: 'Bệnh nhân', navMyRequests: 'Yêu cầu của tôi', navHome: 'Trang chủ',
@@ -940,6 +959,15 @@ const FORM_CHROME_UX = {
     directSentTitle: 'Yêu cầu đã được gửi trực tiếp đến nhà thuốc',
     directBanner: 'Gửi trực tiếp: yêu cầu của bạn sẽ được gửi thẳng đến {pharmacy}.',
     addressStubHint: 'Nhập địa chỉ thủ công (gợi ý Google Places không hoạt động ở chế độ xem trước cục bộ).',
+    phoneHandoffBtn: 'Tiếp tục trên điện thoại',
+    phoneHandoffTitle: 'Tiếp tục trên điện thoại của bạn',
+    phoneHandoffDesc: 'Quét mã QR này bằng camera điện thoại để mở biểu mẫu này và dùng đọc chính tả hoặc camera.',
+    phoneHandoffQrAlt: 'Mã QR để mở biểu mẫu này trên điện thoại của bạn',
+    phoneHandoffNote: 'Mã QR này không chứa bất kỳ thông tin cá nhân nào.',
+    phoneHandoffCopy: 'Sao chép liên kết',
+    phoneHandoffCopied: 'Đã sao chép liên kết.',
+    phoneHandoffCopyFail: 'Không thể sao chép liên kết.',
+    phoneHandoffClose: 'Đóng',
   },
   es: {
     brandSub: 'Farmacia · Québec', navPatient: 'Paciente', navMyRequests: 'Mis solicitudes', navHome: 'Inicio',
@@ -957,6 +985,15 @@ const FORM_CHROME_UX = {
     directSentTitle: 'Solicitud enviada directamente a la farmacia',
     directBanner: 'Envío directo: su solicitud se enviará directamente a {pharmacy}.',
     addressStubHint: 'Escriba su dirección manualmente (autocompletado desactivado en vista local).',
+    phoneHandoffBtn: 'Continuar en mi teléfono',
+    phoneHandoffTitle: 'Continuar en su teléfono',
+    phoneHandoffDesc: 'Escanee este código QR con la cámara de su teléfono para abrir este formulario y usar el dictado por voz o la cámara.',
+    phoneHandoffQrAlt: 'Código QR para abrir este formulario en su teléfono',
+    phoneHandoffNote: 'No se incluye ninguna información personal en este código QR.',
+    phoneHandoffCopy: 'Copiar enlace',
+    phoneHandoffCopied: 'Enlace copiado.',
+    phoneHandoffCopyFail: 'No se pudo copiar el enlace.',
+    phoneHandoffClose: 'Cerrar',
   },
   el: {
     brandSub: 'Φαρμακείο · Κεμπέκ', navPatient: 'Ασθενής', navMyRequests: 'Τα αιτήματά μου', navHome: 'Αρχική',
@@ -974,6 +1011,15 @@ const FORM_CHROME_UX = {
     directSentTitle: 'Το αίτημα στάλθηκε απευθείας στο φαρμακείο',
     directBanner: 'Άμεση αποστολή: το αίτημά σας θα σταλεί απευθείας στο {pharmacy}.',
     addressStubHint: 'Εισαγάγετε τη διεύθυνση χειροκίνητα (η αυτόματη συμπλήρωση είναι ανενεργή τοπικά).',
+    phoneHandoffBtn: 'Συνέχεια στο τηλέφωνό μου',
+    phoneHandoffTitle: 'Συνέχεια στο τηλέφωνό σας',
+    phoneHandoffDesc: 'Σαρώστε αυτόν τον κωδικό QR με την κάμερα του τηλεφώνου σας για να ανοίξετε τη φόρμα και να χρησιμοποιήσετε φωνητική υπαγόρευση ή την κάμερα.',
+    phoneHandoffQrAlt: 'Κωδικός QR για άνοιγμα αυτής της φόρμας στο τηλέφωνό σας',
+    phoneHandoffNote: 'Δεν περιλαμβάνεται καμία προσωπική πληροφορία σε αυτόν τον κωδικό QR.',
+    phoneHandoffCopy: 'Αντιγραφή συνδέσμου',
+    phoneHandoffCopied: 'Ο σύνδεσμος αντιγράφηκε.',
+    phoneHandoffCopyFail: 'Δεν ήταν δυνατή η αντιγραφή του συνδέσμου.',
+    phoneHandoffClose: 'Κλείσιμο',
   },
   it: {
     brandSub: 'Farmacia · Québec', navPatient: 'Paziente', navMyRequests: 'Le mie richieste', navHome: 'Home',
@@ -991,6 +1037,15 @@ const FORM_CHROME_UX = {
     directSentTitle: 'Richiesta inviata direttamente alla farmacia',
     directBanner: 'Invio diretto: la sua richiesta verrà trasmessa direttamente a {pharmacy}.',
     addressStubHint: 'Inserisca l’indirizzo manualmente (autocompletamento non attivo in anteprima locale).',
+    phoneHandoffBtn: 'Continua sul mio telefono',
+    phoneHandoffTitle: 'Continua sul tuo telefono',
+    phoneHandoffDesc: 'Inquadra questo codice QR con la fotocamera del telefono per aprire il modulo e usare la dettatura vocale o la fotocamera.',
+    phoneHandoffQrAlt: 'Codice QR per aprire questo modulo sul telefono',
+    phoneHandoffNote: 'Questo codice QR non contiene alcuna informazione personale.',
+    phoneHandoffCopy: 'Copia link',
+    phoneHandoffCopied: 'Link copiato.',
+    phoneHandoffCopyFail: 'Impossibile copiare il link.',
+    phoneHandoffClose: 'Chiudi',
   },
   'zh-Hans': {
     brandSub: '药房 · 魁北克', navPatient: '患者', navMyRequests: '我的请求', navHome: '首页',
@@ -1008,6 +1063,15 @@ const FORM_CHROME_UX = {
     directSentTitle: '请求已直接发送至药房',
     directBanner: '直接发送：您的请求将直接发送至 {pharmacy}。',
     addressStubHint: '请手动输入地址（本地预览未启用地址自动补全）。',
+    phoneHandoffBtn: '在手机上继续',
+    phoneHandoffTitle: '在您的手机上继续',
+    phoneHandoffDesc: '使用手机相机扫描此二维码即可在手机上打开此表格，并使用语音输入或拍照功能。',
+    phoneHandoffQrAlt: '在手机上打开此表格的二维码',
+    phoneHandoffNote: '此二维码不包含任何个人信息。',
+    phoneHandoffCopy: '复制链接',
+    phoneHandoffCopied: '链接已复制。',
+    phoneHandoffCopyFail: '无法复制链接。',
+    phoneHandoffClose: '关闭',
   },
   'zh-Hant': {
     brandSub: '藥局 · 魁北克', navPatient: '患者', navMyRequests: '我的請求', navHome: '首頁',
@@ -1025,6 +1089,15 @@ const FORM_CHROME_UX = {
     directSentTitle: '請求已直接傳送至藥局',
     directBanner: '直接傳送：您的請求將直接傳送至 {pharmacy}。',
     addressStubHint: '請手動輸入地址（本機預覽未啟用地址自動補全）。',
+    phoneHandoffBtn: '在手機上繼續',
+    phoneHandoffTitle: '在您的手機上繼續',
+    phoneHandoffDesc: '使用手機相機掃描此 QR 碼即可在手機上開啟此表單，並使用語音輸入或拍照功能。',
+    phoneHandoffQrAlt: '在手機上開啟此表單的 QR 碼',
+    phoneHandoffNote: '此 QR 碼不包含任何個人資訊。',
+    phoneHandoffCopy: '複製連結',
+    phoneHandoffCopied: '連結已複製。',
+    phoneHandoffCopyFail: '無法複製連結。',
+    phoneHandoffClose: '關閉',
   },
 };
 for (const [locale, copy] of Object.entries(FORM_CHROME_UX)) Object.assign(STATIC[locale], copy);
@@ -1178,6 +1251,20 @@ function syncClinixioChromeText() {
   if (photoThumb) photoThumb.alt = staticText('photoPreviewAlt');
   const extraSummary = $('intake-classic-symptoms-summary');
   if (extraSummary) extraSummary.textContent = staticText('extraSymptomsSummary');
+  const phoneLabel = $('phone-handoff-label');
+  if (phoneLabel) phoneLabel.textContent = staticText('phoneHandoffBtn');
+  const phoneTitle = $('phone-handoff-title');
+  if (phoneTitle) phoneTitle.textContent = staticText('phoneHandoffTitle');
+  const phoneDesc = $('phone-handoff-desc');
+  if (phoneDesc) phoneDesc.textContent = staticText('phoneHandoffDesc');
+  const phoneQr = $('phone-handoff-qr');
+  if (phoneQr) phoneQr.setAttribute('aria-label', staticText('phoneHandoffQrAlt'));
+  const phoneNote = $('phone-handoff-note');
+  if (phoneNote) phoneNote.textContent = staticText('phoneHandoffNote');
+  const phoneCopy = $('phone-handoff-copy');
+  if (phoneCopy) phoneCopy.textContent = staticText('phoneHandoffCopy');
+  const phoneClose = $('phone-handoff-close');
+  if (phoneClose) phoneClose.textContent = staticText('phoneHandoffClose');
 }
 
 function canSwitchLanguage() {
@@ -1196,6 +1283,8 @@ function syncLanguagePickerLock() {
   if (select) select.disabled = !allowed;
   const prefs = $('intake-preferences') ?? document.querySelector?.('.intake-preferences');
   if (prefs) prefs.hidden = Boolean(state.standalone && !allowed);
+  const phoneBtn = $('phone-handoff-btn');
+  if (phoneBtn) phoneBtn.hidden = Boolean(state.kiosk || !allowed || $('view-closed')?.hidden === false);
 }
 
 function setLocale(locale, { persist = true } = {}) {
@@ -1608,7 +1697,6 @@ async function selectPharmacy(pharmacy) {
   box.classList.toggle('conflict', changed);
 
   const name = document.createElement('p');
-  name.innerHTML = '';
   const strong = document.createElement('strong');
   strong.textContent = pharmacy.name;
   name.append(strong, document.createTextNode(` · ${formatPhone(pharmacy.phone)}`));
@@ -3240,7 +3328,7 @@ async function loadAdaptiveQuestionsForStage1({ force = false } = {}) {
 
   const applyQuestions = (rawQuestions, topicLabel, source) => {
     let questions = Array.isArray(rawQuestions) && rawQuestions.length
-      ? (source === 'opencode-go' ? rawQuestions : localizeKnownQuestions(rawQuestions, topic, locale))
+      ? (source && source !== 'protocol-local' ? rawQuestions : localizeKnownQuestions(rawQuestions, topic, locale))
       : fallback.questions;
     if (category === 'consultation' && topic !== 'cou' && topic !== 'hypertension') {
       questions = ensureSevenDimensionsClient(questions, locale);
@@ -3481,7 +3569,11 @@ function attachIntakeIdentityControls() {
   initializing = false;
 }
 
+let detachAddressAutocomplete = null;
+
 function attachAddressAutocomplete() {
+  detachAddressAutocomplete?.();
+  detachAddressAutocomplete = null;
   const address = $('private-address');
   const postal = $('private-postalCode');
   if (!address) return;
@@ -3507,58 +3599,29 @@ function attachAddressAutocomplete() {
   list.hidden = true;
   wrap.append(list);
 
-  let timer = null;
-  let seq = 0;
-  const hideList = () => {
-    list.hidden = true;
-    list.replaceChildren();
-  };
-  address.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') hideList();
-  });
-  document.addEventListener('click', (event) => {
-    if (!wrap.contains?.(event.target)) hideList();
-  });
-  address.addEventListener('input', () => {
-    clearTimeout(timer);
-    const query = address.value.trim();
-    if (query.length < 3) { hideList(); return; }
-    const callSeq = ++seq;
-    timer = setTimeout(async () => {
-      const result = await handoffFetch('address-search', { query, lang: state.locale }).catch(() => null);
-      if (callSeq !== seq) return;
-      const items = result?.ok && Array.isArray(result.suggestions) ? result.suggestions : [];
-      list.replaceChildren();
-      if (!items.length) { list.hidden = true; return; }
-      for (const item of items) {
-        const li = document.createElement('li');
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.setAttribute('role', 'option');
-        btn.textContent = item.text;
-        btn.addEventListener('click', async () => {
-          hideList();
-          const detail = await handoffFetch('address-detail', { placeId: item.placeId }).catch(() => null);
-          if (!detail?.ok || !detail.address) return;
-          const fullAddr = [detail.address.street, detail.address.city].filter(Boolean).join(', ');
-          address.value = fullAddr;
-          state.privateAnswers.address = fullAddr;
-          address.removeAttribute('aria-invalid');
-          state.controls['private-address']?.error?.setAttribute('hidden', '');
-          if (postal && detail.address.postalCode) {
-            postal.value = detail.address.postalCode;
-            state.privateAnswers.postalCode = detail.address.postalCode;
-            postal.removeAttribute('aria-invalid');
-            state.controls['private-postalCode']?.error?.setAttribute('hidden', '');
-          }
-          state.dirty = true;
-          scheduleSave();
-        });
-        li.append(btn);
-        list.append(li);
+  detachAddressAutocomplete = attachPlacesAutocomplete({
+    input: address,
+    listEl: list,
+    mode: 'address',
+    langFn: () => state.locale,
+    handoffFetch: () => (state.offlineQr ? null : handoffFetch),
+    debounceMs: 220,
+    onSelect: ({ address: addr }) => {
+      if (!addr) return;
+      const fullAddr = [addr.street, addr.city].filter(Boolean).join(', ');
+      address.value = fullAddr;
+      state.privateAnswers.address = fullAddr;
+      address.removeAttribute('aria-invalid');
+      state.controls['private-address']?.error?.setAttribute('hidden', '');
+      if (postal && addr.postalCode) {
+        postal.value = addr.postalCode;
+        state.privateAnswers.postalCode = addr.postalCode;
+        postal.removeAttribute('aria-invalid');
+        state.controls['private-postalCode']?.error?.setAttribute('hidden', '');
       }
-      list.hidden = false;
-    }, 220);
+      state.dirty = true;
+      scheduleSave();
+    },
   });
 }
 
@@ -4034,6 +4097,13 @@ function startStandalone(definition, { offlineMode = null, customSubmit = null }
       state.noRamq = draft.noRamq === true;
       state.stage = Math.min(ALL_STAGES - 1, Math.max(0, Number(draft.stage) || 0));
       state.resumedDraft = true;
+    } else {
+      const catId = new URLSearchParams(location.search).get('cat');
+      const matchedCat = INTAKE_CATEGORIES.find((entry) => entry.id === catId);
+      if (matchedCat) {
+        state.answers.category = matchedCat.id;
+        state.intent = matchedCat.intent;
+      }
     }
   }
   handoff = bindHandoff({
@@ -4382,7 +4452,12 @@ async function startKioskMode(kioskConfig) {
 async function startOfflinePinQr() {
   state.offlineQr = true;
   if ($('lang')) $('lang').disabled = false;
-  const defs = await loadStaticDefinitions();
+  const [defs, placesStatus] = await Promise.all([
+    loadStaticDefinitions(),
+    getPlacesStatus().catch(() => ({ enabled: false, stub: false })),
+  ]);
+  state.placesEnabled = Boolean(placesStatus?.enabled);
+  state.placesStub = Boolean(placesStatus?.stub);
   const def = defs[state.locale] ?? defs.fr;
   startStandalone(def, {
     offlineMode: 'pin-qr',
@@ -4558,6 +4633,97 @@ function paintClearUi() {
   if (body) body.textContent = staticText('clearConfirmBody');
   if (cancel) cancel.textContent = staticText('clearConfirmCancel');
   if (ok) ok.textContent = staticText('clearConfirmOk');
+}
+
+function buildPhoneHandoffUrl() {
+  const url = new URL(location.href);
+  url.searchParams.set('lang', state.locale);
+  const catId = state.standalone && INTAKE_CATEGORIES.some((entry) => entry.id === state.answers?.category)
+    ? state.answers.category
+    : null;
+  if (catId) url.searchParams.set('cat', catId);
+  else url.searchParams.delete('cat');
+  url.searchParams.delete('modifier');
+  url.searchParams.delete('reprendre');
+  if (/^#(?:t|q|v|k)=/i.test(url.hash)) url.hash = '';
+  return url.toString();
+}
+
+function closePhoneHandoffDialog(dialog = $('phone-handoff-dialog')) {
+  if (!dialog) return;
+  if (typeof dialog.close === 'function' && dialog.open) dialog.close();
+  else {
+    dialog.removeAttribute('open');
+    dialog.hidden = true;
+  }
+  $('phone-handoff-btn')?.focus?.();
+}
+
+async function openPhoneHandoffDialog() {
+  const dialog = $('phone-handoff-dialog');
+  if (!dialog) return;
+  syncClinixioChromeText();
+  const targetUrl = buildPhoneHandoffUrl();
+  dialog.dataset.url = targetUrl;
+  const status = $('phone-handoff-status');
+  if (status) {
+    status.textContent = '';
+    status.hidden = true;
+  }
+  if (typeof dialog.showModal === 'function') {
+    try {
+      if (!dialog.open) dialog.showModal();
+    } catch {
+      dialog.hidden = false;
+      dialog.setAttribute('open', '');
+    }
+  } else {
+    dialog.hidden = false;
+    dialog.setAttribute('open', '');
+  }
+  const canvas = $('phone-handoff-qr');
+  if (canvas) {
+    try {
+      const { qrMatrixH } = await import('/relay/v1/qr.js');
+      const qr = qrMatrixH(targetUrl);
+      drawHandoff(canvas, qr.rows, { withLogo: qr.ecl === 'H', targetPx: 260 });
+    } catch {
+      // Keep link copy fallback available even if QR rendering fails.
+    }
+  }
+}
+
+function ensurePhoneHandoffDialog() {
+  const dialog = $('phone-handoff-dialog');
+  const btn = $('phone-handoff-btn');
+  if (btn && !btn.dataset.phoneBound) {
+    btn.dataset.phoneBound = 'true';
+    btn.addEventListener('click', () => { void openPhoneHandoffDialog(); });
+  }
+  if (!dialog || dialog.dataset.phoneBound) return dialog;
+  dialog.dataset.phoneBound = 'true';
+  $('phone-handoff-close')?.addEventListener('click', () => closePhoneHandoffDialog(dialog));
+  $('phone-handoff-copy')?.addEventListener('click', async () => {
+    const status = $('phone-handoff-status');
+    const url = dialog.dataset.url || buildPhoneHandoffUrl();
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('clipboard-unavailable');
+      await navigator.clipboard.writeText(url);
+      if (status) {
+        status.textContent = staticText('phoneHandoffCopied');
+        status.hidden = false;
+      }
+    } catch {
+      if (status) {
+        status.textContent = staticText('phoneHandoffCopyFail');
+        status.hidden = false;
+      }
+    }
+  });
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) closePhoneHandoffDialog(dialog);
+  });
+  return dialog;
 }
 
 function clearRequest() {
@@ -6566,6 +6732,7 @@ async function init() {
   $('stage-back').addEventListener('click', () => goStage(-1));
   $('save-later')?.addEventListener('click', () => persistDraft({ announce: true }));
   ensureClearDialog();
+  ensurePhoneHandoffDialog();
   for (const id of ['draft-clear', 'clear-draft']) {
     $(id)?.addEventListener('click', openClearDialog);
   }

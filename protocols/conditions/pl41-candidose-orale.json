@@ -1,0 +1,703 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-candidose-orale",
+  "title": {
+    "fr": "Candidose oropharyngée (adulte, inhalateur CSI et prothèse dentaire) — PL 41 / PL 67",
+    "en": "Oropharyngeal Candidiasis (Adult, Inhaled Steroid & Denture Care) — Bill 41 / Bill 67"
+  },
+  "framework": "PL41",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["infectiologie", "stomatologie", "pneumologie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche structurée pour évaluer la candidose orale chez l’adulte (post-CSI, prothèse dentaire, antibiothérapie ou xérostomie), exclure l’atteinte œsophagienne et l’immunosuppression inexpliquée, comparer la nystatine topique QID au fluconazole oral avec dépistage CYP3A4/CYP2C9/QT/grossesse, et corriger la technique d’inhalation et l’hygiène prothétique.",
+    "en": "Structured pathway to evaluate adult oral candidiasis (ICS inhalers, dentures, antibiotics, xerostomia), exclude esophageal extension and unexplained immunosuppression, weigh topical nystatin QID against oral fluconazole with CYP3A4/CYP2C9/QT/pregnancy checks, and optimize spacer rinsing and denture disinfection."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou orienter vers l’urgence en présence de détresse respiratoire, œdème laryngé, dysphagie totale avec incapacité d’avaler les liquides, déshydratation sévère ou malaise hémodynamique.",
+      "en": "Call 911 or send immediately to the emergency department for respiratory distress, laryngeal edema, total dysphagia with inability to swallow fluids, severe dehydration, or hemodynamic instability."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour un triage infirmier hors des heures d’ouverture lorsqu’aucun signe de gravité aiguë n’est présent.",
+      "en": "Direct to Info-Santé 811 for after-hours nursing triage when acute emergency signs are absent."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from IDSA 2016 candidiasis clinical practice guideline (Pappas et al.), Canadian Paediatric Society (CPS) 2021/2024 antifungal guidance, Health Canada DPD nystatin/fluconazole monographs, and OPQ Bill 67 / Bill 41 standards.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-08"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "Évoluant du cadre PL 41 (historiquement centré sur la candidose orale post-inhalateur de corticostéroïdes) vers les activités du PL 67 et de l’OPQ, le pharmacien évalue la candidose buccale non compliquée de l’adulte et prescrit un antifongique topique ou oral sécuritaire en excluant l’atteinte œsophagienne ou l’immunosuppression sous-jacente.",
+      "en": "Transitioning from Bill 41 (historically focused on ICS-induced oral thrush) to Bill 67 and OPQ standards, pharmacists assess uncomplicated adult oral candidiasis and prescribe safe topical or oral antifungals once esophageal disease and unexplained immunosuppression are excluded."
+    },
+    "prerequisites": [
+      {
+        "id": "uncomplicated-oral-candidiasis",
+        "label": {
+          "fr": "Plaques blanchâtres crémeuses détachables laissant une muqueuse érythémateuse (ou stomatite prothétique / chéilite angulaire) chez un adulte présentant un facteur local ou iatrogène identifiable.",
+          "en": "Removable creamy-white plaques revealing erythematous mucosa (or denture stomatitis / angular cheilitis) in an adult with an identifiable local or iatrogenic trigger."
+        },
+        "citationRef": "idsa-candidiasis-2016"
+      },
+      {
+        "id": "ddi-qt-pregnancy-verified",
+        "label": {
+          "fr": "Dépistage systématique des interactions CYP3A4/CYP2C9 (warfarine, statines, tacrolimus), de l’allongement de l’intervalle QT, de la fonction rénale/hépatique et d’une grossesse avant tout azolé oral.",
+          "en": "Mandatory screening of CYP3A4/CYP2C9 drug interactions (warfarin, statins, tacrolimus), QT prolongation risk, renal/hepatic function, and pregnancy prior to any oral azole."
+        },
+        "citationRef": "health-canada-dpd"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "esophageal-candidiasis-symptoms",
+        "label": {
+          "fr": "Dysphagie, odynophagie ou douleur rétrosternale à la déglutition évoquant une candidose œsophagienne (évaluation médicale urgente requise).",
+          "en": "Dysphagia, odynophagia, or retrosternal pain on swallowing suggesting esophageal candidiasis (prompt medical evaluation required)."
+        },
+        "citationRef": "health-canada-dpd"
+      },
+      {
+        "id": "unexplained-immunosuppression",
+        "label": {
+          "fr": "Candidose buccale sans facteur déclenchant local évident, suspicion de VIH/SIDA non diagnostiqué, chimiothérapie active, neutropénie ou hémopathie.",
+          "en": "Unexplained oral candidiasis lacking local risk factors, suspected undiagnosed HIV, active chemotherapy, neutropenia, or hematologic malignancy."
+        },
+        "citationRef": "health-canada-dpd"
+      },
+      {
+        "id": "refractory-over-14-days",
+        "label": {
+          "fr": "Candidose réfractaire persistant > 14 jours malgré adhésion complète ou récidives fréquentes nécessitant culture/prélèvement et bilan systémique (diabète, anémie, VIH).",
+          "en": "Refractory candidiasis persisting > 14 days despite adherence or frequent unexplained relapses requiring culture and systemic workup (diabetes, anemia, HIV)."
+        },
+        "citationRef": "cps-antifungals"
+      },
+      {
+        "id": "pregnancy-oral-fluconazole-avoid",
+        "label": {
+          "fr": "Grossesse connue ou soupçonnée : éviter le fluconazole oral (risque d’avortement spontané et de malformations cardiaques); privilégier la nystatine topique.",
+          "en": "Known or suspected pregnancy: avoid oral fluconazole (spontaneous abortion and cardiac malformation risk); favor topical nystatin."
+        },
+        "citationRef": "health-canada-dpd"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Documenter la localisation des plaques, le facteur contributif (CSI, prothèse, antibiotique), l’absence de dysphagie/immunosuppression, la vérification CYP/QT/grossesse et les conseils d’hygiène.",
+        "en": "Document plaque distribution, contributing factor (ICS, dentures, antibiotic), absence of dysphagia/immunosuppression, CYP/QT/pregnancy screen, and hygiene counseling."
+      },
+      {
+        "fr": "Transmettre l’avis pharmaceutique au médecin traitant ou à l’IPS lors de la prescription d’un antifongique ou d’une référence pour bilan systémique.",
+        "en": "Communicate prescribing details or systemic-workup referral to the treating physician or NP."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Alignement PL 41 vers PL 67 (décrets 1340-2026 et 1341-2026 en vigueur le 2026-12-09) : la prise en charge historique PL 41 ciblant le muguet lié aux corticostéroïdes inhalés s’élargit à la candidose buccale non compliquée de l’adulte sous réserve des balises OPQ et des modalités RAMQ/AQPP.",
+      "en": "Bill 41 to Bill 67 alignment (Decrees 1340-2026 and 1341-2026 effective 2026-12-09): historical Bill 41 ICS-associated thrush scope expands to uncomplicated adult oral candidiasis under OPQ standards and active RAMQ/AQPP rules."
+    }
+  },
+  "citations": [
+    {
+      "id": "cps-antifungals",
+      "authority": "Société canadienne de pédiatrie",
+      "title": "Les antifongiques pour traiter des mycoses pédiatriques courantes dans un contexte ambulatoire",
+      "url": "https://cps.ca/fr/documents/position/antifongiques-traitement-infections-courantes",
+      "publishedDate": "2024-11-21"
+    },
+    {
+      "id": "idsa-candidiasis-2016",
+      "authority": "IDSA (Clinical Infectious Diseases)",
+      "title": "Clinical Practice Guideline for the Management of Candidiasis: 2016 Update by the Infectious Diseases Society of America (Pappas PG et al., Clin Infect Dis 2016;62(4):e1-e50)",
+      "url": "https://academic.oup.com/cid/article/62/4/e1/2462830",
+      "publishedDate": "2016-02-15"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Monographies canadiennes (nystatine, fluconazole) et avis d’innocuité",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années; < 18 ans -> protocole pédiatrique)", "en": "Patient age (years; < 18 yr -> pediatric protocol)" }
+    },
+    {
+      "id": "airway_or_severe_dehydration",
+      "type": "boolean",
+      "label": {
+        "fr": "Détresse respiratoire, œdème laryngé, incapacité totale d’avaler les liquides ou déshydratation aiguë sévère ?",
+        "en": "Respiratory distress, laryngeal edema, complete inability to swallow liquids, or severe acute dehydration?"
+      }
+    },
+    {
+      "id": "esophageal_candidiasis_signs",
+      "type": "boolean",
+      "label": {
+        "fr": "Dysphagie (difficulté à avaler), odynophagie (douleur à la déglutition) ou douleur rétrosternale ?",
+        "en": "Dysphagia (difficulty swallowing), odynophagia (painful swallowing), or retrosternal chest pain?"
+      }
+    },
+    {
+      "id": "unexplained_immunocompromise",
+      "type": "boolean",
+      "label": {
+        "fr": "Immunosuppression connue/suspectée (VIH, chimiothérapie, neutropénie, greffe) ou muguet récidivant inexpliqué ?",
+        "en": "Known/suspected immunosuppression (HIV, chemotherapy, neutropenia, transplant) or unexplained recurrent thrush?"
+      }
+    },
+    {
+      "id": "symptom_or_treatment_days",
+      "type": "number",
+      "unit": "days",
+      "label": {
+        "fr": "Durée des symptômes ou du traitement antifongique en cours sans guérison (jours)",
+        "en": "Duration of symptoms or current antifungal therapy without resolution (days)"
+      }
+    },
+    {
+      "id": "trigger_context",
+      "type": "single-select",
+      "label": { "fr": "Facteur favorisant identifié", "en": "Identified predisposing factor" },
+      "options": [
+        { "value": "ics-inhaler", "label": { "fr": "Inhalateur de corticostéroïdes (CSI)", "en": "Inhaled corticosteroid (ICS)" } },
+        { "value": "denture-wearing", "label": { "fr": "Port de prothèse dentaire amovible", "en": "Removable dental prosthesis / dentures" } },
+        { "value": "recent-antibiotic-or-xerostomia", "label": { "fr": "Antibiothérapie récente ou xérostomie marquée", "en": "Recent antibiotic therapy or marked xerostomia" } },
+        { "value": "no-clear-trigger", "label": { "fr": "Aucun facteur local ou médicamenteux identifiable", "en": "No identifiable local or medication trigger" } }
+      ]
+    },
+    {
+      "id": "classic_oral_thrush_signs",
+      "type": "boolean",
+      "label": {
+        "fr": "Plaques blanches crémeuses détachables sur fond érythémateux, palais rouge sous prothèse ou perlèche angulaire ?",
+        "en": "Removable creamy-white plaques over erythematous mucosa, red denture-bearing palate, or angular cheilitis?"
+      }
+    },
+    {
+      "id": "pregnant_or_possible",
+      "type": "boolean",
+      "label": { "fr": "Grossesse confirmée ou suspectée ?", "en": "Confirmed or suspected pregnancy?" },
+      "showWhen": { "sex": ["female", "other", "undisclosed"] }
+    },
+    {
+      "id": "fluconazole_high_risk_ddi_qt",
+      "type": "boolean",
+      "label": {
+        "fr": "Prise de warfarine (CYP2C9), statine CYP3A4 (atorvastatine/simvastatine), médicament allongeant le QT ou atteinte hépatique/rénale ?",
+        "en": "Taking warfarin (CYP2C9), CYP3A4 statin (atorvastatin/simvastatin), QT-prolonging drug, or hepatic/renal impairment?"
+      }
+    },
+    {
+      "id": "antifungal_allergy",
+      "type": "single-select",
+      "label": {
+        "fr": "Antécédent d’allergie aux antifongiques (azolés ou nystatine)",
+        "en": "Baseline allergy screen for azoles or nystatin"
+      },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucune allergie connue aux azolés ni à la nystatine", "en": "No known allergy to azoles or nystatin" } },
+        { "value": "azole-allergy", "label": { "fr": "Allergie connue au fluconazole ou autre azolé", "en": "Known allergy to fluconazole or other azole" } },
+        { "value": "nystatin-allergy", "label": { "fr": "Allergie connue à la nystatine ou ses excipients", "en": "Known allergy to nystatin or suspension excipients" } },
+        { "value": "both-or-anaphylaxis", "label": { "fr": "Allergie sévère / anaphylaxie aux deux classes", "en": "Severe allergy or anaphylaxis to both antifungal classes" } }
+      ]
+    },
+    {
+      "id": "preferred_route_feasibility",
+      "type": "single-select",
+      "label": { "fr": "Faisabilité de la voie topique QID", "en": "Feasibility of QID topical therapy" },
+      "options": [
+        { "value": "topical-feasible", "label": { "fr": "Rinçage-déglutition QID réalisable (nystatine topique)", "en": "Swish-and-swallow QID feasible (topical nystatin)" } },
+        { "value": "oral-systemic-considered", "label": { "fr": "Intolérance topique, charge sucrée problématique ou atteinte étendue", "en": "Topical intolerance, high caries/sugar concern, or moderate-extensive plaques" } }
+      ]
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "airway-or-severe-dehydration",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Détresse respiratoire, incapacité d’avaler les liquides ou déshydratation sévère — urgence 911.",
+        "en": "Respiratory distress, total inability to swallow fluids, or severe dehydration — call 911."
+      },
+      "when": { "questionId": "airway_or_severe_dehydration", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "esophageal-candidiasis-alarm",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Dysphagie, odynophagie ou douleur rétrosternale — suspicion de candidose œsophagienne nécessitant une évaluation médicale.",
+        "en": "Dysphagia, odynophagia, or retrosternal pain — suspected esophageal candidiasis requiring prompt medical evaluation."
+      },
+      "when": { "questionId": "esophageal_candidiasis_signs", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "unexplained-immunocompromise",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Immunosuppression (VIH, chimiothérapie, neutropénie) ou muguet récidivant inexpliqué — référence médicale le jour même.",
+        "en": "Immunosuppression (HIV, chemotherapy, neutropenia) or unexplained recurrent thrush — same-day medical referral."
+      },
+      "when": { "questionId": "unexplained_immunocompromise", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "refractory-candidiasis-gt-14d",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Candidose réfractaire persistant > 14 jours — bilan médical requis (diabète, VIH, prélèvement/résistance ou leucoplasie).",
+        "en": "Refractory candidiasis lasting > 14 days — medical workup required (diabetes, HIV, culture/resistance, or leukoplakia)."
+      },
+      "when": { "questionId": "symptom_or_treatment_days", "gte": 15 },
+      "citationRef": "cps-antifungals"
+    },
+    {
+      "code": "pediatric-age-under-18",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Patient âgé de moins de 18 ans — orienter vers le protocole pédiatrique (pl41-muguet-pediatrique); avis médical urgent si < 1 mois ou prématuré.",
+        "en": "Patient under 18 years of age — route to pediatric thrush protocol (pl41-muguet-pediatrique); urgent MD evaluation if < 1 month or preterm."
+      },
+      "when": { "questionId": "age_years", "lte": 17.9 },
+      "citationRef": "cps-antifungals"
+    },
+    {
+      "code": "dual-antifungal-allergy",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Allergie sévère aux azolés et à la nystatine — orientation médicale le jour même pour option alternative.",
+        "en": "Severe allergy to both azoles and nystatin — same-day medical referral for alternative antifungal therapy."
+      },
+      "when": { "questionId": "antifungal_allergy", "equals": "both-or-anaphylaxis" },
+      "citationRef": "idsa-candidiasis-2016"
+    },
+    {
+      "code": "single-class-antifungal-allergy",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Allergie documentée à une classe (azolé ou nystatine) : sélectionner strictement l’antifongique non allergène.",
+        "en": "Documented single-class antifungal allergy (azole or nystatin): restrict therapy to the non-cross-reactive class."
+      },
+      "when": { "questionId": "antifungal_allergy", "in": ["azole-allergy", "nystatin-allergy"] },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "fluconazole-ddi-qt-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Risque majeur CYP2C9/CYP3A4 ou QT avec le fluconazole (warfarine, statine, torsades de pointes) : privilégier la nystatine topique.",
+        "en": "Major CYP2C9/CYP3A4 or QT interaction risk with fluconazole (warfarin, statins, torsades de pointes): prefer topical nystatin."
+      },
+      "when": { "questionId": "fluconazole_high_risk_ddi_qt", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "fluconazole-pregnancy-avoidance",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Grossesse : éviter le fluconazole oral (risque tératogène/fausse couche); choisir la nystatine topique.",
+        "en": "Pregnancy: avoid oral fluconazole (miscarriage/malformation risk); choose topical nystatin."
+      },
+      "when": { "questionId": "pregnant_or_possible", "equals": true },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "oral-candidiasis-risk-screen",
+      "name": {
+        "fr": "Stratification du risque de candidose compliquée",
+        "en": "Complicated Oral Candidiasis Risk Screen"
+      },
+      "description": {
+        "fr": "Repère les atteintes œsophagiennes, les états d’immunosuppression et les freins au traitement azolé systémique.",
+        "en": "Screens for esophageal involvement, underlying immunosuppression, and systemic azole safety barriers."
+      },
+      "citationRef": "health-canada-dpd",
+      "items": [
+        {
+          "id": "cand-esophageal",
+          "questionId": "esophageal_candidiasis_signs",
+          "label": { "fr": "Dysphagie, odynophagie ou douleur rétrosternale (+4)", "en": "Dysphagia, odynophagia, or retrosternal pain (+4)" },
+          "points": 4,
+          "when": { "questionId": "esophageal_candidiasis_signs", "equals": true }
+        },
+        {
+          "id": "cand-immune",
+          "questionId": "unexplained_immunocompromise",
+          "label": { "fr": "Immunosuppression / VIH / chimiothérapie (+4)", "en": "Immunosuppression / HIV / chemotherapy (+4)" },
+          "points": 4,
+          "when": { "questionId": "unexplained_immunocompromise", "equals": true }
+        },
+        {
+          "id": "cand-notrigger",
+          "questionId": "trigger_context",
+          "label": { "fr": "Aucun facteur local identifiable (+3)", "en": "No identifiable local trigger (+3)" },
+          "points": 3,
+          "when": { "questionId": "trigger_context", "equals": "no-clear-trigger" }
+        },
+        {
+          "id": "cand-refractory",
+          "questionId": "symptom_or_treatment_days",
+          "label": { "fr": "Évolution ou traitement > 14 jours (+2)", "en": "Duration or therapy > 14 days (+2)" },
+          "points": 2,
+          "when": { "questionId": "symptom_or_treatment_days", "gte": 15 }
+        },
+        {
+          "id": "cand-ddi",
+          "questionId": "fluconazole_high_risk_ddi_qt",
+          "label": { "fr": "Risque d’interaction CYP3A4/2C9 ou QT (+1)", "en": "CYP3A4/2C9 or QT interaction risk (+1)" },
+          "points": 1,
+          "when": { "questionId": "fluconazole_high_risk_ddi_qt", "equals": true }
+        }
+      ],
+      "bands": [
+        {
+          "id": "uncomplicated-local",
+          "minScore": 0,
+          "maxScore": 1,
+          "label": { "fr": "Candidose buccale non compliquée (score 0–1)", "en": "Uncomplicated oral candidiasis (score 0–1)" },
+          "recommendation": {
+            "fr": "Nystatine en suspension QID x 7–14 j en 1re intention (ou fluconazole oral si aucune grossesse ni risque CYP/QT); corriger CSI/prothèses.",
+            "en": "First-line nystatin suspension QID x 7–14 d (or oral fluconazole only if non-pregnant and CYP/QT cleared); correct ICS/denture hygiene."
+          }
+        },
+        {
+          "id": "refractory-or-workup",
+          "minScore": 2,
+          "maxScore": 2,
+          "label": { "fr": "Persistance > 14 j (score 2)", "en": "Persistent > 14 d (score 2)" },
+          "recommendation": {
+            "fr": "Référence médicale dans les 72 h pour confirmer la souche fongique, vérifier le diabète/statut immunitaire et ajuster le traitement.",
+            "en": "Refer to physician within 72 h to confirm fungal etiology, screen for diabetes/immune status, and adjust therapy."
+          }
+        },
+        {
+          "id": "urgent-md-referral",
+          "minScore": 3,
+          "maxScore": 14,
+          "label": { "fr": "Suspicion œsophagienne ou terrain à risque (score >= 3)", "en": "Esophageal suspicion or systemic risk (score >= 3)" },
+          "recommendation": {
+            "fr": "Orientation médicale prioritaire pour exclure une candidose œsophagienne, un VIH non dépisté ou une immunosuppression.",
+            "en": "Priority medical referral to rule out esophageal candidiasis, undiagnosed HIV, or systemic immunosuppression."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-airway-dehydration-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Orientation immédiate aux urgences / 911", "en": "Immediate emergency referral / 911" },
+      "rationale": {
+        "fr": "Détresse respiratoire, incapacité de boire ou déshydratation aiguë nécessitant une prise en charge hospitalière immédiate.",
+        "en": "Airway compromise, complete fluid intolerance, or acute severe dehydration requiring immediate emergency care."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "refer-md-esophageal-or-immune",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même ou protocole pédiatrique (< 18 ans)", "en": "Same-day medical referral or pediatric thrush routing (< 18 yr)" },
+      "rationale": {
+        "fr": "Dysphagie/odynophagie/douleur rétrosternale, immunosuppression, allergie double, muguet adulte sans facteur local ou âge < 18 ans (orienter vers pl41-muguet-pediatrique; avis médical urgent si < 1 mois/prématuré).",
+        "en": "Dysphagia/odynophagia/retrosternal pain, immunosuppression, dual allergy, adult thrush without local trigger, or age < 18 yr (route to pl41-muguet-pediatrique; urgent MD if < 1 mo/preterm)."
+      },
+      "when": {
+        "any": [
+          { "redFlagSeverity": "refer-md-same-day" },
+          { "questionId": "trigger_context", "equals": "no-clear-trigger" }
+        ]
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "refer-md-nystatin-allergy-fluconazole-conflict",
+      "priority": 25,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale — allergie à la nystatine avec contre-indication/risque au fluconazole", "en": "Same-day referral — nystatin allergy with fluconazole contraindication or high risk" },
+      "rationale": {
+        "fr": "Une allergie à la nystatine combinée à une grossesse, une atteinte hépatique/rénale ou un risque CYP/QT majeur exige une évaluation médicale.",
+        "en": "Nystatin allergy combined with pregnancy, hepatic/renal impairment, or major CYP/QT risk requires medical evaluation."
+      },
+      "when": {
+        "all": [{ "questionId": "antifungal_allergy", "equals": "nystatin-allergy" }],
+        "any": [
+          { "questionId": "pregnant_or_possible", "equals": true },
+          { "questionId": "fluconazole_high_risk_ddi_qt", "equals": true }
+        ]
+      },
+      "citationRef": "idsa-candidiasis-2016"
+    },
+    {
+      "id": "refer-md-72h-refractory",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Référence médicale pour candidose réfractaire > 14 jours", "en": "Medical referral for refractory candidiasis > 14 days" },
+      "rationale": {
+        "fr": "Non-guérison au-delà de 14 jours exigeant un prélèvement mycologique et un dépistage glycémique/immunitaire.",
+        "en": "Failure to resolve beyond 14 days warrants fungal culture and glycemic/immune screening."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-72h" }] },
+      "citationRef": "cps-antifungals"
+    },
+    {
+      "id": "initiate-nystatin-pregnancy-or-ddi-safe",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Privilégier la nystatine topique QID (sécuritaire en grossesse, atteinte hépatique/rénale, allergie azolée et CYP/QT)", "en": "Initiate topical nystatin QID (safe in pregnancy, hepatic/renal impairment, azole allergy, and CYP/QT risk)" },
+      "rationale": {
+        "fr": "En présence de grossesse, d’atteinte hépatique ou rénale (ClCr <= 50 mL/min), d’allergie azolée, de warfarine, de statine CYP3A4 ou de risque QT, la nystatine topique évite l’exposition systémique, l’accumulation et les interactions du fluconazole.",
+        "en": "When pregnancy, hepatic or renal impairment (CrCl <= 50 mL/min), azole allergy, warfarin, CYP3A4 statin, or QT risk is present, topical nystatin avoids systemic fluconazole exposure, drug accumulation, and interactions."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 18 },
+          { "questionId": "classic_oral_thrush_signs", "equals": true }
+        ],
+        "any": [
+          { "questionId": "pregnant_or_possible", "equals": true },
+          { "questionId": "fluconazole_high_risk_ddi_qt", "equals": true },
+          { "questionId": "antifungal_allergy", "equals": "azole-allergy" }
+        ]
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "initiate-fluconazole-nystatin-allergy",
+      "priority": 42,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer le fluconazole oral (allergie à la nystatine sans frein CYP/QT/grossesse)", "en": "Initiate oral fluconazole (nystatin allergy without CYP/QT/pregnancy barrier)" },
+      "rationale": {
+        "fr": "Allergie à la nystatine chez un adulte sans grossesse ni risque CYP/QT/hépatique/rénal : fluconazole oral 100–200 mg/j selon l’IDSA et hygiène CSI/prothèses.",
+        "en": "Adult with nystatin allergy and no pregnancy or CYP/QT/hepatic/renal barriers: prescribe oral fluconazole per IDSA guidance plus ICS/denture care."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 18 },
+          { "questionId": "classic_oral_thrush_signs", "equals": true },
+          { "questionId": "antifungal_allergy", "equals": "nystatin-allergy" }
+        ]
+      },
+      "citationRef": "idsa-candidiasis-2016"
+    },
+    {
+      "id": "initiate-topical-nystatin-route-selected",
+      "priority": 45,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer la nystatine topique QID (voie topique réalisable) et corriger CSI/prothèses", "en": "Initiate topical nystatin QID (topical route feasible) plus ICS/denture care" },
+      "rationale": {
+        "fr": "Adulte admissible avec voie topique QID réalisable et facteur local identifié : la nystatine en suspension QID x 7–14 j est privilégiée en 1re intention.",
+        "en": "Eligible adult able to complete QID swish-and-swallow with clear local trigger: first-line topical nystatin suspension x 7–14 d plus source hygiene."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 18 },
+          { "questionId": "classic_oral_thrush_signs", "equals": true },
+          { "questionId": "preferred_route_feasibility", "equals": "topical-feasible" }
+        ]
+      },
+      "citationRef": "idsa-candidiasis-2016"
+    },
+    {
+      "id": "initiate-oral-fluconazole-route-selected",
+      "priority": 48,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer le fluconazole oral DIE (intolérance topique / atteinte étendue, CYP/QT/grossesse exclus)", "en": "Initiate oral fluconazole once daily (topical intolerance/extensive disease, CYP/QT/pregnancy cleared)" },
+      "rationale": {
+        "fr": "Adulte avec intolérance topique QID, charge sucrée problématique ou plaques étendues, sans grossesse ni risque CYP/QT/hépatique/rénal : fluconazole 200 mg J1 puis 100–200 mg DIE.",
+        "en": "Adult with topical QID intolerance, sucrose caries concern, or extensive plaques and cleared pregnancy/CYP/QT/hepatic/renal screens: oral fluconazole 200 mg day 1 then 100–200 mg daily."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 18 },
+          { "questionId": "classic_oral_thrush_signs", "equals": true },
+          { "questionId": "preferred_route_feasibility", "equals": "oral-systemic-considered" },
+          { "questionId": "fluconazole_high_risk_ddi_qt", "equals": false }
+        ]
+      },
+      "citationRef": "idsa-candidiasis-2016"
+    },
+    {
+      "id": "initiate-antifungal-and-hygiene",
+      "priority": 50,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer l’antifongique ciblé (nystatine QID ou fluconazole oral) et corriger CSI/prothèses", "en": "Initiate targeted antifungal (topical nystatin QID or oral fluconazole) plus ICS/denture care" },
+      "rationale": {
+        "fr": "Candidose buccale non compliquée de l’adulte (>= 18 ans) avec facteur local identifié; traiter 7–14 jours et corriger la cause (chambre d’espacement/rinçage ou désinfection des prothèses).",
+        "en": "Uncomplicated adult (>= 18 yr) oral candidiasis with clear local trigger; treat 7–14 days and address source (ICS spacer/rinse or nocturnal denture disinfection)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 18 },
+          { "questionId": "classic_oral_thrush_signs", "equals": true }
+        ]
+      },
+      "citationRef": "idsa-candidiasis-2016"
+    },
+    {
+      "id": "atypical-lesion-observation",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Présentation atypique — hygiène buccale et confirmation diagnostique", "en": "Atypical presentation — oral hygiene and diagnostic confirmation" },
+      "rationale": {
+        "fr": "Lésions non évocatrices de candidose typique (ex. langue saburrale bénigne, lichen plan, leucoplasie fixe); orienter vers un dentiste ou médecin si persistance.",
+        "en": "Signs not typical of oral candidiasis (e.g., coated tongue, lichen planus, fixed leukoplakia); refer to dentist or physician if persistent."
+      },
+      "when": { "fallback": true },
+      "citationRef": "cps-antifungals"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "nystatin-oral-suspension-adult",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Nystatin",
+      "route": "Oral suspension (swish and swallow)",
+      "regimen": {
+        "fr": "Suspension orale 100 000 UI/mL : 4 à 6 mL (400 000–600 000 UI) PO QID; rincer toute la bouche pendant >= 1–2 min (retirer les prothèses avant) puis avaler",
+        "en": "100,000 IU/mL oral suspension: 4 to 6 mL (400,000–600,000 IU) PO QID; swish thoroughly for >= 1–2 min (remove dentures first) then swallow"
+      },
+      "duration": { "fr": "7 à 14 jours (poursuivre 48 h après disparition des plaques)", "en": "7 to 14 days (continue 48 h past clinical clearance)" },
+      "cautions": {
+        "fr": "Absorption systémique négligeable (compatible grossesse, warfarine et allongement QT). Contient généralement du saccharose (risque carieux si xérostomie) et nécessite 4 prises/jour après les repas.",
+        "en": "Negligible systemic absorption (compatible with pregnancy, warfarin, and QT risk). Usually sucrose-sweetened (caries caution in dry mouth) and requires QID adherence after meals."
+      },
+      "citationRef": "cps-antifungals"
+    },
+    {
+      "id": "fluconazole-oral-adult",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Fluconazole",
+      "route": "PO",
+      "regimen": {
+        "fr": "200 mg PO au jour 1, puis 100 à 200 mg PO DIE (habituellement 100 mg/jour en candidose oropharyngée légère à modérée)",
+        "en": "200 mg PO on day 1, then 100 to 200 mg PO once daily (typically 100 mg/day for mild-to-moderate oropharyngeal thrush)"
+      },
+      "duration": { "fr": "7 à 14 jours", "en": "7 to 14 days" },
+      "maxDose": {
+        "fr": "Si ClCr <= 50 mL/min (hors dialyse) : réduire de 50 % la dose d’entretien quotidienne après la dose de charge",
+        "en": "If CrCl <= 50 mL/min (non-dialysis): reduce daily maintenance dose by 50% after day-1 loading dose"
+      },
+      "cautions": {
+        "fr": "ALERTE CYP3A4/CYP2C9, QT, HÉPATIQUE/RÉNALE ET GROSSESSE : éviter en grossesse; prudence si atteinte hépatique (toxicité/transaminases) ou rénale (ClCr <= 50 mL/min); dépister warfarine, statines CYP3A4, médicaments QT, sulfonylurées et tacrolimus.",
+        "en": "CYP3A4/CYP2C9, QT, HEPATIC/RENAL & PREGNANCY WARNING: avoid in pregnancy; caution in hepatic impairment (hepatotoxicity) or renal impairment (CrCl <= 50 mL/min); screen warfarin, CYP3A4 statins, QT drugs, sulfonylureas, and tacrolimus."
+      },
+      "citationRef": "idsa-candidiasis-2016"
+    },
+    {
+      "id": "nystatin-pregnancy-option",
+      "line": "special-population",
+      "population": "pregnancy",
+      "medicationInn": "Nystatin",
+      "route": "Oral suspension (swish and swallow)",
+      "regimen": {
+        "fr": "5 mL (500 000 UI) PO QID après les repas en rinçage buccal complet pendant 1 à 2 min; privilégier au fluconazole oral durant la grossesse",
+        "en": "5 mL (500,000 IU) PO QID after meals swished thoroughly for 1 to 2 min; preferred over oral fluconazole during pregnancy"
+      },
+      "duration": { "fr": "7 à 14 jours", "en": "7 to 14 days" },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "topical-angular-cheilitis-cream",
+      "line": "supportive",
+      "population": "all",
+      "medicationInn": "Clotrimazole / Nystatin",
+      "route": "Topical cream",
+      "regimen": {
+        "fr": "Si chéilite angulaire associée : crème clotrimazole 1 % ou nystatine 100 000 UI/g sur les commissures labiales BID–TID (et barrière protectrice entre applications)",
+        "en": "If angular cheilitis present: clotrimazole 1% or nystatin 100,000 IU/g cream to mouth corners BID–TID (plus barrier ointment between doses)"
+      },
+      "duration": { "fr": "7 à 14 jours", "en": "7 to 14 days" },
+      "citationRef": "cps-antifungals"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "ics-spacer-and-water-rinse",
+      "label": {
+        "fr": "Pour les utilisateurs de corticostéroïdes inhalés (CSI) : utiliser une chambre d’espacement avec les aérosols-doseurs, se rincer soigneusement la bouche à l’eau et recracher (et brosser les dents) immédiatement après chaque inhalation.",
+        "en": "For inhaled corticosteroid (ICS) users: add a valved holding spacer for MDIs, rinse the mouth thoroughly with water and spit (plus brush teeth when feasible) immediately after every dose."
+      },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "id": "denture-nocturnal-removal-disinfection",
+      "label": {
+        "fr": "Retirer les prothèses dentaires chaque nuit; les brosser quotidiennement avec un nettoyant non abrasif et les tremper dans une solution désinfectante adaptée (hypochlorite dilué sans métal ou chlorhexidine/nettoyant si crochets métalliques), puis bien rincer.",
+        "en": "Remove dentures every night before sleep; brush daily with non-abrasive cleanser, soak in suitable disinfectant (dilute sodium hypochlorite if metal-free, or chlorhexidine/effervescent cleanser if metal clasps), and rinse well."
+      },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-7-days",
+      "timeframe": { "fr": "7 jours", "en": "7 days" },
+      "criteria": {
+        "fr": "Diminution nette des plaques blanchâtres et de la sensation de brûlure buccale; vérification de l’adhésion QID, du rinçage post-CSI et du retrait nocturne des prothèses.",
+        "en": "Marked decrease in oral plaques and burning discomfort; verify QID adherence, post-ICS mouth rinsing, and nightly denture removal."
+      },
+      "actionIfNotImproved": {
+        "fr": "Vérifier la technique d’application/prothèses ou référer vers un médecin en cas d’aggravation ou d’apparition de dysphagie.",
+        "en": "Troubleshoot adherence/denture disinfection or refer medically if worsening or dysphagia develops."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "followup-14-days",
+      "timeframe": { "fr": "14 jours (fin de traitement)", "en": "14 days (end of course)" },
+      "criteria": {
+        "fr": "Disparition complète des lésions muqueuses (maintenir le traitement 48 h après la guérison clinique).",
+        "en": "Complete mucosal resolution (continue therapy 48 h beyond visual lesion clearance)."
+      },
+      "actionIfNotImproved": {
+        "fr": "Référence médicale requise si persistance au jour 14 afin d’exclure une résistance, un diabète, un déficit immunitaire ou une lésion précancéreuse.",
+        "en": "Medical referral required if persistent at day 14 to exclude resistance, diabetes, immunodeficiency, or non-fungal leukoplakia."
+      },
+      "citationRef": "cps-antifungals"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "exclude-esophageal-and-immunosuppression", "label": { "fr": "Exclure dysphagie/odynophagie/douleur rétrosternale (candidose œsophagienne) et immunosuppression inexpliquée.", "en": "Rule out dysphagia/odynophagia/retrosternal pain (esophageal candidiasis) and unexplained immunosuppression." }, "citationRef": "health-canada-dpd" },
+    { "id": "screen-fluconazole-cyp-qt-pregnancy", "label": { "fr": "Avant tout fluconazole : dépister warfarine (CYP2C9), statines CYP3A4, allongement QT, fonction rénale et grossesse.", "en": "Before oral fluconazole: screen warfarin (CYP2C9), CYP3A4 statins, QT risk, renal function, and pregnancy." }, "citationRef": "health-canada-dpd" },
+    { "id": "teach-ics-rinse-and-denture-care", "label": { "fr": "Enseigner la chambre d’espacement + rinçage post-CSI ainsi que le retrait nocturne et la désinfection des prothèses.", "en": "Counsel on ICS spacer + mouth rinsing as well as nocturnal denture removal and daily disinfection." }, "citationRef": "opq-pl67" },
+    { "id": "verify-14-day-clearance", "label": { "fr": "Planifier le suivi à 7–14 jours et référer si les plaques persistent au-delà de 14 jours.", "en": "Schedule 7–14 day follow-up and refer medically if lesions persist past 14 days." }, "citationRef": "cps-antifungals" }
+  ],
+  "actionTemplates": [
+    { "id": "record-oral-thrush-care", "label": { "fr": "Consigner le dépistage œsophagien, la revue CYP/QT/grossesse et l’éducation CSI/prothèses au dossier chiffré.", "en": "Document esophageal screening, CYP/QT/pregnancy review, and ICS/denture counseling in local encrypted file." } },
+    { "id": "notify-prescriber-oral-thrush", "label": { "fr": "Transmettre l’avis pharmaceutique ou la référence (> 14 j / œsophage / immunosuppression) au médecin ou à l’IPS.", "en": "Send prescribing notice or referral (> 14 d / esophageal / immune screen) to physician or NP." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-candidose-orale"
+  ]
+}

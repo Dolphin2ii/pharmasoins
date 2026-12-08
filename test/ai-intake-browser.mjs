@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 const { chromium } = await import(process.env.PLAYWRIGHT_CORE || 'playwright');
+
+const require = createRequire(import.meta.url);
+const jsQR = require(process.env.JSQR_MODULE || 'jsqr');
+const { PNG } = require(process.env.PNGJS_MODULE || 'pngjs');
 import { onRequest as onAiQuestions } from '../functions/api/ai/questions.js';
 import { onRequest as onAiAnalyze } from '../functions/api/ai/analyze.js';
 import { onRequest as onAiAssist } from '../functions/api/ai/assist.js';
+import { onRequest as onAiStatus } from '../functions/api/ai/status.js';
 import { buildPages, CSP } from '../scripts/build-pages.mjs';
 import { consultationWorker, origin } from './helpers/consultation-handoff.mjs';
 
@@ -40,6 +46,13 @@ async function openContext(viewport = { width: 1440, height: 900 }) {
     const req = route.request();
     const url = new URL(req.url());
     if (url.origin !== origin) return route.abort();
+    if (url.pathname === '/api/ai/status') {
+      const result = await onAiStatus({
+        request: new Request(url, { method: req.method(), headers: await req.allHeaders() }),
+        env: {},
+      });
+      return route.fulfill({ status: result.status, headers: Object.fromEntries(result.headers), body: await result.text() });
+    }
     if (url.pathname === '/api/ai/questions' || url.pathname === '/api/ai/analyze' || url.pathname === '/api/ai/assist') {
       const rawBody = req.postData() || '';
       if (rawBody) aiPayloads.push({ path: url.pathname, body: rawBody });
@@ -96,17 +109,16 @@ try {
   await staffPage.waitForURL((u) => u.pathname === '/tableau');
   await staffPage.locator('#dashboard').waitFor({ state: 'visible' });
 
-  // 2. Dual QR sharing dialog (?pharmacy=<id>, mailto:, sms:) + direct-link Telnyx SMS & Resend Email.
+  // 2. Patient QR dialog (?pharmacy=<id>) + direct-link SMS & Email (no vendor names, no bottom duplicate buttons).
   await staffPage.locator('#qr-print-open').click();
   await staffPage.locator('#patient-qr-dialog[open]').waitFor();
   const qrHref = await staffPage.locator('#patient-qr-link').getAttribute('href');
   assert.match(qrHref, /\?pharmacy=ph-[a-f0-9]+/);
-  await staffPage.locator('#patient-qr-email').click();
-  const mailHref = await staffPage.locator('#patient-qr-email').getAttribute('data-share-href');
-  assert.match(mailHref ?? '', /^mailto:/);
-  await staffPage.locator('#patient-qr-sms').click();
-  const smsHref = await staffPage.locator('#patient-qr-sms').getAttribute('data-share-href');
-  assert.match(smsHref ?? '', /^sms:/);
+  assert.equal(await staffPage.locator('#patient-qr-email').count(), 0);
+  assert.equal(await staffPage.locator('#patient-qr-sms').count(), 0);
+  assert.equal((await staffPage.locator('#direct-link-tab-sms').innerText()).trim(), 'SMS');
+  assert.equal((await staffPage.locator('#direct-link-tab-email').innerText()).trim(), 'Courriel');
+  assert.doesNotMatch(await staffPage.locator('#patient-qr-dialog').innerText(), /Telnyx|Resend|Zebra/i);
   await staffPage.locator('#patient-qr-close').click();
   await staffPage.locator('#patient-qr-dialog[open]').waitFor({ state: 'detached' });
 
@@ -114,14 +126,29 @@ try {
   await staffPage.locator('#direct-link-open').click();
   await staffPage.locator('#patient-qr-dialog[open]').waitFor();
   assert.equal(await staffPage.evaluate(() => document.activeElement?.id), 'direct-link-dest');
-  await staffPage.waitForFunction(() => /Mode simulation|prêt/i.test(document.getElementById('direct-link-channel-status')?.textContent ?? ''));
+  await staffPage.waitForFunction(() => /Mode simulation local|^Prêt$/i.test(document.getElementById('direct-link-channel-status')?.textContent ?? ''));
+  assert.doesNotMatch(await staffPage.locator('#direct-link-channel-status').innerText(), /Telnyx|Resend/i);
   await staffPage.locator('#direct-link-dest').fill('5145550199');
-  await staffPage.locator('#direct-link-send-btn').click();
-  await staffPage.waitForFunction(() => /envoyé par SMS.*\/p\/ph-/i.test(document.getElementById('direct-link-status')?.textContent ?? ''));
+  const [smsRes] = await Promise.all([
+    staffPage.waitForResponse((res) => res.url().endsWith('/pharmacy-send-direct-link') && res.status() === 200),
+    staffPage.locator('#direct-link-send-btn').click(),
+  ]);
+  const smsJson = await smsRes.json();
+  assert.equal(smsJson.ok, true);
+  assert.match(smsJson.url ?? '', /\/p\/ph-/);
+  await staffPage.waitForFunction(() => /Lien envoyé par SMS/i.test(document.getElementById('direct-link-status')?.textContent ?? ''));
+  assert.equal(await staffPage.locator('#direct-link-dest').inputValue(), '');
   await staffPage.locator('#direct-link-tab-email').click();
   await staffPage.locator('#direct-link-dest').fill('patient.direct@example.invalid');
-  await staffPage.locator('#direct-link-send-btn').click();
-  await staffPage.waitForFunction(() => /envoyé par courriel.*\/p\/ph-/i.test(document.getElementById('direct-link-status')?.textContent ?? ''));
+  const [emailRes] = await Promise.all([
+    staffPage.waitForResponse((res) => res.url().endsWith('/pharmacy-send-direct-link') && res.status() === 200),
+    staffPage.locator('#direct-link-send-btn').click(),
+  ]);
+  const emailJson = await emailRes.json();
+  assert.equal(emailJson.ok, true);
+  assert.match(emailJson.url ?? '', /\/p\/ph-/);
+  await staffPage.waitForFunction(() => /Lien envoyé par courriel/i.test(document.getElementById('direct-link-status')?.textContent ?? ''));
+  assert.equal(await staffPage.locator('#direct-link-dest').inputValue(), '');
   await staffPage.locator('#patient-qr-close').click();
   await staffPage.locator('#patient-qr-dialog[open]').waitFor({ state: 'detached' });
 
@@ -222,9 +249,20 @@ try {
   const railLabels = await staffPage.evaluate(() => Array.from(document.querySelectorAll('#workflow-progress-list li'))
     .map((li) => li.querySelector('.workflow-step-label')?.childNodes?.[0]?.textContent?.trim() ?? ''));
   assert.deepEqual(railLabels, [
-    'Formulaire patient', 'Vérification Tech / ATP', 'Évaluation pharmacien',
-    'Intervention pharmacien', 'Suivi(s)', 'Terminée',
+    'Formulaire patient', 'Tech / ATP', 'Pharmacien',
+    'Intervention', 'Suivi', 'Terminé',
   ]);
+  assert.equal(await staffPage.locator('#workflow-progress-list li[data-state="done"] .workflow-step-sub').count(), 0);
+  assert.equal(await staffPage.locator('#case-detail .dossier-section .stage-step-num').count(), 5);
+  assert.equal(await staffPage.locator('.dashboard-title-row #vault-sync-pill').count(), 1);
+  const chromePositions = await staffPage.evaluate(() => ({
+    workspaceTopbar: getComputedStyle(document.querySelector('.dashboard-workspace-topbar')).position,
+    headerTop: getComputedStyle(document.querySelector('header.top')).position,
+    contextBar: getComputedStyle(document.querySelector('#case-detail .case-detail-context-bar')).position,
+  }));
+  assert.equal(chromePositions.workspaceTopbar, 'sticky');
+  assert.equal(chromePositions.headerTop, 'static');
+  assert.equal(chromePositions.contextBar, 'static');
   for (const absentId of ['section-documentation', 'section-closure', 'workflow-jump-ai',
     'tech-complements-none-missing', 'patient-link-select']) {
     assert.equal(await staffPage.locator(`#${absentId}`).count(), 0, `#${absentId} must be absent`);
@@ -262,6 +300,19 @@ try {
   assert.ok(layoutCheck.activeRowHeight >= 0 && layoutCheck.activeRowHeight <= 2, `active card row should collapse vertically, got ${layoutCheck.activeRowHeight}`);
   assert.ok(layoutCheck.dupNameHeight >= 0 && layoutCheck.dupNameHeight <= 2, `duplicate patient name in summary should stay visually collapsed, got ${layoutCheck.dupNameHeight}`);
 
+  // Wait for initial AI analysis, then verify contextual calculator hiding on simple acute complaint.
+  await staffPage.locator('#ai-decision-card').waitFor({ state: 'visible' });
+  const initialCalcState = await staffPage.evaluate(() => ({
+    gridHidden: document.getElementById('calc-scores-grid')?.hidden === true,
+    gridCards: document.querySelectorAll('#calc-scores-grid .calc-kpi-card').length,
+    optHidden: document.getElementById('calc-optional-details')?.hidden === true,
+    optOpen: document.getElementById('calc-optional-details')?.open === true,
+  }));
+  assert.equal(initialCalcState.gridHidden, true, 'simple acute pharyngitis must hide irrelevant calculators');
+  assert.equal(initialCalcState.gridCards, 0);
+  assert.equal(initialCalcState.optHidden, false);
+  assert.equal(initialCalcState.optOpen, false);
+
   // Regrouped Tech AI guidance: at most two rows (vitals + labs), never the old missing-items list.
   await staffPage.locator('#tech-ai-guidance').waitFor({ state: 'visible' });
   await staffPage.waitForFunction(() => document.querySelectorAll('#tech-ai-guidance .tech-ai-group').length > 0);
@@ -275,6 +326,8 @@ try {
   await staffPage.waitForFunction(() => /152\/96/.test(document.getElementById('vitals-list')?.textContent ?? ''));
   await staffPage.waitForFunction(() => /Créatinine/.test(document.getElementById('labs-list')?.textContent ?? ''));
   await staffPage.waitForFunction(() => /Données ajoutées/.test(document.getElementById('tech-ingest-status')?.textContent ?? ''));
+  await staffPage.waitForFunction(() => document.getElementById('calc-scores-grid')?.hidden === false
+    && document.querySelectorAll('#calc-scores-grid .calc-kpi-card').length > 0);
 
   // The consolidated Tech block keeps ingest above biometrics; complements auto-open only when incomplete.
   const techLayout = await staffPage.evaluate(() => {
@@ -318,15 +371,25 @@ try {
 
   // Consolidated Intervention section carries the structured S/O/A/P note, patient summary and copies.
   await staffPage.locator('#section-intervention').waitFor({ state: 'visible' });
-  assert.equal((await staffPage.locator('#intervention-ai-draft-btn').innerText()).trim(), 'Finaliser la note et résumé patient (IA)');
-  for (const presentId of ['eval-assessment', 'intervention-patient-summary', 'copy-local-btn', 'copy-ai-btn', 'print-case-btn']) {
+  assert.equal((await staffPage.locator('#intervention-ai-draft-btn').innerText()).trim(), 'Affiner résumé (IA)');
+  for (const presentId of ['eval-assessment', 'intervention-patient-summary', 'copy-patient-summary-btn', 'copy-local-btn', 'copy-ai-btn', 'print-case-btn']) {
     assert.equal(await staffPage.locator(`#${presentId}`).count(), 1, `#${presentId} must exist`);
   }
 
+  // Collapsible dossier stages collapse cleanly and auto-expand when targeted via Progression rail.
+  await staffPage.locator('.stage-collapse-btn[data-collapse-section="section-patient-form"]').click();
+  assert.equal(
+    await staffPage.locator('.stage-collapse-btn[data-collapse-section="section-patient-form"]').getAttribute('aria-expanded'),
+    'false',
+  );
   // Clicking Progression rail navigates quickly to dossier sections; Labs open only when summary is clicked.
-  for (const label of ['Formulaire patient', 'Vérification Tech / ATP', 'Évaluation pharmacien', 'Intervention pharmacien']) {
+  for (const label of ['Formulaire patient', 'Tech / ATP', 'Pharmacien', 'Intervention']) {
     await staffPage.locator('#workflow-progress-panel button', { hasText: label }).click();
   }
+  assert.equal(
+    await staffPage.locator('.stage-collapse-btn[data-collapse-section="section-patient-form"]').getAttribute('aria-expanded'),
+    'true',
+  );
   await staffPage.locator('#tech-labs-summary').click();
   assert.equal(await staffPage.locator('#tech-labs-details').evaluate((el) => el.open), true);
 
@@ -363,16 +426,22 @@ try {
   assert.match(await staffPage.locator('#eval-assessment').inputValue(), /Décision rapide/);
   assert.match(await staffPage.locator('#eval-assessment').inputValue(), /Effectuer test strep rapide/);
 
+  assert.equal(
+    await staffPage.locator('#eval-template-bar button[data-eval-template="soap"]').getAttribute('aria-pressed'),
+    'true',
+    'SOAP must be selected by default',
+  );
   await staffPage.locator('#eval-ai-generate-btn').click();
   await staffPage.waitForFunction(() => /Ébauche générée/.test(document.getElementById('eval-message')?.textContent ?? ''));
   const evalDraft = await staffPage.locator('#eval-assessment').inputValue();
   assert.ok(evalDraft.length > 20);
-  for (const section of ['S — Subjectif :', 'O — Objectif :', 'A — Appréciation :', 'P — Plan :']) {
+  for (const section of ['S — Subjectif :', 'O — Objectif :', 'A — Analyse :', 'P — Plan d’intervention :']) {
     assert.ok(evalDraft.includes(section), `structured SOAP note must include ${section}`);
   }
+  await staffPage.waitForFunction(() => (document.getElementById('intervention-patient-summary')?.value ?? '').trim().length > 10);
 
   await staffPage.locator('#intervention-ai-draft-btn').click();
-  await staffPage.waitForFunction(() => (document.getElementById('intervention-patient-summary')?.value ?? '').trim().length > 10);
+  await staffPage.waitForFunction(() => /Résumé patient et acte suggérés/.test(document.getElementById('intervention-message')?.textContent ?? ''));
   assert.match(await staffPage.locator('#intervention-message').innerText(), /Résumé patient/);
 
   // Follow-up: the manual date field works when expanded and the AI plan button creates + saves items.
@@ -494,7 +563,7 @@ try {
 
   await staffPage.locator('#rail-patient-link-btn').click();
   await staffPage.locator('#patient-link-dialog[open]').waitFor();
-  await staffPage.locator('#patient-link-details summary').click();
+  assert.equal(await staffPage.locator('#patient-link-details').evaluate((el) => el.open), true);
   await staffPage.locator('#patient-link-search').fill('Léa');
   await staffPage.waitForFunction(() => (document.getElementById('patient-link-results')?.children?.length ?? 0) > 0);
   assert.equal(await staffPage.locator('#patient-link-select').count(), 0);
@@ -524,6 +593,8 @@ try {
 
   await staffPage.locator('button[data-panel="settings"]').click();
   await staffPage.locator('#settings-panel').waitFor({ state: 'visible' });
+  await staffPage.locator('button[data-settings-tab="accueil"]').click();
+  await staffPage.locator('#settings-posters-card').waitFor({ state: 'visible' });
   assert.equal(await staffPage.locator('#settings-posters-card').isVisible(), true);
   assert.equal(await staffPage.evaluate(() => Boolean(document.getElementById('settings-panel')?.contains(document.getElementById('claim-panel')))), false);
   await staffPage.locator('#settings-qr-open').click();
@@ -532,6 +603,7 @@ try {
   assert.equal(await staffPage.evaluate(() => Boolean(document.getElementById('settings-qr-dialog')?.contains(document.getElementById('settings-qr-studio')))), true);
   await staffPage.locator('#settings-qr-close').click();
   await staffPage.locator('#settings-qr-dialog[open]').waitFor({ state: 'detached' });
+  await staffPage.locator('button[data-settings-tab="stats"]').click();
   await staffPage.locator('#settings-stats-section').waitFor({ state: 'visible' });
   for (const id of ['stat-cases-open', 'stat-cases-done', 'stat-cases-urgent', 'stat-followups-count', 'stat-avg-duration']) {
     assert.equal(await staffPage.locator(`#${id}`).count(), 1, `#${id} must exist`);
@@ -781,6 +853,47 @@ try {
   assert.doesNotMatch(await slowPage.locator('#ai-questions-host').innerText(), /Avez-vous|Depuis quand/);
   slowClosed = true;
   await slowCtx.close();
+
+  // 10. Desktop "Continue on my phone" button opens a zero-PHI QR modal preserving language and category,
+  // hides once past Stage 0, and stays hidden on mobile viewports.
+  const desktopCtx = await openContext({ width: 1440, height: 900 });
+  const desktopPage = await desktopCtx.newPage();
+  await desktopPage.goto(`${origin}/formulaire?lang=fr`);
+  await desktopPage.locator('#phone-handoff-btn').waitFor({ state: 'visible' });
+  assert.match(await desktopPage.locator('#phone-handoff-btn').innerText(), /Continuer sur mon téléphone/);
+  await desktopPage.locator('#lang').selectOption('en');
+  await desktopPage.waitForFunction(() => document.documentElement.lang === 'en');
+  assert.match(await desktopPage.locator('#phone-handoff-btn').innerText(), /Continue on my phone/);
+  await desktopPage.locator('#intake-category-cards button[data-category="voyage"]').click();
+  await desktopPage.locator('#phone-handoff-btn').click();
+  await desktopPage.locator('#phone-handoff-dialog[open]').waitFor({ state: 'visible' });
+  await desktopPage.waitForFunction(() => (document.getElementById('phone-handoff-qr')?.width || 0) >= 120);
+  const qrBuffer = await desktopPage.locator('#phone-handoff-qr').screenshot();
+  const parsedQr = PNG.sync.read(qrBuffer);
+  const decodedQr = jsQR(new Uint8ClampedArray(parsedQr.data), parsedQr.width, parsedQr.height, {
+    inversionAttempts: 'attemptBoth',
+  })?.data;
+  assert.ok(decodedQr, 'desktop phone-handoff QR must decode cleanly');
+  const parsedHandoffUrl = new URL(decodedQr);
+  assert.equal(parsedHandoffUrl.pathname, '/formulaire');
+  assert.equal(parsedHandoffUrl.searchParams.get('lang'), 'en');
+  assert.equal(parsedHandoffUrl.searchParams.get('cat'), 'voyage');
+  assert.equal(parsedHandoffUrl.hash, '');
+  await desktopPage.locator('#phone-handoff-close').click();
+  assert.equal(await desktopPage.locator('#phone-handoff-dialog[open]').count(), 0);
+  await desktopPage.locator('#public-reason').fill('Trip vaccines');
+  await desktopPage.locator('#stage-next').click();
+  await desktopPage.locator('#stage-1').waitFor({ state: 'visible' });
+  assert.equal(await desktopPage.locator('#phone-handoff-btn').isVisible(), false, 'phone-handoff hides after Stage 0');
+  await desktopCtx.close();
+
+  const mobileCtx = await openContext({ width: 390, height: 844 });
+  const mobilePage = await mobileCtx.newPage();
+  await mobilePage.goto(decodedQr);
+  await mobilePage.locator('#intake-category-cards button[data-category="voyage"][aria-checked="true"]').waitFor({ state: 'visible' });
+  assert.equal(await mobilePage.evaluate(() => document.documentElement.lang), 'en');
+  assert.equal(await mobilePage.locator('#phone-handoff-btn').isVisible(), false, 'phone-handoff stays hidden on mobile');
+  await mobileCtx.close();
 
   assert.ok(aiPayloads.length >= 4, `expected captured AI endpoint calls, got ${aiPayloads.length}`);
   const combinedAiPayloads = aiPayloads.map((p) => `${p.path}:${p.body}`).join('\n');

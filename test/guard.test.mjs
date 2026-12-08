@@ -38,3 +38,17 @@ test('the extended allowlist still refuses writes, extra patterns, other graphs 
   ]) assert.throws(() => assertReadSparql(sparql), /pharmacy triple|LIMIT/i);
   assert.throws(() => assertReadSparql('SELECT ?o WHERE { <https://aipharmagent.org/claim/c1> <https://aipharmagent.org/onto#statement> "Patient: Jean Tremblay" } LIMIT 1'), /Patient-identifying/);
 });
+
+test('allows pharmasoins.ca protocol IRIs and dcterms predicates while still refusing PHI literals', () => {
+  const protoQ = 'SELECT ?title WHERE { <https://pharmasoins.ca/ka/protocol/pl67-pharyngite-streptocoque> <http://purl.org/dc/terms/title> ?title } LIMIT 10';
+  assert.equal(assertReadSparql(protoQ), protoQ);
+  assert.ok(assertReadSparql('ASK { <https://pharmasoins.ca/ka/protocol/pl67-pharyngite-streptocoque> <https://pharmasoins.ca/ontology#framework> "PL67" }').startsWith('ASK'));
+  assert.ok(assertReadSparql('SELECT ?d WHERE { <https://pharmasoins.ca/ka/catalog/inesss> <http://purl.org/dc/terms/description> ?d } LIMIT 5'));
+  assert.ok(assertReadSparql('SELECT ?id WHERE { <https://pharmasoins.ca/ka/catalog/inesss> <http://purl.org/dc/terms/identifier> ?id } LIMIT 5'));
+  assert.ok(assertReadSparql('SELECT ?src WHERE { <https://pharmasoins.ca/ka/dpd/12345> <http://www.w3.org/ns/prov#hadPrimarySource> ?src } LIMIT 5'));
+  assert.ok(assertReadSparql('SELECT ?dt WHERE { <https://pharmasoins.ca/ka/protocol/pl67-pharyngite-streptocoque> <http://purl.org/dc/terms/date> ?dt } LIMIT 5'));
+  assert.throws(
+    () => assertReadSparql('SELECT ?o WHERE { <https://pharmasoins.ca/ka/protocol/pl67-pharyngite-streptocoque> <http://purl.org/dc/terms/title> "NAM: ABCD12345678" } LIMIT 1'),
+    /Patient-identifying/,
+  );
+});

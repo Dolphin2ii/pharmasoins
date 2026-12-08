@@ -1,0 +1,672 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-dermatite-contact",
+  "title": {
+    "fr": "Dermatite de contact allergique ou irritative (PL 41 / PL 67)",
+    "en": "Allergic or Irritant Contact Dermatitis (Bill 41 / Bill 67)"
+  },
+  "framework": "PL41",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["dermatologie", "allergologie", "premiere-ligne"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Algorithme de triage pour différencier la dermatite de contact irritative de la forme allergique, dépister l’anaphylaxie, l’inhalation d’urushiol, l’œdème facial/oculaire ou l’atteinte > 20 % de la surface corporelle, guider l’éviction/lavage du déclencheur et prescrire un dermocorticoïde adapté au site.",
+    "en": "Triage pathway separating irritant from allergic contact dermatitis, screening for anaphylaxis, urushiol smoke inhalation, facial/ocular swelling, or > 20% BSA involvement, guiding immediate allergen removal/washing, and selecting site-appropriate topical corticosteroids."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 en cas d’anaphylaxie (urticaire généralisée, angio-œdème oro-laryngé, bronchospasme), de détresse respiratoire après inhalation de fumée d’herbe à puce (urushiol) ou de brûlure chimique caustique.",
+      "en": "Call 911 immediately for anaphylaxis (generalized urticaria, airway angioedema, bronchospasm), respiratory distress from burning poison ivy (urushiol) smoke inhalation, or acute caustic chemical burn."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour triage infirmier hors des heures d’ouverture en présence d’éruption localisée prurigineuse sans signe respiratoire, oculaire ou infectieux.",
+      "en": "Direct to Info-Santé 811 for nurse triage after hours when localized pruritic rash develops without airway, ocular, or systemic infection warning signs."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from MedSask Minor Ailment and Self-Care Guidelines (Contact Dermatitis), Health Canada DPD topical corticosteroid monographs, and OPQ Bill 67 professional activities guide.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-08"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "Évoluant du cadre PL 41 vers le Règlement sur l’amorce et la modification d’une thérapie médicamenteuse (annexe I, PL 31) puis les décrets PL 67 du 2026-12-09, le pharmacien peut évaluer une dermatite de contact allergique localisée et prescrire un dermocorticoïde de puissance faible à modérée.",
+      "en": "Evolving from Bill 41 into Québec Bill 31 Schedule I minor conditions and Bill 67 decrees effective 2026-12-09, community pharmacists may assess localized allergic contact dermatitis and initiate low-to-moderate potency topical corticosteroids."
+    },
+    "prerequisites": [
+      {
+        "id": "localized-allergic-contact-pattern",
+        "label": {
+          "fr": "Atteinte localisée (<= 20 % surface corporelle) évocatrice d’une dermatite de contact sans signe d’infection ni œdème facial/oculaire/génital.",
+          "en": "Localized eruption (<= 20% BSA) compatible with contact dermatitis without secondary infection or facial, ocular, or genital swelling."
+        },
+        "citationRef": "medsask-minor-ailments"
+      },
+      {
+        "id": "low-to-moderate-tcs-ceiling",
+        "label": {
+          "fr": "Traitement topique limité aux corticostéroïdes de puissance faible à modérée adaptés à la minceur cutanée du site atteint.",
+          "en": "Topical therapy restricted to low-to-moderate potency corticosteroids matched to skin thickness at the affected body site."
+        },
+        "citationRef": "opq-pl67"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "extensive-bsa-or-facial-edema",
+        "label": {
+          "fr": "Surface atteinte > 20 %, atteinte aiguë du visage/paupières/organes génitaux ou vésication sévère requérant une corticothérapie orale.",
+          "en": "Involvement > 20% BSA, acute facial/eyelid/genital edema, or severe blistering requiring systemic oral corticosteroids."
+        },
+        "citationRef": "medsask-minor-ailments"
+      },
+      {
+        "id": "systemic-fever-or-infection",
+        "label": {
+          "fr": "Fièvre, malaise systémique, suintement purulent ou cellulite secondaire exigeant une prise en charge médicale le jour même.",
+          "en": "Systemic fever, malaise, purulent drainage, or secondary bacterial cellulitis requiring same-day medical evaluation."
+        },
+        "citationRef": "medsask-minor-ailments"
+      },
+      {
+        "id": "high-potency-steroid-required",
+        "label": {
+          "fr": "Dermatite sévère des paumes/plantes ou plaques résistantes nécessitant un dermocorticoïde fluoré de puissance élevée.",
+          "en": "Severe palmoplantar dermatitis or thick refractory plaques requiring high-potency fluorinated corticosteroids."
+        },
+        "citationRef": "opq-pl67"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner l’exposition suspectée (irritant vs allergène), l’étendue (% BSA), l’exclusion d’atteinte oculaire/faciale/infectieuse, le choix non fluoré en zones sensibles et le suivi à 7–14 jours.",
+        "en": "Document suspected trigger (irritant vs allergen), estimated BSA, exclusion of facial/ocular/infectious signs, non-fluorinated choice on thin skin, and 7–14 day follow-up."
+      },
+      {
+        "fr": "Inscrire l’ordonnance et la justification clinique au dossier pharmacie; communiquer au médecin en cas de référence pour prednisone orale ou tests épicutanés.",
+        "en": "Record prescription and clinical rationale in the pharmacy chart; send communication to physician when referring for oral steroids or patch testing."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Transition PL 41 / PL 31 -> PL 67 : la dermatite de contact allergique nécessitant un dermocorticoïde faible à modéré relève de l’amorce autonome (sans ordonnance antérieure de 5 ans sous le régime PL 31). Les décrets 1340-2026 et 1341-2026 entrent en vigueur le 2026-12-09; confirmation humaine requise sur les modalités finales OPQ/RAMQ et la distinction allergique vs irritative.",
+      "en": "Bill 41 / Bill 31 -> Bill 67 transition: allergic contact dermatitis requiring low-to-moderate TCS moved into autonomous initiation under Bill 31 (without a 5-year prior Rx). Decrees 1340-2026 and 1341-2026 take effect 2026-12-09; human verification required for final OPQ/RAMQ scope and allergic vs irritant billing rules."
+    }
+  },
+  "citations": [
+    {
+      "id": "medsask-minor-ailments",
+      "authority": "MedSask",
+      "title": "Minor Ailment and Self-Care Guidelines — Contact Dermatitis (College of Pharmacy and Nutrition, University of Saskatchewan)",
+      "url": "https://medsask.usask.ca/professional-practice/minor-ailment-guidelines.php",
+      "publishedDate": "2024-07-29"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Monographies des corticostéroïdes topiques",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années; ex. 1,5 si 18 mois; référer si < 2 ans)", "en": "Patient age (years; e.g., 1.5 for 18 months; refer if < 2 years)" }
+    },
+    {
+      "id": "anaphylaxis_or_urushiol_inhalation",
+      "type": "boolean",
+      "label": {
+        "fr": "Signes d’anaphylaxie/angio-œdème ou irritation respiratoire après inhalation de fumée de sumac/herbe à puce ?",
+        "en": "Anaphylaxis/angioedema signs or respiratory symptoms after inhaling smoke from burning poison ivy/urushiol plants?"
+      }
+    },
+    {
+      "id": "caustic_chemical_or_burn",
+      "type": "boolean",
+      "label": {
+        "fr": "Exposition aiguë à un acide fort, alcali ou solvant caustique avec nécrose/brûlure chimique ?",
+        "en": "Acute exposure to strong acid, alkali, or caustic solvent causing chemical burn or blistering necrosis?"
+      }
+    },
+    {
+      "id": "ocular_facial_or_genital_swelling",
+      "type": "boolean",
+      "label": {
+        "fr": "Œdème marqué du visage, des paupières/région péri-oculaire ou des organes génitaux ?",
+        "en": "Marked swelling of the face, eyelids/periorbital region, or genitalia?"
+      }
+    },
+    {
+      "id": "bsa_over_20_or_systemic_infection",
+      "type": "boolean",
+      "label": {
+        "fr": "Atteinte de > 20 % de la surface corporelle, bulles étendues, fièvre systémique ou signes d’infection (pus, cellulite) ?",
+        "en": "Involvement > 20% BSA, extensive blistering, systemic fever, or signs of secondary infection (pus, cellulitis)?"
+      }
+    },
+    {
+      "id": "dermatitis_mechanism",
+      "type": "single-select",
+      "label": {
+        "fr": "Mécanisme clinique suspecté (irritatif vs allergique)",
+        "en": "Suspected clinical mechanism (irritant vs allergic)"
+      },
+      "options": [
+        { "value": "allergic-suspected", "label": { "fr": "Allergique (prurit intense, vésicules, délai 24–72 h : herbe à puce, nickel, parfum, latex)", "en": "Allergic (intense itch, vesicles, 24–72 h delay: urushiol, nickel, fragrance, latex)" } },
+        { "value": "irritant-suspected", "label": { "fr": "Irritatif (brûlure/picotement, bordures nettes : savons, détergents, eau, solvants)", "en": "Irritant (burning/stinging, sharp borders: soaps, detergents, wet work, solvents)" } },
+        { "value": "uncertain", "label": { "fr": "Mécanisme indéterminé / mixte", "en": "Uncertain or mixed etiology" } }
+      ]
+    },
+    {
+      "id": "affected_body_site",
+      "type": "single-select",
+      "label": {
+        "fr": "Zone cutanée principalement touchée",
+        "en": "Primary body site affected"
+      },
+      "options": [
+        { "value": "face-groin-axilla-folds", "label": { "fr": "Visage, cou, aines, aisselles ou plis (éviter stéroïdes fluorés)", "en": "Face, neck, groin, axillae, or folds (avoid fluorinated steroids)" } },
+        { "value": "trunk-or-limbs", "label": { "fr": "Tronc, avant-bras, dos des mains ou jambes", "en": "Trunk, forearms, dorsal hands, or legs" } },
+        { "value": "palms-or-soles", "label": { "fr": "Paumes des mains ou plantes des pieds", "en": "Palms of hands or soles of feet" } }
+      ]
+    },
+    {
+      "id": "allergen_washed_and_avoided",
+      "type": "boolean",
+      "label": {
+        "fr": "Le déclencheur suspecté a-t-il été identifié, lavé de la peau/vêtements et écarté ?",
+        "en": "Has the suspected trigger been identified, washed from skin/clothing, and avoided?"
+      }
+    },
+    {
+      "id": "pregnant_or_lactating",
+      "type": "boolean",
+      "label": {
+        "fr": "Grossesse en cours ou allaitement ?",
+        "en": "Current pregnancy or breastfeeding?"
+      },
+      "showWhen": { "sex": ["female", "other", "undisclosed"] }
+    },
+    {
+      "id": "no_improvement_7d",
+      "type": "boolean",
+      "label": {
+        "fr": "Éruption persistante ou en aggravation après 7 jours de traitement et d’éviction ?",
+        "en": "Persistent or worsening rash after 7 days of trigger avoidance and topical care?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "anaphylaxis-or-smoke-inhalation",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Anaphylaxie ou inhalation de fumée d’urushiol (détresse respiratoire) — composer immédiatement le 911.",
+        "en": "Anaphylaxis or urushiol smoke inhalation (airway compromise) — call 911 immediately."
+      },
+      "when": { "questionId": "anaphylaxis_or_urushiol_inhalation", "equals": true },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "code": "caustic-chemical-burn",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Brûlure chimique caustique aiguë — rincer abondamment à l’eau et obtenir une évaluation d’urgence / 911.",
+        "en": "Acute caustic chemical burn — irrigate copiously with water and seek urgent emergency care / 911."
+      },
+      "when": { "questionId": "caustic_chemical_or_burn", "equals": true },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "code": "ocular-facial-genital-swelling",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Œdème oculaire, facial ou génital aigu — évaluation médicale le jour même (corticothérapie orale souvent requise).",
+        "en": "Acute ocular, facial, or genital swelling — same-day medical evaluation (oral corticosteroids often warranted)."
+      },
+      "when": { "questionId": "ocular_facial_or_genital_swelling", "equals": true },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "code": "extensive-bsa-fever-infection",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Atteinte > 20 % de la surface corporelle, fièvre systémique ou surinfection — référence médicale le jour même.",
+        "en": "Involvement > 20% BSA, systemic fever, or secondary infection — same-day medical referral."
+      },
+      "when": { "questionId": "bsa_over_20_or_systemic_infection", "equals": true },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "code": "pediatric-under-2-referral",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Enfant âgé de moins de 2 ans — évaluation médicale pédiatrique requise avant toute corticothérapie topique.",
+        "en": "Child under 2 years of age — pediatric medical evaluation required prior to topical corticosteroid prescribing."
+      },
+      "when": { "questionId": "age_years", "lte": 1.9 },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "refractory-past-7-days",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Absence d’amélioration après 7 jours malgré l’éviction du déclencheur — avis médical pour autre diagnostic ou tests épicutanés.",
+        "en": "No improvement after 7 days despite trigger avoidance — medical referral for alternative diagnosis or patch testing."
+      },
+      "when": { "questionId": "no_improvement_7d", "equals": true },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "code": "avoid-fluorinated-steroids-thin-skin",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Visage, aines, aisselles ou plis : proscrire les corticostéroïdes fluorés ou de puissance élevée (risque d’atrophie, vergetures, dermatite périorale); limiter à l’hydrocortisone faible.",
+        "en": "Face, groin, axillae, or folds: avoid fluorinated or potent steroids (risk of atrophy, striae, perioral dermatitis); restrict to low-potency hydrocortisone."
+      },
+      "when": { "questionId": "affected_body_site", "equals": "face-groin-axilla-folds" },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "pregnancy-lactation-tcs-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Grossesse/allaitement : prioriser l’éviction et les compresses; si TCS requis, limiter à une puissance faible à modérée sur petite surface (nettoyer le mamelon avant la tétée).",
+        "en": "Pregnancy/lactation: prioritize avoidance and compresses; if TCS is needed, use low-to-moderate potency thinly on limited areas (cleanse nipple before latch)."
+      },
+      "when": { "questionId": "pregnant_or_lactating", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "ongoing-allergen-exposure",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Déclencheur non encore lavé ou écarté : lavage cutané/textile immédiat et éviction stricte indispensables pour éviter l’échec thérapeutique.",
+        "en": "Trigger not yet washed or avoided: immediate skin/clothing decontamination and strict avoidance are essential to prevent treatment failure."
+      },
+      "when": { "questionId": "allergen_washed_and_avoided", "equals": false },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "code": "palmoplantar-thick-skin-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Paumes/plantes : pénétration limitée des stéroïdes faibles/modérés; orienter vers un médecin si une puissance élevée s’avère nécessaire.",
+        "en": "Palms/soles: low-to-mid potency steroids have reduced penetration; refer to physician if high-potency therapy is needed."
+      },
+      "when": { "questionId": "affected_body_site", "equals": "palms-or-soles" },
+      "citationRef": "opq-pl67"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "contact-dermatitis-triage",
+      "name": {
+        "fr": "Score d’orientation irritative vs allergique et sévérité",
+        "en": "Contact Dermatitis Mechanism & Severity Screen"
+      },
+      "description": {
+        "fr": "Classe la dermatite entre soins barrière (irritative), traitement topique ciblé en pharmacie (allergique localisée) et référence médicale.",
+        "en": "Triages dermatitis between barrier support (irritant), pharmacist topical steroid care (localized allergic), and medical referral."
+      },
+      "citationRef": "medsask-minor-ailments",
+      "items": [
+        {
+          "id": "cd-allergic",
+          "questionId": "dermatitis_mechanism",
+          "label": { "fr": "Dermatite de contact allergique suspectée (+1)", "en": "Suspected allergic contact dermatitis (+1)" },
+          "points": 1,
+          "when": { "questionId": "dermatitis_mechanism", "equals": "allergic-suspected" }
+        },
+        {
+          "id": "cd-ocular-facial",
+          "questionId": "ocular_facial_or_genital_swelling",
+          "label": { "fr": "Œdème oculaire, facial ou génital (+5)", "en": "Ocular, facial, or genital swelling (+5)" },
+          "points": 5,
+          "when": { "questionId": "ocular_facial_or_genital_swelling", "equals": true }
+        },
+        {
+          "id": "cd-bsa-20",
+          "questionId": "bsa_over_20_or_systemic_infection",
+          "label": { "fr": "Surface > 20 %, fièvre ou infection (+5)", "en": "BSA > 20%, fever, or infection (+5)" },
+          "points": 5,
+          "when": { "questionId": "bsa_over_20_or_systemic_infection", "equals": true }
+        },
+        {
+          "id": "cd-under-2",
+          "questionId": "age_years",
+          "label": { "fr": "Âge < 2 ans (+3)", "en": "Age < 2 years (+3)" },
+          "points": 3,
+          "when": { "questionId": "age_years", "lte": 1.9 }
+        },
+        {
+          "id": "cd-7d-fail",
+          "questionId": "no_improvement_7d",
+          "label": { "fr": "Échec à 7 jours (+3)", "en": "7-day non-response (+3)" },
+          "points": 3,
+          "when": { "questionId": "no_improvement_7d", "equals": true }
+        }
+      ],
+      "bands": [
+        {
+          "id": "irritant-barrier-band",
+          "minScore": 0,
+          "maxScore": 0,
+          "label": { "fr": "Irritation ou mécanisme mixte léger (score 0)", "en": "Mild irritant or uncertain mechanism (score 0)" },
+          "recommendation": {
+            "fr": "Prioriser l’éviction/lavage immédiat de l’irritant et la réparation de barrière cutanée (émollient épais sans parfum, compresses apaisantes).",
+            "en": "Prioritize immediate irritant removal/washing and skin-barrier repair (fragrance-free emollient, soothing wet compresses)."
+          }
+        },
+        {
+          "id": "localized-allergic-tcs",
+          "minScore": 1,
+          "maxScore": 2,
+          "label": { "fr": "Dermatite de contact allergique localisée (score 1–2)", "en": "Localized allergic contact dermatitis (score 1–2)" },
+          "recommendation": {
+            "fr": "Éviction/lavage de l’allergène plus corticostéroïde topique adapté au site (faible non fluoré au visage/plis; modéré sur tronc/membres).",
+            "en": "Allergen avoidance/washing plus site-matched topical steroid (non-fluorinated low potency for face/folds; mid-potency for trunk/limbs)."
+          }
+        },
+        {
+          "id": "severe-referral-band",
+          "minScore": 3,
+          "maxScore": 15,
+          "label": { "fr": "Atteinte sévère, étendue ou réfractaire (score >= 3)", "en": "Severe, extensive, or refractory disease (score >= 3)" },
+          "recommendation": {
+            "fr": "Référer au médecin (prednisone orale dégressive sur 2–3 semaines si urushiol > 20 % BSA ou atteinte faciale/génitale).",
+            "en": "Refer to physician (tapered 2–3 week oral prednisone if urushiol > 20% BSA or facial/genital involvement)."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-anaphylaxis-or-smoke",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence immédiate / 911", "en": "Immediate emergency / 911" },
+      "rationale": {
+        "fr": "Anaphylaxie, détresse respiratoire par fumée d’urushiol ou brûlure chimique caustique.",
+        "en": "Anaphylaxis, respiratory compromise from urushiol smoke, or acute caustic chemical burn."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "refer-same-day-extensive-facial",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même", "en": "Same-day medical referral" },
+      "rationale": {
+        "fr": "Œdème oculaire, facial ou génital, surface > 20 %, fièvre ou surinfection bactérienne nécessitant souvent un traitement oral.",
+        "en": "Ocular/facial/genital edema, > 20% BSA, systemic fever, or secondary bacterial infection often requiring oral therapy."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "refer-72h-persistent-7d",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Référence médicale — âge < 2 ans ou échec à 7 jours", "en": "Medical referral — age < 2 years or 7-day persistence" },
+      "rationale": {
+        "fr": "Enfant < 2 ans ou éruption persistant au-delà de 7 jours malgré l’éviction : confirmation diagnostique, posologie pédiatrique sécuritaire ou tests épicutanés.",
+        "en": "Child < 2 years or persistence past 7 days despite avoidance warrants pediatric evaluation, differential review, or allergist patch testing."
+      },
+      "when": {
+        "any": [
+          { "redFlagSeverity": "refer-md-72h" },
+          { "calculatorId": "contact-dermatitis-triage", "gte": 3 }
+        ]
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "decontaminate-and-initiate-contact-tcs",
+      "priority": 38,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Laver/écarter d’abord le déclencheur + amorcer corticostéroïde topique ciblé", "en": "Decontaminate/avoid trigger first + initiate site-appropriate topical steroid" },
+      "rationale": {
+        "fr": "Exposition toujours active (>= 2 ans, dermatite allergique <= 20 % BSA) : lavage immédiat peau/ongles/vêtements/animaux indispensable avec le TCS adapté au site (faible en pédiatrie ou zones minces) sinon récidive certaine.",
+        "en": "Ongoing unwashed exposure (>= 2 yr, localized allergic <= 20% BSA): immediate skin/nail/clothing/pet washing is mandatory alongside site-matched TCS (low potency in children or thin sites) to prevent relapse."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 2 },
+          { "questionId": "dermatitis_mechanism", "equals": "allergic-suspected" },
+          { "questionId": "allergen_washed_and_avoided", "equals": false },
+          { "calculatorId": "contact-dermatitis-triage", "lte": 2 }
+        ]
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "initiate-allergic-contact-tcs",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer corticostéroïde topique adapté au site + éviction", "en": "Initiate site-appropriate topical steroid + allergen avoidance" },
+      "rationale": {
+        "fr": "Dermatite de contact allergique localisée (<= 20 % BSA, >= 2 ans) sans signe d’alarme; choisir puissance faible non fluorée sur visage/aines/aisselles et en pédiatrie, ou modérée sur tronc/membres adultes.",
+        "en": "Localized allergic contact dermatitis (<= 20% BSA, >= 2 yr) without red flags; select non-fluorinated low potency on face/groin/axillae and in children, or mid-potency on adult trunk/limbs."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 2 },
+          { "questionId": "dermatitis_mechanism", "equals": "allergic-suspected" },
+          { "calculatorId": "contact-dermatitis-triage", "lte": 2 }
+        ]
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "irritant-barrier-support",
+      "priority": 50,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Dermatite irritative : retrait du déclencheur et réparation de barrière", "en": "Irritant contact dermatitis: trigger removal and barrier repair" },
+      "rationale": {
+        "fr": "L’éviction des savons/solvants et les émollients épais priment; un stéroïde faible de courte durée peut apaiser l’inflammation résiduelle.",
+        "en": "Stopping soaps/solvents and applying thick barrier emollients are primary; brief low-potency hydrocortisone may calm residual inflammation."
+      },
+      "when": { "all": [{ "questionId": "dermatitis_mechanism", "equals": "irritant-suspected" }] },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "fallback-supportive-cd",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Mesures apaisantes, éviction et réévaluation à 7 jours", "en": "Soothing care, trigger avoidance, and 7-day reassessment" },
+      "rationale": {
+        "fr": "En cas de mécanisme incertain sans gravité, conseiller lavage doux, compresses fraîches et suivi clinique à 7 jours.",
+        "en": "When mechanism is uncertain without red flags, advise gentle cleansing, cool wet compresses, and 7-day clinical review."
+      },
+      "when": { "fallback": true },
+      "citationRef": "medsask-minor-ailments"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "nonfluorinated-hydrocortisone-sensitive-sites",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Hydrocortisone / Desonide",
+      "route": "Topical cream",
+      "regimen": {
+        "fr": "Hydrocortisone 0,5 % à 1 % crème (ou désonide 0,05 %) en couche mince BID sur visage, cou, aines ou aisselles",
+        "en": "Hydrocortisone 0.5% to 1% cream (or desonide 0.05%) thin layer BID on face, neck, groin, or axillae"
+      },
+      "duration": { "fr": "7 à 14 jours maximum sur zones minces", "en": "7 to 14 days maximum on thin-skin sites" },
+      "cautions": {
+        "fr": "Ne jamais appliquer de stéroïde fluoré ou puissant sur le visage, les paupières, les aines ou les aisselles (atrophie cutanée, télangiectasies, dermatite périorale, risque oculaire).",
+        "en": "Never apply fluorinated or potent corticosteroids to face, eyelids, groin, or axillae (atrophy, striae, perioral dermatitis, ocular toxicity)."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "mid-potency-tcs-trunk-limbs",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Triamcinolone / Betamethasone valerate / Hydrocortisone valerate",
+      "route": "Topical cream or ointment",
+      "regimen": {
+        "fr": "Triamcinolone 0,1 %, bétaméthasone valérate 0,05–0,1 % ou hydrocortisone valérate 0,2 % en couche mince BID sur tronc ou membres (adultes)",
+        "en": "Triamcinolone 0.1%, betamethasone valerate 0.05–0.1%, or hydrocortisone valerate 0.2% thin layer BID on adult trunk or limbs"
+      },
+      "duration": { "fr": "7 à 14 jours", "en": "7 to 14 days" },
+      "cautions": {
+        "fr": "Restriction pédiatrique : chez l’enfant, limiter aux dermocorticoïdes de faible puissance (hydrocortisone 0,5–1 %) sur courte durée (avis MD si < 2 ans) afin d’éviter l’absorption/suppression surrénalienne. Crème si suintant, onguent si sec; éviter néomycine/bacitracine.",
+        "en": "Pediatric restriction: in children, restrict to low-potency non-fluorinated TCS (hydrocortisone 0.5–1%) for short courses (MD referral < 2 yr) to avoid systemic absorption/HPA suppression. Cream if weeping, ointment if dry; avoid topical neomycin/bacitracin."
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "wet-compresses-calamine-oatmeal",
+      "line": "supportive",
+      "population": "all",
+      "medicationInn": "Aluminum acetate / Calamine / Colloidal oatmeal",
+      "route": "Topical compress or bath",
+      "regimen": {
+        "fr": "Compresses humides d’acétate d’aluminium (Burow) 15–20 min TID pour assécher les vésicules suintantes; bains d’avoine colloïdale ou calamine",
+        "en": "Cool aluminum acetate (Burow) wet compresses 15–20 min TID to dry weeping vesicles; colloidal oatmeal baths or calamine lotion"
+      },
+      "duration": { "fr": "Jusqu’à assèchement des vésicules (3 à 7 jours)", "en": "Until acute vesicles crust and dry (3 to 7 days)" },
+      "cautions": {
+        "fr": "Éviter les crèmes topiques de diphénhydramine ou de benzocaïne en raison d’un risque élevé d’allergie de contact secondaire.",
+        "en": "Avoid topical diphenhydramine or benzocaine products because they frequently trigger secondary allergic contact sensitization."
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "oral-antihistamine-pruritus-caveats",
+      "line": "supportive",
+      "population": "all",
+      "medicationInn": "Diphenhydramine / Hydroxyzine / Cetirizine",
+      "route": "PO",
+      "regimen": {
+        "fr": "Usage nocturne ponctuel d’un antihistaminique sédatif uniquement si le prurit empêche le sommeil (efficacité antiprurigineuse directe limitée)",
+        "en": "Occasional bedtime sedating antihistamine only for severe sleep disruption (direct anti-itch efficacy is minimal)"
+      },
+      "duration": { "fr": "Quelques nuits au besoin", "en": "Few nights only if needed for sleep" },
+      "cautions": {
+        "fr": "Le prurit de la dermatite de contact est non histaminergique : les antihistaminiques oraux de 2e génération n’améliorent pas l’éruption ni la démangeaison (sauf urticaire). Prudence anticholinergique, somnolence diurne, chutes et excitation pédiatrique avec les 1re génération.",
+        "en": "Contact dermatitis itch is non-histaminergic: oral non-sedating H1 blockers do not clear the rash or relieve itch (unless urticarial). Warn about sedation, anticholinergic effects, falls, and pediatric agitation with first-generation agents."
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "oral-prednisone-taper-referral",
+      "line": "special-population",
+      "population": "all",
+      "medicationInn": "Prednisone",
+      "route": "PO",
+      "regimen": {
+        "fr": "Référence médicale pour schéma oral dégressif sur 14 à 21 jours si > 20 % BSA, visage/paupières/organes génitaux ou urushiol sévère",
+        "en": "Physician referral for 14 to 21 day tapered oral course when > 20% BSA, facial/eyelid/genital edema, or severe urushiol"
+      },
+      "duration": { "fr": "14 à 21 jours avec décroissance progressive", "en": "14 to 21 days with gradual taper" },
+      "cautions": {
+        "fr": "Un arrêt trop rapide (ex. cure courte de 5–6 jours) entraîne fréquemment un rebond sévère de la dermatite à l’urushiol.",
+        "en": "Short un-tapered bursts (e.g., 5–6 days) commonly cause severe rebound flares in urushiol dermatitis."
+      },
+      "citationRef": "medsask-minor-ailments"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "immediate-wash-and-decontamination",
+      "label": {
+        "fr": "Laver la peau à l’eau fraîche et au savon doux le plus tôt possible après contact (nettoyer sous les ongles) et laver séparément vêtements, chaussures, outils et pelage d’animaux ayant touché l’urushiol.",
+        "en": "Wash exposed skin promptly with cool water and mild soap (clean under fingernails) and launder contaminated clothes, tools, and pet fur that carried urushiol oil."
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "allergen-avoidance-and-gloves",
+      "label": {
+        "fr": "Écarter les déclencheurs (parfums, teintures, bijoux au nickel, cosmétiques, latex); porter des gants en nitrile/vinyle doublés de coton pour les tâches humides et appliquer un émollient sans parfum.",
+        "en": "Avoid triggers (fragrances, dyes, nickel jewelry, cosmetics, latex); wear cotton-lined nitrile/vinyl gloves for wet work and use thick fragrance-free barrier emollients."
+      },
+      "citationRef": "medsask-minor-ailments"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-7d-improvement",
+      "timeframe": { "fr": "7 jours", "en": "7 days" },
+      "criteria": {
+        "fr": "Diminution nette de l’érythème et du prurit, assèchement des vésicules et confirmation que le déclencheur a été lavé et écarté.",
+        "en": "Clear reduction in redness and pruritus, drying of vesicles, and confirmation that the trigger was washed and avoided."
+      },
+      "actionIfNotImproved": {
+        "fr": "Rechercher une exposition cachée persistante (vêtements, chaussures, outils, pelage d’animal, transfert par les mains/ongles) et référer vers un médecin si aucune amélioration à 7 jours.",
+        "en": "Screen for ongoing hidden exposure (clothing, footwear, tools, pet fur, hand/nail transfer) and refer to a physician if unimproved by day 7."
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "followup-14d-resolution",
+      "timeframe": { "fr": "14 jours", "en": "14 days" },
+      "criteria": {
+        "fr": "Guérison complète permettant l’arrêt du dermocorticoïde et le maintien des mesures d’éviction.",
+        "en": "Full clinical resolution permitting topical corticosteroid discontinuation while maintaining trigger avoidance."
+      },
+      "actionIfNotImproved": {
+        "fr": "Référer vers un médecin ou allergologue/dermatologue pour réévaluation diagnostique ou tests épicutanés en cas de persistance ou récidive.",
+        "en": "Refer to physician or dermatologist/allergist for diagnostic review or patch testing if persistent or recurrent."
+      },
+      "citationRef": "medsask-minor-ailments"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "screen-anaphylaxis-inhalation-bsa",
+      "label": { "fr": "Exclure anaphylaxie, inhalation d’urushiol (911), atteinte faciale/oculaire et > 20 % BSA.", "en": "Rule out anaphylaxis, urushiol inhalation (911), facial/ocular swelling, and > 20% BSA." },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "differentiate-irritant-vs-allergic",
+      "label": { "fr": "Différencier dermatite irritative vs allergique et confirmer le lavage/retrait du déclencheur.", "en": "Differentiate irritant vs allergic etiology and verify prompt trigger washing/avoidance." },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "enforce-nonfluorinated-thin-sites",
+      "label": { "fr": "Éviter les dermocorticoïdes fluorés ou puissants sur le visage, les aines et les aisselles.", "en": "Avoid fluorinated or potent topical corticosteroids on face, groin, and axillae." },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "counsel-antihistamine-limits",
+      "label": { "fr": "Expliquer les limites des antihistaminiques oraux et proscrire les sensibilisants topiques (néomycine, diphénhydramine).", "en": "Counsel on oral antihistamine caveats and avoid topical sensitizers (neomycin, diphenhydramine)." },
+      "citationRef": "medsask-minor-ailments"
+    }
+  ],
+  "actionTemplates": [
+    {
+      "id": "record-contact-dermatitis",
+      "label": { "fr": "Consigner le déclencheur suspecté, l’étendue BSA, le stéroïde prescrit et le suivi à 7–14 jours au dossier chiffré.", "en": "Record suspected trigger, BSA estimate, prescribed topical steroid, and 7–14 day review in local encrypted file." }
+    },
+    {
+      "id": "notify-prescriber-cd",
+      "label": { "fr": "Transmettre l’avis de prescription ou la référence (prednisone orale / patch-tests) au médecin traitant / IPS.", "en": "Send prescription summary or referral (oral prednisone / patch testing) to treating physician / NP." }
+    }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-dermatite-de-contact"
+  ]
+}

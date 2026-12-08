@@ -1,0 +1,663 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl67-sinusite-bacterienne-aigue",
+  "title": {
+    "fr": "Rhinosinusite bactérienne aiguë (PL 67)",
+    "en": "Acute Bacterial Rhinosinusitis (Bill 67)"
+  },
+  "framework": "PL67",
+  "category": "minor-ailment-pl67",
+  "clinicalDomains": ["infectiologie", "orl", "pediatrie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche clinique structurée pour distinguer une rhinosinusite virale d’une atteinte bactérienne aiguë au moyen des critères PODS et temporels, dépister les complications orbitaires ou intracrâniennes, et encadrer l’antibiothérapie ou les soins de soutien selon le projet de loi 67.",
+    "en": "Structured clinical workflow to separate viral rhinosinusitis from acute bacterial infection using PODS and temporal criteria, screen for orbital or intracranial complications, and guide targeted antibiotics or supportive care under Québec Bill 67."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer le 911 ou diriger immédiatement vers les urgences en cas de trouble visuel, diplopie, limitation oculomotrice, œdème ou érythème périorbitaire, raideur cervicale, confusion, convulsions, céphalée frontale intense ou vomissements persistants.",
+      "en": "Call 911 or send immediately to emergency care for vision loss, diplopia, restricted eye movement, periorbital swelling or redness, neck stiffness, confusion, seizures, severe frontal headache, or persistent vomiting."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour un triage infirmier hors des heures d’ouverture de la pharmacie lorsqu’aucun signe d’alarme critique n’est présent.",
+      "en": "Refer to Info-Santé 811 for nurse triage after pharmacy hours when no critical red-flag signs are present."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from INESSS adult and pediatric rhinosinusitis optimal-use guides, INESSS 2025 penicillin allergy decision tool, CFP Canadian ABRS guidelines, Québec daycare infection guidance, and OPQ PL 67 framework.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL67",
+    "activeLawSummary": {
+      "fr": "Sous le projet de loi 67 et les normes de l’OPQ, le pharmacien peut évaluer une rhinosinusite aiguë non compliquée chez le patient admissible et instaurer une antibiothérapie ciblée ou un traitement symptomatique en l’absence d’exclusion clinique.",
+      "en": "Under Québec Bill 67 and OPQ standards, pharmacists may assess eligible uncomplicated acute rhinosinusitis and initiate targeted antibiotic or symptomatic care when clinical exclusions are absent."
+    },
+    "prerequisites": [
+      {
+        "id": "age-12-or-older",
+        "label": {
+          "fr": "Patient âgé de 12 ans ou plus (les sinus frontaux et sphénoïdaux étant incomplètement développés avant cet âge, toute suspicion pédiatrique nécessite avis médical).",
+          "en": "Patient aged 12 years or older (incomplete sinus pneumatization below age 12 requires physician evaluation)."
+        },
+        "citationRef": "inesss-rhinosinusite-enfant"
+      },
+      {
+        "id": "acute-pods-criteria",
+        "label": {
+          "fr": "Évolution aiguë (4 semaines ou moins) répondant aux critères bactériens : au moins 2 symptômes PODS avec persistance >= 10 jours, double aggravation après 5 à 7 jours ou début sévère >= 3 jours.",
+          "en": "Acute duration (4 weeks or less) meeting bacterial criteria: >= 2 PODS symptoms with >= 10-day persistence, double sickening after days 5–7, or severe onset >= 3 days."
+        },
+        "citationRef": "cfp-abrs-2014"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "pediatric-under-12",
+        "label": {
+          "fr": "Âge inférieur à 12 ans (orientation médicale obligatoire sous 6 ans et recommandée entre 6 et 11 ans en raison du développement sinusal incomplet).",
+          "en": "Age under 12 years (mandatory medical referral under age 6 and medical review advised for ages 6–11 due to developing sinuses)."
+        },
+        "citationRef": "inesss-rhinosinusite-enfant"
+      },
+      {
+        "id": "chronic-or-recurrent-sinusitis",
+        "label": {
+          "fr": "Symptômes évoluant depuis plus de 4 semaines (rhinosinusite chronique) ou plus de 3 épisodes au cours des 12 derniers mois.",
+          "en": "Symptoms persisting beyond 4 weeks (chronic rhinosinusitis) or more than 3 episodes in the past 12 months."
+        },
+        "citationRef": "inesss-rhinosinusite-adulte"
+      },
+      {
+        "id": "anatomical-immune-dental-risk",
+        "label": {
+          "fr": "Immunosuppression, chirurgie sinusale ou tamponnement nasal dans les 6 dernières semaines, foyer ou chirurgie dentaire récente, ou consommation intranasale de drogues.",
+          "en": "Immunosuppression, sinus surgery or nasal packing within 6 weeks, recent dental infection or procedure, or intranasal substance use."
+        },
+        "citationRef": "inesss-rhinosinusite-adulte"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner le décompte PODS, la chronologie des symptômes, le dépistage des signes d’alarme orbitaires/neurologiques, l’historique d’allergie aux bêta-lactamines et les facteurs de résistance.",
+        "en": "Document PODS symptom score, illness timeline, orbital/neurological red-flag screening, beta-lactam allergy stratification, and resistance risk factors."
+      },
+      {
+        "fr": "Aviser le médecin ou l’IPS traitant lors de l’amorce d’une antibiothérapie ou d’une orientation pour évaluation médicale.",
+        "en": "Notify the treating physician or NP whenever initiating antibiotics or referring for medical assessment."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "L’exercice élargi des activités professionnelles en pharmacie découlant de la loi 67 (décrets 1340-2026 et 1341-2026) entre en vigueur le 2026-12-09; les modalités de facturation et d’admissibilité suivent les ententes RAMQ/AQPP en vigueur.",
+      "en": "Expanded pharmacist prescribing activities under Québec Bill 67 (Orders in Council 1340-2026 and 1341-2026) take effect on 2026-12-09; billing codes and reimbursement eligibility follow active RAMQ/AQPP agreements."
+    }
+  },
+  "citations": [
+    {
+      "id": "inesss-rhinosinusite-adulte",
+      "authority": "INESSS",
+      "title": "Guide d’usage optimal — Rhinosinusite aiguë chez l’adulte",
+      "url": "https://www.inesss.qc.ca/fileadmin/doc/CDM/UsageOptimal/Guides-serie1/Guide-Rhinosinusite-Adulte.pdf",
+      "publishedDate": "2016-11-01"
+    },
+    {
+      "id": "inesss-rhinosinusite-enfant",
+      "authority": "INESSS",
+      "title": "Guide d’usage optimal — Rhinosinusite aiguë chez l’enfant",
+      "url": "https://www.inesss.qc.ca/fileadmin/doc/CDM/UsageOptimal/Guides-serie1/Guide-Rhinosinusite-Enfant.pdf",
+      "publishedDate": "2017-09-01"
+    },
+    {
+      "id": "inesss-pen-allergy",
+      "authority": "INESSS",
+      "title": "Allergie présumée aux pénicillines — Évaluer les risques et optimiser l’usage des bêta-lactamines",
+      "url": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Rapports/Medicaments/Outil_allergies_penicillines_vfinale.pdf",
+      "publishedDate": "2025-11-01"
+    },
+    {
+      "id": "cfp-abrs-2014",
+      "authority": "Canadian Family Physician",
+      "title": "Canadian guidelines for acute bacterial rhinosinusitis (Kaplan A, Can Fam Physician 2014;60(3):227-234)",
+      "url": "https://www.cfp.ca/content/cfp/60/3/227.full.pdf",
+      "publishedDate": "2014-03-01"
+    },
+    {
+      "id": "qc-milieu-garde",
+      "authority": "Gouvernement du Québec",
+      "title": "Les infections en milieu de garde — Guide de prévention et contrôle",
+      "url": "https://cdn-contenu.quebec.ca/cdn-contenu/adm/min/famille/publications-adm/Service_de_garde/sante-securite/affiche_infection_infection-milieu-garde.pdf",
+      "publishedDate": "2019-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "weight_kg",
+      "type": "number",
+      "unit": "kg",
+      "label": { "fr": "Poids du patient (kg)", "en": "Patient weight (kg)" },
+      "showWhen": { "ageMax": 17 }
+    },
+    {
+      "id": "pregnant_or_lactating",
+      "type": "boolean",
+      "label": {
+        "fr": "Grossesse en cours, possibilité de grossesse ou allaitement (si applicable) ?",
+        "en": "Current pregnancy, possible pregnancy, or breastfeeding (if applicable)?"
+      }
+    },
+    {
+      "id": "orbital_or_cns_signs",
+      "type": "boolean",
+      "label": { "fr": "Œdème ou rougeur périorbitaire, trouble visuel, douleur oculomotrice, raideur de nuque, confusion ou convulsions ?", "en": "Periorbital swelling/redness, visual changes, painful eye movement, neck stiffness, confusion, or seizures?" }
+    },
+    {
+      "id": "severe_headache_or_necrotic_discharge",
+      "type": "boolean",
+      "label": { "fr": "Céphalée frontale/sphénoïdale intense, vomissements persistants > 24 h ou sécrétions nasales noirâtres/brun foncé ?", "en": "Severe frontal/sphenoidal headache, persistent vomiting > 24 h, or dark brown/black nasal discharge?" }
+    },
+    {
+      "id": "high_persistent_fever_3d",
+      "type": "boolean",
+      "label": { "fr": "Fièvre élevée (>= 39,0 °C) persistant depuis au moins 3 jours consécutifs ?", "en": "High fever (>= 39.0 °C) persisting for at least 3 consecutive days?" }
+    },
+    {
+      "id": "symptom_days",
+      "type": "number",
+      "unit": "days",
+      "label": { "fr": "Durée totale des symptômes respiratoires actuels (jours)", "en": "Total duration of current respiratory symptoms (days)" }
+    },
+    {
+      "id": "pods_pain_pressure",
+      "type": "boolean",
+      "label": { "fr": "PODS (P) : Douleur, pression ou plénitude faciale/dentaire unilatérale accentuée en penchant la tête ?", "en": "PODS (P): Facial or maxillary dental pain/pressure/fullness worse when leaning forward?" }
+    },
+    {
+      "id": "pods_obstruction",
+      "type": "boolean",
+      "label": { "fr": "PODS (O) : Obstruction ou congestion nasale marquée ?", "en": "PODS (O): Marked nasal obstruction or congestion?" }
+    },
+    {
+      "id": "pods_discharge",
+      "type": "boolean",
+      "label": { "fr": "PODS (D) : Écoulement nasal antérieur ou postérieur purulent/coloré ?", "en": "PODS (D): Discolored or purulent anterior/postnasal discharge?" }
+    },
+    {
+      "id": "pods_smell_loss",
+      "type": "boolean",
+      "label": { "fr": "PODS (S) : Diminution (hyposmie) ou perte de l’odorat (anosmie) ?", "en": "PODS (S): Reduced or absent sense of smell (hyposmia/anosmia)?" }
+    },
+    {
+      "id": "double_worsening",
+      "type": "boolean",
+      "label": { "fr": "Aggravation secondaire (« double maladie ») vers les jours 5 à 7 après une amélioration initiale ?", "en": "Secondary worsening ('double sickening') around days 5–7 following initial improvement?" }
+    },
+    {
+      "id": "severe_onset_functional_impact",
+      "type": "boolean",
+      "label": { "fr": "Symptômes graves perturbant nettement le sommeil ou les activités quotidiennes depuis >= 3 jours ?", "en": "Severe symptoms causing major disruption of sleep or daily functioning for >= 3 days?" }
+    },
+    {
+      "id": "clinical_exclusion_present",
+      "type": "boolean",
+      "label": { "fr": "Immunosuppression, chirurgie/tamponnement sinusal < 6 sem., infection dentaire récente, usage intranasal de drogues ou > 3 épisodes/an ?", "en": "Immunosuppression, sinus surgery/packing < 6 weeks, recent dental infection, intranasal drug use, or > 3 episodes/year?" }
+    },
+    {
+      "id": "failed_antibiotic_72h",
+      "type": "boolean",
+      "label": { "fr": "Persistance ou aggravation des symptômes 72 heures après le début d’une antibiothérapie de 1re intention ?", "en": "Persistent or worsening symptoms 72 hours after starting first-line antibiotic therapy?" }
+    },
+    {
+      "id": "resistance_risk_factors",
+      "type": "boolean",
+      "label": { "fr": "Facteurs de résistance (antibiotique < 90 j, contact garderie < 2 ans, > 65 ans, tabagisme, hospitalisation récente ou atteinte frontale) ?", "en": "Resistance risk (antibiotic < 90 days, daycare contact < 2 yrs, age > 65, smoking, recent hospitalization, or frontal sinus)?" }
+    },
+    {
+      "id": "penicillin_allergy_type",
+      "type": "single-select",
+      "label": { "fr": "Statut d’allergie aux pénicillines (stratification INESSS)", "en": "Penicillin allergy status (INESSS stratification)" },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucune allergie connue", "en": "No known allergy" } },
+        { "value": "low-risk-or-non-type1", "label": { "fr": "Réaction retardée bénigne / faible risque", "en": "Mild delayed / low-risk reaction" } },
+        { "value": "severe-type1-or-scar", "label": { "fr": "Réaction immédiate sévère (type 1) ou toxidermie grave", "en": "Severe immediate (type 1) or severe cutaneous reaction" } }
+      ]
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "orbital-cns-extension",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Signes d’extension orbitaire ou intracrânienne (œdème périorbitaire, trouble visuel, raideur cervicale, confusion) — urgence 911.",
+        "en": "Signs of orbital or intracranial spread (periorbital edema, visual deficit, neck stiffness, confusion) — call 911."
+      },
+      "when": { "questionId": "orbital_or_cns_signs", "equals": true },
+      "citationRef": "inesss-rhinosinusite-adulte"
+    },
+    {
+      "code": "intracranial-or-invasive-fungal",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Céphalée frontale/sphénoïdale sévère, vomissements persistants ou rhinorrhée nécrotique — urgence médicale immédiate.",
+        "en": "Severe frontal/sphenoidal headache, persistent vomiting, or necrotic nasal discharge — immediate emergency evaluation."
+      },
+      "when": { "questionId": "severe_headache_or_necrotic_discharge", "equals": true },
+      "citationRef": "inesss-rhinosinusite-adulte"
+    },
+    {
+      "code": "persistent-high-fever",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Fièvre élevée (>= 39,0 °C) persistante depuis 3 jours ou plus — évaluation médicale le jour même.",
+        "en": "High fever (>= 39.0 °C) persisting for 3 or more days — same-day medical evaluation."
+      },
+      "when": { "questionId": "high_persistent_fever_3d", "equals": true },
+      "citationRef": "inesss-rhinosinusite-enfant"
+    },
+    {
+      "code": "child-under-6-exclusion",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Enfant de moins de 6 ans — prise en charge médicale requise.",
+        "en": "Child under 6 years of age — medical management required."
+      },
+      "when": { "questionId": "age_years", "lte": 5 },
+      "citationRef": "inesss-rhinosinusite-enfant"
+    },
+    {
+      "code": "pediatric-developing-sinuses-6-11",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Enfant de 6 à 11 ans : développement sinusal incomplet — orienter vers un médecin pour confirmer l’indication thérapeutique.",
+        "en": "Child aged 6 to 11 years: incomplete sinus development — refer to physician to confirm diagnostic indication."
+      },
+      "when": { "questionId": "age_years", "gte": 6, "lte": 11 },
+      "citationRef": "inesss-rhinosinusite-enfant"
+    },
+    {
+      "code": "treatment-failure-72h",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Absence d’amélioration ou aggravation après 72 h d’antibiothérapie — référence médicale requise pour traitement de 2e intention.",
+        "en": "Failure to improve or worsening after 72 h of antibiotics — medical referral required for second-line therapy."
+      },
+      "when": { "questionId": "failed_antibiotic_72h", "equals": true },
+      "citationRef": "inesss-rhinosinusite-adulte"
+    },
+    {
+      "code": "medical-exclusion-context",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Contexte excluant l’amorce autonome (immunosuppression, chirurgie ORL/dentaire récente, substance intranasale, récidives) — diriger vers un médecin.",
+        "en": "Exclusion context (immunosuppression, recent ENT/dental surgery, intranasal drug use, recurrent episodes) — refer to physician."
+      },
+      "when": { "questionId": "clinical_exclusion_present", "equals": true },
+      "citationRef": "inesss-rhinosinusite-adulte"
+    },
+    {
+      "code": "chronic-course-over-4w",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Symptômes persistant au-delà de 4 semaines (28 jours) — bilan médical pour rhinosinusite chronique.",
+        "en": "Symptoms persisting beyond 4 weeks (28 days) — medical assessment for chronic rhinosinusitis."
+      },
+      "when": { "questionId": "symptom_days", "gte": 28.01 },
+      "citationRef": "cfp-abrs-2014"
+    },
+    {
+      "code": "pregnancy-lactation-selection-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Grossesse ou allaitement : privilégier l’amoxicilline (ou amoxicilline-clavulanate) si antibiothérapie requise; éviter doxycycline (contre-indiquée en grossesse), clarithromycine et décongestionnants; référer au médecin si allergie sévère aux pénicillines.",
+        "en": "Pregnancy or lactation: favor amoxicillin (or amoxicillin-clavulanate) when antibiotics are required; avoid doxycycline (contraindicated in pregnancy), clarithromycin, and decongestants; refer to physician if severe penicillin allergy."
+      },
+      "when": { "questionId": "pregnant_or_lactating", "equals": true },
+      "citationRef": "inesss-rhinosinusite-adulte"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "pods-abrs-score",
+      "name": {
+        "fr": "Score symptomatique PODS (Rhinosinusite aiguë)",
+        "en": "PODS Symptom Score (Acute Rhinosinusitis)"
+      },
+      "description": {
+        "fr": "Comptabilise les quatre manifestations cardinales PODS (Douleur/pression faciale, Obstruction nasale, Décharge purulente, Odorat diminué) pour vérifier la compatibilité diagnostique.",
+        "en": "Counts the four cardinal PODS symptoms (Pain/pressure, Obstruction, purulent Discharge, Smell reduction) to assess clinical ABRS compatibility."
+      },
+      "citationRef": "cfp-abrs-2014",
+      "items": [
+        {
+          "id": "pods-p",
+          "questionId": "pods_pain_pressure",
+          "label": { "fr": "Douleur ou pression faciale (+1)", "en": "Facial pain or pressure (+1)" },
+          "points": 1,
+          "when": { "questionId": "pods_pain_pressure", "equals": true }
+        },
+        {
+          "id": "pods-o",
+          "questionId": "pods_obstruction",
+          "label": { "fr": "Obstruction ou congestion nasale (+1)", "en": "Nasal obstruction or congestion (+1)" },
+          "points": 1,
+          "when": { "questionId": "pods_obstruction", "equals": true }
+        },
+        {
+          "id": "pods-d",
+          "questionId": "pods_discharge",
+          "label": { "fr": "Écoulement nasal purulent/coloré (+1)", "en": "Purulent/discolored nasal discharge (+1)" },
+          "points": 1,
+          "when": { "questionId": "pods_discharge", "equals": true }
+        },
+        {
+          "id": "pods-s",
+          "questionId": "pods_smell_loss",
+          "label": { "fr": "Hyposmie ou anosmie (+1)", "en": "Hyposmia or anosmia (+1)" },
+          "points": 1,
+          "when": { "questionId": "pods_smell_loss", "equals": true }
+        }
+      ],
+      "bands": [
+        {
+          "id": "pods-below-threshold",
+          "minScore": 0,
+          "maxScore": 1,
+          "label": { "fr": "Moins de 2 critères PODS (0 à 1)", "en": "Fewer than 2 PODS criteria (0 to 1)" },
+          "recommendation": {
+            "fr": "Tableau peu évocateur d’une rhinosinusite bactérienne aiguë; privilégier les mesures symptomatiques sans antibiotique.",
+            "en": "Presentation unlikely to represent acute bacterial rhinosinusitis; favor supportive care without antibiotics."
+          }
+        },
+        {
+          "id": "pods-met",
+          "minScore": 2,
+          "maxScore": 4,
+          "label": { "fr": "Au moins 2 critères PODS présents (2 à 4)", "en": "Two or more PODS criteria present (2 to 4)" },
+          "recommendation": {
+            "fr": "Critères symptomatiques compatibles; confirmer l’origine bactérienne par durée >= 10 jours, double aggravation ou gravité >= 3 jours.",
+            "en": "Compatible symptom threshold; confirm bacterial pattern via >= 10-day duration, double sickening, or severe >= 3-day onset."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-orbital-cns-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence médicale immédiate / 911", "en": "Immediate emergency referral / 911" },
+      "rationale": {
+        "fr": "Signes évoquant une complication orbitaire, méningée, intracrânienne ou fongique invasive.",
+        "en": "Features suggesting orbital, meningeal, intracranial, or invasive fungal complication."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "inesss-rhinosinusite-adulte"
+    },
+    {
+      "id": "same-day-medical-referral",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même", "en": "Same-day medical referral" },
+      "rationale": {
+        "fr": "Enfant < 6 ans, fièvre élevée persistante >= 3 jours, échec thérapeutique à 72 h ou condition d’exclusion clinique.",
+        "en": "Child < 6 years, persistent high fever >= 3 days, 72-h treatment failure, or clinical exclusion criteria."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "inesss-rhinosinusite-adulte"
+    },
+    {
+      "id": "refer-72h-chronic-or-pediatric",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Évaluation médicale dans les 72 heures", "en": "Medical evaluation within 72 hours" },
+      "rationale": {
+        "fr": "Enfant de 6 à 11 ans (développement sinusal incomplet) ou symptômes chroniques > 4 semaines nécessitant diagnostic médical.",
+        "en": "Child aged 6–11 years (incomplete sinus development) or chronic duration > 4 weeks requiring physician diagnosis."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-72h" }] },
+      "citationRef": "inesss-rhinosinusite-enfant"
+    },
+    {
+      "id": "refer-pregnant-severe-penicillin-allergy",
+      "priority": 35,
+      "outcome": "refer-md-72h",
+      "label": {
+        "fr": "Référence médicale rapide — grossesse/allaitement avec allergie sévère aux pénicillines",
+        "en": "Prompt medical referral — pregnancy/lactation with severe penicillin allergy"
+      },
+      "rationale": {
+        "fr": "Critères bactériens réunis chez une personne enceinte/allaitante présentant une allergie sévère de type 1 aux pénicillines : la doxycycline est contre-indiquée et la clarithromycine est à éviter en grossesse, nécessitant une prise en charge médicale.",
+        "en": "Bacterial criteria met during pregnancy/lactation alongside severe type-1 penicillin allergy: doxycycline is contraindicated and clarithromycin is avoided in pregnancy, requiring physician-guided management."
+      },
+      "when": {
+        "all": [
+          { "calculatorId": "pods-abrs-score", "gte": 2 },
+          { "questionId": "pregnant_or_lactating", "equals": true },
+          { "questionId": "penicillin_allergy_type", "equals": "severe-type1-or-scar" }
+        ],
+        "any": [
+          { "questionId": "symptom_days", "gte": 10 },
+          { "questionId": "double_worsening", "equals": true },
+          { "questionId": "severe_onset_functional_impact", "equals": true }
+        ]
+      },
+      "citationRef": "inesss-pen-allergy"
+    },
+    {
+      "id": "initiate-abrs-high-risk-amox-clav",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": {
+        "fr": "Critères bactériens avec facteurs de résistance : amoxicilline-clavulanate de 1re intention",
+        "en": "Bacterial criteria with resistance risk: initiate amoxicillin-clavulanate first-line"
+      },
+      "rationale": {
+        "fr": "Au moins 2 critères PODS avec durée >= 10 jours, double aggravation ou gravité >= 3 jours et présence d’un facteur de résistance ou atteinte frontale : privilégier l’amoxicilline-clavulanate (ou option adaptée à l’allergie/fonction rénale).",
+        "en": "At least 2 PODS criteria with >= 10-day course, double sickening, or severe >= 3-day onset plus resistance risk factors or frontal involvement: select amoxicillin-clavulanate (or allergy/renal-adjusted alternative)."
+      },
+      "when": {
+        "all": [
+          { "calculatorId": "pods-abrs-score", "gte": 2 },
+          { "questionId": "resistance_risk_factors", "equals": true }
+        ],
+        "any": [
+          { "questionId": "symptom_days", "gte": 10 },
+          { "questionId": "double_worsening", "equals": true },
+          { "questionId": "severe_onset_functional_impact", "equals": true }
+        ]
+      },
+      "citationRef": "inesss-rhinosinusite-adulte"
+    },
+    {
+      "id": "initiate-abrs-standard-amoxicillin",
+      "priority": 45,
+      "outcome": "initiate-therapy",
+      "label": {
+        "fr": "Critères bactériens sans facteur de résistance : amoxicilline standard (ou observation 48–72 h si modéré)",
+        "en": "Bacterial criteria without resistance risk: standard amoxicillin (or 48–72 h observation if mild-moderate)"
+      },
+      "rationale": {
+        "fr": "Au moins 2 critères PODS accompagnés d’une persistance >= 10 jours, d’une double aggravation ou d’un retentissement sévère >= 3 jours sans facteur de résistance; prescrire l’amoxicilline 500 mg TID (ou option adaptée) et réserver l’observation 48–72 h aux cas modérés.",
+        "en": "At least 2 PODS symptoms plus >= 10-day duration, double sickening, or severe >= 3-day impact without resistance risk; initiate standard amoxicillin 500 mg TID (or allergy-adjusted option) while reserving 48–72 h observation for mild-moderate illness."
+      },
+      "when": {
+        "all": [
+          { "calculatorId": "pods-abrs-score", "gte": 2 },
+          { "questionId": "resistance_risk_factors", "equals": false }
+        ],
+        "any": [
+          { "questionId": "symptom_days", "gte": 10 },
+          { "questionId": "double_worsening", "equals": true },
+          { "questionId": "severe_onset_functional_impact", "equals": true }
+        ]
+      },
+      "citationRef": "inesss-rhinosinusite-adulte"
+    },
+    {
+      "id": "supportive-viral-rhinosinusitis",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Rhinosinusite virale probable — traitement de soutien sans antibiotique", "en": "Likely viral rhinosinusitis — supportive therapy without antibiotics" },
+      "rationale": {
+        "fr": "La majorité des rhinosinusites aiguës sont virales et guérissent en 10 à 14 jours sans antibiotique; instaurer irrigation saline et soulagement symptomatique avec réévaluation si persistance.",
+        "en": "Most acute rhinosinusitis episodes are viral and resolve spontaneously within 10–14 days; provide nasal saline irrigation and symptom relief with reassessment if persistent."
+      },
+      "when": { "fallback": true },
+      "citationRef": "cfp-abrs-2014"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "amoxicillin-adult-standard",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Amoxicillin",
+      "route": "PO",
+      "regimen": { "fr": "500 mg PO TID", "en": "500 mg PO TID" },
+      "duration": { "fr": "5 jours", "en": "5 days" },
+      "cautions": {
+        "fr": "Option de 1re intention sans facteur de résistance ni atteinte frontale/sphénoïdale; compatible avec grossesse et allaitement. Insuffisance rénale (ClCr < 30 mL/min) : espacer à q12h (ClCr 10–30) ou q24h (ClCr < 10).",
+        "en": "Preferred first-line option without resistance risk or frontal/sphenoidal involvement; compatible with pregnancy and lactation. Renal impairment (CrCl < 30 mL/min): extend interval to q12h (CrCl 10–30) or q24h (CrCl < 10)."
+      },
+      "citationRef": "inesss-rhinosinusite-adulte"
+    },
+    {
+      "id": "amox-clav-adult-high-risk",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Amoxicillin / Clavulanic acid",
+      "route": "PO",
+      "regimen": { "fr": "875/125 mg PO BID ou 500/125 mg PO TID", "en": "875/125 mg PO BID or 500/125 mg PO TID" },
+      "duration": { "fr": "7 jours", "en": "7 days" },
+      "cautions": {
+        "fr": "Indiqué si risque de résistance (antibiotique < 90 j, > 65 ans, tabac, garderie < 2 ans) ou atteinte frontale/sphénoïdale; acceptable en grossesse/allaitement. Si ClCr < 30 mL/min : comprimés 875/125 mg contre-indiqués; utiliser 500/125 mg BID (ClCr 10–30) ou DIE (ClCr < 10).",
+        "en": "Use with resistance risk (antibiotic < 90 d, > 65 yrs, smoking, daycare < 2 yrs) or frontal/sphenoidal site; acceptable in pregnancy/lactation. If CrCl < 30 mL/min: 875/125 mg tablets are contraindicated; switch to 500/125 mg BID (CrCl 10–30) or daily (CrCl < 10)."
+      },
+      "citationRef": "inesss-rhinosinusite-adulte"
+    },
+    {
+      "id": "amoxicillin-pediatric-md-reference",
+      "line": "first-line",
+      "population": "pediatric",
+      "medicationInn": "Amoxicillin",
+      "route": "PO",
+      "regimen": { "fr": "90 mg/kg/jour PO divisé BID (ou amoxicilline-clavulanate 7:1 à 90 mg/kg/jour divisé BID si antibiotique < 30 jours)", "en": "90 mg/kg/day PO divided BID (or amoxicillin-clavulanate 7:1 at 90 mg/kg/day div BID if antibiotic < 30 days)" },
+      "duration": { "fr": "10 à 14 jours (au moins 5 jours sans symptôme)", "en": "10 to 14 days (including 5 symptom-free days)" },
+      "maxDose": { "fr": "Amoxicilline max 2000 mg BID; amoxicilline-clavulanate max 1500 mg BID", "en": "Amoxicillin max 2000 mg BID; amoxicillin-clavulanate max 1500 mg BID" },
+      "cautions": {
+        "fr": "Schéma pédiatrique de référence INESSS; chez les < 12 ans, la prise en charge requiert une validation médicale. Ajuster l’intervalle si ClCr < 30 mL/min et éviter les formulations 875/125 mg ou à forte teneur en clavulanate.",
+        "en": "INESSS pediatric reference dosing; patients under 12 years require physician evaluation. Extend interval if CrCl < 30 mL/min and avoid 875/125 mg or high-dose clavulanate tablets in severe renal impairment."
+      },
+      "citationRef": "inesss-rhinosinusite-enfant"
+    },
+    {
+      "id": "cefuroxime-or-cefixime-non-type1",
+      "line": "allergy-non-type1",
+      "population": "adult",
+      "medicationInn": "Cefuroxime axetil",
+      "route": "PO",
+      "regimen": { "fr": "Céfuroxime axétil 250 mg PO BID x 7 jours ou céfixime 400 mg PO DIE x 10 jours", "en": "Cefuroxime axetil 250 mg PO BID x 7 days or cefixime 400 mg PO daily x 10 days" },
+      "duration": { "fr": "7 à 10 jours", "en": "7 to 10 days" },
+      "cautions": {
+        "fr": "Vérifier la compatibilité de chaîne latérale selon INESSS 2025; compatible avec grossesse/allaitement. Insuffisance rénale : céfuroxime q24h si ClCr < 30 mL/min; réduire le céfixime si ClCr < 60 mL/min (ex. 300 mg DIE si ClCr 21–60 ou 200 mg DIE si <= 20).",
+        "en": "Confirm side-chain compatibility per INESSS 2025; usable in pregnancy/lactation. Renal dosing: extend cefuroxime to q24h if CrCl < 30 mL/min; reduce cefixime dose if CrCl < 60 mL/min (e.g., 300 mg daily for CrCl 21–60 or 200 mg daily if <= 20)."
+      },
+      "citationRef": "inesss-pen-allergy"
+    },
+    {
+      "id": "doxycycline-or-clarithromycin-type1",
+      "line": "allergy-type1",
+      "population": "adult",
+      "medicationInn": "Doxycycline",
+      "route": "PO",
+      "regimen": { "fr": "Doxycycline 100 mg PO BID x 10 jours (ou clarithromycine 500 mg BID / XL 1000 mg DIE x 7 jours)", "en": "Doxycycline 100 mg PO BID x 10 days (or clarithromycin 500 mg BID / XL 1000 mg daily x 7 days)" },
+      "duration": { "fr": "7 à 10 jours", "en": "7 to 10 days" },
+      "cautions": {
+        "fr": "Résistance pneumococcique notable aux macrolides/TMP-SMX; dépister CYP3A4/QTc avec clarithromycine. Doxycycline contre-indiquée en grossesse et allaitement prolongé; clarithromycine à éviter en grossesse (surtout 1er trim.) et réduire de 50 % si ClCr < 30 mL/min.",
+        "en": "Notable pneumococcal resistance to macrolides/TMP-SMX; screen CYP3A4/QTc for clarithromycin. Doxycycline is contraindicated in pregnancy and prolonged lactation; avoid clarithromycin in pregnancy (esp. 1st trim.) and halve dose if CrCl < 30 mL/min."
+      },
+      "citationRef": "inesss-pen-allergy"
+    },
+    {
+      "id": "saline-and-intranasal-support",
+      "line": "supportive",
+      "population": "all",
+      "medicationInn": "Sodium chloride 0.9% / Mometasone furoate",
+      "route": "Intranasal",
+      "regimen": { "fr": "Irrigation saline BID–QID; mométasone intranasale DIE–BID si terrain allergique; décongestionnant topique max 3 à 5 jours et analgésie PO PRN", "en": "Saline irrigation BID–QID; intranasal mometasone if allergic component; topical decongestant <= 3–5 days and oral analgesic PRN" },
+      "duration": { "fr": "Selon l’évolution (décongestionnant topique <= 5 jours)", "en": "Per symptom course (topical decongestant <= 5 days)" },
+      "cautions": {
+        "fr": "Limiter les vaporisateurs décongestionnants à 3–5 jours (rhinite médicamenteuse). Éviter les décongestionnants oraux et topiques en grossesse, en hypertension non maîtrisée et chez l’enfant < 12 ans (contre-indiqués < 6 ans); privilégier l’irrigation saline.",
+        "en": "Limit topical decongestants to 3–5 days (rebound congestion). Avoid oral and topical decongestants in pregnancy, uncontrolled hypertension, and children < 12 years (contraindicated < 6 years); favor saline irrigation."
+      },
+      "citationRef": "cfp-abrs-2014"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "nasal-hygiene-and-smoke-avoidance",
+      "label": {
+        "fr": "Irrigation nasale régulière avec solution saline stérile/bouillie refroidie, hydratation adéquate, arrêt ou évitement de la fumée de tabac et lavage des mains.",
+        "en": "Regular saline nasal irrigation (sterile or boiled-cooled water), adequate hydration, smoke avoidance/cessation, and hand hygiene."
+      },
+      "citationRef": "inesss-rhinosinusite-adulte"
+    },
+    {
+      "id": "daycare-and-immunization",
+      "label": {
+        "fr": "Maintenir la vaccination à jour selon le calendrier québécois; en l’absence de fièvre ou d’altération de l’état général, l’exclusion du milieu de garde n’est pas requise.",
+        "en": "Keep routine immunizations up to date; daycare exclusion is not required when fever has resolved and the child participates comfortably."
+      },
+      "citationRef": "qc-milieu-garde"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-48-72h",
+      "timeframe": { "fr": "48 à 72 heures", "en": "48 to 72 hours" },
+      "criteria": { "fr": "Diminution progressive de la douleur faciale, de la congestion et de la fièvre.", "en": "Progressive improvement in facial pain, congestion, and fever." },
+      "actionIfNotImproved": { "fr": "Référer vers un médecin en cas d’aggravation ou de non-réponse à 72 h d’antibiothérapie pour considérer une 2e intention.", "en": "Refer to a physician if worsening or unimproved after 72 h of antibiotics for second-line evaluation." },
+      "citationRef": "inesss-rhinosinusite-adulte"
+    },
+    {
+      "id": "followup-up-to-21d",
+      "timeframe": { "fr": "Jusqu’à 14 à 21 jours", "en": "Up to 14 to 21 days" },
+      "criteria": { "fr": "Résolution complète attendue pouvant s’étendre jusqu’à 3 semaines.", "en": "Expected full symptom resolution, which may take up to 3 weeks." },
+      "actionIfNotImproved": { "fr": "Consultation médicale si symptômes persistants au-delà de 4 semaines ou apparition de tout signe d’alarme visuel ou neurologique.", "en": "Medical evaluation if symptoms persist beyond 4 weeks or any visual/neurological alarm sign appears." },
+      "citationRef": "cfp-abrs-2014"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "screen-orbital-cns", "label": { "fr": "Écarter toute atteinte orbitaire, méningée ou fongique invasive.", "en": "Rule out orbital, meningeal, or invasive fungal complications." }, "citationRef": "inesss-rhinosinusite-adulte" },
+    { "id": "verify-pods-and-timeline", "label": { "fr": "Documenter le score PODS, la durée >= 10 j, la double aggravation ou la sévérité.", "en": "Document PODS score, >= 10-day duration, double sickening, or severe onset." }, "citationRef": "cfp-abrs-2014" },
+    { "id": "stratify-allergy-and-resistance", "label": { "fr": "Stratifier l’allergie aux pénicillines et les facteurs de risque de résistance avant de prescrire.", "en": "Stratify penicillin allergy and antibiotic resistance risk prior to prescribing." }, "citationRef": "inesss-pen-allergy" },
+    { "id": "screen-pregnancy-renal-decongestant", "label": { "fr": "Vérifier grossesse/allaitement, fonction rénale (ClCr < 30 mL/min) et contre-indications aux décongestionnants (HTA non maîtrisée, âge < 12 ans).", "en": "Verify pregnancy/lactation, renal function (CrCl < 30 mL/min), and decongestant contraindications (uncontrolled HTN, age < 12)." }, "citationRef": "inesss-rhinosinusite-adulte" }
+  ],
+  "actionTemplates": [
+    { "id": "record-abrs-note", "label": { "fr": "Consigner l’évaluation PL 67 et le plan de suivi à 72 h au dossier local chiffré.", "en": "Record Bill 67 assessment and 72-h follow-up plan in the local encrypted chart." } },
+    { "id": "notify-prescriber", "label": { "fr": "Transmettre l’avis d’amorce d’antibiothérapie ou de référence au médecin traitant / IPS.", "en": "Send antibiotic initiation or medical referral summary to treating physician / NP." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-pl67-sinusite-bacterienne-aigue",
+    "inesss-outil-d-aide-a-la-decision-allergies-aux-penicillines"
+  ]
+}

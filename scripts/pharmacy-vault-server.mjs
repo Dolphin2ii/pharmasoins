@@ -14,7 +14,21 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildPages, CSP } from './build-pages.mjs';
-import { generateAdaptiveQuestions, analyzeConsultation, assistConsultation } from '../clinical/shared/ai-clinical.mjs';
+import {
+  generateAdaptiveQuestions,
+  analyzeConsultation,
+  assistConsultation,
+  extractUserAiFromHeaders,
+  sanitizeUserAiConfig,
+  testAiConnection,
+  exchangeOpenRouterPkce,
+  getPublicAiStatus,
+} from '../clinical/shared/ai-clinical.mjs';
+import { placesEnabled, placesSearch, placesDetail } from '../cloudflare/worker/consultation-places.mjs';
+import { onRequest as pagesDirectLink } from '../functions/api/direct-link.js';
+import { onRequest as pagesAiTranslate } from '../functions/api/ai/translate.js';
+import { hasByokCredentialsInput } from '../cloudflare/worker/pages-guard.mjs';
+import { createFsRemoteVaultStore, handleRemoteVaultRequest } from '../cloudflare/worker/remote-vault-core.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
@@ -46,6 +60,7 @@ const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
   '.xml': 'application/xml; charset=utf-8',
@@ -74,6 +89,7 @@ function parseCliArgs(argv) {
     cert: null,
     key: null,
     distDir: path.join(ROOT, 'dist'),
+    enableRemoteVault: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -84,6 +100,7 @@ function parseCliArgs(argv) {
     else if (arg === '--cert' && argv[i + 1]) opts.cert = path.resolve(argv[++i]);
     else if (arg === '--key' && argv[i + 1]) opts.key = path.resolve(argv[++i]);
     else if (arg === '--dist' && argv[i + 1]) opts.distDir = path.resolve(argv[++i]);
+    else if (arg === '--enable-remote-vault') opts.enableRemoteVault = true;
   }
   return opts;
 }
@@ -190,6 +207,37 @@ async function readJsonBody(req, maxBytes) {
   });
 }
 
+async function readRawBody(req, maxBytes) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0;
+    let settled = false;
+    req.on('data', (chunk) => {
+      if (settled) return;
+      total += chunk.length;
+      if (total > maxBytes) {
+        settled = true;
+        req.destroy();
+        reject(new Error('payload-too-large'));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (!settled) {
+        settled = true;
+        resolve(Buffer.concat(chunks));
+      }
+    });
+    req.on('error', (err) => {
+      if (!settled) {
+        settled = true;
+        reject(err);
+      }
+    });
+  });
+}
+
 function atomicWriteJson(filePath, data) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const tmp = `${filePath}.tmp-${crypto.randomBytes(6).toString('hex')}`;
@@ -199,7 +247,11 @@ function atomicWriteJson(filePath, data) {
 
 function readJsonIfExists(filePath) {
   if (!fs.existsSync(filePath)) return null;
-  return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  try {
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch {
+    return null;
+  }
 }
 
 function constantTimeHexEqual(a, b) {
@@ -211,6 +263,64 @@ function sha256Hex(value) {
   return crypto.createHash('sha256').update(String(value)).digest('hex');
 }
 
+function buildCleanProxyHeaders(req) {
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(req.headers)) {
+    const lower = name.toLowerCase();
+    if (value !== undefined && lower !== 'host' && lower !== 'cf-connecting-ip' && lower !== 'x-forwarded-for' && lower !== 'x-real-ip') {
+      headers.set(name, Array.isArray(value) ? value.join(', ') : value);
+    }
+  }
+  headers.set('x-forwarded-for', req.socket?.remoteAddress || '127.0.0.1');
+  return headers;
+}
+
+function ensureWorkstationToken(vaultDir) {
+  const tokenPath = path.join(vaultDir, '.workstation-token');
+  try {
+    if (fs.existsSync(tokenPath)) {
+      const existing = fs.readFileSync(tokenPath, 'utf8').trim();
+      if (/^[a-f0-9]{64}$/.test(existing)) return existing;
+    }
+  } catch { /* regenerate below */ }
+  const fresh = crypto.randomBytes(32).toString('hex');
+  try {
+    fs.writeFileSync(tokenPath, `${fresh}\n`, { mode: 0o600 });
+  } catch { /* best-effort mode on Windows */ }
+  return fresh;
+}
+
+function isLoopbackAddress(addr) {
+  const raw = String(addr ?? '').trim().toLowerCase();
+  return raw === '127.0.0.1' || raw === '::1' || raw === '::ffff:127.0.0.1';
+}
+
+function parseCookieValue(cookieHeader, name) {
+  if (typeof cookieHeader !== 'string' || !cookieHeader) return '';
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const key = part.slice(0, idx).trim();
+    if (key === name) return part.slice(idx + 1).trim();
+  }
+  return '';
+}
+
+function isValidSameOrigin(req, expectedScheme, validHost, { requireOrigin = false } = {}) {
+  const fetchSite = req.headers['sec-fetch-site'];
+  if (fetchSite && fetchSite !== 'same-origin') return false;
+  const originHdr = req.headers.origin;
+  if (!originHdr) return !requireOrigin;
+  try {
+    const parsed = new URL(originHdr);
+    return parsed.protocol === `${expectedScheme}:` && parsed.host.toLowerCase() === validHost;
+  } catch {
+    return false;
+  }
+}
+
+const STAFF_COOKIE_PATHS = new Set(['/tableau', '/connexion', '/inscription', '/equipe', '/invitation']);
+
 export async function startVaultServer(rawOptions = {}) {
   const opts = {
     dir: path.resolve(rawOptions.dir ?? path.join(ROOT, 'data', 'pharmacy-vault')),
@@ -220,7 +330,12 @@ export async function startVaultServer(rawOptions = {}) {
     cert: rawOptions.cert ?? null,
     key: rawOptions.key ?? null,
     distDir: path.resolve(rawOptions.distDir ?? path.join(ROOT, 'dist')),
+    enableRemoteVault: Boolean(rawOptions.enableRemoteVault),
+    remoteVaultDir: rawOptions.remoteVaultDir ? path.resolve(rawOptions.remoteVaultDir) : null,
   };
+  const remoteVaultStore = opts.enableRemoteVault
+    ? createFsRemoteVaultStore(opts.remoteVaultDir ?? path.join(opts.dir, '.remote-vault-sim'))
+    : null;
 
   if (!fs.existsSync(path.join(opts.distDir, 'tableau.html'))) {
     buildPages({ root: ROOT, outDir: opts.distDir });
@@ -257,8 +372,33 @@ export async function startVaultServer(rawOptions = {}) {
 
   const metaPath = path.join(opts.dir, 'vault.meta.json');
   const snapPath = path.join(opts.dir, 'snapshots', 'latest.snapshot.enc');
+  const workstationToken = ensureWorkstationToken(opts.dir);
+  const wsCookieValue = `ps_vault_ws=${workstationToken}; HttpOnly; SameSite=Strict; Path=/api/vault${tlsCreds ? '; Secure' : ''}`;
+  const lanExposed = !['127.0.0.1', 'localhost', '::1', '[::1]'].includes(String(opts.host).toLowerCase());
 
-  const serveStatic = (req, res, pathname) => {
+  const hasValidWorkstationAuth = (req) => {
+    const hdr = typeof req.headers['x-ps-vault-workstation'] === 'string'
+      ? req.headers['x-ps-vault-workstation'].trim()
+      : '';
+    if (hdr && constantTimeHexEqual(hdr, workstationToken)) return true;
+    const cookieTok = parseCookieValue(req.headers.cookie, 'ps_vault_ws');
+    return Boolean(cookieTok && constantTimeHexEqual(cookieTok, workstationToken));
+  };
+
+  const isAllowedHost = (rawHost) => {
+    const h = String(rawHost ?? '').trim().toLowerCase();
+    if (!h) return false;
+    const p = server?.address?.()?.port ?? opts.port;
+    const defaultPort = tlsCreds ? 443 : 80;
+    const bases = ['127.0.0.1', 'localhost', '[::1]', opts.host.toLowerCase(), ...lanIps.map((ip) => ip.toLowerCase())];
+    for (const base of bases) {
+      if (h === `${base}:${p}`) return true;
+      if (Number(p) === defaultPort && h === base) return true;
+    }
+    return false;
+  };
+
+  const serveStatic = (req, res, pathname, reqUrl) => {
     const redirTarget = LEGACY_REDIRECTS[pathname];
     if (redirTarget) {
       setSecurityHeaders(res, { Location: redirTarget, 'cache-control': 'no-store' });
@@ -267,6 +407,21 @@ export async function startVaultServer(rawOptions = {}) {
       return;
     }
     const cleanPath = pathname === '/' ? '/index.html' : pathname;
+    const baseStaffPath = cleanPath.replace(/\.html$/, '');
+    const isStaffPage = STAFF_COOKIE_PATHS.has(baseStaffPath);
+    if (isStaffPage && reqUrl?.searchParams?.has('ws_pair')) {
+      const candidate = reqUrl.searchParams.get('ws_pair') ?? '';
+      if (constantTimeHexEqual(candidate, workstationToken)) {
+        setSecurityHeaders(res, {
+          Location: pathname,
+          'cache-control': 'no-store',
+          'set-cookie': wsCookieValue,
+        });
+        res.writeHead(302);
+        res.end();
+        return;
+      }
+    }
     const candidates = [cleanPath];
     if (!path.extname(cleanPath)) candidates.push(`${cleanPath}.html`);
     let chosen = null;
@@ -296,56 +451,239 @@ export async function startVaultServer(rawOptions = {}) {
     const ext = path.extname(chosen);
     const mime = MIME_TYPES[ext] ?? 'application/octet-stream';
     const cache = ext === '.html' ? 'no-store' : 'no-cache';
-    setSecurityHeaders(res, { 'content-type': mime, 'cache-control': cache });
+    const extraHeaders = { 'content-type': mime, 'cache-control': cache };
+    if (ext === '.html' && isStaffPage && isLoopbackAddress(req.socket?.remoteAddress)) {
+      extraHeaders['set-cookie'] = wsCookieValue;
+    }
+    setSecurityHeaders(res, extraHeaders);
     res.writeHead(200);
     res.end(fs.readFileSync(chosen));
   };
 
-  const handler = async (req, res) => {
-    const reqUrl = new URL(req.url || '/', `http://${req.headers.host || '127.0.0.1'}`);
+  const handleRequest = async (req, res) => {
+    const scheme = tlsCreds ? 'https' : 'http';
+    const rawHost = String(req.headers.host || '').trim().toLowerCase();
+    if (!isAllowedHost(rawHost)) {
+      return sendJson(res, 403, { ok: false, code: 'host-refused' });
+    }
+    const reqUrl = new URL(req.url || '/', `${scheme}://${rawHost}`);
     const pathname = reqUrl.pathname;
 
-    if (pathname === '/api/ai/questions' || pathname === '/api/ai/analyze' || pathname === '/api/ai/assist') {
+    const aiEnv = {
+      OPENCODE_GO_API_KEY: process.env.OPENCODE_GO_API_KEY || '',
+      OPENCODE_GO_BASE_URL: process.env.OPENCODE_GO_BASE_URL || '',
+      OPENCODE_GO_MODEL: process.env.OPENCODE_GO_MODEL || '',
+      AI_ROUTING_MODE: process.env.AI_ROUTING_MODE || '',
+      GROQ_API_KEY: process.env.GROQ_API_KEY || '',
+      GROQ_BASE_URL: process.env.GROQ_BASE_URL || '',
+      GROQ_MODEL: process.env.GROQ_MODEL || '',
+      GROQ_ZDR_ENABLED: process.env.GROQ_ZDR_ENABLED || '',
+      ZAI_API_KEY: process.env.ZAI_API_KEY || '',
+      ZAI_BASE_URL: process.env.ZAI_BASE_URL || '',
+      ZAI_MODEL: process.env.ZAI_MODEL || '',
+      OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY || '',
+      OPENROUTER_MODEL: process.env.OPENROUTER_MODEL || '',
+      MCP_ORIGIN: process.env.MCP_ORIGIN || '',
+      PHARMASOINS_MCP_ORIGIN: process.env.PHARMASOINS_MCP_ORIGIN || '',
+      AIPHARM_READER_TOKEN: process.env.AIPHARM_READER_TOKEN || '',
+      DKG_API_URL: process.env.DKG_API_URL || '',
+      DKG_API_TOKEN: process.env.DKG_API_TOKEN || '',
+      PHARMASOINS_DKG_GRAPH_ID: process.env.PHARMASOINS_DKG_GRAPH_ID || '',
+    };
+
+    if (pathname === '/api/ai/status') {
+      if (req.method !== 'GET') return sendJson(res, 405, { ok: false, code: 'method-not-allowed' });
+      return sendJson(res, 200, getPublicAiStatus(aiEnv));
+    }
+
+    if (pathname === '/api/ai/translate') {
       if (req.method !== 'POST') return sendJson(res, 405, { ok: false, code: 'method-not-allowed' });
-      const originHdr = req.headers.origin;
-      const hostHdr = req.headers.host;
-      if (originHdr) {
-        let originOk = false;
-        try { originOk = Boolean(hostHdr && new URL(originHdr).host === hostHdr); } catch { originOk = false; }
-        if (!originOk) return sendJson(res, 403, { ok: false, code: 'origin-refused' });
+      if (!isValidSameOrigin(req, scheme, rawHost)) {
+        return sendJson(res, 403, { ok: false, code: 'origin-refused' });
       }
+      let rawBody;
+      try {
+        rawBody = await readRawBody(req, 32 * 1024);
+      } catch (err) {
+        return sendJson(res, err?.message === 'payload-too-large' ? 413 : 400, {
+          ok: false,
+          code: err?.message === 'payload-too-large' ? 'body-too-large' : 'body-invalid',
+        });
+      }
+      const translateRequest = new Request(`${scheme}://${rawHost}${reqUrl.pathname}${reqUrl.search}`, {
+        method: req.method,
+        headers: buildCleanProxyHeaders(req),
+        body: rawBody,
+      });
+      const webRes = await pagesAiTranslate({ request: translateRequest, env: aiEnv });
+      const outHeaders = Object.fromEntries(webRes.headers);
+      delete outHeaders['content-length'];
+      delete outHeaders['strict-transport-security'];
+      setSecurityHeaders(res, outHeaders);
+      res.writeHead(webRes.status);
+      res.end(Buffer.from(await webRes.arrayBuffer()));
+      return;
+    }
+
+    if (pathname === '/api/ai/questions' || pathname === '/api/ai/analyze' || pathname === '/api/ai/assist'
+      || pathname === '/api/ai/test' || pathname === '/api/ai/openrouter-exchange') {
+      if (req.method !== 'POST') return sendJson(res, 405, { ok: false, code: 'method-not-allowed' });
+      if (!isValidSameOrigin(req, scheme, rawHost)) {
+        return sendJson(res, 403, { ok: false, code: 'origin-refused' });
+      }
+      const maxAiBytes = (pathname === '/api/ai/analyze' || pathname === '/api/ai/assist')
+        ? 4 * 1024 * 1024
+        : 64 * 1024;
       let body;
-      try { body = await readJsonBody(req, 64 * 1024); } catch (err) {
-        return sendJson(res, err.message === 'payload-too-large' ? 413 : 400, { ok: false, code: err.message });
+      try { body = await readJsonBody(req, maxAiBytes); } catch (err) {
+        if (pathname === '/api/ai/test' && err.message === 'invalid-json') {
+          body = {};
+        } else {
+          return sendJson(res, err.message === 'payload-too-large' ? 413 : 400, { ok: false, code: err.message });
+        }
       }
-      const env = {
-        OPENCODE_GO_API_KEY: process.env.OPENCODE_GO_API_KEY || '',
-        OPENCODE_GO_BASE_URL: process.env.OPENCODE_GO_BASE_URL || '',
-        OPENCODE_GO_MODEL: process.env.OPENCODE_GO_MODEL || '',
-      };
+      const headerAi = extractUserAiFromHeaders(req.headers);
+      if (pathname === '/api/ai/test') {
+        const bodyAi = body && typeof body === 'object' && body.apiKey ? sanitizeUserAiConfig(body) : null;
+        const userAi = headerAi || bodyAi;
+        if (hasByokCredentialsInput(req.headers, body) && !userAi) {
+          return sendJson(res, 400, { ok: false, code: 'config-invalid', message: 'Clé API ou fournisseur invalide.' });
+        }
+        return sendJson(res, 200, await testAiConnection({ env: aiEnv, userAi }));
+      }
+      if (pathname === '/api/ai/openrouter-exchange') {
+        const ex = await exchangeOpenRouterPkce({
+          code: body?.code,
+          codeVerifier: body?.codeVerifier ?? body?.code_verifier,
+        });
+        return sendJson(res, ex.ok ? 200 : 400, ex);
+      }
+      if (hasByokCredentialsInput(req.headers, null) && !headerAi) {
+        return sendJson(res, 400, { ok: false, code: 'config-invalid', message: 'Clé API ou fournisseur invalide.' });
+      }
+      const userAi = headerAi;
       const result = pathname === '/api/ai/questions'
-        ? await generateAdaptiveQuestions(body ?? {}, { env })
-        : (pathname === '/api/ai/assist'
-          ? await assistConsultation(body ?? {}, { env })
-          : await analyzeConsultation(body ?? {}, { env }));
+        ? await generateAdaptiveQuestions(body ?? {}, { env: aiEnv, userAi })
+        : pathname === '/api/ai/assist'
+          ? await assistConsultation(body ?? {}, { env: aiEnv, userAi })
+          : await analyzeConsultation(body ?? {}, { env: aiEnv, userAi });
       return sendJson(res, result?.code === 'mode-invalid' ? 400 : 200, result);
     }
 
+    if (pathname === '/api/places/search' || pathname === '/api/places/detail') {
+      const placesEnv = {
+        GOOGLE_PLACES_API_KEY: process.env.GOOGLE_PLACES_API_KEY || '',
+        PLACES_STUB: process.env.PLACES_STUB || '',
+      };
+      if (pathname === '/api/places/search' && req.method === 'GET') {
+        return sendJson(res, 200, {
+          ok: true,
+          enabled: placesEnabled(placesEnv),
+          stub: placesEnv.PLACES_STUB === '1',
+        });
+      }
+      if (req.method !== 'POST') return sendJson(res, 405, { ok: false, code: 'method-not-allowed' });
+      if (!isValidSameOrigin(req, scheme, rawHost)) {
+        return sendJson(res, 403, { ok: false, code: 'origin-refused' });
+      }
+      let body;
+      try { body = await readJsonBody(req, 16 * 1024); } catch (err) {
+        return sendJson(res, err.message === 'payload-too-large' ? 413 : 400, { ok: false, code: err.message });
+      }
+      const upstream = pathname === '/api/places/detail'
+        ? await placesDetail(placesEnv, body, fetch)
+        : await placesSearch(placesEnv, body, fetch, { mode: body?.mode === 'address' ? 'address' : 'pharmacy' });
+      const data = await upstream.json().catch(() => ({ ok: false, code: 'places-unavailable' }));
+      return sendJson(res, upstream.status, data);
+    }
+
+    if (pathname === '/api/direct-link') {
+      const directHeaders = buildCleanProxyHeaders(req);
+      const hasBody = !['GET', 'HEAD'].includes(req.method || 'GET');
+      if (hasBody && !isValidSameOrigin(req, scheme, rawHost)) {
+        return sendJson(res, 403, { ok: false, code: 'origin-refused' });
+      }
+      let rawBody;
+      if (hasBody) {
+        try {
+          rawBody = await readRawBody(req, 16 * 1024);
+        } catch (err) {
+          return sendJson(res, err?.message === 'payload-too-large' ? 413 : 400, {
+            ok: false,
+            code: err?.message === 'payload-too-large' ? 'body-too-large' : 'request-invalid',
+          });
+        }
+      }
+      const directRequest = new Request(`${scheme}://${rawHost}${reqUrl.pathname}${reqUrl.search}`, {
+        method: req.method,
+        headers: directHeaders,
+        body: hasBody ? rawBody : undefined,
+      });
+      const directEnv = {
+        RESEND_API_KEY: process.env.RESEND_API_KEY || '',
+        RESEND_FROM: process.env.RESEND_FROM || '',
+        RESEND_RECEIPT_FROM: process.env.RESEND_RECEIPT_FROM || '',
+        TELNYX_API_KEY: process.env.TELNYX_API_KEY || '',
+        TELNYX_FROM: process.env.TELNYX_FROM || '',
+        TELNYX_MESSAGING_PROFILE_ID: process.env.TELNYX_MESSAGING_PROFILE_ID || '',
+        CONSULTATION_PHARMACY_MODE: process.env.CONSULTATION_PHARMACY_MODE || 'isolated-fixtures',
+      };
+      const webRes = await pagesDirectLink({ request: directRequest, env: directEnv });
+      const outHeaders = Object.fromEntries(webRes.headers);
+      delete outHeaders['content-length'];
+      delete outHeaders['strict-transport-security'];
+      setSecurityHeaders(res, outHeaders);
+      res.writeHead(webRes.status);
+      res.end(req.method === 'HEAD' ? undefined : Buffer.from(await webRes.arrayBuffer()));
+      return;
+    }
+
+    if (pathname === '/api/remote-vault' || pathname.startsWith('/api/remote-vault/')) {
+      const hasBody = !['GET', 'HEAD'].includes(req.method || 'GET');
+      let rawBody;
+      if (hasBody) {
+        try {
+          rawBody = await readRawBody(req, 10 * 1024 * 1024);
+        } catch (err) {
+          return sendJson(res, err?.message === 'payload-too-large' ? 413 : 400, {
+            ok: false,
+            code: err?.message === 'payload-too-large' ? 'body-too-large' : 'body-invalid',
+          });
+        }
+      }
+      const remoteHeaders = buildCleanProxyHeaders(req);
+      const remoteReq = new Request(`${scheme}://${rawHost}${reqUrl.pathname}${reqUrl.search}`, {
+        method: req.method,
+        headers: remoteHeaders,
+        body: hasBody && rawBody && rawBody.length > 0 ? rawBody : undefined,
+      });
+      const remoteEnv = {
+        PUBLIC_ORIGIN: `${scheme}://${rawHost}`,
+        RESEND_API_KEY: process.env.RESEND_API_KEY || '',
+        RESEND_CONTACT_FROM: process.env.RESEND_CONTACT_FROM || '',
+        REMOTE_VAULT_PEPPER: process.env.REMOTE_VAULT_PEPPER || '',
+        REMOTE_VAULT_ALLOW_DEV_CODE: process.env.REMOTE_VAULT_ALLOW_DEV_CODE || 'true',
+      };
+      const webRes = await handleRemoteVaultRequest(remoteReq, remoteEnv, { store: remoteVaultStore });
+      const outHeaders = Object.fromEntries(webRes.headers);
+      delete outHeaders['content-length'];
+      delete outHeaders['strict-transport-security'];
+      const setCookies = typeof webRes.headers.getSetCookie === 'function' ? webRes.headers.getSetCookie() : [];
+      if (setCookies.length) outHeaders['set-cookie'] = setCookies;
+      setSecurityHeaders(res, outHeaders);
+      res.writeHead(webRes.status);
+      res.end(req.method === 'HEAD' ? undefined : Buffer.from(await webRes.arrayBuffer()));
+      return;
+    }
+
     if (!pathname.startsWith('/api/vault/')) {
-      return serveStatic(req, res, pathname);
+      return serveStatic(req, res, pathname, reqUrl);
     }
 
     const sub = pathname.slice('/api/vault'.length);
     const writeMethod = req.method === 'PUT' || req.method === 'POST' || req.method === 'DELETE';
-    const originHdr = req.headers.origin;
-    if (writeMethod && originHdr) {
-      const hostHdr = req.headers.host;
-      let originOk = false;
-      try {
-        const parsedOrigin = new URL(originHdr);
-        originOk = Boolean(hostHdr && parsedOrigin.host === hostHdr);
-      } catch { originOk = false; }
-      if (!originOk) return sendJson(res, 403, { ok: false, code: 'origin-refused' });
+    if (writeMethod && !isValidSameOrigin(req, scheme, rawHost)) {
+      return sendJson(res, 403, { ok: false, code: 'origin-refused' });
     }
 
     const hasAuthHeader = typeof req.headers.authorization === 'string' && req.headers.authorization.length > 0;
@@ -391,7 +729,6 @@ export async function startVaultServer(rawOptions = {}) {
 
     if (sub === '/health' && req.method === 'GET') {
       const boundPort = server.address()?.port ?? opts.port;
-      const scheme = tlsCreds ? 'https' : 'http';
       const lanUrls = lanIps.map((ip) => `${scheme}://${ip}:${boundPort}`);
       return sendJson(res, 200, {
         ok: true,
@@ -402,6 +739,10 @@ export async function startVaultServer(rawOptions = {}) {
         lanUrls,
         hasMeta: fs.existsSync(metaPath),
       });
+    }
+
+    if (!hasValidWorkstationAuth(req)) {
+      return sendJson(res, 401, { ok: false, code: 'workstation-unauthorized' });
     }
 
     if (sub === '/stream' && req.method === 'GET') {
@@ -430,6 +771,9 @@ export async function startVaultServer(rawOptions = {}) {
         }
         if (!meta || meta.format !== 'pharmasoins-vault-meta') {
           return sendJson(res, 400, { ok: false, code: 'meta-invalid' });
+        }
+        if (lanExposed && (meta.accessMode === 'direct' || 'directKey' in meta)) {
+          return sendJson(res, 400, { ok: false, code: 'direct-mode-forbidden-on-lan' });
         }
         atomicWriteJson(metaPath, meta);
         broadcast('meta');
@@ -502,7 +846,7 @@ export async function startVaultServer(rawOptions = {}) {
       }
       if (req.method === 'PUT') {
         let snapshot;
-        try { snapshot = await readJsonBody(req, 6 * 1024 * 1024); } catch (err) {
+        try { snapshot = await readJsonBody(req, 50 * 1024 * 1024); } catch (err) {
           return sendJson(res, err.message === 'payload-too-large' ? 413 : 400, { ok: false, code: err.message });
         }
         atomicWriteJson(snapPath, snapshot);
@@ -536,6 +880,13 @@ export async function startVaultServer(rawOptions = {}) {
         try { envelope = await readJsonBody(req, 256 * 1024); } catch (err) {
           return sendJson(res, 400, { ok: false, code: err.message });
         }
+        if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)
+            || 'form' in envelope || 'identity' in envelope || 'answers' in envelope) {
+          return sendJson(res, 400, { ok: false, code: 'plaintext-refused' });
+        }
+        if (envelope.v !== 1 || envelope.alg !== 'P-256+HKDF-SHA256+AES-256-GCM') {
+          return sendJson(res, 400, { ok: false, code: 'inbox-envelope-invalid' });
+        }
         atomicWriteJson(target, envelope);
         broadcast('inbox', { file });
         return sendJson(res, 201, { ok: true });
@@ -547,6 +898,18 @@ export async function startVaultServer(rawOptions = {}) {
     }
 
     return sendJson(res, 404, { ok: false, code: 'not-found' });
+  };
+
+  const handler = async (req, res) => {
+    try {
+      await handleRequest(req, res);
+    } catch {
+      if (!res.headersSent) {
+        sendJson(res, 500, { ok: false, code: 'server-error' });
+      } else {
+        try { res.end(); } catch { /* ignore */ }
+      }
+    }
   };
 
   const server = tlsCreds
@@ -574,7 +937,16 @@ export async function startVaultServer(rawOptions = {}) {
     server.close(() => resolve());
   });
 
-  return { server, origin, port: boundPort, https: Boolean(tlsCreds), lanUrls, vaultDir: opts.dir, close };
+  return {
+    server,
+    origin,
+    port: boundPort,
+    https: Boolean(tlsCreds),
+    lanUrls,
+    vaultDir: opts.dir,
+    workstationToken,
+    close,
+  };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -585,7 +957,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   console.log(`Vault folder : ${started.vaultDir}`);
   console.log(`Local URL    : ${started.origin}/tableau`);
   if (started.lanUrls.length) {
-    console.log(`LAN URLs     : ${started.lanUrls.map((u) => `${u}/tableau`).join(', ')}`);
+    console.log(`LAN URLs     : ${started.lanUrls.map((u) => `${u}/tableau?ws_pair=${started.workstationToken}`).join(', ')}`);
   }
   const stop = async () => {
     await started.close();

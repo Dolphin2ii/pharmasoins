@@ -1,0 +1,895 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "chronic-hypertension-arterielle",
+  "title": {
+    "fr": "Hypertension artérielle — Ajustement et suivi thérapeutique",
+    "en": "Arterial Hypertension — Pharmacotherapy Adjustment & Monitoring"
+  },
+  "framework": "chronic-adjustment",
+  "category": "chronic-care",
+  "clinicalDomains": ["cardiologie", "nephrologie", "maladies-chroniques"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche structurée pour évaluer les adultes hypertendus connus, écarter les urgences hypertensives (> 180/110 mmHg avec atteinte d’organe — 911), la grossesse/prééclampsie, l’allaitement, l’âge < 18 ans et le DFGe < 30, viser la cible universelle PAS < 130 mmHg (Hypertension Canada 2025) et planifier le suivi rénal, électrolytique et aldostérone/rénine.",
+    "en": "Structured pathway for adults with diagnosed hypertension to triage emergencies (BP > 180/110 mmHg with organ damage — 911), pregnancy/preeclampsia, lactation, age < 18, and eGFR < 30, target universal SBP < 130 mmHg (Hypertension Canada 2025), titrate first-line classes, and schedule renal, K+, and aldosterone/renin labs."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou orienter vers l’urgence en présence d’une TA > 180/110 mmHg (urgence >= 180/120) avec douleur thoracique, dyspnée aiguë, déficit neurologique, confusion ou céphalée sévère, ou de signes de prééclampsie durant la grossesse.",
+      "en": "Call 911 or send immediately to the emergency department for BP > 180/110 mmHg (crisis >= 180/120) with chest pain, acute dyspnea, focal neurologic deficit, confusion, or severe headache, or for pregnancy preeclampsia warning signs."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour un triage infirmier en dehors des heures d’ouverture ou pour une élévation tensionnelle sans signe d’atteinte aiguë d’organe.",
+      "en": "Direct to Info-Santé 811 for nurse triage after hours or for elevated blood pressure readings without acute end-organ symptoms."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from INESSS PMN 628002 (August 2026), Hypertension Canada 2025 Primary Care Guideline, SQHA clinical tools, and OPQ Bill 67 practice standards.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "chronic-adjustment",
+    "activeLawSummary": {
+      "fr": "En vertu de l’article 17 de la Loi sur la pharmacie, du PL 67 et des normes de l’OPQ, le pharmacien peut ajuster la pharmacothérapie antihypertensive d’un patient déjà diagnostiqué présentant un faible risque de détérioration à court terme afin d’atteindre la cible documentée et prescrire les bilans de surveillance requis.",
+      "en": "Under Québec Pharmacy Act s. 17, Bill 67, and OPQ standards, pharmacists may adjust antihypertensive pharmacotherapy in diagnosed patients at low risk of short-term deterioration to achieve documented targets and order required monitoring labs."
+    },
+    "prerequisites": [
+      {
+        "id": "confirmed-htn-diagnosis",
+        "label": {
+          "fr": "Diagnostic d’hypertension artérielle primaire posé par un médecin ou une IPS, avec revue du DSQ, des comorbidités et de la cible tensionnelle visée.",
+          "en": "Primary hypertension diagnosis established by a physician or NP, with review of Québec health record (DSQ), comorbidities, and target BP."
+        },
+        "citationRef": "inesss-pmn-hta"
+      },
+      {
+        "id": "standardized-bp-method",
+        "label": {
+          "fr": "Mesures validées selon la technique standardisée (moyenne MPAD sur 7 jours, MAPA ou MPAC avec brassard adapté après 5 minutes de repos).",
+          "en": "Validated BP readings obtained by standardized technique (7-day HBPM average, ABPM, or AOBP with proper cuff after 5 minutes seated rest)."
+        },
+        "citationRef": "sqha-hta"
+      },
+      {
+        "id": "baseline-renal-electrolytes",
+        "label": {
+          "fr": "Créatinine sérique, DFGe et ionogramme (K+, Na+) récents disponibles ou prescrits avant tout ajustement d’IECA, ARA, diurétique ou ARM.",
+          "en": "Recent serum creatinine, eGFR, and electrolytes (K+, Na+) reviewed or ordered prior to adjusting an ACEi, ARB, diuretic, or MRA."
+        },
+        "citationRef": "inesss-pmn-hta"
+      },
+      {
+        "id": "aldosterone-renin-before-spironolactone",
+        "label": {
+          "fr": "Dosage préalable de l’aldostérone et de la rénine (rapport aldostérone/rénine) obligatoire avant d’amorcer la spironolactone en HTA résistante.",
+          "en": "Baseline serum aldosterone and renin (aldosterone-to-renin ratio) required prior to initiating spironolactone for resistant HTN."
+        },
+        "citationRef": "inesss-pmn-hta"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "secondary-htn-or-instability",
+        "label": {
+          "fr": "HTA sévère > 180/110 mmHg (>= 180/120), hypertension secondaire suspectée, instabilité hémodynamique ou échec à 3 classes incluant un diurétique sans bilan aldostérone/rénine.",
+          "en": "Severe BP > 180/110 mmHg (>= 180/120), suspected secondary hypertension, hemodynamic instability, or failure of 3 classes including a diuretic without aldosterone/renin screening."
+        },
+        "citationRef": "inesss-pmn-hta"
+      },
+      {
+        "id": "pregnancy-or-lactation-hypertension",
+        "label": {
+          "fr": "Grossesse, trouble hypertensif gestationnel ou allaitement nécessitant un suivi médical/obstétrical conjoint; éviter IECA, ARA, ARM et thiazidiques (privilégier labétalol, nifédipine XL ou méthyldopa).",
+          "en": "Pregnancy, gestational hypertension, or lactation requiring medical/obstetric co-management; avoid ACEi, ARB, MRA, and thiazides (favor labetalol, nifedipine XL, or methyldopa)."
+        },
+        "citationRef": "hypertension-canada"
+      },
+      {
+        "id": "severe-hyperkalemia-or-aki",
+        "label": {
+          "fr": "Hyperkaliémie sévère (K+ >= 5,5 mmol/L), insuffisance rénale aiguë (hausse créatinine > 30 %) ou DFGe < 30 mL/min sans plan spécialisé.",
+          "en": "Severe hyperkalemia (K+ >= 5.5 mmol/L), acute kidney injury (> 30% SCr rise), or eGFR < 30 mL/min without specialist co-management."
+        },
+        "citationRef": "inesss-pmn-hta"
+      },
+      {
+        "id": "pediatric-age-exclusion",
+        "label": {
+          "fr": "Âge < 18 ans — l’hypertension pédiatrique requiert une évaluation et une prise en charge médicale ou pédiatrique spécialisée.",
+          "en": "Age < 18 years — pediatric hypertension requires physician or pediatric specialist assessment outside adult autonomous protocols."
+        },
+        "citationRef": "opq-pl67"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner les moyennes tensionnelles (MPAD/MAPA/MPAC), les symptômes orthostatiques, la cible retenue, le bilan K+/DFGe, l’ajustement prescrit et le plan de suivi à 2–4 semaines.",
+        "en": "Document standardized BP averages (HBPM/ABPM/AOBP), orthostatic check, selected target, K+/eGFR values, prescribed adjustment, and 2–4 week follow-up plan."
+      },
+      {
+        "fr": "Transmettre un avis pharmaceutique détaillant la modification thérapeutique et les analyses prescrites au médecin traitant ou à l’IPS.",
+        "en": "Transmit a clinical communication outlining the pharmacotherapy modification and ordered lab monitoring to the treating physician or NP."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Les décrets 1340-2026 et 1341-2026 entrent en vigueur le 2026-12-09 et élargissent l’autonomie d’ajustement vers les cibles thérapeutiques et la prescription d’analyses de suivi; vérifier les modalités RAMQ/AQPP applicables.",
+      "en": "Decrees 1340-2026 and 1341-2026 take effect 2026-12-09, expanding autonomous chronic-care dose/drug adjustments toward therapeutic targets and lab ordering; verify active RAMQ/AQPP billing rules."
+    }
+  },
+  "citations": [
+    {
+      "id": "inesss-pmn-hta",
+      "authority": "INESSS",
+      "title": "Protocole médical national — Ajustement et suivi de la médication antihypertensive (N° 628002)",
+      "url": "https://www.inesss.qc.ca/thematiques/medicaments/protocoles-medicaux-nationaux-et-ordonnances-associees/hypertension-arterielle.html",
+      "publishedDate": "2026-08-01"
+    },
+    {
+      "id": "hypertension-canada",
+      "authority": "Hypertension Canada",
+      "title": "Hypertension Canada Guideline for the Diagnosis and Treatment of Hypertension in Adults in Primary Care",
+      "url": "https://hypertension.ca/guidelines",
+      "publishedDate": "2025-05-26"
+    },
+    {
+      "id": "sqha-hta",
+      "authority": "SQHA",
+      "title": "Société québécoise d’hypertension artérielle — Guides et outils cliniques en hypertension",
+      "url": "https://sqha2.hypertension.qc.ca/publications-2/",
+      "publishedDate": "2025-06-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "hypertensive_emergency_signs",
+      "type": "boolean",
+      "label": {
+        "fr": "TA > 180/110 mmHg (ou >= 180/120) avec douleur thoracique, dyspnée aiguë, déficit neurologique, confusion ou trouble visuel ?",
+        "en": "BP > 180/110 mmHg (or >= 180/120) with chest pain, acute dyspnea, neurologic deficit, confusion, or visual changes?"
+      }
+    },
+    {
+      "id": "pregnancy_or_preeclampsia_signs",
+      "type": "single-select",
+      "label": {
+        "fr": "Statut de grossesse, allaitement et signes d’alerte gestationnelle",
+        "en": "Pregnancy, lactation status, and gestational hypertensive warning signs"
+      },
+      "options": [
+        { "value": "not-pregnant", "label": { "fr": "Pas de grossesse ni d’allaitement en cours", "en": "Not pregnant or breastfeeding" } },
+        { "value": "pregnant-stable", "label": { "fr": "Grossesse sans signe de prééclampsie", "en": "Pregnant without preeclampsia warning signs" } },
+        { "value": "lactating-stable", "label": { "fr": "Allaitement en cours (privilégier labétalol / nifédipine XL / méthyldopa)", "en": "Currently breastfeeding (prefer labetalol / nifedipine XL / methyldopa)" } },
+        { "value": "pregnant-preeclampsia-alert", "label": { "fr": "Grossesse avec TA >= 160/110, céphalée, phosphènes ou douleur épigastrique", "en": "Pregnant with BP >= 160/110, severe headache, visual changes, or epigastric pain" } }
+      ]
+    },
+    {
+      "id": "severe_asymptomatic_bp",
+      "type": "boolean",
+      "label": {
+        "fr": "TA > 180/110 mmHg (ou >= 180/120) persistante au repos sans symptôme aigu d’atteinte d’organe ?",
+        "en": "Persistent resting BP > 180/110 mmHg (or >= 180/120) without acute target-organ symptoms?"
+      }
+    },
+    {
+      "id": "bp_measurement_validated",
+      "type": "boolean",
+      "label": {
+        "fr": "Mesure validée (MPAD 7 jours, MAPA ou MPAC avec appareil homologué, brassard adapté et 5 min de repos) ?",
+        "en": "Validated BP obtained (7-day HBPM log, ABPM, or standardized AOBP with proper cuff and 5 min rest)?"
+      }
+    },
+    {
+      "id": "systolic_bp_mmhg",
+      "type": "number",
+      "unit": "mmHg",
+      "label": { "fr": "Pression artérielle systolique moyenne (mmHg)", "en": "Average systolic blood pressure (mmHg)" }
+    },
+    {
+      "id": "diastolic_bp_mmhg",
+      "type": "number",
+      "unit": "mmHg",
+      "label": { "fr": "Pression artérielle diastolique moyenne (mmHg)", "en": "Average diastolic blood pressure (mmHg)" }
+    },
+    {
+      "id": "bp_target_profile",
+      "type": "single-select",
+      "label": { "fr": "Profil clinique et cible tensionnelle (Hypertension Canada 2025)", "en": "Clinical risk profile and BP target (Hypertension Canada 2025)" },
+      "options": [
+        { "value": "standard-sbp-lt-130", "label": { "fr": "Adulte non fragile : cible universelle PAS < 130 mmHg si tolérée (amorce si >= 140/90)", "en": "Non-frail adult: universal SBP target < 130 mmHg if tolerated (treat if >= 140/90)" } },
+        { "value": "high-cv-risk-intensive", "label": { "fr": "Risque CV élevé (diabète, MCV, MRC, SRF >= 20 %, >= 75 ans) : PAS < 130 mmHg (amorce dès 130–139)", "en": "High CV risk (diabetes, ASCVD, CKD, FRS >= 20%, >= 75y): SBP < 130 mmHg (treat from 130–139)" } },
+        { "value": "frail-elderly-relaxed", "label": { "fr": "Patient fragile, espérance de vie limitée ou hypotension orthostatique (cible assouplie individualisée)", "en": "Frail older adult, limited life expectancy, or orthostatic risk (individualized relaxed target)" } }
+      ]
+    },
+    {
+      "id": "orthostatic_or_symptomatic_hypotension",
+      "type": "boolean",
+      "label": {
+        "fr": "Étourdissements, lipothymie ou hypotension orthostatique documentée (chute PAS >= 20 ou PAD >= 10 mmHg) ?",
+        "en": "Dizziness, presyncope, or documented orthostatic hypotension (SBP drop >= 20 or DBP >= 10 mmHg)?"
+      }
+    },
+    {
+      "id": "dual_raas_blockade_present",
+      "type": "boolean",
+      "label": {
+        "fr": "Double blocage du SRAA présent au dossier (IECA + ARA ou aliskiren) ?",
+        "en": "Concurrent dual RAAS blockade present (ACEi + ARB or aliskiren)?"
+      }
+    },
+    {
+      "id": "egfr_ml_min",
+      "type": "number",
+      "unit": "mL/min",
+      "label": { "fr": "DFGe le plus récent (mL/min/1,73 m²)", "en": "Most recent eGFR (mL/min/1.73 m²)" }
+    },
+    {
+      "id": "potassium_mmol_l",
+      "type": "number",
+      "unit": "mmol/L",
+      "label": { "fr": "Kaliémie la plus récente K+ (mmol/L)", "en": "Most recent serum potassium K+ (mmol/L)" }
+    },
+    {
+      "id": "current_drug_classes_count",
+      "type": "single-select",
+      "label": { "fr": "Nombre de classes antihypertensives actives optimisées", "en": "Number of optimized antihypertensive drug classes currently taken" },
+      "options": [
+        { "value": "zero-or-one", "label": { "fr": "0 ou 1 classe (ou monothérapie sous-maximale)", "en": "0 or 1 class (or sub-maximal monotherapy)" } },
+        { "value": "two-classes", "label": { "fr": "2 classes complémentaires", "en": "2 complementary classes" } },
+        { "value": "three-plus-uncontrolled", "label": { "fr": "3 classes ou plus incluant un diurétique, toujours hors cible", "en": "3 or more classes including a diuretic, still above target" } }
+      ]
+    },
+    {
+      "id": "adherence_and_interfering_meds",
+      "type": "boolean",
+      "label": {
+        "fr": "Observance confirmée et absence de facteur interférent (AINS, décongestionnants, corticostéroïdes, excès sodique) ?",
+        "en": "Adherence confirmed and interfering agents excluded (NSAIDs, decongestants, systemic steroids, high sodium)?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "hypertensive-emergency-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Urgence hypertensive avec atteinte d’organe cible (TA > 180/110 mmHg / >= 180/120 et symptômes aigus) — appeler le 911.",
+        "en": "Hypertensive emergency with target-organ symptoms (BP > 180/110 mmHg / >= 180/120 plus acute signs) — call 911."
+      },
+      "when": { "questionId": "hypertensive_emergency_signs", "equals": true },
+      "citationRef": "inesss-pmn-hta"
+    },
+    {
+      "code": "preeclampsia-emergency-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Suspicion de prééclampsie sévère durant la grossesse — évaluation hospitalière immédiate via le 911.",
+        "en": "Suspected severe preeclampsia in pregnancy — immediate emergency evaluation via 911."
+      },
+      "when": { "questionId": "pregnancy_or_preeclampsia_signs", "equals": "pregnant-preeclampsia-alert" },
+      "citationRef": "hypertension-canada"
+    },
+    {
+      "code": "asymptomatic-severe-bp",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "HTA sévère asymptomatique > 180/110 mmHg (ou >= 180/120) — exclusion PMN et avis médical le jour même sans baisse brutale.",
+        "en": "Asymptomatic severe BP > 180/110 mmHg (or >= 180/120) — same-day medical assessment avoiding overly rapid BP drop."
+      },
+      "when": { "questionId": "severe_asymptomatic_bp", "equals": true },
+      "citationRef": "inesss-pmn-hta"
+    },
+    {
+      "code": "pediatric-age-exclusion",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Patient de moins de 18 ans — l’hypertension pédiatrique requiert une évaluation médicale ou pédiatrique spécialisée.",
+        "en": "Patient under 18 years — pediatric hypertension requires physician or pediatric specialist evaluation."
+      },
+      "when": { "questionId": "age_years", "lte": 17 },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "egfr-under-30-alert",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "DFGe <= 29 mL/min (< 30) — éviter thiazidiques et spironolactone; coordination médicale et néphrologique le jour même requise.",
+        "en": "eGFR <= 29 mL/min (< 30) — avoid thiazides and spironolactone; same-day medical and nephrology co-management required."
+      },
+      "when": { "questionId": "egfr_ml_min", "lte": 29 },
+      "citationRef": "inesss-pmn-hta"
+    },
+    {
+      "code": "severe-hyperkalemia",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Hyperkaliémie >= 5,5 mmol/L — suspendre les agents épargneurs de potassium (IECA/ARA/ARM) et référer le jour même.",
+        "en": "Hyperkalemia >= 5.5 mmol/L — hold potassium-retaining therapy (ACEi/ARB/MRA) and refer same day."
+      },
+      "when": { "questionId": "potassium_mmol_l", "gte": 5.5 },
+      "citationRef": "inesss-pmn-hta"
+    },
+    {
+      "code": "pregnancy-raas-transition",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Grossesse confirmée — cesser immédiatement tout IECA, ARA, ARM ou thiazidique et coordonner un relais sécuritaire (labétalol, nifédipine XL, méthyldopa).",
+        "en": "Confirmed pregnancy — discontinue any ACEi, ARB, MRA, or thiazide immediately and transition safely (labetalol, nifedipine XL, methyldopa)."
+      },
+      "when": { "questionId": "pregnancy_or_preeclampsia_signs", "equals": "pregnant-stable" },
+      "citationRef": "hypertension-canada"
+    },
+    {
+      "code": "lactation-antihypertensive-review",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Allaitement en cours — éviter IECA/ARA/ARM et thiazidiques (réduction lactée); coordonner labétalol, nifédipine XL ou méthyldopa.",
+        "en": "Active lactation — avoid ACEi/ARB/MRA and thiazides (milk suppression risk); coordinate labetalol, nifedipine XL, or methyldopa."
+      },
+      "when": { "questionId": "pregnancy_or_preeclampsia_signs", "equals": "lactating-stable" },
+      "citationRef": "hypertension-canada"
+    },
+    {
+      "code": "symptomatic-orthostatic-drop",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Hypotension orthostatique ou symptomatique — éviter d’intensifier et réduire ou espacer le traitement responsable.",
+        "en": "Symptomatic or orthostatic hypotension — do not intensify; step down or adjust culprit agent promptly."
+      },
+      "when": { "questionId": "orthostatic_or_symptomatic_hypotension", "equals": true },
+      "citationRef": "inesss-pmn-hta"
+    },
+    {
+      "code": "dual-raas-blockade-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Double blocage IECA + ARA détecté — association contre-indiquée exposant à l’hyperkaliémie et l’insuffisance rénale.",
+        "en": "Dual ACEi + ARB blockade detected — contraindicated combination raising hyperkalemia and AKI risk."
+      },
+      "when": { "questionId": "dual_raas_blockade_present", "equals": true },
+      "citationRef": "inesss-pmn-hta"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "hta-intensity-index",
+      "name": {
+        "fr": "Indice de complexité et d’écart à la cible tensionnelle",
+        "en": "BP Target Gap & Therapeutic Complexity Index"
+      },
+      "description": {
+        "fr": "Synthétise l’écart tensionnel, le risque cardiovasculaire/rénal et le nombre de classes actives pour orienter l’intensification.",
+        "en": "Summarizes BP elevation, cardiorenal risk profile, and active regimen burden to guide therapy adjustment."
+      },
+      "citationRef": "hypertension-canada",
+      "items": [
+        {
+          "id": "hta-sbp-140",
+          "questionId": "systolic_bp_mmhg",
+          "label": { "fr": "PAS >= 140 mmHg (+2)", "en": "SBP >= 140 mmHg (+2)" },
+          "points": 2,
+          "when": { "questionId": "systolic_bp_mmhg", "gte": 140 }
+        },
+        {
+          "id": "hta-sbp-130",
+          "questionId": "systolic_bp_mmhg",
+          "label": { "fr": "PAS 130 à 139 mmHg (+1)", "en": "SBP 130 to 139 mmHg (+1)" },
+          "points": 1,
+          "when": { "questionId": "systolic_bp_mmhg", "gte": 130, "lte": 139 }
+        },
+        {
+          "id": "hta-dbp-90",
+          "questionId": "diastolic_bp_mmhg",
+          "label": { "fr": "PAD >= 90 mmHg (+1)", "en": "DBP >= 90 mmHg (+1)" },
+          "points": 1,
+          "when": { "questionId": "diastolic_bp_mmhg", "gte": 90 }
+        },
+        {
+          "id": "hta-high-risk",
+          "questionId": "bp_target_profile",
+          "label": { "fr": "Risque CV élevé (diabète, MCV, MRC, SRF >= 20 %) (+1)", "en": "High CV risk (diabetes, ASCVD, CKD, FRS >= 20%) (+1)" },
+          "points": 1,
+          "when": { "questionId": "bp_target_profile", "equals": "high-cv-risk-intensive" }
+        },
+        {
+          "id": "hta-ckd",
+          "questionId": "egfr_ml_min",
+          "label": { "fr": "DFGe <= 45 mL/min (+1)", "en": "eGFR <= 45 mL/min (+1)" },
+          "points": 1,
+          "when": { "questionId": "egfr_ml_min", "lte": 45 }
+        },
+        {
+          "id": "hta-three-classes",
+          "questionId": "current_drug_classes_count",
+          "label": { "fr": "3 classes ou plus non maîtrisées (+1)", "en": "3+ classes uncontrolled (+1)" },
+          "points": 1,
+          "when": { "questionId": "current_drug_classes_count", "equals": "three-plus-uncontrolled" }
+        }
+      ],
+      "bands": [
+        {
+          "id": "hta-controlled",
+          "minScore": 0,
+          "maxScore": 0,
+          "label": { "fr": "Dans les valeurs cibles (0)", "en": "Within target range (0)" },
+          "recommendation": {
+            "fr": "Maintenir la thérapie actuelle, renforcer les mesures hygiéno-diététiques et poursuivre l’automesure périodique.",
+            "en": "Maintain current pharmacotherapy, reinforce lifestyle habits, and continue periodic home BP monitoring."
+          }
+        },
+        {
+          "id": "hta-adjust-standard",
+          "minScore": 1,
+          "maxScore": 3,
+          "label": { "fr": "Écart modéré à la cible (1 à 3)", "en": "Moderate target gap (1 to 3)" },
+          "recommendation": {
+            "fr": "Titrer la classe de première intention ou combiner deux classes complémentaires (comprimé combiné privilégié) avec bilan rénal à 2–4 semaines.",
+            "en": "Titrate first-line agent or pair two complementary classes (single-pill combination preferred) with 2–4 week renal labs."
+          }
+        },
+        {
+          "id": "hta-complex-escalation",
+          "minScore": 4,
+          "maxScore": 6,
+          "label": { "fr": "Écart marqué ou profil complexe (4 à 6)", "en": "Marked elevation or complex profile (4 to 6)" },
+          "recommendation": {
+            "fr": "Prioriser une bithérapie ou trithérapie optimisée; vérifier aldostérone et rénine avant d’envisager la spironolactone si >= 3 classes restent insuffisantes.",
+            "en": "Prioritize optimized dual/triple combination therapy; obtain aldosterone and renin labs before considering spironolactone if >= 3 classes fail."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "hta-urgent-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Orientation immédiate au 911 / urgence", "en": "Immediate 911 / emergency transfer" },
+      "rationale": {
+        "fr": "Urgence hypertensive (> 180/110 mmHg / >= 180/120 avec atteinte aiguë d’organe) ou signes d’alerte de prééclampsie sévère.",
+        "en": "Hypertensive emergency (> 180/110 mmHg / >= 180/120 with acute end-organ distress) or severe preeclampsia warning signs."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "inesss-pmn-hta"
+    },
+    {
+      "id": "hta-refer-same-day",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même", "en": "Same-day medical referral" },
+      "rationale": {
+        "fr": "TA > 180/110 mmHg asymptomatique, K+ >= 5,5 mmol/L, DFGe <= 29 mL/min, âge < 18 ans ou grossesse nécessitant un relais sécuritaire.",
+        "en": "Asymptomatic BP > 180/110 mmHg, K+ >= 5.5 mmol/L, eGFR <= 29 mL/min, age < 18 years, or pregnancy requiring safe transition."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "inesss-pmn-hta"
+    },
+    {
+      "id": "hta-pediatric-or-ckd-specialist",
+      "priority": 22,
+      "outcome": "refer-specialist",
+      "label": { "fr": "Co-gestion spécialisée requise (pédiatrie < 18 ans ou MRC avancée DFGe < 30)", "en": "Specialist co-management required (pediatric < 18y or advanced CKD eGFR < 30)" },
+      "rationale": {
+        "fr": "L’hypertension pédiatrique (< 18 ans) et le DFGe <= 29 mL/min relèvent d’un suivi spécialisé en pédiatrie ou néphrologie hors ajustement autonome.",
+        "en": "Pediatric hypertension (< 18y) and eGFR <= 29 mL/min require pediatric or nephrology specialist oversight outside autonomous titration."
+      },
+      "when": {
+        "any": [
+          { "questionId": "age_years", "lte": 17 },
+          { "questionId": "egfr_ml_min", "lte": 29 }
+        ]
+      },
+      "citationRef": "hypertension-canada"
+    },
+    {
+      "id": "hta-lactation-coordination",
+      "priority": 28,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Allaitement : coordonner une option compatible (labétalol / nifédipine XL / méthyldopa)", "en": "Lactation: coordinate compatible regimen (labetalol / nifedipine XL / methyldopa)" },
+      "rationale": {
+        "fr": "Durant l’allaitement, éviter ARA, ARM, thiazidiques et IECA non documentés; privilégier nifédipine XL, labétalol ou méthyldopa en coordination médicale.",
+        "en": "During lactation, avoid ARBs, MRAs, thiazides, and unverified ACEi; favor nifedipine XL, labetalol, or methyldopa under medical coordination."
+      },
+      "when": { "all": [{ "questionId": "pregnancy_or_preeclampsia_signs", "equals": "lactating-stable" }] },
+      "citationRef": "hypertension-canada"
+    },
+    {
+      "id": "hta-validate-hbpm-first",
+      "priority": 30,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Valider la mesure par MPAD/MAPA avant d’ajuster", "en": "Confirm standardized HBPM/ABPM before adjusting" },
+      "rationale": {
+        "fr": "Écarter l’effet sarrau blanc et confirmer la charge tensionnelle réelle par un protocole d’automesure standardisé sur 7 jours.",
+        "en": "Rule out white-coat effect and verify true BP load with a structured 7-day home BP log or ABPM."
+      },
+      "when": { "all": [{ "questionId": "bp_measurement_validated", "equals": false }] },
+      "citationRef": "sqha-hta"
+    },
+    {
+      "id": "hta-correct-dual-raas-or-orthostasis",
+      "priority": 40,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Corriger une association à risque ou réduire pour hypotension", "en": "Discontinue dual RAAS blockade or step down for hypotension" },
+      "rationale": {
+        "fr": "Cesser sans délai l’association IECA + ARA (contre-indiquée) ou diminuer la dose responsable d’une hypotension orthostatique symptomatique.",
+        "en": "Promptly stop contraindicated ACEi + ARB dual blockade or de-escalate therapy causing symptomatic orthostasis."
+      },
+      "when": {
+        "any": [
+          { "questionId": "dual_raas_blockade_present", "equals": true },
+          { "questionId": "orthostatic_or_symptomatic_hypotension", "equals": true }
+        ]
+      },
+      "citationRef": "inesss-pmn-hta"
+    },
+    {
+      "id": "hta-address-adherence-interfering-first",
+      "priority": 45,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Corriger l’observance ou retirer les agents interférents avant d’escalader", "en": "Address adherence or interfering agents prior to drug escalation" },
+      "rationale": {
+        "fr": "Avant d’ajouter ou majorer un antihypertenseur, résoudre les oublis et retirer les agents interférents (AINS, décongestionnants, corticoïdes, excès sodique), puis réévaluer par MPAD 7 jours.",
+        "en": "Before escalating antihypertensives, resolve missed doses and discontinue interfering agents (NSAIDs, decongestants, steroids, excess sodium), then recheck 7-day HBPM."
+      },
+      "when": {
+        "all": [{ "questionId": "adherence_and_interfering_meds", "equals": false }]
+      },
+      "citationRef": "inesss-pmn-hta"
+    },
+    {
+      "id": "hta-resistant-three-plus",
+      "priority": 50,
+      "outcome": "refer-specialist",
+      "label": { "fr": "HTA résistante (>= 3 classes) — bilan aldostérone/rénine et avis médical", "en": "Resistant HTN (>= 3 classes) — aldosterone/renin labs and specialist review" },
+      "rationale": {
+        "fr": "TA hors cible (PAS >= 130 ou PAD >= 90 mmHg) sous >= 3 classes optimisées dont un diurétique avec observance confirmée : doser aldostérone et rénine AVANT la spironolactone (si K+ < 4,5 et DFGe >= 30) et dépister une cause secondaire.",
+        "en": "BP above target (SBP >= 130 or DBP >= 90 mmHg) on >= 3 optimized classes including a diuretic with confirmed adherence: obtain baseline aldosterone and renin BEFORE spironolactone (if K+ < 4.5, eGFR >= 30) and screen secondary HTN."
+      },
+      "when": {
+        "all": [
+          { "questionId": "current_drug_classes_count", "equals": "three-plus-uncontrolled" },
+          { "questionId": "adherence_and_interfering_meds", "equals": true }
+        ],
+        "any": [
+          { "questionId": "systolic_bp_mmhg", "gte": 130 },
+          { "questionId": "diastolic_bp_mmhg", "gte": 90 }
+        ]
+      },
+      "citationRef": "inesss-pmn-hta"
+    },
+    {
+      "id": "hta-adjust-sbp-140-plus",
+      "priority": 60,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Intensifier la thérapie antihypertensive (PAS >= 140 mmHg)", "en": "Intensify antihypertensive therapy (SBP >= 140 mmHg)" },
+      "rationale": {
+        "fr": "PAS >= 140 mmHg confirmée : majorer la dose ou associer deux classes complémentaires (IECA/ARA + BCC-DHP ou diurétique thiazidique), en respectant une cible assouplie si fragilité.",
+        "en": "Confirmed SBP >= 140 mmHg: titrate active drug or combine complementary classes (ACEi/ARB + DHP-CCB or thiazide-like diuretic), respecting individualized tolerance in frailty."
+      },
+      "when": {
+        "all": [
+          { "questionId": "bp_measurement_validated", "equals": true },
+          { "questionId": "systolic_bp_mmhg", "gte": 140 }
+        ]
+      },
+      "citationRef": "hypertension-canada"
+    },
+    {
+      "id": "hta-adjust-dbp-90-plus",
+      "priority": 65,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Intensifier la thérapie antihypertensive (PAD >= 90 mmHg)", "en": "Intensify antihypertensive therapy (DBP >= 90 mmHg)" },
+      "rationale": {
+        "fr": "PAD >= 90 mmHg confirmée : optimiser les doses ou utiliser une bithérapie en comprimé unique selon le profil rénal et cardiovasculaire.",
+        "en": "Confirmed DBP >= 90 mmHg: titrate existing regimen or step up to complementary dual therapy guided by renal and CV profile."
+      },
+      "when": {
+        "all": [
+          { "questionId": "bp_measurement_validated", "equals": true },
+          { "questionId": "diastolic_bp_mmhg", "gte": 90 }
+        ]
+      },
+      "citationRef": "inesss-pmn-hta"
+    },
+    {
+      "id": "hta-adjust-target-130-or-120",
+      "priority": 70,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Ajuster vers la cible universelle PAS < 130 mmHg (Hypertension Canada 2025)", "en": "Adjust toward universal SBP target < 130 mmHg (Hypertension Canada 2025)" },
+      "rationale": {
+        "fr": "PAS 130–139 mmHg chez un adulte non fragile tolérant bien le traitement (ou risque CV élevé) : optimiser progressivement vers la cible universelle PAS < 130 mmHg.",
+        "en": "SBP 130–139 mmHg in a non-frail adult tolerating therapy (or high CV risk): gradually titrate toward the universal SBP goal < 130 mmHg."
+      },
+      "when": {
+        "all": [
+          { "questionId": "bp_measurement_validated", "equals": true },
+          { "questionId": "systolic_bp_mmhg", "gte": 130 },
+          { "questionId": "adherence_and_interfering_meds", "equals": true }
+        ],
+        "any": [
+          { "questionId": "bp_target_profile", "equals": "standard-sbp-lt-130" },
+          { "questionId": "bp_target_profile", "equals": "high-cv-risk-intensive" }
+        ]
+      },
+      "citationRef": "hypertension-canada"
+    },
+    {
+      "id": "hta-at-target-maintain",
+      "priority": 95,
+      "outcome": "observation-supportive",
+      "label": { "fr": "À la cible — maintenir le traitement et les habitudes de vie", "en": "At target — maintain regimen and lifestyle measures" },
+      "rationale": {
+        "fr": "Pression artérielle maîtrisée selon la cible individualisée; encourager le maintien des habitudes de vie, l’observance et le suivi périodique.",
+        "en": "Blood pressure controlled to individualized target; reinforce lifestyle habits, adherence, and periodic lab/BP review."
+      },
+      "when": { "fallback": true },
+      "citationRef": "sqha-hta"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "perindopril-ramipril-acei",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Perindopril (or Ramipril)",
+      "route": "PO",
+      "regimen": {
+        "fr": "Périndopril 4 à 8 mg PO DIE (ou ramipril 2,5 à 10 mg PO DIE); souvent associé en comprimé unique à un BCC-DHP ou à l’indapamide.",
+        "en": "Perindopril 4–8 mg PO daily (or ramipril 2.5–10 mg PO daily); frequently paired in a single-pill combo with a DHP-CCB or indapamide."
+      },
+      "duration": { "fr": "Traitement chronique", "en": "Chronic maintenance" },
+      "cautions": {
+        "fr": "Contrôler K+ et créatinine/DFGe après 2–4 semaines; contre-indiqué en grossesse et à éviter en allaitement, antécédent d’angio-œdème et jamais combiné à un ARA.",
+        "en": "Check K+ and SCr/eGFR in 2–4 weeks; contraindicated in pregnancy and avoid in lactation, angioedema history, and never combine with an ARB."
+      },
+      "citationRef": "inesss-pmn-hta"
+    },
+    {
+      "id": "candesartan-valsartan-arb",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Candesartan (or Valsartan / Telmisartan)",
+      "route": "PO",
+      "regimen": {
+        "fr": "Candésartan 8 à 32 mg PO DIE, valsartan 80 à 320 mg PO DIE ou telmisartan 40 à 80 mg PO DIE.",
+        "en": "Candesartan 8–32 mg PO daily, valsartan 80–320 mg PO daily, or telmisartan 40–80 mg PO daily."
+      },
+      "duration": { "fr": "Traitement chronique", "en": "Chronic maintenance" },
+      "cautions": {
+        "fr": "Contrôler K+ et créatinine/DFGe à 2–4 semaines; contre-indiqué durant la grossesse et à éviter en allaitement; exclure tout double blocage avec un IECA.",
+        "en": "Check K+ and SCr/eGFR at 2–4 weeks; teratogenic (contraindicated in pregnancy, avoid in lactation); exclude dual blockade with any ACEi."
+      },
+      "citationRef": "inesss-pmn-hta"
+    },
+    {
+      "id": "amlodipine-dhp-ccb",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Amlodipine",
+      "route": "PO",
+      "regimen": {
+        "fr": "2,5 à 10 mg PO DIE (bloqueur des canaux calciques dihydropyridinique à longue action).",
+        "en": "2.5–10 mg PO once daily (long-acting dihydropyridine calcium channel blocker)."
+      },
+      "duration": { "fr": "Traitement chronique", "en": "Chronic maintenance" },
+      "cautions": {
+        "fr": "Surveiller l’œdème malléolaire dose-dépendant (atténué lorsqu’associé à un IECA ou un ARA); pas de bilan électrolytique requis en monothérapie.",
+        "en": "Monitor dose-dependent peripheral edema (reduced when paired with ACEi/ARB); no routine electrolyte monitoring required alone."
+      },
+      "citationRef": "hypertension-canada"
+    },
+    {
+      "id": "indapamide-chlorthalidone-thiazide",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Indapamide (or Chlorthalidone)",
+      "route": "PO",
+      "regimen": {
+        "fr": "Indapamide 1,25 à 2,5 mg PO DIE le matin (ou chlorthalidone 12,5 à 25 mg PO DIE); diurétiques de type thiazidique préférés.",
+        "en": "Indapamide 1.25–2.5 mg PO daily in morning (or chlorthalidone 12.5–25 mg PO daily); thiazide-like agents preferred."
+      },
+      "duration": { "fr": "Traitement chronique", "en": "Chronic maintenance" },
+      "cautions": {
+        "fr": "Vérifier Na+, K+, acide urique et DFGe après 2–4 semaines; éviter en grossesse et en allaitement (risque de suppression lactée); inefficace si DFGe < 30 mL/min.",
+        "en": "Monitor Na+, K+, uric acid, and eGFR at 2–4 weeks; avoid in pregnancy and lactation (milk suppression risk); ineffective if eGFR < 30 mL/min."
+      },
+      "citationRef": "inesss-pmn-hta"
+    },
+    {
+      "id": "spironolactone-mra",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Spironolactone",
+      "route": "PO",
+      "regimen": {
+        "fr": "12,5 à 25 mg PO DIE (max 50 mg/jour) en HTA résistante sous 3 classes optimisées, UNIQUEMENT après dosage préalable d’aldostérone et de rénine, si K+ < 4,5 et DFGe >= 30.",
+        "en": "12.5–25 mg PO daily (max 50 mg/day) for resistant HTN on 3 optimized classes, ONLY after baseline aldosterone and renin labs, when K+ < 4.5 and eGFR >= 30."
+      },
+      "duration": { "fr": "Traitement chronique sous surveillance étroite", "en": "Chronic maintenance with close lab monitoring" },
+      "cautions": {
+        "fr": "Obtenir aldostérone et rénine AVANT l’amorce, puis doser K+ et créatinine à 1–2 sem. et 4 sem.; éviter si K+ >= 4,5, DFGe < 30, grossesse ou allaitement.",
+        "en": "Draw baseline aldosterone and renin PRIOR to start, then check K+ and SCr at 1–2 wk and 4 wk; avoid if K+ >= 4.5, eGFR < 30, pregnancy, or lactation."
+      },
+      "citationRef": "inesss-pmn-hta"
+    },
+    {
+      "id": "labetalol-pregnancy",
+      "line": "special-population",
+      "population": "pregnancy",
+      "medicationInn": "Labetalol",
+      "route": "PO",
+      "regimen": {
+        "fr": "100 à 400 mg PO BID–TID (max 2400 mg/jour) en grossesse (ou allaitement) en coordination médicale après arrêt immédiat des IECA/ARA/thiazidiques.",
+        "en": "100–400 mg PO BID–TID (max 2400 mg/day) in pregnancy (or lactation) under medical/obstetric coordination after stopping ACEi/ARB/thiazides."
+      },
+      "duration": { "fr": "Grossesse ou allaitement selon suivi médical", "en": "Pregnancy or lactation per medical follow-up" },
+      "cautions": {
+        "fr": "Éviter en présence d’asthme non maîtrisé ou de bradycardie/bloc AV; option compatible avec la grossesse et l’allaitement.",
+        "en": "Avoid in uncontrolled asthma or bradycardia/AV block; compatible with pregnancy and breastfeeding."
+      },
+      "citationRef": "hypertension-canada"
+    },
+    {
+      "id": "nifedipine-xl-methyldopa-pregnancy",
+      "line": "special-population",
+      "population": "pregnancy",
+      "medicationInn": "Nifedipine XL (or Methyldopa)",
+      "route": "PO",
+      "regimen": {
+        "fr": "Nifédipine XL 30 à 120 mg PO DIE (ou méthyldopa 250 à 1000 mg PO divisé BID–TID) en grossesse ou allaitement selon coordination médicale.",
+        "en": "Nifedipine XL 30–120 mg PO daily (or methyldopa 250–1000 mg PO divided BID–TID) in pregnancy or lactation under medical supervision."
+      },
+      "duration": { "fr": "Grossesse ou allaitement selon suivi médical", "en": "Pregnancy or lactation per medical follow-up" },
+      "cautions": {
+        "fr": "Ne jamais croquer ni écraser la nifédipine XL; éviter IECA/ARA/thiazidiques; surveiller céphalées/œdème et signes de prééclampsie.",
+        "en": "Never crush or chew nifedipine XL; avoid ACEi/ARB/thiazides; monitor headache/edema and preeclampsia warning signs."
+      },
+      "citationRef": "hypertension-canada"
+    },
+    {
+      "id": "nifedipine-xl-labetalol-lactation",
+      "line": "special-population",
+      "population": "lactation",
+      "medicationInn": "Nifedipine XL (or Labetalol / Methyldopa)",
+      "route": "PO",
+      "regimen": {
+        "fr": "Nifédipine XL 30 à 120 mg PO DIE ou labétalol 100 à 400 mg PO BID–TID (ou méthyldopa) comme options de choix durant l’allaitement.",
+        "en": "Nifedipine XL 30–120 mg PO daily or labetalol 100–400 mg PO BID–TID (or methyldopa) as preferred lactation-compatible options."
+      },
+      "duration": { "fr": "Durant l’allaitement selon suivi médical", "en": "During lactation per medical follow-up" },
+      "cautions": {
+        "fr": "Éviter les ARA, la spironolactone, les thiazidiques (inhibition lactée) et les IECA non validés durant l’allaitement.",
+        "en": "Avoid ARBs, spironolactone, thiazides (milk suppression risk), and unverified ACEi during breastfeeding."
+      },
+      "citationRef": "hypertension-canada"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "dash-and-sodium-reduction",
+      "label": {
+        "fr": "Réduire l’apport en sodium (< 2000 mg/jour), adopter l’alimentation de type DASH riche en fruits, légumes et potassium alimentaire (sauf MRC hyperkaliémique) et modérer l’alcool.",
+        "en": "Restrict dietary sodium (< 2000 mg/day), adopt a DASH eating pattern rich in vegetables, fruits, and dietary potassium (unless hyperkalemic CKD), and limit alcohol."
+      },
+      "citationRef": "hypertension-canada"
+    },
+    {
+      "id": "physical-activity-and-weight",
+      "label": {
+        "fr": "Pratiquer 150 minutes/semaine d’activité aérobique d’intensité modérée avec exercices de résistance, gestion du stress et maintien d’un poids santé.",
+        "en": "Perform 150 minutes/week of moderate aerobic exercise plus resistance training, stress management, and healthy weight maintenance."
+      },
+      "citationRef": "sqha-hta"
+    },
+    {
+      "id": "standardized-hbpm-education",
+      "label": {
+        "fr": "Enseigner la mesure à domicile (brassard brachial validé, 5 min de repos assis dos appuyé, 2 lectures matin et 2 le soir pendant 7 jours avant les suivis).",
+        "en": "Teach standardized home BP monitoring (validated upper-arm cuff, 5 min quiet seated rest, 2 morning and 2 evening readings for 7 days before follow-up)."
+      },
+      "citationRef": "sqha-hta"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "hta-labs-2-4-weeks",
+      "timeframe": { "fr": "2 à 4 semaines après ajout ou majoration d’IECA, ARA, diurétique ou ARM", "en": "2 to 4 weeks after starting or titrating ACEi, ARB, diuretic, or MRA" },
+      "criteria": {
+        "fr": "Vérifier K+, Na+ et créatinine/DFGe (une hausse <= 30 % de la créatinine sous IECA/ARA peut être tolérée si stable).",
+        "en": "Review K+, Na+, and SCr/eGFR (an SCr increase <= 30% after RAAS initiation can be tolerated if stable)."
+      },
+      "actionIfNotImproved": {
+        "fr": "Suspendre l’agent et référer rapidement si créatinine > +30 %, K+ >= 5,5 mmol/L ou hyponatrémie significative.",
+        "en": "Hold culprit agent and refer promptly if SCr rises > 30%, K+ >= 5.5 mmol/L, or clinically significant hyponatremia develops."
+      },
+      "citationRef": "inesss-pmn-hta"
+    },
+    {
+      "id": "hta-bp-reassessment-4-weeks",
+      "timeframe": { "fr": "4 semaines après ajustement thérapeutique", "en": "4 weeks after therapy adjustment" },
+      "criteria": {
+        "fr": "Évaluation de la moyenne MPAD sur 7 jours, de la tolérance (vertiges, toux, œdème) et de l’observance.",
+        "en": "Assess 7-day HBPM average, drug tolerability (dizziness, cough, edema), and medication adherence."
+      },
+      "actionIfNotImproved": {
+        "fr": "Titrer la dose ou ajouter une classe complémentaire en privilégiant les comprimés combinés à dose fixe si la cible n’est pas atteinte.",
+        "en": "Titrate dose or add a complementary class (preferring fixed-dose single-pill combinations) if target remains unmet."
+      },
+      "citationRef": "hypertension-canada"
+    },
+    {
+      "id": "hta-maintenance-3-6-months",
+      "timeframe": { "fr": "Tous les 3 à 6 mois une fois la cible atteinte", "en": "Every 3 to 6 months once at target" },
+      "criteria": {
+        "fr": "Maintien des cibles tensionnelles, revue des médicaments en vente libre (AINS, décongestionnants) et suivi annuel du bilan rénal/métabolique.",
+        "en": "Sustained BP control, screening for interfering OTC medications (NSAIDs, decongestants), and annual renal/metabolic labs."
+      },
+      "actionIfNotImproved": {
+        "fr": "Réévaluer l’observance, répéter le bilan MPAD 7 jours et réajuster selon la tolérance clinique.",
+        "en": "Reassess adherence, repeat a 7-day HBPM log, and adjust therapy per clinical tolerance."
+      },
+      "citationRef": "opq-pl67"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "check-emergency-preeclampsia",
+      "label": { "fr": "Exclure une urgence hypertensive (TA > 180/110 mmHg / >= 180/120 avec signes d’organe), l’âge < 18 ans, le DFGe < 30 et la grossesse/allaitement.", "en": "Rule out hypertensive emergency (BP > 180/110 mmHg / >= 180/120 with organ distress), age < 18, eGFR < 30, and pregnancy/lactation." },
+      "citationRef": "inesss-pmn-hta"
+    },
+    {
+      "id": "check-validated-bp-target",
+      "label": { "fr": "Valider la mesure standardisée (MPAD/MAPA/MPAC) et confirmer la cible universelle PAS < 130 mmHg (ou adaptée si fragilité).", "en": "Confirm standardized BP readings (HBPM/ABPM/AOBP) and universal SBP < 130 mmHg goal (or relaxed if frail)." },
+      "citationRef": "hypertension-canada"
+    },
+    {
+      "id": "check-no-dual-raas",
+      "label": { "fr": "Exclure tout double blocage IECA + ARA et vérifier l’observance et les agents interférents (AINS, décongestionnants) avant d’escalader.", "en": "Exclude ACEi + ARB dual blockade and resolve non-adherence or interfering agents (NSAIDs, decongestants) before escalating." },
+      "citationRef": "inesss-pmn-hta"
+    },
+    {
+      "id": "check-renal-lab-plan",
+      "label": { "fr": "Planifier K+, Na+ et créatinine/DFGe à 2–4 semaines; exiger aldostérone et rénine préalables avant toute spironolactone.", "en": "Schedule 2–4 week K+, Na+, and SCr/eGFR labs; require baseline aldosterone and renin prior to spironolactone." },
+      "citationRef": "inesss-pmn-hta"
+    }
+  ],
+  "actionTemplates": [
+    {
+      "id": "record-hta-chart",
+      "label": { "fr": "Consigner l’évaluation, les moyennes tensionnelles et le suivi au dossier local chiffré.", "en": "Record assessment, BP averages, and follow-up plan in local encrypted chart." }
+    },
+    {
+      "id": "send-hta-prescriber-notice",
+      "label": { "fr": "Transmettre l’avis d’ajustement et les requêtes de laboratoire (K+, Na+, DFGe) au médecin/IPS.", "en": "Send therapy adjustment notice and lab requisitions (K+, Na+, eGFR) to physician/NP." }
+    },
+    {
+      "id": "provide-hbpm-sheet",
+      "label": { "fr": "Remettre un carnet d’automesure tensionnelle validé (SQHA) et les consignes de mode de vie DASH.", "en": "Provide a validated home BP log (SQHA) and DASH/sodium lifestyle counseling." }
+    }
+  ],
+  "externalCatalogRefs": [
+    "appsq-boite-a-outils-hta",
+    "inesss-protocole-medical-national-hta",
+    "hypertension-canada-clinical-guidelines",
+    "sqha-hta-lignes-directrices"
+  ]
+}

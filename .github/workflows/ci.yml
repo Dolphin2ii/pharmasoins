@@ -48,6 +48,18 @@ jobs:
         run: node test/consultation-s5a-browser.mjs
       - name: Founder redesign S1/S2 browser checks
         run: node test/redesign-browser.mjs
+      - name: AI intake and clinical workflow browser checks
+        run: node test/ai-intake-browser.mjs
+        env:
+          PLAYWRIGHT_CORE: ${{ github.workspace }}/node_modules/playwright-core/index.mjs
+          JSQR_MODULE: ${{ github.workspace }}/node_modules/jsqr
+          PNGJS_MODULE: ${{ github.workspace }}/node_modules/pngjs
+      - name: Local-first vault sync and settings browser checks
+        run: node test/vault-sync-browser.mjs
+        env:
+          PLAYWRIGHT_CORE: ${{ github.workspace }}/node_modules/playwright-core/index.mjs
+          JSQR_MODULE: ${{ github.workspace }}/node_modules/jsqr
+          PNGJS_MODULE: ${{ github.workspace }}/node_modules/pngjs
       - name: Consultation and staff browser checks
         run: |
           node test/consultation-browser.mjs

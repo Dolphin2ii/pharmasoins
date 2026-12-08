@@ -1,0 +1,556 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-contraception-orale-urgence",
+  "title": {
+    "fr": "Contraception orale d’urgence (PL 41 / PL 67)",
+    "en": "Emergency Oral Contraception (Bill 41 / Bill 67)"
+  },
+  "framework": "PL41",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["sante-sexuelle", "gynecologie", "prevention"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche pour prescrire la contraception d’urgence après rapport non protégé (<= 72 h, 72–120 h, > 120 h -> DIU au cuivre <= 7 j), orienter grossesse ectopique ou agression sexuelle (911/811/CAVAC + PPE VIH < 72 h), adapter selon poids/IMC et inducteurs CYP3A4, imposer le délai de 5 j post-ulipristal, gérer vomissements (< 2–3 h) et allaitement et fixer le test de grossesse à 3 semaines.",
+    "en": "Structured pathway for emergency contraception after unprotected sex (<= 72 h, 72–120 h, > 120 h -> copper IUD <= 7 d), routing ectopic/sexual assault emergencies (911/811/CAVAC + HIV PEP < 72 h), tailoring by weight/BMI and CYP3A4 inducers, enforcing the 5-day post-ulipristal progestin delay, managing < 2–3 h vomiting and lactation, and scheduling a 3-week pregnancy test."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers l’urgence en présence de douleur abdominale ou pelvienne aiguë intense, métrorragie inhabituelle ou syncope (grossesse ectopique), ou suite à une agression sexuelle aiguë (soins médicaux/médico-légaux, PPE VIH < 72 h et prophylaxie ITSS).",
+      "en": "Call 911 or send immediately to the emergency department for severe acute abdominal or pelvic pain, abnormal bleeding or syncope (ectopic pregnancy), or acute sexual assault (emergency/forensic care, HIV PEP < 72 h, and STI prophylaxis)."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 (ou les centres désignés / CAVAC en contexte d’agression) pour un triage infirmier ou un soutien confidentiel hors des heures d’ouverture.",
+      "en": "Direct to Info-Santé 811 (or designated sexual assault care centers / CAVAC) for after-hours nurse triage and confidential support."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from INSPQ Protocole de contraception du Québec (2024), SOGC Emergency Contraception Clinical Practice Guidelines, Health Canada DPD monographs, and OPQ Bill 67 practice guide (2026-10-14).",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "Sous la loi 41 (et déjà antérieurement au Québec), le pharmacien peut prescrire et servir de façon autonome une contraception orale d’urgence (lévonorgestrel ou acétate d’ulipristal) sans diagnostic médical ni ordonnance préalable. Sous le PL 67 (2026-12-09), il peut aussi amorcer directement une contraception hormonale continue sans exiger de COU préalable.",
+      "en": "Under Bill 41 (and longstanding Québec authority), pharmacists may autonomously prescribe and dispense emergency oral contraception (levonorgestrel or ulipristal acetate) without prior MD diagnosis or Rx. Under Bill 67 (2026-12-09), ongoing hormonal contraception may also be initiated independently."
+    },
+    "prerequisites": [
+      {
+        "id": "upsi-within-120h-for-oral-ec",
+        "label": {
+          "fr": "Rapport sexuel non protégé ou bris/oubli contraceptif survenu depuis <= 120 heures (5 jours) pour la COU orale, ou <= 7 jours (168 h) pour orientation urgente vers un DIU au cuivre.",
+          "en": "Unprotected sex or contraceptive failure within <= 120 hours (5 days) for oral EC, or <= 7 days (168 h) for urgent copper IUD insertion referral."
+        },
+        "citationRef": "inspq-contraception-2024"
+      },
+      {
+        "id": "no-known-pregnancy",
+        "label": {
+          "fr": "Absence de grossesse connue (en cas d’incertitude sans retard prolongé, la COU ne nuit pas à une grossesse déjà implantée mais est inefficace si l’implantation a eu lieu).",
+          "en": "No known established pregnancy (if uncertain without missed menses, oral EC will not harm an existing pregnancy though it cannot interrupt an implanted pregnancy)."
+        },
+        "citationRef": "inspq-contraception-2024"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "established-pregnancy-or-ectopic",
+        "label": {
+          "fr": "Grossesse confirmée ou retard menstruel prolongé évoquant une grossesse déjà implantée ou ectopique : effectuer un test de grossesse et orienter vers un suivi médical.",
+          "en": "Confirmed pregnancy or prolonged missed menses suggesting established or ectopic pregnancy: perform pregnancy testing and refer medically."
+        },
+        "citationRef": "inspq-contraception-2024"
+      },
+      {
+        "id": "over-120h-oral-ineffective",
+        "label": {
+          "fr": "Délai > 120 heures (5 jours) depuis l’exposition : la COU orale n’est plus efficace; orienter d’urgence pour pose d’un DIU au cuivre si <= 7 jours (168 h), sinon test de grossesse et suivi médical.",
+          "en": "Elapsed time > 120 hours (5 days): oral EC is no longer effective; refer urgently for copper IUD if <= 7 days (168 h), otherwise arrange pregnancy test and follow-up."
+        },
+        "citationRef": "inspq-contraception-2024"
+      },
+      {
+        "id": "severe-hepatic-or-ulipristal-progestin-conflict",
+        "label": {
+          "fr": "Insuffisance hépatique sévère ou asthme sévère mal maîtrisé sous corticoïdes oraux : éviter l’ulipristal; ne jamais amorcer de progestatif dans les 5 jours suivant l’ulipristal.",
+          "en": "Severe hepatic disease or severe uncontrolled asthma on oral steroids: avoid ulipristal; never start progestins within 5 days after ulipristal."
+        },
+        "citationRef": "health-canada-dpd"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner l’heure exacte du ou des rapports non protégés, la date des dernières règles, le poids/IMC, les médicaments inducteurs CYP3A4, l’allaitement, l’agent choisi, la consigne vomissement (< 2–3 h), le délai post-ulipristal (5 j) et le test à 3 sem.",
+        "en": "Document exact hours since UPSI, LMP, weight/BMI, CYP3A4 inducer screen, lactation, selected EC agent, < 2–3 h vomiting rule, 5-day post-UPA delay, and 3-wk pregnancy test."
+      },
+      {
+        "fr": "Évaluer le besoin de PPE VIH (< 72 h) et de dépistage ITSS, et transmettre l’avis de prise en charge ou de référence DIU au cuivre au besoin.",
+        "en": "Screen for HIV PEP (< 72 h) and STI testing needs, and send care or copper IUD referral notice as appropriate."
+      }
+    ],
+    "physicianCommunicationRequired": false,
+    "regulatoryNotes": {
+      "fr": "Réconciliation PL 41 -> PL 67 (décrets 1340-2026 et 1341-2026 du 2026-12-09) : le pharmacien prescrit la COU de façon autonome (Règle 31 — prescription préventive d’annexe I pour LNG/UPA au Québec, entente AQPP–MSSS 2025–2030). Le PL 67 lève l’obligation d’une COU préalable à la contraception régulière (garder les 5 j post-UPA).",
+      "en": "Bill 41 -> Bill 67 reconciliation (Decrees 1340-2026 and 1341-2026, 2026-12-09): pharmacists autonomously prescribe EC (Rule 31 — preventive prescribing for Schedule I LNG/UPA in Québec, 2025–2030 AQPP–MSSS agreement). Bill 67 lifts the prior-EC prerequisite for regular hormonal contraception (keep 5-day post-UPA delay)."
+    }
+  },
+  "citations": [
+    {
+      "id": "inspq-contraception-2024",
+      "authority": "INSPQ",
+      "title": "Protocole de contraception du Québec (mise à jour 2024)",
+      "url": "https://www.inspq.qc.ca/sites/default/files/2024-05/3277-protocole-contraception-quebec-2024.pdf",
+      "publishedDate": "2024-05-01"
+    },
+    {
+      "id": "sogc-contraception",
+      "authority": "SOGC",
+      "title": "SOGC Canadian Contraception Consensus (Part 1 of 4) — Chapter 3: Emergency Contraception (Black A et al., J Obstet Gynaecol Can 2015;37(10):936–942)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/26606712/",
+      "publishedDate": "2015-10-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Lévonorgestrel et acétate d’ulipristal",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "acute_pain_ectopic_or_assault",
+      "type": "boolean",
+      "label": {
+        "fr": "Douleur pelvienne/abdominale intense, saignement anormal/syncope (ectopique) ou agression sexuelle aiguë ?",
+        "en": "Severe acute pelvic/abdominal pain, abnormal bleeding/syncope (ectopic), or acute sexual assault?"
+      }
+    },
+    {
+      "id": "known_pregnancy_or_missed_menses",
+      "type": "boolean",
+      "label": {
+        "fr": "Grossesse connue ou retard menstruel significatif (> 7–14 jours) nécessitant un test de grossesse préalable ?",
+        "en": "Known pregnancy or significant missed period (> 7–14 days) requiring pregnancy testing first?"
+      }
+    },
+    {
+      "id": "hours_since_upsi",
+      "type": "single-select",
+      "label": {
+        "fr": "Délai écoulé depuis le rapport sexuel non protégé ou mal protégé",
+        "en": "Hours elapsed since unprotected or underprotected intercourse"
+      },
+      "options": [
+        { "value": "lte-72h", "label": { "fr": "<= 72 heures (0 à 3 jours)", "en": "<= 72 hours (0 to 3 days)" } },
+        { "value": "72-to-120h", "label": { "fr": "72 à 120 heures (> 3 à 5 jours)", "en": "72 to 120 hours (> 3 to 5 days)" } },
+        { "value": "121-to-168h", "label": { "fr": "> 120 heures à 168 heures (5 à 7 jours : fenêtre DIU au cuivre)", "en": "> 120 hours to 168 hours (5 to 7 days: copper IUD window)" } },
+        { "value": "over-168h", "label": { "fr": "> 7 jours (> 168 heures)", "en": "> 7 days (> 168 hours)" } }
+      ]
+    },
+    {
+      "id": "weight_or_bmi_tier",
+      "type": "single-select",
+      "label": {
+        "fr": "Poids corporel et indice de masse corporelle (IMC) de la patiente",
+        "en": "Patient body weight and BMI tier"
+      },
+      "options": [
+        { "value": "under-70kg-bmi-under-25", "label": { "fr": "Poids < 70–75 kg et IMC < 25 kg/m²", "en": "Weight < 70–75 kg and BMI < 25 kg/m²" } },
+        { "value": "70-to-80kg-or-bmi-25-29", "label": { "fr": "Poids >= 70–75 kg ou IMC 25–29,9 kg/m² (efficacité du LNG réduite)", "en": "Weight >= 70–75 kg or BMI 25–29.9 kg/m² (LNG efficacy reduced)" } },
+        { "value": "80kg-plus-or-bmi-30-plus", "label": { "fr": "Poids >= 80 kg ou IMC >= 30 kg/m² (préférer DIU au cuivre ou ulipristal)", "en": "Weight >= 80 kg or BMI >= 30 kg/m² (prefer copper IUD or ulipristal)" } }
+      ]
+    },
+    {
+      "id": "cyp3a4_inducer_within_4wk",
+      "type": "boolean",
+      "label": {
+        "fr": "Prise d’un inducteur enzymatique du CYP3A4 dans les 4 dernières semaines (rifampine, carbamazépine, phénytoïne, phénobarbital, millepertuis, éfavirenz) ?",
+        "en": "Use of a CYP3A4 enzyme inducer within past 4 weeks (rifampin, carbamazepine, phenytoin, phenobarbital, St. John’s wort, efavirenz)?"
+      }
+    },
+    {
+      "id": "progestin_within_past_5d",
+      "type": "boolean",
+      "label": {
+        "fr": "Prise d’un progestatif dans les 5 derniers jours (ex. oublis de contraceptif oral combiné / PPS ou LNG récent) ?",
+        "en": "Progestin intake within past 5 days (e.g., missed combined pill / POP or recent LNG)?"
+      }
+    },
+    {
+      "id": "lactating_status",
+      "type": "boolean",
+      "label": {
+        "fr": "Allaitement en cours ?",
+        "en": "Currently breastfeeding?"
+      }
+    },
+    {
+      "id": "accepts_copper_iud_referral",
+      "type": "boolean",
+      "label": {
+        "fr": "La patiente accepte-t-elle une référence rapide pour pose d’un stérilet (DIU) au cuivre <= 7 jours (méthode la plus efficace quel que soit l’IMC) ?",
+        "en": "Does the patient accept urgent referral for a copper IUD within <= 7 days (most effective option regardless of BMI)?"
+      }
+    },
+    {
+      "id": "hiv_pep_or_sti_exposure_risk",
+      "type": "boolean",
+      "label": {
+        "fr": "Risque d’exposition au VIH < 72 heures (PPE requise) ou besoin de dépistage ITSS ?",
+        "en": "Potential HIV exposure < 72 hours (needs PEP) or STI screening need?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "ectopic-or-sexual-assault-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Douleur pelvienne intense/ectopique suspectée ou agression sexuelle aiguë — diriger au 911 / urgence (soins médico-légaux, PPE VIH < 72 h, soutien CAVAC/811).",
+        "en": "Suspected ectopic pregnancy/severe pain or acute sexual assault — call 911 / emergency department (forensic care, HIV PEP < 72 h, CAVAC/811 support)."
+      },
+      "when": { "questionId": "acute_pain_ectopic_or_assault", "equals": true },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "code": "established-pregnancy-check",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Grossesse connue ou retard menstruel prolongé — effectuer un test de grossesse avant toute COU et assurer le suivi médical.",
+        "en": "Known pregnancy or prolonged missed menses — perform pregnancy test before EC and arrange medical follow-up."
+      },
+      "when": { "questionId": "known_pregnancy_or_missed_menses", "equals": true },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "code": "window-121-to-168h-copper-iud",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Délai > 120 heures (5 à 7 jours) : la COU orale n’est plus efficace; orienter le jour même pour pose urgente d’un DIU au cuivre (<= 7 jours).",
+        "en": "Elapsed time > 120 hours (5 to 7 days): oral EC is ineffective; arrange same-day urgent referral for copper IUD insertion (<= 7 days)."
+      },
+      "when": { "questionId": "hours_since_upsi", "equals": "121-to-168h" },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "code": "window-over-168h-late",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Délai > 7 jours (168 h) : trop tard pour la COU orale et le DIU d’urgence; réaliser un test de grossesse (à >= 3 sem. post-rapport) et consulter.",
+        "en": "Elapsed time > 7 days (168 h): past oral EC and emergency copper IUD window; arrange pregnancy testing (>= 3 wks post-UPSI) and medical care."
+      },
+      "when": { "questionId": "hours_since_upsi", "equals": "over-168h" },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "code": "cyp3a4-inducer-warning",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Inducteur CYP3A4 : éviter l’ulipristal; privilégier le DIU au cuivre, sinon doubler la dose de lévonorgestrel à 3 mg PO x 1 (efficacité possiblement réduite).",
+        "en": "CYP3A4 inducer present: avoid ulipristal; prefer copper IUD, otherwise give double-dose levonorgestrel 3 mg PO x 1 (inform of potential reduced efficacy)."
+      },
+      "when": { "questionId": "cyp3a4_inducer_within_4wk", "equals": true },
+      "citationRef": "sogc-contraception"
+    },
+    {
+      "code": "weight-bmi-reduced-lng-efficacy",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Poids >= 70–75 kg ou IMC >= 25–30 : efficacité du lévonorgestrel diminuée; privilégier le DIU au cuivre ou l’ulipristal 30 mg (sans jamais refuser la COU orale si DIU indisponible).",
+        "en": "Weight >= 70–75 kg or BMI >= 25–30: reduced levonorgestrel efficacy; prefer copper IUD or ulipristal 30 mg (never withhold oral EC if IUD unavailable)."
+      },
+      "when": { "questionId": "weight_or_bmi_tier", "in": ["70-to-80kg-or-bmi-25-29", "80kg-plus-or-bmi-30-plus"] },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "code": "recent-progestin-upa-antagonism",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Progestatif pris dans les 5 derniers jours (ex. oubli de pilule) : risque d’antagonisme pharmacologique avec l’ulipristal; préférer le lévonorgestrel (<= 72 h) ou le DIU au cuivre.",
+        "en": "Progestin taken within past 5 days (e.g., missed pills): receptor antagonism may impair ulipristal; prefer levonorgestrel (<= 72 h) or copper IUD."
+      },
+      "when": { "questionId": "progestin_within_past_5d", "equals": true },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "code": "hiv-pep-screen-72h",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Risque d’exposition VIH < 72 h : amorcer ou référer d’urgence pour prophylaxie postexposition VIH (PPE) et dépistage ITSS sans retard.",
+        "en": "Potential HIV exposure < 72 h: initiate or urgently refer for HIV post-exposure prophylaxis (PEP) and STI screening without delay."
+      },
+      "when": { "questionId": "hiv_pep_or_sti_exposure_risk", "equals": true },
+      "citationRef": "inspq-contraception-2024"
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-ectopic-or-assault-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence 911 / Hôpital (ectopique ou agression sexuelle aiguë)", "en": "Emergency 911 / ED (ectopic pregnancy or acute sexual assault)" },
+      "rationale": {
+        "fr": "Douleur abdominale aiguë ou agression sexuelle nécessitant des soins d’urgence, médico-légaux, PPE VIH < 72 h et soutien CAVAC/811.",
+        "en": "Acute pelvic emergency or sexual assault requiring immediate emergency/forensic care, HIV PEP < 72 h, and CAVAC/811 support."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "id": "same-day-pregnancy-or-121-168h-iud",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence le jour même (grossesse à exclure ou DIU au cuivre 121–168 h)", "en": "Same-day referral (exclude pregnancy or copper IUD at 121–168 h)" },
+      "rationale": {
+        "fr": "Au-delà de 120 h (jusqu’à 7 j), seul le DIU au cuivre est efficace; en cas de retard menstruel important, exclure une grossesse en cours.",
+        "en": "Beyond 120 h (up to 7 days), only the copper IUD remains effective; with significant missed menses, exclude established pregnancy."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "id": "refer-over-168h-pregnancy-test",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Délai > 7 jours : test de grossesse et consultation médicale/contraceptive", "en": "Elapsed > 7 days: pregnancy test and medical/contraceptive evaluation" },
+      "rationale": {
+        "fr": "Aucune méthode de contraception d’urgence n’agit au-delà de 7 jours; planifier un test de grossesse et une contraception continue si négatif.",
+        "en": "No emergency contraceptive method is effective past 7 days; arrange pregnancy testing and ongoing contraception if negative."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-72h" }] },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "id": "copper-iud-preferred-or-requested",
+      "priority": 35,
+      "outcome": "refer-specialist",
+      "label": { "fr": "Orientation rapide DIU au cuivre (<= 7 j) + COU orale pont immédiate si <= 120 h", "en": "Urgent copper IUD referral (<= 7 d) + immediate bridge oral EC if <= 120 h" },
+      "rationale": {
+        "fr": "Le DIU au cuivre est la contraception d’urgence la plus efficace (> 99 %) quel que soit le poids ou les inducteurs CYP3A4; remettre une COU orale immédiatement en cas d’attente pour la pose.",
+        "en": "Copper IUD provides > 99% efficacy regardless of BMI or CYP3A4 inducers; dispense bridge oral EC immediately in case IUD insertion is delayed."
+      },
+      "when": {
+        "all": [
+          { "questionId": "acute_pain_ectopic_or_assault", "equals": false },
+          { "questionId": "known_pregnancy_or_missed_menses", "equals": false },
+          { "questionId": "accepts_copper_iud_referral", "equals": true }
+        ]
+      },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "id": "cyp3a4-inducer-double-lng",
+      "priority": 40,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Inducteur CYP3A4 : double dose de lévonorgestrel 3 mg PO x 1 (éviter ulipristal) + orienter DIU cuivre", "en": "CYP3A4 inducer: double-dose levonorgestrel 3 mg PO x 1 (avoid ulipristal) + offer copper IUD" },
+      "rationale": {
+        "fr": "Les inducteurs CYP3A4 réduisent fortement l’ulipristal; si le DIU au cuivre est refusé ou inaccessible, prescrire lévonorgestrel 3 mg PO (2 x 1,5 mg) en dose unique.",
+        "en": "CYP3A4 inducers markedly lower ulipristal exposure; when copper IUD is declined/unavailable, give double-dose levonorgestrel 3 mg PO (2 x 1.5 mg) once."
+      },
+      "when": {
+        "all": [
+          { "questionId": "acute_pain_ectopic_or_assault", "equals": false },
+          { "questionId": "known_pregnancy_or_missed_menses", "equals": false },
+          { "questionId": "cyp3a4_inducer_within_4wk", "equals": true }
+        ],
+        "any": [
+          { "questionId": "hours_since_upsi", "equals": "lte-72h" },
+          { "questionId": "hours_since_upsi", "equals": "72-to-120h" }
+        ]
+      },
+      "citationRef": "sogc-contraception"
+    },
+    {
+      "id": "ulipristal-72-120h-or-high-bmi",
+      "priority": 50,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Prescrire acétate d’ulipristal 30 mg PO x 1 (72–120 h ou >= 70–75 kg) + délai 5 j progestatifs", "en": "Prescribe ulipristal acetate 30 mg PO x 1 (72–120 h or >= 70–75 kg) + 5-day progestin delay" },
+      "rationale": {
+        "fr": "Ulipristal 30 mg maintient son efficacité ad 120 h et reste supérieur au lévonorgestrel dès >= 70–75 kg / IMC >= 25 (sans progestatif ni inducteur CYP3A4 récent). Exiger 5 jours complets avant toute contraception hormonale.",
+        "en": "Ulipristal 30 mg remains effective up to 120 h and outperforms LNG at >= 70–75 kg / BMI >= 25 (absent recent progestin or CYP3A4 inducer). Enforce 5-day delay before starting hormonal contraception."
+      },
+      "when": {
+        "all": [
+          { "questionId": "acute_pain_ectopic_or_assault", "equals": false },
+          { "questionId": "known_pregnancy_or_missed_menses", "equals": false },
+          { "questionId": "hours_since_upsi", "in": ["lte-72h", "72-to-120h"] },
+          { "questionId": "cyp3a4_inducer_within_4wk", "equals": false },
+          { "questionId": "progestin_within_past_5d", "equals": false }
+        ],
+        "any": [
+          { "questionId": "hours_since_upsi", "equals": "72-to-120h" },
+          { "questionId": "weight_or_bmi_tier", "equals": "70-to-80kg-or-bmi-25-29" },
+          { "questionId": "weight_or_bmi_tier", "equals": "80kg-plus-or-bmi-30-plus" }
+        ]
+      },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "id": "late-window-recent-progestin-iud-or-clinician",
+      "priority": 55,
+      "outcome": "refer-specialist",
+      "label": { "fr": "72–120 h avec progestatif récent (< 5 j) : orienter DIU cuivre (<= 7 j) ou avis clinique UPA vs LNG", "en": "72–120 h with recent progestin (< 5 d): refer for copper IUD (<= 7 d) or clinician UPA vs LNG review" },
+      "rationale": {
+        "fr": "Entre 72 et 120 h après un progestatif récent (< 5 j), l’ulipristal subit un antagonisme récepteur et le LNG perd en efficacité : le DIU au cuivre (<= 7 j) est fortement recommandé (ou évaluation clinique rapide pour le choix oral de secours).",
+        "en": "At 72–120 h after recent progestin intake (< 5 d), ulipristal faces receptor antagonism while LNG efficacy declines: urgent copper IUD referral (<= 7 d) is strongly preferred (or clinician review for backup oral choice)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "acute_pain_ectopic_or_assault", "equals": false },
+          { "questionId": "known_pregnancy_or_missed_menses", "equals": false },
+          { "questionId": "hours_since_upsi", "equals": "72-to-120h" },
+          { "questionId": "progestin_within_past_5d", "equals": true }
+        ]
+      },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "id": "levonorgestrel-lte-72h-standard",
+      "priority": 60,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Prescrire lévonorgestrel 1,5 mg PO x 1 (<= 72 h) ou ulipristal 30 mg + amorce rapide possible", "en": "Prescribe levonorgestrel 1.5 mg PO x 1 (<= 72 h) or ulipristal 30 mg + quick-start option" },
+      "rationale": {
+        "fr": "Dans les <= 72 h sans surpoids ni inducteur CYP3A4 (ou après oubli de pilule progestative/allaitement), le lévonorgestrel 1,5 mg est efficace et permet une reprise immédiate de la contraception hormonale (condoms 7 j).",
+        "en": "Within <= 72 h without elevated weight or CYP3A4 inducers (or after recent missed pills/lactation), levonorgestrel 1.5 mg is effective and allows immediate hormonal quick-start (7-day condoms)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "acute_pain_ectopic_or_assault", "equals": false },
+          { "questionId": "known_pregnancy_or_missed_menses", "equals": false },
+          { "questionId": "hours_since_upsi", "equals": "lte-72h" },
+          { "questionId": "cyp3a4_inducer_within_4wk", "equals": false },
+          { "questionId": "progestin_within_past_5d", "in": [true, false] },
+          { "questionId": "weight_or_bmi_tier", "in": ["under-70kg-bmi-under-25", "70-to-80kg-or-bmi-25-29", "80kg-plus-or-bmi-30-plus"] }
+        ]
+      },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "id": "complete-ec-timing-fallback",
+      "priority": 90,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Préciser l’heure d’exposition, le poids et les interactions avant de remettre la COU", "en": "Confirm exposure timing, weight, and drug interactions before dispensing EC" },
+      "rationale": {
+        "fr": "Documenter sans délai les heures depuis le rapport (<= 72 h vs 72–120 h vs > 120 h), l’absence de douleur ectopique, le poids/IMC et les inducteurs CYP3A4 pour sélectionner la COU optimale.",
+        "en": "Promptly verify hours since UPSI (<= 72 h vs 72–120 h vs > 120 h), ectopic/assault signs, weight/BMI, and CYP3A4 inducers to select optimal EC."
+      },
+      "when": { "fallback": true },
+      "citationRef": "inspq-contraception-2024"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "ulipristal-acetate-30mg",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Ulipristal acetate",
+      "route": "PO",
+      "regimen": { "fr": "30 mg PO en dose unique le plus tôt possible (jusqu’à 120 h / 5 jours)", "en": "30 mg PO single dose ASAP (effective up to 120 h / 5 days)" },
+      "duration": { "fr": "1 dose unique", "en": "Single dose" },
+      "cautions": {
+        "fr": "OBLIGATOIRE : attendre 5 j (120 h) après l’ulipristal avant toute contraception hormonale + condoms 5 j + 7 j. Répéter si vomissement < 3 h. Éviter si inducteur CYP3A4 ou progestatif < 5 j. Allaitement : la monographie canadienne (ella) conseille de jeter le lait 7 j (ou préférer LNG <= 72 h), mais l’INSPQ 2024 permet de poursuivre sans interruption après une tétée.",
+        "en": "MANDATORY: wait 5 full days (120 h) after ulipristal before starting/restarting hormonal contraception + condoms 5 d + 7 d. Repeat if vomiting < 3 h. Avoid with CYP3A4 inducer or progestin < 5 d. Lactation: Canadian ella monograph advises pumping/discarding for 7 days (or prefer LNG <= 72 h), whereas Québec INSPQ 2024 allows continued nursing right after a feed."
+      },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "id": "levonorgestrel-1-5mg-standard",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Levonorgestrel",
+      "route": "PO",
+      "regimen": { "fr": "1,5 mg PO en dose unique le plus tôt possible (optimal <= 72 h; utilisable ad 120 h seulement si UPA/DIU impossible)", "en": "1.5 mg PO single dose ASAP (optimal <= 72 h; up to 120 h only if UPA/IUD unavailable)" },
+      "duration": { "fr": "1 dose unique", "en": "Single dose" },
+      "cautions": {
+        "fr": "Efficacité réduite à >= 70–75 kg / IMC >= 25 et faible à >= 80 kg / IMC >= 30. Répéter la dose si vomissement < 2–3 h. Compatible avec l’allaitement sans interruption. Permet une amorce rapide (jour 0) d’un CHC/PPS avec condoms x 7 jours.",
+        "en": "Reduced efficacy at >= 70–75 kg / BMI >= 25 and minimal at >= 80 kg / BMI >= 30. Repeat dose if vomiting < 2–3 h. Compatible with breastfeeding without interruption. Allows same-day hormonal quick-start with 7-day condom backup."
+      },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "id": "levonorgestrel-3mg-cyp3a4-inducer",
+      "line": "special-population",
+      "population": "adult",
+      "medicationInn": "Levonorgestrel (double dose for CYP3A4 inducers)",
+      "route": "PO",
+      "regimen": { "fr": "3 mg PO en dose unique (2 comprimés de 1,5 mg) si prise d’inducteur CYP3A4 et DIU au cuivre impossible", "en": "3 mg PO single dose (two 1.5 mg tablets) if taking a CYP3A4 inducer and copper IUD unavailable" },
+      "duration": { "fr": "1 dose unique", "en": "Single dose" },
+      "cautions": {
+        "fr": "Le DIU au cuivre demeure le choix optimal sous inducteur enzymatique; avertir que l’efficacité de la double dose reste moins certaine; répéter 3 mg si vomissement < 2–3 h.",
+        "en": "Copper IUD remains strongly preferred with enzyme inducers; counsel that double-dose efficacy is less certain; repeat 3 mg if vomiting < 2–3 h."
+      },
+      "citationRef": "sogc-contraception"
+    },
+    {
+      "id": "copper-iud-referral",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Copper Intrauterine Device (Cu-IUD referral)",
+      "route": "Intrauterine (clinic referral)",
+      "regimen": { "fr": "Orientation urgente pour insertion d’un DIU au cuivre dans les <= 7 jours (168 h) suivant le rapport non protégé", "en": "Urgent referral for copper IUD insertion within <= 7 days (168 h) of unprotected intercourse" },
+      "duration": { "fr": "Efficacité d’urgence > 99 % + contraception continue 5 à 10 ans", "en": "> 99% emergency efficacy + ongoing 5–10 yr contraception" },
+      "cautions": {
+        "fr": "Méthode de choix si délai > 72–120 h, poids >= 75–80 kg / IMC >= 30 ou inducteur CYP3A4; exclure infection pelvienne active/grossesse préalable; fournir COU orale en pont si <= 120 h.",
+        "en": "Method of choice if > 72–120 h, weight >= 75–80 kg / BMI >= 30, or CYP3A4 inducer; rule out active PID/pregnancy at clinic; bridge with oral EC if <= 120 h."
+      },
+      "citationRef": "inspq-contraception-2024"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "vomiting-and-post-upa-5d-rule",
+      "label": {
+        "fr": "Vomissement < 2–3 heures après la prise : reprendre immédiatement une dose complète. Après ulipristal 30 mg, attendre obligatoirement 5 jours avant de débuter/reprendre toute hormone + utiliser le condom durant ces 5 jours et 7 jours suivants.",
+        "en": "Vomiting < 2–3 hours after dosing: take a full repeat dose ASAP. After ulipristal 30 mg, strictly delay progestin/hormonal contraception for 5 days + use condoms for those 5 days and the next 7 days."
+      },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "id": "sti-pep-and-ongoing-contraception",
+      "label": {
+        "fr": "La COU ne protège pas contre les rapports futurs du cycle ni contre les ITSS : encourager le condom, le dépistage ITSS, la PPE VIH (< 72 h) au besoin et une méthode contraceptive régulière.",
+        "en": "Oral EC does not protect subsequent acts in the same cycle or STIs: promote condoms, STI screening, HIV PEP (< 72 h) if indicated, and ongoing contraception."
+      },
+      "citationRef": "sogc-contraception"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "fu-3-weeks-pregnancy-test",
+      "timeframe": { "fr": "3 semaines après le rapport non protégé (ou retard menstruel > 7 jours)", "en": "3 weeks after unprotected sex (or if menses delayed > 7 days)" },
+      "criteria": {
+        "fr": "Test de grossesse urinaire négatif confirmant l’efficacité de la COU (les règles peuvent être avancées ou retardées de quelques jours).",
+        "en": "Negative urine pregnancy test confirming EC effectiveness (menses may arrive several days earlier or later than expected)."
+      },
+      "actionIfNotImproved": {
+        "fr": "Si test positif ou douteux, douleur pelvienne ou saignement anormal, orienter rapidement vers un suivi médical/obstétrical (exclure grossesse ectopique); si négatif, consolider la contraception continue.",
+        "en": "If positive, equivocal, pelvic pain, or abnormal bleeding occurs, refer promptly for medical/obstetric assessment (rule out ectopic); if negative, maintain regular contraception."
+      },
+      "citationRef": "inspq-contraception-2024"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "screen-ectopic-assault-pep", "label": { "fr": "Exclure douleur ectopique/agression sexuelle (911/CAVAC/811) et vérifier l’indication de PPE VIH (< 72 h).", "en": "Rule out ectopic pain/sexual assault (911/CAVAC/811) and screen for urgent HIV PEP (< 72 h)." }, "citationRef": "inspq-contraception-2024" },
+    { "id": "branch-hours-weight-cyp3a4", "label": { "fr": "Choisir selon délai (<= 72 h, 72–120 h, > 120 h -> DIU cuivre), poids/IMC (>= 70–75 kg UPA/DIU), allaitement et inducteurs CYP3A4 (double LNG 3 mg).", "en": "Select by timing (<= 72 h, 72–120 h, > 120 h -> Cu-IUD), weight/BMI (>= 70–75 kg UPA/IUD), lactation, and CYP3A4 inducers (double LNG 3 mg)." }, "citationRef": "sogc-contraception" },
+    { "id": "counsel-5d-upa-vomiting-3wk-test", "label": { "fr": "Insister sur le délai de 5 j post-ulipristal avant progestatifs, la conduite si vomissement < 2–3 h et le test de grossesse à 3 semaines.", "en": "Counsel mandatory 5-day post-ulipristal progestin delay, < 2–3 h vomiting redose rule, and 3-week pregnancy test." }, "citationRef": "opq-pl67" }
+  ],
+  "actionTemplates": [
+    { "id": "record-ec-consultation", "label": { "fr": "Consigner l’heure d’exposition, le poids/IMC, les interactions, la COU remise et le test à 3 sem. au dossier chiffré local.", "en": "Document exposure hours, weight/BMI, drug screen, EC dispensed, and 3-wk test plan in local encrypted record." } },
+    { "id": "bridge-contraception-or-iud-ref", "label": { "fr": "Organiser la transition vers une contraception hormonale régulière (PL 67) ou la référence DIU au cuivre / ITSS.", "en": "Arrange ongoing hormonal contraception bridging (Bill 67) or copper IUD / STI screening referral." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-contraception-orale-durgence"
+  ]
+}

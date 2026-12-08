@@ -1,0 +1,698 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl31-zona",
+  "title": {
+    "fr": "Zona — herpès zoster aigu (PL 31 / PL 67)",
+    "en": "Acute Herpes Zoster — Shingles (Bill 31 / Bill 67)"
+  },
+  "framework": "PL31",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["dermatologie", "infectiologie", "neurologie", "ophtalmologie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche clinique de triage du zona aigu pour détecter d’emblée le zona ophtalmique (signe de Hutchinson, atteinte oculaire), le syndrome de Ramsay Hunt, la méningo-encéphalite et les formes disséminées ou immunodéprimées, amorcer l’antiviral oral dans la fenêtre <= 72 h avec ajustement CrCl/DFGe, soulager la douleur aiguë, prévenir la contagion et planifier le vaccin Zona-SU (Shingrix).",
+    "en": "Clinical pathway for acute shingles triage to urgently identify herpes zoster ophthalmicus (Hutchinson sign, eye symptoms), Ramsay Hunt syndrome, meningoencephalitis, and disseminated or immunocompromised cases, initiate oral antivirals within <= 72 h with eGFR/CrCl adjustment, manage acute pain, prevent VZV transmission, and counsel on post-episode RZV (Shingrix) vaccination."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer le 911 ou diriger d’urgence en ophtalmologie/hôpital en présence de rougeur/douleur oculaire, trouble visuel, vésicules sur le bout du nez (signe de Hutchinson), otalgie avec paralysie faciale (Ramsay Hunt), céphalée avec raideur de nuque/confusion ou > 20 lésions hors du dermatome principal.",
+      "en": "Call 911 or refer immediately to emergency/ophthalmology care for eye redness/pain, visual change, nasal-tip vesicles (Hutchinson sign), ear pain with facial palsy (Ramsay Hunt), headache with neck stiffness/confusion, or > 20 lesions beyond the primary dermatome."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour triage infirmier hors des heures d’ouverture en l’absence d’atteinte crânienne, neurologique ou disséminée.",
+      "en": "Direct to Info-Santé 811 for after-hours nursing triage when cranial, neurological, or disseminated emergency signs are absent."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from INESSS Herpes Zoster Ophthalmicus GUO (2018), MSSS Daycare/School Infection Guide (document-000374), INSPQ PIQ Shingrix immunization guidance, Health Canada DPD monographs, and OPQ PL 31 / PL 67 standards.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL31",
+    "activeLawSummary": {
+      "fr": "Sous la loi 31 (et le cadre consolidé de la loi 67), le pharmacien peut amorcer un antiviral oral pour un zona dermatomal typique non crânien chez l’adulte immunocompétent dans les 72 heures suivant l’éruption, avec orientation médicale obligatoire dans les 72 heures suivant l’amorce.",
+      "en": "Under Québec Bill 31 (and consolidated Bill 67 framework), pharmacists may initiate oral antivirals for classic non-cranial dermatomal shingles in immunocompetent adults within 72 hours of rash onset, with mandatory medical follow-up within 72 hours of initiation."
+    },
+    "prerequisites": [
+      {
+        "id": "unilateral-noncranial-dermatome",
+        "label": {
+          "fr": "Éruption vésiculaire douloureuse unilatérale typique limitée à un dermatome du tronc ou des membres (épargnant la tête, le visage, les yeux et les oreilles) chez l’adulte immunocompétent (>= 18 ans).",
+          "en": "Classic unilateral painful vesicular rash confined to a trunk or limb dermatome (sparing head, face, eyes, and ears) in an immunocompetent adult (>= 18 years)."
+        },
+        "citationRef": "opq-pl67"
+      },
+      {
+        "id": "within-72h-rash-onset",
+        "label": {
+          "fr": "Début des lésions cutanées depuis 72 heures ou moins (fenêtre thérapeutique optimale pour limiter la réplication virale et la douleur).",
+          "en": "Cutaneous rash onset <= 72 hours (optimal antiviral window to reduce viral shedding and acute pain)."
+        },
+        "citationRef": "inesss-zona"
+      },
+      {
+        "id": "medical-followup-within-72h",
+        "label": {
+          "fr": "Engagement à consulter un médecin ou une IPS dans les 72 heures suivant l’amorce (ou fractionnement possible de l’ordonnance si suivi incertain selon les règles de l’OPQ).",
+          "en": "Patient directed to physician or NP evaluation within 72 hours of antiviral initiation (split dispensing if follow-up reliability is uncertain per OPQ rules)."
+        },
+        "citationRef": "opq-pl67"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "head-ophthalmic-or-ramsay-hunt",
+        "label": {
+          "fr": "Zona touchant la tête, le front, l’œil, le bout du nez (signe de Hutchinson) ou l’oreille/nerf facial (Ramsay Hunt) : ne pas prescrire de façon autonome, diriger d’urgence.",
+          "en": "Zoster involving the head, forehead, eye, nasal tip (Hutchinson sign), or ear/facial nerve (Ramsay Hunt): do not initiate autonomously; urgent referral."
+        },
+        "citationRef": "inesss-zona"
+      },
+      {
+        "id": "cns-or-disseminated-zoster",
+        "label": {
+          "fr": "Signes de méningo-encéphalite (céphalée, raideur cervicale, confusion) ou zona disséminé (> 20 lésions hors du dermatome primaire / atteinte bilatérale) -> urgence 911.",
+          "en": "Meningoencephalitis signs (headache, neck stiffness, confusion) or disseminated zoster (> 20 lesions outside primary dermatome / bilateral) -> urgent 911."
+        },
+        "citationRef": "inesss-zona"
+      },
+      {
+        "id": "immunocompromised-pregnancy-pediatric",
+        "label": {
+          "fr": "Patient immunodéprimé, enceinte ou âgé de moins de 18 ans : référence médicale rapide le jour même (risque de dissémination ou besoin d’acyclovir IV).",
+          "en": "Immunocompromised host, pregnancy, or age < 18 years: same-day medical referral (dissemination risk or potential IV acyclovir need)."
+        },
+        "citationRef": "opq-pl67"
+      },
+      {
+        "id": "onset-past-72h-crusted",
+        "label": {
+          "fr": "Éruption évoluant depuis > 72 heures déjà croûtée sans nouvelle vésicule (bénéfice antiviral incertain hors avis médical ciblé).",
+          "en": "Rash > 72 hours already crusting without new vesicles (uncertain antiviral benefit unless directed by physician)."
+        },
+        "citationRef": "inesss-zona"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner le dermatome touché, l’exclusion des atteintes ophtalmique/Ramsay Hunt/SNC, le délai exact en heures (<= 72 h), le DFGe/CrCl et la posologie ajustée, l’analgésie et les consignes de contagion.",
+        "en": "Document affected dermatome, absence of ophthalmic/Ramsay Hunt/CNS signs, onset hours (<= 72 h), eGFR/CrCl and adjusted dose, analgesia, and contagion precautions."
+      },
+      {
+        "fr": "Transmettre immédiatement l’avis d’amorce thérapeutique et d’orientation médicale (délai <= 72 h) au médecin traitant ou à l’IPS.",
+        "en": "Immediately send initiation notice and 72-hour medical follow-up referral to the treating physician or NP."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Alignement réglementaire PL 31 vers PL 67 : les décrets 1340-2026 et 1341-2026 entrent en vigueur le 2026-12-09 (Guide OPQ du 2026-10-14), maintenant l’exclusion stricte du zona de la tête/ophtalmique et l’encadrement de l’amorce <= 72 h selon les modalités RAMQ/AQPP.",
+      "en": "Regulatory transition from Bill 31 to Bill 67: Decrees 1340-2026 and 1341-2026 take effect 2026-12-09 (OPQ Guide 2026-10-14), preserving strict referral for cranial/ophthalmic zoster and <= 72 h initiation rules under active RAMQ/AQPP billing."
+    }
+  },
+  "citations": [
+    {
+      "id": "inesss-zona",
+      "authority": "INESSS",
+      "title": "Guide d’usage optimal : Zona ophtalmique",
+      "url": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Outils/GUO/Zona/Guide_ZonaOphtalmique_web_FR_VF.pdf",
+      "publishedDate": "2018-06-01"
+    },
+    {
+      "id": "msss-guide-infections",
+      "authority": "MSSS Québec",
+      "title": "Prévention et contrôle des infections dans les services de garde et écoles du Québec — Guide d’intervention (document-000374)",
+      "url": "https://publications.msss.gouv.qc.ca/msss/document-000374/",
+      "publishedDate": "2019-12-01"
+    },
+    {
+      "id": "inspq-piq-shingrix",
+      "authority": "INSPQ",
+      "title": "Protocole d’immunisation du Québec (PIQ) — Vaccin contre le zona (Zona-SU / Shingrix)",
+      "url": "https://www.inspq.qc.ca/publications/protocole-d-immunisation-du-quebec-piq",
+      "publishedDate": "2026-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Monographies valacyclovir, famciclovir et acyclovir",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "ophthalmic_or_hutchinson_signs",
+      "type": "boolean",
+      "label": {
+        "fr": "Rougeur/douleur oculaire, trouble visuel, photophobie, lésion frontale/périorbitaire ou vésicules sur le bout du nez (signe de Hutchinson) ?",
+        "en": "Eye redness/pain, vision change, photophobia, forehead/periorbital rash, or nasal-tip vesicles (Hutchinson sign)?"
+      }
+    },
+    {
+      "id": "ramsay_hunt_signs",
+      "type": "boolean",
+      "label": {
+        "fr": "Douleur ou vésicules à l’oreille, faiblesse/paralysie faciale, vertiges ou perte auditive/gustative (Ramsay Hunt) ?",
+        "en": "Ear pain/vesicles, facial weakness/palsy, vertigo, or hearing/taste loss (Ramsay Hunt)?"
+      }
+    },
+    {
+      "id": "cns_or_meningoencephalitis",
+      "type": "boolean",
+      "label": {
+        "fr": "Céphalée sévère, raideur de la nuque, fièvre élevée, confusion ou déficit neurologique (méningo-encéphalite) ?",
+        "en": "Severe headache, neck stiffness, high fever, confusion, or neurological deficit (meningoencephalitis)?"
+      }
+    },
+    {
+      "id": "disseminated_over_20_lesions",
+      "type": "boolean",
+      "label": {
+        "fr": "Zona disséminé (> 20 vésicules à distance du dermatome primaire ou atteinte bilatérale) ?",
+        "en": "Disseminated zoster (> 20 vesicles outside the primary dermatome or bilateral lesions)?"
+      }
+    },
+    {
+      "id": "immunocompromised_host",
+      "type": "boolean",
+      "label": {
+        "fr": "Immunosuppression (cancer actif, chimiothérapie, VIH, greffe, biothérapie, corticothérapie systémique prolongée) ?",
+        "en": "Immunocompromised status (active malignancy, chemotherapy, HIV, transplant, biologics, chronic systemic steroids)?"
+      }
+    },
+    {
+      "id": "pregnant_or_lactating",
+      "type": "boolean",
+      "label": {
+        "fr": "Grossesse en cours, possibilité de grossesse ou allaitement ?",
+        "en": "Current pregnancy, possible pregnancy, or breastfeeding?"
+      }
+    },
+    {
+      "id": "rash_onset_hours",
+      "type": "number",
+      "unit": "hours",
+      "label": {
+        "fr": "Nombre d’heures depuis l’apparition des premières lésions cutanées",
+        "en": "Hours since first cutaneous vesicles/rash appeared"
+      }
+    },
+    {
+      "id": "new_vesicles_still_forming",
+      "type": "boolean",
+      "label": {
+        "fr": "De nouvelles vésicules continuent-elles d’apparaître (si > 72 h) ?",
+        "en": "Are new vesicles still actively forming (if > 72 h)?"
+      }
+    },
+    {
+      "id": "renal_function_egfr",
+      "type": "single-select",
+      "label": {
+        "fr": "Fonction rénale estimée (CrCl / DFGe)",
+        "en": "Estimated renal function (CrCl / eGFR)"
+      },
+      "options": [
+        { "value": "gte-60", "label": { "fr": "CrCl / DFGe >= 60 mL/min", "en": "CrCl / eGFR >= 60 mL/min" } },
+        { "value": "50-59", "label": { "fr": "CrCl / DFGe 50 à 59 mL/min", "en": "CrCl / eGFR 50 to 59 mL/min" } },
+        { "value": "40-49", "label": { "fr": "CrCl / DFGe 40 à 49 mL/min", "en": "CrCl / eGFR 40 to 49 mL/min" } },
+        { "value": "30-39", "label": { "fr": "CrCl / DFGe 30 à 39 mL/min", "en": "CrCl / eGFR 30 to 39 mL/min" } },
+        { "value": "20-29", "label": { "fr": "CrCl / DFGe 20 à 29 mL/min", "en": "CrCl / eGFR 20 to 29 mL/min" } },
+        { "value": "10-19", "label": { "fr": "CrCl / DFGe 10 à 19 mL/min", "en": "CrCl / eGFR 10 to 19 mL/min" } },
+        { "value": "lt-10-or-hd", "label": { "fr": "CrCl / DFGe < 10 mL/min ou hémodialyse", "en": "CrCl / eGFR < 10 mL/min or hemodialysis" } },
+        { "value": "unknown", "label": { "fr": "Inconnue (évaluer l’âge et les antécédents rénaux)", "en": "Unknown (screen age and CKD history)" } }
+      ]
+    },
+    {
+      "id": "non_immune_pregnant_or_neonate_contact",
+      "type": "boolean",
+      "label": {
+        "fr": "Contact avec une personne enceinte non immunisée, un nouveau-né ou une personne immunodéprimée ?",
+        "en": "Contact with non-immune pregnant person, newborn, or immunocompromised host?"
+      }
+    },
+    {
+      "id": "antiviral_hypersensitivity",
+      "type": "boolean",
+      "label": {
+        "fr": "Antécédent d’allergie ou d’hypersensibilité au valacyclovir, à l’acyclovir ou au famciclovir ?",
+        "en": "History of allergy or hypersensitivity to valacyclovir, acyclovir, or famciclovir?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "herpes-zoster-ophthalmicus",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Zona ophtalmique suspecté (œil rouge/douloureux, vision modifiée, vésicule sur le bout du nez / signe de Hutchinson) — urgence ophtalmique / 911.",
+        "en": "Suspected herpes zoster ophthalmicus (red/painful eye, vision change, nasal-tip vesicle / Hutchinson sign) — urgent ophthalmology / 911."
+      },
+      "when": { "questionId": "ophthalmic_or_hutchinson_signs", "equals": true },
+      "citationRef": "inesss-zona"
+    },
+    {
+      "code": "ramsay-hunt-syndrome",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Syndrome de Ramsay Hunt suspecté (otalgie, vésicules auriculaires, paralysie faciale, vertiges) — urgence médicale / ORL immédiate.",
+        "en": "Suspected Ramsay Hunt syndrome (ear pain/vesicles, facial palsy, vertigo) — immediate emergency / ENT referral."
+      },
+      "when": { "questionId": "ramsay_hunt_signs", "equals": true },
+      "citationRef": "inesss-zona"
+    },
+    {
+      "code": "zoster-meningoencephalitis",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Signes de méningo-encéphalite (céphalée sévère, raideur cervicale, confusion) — urgence 911 immédiate.",
+        "en": "Meningoencephalitis warning signs (severe headache, neck stiffness, confusion) — immediate 911 emergency."
+      },
+      "when": { "questionId": "cns_or_meningoencephalitis", "equals": true },
+      "citationRef": "inesss-zona"
+    },
+    {
+      "code": "disseminated-herpes-zoster",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Zona disséminé (> 20 vésicules hors dermatome primaire) — urgence hospitalière pour traitement intraveineux et isolement.",
+        "en": "Disseminated shingles (> 20 lesions outside primary dermatome) — emergency hospital care for IV antivirals and isolation."
+      },
+      "when": { "questionId": "disseminated_over_20_lesions", "equals": true },
+      "citationRef": "inesss-zona"
+    },
+    {
+      "code": "immunocompromised-zoster",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Patient immunodéprimé — référence médicale le jour même obligatoire (risque de dissémination viscérale).",
+        "en": "Immunocompromised host — mandatory same-day medical evaluation (visceral dissemination risk)."
+      },
+      "when": { "questionId": "immunocompromised_host", "equals": true },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "pregnancy-zoster",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Grossesse ou allaitement — évaluation médicale le jour même pour confirmer le traitement antiviral sécuritaire.",
+        "en": "Pregnancy or lactation — same-day medical assessment to guide maternal-fetal antiviral safety."
+      },
+      "when": { "questionId": "pregnant_or_lactating", "equals": true },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "pediatric-zoster",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Âge < 18 ans — évaluation médicale le jour même requise (exclusion pédiatrique pour amorce autonome).",
+        "en": "Age < 18 years — same-day medical evaluation required (pediatric exclusion for autonomous initiation)."
+      },
+      "when": { "questionId": "age_years", "lte": 17.9 },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "severe-ckd-or-hemodialysis-zoster",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "DFGe/CrCl < 10 mL/min ou hémodialyse — coordination médicale/néphrologique le jour même requise avant la posologie antivirale (risque d’encéphalopathie).",
+        "en": "eGFR/CrCl < 10 mL/min or hemodialysis — same-day medical/nephrology coordination required prior to antiviral dosing (neurotoxicity risk)."
+      },
+      "when": { "questionId": "renal_function_egfr", "equals": "lt-10-or-hd" },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "antiviral-hypersensitivity-zoster",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Allergie aux antiviraux nucléosidiques — ne pas amorcer valacyclovir/famciclovir/acyclovir; évaluation médicale le jour même requise.",
+        "en": "Nucleoside antiviral hypersensitivity — do not initiate valacyclovir/famciclovir/acyclovir; same-day medical assessment required."
+      },
+      "when": { "questionId": "antiviral_hypersensitivity", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "contagion-vulnerable-contacts",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Contact avec femme enceinte non immunisée, nouveau-né ou personne immunodéprimée — couvrir les lésions et éviter le contact jusqu’aux croûtes.",
+        "en": "Contact with non-immune pregnant person, neonate, or immunocompromised host — keep lesions covered and avoid contact until crusted."
+      },
+      "when": { "questionId": "non_immune_pregnant_or_neonate_contact", "equals": true },
+      "citationRef": "msss-guide-infections"
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-hzo-ramsay-cns-disseminated",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": {
+        "fr": "Orientation urgente 911 / ophtalmologie / urgence hospitalière",
+        "en": "Immediate 911 / ophthalmology / hospital emergency referral"
+      },
+      "rationale": {
+        "fr": "Zona ophtalmique (signe de Hutchinson/symptômes oculaires), Ramsay Hunt, méningo-encéphalite ou zona disséminé (> 20 lésions) : ne jamais retarder l’évaluation spécialisée.",
+        "en": "Herpes zoster ophthalmicus (Hutchinson sign/eye signs), Ramsay Hunt, meningoencephalitis, or disseminated zoster (> 20 lesions): urgent specialist care without delay."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "inesss-zona"
+    },
+    {
+      "id": "same-day-immune-pregnancy-pediatric",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": {
+        "fr": "Référence médicale le jour même (immunosuppression, grossesse, < 18 ans, DFGe < 10/HD ou allergie)",
+        "en": "Same-day medical referral (immunocompromise, pregnancy, < 18 yr, eGFR < 10/HD, or allergy)"
+      },
+      "rationale": {
+        "fr": "Critères d’exclusion ou DFGe < 10 / hémodialyse / allergie antivirale empêchant l’amorce autonome et exigeant une coordination médicale/néphrologique le jour même.",
+        "en": "Exclusion criteria or eGFR < 10/HD or antiviral allergy precluding autonomous pharmacist prescribing and requiring same-day MD/nephrology care."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "id": "initiate-antiviral-renal-adjusted",
+      "priority": 30,
+      "outcome": "adjust-therapy",
+      "label": {
+        "fr": "Amorcer l’antiviral <= 72 h avec ajustement rénal (CrCl/DFGe 10–59 mL/min) + suivi MD <= 72 h",
+        "en": "Initiate <= 72 h oral antiviral with renal adjustment (CrCl/eGFR 10–59) + 72 h MD review"
+      },
+      "rationale": {
+        "fr": "Zona dermatomal non crânien <= 72 h avec fonction rénale diminuée (10–59 mL/min) : choisir l’intervalle ajusté selon CrCl/DFGe pour valacyclovir, famciclovir ou acyclovir, soulager la douleur et référer au médecin sous 72 h.",
+        "en": "Non-cranial dermatomal zoster <= 72 h with reduced renal function (10–59 mL/min): select CrCl/eGFR-adjusted dosing for valacyclovir, famciclovir, or acyclovir, add analgesia, and arrange MD confirmation within 72 h."
+      },
+      "when": {
+        "all": [
+          { "questionId": "rash_onset_hours", "lte": 72 },
+          {
+            "questionId": "renal_function_egfr",
+            "in": ["50-59", "40-49", "30-39", "20-29", "10-19"]
+          }
+        ]
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "initiate-antiviral-standard-72h",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": {
+        "fr": "Amorcer valacyclovir, famciclovir ou acyclovir oral (<= 72 h) + suivi MD <= 72 h",
+        "en": "Initiate oral valacyclovir, famciclovir, or acyclovir (<= 72 h) + 72 h MD review"
+      },
+      "rationale": {
+        "fr": "Adulte immunocompétent avec DFGe/CrCl >= 60 mL/min et zona dermatomal non crânien <= 72 h : amorcer l’antiviral oral de 1re intention pour 7 jours, gérer la douleur aiguë et orienter vers le médecin sous 72 heures.",
+        "en": "Immunocompetent adult with eGFR/CrCl >= 60 mL/min and non-cranial dermatomal zoster <= 72 h: start 7-day oral antiviral, optimize acute pain control, and refer for MD review within 72 hours."
+      },
+      "when": {
+        "all": [
+          { "questionId": "rash_onset_hours", "lte": 72 },
+          { "questionId": "renal_function_egfr", "equals": "gte-60" }
+        ]
+      },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "id": "verify-egfr-before-antiviral",
+      "priority": 45,
+      "outcome": "test-then-treat",
+      "label": {
+        "fr": "Vérifier DFGe/CrCl avant d’amorcer l’antiviral oral (<= 72 h)",
+        "en": "Verify eGFR/CrCl before initiating oral antiviral therapy (<= 72 h)"
+      },
+      "rationale": {
+        "fr": "Fonction rénale inconnue : vérifier rapidement les résultats de laboratoire (DSQ/DPE) ou prescrire/coordonner une créatininémie avec le médecin avant une cure de 7 jours (risque d’encéphalopathie si IRC méconnue).",
+        "en": "Unknown renal function: check lab records (DSQ/EHR) or coordinate prompt serum creatinine/eGFR verification before 7-day systemic antiviral dosing to prevent neurotoxicity."
+      },
+      "when": {
+        "all": [
+          { "questionId": "rash_onset_hours", "lte": 72 },
+          { "questionId": "renal_function_egfr", "equals": "unknown" }
+        ]
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "late-onset-active-vesicles-referral",
+      "priority": 50,
+      "outcome": "refer-md-72h",
+      "label": {
+        "fr": "Début > 72 h avec nouvelles vésicules actives — avis médical rapide et analgésie",
+        "en": "Onset > 72 h with ongoing new vesicles — prompt MD review and analgesia"
+      },
+      "rationale": {
+        "fr": "La présence de nouvelles vésicules actives au-delà de 72 h justifie un avis médical rapide pour évaluer l’intérêt d’un antiviral tardif et ajuster le traitement de la douleur.",
+        "en": "Ongoing new vesicle formation beyond 72 h warrants timely medical review for potential late antiviral therapy and pain optimization."
+      },
+      "when": { "all": [{ "questionId": "new_vesicles_still_forming", "equals": true }] },
+      "citationRef": "inesss-zona"
+    },
+    {
+      "id": "late-crusted-supportive-and-vaccine",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": {
+        "fr": "Lésions croûtées > 72 h — analgésie, soins cutanés, isolement et conseil Zona-SU",
+        "en": "Crusted lesions > 72 h — pain control, skin care, contagion rules, and RZV counseling"
+      },
+      "rationale": {
+        "fr": "Au-delà de 72 h sans nouvelle vésicule, prioriser le contrôle de la douleur aiguë/neuropathique, la prévention de la transmission VZV et la vaccination RZV post-épisode selon le PIQ.",
+        "en": "Beyond 72 h without new vesicles, focus on acute/neuropathic analgesia, VZV transmission prevention, and post-recovery RZV (Shingrix) vaccination per PIQ."
+      },
+      "when": { "fallback": true },
+      "citationRef": "inspq-piq-shingrix"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "valacyclovir-zoster-standard",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Valacyclovir",
+      "route": "PO",
+      "regimen": {
+        "fr": "1000 mg PO TID (aux 8 heures) amorcé <= 72 h après le début de l’éruption",
+        "en": "1000 mg PO TID (every 8 hours) initiated <= 72 h from rash onset"
+      },
+      "duration": { "fr": "7 jours", "en": "7 days" },
+      "maxDose": { "fr": "3000 mg/jour si CrCl >= 50 mL/min", "en": "3000 mg/day if CrCl >= 50 mL/min" },
+      "cautions": {
+        "fr": "Vérifier DFGe/CrCl (ajuster si < 50 mL/min); encourager une hydratation abondante; biodisponibilité supérieure à l’acyclovir.",
+        "en": "Verify eGFR/CrCl (adjust if < 50 mL/min); maintain ample hydration; superior bioavailability over acyclovir."
+      },
+      "citationRef": "inesss-zona"
+    },
+    {
+      "id": "valacyclovir-zoster-renal",
+      "line": "special-population",
+      "population": "renal-adjusted",
+      "medicationInn": "Valacyclovir",
+      "route": "PO",
+      "regimen": {
+        "fr": "CrCl >= 50 : 1000 mg q8h; CrCl 30–49 : 1000 mg q12h; CrCl 10–29 : 1000 mg q24h; CrCl < 10 / hémodialyse : 500 mg q24h (après dialyse)",
+        "en": "CrCl >= 50: 1000 mg q8h; CrCl 30–49: 1000 mg q12h; CrCl 10–29: 1000 mg q24h; CrCl < 10 / HD: 500 mg q24h (post-dialysis)"
+      },
+      "duration": { "fr": "7 jours", "en": "7 days" },
+      "cautions": {
+        "fr": "Ajustement impératif pour prévenir l’encéphalopathie et l’insuffisance rénale aiguë.",
+        "en": "Mandatory adjustment to prevent antiviral encephalopathy and acute kidney injury."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "famciclovir-zoster-standard",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Famciclovir",
+      "route": "PO",
+      "regimen": {
+        "fr": "500 mg PO TID (aux 8 heures) amorcé <= 72 h après le début de l’éruption",
+        "en": "500 mg PO TID (every 8 hours) initiated <= 72 h from rash onset"
+      },
+      "duration": { "fr": "7 jours", "en": "7 days" },
+      "maxDose": { "fr": "1500 mg/jour si CrCl >= 60 mL/min", "en": "1500 mg/day if CrCl >= 60 mL/min" },
+      "cautions": {
+        "fr": "Ajuster si CrCl < 60 mL/min; éviter en grossesse/allaitement faute de données suffisantes.",
+        "en": "Adjust if CrCl < 60 mL/min; avoid during pregnancy or lactation due to sparse safety data."
+      },
+      "citationRef": "inesss-zona"
+    },
+    {
+      "id": "famciclovir-zoster-renal",
+      "line": "special-population",
+      "population": "renal-adjusted",
+      "medicationInn": "Famciclovir",
+      "route": "PO",
+      "regimen": {
+        "fr": "CrCl >= 60 : 500 mg q8h; CrCl 40–59 : 500 mg q12h; CrCl 20–39 : 500 mg q24h; CrCl < 20 / hémodialyse : 250 mg q24h (après dialyse)",
+        "en": "CrCl >= 60: 500 mg q8h; CrCl 40–59: 500 mg q12h; CrCl 20–39: 500 mg q24h; CrCl < 20 / HD: 250 mg q24h (post-dialysis)"
+      },
+      "duration": { "fr": "7 jours", "en": "7 days" },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "acyclovir-zoster-standard-and-renal",
+      "line": "second-line",
+      "population": "renal-adjusted",
+      "medicationInn": "Acyclovir",
+      "route": "PO",
+      "regimen": {
+        "fr": "CrCl > 25 : 800 mg PO 5 fois/jour (q4h éveillé); CrCl 10–25 : 800 mg q8h; CrCl < 10 / hémodialyse : 800 mg q12h (après dialyse)",
+        "en": "CrCl > 25: 800 mg PO 5 times daily (q4h while awake); CrCl 10–25: 800 mg q8h; CrCl < 10 / HD: 800 mg q12h (post-dialysis)"
+      },
+      "duration": { "fr": "7 jours", "en": "7 days" },
+      "cautions": {
+        "fr": "Schéma à 5 prises quotidiennes moins pratique; préféré en grossesse sur avis médical si antiviral systémique indiqué.",
+        "en": "5-times-daily schedule reduces adherence; preferred option under physician guidance when systemic therapy is needed in pregnancy."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "acute-zoster-analgesia",
+      "line": "supportive",
+      "population": "all",
+      "medicationInn": "Acetaminophen / Ibuprofen",
+      "route": "PO",
+      "regimen": {
+        "fr": "Acétaminophène régulier (500–1000 mg q6h, max 4 g/j) +/- AINS court terme si sans contre-indication; référence médicale rapide pour adjuvant neuropathique (gabapentinoïde/ATC) si douleur modérée-sévère",
+        "en": "Scheduled acetaminophen (500–1000 mg q6h, max 4 g/d) +/- short-term NSAID if safe; prompt MD referral for neuropathic adjuvant (gabapentinoid/TCA) if moderate-to-severe pain"
+      },
+      "duration": { "fr": "Selon l’évolution de la douleur", "en": "Guided by acute pain trajectory" },
+      "cautions": {
+        "fr": "Éviter les AINS chez l’aîné (>= 65–75 ans), en insuffisance rénale (DFGe < 60), antécédent d’ulcère/hémorragie GI, insuffisance cardiaque/HTA instable ou prise d’anticoagulants/antiplaquettaires; ajuster les gabapentinoïdes selon la fonction rénale.",
+        "en": "Avoid NSAIDs in older adults (>= 65–75 yr), CKD (eGFR < 60), prior GI ulcer/bleed, heart failure/uncontrolled HTN, or concurrent anticoagulants/antiplatelets; renal dosing required if gabapentinoids are prescribed."
+      },
+      "citationRef": "inesss-zona"
+    },
+    {
+      "id": "rzv-shingrix-post-episode",
+      "line": "special-population",
+      "population": "all",
+      "medicationInn": "Recombinant Zoster Vaccine (RZV / Shingrix)",
+      "route": "IM",
+      "regimen": {
+        "fr": "2 doses IM (0 et 2 à 6 mois); selon le PIQ, attendre au moins 12 mois après un épisode de zona (et >= 6 mois après la fin du traitement actif pour un zona ophtalmique)",
+        "en": "2 IM doses (0 and 2 to 6 months); per Québec PIQ, wait at least 12 months post-episode (and >= 6 months after active treatment completion for ophthalmic zoster)"
+      },
+      "duration": { "fr": "Série de 2 doses", "en": "2-dose series" },
+      "cautions": {
+        "fr": "Vaccin recombinant non vivant (PIQ : >= 12 mois post-épisode et >= 6 mois post-traitement actif d’un zona ophtalmique). Avertir de consulter rapidement en cas de récidive oculaire (rougeur/douleur/vision floue) après vaccination; vérifier l’admissibilité gratuite.",
+        "en": "Non-live recombinant vaccine (PIQ: >= 12 mo post-episode and >= 6 mo after active HZO treatment ends). Warn patients with prior ophthalmic zoster to seek prompt eye care for any post-vaccine ocular flare (redness, pain, blurred vision); verify public coverage eligibility."
+      },
+      "citationRef": "inspq-piq-shingrix"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "lesion-covering-and-vzv-contagion",
+      "label": {
+        "fr": "Couvrir les vésicules d’un vêtement ou pansement propre non adhérent et laver les mains fréquemment : le liquide vésiculaire transmet la varicelle aux femmes enceintes non immunisées, nouveau-nés et personnes immunodéprimées jusqu’à formation complète des croûtes.",
+        "en": "Keep vesicles covered with clean clothing or non-adherent dressings and wash hands frequently: vesicle fluid can transmit chickenpox to non-immune pregnant individuals, neonates, and immunocompromised hosts until fully crusted."
+      },
+      "citationRef": "msss-guide-infections"
+    },
+    {
+      "id": "soothing-compresses-and-rzv-plan",
+      "label": {
+        "fr": "Appliquer des compresses fraîches humides ou bains d’avoine colloïdale pour apaiser le prurit (éviter crèmes antibiotiques ou corticoïdes topiques); planifier la vaccination Zona-SU (Shingrix) 12 mois après la guérison selon le PIQ.",
+        "en": "Use cool wet compresses or colloidal oatmeal baths to soothe itching (avoid OTC antibiotic or steroid creams); schedule post-episode RZV (Shingrix) vaccination >= 12 months after recovery per PIQ."
+      },
+      "citationRef": "inspq-piq-shingrix"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "fu-72h-mandatory-md",
+      "timeframe": { "fr": "Dans les 72 heures suivant l’amorce", "en": "Within 72 hours of initiation" },
+      "criteria": {
+        "fr": "Consultation médicale/IPS obligatoire pour confirmation diagnostique; absence d’apparition de vésicules faciales, signe de Hutchinson, douleur oculaire ou otalgie.",
+        "en": "Mandatory MD/NP confirmation visit; no emerging facial vesicles, Hutchinson sign, eye pain, or ear symptoms."
+      },
+      "actionIfNotImproved": {
+        "fr": "Diriger immédiatement aux urgences ou en ophtalmologie si signes oculaires, paralysie faciale, confusion ou extension disséminée.",
+        "en": "Direct immediately to emergency or eye care if ocular signs, facial palsy, confusion, or disseminated spread appears."
+      },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "id": "fu-7-14d-and-phn-screen",
+      "timeframe": { "fr": "7 à 14 jours (puis 4 semaines si douleur persistante)", "en": "7 to 14 days (and 4 weeks if persistent pain)" },
+      "criteria": {
+        "fr": "Formation des croûtes, absence de surinfection bactérienne et régression progressive de la douleur.",
+        "en": "Crusting of lesions, absence of bacterial superinfection, and gradual reduction in acute pain."
+      },
+      "actionIfNotImproved": {
+        "fr": "Référer vers un médecin pour prise en charge de la névralgie post-herpétique ou surinfection cutanée; rappeler l’intervalle PIQ pour Shingrix.",
+        "en": "Refer to physician for post-herpetic neuralgia management or bacterial superinfection; reinforce PIQ timing for RZV vaccination."
+      },
+      "citationRef": "inesss-zona"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "exclude-hzo-ramsay-cns-disseminated",
+      "label": {
+        "fr": "Exclure zona ophtalmique (signe de Hutchinson), Ramsay Hunt, méningo-encéphalite, forme disséminée, grossesse, immunosuppression et âge < 18 ans.",
+        "en": "Rule out ophthalmic zoster (Hutchinson sign), Ramsay Hunt, meningoencephalitis, disseminated rash, pregnancy, immunocompromise, and age < 18 yr."
+      },
+      "citationRef": "inesss-zona"
+    },
+    {
+      "id": "verify-72h-and-renal-dose",
+      "label": {
+        "fr": "Confirmer le début <= 72 h, l’absence d’allergie antivirale et ajuster selon la CrCl/DFGe (coordonner si < 10 / hémodialyse).",
+        "en": "Confirm onset <= 72 h, antiviral allergy status, and adjust regimen per CrCl/eGFR (coordinate MD if < 10 / HD)."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "arrange-72h-md-and-contagion-rzv",
+      "label": {
+        "fr": "Organiser le suivi MD <= 72 h, expliquer la contagion VZV (enceintes/nouveau-nés) et le vaccin Shingrix post-épisode.",
+        "en": "Arrange <= 72 h MD follow-up, counsel on VZV contagion (pregnant/neonates), and advise on post-episode Shingrix."
+      },
+      "citationRef": "inspq-piq-shingrix"
+    }
+  ],
+  "actionTemplates": [
+    {
+      "id": "record-zoster-initiation",
+      "label": {
+        "fr": "Consigner le dermatome, l’heure d’apparition, la CrCl et le suivi 72 h au dossier chiffré local.",
+        "en": "Record dermatome, onset time, CrCl calculation, and 72-h follow-up plan in local encrypted file."
+      }
+    },
+    {
+      "id": "notify-prescriber-72h",
+      "label": {
+        "fr": "Transmettre immédiatement l’avis d’amorce d’antiviral et de référence <= 72 h au médecin / IPS.",
+        "en": "Send immediate antiviral initiation notice and <= 72-h medical follow-up referral to physician / NP."
+      }
+    }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-zona"
+  ]
+}

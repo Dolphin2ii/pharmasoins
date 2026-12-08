@@ -98,7 +98,7 @@ export async function runReadiness({ origin = 'http://127.0.0.1:27133', token = 
   }
   await check('graph_info', async () => {
     const graph = await tool('graph_info', {});
-    assert.equal(graph.contextGraphId, 'aipharmagent');
+    assert.equal(graph.contextGraphId, 'pharmasoins');
     assert.equal(graph.view, 'shared-working-memory');
     assert.equal(graph.access, 'reader');
   });

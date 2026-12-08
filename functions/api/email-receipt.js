@@ -2,14 +2,9 @@
 // Accepts only a validated destination email, a same-origin /remise link (#case=, #r=, #q=, or #v=),
 // an opaque case code, and a UI locale. Never accepts or logs PINs or clinical/patient fields.
 import { sendOpaqueLinkEmail } from '../../cloudflare/worker/consultation-email.mjs';
+import { API_SECURITY_HEADERS } from '../../cloudflare/worker/pages-guard.mjs';
 
-const SECURITY_HEADERS = {
-  'cache-control': 'no-store',
-  'x-content-type-options': 'nosniff',
-  'x-frame-options': 'DENY',
-  'referrer-policy': 'no-referrer',
-  'strict-transport-security': 'max-age=31536000',
-};
+const SECURITY_HEADERS = API_SECURITY_HEADERS;
 const MAX_BODY_BYTES = 4096;
 const ALLOWED_LOCALES = new Set(['fr', 'en', 'vi', 'es', 'el', 'it', 'zh-Hans', 'zh-Hant']);
 const ALLOWED_HASH = /^#(?:case=[a-f0-9]{64}|r=[a-f0-9]{64}|q=(?:PSQ1(?::|%3[Aa]))?[A-Za-z0-9_-]{8,}|v=(?:PSV1(?::|%3[Aa]))?[A-Za-z0-9_-]{8,})$/;

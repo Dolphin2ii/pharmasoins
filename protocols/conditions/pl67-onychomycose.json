@@ -1,0 +1,556 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl67-onychomycose",
+  "title": {
+    "fr": "Onychomycose — dermatophytose unguéale (PL 67)",
+    "en": "Onychomycosis — Fungal Nail Infection (Bill 67)"
+  },
+  "framework": "PL67",
+  "category": "minor-ailment-pl67",
+  "clinicalDomains": ["dermatologie", "infectiologie", "soins-chroniques"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche clinique pour vérifier la confirmation diagnostique mycologique, écarter les dystrophies non fongiques et les terrains à haut risque (diabète, artériopathie, immunosuppression), et orienter entre traitement topique (éficonazole, ciclopirox) et prise en charge orale médicale sous le projet de loi 67.",
+    "en": "Clinical pathway verifying prior mycological diagnosis, ruling out non-fungal nail mimics and high-risk hosts (diabetes, vascular disease, immunosuppression), and triaging between topical therapy (efinaconazole, ciclopirox) and physician-managed oral antifungals under Bill 67."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer le 911 ou diriger immédiatement vers les urgences en cas de cellulite sévère du pied ou de l’orteil accompagnée de fièvre, frissons, traînées lymphangitiques ou ulcération infectée du pied diabétique.",
+      "en": "Call 911 or refer immediately to emergency care for severe foot or toe cellulitis accompanied by fever, chills, lymphangitic streaking, or an infected diabetic foot ulcer."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour triage infirmier hors des heures d’ouverture en présence de douleur périunguéale aiguë sans détresse systémique.",
+      "en": "Refer to Info-Santé 811 for nurse triage after hours when acute periungual pain occurs without systemic compromise."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from CFP 2019 toenail onychomycosis review, AAFP 2021 rapid evidence review, CIUSSS de l'Estrie dermatology algorithms, MedSask minor ailment guidelines, and OPQ PL 67 framework.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL67",
+    "activeLawSummary": {
+      "fr": "Sous le projet de loi 67 et les directives de l’OPQ, le pharmacien peut prescrire un antifongique topique chez l’adulte présentant une onychomycose distale sous-unguéale (DLSO) confirmée, légère à modérée, en l’absence de facteur de risque ou de critère de traitement oral.",
+      "en": "Under Québec Bill 67 and OPQ standards, pharmacists may initiate topical antifungals for adults with confirmed mild-to-moderate distal lateral subungual onychomycosis (DLSO) when systemic criteria and host exclusions are absent."
+    },
+    "prerequisites": [
+      {
+        "id": "adult-confirmed-dlso",
+        "label": {
+          "fr": "Adulte (>= 18 ans) avec diagnostic antérieur confirmé par laboratoire (KOH, culture fongique ou PAS) et présentation distale sous-unguéale (DLSO).",
+          "en": "Adult (>= 18 years) with prior laboratory confirmation (KOH, fungal culture, or PAS) and distal lateral subungual (DLSO) morphology."
+        },
+        "citationRef": "aafp-onychomycosis-2021"
+      },
+      {
+        "id": "mild-to-moderate-nail-extent",
+        "label": {
+          "fr": "Atteinte limitée à 3 ongles ou moins et <= 50 % de la plaque unguéale, sans atteinte de la lunule/matrice ni onycholyse sévère.",
+          "en": "Involvement limited to <= 3 nails and <= 50% of the nail plate, sparing the lunula/matrix and without severe onycholysis."
+        },
+        "citationRef": "cfp-onychomycosis-2019"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "unconfirmed-diagnosis-or-mimics",
+        "label": {
+          "fr": "Absence de confirmation mycologique antérieure ou suspicion d’autre pathologie (mélanome sous-unguéal/noircissement, psoriasis avec puits unguéaux, eczéma, médicament responsable).",
+          "en": "Lack of prior mycological confirmation or suspected alternative diagnosis (subungual melanoma/darkening, psoriasis pitting, eczema, drug-induced nail change)."
+        },
+        "citationRef": "ciusss-estrie-dermato"
+      },
+      {
+        "id": "high-risk-foot-or-special-populations",
+        "label": {
+          "fr": "Âge < 18 ans, diabète, artériopathie ou neuropathie périphérique, immunosuppression, grossesse ou allaitement.",
+          "en": "Age < 18 years, diabetes mellitus, peripheral vascular disease or neuropathy, immunosuppression, pregnancy, or lactation."
+        },
+        "citationRef": "medsask-minor-ailments"
+      },
+      {
+        "id": "severe-swo-or-pso-forms",
+        "label": {
+          "fr": "Onychomycose blanche superficielle (SWO), proximale sous-unguéale (PSO), > 3 ongles ou > 50 % d’atteinte nécessitant avis médical/podiatrique ou traitement oral.",
+          "en": "Superficial white (SWO) or proximal subungual (PSO) subtypes, > 3 nails, or > 50% plate involvement requiring MD/podiatry review or oral therapy."
+        },
+        "citationRef": "aafp-onychomycosis-2021"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner la preuve de diagnostic antérieur, le pourcentage et le nombre d’ongles atteints, l’exclusion des pieds à risque et les conseils d’observance sur 48 semaines.",
+        "en": "Document prior diagnostic confirmation, percentage and count of affected nails, high-risk foot screening, and 48-week adherence counseling."
+      },
+      {
+        "fr": "Transmettre les renseignements requis au médecin traitant, à l’IPS ou au podiatre lors de la prescription ou d’une orientation pour culture/traitement oral.",
+        "en": "Send clinical communication to the treating physician, NP, or podiatrist when prescribing or referring for testing/oral therapy."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Les activités élargies de la loi 67 (décrets 1340-2026 et 1341-2026) entrent en vigueur le 2026-12-09; la prescription autonome d’antifongiques topiques en onychomycose suit ces exigences réglementaires et les ententes RAMQ/AQPP en vigueur.",
+      "en": "Expanded pharmacist prescribing under Québec Bill 67 (Orders in Council 1340-2026 and 1341-2026) takes effect on 2026-12-09; autonomous topical antifungal prescribing in onychomycosis follows these regulations and active RAMQ/AQPP agreements."
+    }
+  },
+  "citations": [
+    {
+      "id": "cfp-onychomycosis-2019",
+      "authority": "Canadian Family Physician",
+      "title": "Putting the fun in fungi: toenail onychomycosis (Lindblad AP et al., Can Fam Physician 2019;65(12):e513)",
+      "url": "https://www.cfp.ca/content/cfp/65/12/e513.full.pdf",
+      "publishedDate": "2019-12-01"
+    },
+    {
+      "id": "aafp-onychomycosis-2021",
+      "authority": "AAFP",
+      "title": "Onychomycosis: Rapid Evidence Review (Frazier WT et al., Am Fam Physician 2021;104(4):359-367)",
+      "url": "https://www.aafp.org/pubs/afp/issues/2021/1000/p359.html",
+      "publishedDate": "2021-10-15"
+    },
+    {
+      "id": "ciusss-estrie-dermato",
+      "authority": "CIUSSS de l’Estrie — CHUS",
+      "title": "Algorithmes de traitements pour l’approche de la première ligne dermatologique (2e éd.)",
+      "url": "https://www.santeestrie.qc.ca/professionnels/ressources-pour-les-professionnels/algorithmes",
+      "publishedDate": "2019-10-01"
+    },
+    {
+      "id": "medsask-minor-ailments",
+      "authority": "MedSask",
+      "title": "Minor Ailment and Self-Care Guidelines — Onychomycosis (College of Pharmacy and Nutrition, University of Saskatchewan)",
+      "url": "https://medsask.usask.ca/professional-practice/minor-ailment-guidelines.php",
+      "publishedDate": "2024-07-29"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "acute_cellulitis_or_systemic",
+      "type": "boolean",
+      "label": { "fr": "Chaleur, rougeur progressive périunguéale, écoulement purulent, douleur aiguë sévère ou fièvre ?", "en": "Periungual warmth, spreading redness, purulent drainage, severe acute pain, or fever?" }
+    },
+    {
+      "id": "melanonychia_or_nonfungal_mimic",
+      "type": "boolean",
+      "label": { "fr": "Pigmentation noirâtre/brun foncé de l’ongle, puits unguéaux (psoriasis), eczéma périunguéal ou prise de médicament unguéotoxique ?", "en": "Dark black/brown nail discoloration, nail pitting (psoriasis), periungual eczema, or nail-toxic medication?" }
+    },
+    {
+      "id": "diabetes_vascular_or_immune",
+      "type": "boolean",
+      "label": { "fr": "Diabète, trouble circulatoire périphérique, neuropathie des membres inférieurs ou immunosuppression ?", "en": "Diabetes, peripheral vascular disease, peripheral neuropathy, or immunosuppression?" }
+    },
+    {
+      "id": "pregnant_or_lactating",
+      "type": "boolean",
+      "label": { "fr": "Grossesse en cours ou allaitement ?", "en": "Current pregnancy or breastfeeding?" }
+    },
+    {
+      "id": "prior_confirmed_diagnosis",
+      "type": "boolean",
+      "label": { "fr": "Diagnostic d’onychomycose déjà confirmé antérieurement (prélèvement KOH, culture fongique, PAS ou évaluation clinique documentée) ?", "en": "Has onychomycosis been previously confirmed (KOH prep, fungal culture, PAS stain, or documented clinical diagnosis)?" }
+    },
+    {
+      "id": "subtype_swo_or_pso",
+      "type": "boolean",
+      "label": { "fr": "Atteinte blanche poudreuse superficielle (SWO) ou coloration blanche au repli proximal (PSO) ?", "en": "Superficial chalky white patches (SWO) or proximal nail-fold discoloration (PSO)?" }
+    },
+    {
+      "id": "affected_nails_count",
+      "type": "number",
+      "unit": "nails",
+      "label": { "fr": "Nombre total d’ongles atteints", "en": "Total number of affected nails" }
+    },
+    {
+      "id": "nail_plate_involvement_pct",
+      "type": "number",
+      "unit": "percent",
+      "label": { "fr": "Pourcentage approximatif de la plaque unguéale atteinte sur l’ongle le plus touché (0–100 %)", "en": "Estimated percentage of most affected nail plate involved (0–100%)" }
+    },
+    {
+      "id": "lunula_or_severe_onycholysis",
+      "type": "boolean",
+      "label": { "fr": "Atteinte de la lunule/matrice à la base de l’ongle ou décollement important de la tablette (onycholyse) ?", "en": "Lunula/matrix involvement at nail base or marked nail plate separation (onycholysis)?" }
+    },
+    {
+      "id": "tinea_pedis_present",
+      "type": "boolean",
+      "label": { "fr": "Présence concomitante d’un pied d’athlète (desquamation/fissures interdigitales ou plantaires) ?", "en": "Concurrent tinea pedis (interdigital or plantar scaling/fissuring)?" }
+    },
+    {
+      "id": "topical_failure_12wk",
+      "type": "boolean",
+      "label": { "fr": "Absence d’amélioration ou progression après 12 semaines (3 mois) de traitement antifongique topique adéquat ?", "en": "Lack of improvement or progression after 12 weeks (3 months) of adherent topical therapy?" }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "acute-periungual-cellulitis",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Cellulite périunguéale aiguë, écoulement purulent ou fièvre — évaluation médicale d’urgence requise.",
+        "en": "Acute periungual cellulitis, purulent discharge, or fever — urgent emergency medical assessment required."
+      },
+      "when": { "questionId": "acute_cellulitis_or_systemic", "equals": true },
+      "citationRef": "aafp-onychomycosis-2021"
+    },
+    {
+      "code": "rule-out-melanoma-psoriasis",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Noircissement unguéal ou signe de dystrophie non fongique (mélanome, psoriasis, effet médicamenteux) — évaluation médicale requise.",
+        "en": "Nail blackening or non-fungal dystrophy features (melanoma, psoriasis, drug effect) — medical evaluation required."
+      },
+      "when": { "questionId": "melanonychia_or_nonfungal_mimic", "equals": true },
+      "citationRef": "aafp-onychomycosis-2021"
+    },
+    {
+      "code": "high-risk-foot-exclusion",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Diabète, artériopathie périphérique, neuropathie ou immunosuppression — prise en charge médicale ou podiatrique prioritaire (risque de cellulite/ulcère).",
+        "en": "Diabetes, peripheral vascular disease, neuropathy, or immunosuppression — physician or podiatry care required (cellulitis/ulcer risk)."
+      },
+      "when": { "questionId": "diabetes_vascular_or_immune", "equals": true },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "code": "pediatric-under-18",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Patient de moins de 18 ans — évaluation médicale requise avant tout traitement antifongique unguéal.",
+        "en": "Patient under 18 years — medical evaluation required prior to nail antifungal therapy."
+      },
+      "when": { "questionId": "age_years", "lte": 17 },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "code": "pregnancy-lactation",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Grossesse ou allaitement — reporter les thérapies systémiques et consulter le médecin au besoin.",
+        "en": "Pregnancy or lactation — defer systemic antifungals and consult physician if treatment warranted."
+      },
+      "when": { "questionId": "pregnant_or_lactating", "equals": true },
+      "citationRef": "aafp-onychomycosis-2021"
+    },
+    {
+      "code": "swo-or-pso-pattern",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Sous-type SWO ou PSO suspecté — exclut la prise en charge autonome; orienter vers un médecin.",
+        "en": "Suspected SWO or PSO subtype — excluded from autonomous prescribing; refer to physician."
+      },
+      "when": { "questionId": "subtype_swo_or_pso", "equals": true },
+      "citationRef": "ciusss-estrie-dermato"
+    },
+    {
+      "code": "lunula-or-onycholysis-exclusion",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Atteinte de la lunule ou onycholyse sévère — faible réponse aux topiques, référence médicale/podiatrique indiquée.",
+        "en": "Lunula involvement or severe onycholysis — poor topical penetration, medical/podiatry referral indicated."
+      },
+      "when": { "questionId": "lunula_or_severe_onycholysis", "equals": true },
+      "citationRef": "cfp-onychomycosis-2019"
+    },
+    {
+      "code": "topical-failure-12-weeks",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Absence d’amélioration après 12 semaines de traitement topique — réévaluation médicale/podiatrique nécessaire.",
+        "en": "No improvement after 12 weeks of topical therapy — physician/podiatry re-evaluation required."
+      },
+      "when": { "questionId": "topical_failure_12wk", "equals": true },
+      "citationRef": "cfp-onychomycosis-2019"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "onychomycosis-severity-index",
+      "name": {
+        "fr": "Indice d’étendue et d’orientation topique vs orale",
+        "en": "Onychomycosis Extent & Topical vs Oral Triage Index"
+      },
+      "description": {
+        "fr": "Évalue le pourcentage d’atteinte unguéale, le nombre d’ongles touchés et l’atteinte matricielle pour guider le choix entre topique en pharmacie et référence orale médicale.",
+        "en": "Scores nail plate involvement, affected nail count, and matrix involvement to separate pharmacist topical care from medical oral referral."
+      },
+      "citationRef": "aafp-onychomycosis-2021",
+      "items": [
+        {
+          "id": "om-mild",
+          "questionId": "nail_plate_involvement_pct",
+          "label": { "fr": "Atteinte légère <= 20 % (+1)", "en": "Mild involvement <= 20% (+1)" },
+          "points": 1,
+          "when": { "questionId": "nail_plate_involvement_pct", "lte": 20 }
+        },
+        {
+          "id": "om-moderate",
+          "questionId": "nail_plate_involvement_pct",
+          "label": { "fr": "Atteinte modérée 21 à 50 % (+2)", "en": "Moderate involvement 21 to 50% (+2)" },
+          "points": 2,
+          "when": { "questionId": "nail_plate_involvement_pct", "gte": 21, "lte": 50 }
+        },
+        {
+          "id": "om-severe-pct",
+          "questionId": "nail_plate_involvement_pct",
+          "label": { "fr": "Atteinte sévère > 50 % (+5)", "en": "Severe involvement > 50% (+5)" },
+          "points": 5,
+          "when": { "questionId": "nail_plate_involvement_pct", "gte": 51 }
+        },
+        {
+          "id": "om-multiple-nails",
+          "questionId": "affected_nails_count",
+          "label": { "fr": "Plus de 3 ongles atteints (+5)", "en": "More than 3 nails affected (+5)" },
+          "points": 5,
+          "when": { "questionId": "affected_nails_count", "gte": 4 }
+        },
+        {
+          "id": "om-lunula",
+          "questionId": "lunula_or_severe_onycholysis",
+          "label": { "fr": "Atteinte matricielle/lunule ou onycholyse (+5)", "en": "Matrix/lunula involvement or severe onycholysis (+5)" },
+          "points": 5,
+          "when": { "questionId": "lunula_or_severe_onycholysis", "equals": true }
+        }
+      ],
+      "bands": [
+        {
+          "id": "topical-dlso-candidate",
+          "minScore": 0,
+          "maxScore": 4,
+          "label": { "fr": "Atteinte légère à modérée (<= 50 %, <= 3 ongles)", "en": "Mild-to-moderate extent (<= 50%, <= 3 nails)" },
+          "recommendation": {
+            "fr": "Admissible à un antifongique topique (éficonazole 10 % en 1re intention) si diagnostic mycologique confirmé.",
+            "en": "Eligible for topical antifungal therapy (efinaconazole 10% first-line) once mycological diagnosis is confirmed."
+          }
+        },
+        {
+          "id": "oral-referral-indicated",
+          "minScore": 5,
+          "maxScore": 20,
+          "label": { "fr": "Atteinte sévère ou étendue (> 50 %, > 3 ongles ou lunule)", "en": "Severe or extensive involvement (> 50%, > 3 nails, or lunula)" },
+          "recommendation": {
+            "fr": "Les topiques ont une efficacité très limitée; référer vers un médecin/IPS pour antifongique oral (terbinafine 1re ligne après bilan hépatique/interactions) et/ou podiatre.",
+            "en": "Topicals carry poor cure rates; refer to physician/NP for oral antifungal (terbinafine first-line with liver/interaction screening) and/or podiatry."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-cellulitis-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Orientation médicale d’urgence / 911", "en": "Immediate emergency evaluation / 911" },
+      "rationale": {
+        "fr": "Infection bactérienne aiguë secondaire ou menace infectieuse du pied nécessitant prise en charge urgente.",
+        "en": "Acute secondary bacterial cellulitis or threatened diabetic foot requiring urgent medical care."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "aafp-onychomycosis-2021"
+    },
+    {
+      "id": "medical-exclusion-referral",
+      "priority": 20,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Référence médicale ou podiatrique", "en": "Physician or podiatry referral" },
+      "rationale": {
+        "fr": "Terrain à risque (diabète, artériopathie, immunosuppression), < 18 ans, grossesse, suspicion de mélanome/psoriasis, forme SWO/PSO, atteinte matricielle ou échec à 12 semaines.",
+        "en": "High-risk host (diabetes, vascular disease, immunosuppression), < 18 yrs, pregnancy, suspected melanoma/psoriasis, SWO/PSO, matrix involvement, or 12-week failure."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-72h" }] },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "severe-oral-specialist-referral",
+      "priority": 30,
+      "outcome": "refer-specialist",
+      "label": { "fr": "Orientation médicale pour traitement antifongique oral", "en": "Medical referral for oral antifungal therapy" },
+      "rationale": {
+        "fr": "Atteinte > 50 % d’un ongle ou > 3 ongles : la terbinafine orale demeure nettement plus efficace que les topiques, sous réserve d’une confirmation mycologique et d’un bilan hépatique/interactions.",
+        "en": "Involvement > 50% or > 3 nails: oral terbinafine achieves markedly higher cure rates than topicals after mycological confirmation and hepatic/drug-interaction screening."
+      },
+      "when": { "any": [{ "calculatorId": "onychomycosis-severity-index", "gte": 5 }] },
+      "citationRef": "aafp-onychomycosis-2021"
+    },
+    {
+      "id": "diagnostic-confirmation-required",
+      "priority": 40,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Confirmation mycologique requise avant d’amorcer un traitement", "en": "Mycological confirmation required before initiating therapy" },
+      "rationale": {
+        "fr": "Près de la moitié des dystrophies unguéales ne sont pas fongiques; référer pour prélèvement KOH/culture/PAS avant d’entreprendre un traitement de 48 semaines.",
+        "en": "Roughly half of nail dystrophies are non-fungal; refer for KOH/culture/PAS confirmation prior to starting a 48-week course."
+      },
+      "when": { "all": [{ "questionId": "prior_confirmed_diagnosis", "equals": false }] },
+      "citationRef": "ciusss-estrie-dermato"
+    },
+    {
+      "id": "initiate-topical-onychomycosis",
+      "priority": 50,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer l’antifongique topique (DLSO confirmée, légère à modérée)", "en": "Initiate topical antifungal therapy (confirmed mild-moderate DLSO)" },
+      "rationale": {
+        "fr": "Diagnostic confirmé sans facteur d’exclusion ni atteinte sévère; prescrire l’éficonazole 10 % (ou ciclopirox 8 % si allergie), traiter tout pied d’athlète associé et fixer le suivi à 12 semaines.",
+        "en": "Confirmed mild-to-moderate DLSO without exclusions; prescribe efinaconazole 10% (or ciclopirox 8% alternative), treat concomitant tinea pedis, and set 12-week review."
+      },
+      "when": {
+        "all": [
+          { "questionId": "prior_confirmed_diagnosis", "equals": true },
+          { "questionId": "affected_nails_count", "gte": 1 },
+          { "questionId": "nail_plate_involvement_pct", "gte": 1 },
+          { "calculatorId": "onychomycosis-severity-index", "lte": 4 }
+        ]
+      },
+      "citationRef": "cfp-onychomycosis-2019"
+    },
+    {
+      "id": "watchful-observation-supportive",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Mesures d’hygiène unguéale et décision partagée", "en": "Nail hygiene measures and shared decision-making" },
+      "rationale": {
+        "fr": "Chez le patient immunocompétent sans diabète ni symptôme douloureux, le traitement demeure facultatif après discussion des attentes, de la durée (48 semaines) et de la prévention de propagation.",
+        "en": "In immunocompetent patients without diabetes or pain, treatment is optional after discussing realistic cure rates, 48-week duration, and spread prevention."
+      },
+      "when": { "fallback": true },
+      "citationRef": "cfp-onychomycosis-2019"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "efinaconazole-topical",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Efinaconazole",
+      "route": "Topical nail solution",
+      "regimen": {
+        "fr": "Solution 10 % (indication aux ongles des orteils) : 1 goutte par ongle atteint (2 gouttes sur le gros orteil) DIE au coucher sur ongle propre et sec",
+        "en": "10% solution (indicated for toenail onychomycosis): 1 drop per affected nail (2 drops for great toenail) once daily at bedtime onto clean dry nail"
+      },
+      "duration": { "fr": "48 semaines (orteils)", "en": "48 weeks (toenails)" },
+      "cautions": {
+        "fr": "Meilleure pénétration et taux de guérison parmi les topiques (indication officielle aux orteils sur 48 semaines); couper les ongles toutes les 4 semaines, désinfecter les outils et éviter le vernis cosmétique.",
+        "en": "Highest topical cure rate (approved for toenails over 48 weeks); trim nails every 4 weeks, disinfect clippers, and avoid cosmetic nail polish."
+      },
+      "citationRef": "aafp-onychomycosis-2021"
+    },
+    {
+      "id": "ciclopirox-topical",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Ciclopirox",
+      "route": "Topical nail lacquer",
+      "regimen": { "fr": "Vernis 8 % DIE au coucher (au moins 8 h avant lavage); retirer chaque semaine à l’alcool isopropylique et limer/couper l’ongle", "en": "8% lacquer once daily at bedtime (at least 8 h before washing); wipe weekly with isopropyl alcohol and trim/file nail" },
+      "duration": { "fr": "24 semaines (doigts) à 48 semaines (orteils)", "en": "24 weeks (fingernails) to 48 weeks (toenails)" },
+      "cautions": {
+        "fr": "Taux de guérison plus faible; réserver en cas d’intolérance/allergie à l’éficonazole ou pour atteinte des ongles des mains (durée de 24 semaines aux doigts vs jusqu’à 48 semaines aux orteils, avec débridement périodique).",
+        "en": "Lower cure rate; reserve for efinaconazole intolerance/allergy or fingernail involvement (24-week duration for fingernails vs up to 48 weeks for toenails, with periodic nail trimming/debridement)."
+      },
+      "citationRef": "aafp-onychomycosis-2021"
+    },
+    {
+      "id": "terbinafine-oral-md-reference",
+      "line": "special-population",
+      "population": "adult",
+      "medicationInn": "Terbinafine",
+      "route": "PO",
+      "regimen": { "fr": "Référence médicale : 250 mg PO DIE x 6 sem. (mains) ou 12 sem. (orteils) si atteinte > 50 % ou > 3 ongles confirmée", "en": "Medical referral: 250 mg PO daily x 6 wks (fingernails) or 12 wks (toenails) for confirmed > 50% or > 3 nails" },
+      "duration": { "fr": "6 à 12 semaines", "en": "6 to 12 weeks" },
+      "cautions": {
+        "fr": "Contre-indiquée en hépatopathie active ou chronique; déconseillée/à éviter en insuffisance rénale (ClCr <= 50 mL/min, clairance réduite). Bilan hépatique de base recommandé, vigilance hépatotoxique et dépistage CYP2D6 (ISRS, tricycliques, bêtabloquants, tamoxifène).",
+        "en": "Contraindicated in active or chronic liver disease; not recommended/avoid in renal impairment (CrCl <= 50 mL/min, reduced clearance). Obtain baseline liver tests, counsel on hepatotoxicity signs, and screen CYP2D6 interactions (SSRIs, TCAs, beta-blockers, tamoxifen)."
+      },
+      "citationRef": "ciusss-estrie-dermato"
+    },
+    {
+      "id": "itraconazole-oral-md-reference",
+      "line": "special-population",
+      "population": "adult",
+      "medicationInn": "Itraconazole",
+      "route": "PO",
+      "regimen": { "fr": "Alternative médicale : 200 mg PO DIE x 12 sem. (ou schéma pulsé 200 mg BID x 7 j/mois) pour levures ou non-dermatophytes", "en": "Medical alternative: 200 mg PO daily x 12 wks (or pulse 200 mg BID 7 days/month) for Candida or non-dermatophytes" },
+      "duration": { "fr": "12 semaines", "en": "12 weeks" },
+      "cautions": {
+        "fr": "Contre-indiqué en insuffisance cardiaque; inhibiteur puissant du CYP3A4 et suivi hépatique requis. Les capsules exigent un repas complet et une acidité gastrique adéquate : les IPP, anti-H2 et antiacides réduisent fortement l’absorption (boisson acide si inévitable). Prudence en insuffisance rénale sévère.",
+        "en": "Contraindicated in heart failure; potent CYP3A4 inhibitor requiring hepatic monitoring. Capsules require a full meal and gastric acidity for absorption: PPIs, H2RAs, and antacids markedly impair absorption (give with acidic beverage if unavoidable). Exercise caution in severe renal impairment."
+      },
+      "citationRef": "aafp-onychomycosis-2021"
+    },
+    {
+      "id": "tinea-pedis-adjunct",
+      "line": "supportive",
+      "population": "all",
+      "medicationInn": "Terbinafine / Clotrimazole",
+      "route": "Topical cream",
+      "regimen": { "fr": "Traiter simultanément tout pied d’athlète associé (terbinafine 1 % ou clotrimazole 1 % topique) pour limiter les récidives", "en": "Treat concurrent tinea pedis (topical terbinafine 1% or clotrimazole 1% cream) to prevent nail reinfection" },
+      "duration": { "fr": "1 à 4 semaines selon l’agent", "en": "1 to 4 weeks per agent" },
+      "citationRef": "aafp-onychomycosis-2021"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "footwear-and-hygiene",
+      "label": {
+        "fr": "Garder les pieds propres et secs, porter chaussettes et souliers respirants changés quotidiennement, appliquer poudre antifongique dans les chaussures, éviter de marcher pieds nus en lieux humides publics et ne pas partager serviettes ni coupe-ongles.",
+        "en": "Keep feet clean and dry, wear breathable socks and shoes changed daily, use antifungal shoe powder, avoid barefoot walking in public showers/pools, and never share towels or clippers."
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "nail-trimming-and-skin-care",
+      "label": {
+        "fr": "Tailler les ongles courts et droits en limant les zones épaissies, désinfecter les ciseaux/coupe-ongles après chaque usage, hydrater la peau fissurée avec un émollient et éviter ongles artificiels ou vernis cosmétiques.",
+        "en": "Trim nails straight across and file thickened borders, disinfect clippers after every use, apply emollients to skin fissures, and avoid artificial nails or cosmetic polish."
+      },
+      "citationRef": "aafp-onychomycosis-2021"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-12-weeks-regrowth",
+      "timeframe": { "fr": "12 semaines (3 mois)", "en": "12 weeks (3 months)" },
+      "criteria": { "fr": "Arrêt de progression proximale et repousse d’ongle sain mesurable (environ 1,5 à 2 mm/mois) avec amélioration clinique (< 10 % d’extension résiduelle).", "en": "Halt in proximal spread and measurable healthy nail outgrowth (~1.5–2 mm/month) with < 10% residual spread." },
+      "actionIfNotImproved": { "fr": "Référer vers le médecin, l’IPS ou le podiatre en l’absence d’amélioration à 12 semaines ou si de nouveaux ongles sont touchés.", "en": "Refer to physician, NP, or podiatrist if unimproved at 12 weeks or new nails become involved." },
+      "citationRef": "cfp-onychomycosis-2019"
+    },
+    {
+      "id": "followup-48-weeks-completion",
+      "timeframe": { "fr": "48 semaines (aspect normal à 12–18 mois)", "en": "48 weeks (full outgrowth 12–18 months)" },
+      "criteria": { "fr": "Évaluation de la guérison clinique en fin de traitement; rappeler que la guérison mycologique ne se confirme que par laboratoire (KOH/culture).", "en": "Assess clinical clearance at treatment end; advise that true mycological cure is confirmed only by KOH/culture." },
+      "actionIfNotImproved": { "fr": "Orienter vers un médecin ou podiatre si les symptômes persistent après 48 semaines ou en tout temps si rougeur/chaleur périunguéale.", "en": "Refer to physician or podiatrist if symptoms persist beyond 48 weeks or anytime periungual cellulitis signs emerge." },
+      "citationRef": "aafp-onychomycosis-2021"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "verify-mycology-and-mimics", "label": { "fr": "Vérifier la confirmation mycologique préalable et exclure mélanome, psoriasis ou autre dystrophie.", "en": "Verify prior mycological confirmation and rule out melanoma, psoriasis, or non-fungal dystrophy." }, "citationRef": "ciusss-estrie-dermato" },
+    { "id": "screen-high-risk-foot", "label": { "fr": "Exclure diabète, neuropathie, artériopathie, immunosuppression, grossesse et âge < 18 ans.", "en": "Screen out diabetes, neuropathy, vascular disease, immunosuppression, pregnancy, and age < 18." }, "citationRef": "medsask-minor-ailments" },
+    { "id": "triage-topical-vs-oral", "label": { "fr": "Évaluer le nombre d’ongles, le % d’atteinte et l’intégrité de la lunule pour décider entre topique et référence orale.", "en": "Assess affected nail count, % involvement, and lunula integrity for topical vs oral referral." }, "citationRef": "aafp-onychomycosis-2021" }
+  ],
+  "actionTemplates": [
+    { "id": "record-onychomycosis-note", "label": { "fr": "Consigner le bilan PL 67, l’étendue unguéale et le rappel de suivi à 12 semaines au dossier chiffré local.", "en": "Document Bill 67 assessment, nail extent, and 12-week review reminder in local encrypted chart." } },
+    { "id": "notify-prescriber-or-podiatrist", "label": { "fr": "Transmettre l’avis de prescription ou la demande de culture/traitement oral au médecin / IPS / podiatre.", "en": "Send prescription summary or culture/oral-therapy referral to physician / NP / podiatrist." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-pl67-onychomycose"
+  ]
+}

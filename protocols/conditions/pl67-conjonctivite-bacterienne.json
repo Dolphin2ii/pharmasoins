@@ -1,0 +1,413 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl67-conjonctivite-bacterienne",
+  "title": {
+    "fr": "Conjonctivite bactérienne aiguë (PL 67)",
+    "en": "Acute Bacterial Conjunctivitis (Bill 67)"
+  },
+  "framework": "PL67",
+  "category": "minor-ailment-pl67",
+  "clinicalDomains": ["ophtalmologie", "infectiologie", "pediatrie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Triage oculaire déterministe pour écarter les urgences ophtalmiques (douleur, photophobie, baisse d’acuité, port de lentilles cornéennes à risque de kératite), différencier les formes bactériennes des conjonctivites virales ou allergiques, et encadrer la surveillance active ou l’antibiothérapie topique sous le projet de loi 67.",
+    "en": "Deterministic ocular triage to rule out ophthalmic emergencies (pain, photophobia, visual change, contact lens keratitis risk), separate bacterial from viral or allergic conjunctivitis, and guide watchful waiting or topical antibiotics under Bill 67."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Diriger d’urgence vers un service d’urgence ophtalmique ou composer le 911 en cas de traumatisme oculaire pénétrant, brûlure chimique, perte visuelle aiguë, photophobie intense, douleur oculaire profonde, céphalée avec nausées ou éruption vésiculaire périoculaire (suspicion de zona ophtalmique).",
+      "en": "Direct urgently to emergency eye care or call 911 for penetrating trauma, chemical burn, acute vision loss, severe photophobia, deep ocular pain, headache with nausea, or periocular vesicular rash (suspected herpes zoster ophthalmicus)."
+    },
+    "infoSanteGuidance": {
+      "fr": "Utiliser le 811 pour l’orientation clinique hors heures d’ouverture en l’absence de signe d’urgence vitale ou oculaire critique.",
+      "en": "Use 811 for after-hours triage when critical ocular or life-threatening emergency signs are absent."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from CDC conjunctivitis clinical guidance, AAFP 2024 conjunctivitis review, Emergency Care BC, Québec daycare infection guide, and OPQ PL 67 framework.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL67",
+    "activeLawSummary": {
+      "fr": "Dans le cadre des activités professionnelles élargies (PL 67), le pharmacien peut évaluer une conjonctivite bactérienne non compliquée et prescrire un antibiotique ophtalmique lorsque les critères cliniques et d’exclusion sont respectés.",
+      "en": "Under expanded Québec pharmacy practice (Bill 67), pharmacists may evaluate uncomplicated bacterial conjunctivitis and prescribe topical ophthalmic antibiotics when clinical criteria and exclusions are met."
+    },
+    "prerequisites": [
+      {
+        "id": "age-1-year-or-older-for-otc-rx",
+        "label": {
+          "fr": "Enfant âgé de 1 an ou plus (ou confirmation d’indication pédiatrique sécuritaire; tout nourrisson < 1 mois ou < 1 an avec tableau atypique nécessite évaluation médicale).",
+          "en": "Child aged 1 year or older (infants < 1 month or < 1 year with atypical signs require urgent medical evaluation)."
+        },
+        "citationRef": "cdc-conjunctivitis"
+      },
+      {
+        "id": "no-alarm-ocular-signs",
+        "label": {
+          "fr": "Absence de baisse d’acuité visuelle, photophobie, douleur orbitaire, écoulement hyperpurulent rapide ou antécédent de maladie oculaire sévère.",
+          "en": "Absence of visual acuity change, photophobia, orbital pain, rapid hyperpurulent discharge, or severe ocular disease history."
+        },
+        "citationRef": "aafp-conjunctivitis-2024"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "neonate-under-1-month",
+        "label": {
+          "fr": "Nourrisson de moins d’un mois (risque d’ophtalmie néonatale exigeant une prise en charge médicale immédiate).",
+          "en": "Infant under 1 month of age (neonatal conjunctivitis risk requiring immediate medical care)."
+        },
+        "citationRef": "cdc-conjunctivitis"
+      },
+      {
+        "id": "under-1-year",
+        "label": {
+          "fr": "Enfant âgé de moins de 1 an — évaluation médicale requise.",
+          "en": "Child under 1 year of age — medical evaluation required."
+        },
+        "citationRef": "ecbc-conjunctivitis"
+      },
+      {
+        "id": "ocular-comorbidity-history",
+        "label": {
+          "fr": "Antécédent d’iritis, sclérite, kératite, uvéite, glaucome à angle fermé ou chirurgie oculaire récente.",
+          "en": "History of iritis, scleritis, keratitis, uveitis, angle-closure glaucoma, or recent eye surgery."
+        },
+        "citationRef": "aafp-conjunctivitis-2024"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Documenter l’absence de drapeaux rouges visuels, le port ou non de lentilles cornéennes, l’option choisie (surveillance active ou antibiotique topique) et les consignes de réévaluation.",
+        "en": "Document visual red-flag screening, contact lens status, chosen strategy (watchful waiting vs topical antibiotic), and return precautions."
+      }
+    ],
+    "physicianCommunicationRequired": false,
+    "regulatoryNotes": {
+      "fr": "Les activités élargies des décrets 1340-2026 et 1341-2026 entrent en vigueur le 2026-12-09; vérifier les conditions de couverture RAMQ/AQPP en vigueur.",
+      "en": "Expanded activities under Decrees 1340-2026 and 1341-2026 take effect 2026-12-09; confirm active RAMQ/AQPP coverage rules."
+    }
+  },
+  "citations": [
+    {
+      "id": "cdc-conjunctivitis",
+      "authority": "CDC",
+      "title": "Conjunctivitis (Pink Eye) — Clinical Guidance and Treatment",
+      "url": "https://www.cdc.gov/conjunctivitis/treatment/index.html",
+      "publishedDate": "2024-04-15"
+    },
+    {
+      "id": "aafp-conjunctivitis-2024",
+      "authority": "AAFP",
+      "title": "Conjunctivitis: Diagnosis and Management (Am Fam Physician 2024;110(2):134-144)",
+      "url": "https://www.aafp.org/pubs/afp/issues/2024/0800/conjunctivitis.html",
+      "publishedDate": "2024-08-15"
+    },
+    {
+      "id": "ecbc-conjunctivitis",
+      "authority": "Emergency Care BC",
+      "title": "Conjunctivitis — Diagnosis and Treatment Clinical Summary",
+      "url": "https://emergencycarebc.ca/clinical_resource/clinical-summary/conjunctivitis-diagnosis-and-treatment/",
+      "publishedDate": "2023-01-02"
+    },
+    {
+      "id": "qc-milieu-garde",
+      "authority": "Gouvernement du Québec",
+      "title": "Les infections en milieu de garde — Conjonctivite bactérienne",
+      "url": "https://cdn-contenu.quebec.ca/cdn-contenu/adm/min/famille/publications-adm/Service_de_garde/sante-securite/affiche_infection_infection-milieu-garde.pdf",
+      "publishedDate": "2019-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_months",
+      "type": "number",
+      "unit": "months",
+      "label": { "fr": "Âge de l’enfant (mois) si < 2 ans, sinon 24+", "en": "Patient age in months (24+ if 2 years or older)" }
+    },
+    {
+      "id": "vision_change_or_photophobia",
+      "type": "boolean",
+      "label": { "fr": "Photophobie, vision floue persistante, perte visuelle ou incapacité d’ouvrir l’œil ?", "en": "Photophobia, persistent blurred vision, vision loss, or inability to keep eye open?" }
+    },
+    {
+      "id": "deep_eye_pain_or_trauma",
+      "type": "boolean",
+      "label": { "fr": "Douleur oculaire/périorbitale modérée à sévère, traumatisme oculaire ou corps étranger ?", "en": "Moderate-to-severe eye/periorbital pain, ocular trauma, or foreign body?" }
+    },
+    {
+      "id": "hyperpurulent_or_vesicular_rash",
+      "type": "boolean",
+      "label": { "fr": "Écoulement hyperpurulent rapide (suspicion gonococcique/chlamydienne) ou vésicules cutanées périoculaires ?", "en": "Rapid hyperpurulent discharge (STI suspicion) or periocular vesicular rash?" }
+    },
+    {
+      "id": "severe_ocular_history",
+      "type": "boolean",
+      "label": { "fr": "Antécédent d’iritis, kératite, sclérite, glaucome à angle fermé ou chirurgie oculaire ?", "en": "History of iritis, keratitis, scleritis, angle-closure glaucoma, or eye surgery?" }
+    },
+    {
+      "id": "contact_lens_wearer",
+      "type": "boolean",
+      "label": { "fr": "Port actuel de lentilles cornéennes ?", "en": "Current contact lens wearer?" }
+    },
+    {
+      "id": "mucopurulent_crusting",
+      "type": "boolean",
+      "label": { "fr": "Sécrétions mucopurulentes collant les paupières au réveil sans prurit prédominant ?", "en": "Mucopurulent discharge matting eyelids on waking without predominant itching?" }
+    },
+    {
+      "id": "symptom_days",
+      "type": "number",
+      "unit": "days",
+      "label": { "fr": "Durée des symptômes (jours)", "en": "Symptom duration (days)" }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "vision-or-trauma-emergency",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Baisse de vision, photophobie, douleur orbitaire intense ou traumatisme oculaire — consultation ophtalmologique d’urgence immédiate.",
+        "en": "Vision loss, photophobia, severe orbital pain, or eye trauma — immediate emergency eye evaluation."
+      },
+      "when": { "questionId": "vision_change_or_photophobia", "equals": true },
+      "citationRef": "aafp-conjunctivitis-2024"
+    },
+    {
+      "code": "deep-pain-or-foreign-body",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Douleur oculaire profonde ou corps étranger — urgence ophtalmique requise.",
+        "en": "Deep ocular pain or foreign body — emergency ophthalmic assessment required."
+      },
+      "when": { "questionId": "deep_eye_pain_or_trauma", "equals": true },
+      "citationRef": "ecbc-conjunctivitis"
+    },
+    {
+      "code": "hyperpurulent-or-zoster",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Écoulement hyperpurulent rapide ou éruption vésiculaire périoculaire (zona/cellulite) — référence médicale urgente.",
+        "en": "Rapid hyperpurulent discharge or periocular vesicles (zoster/cellulitis) — urgent medical referral."
+      },
+      "when": { "questionId": "hyperpurulent_or_vesicular_rash", "equals": true },
+      "citationRef": "cdc-conjunctivitis"
+    },
+    {
+      "code": "infant-under-1-year",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Nourrisson < 12 mois (et urgence absolue si < 1 mois) — évaluation médicale immédiate requise.",
+        "en": "Infant < 12 months (emergent if < 1 month) — immediate medical evaluation required."
+      },
+      "when": { "questionId": "age_months", "lte": 11 },
+      "citationRef": "cdc-conjunctivitis"
+    },
+    {
+      "code": "prior-ocular-disease",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Antécédent de maladie oculaire structurelle ou inflammatoire — exclure une récidive par un optométriste ou médecin.",
+        "en": "History of structural or inflammatory eye disease — rule out recurrence via optometrist or physician."
+      },
+      "when": { "questionId": "severe_ocular_history", "equals": true },
+      "citationRef": "aafp-conjunctivitis-2024"
+    },
+    {
+      "code": "contact-lens-keratitis-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Porteur de lentilles cornéennes à risque élevé de kératite à Pseudomonas — cesser le port immédiatement, couvrir par fluoroquinolone topique et exiger une évaluation optométrique/médicale sous 12 à 24 h si aucune amélioration.",
+        "en": "Contact lens wearer at elevated Pseudomonas keratitis risk — stop lenses immediately, initiate topical fluoroquinolone coverage, and mandate eye-care evaluation within 12–24 h if unimproved."
+      },
+      "when": { "questionId": "contact_lens_wearer", "equals": true },
+      "citationRef": "cdc-conjunctivitis"
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-eye-emergency",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence ophtalmique / médicale immédiate", "en": "Immediate ophthalmic / medical emergency" },
+      "rationale": {
+        "fr": "Présence d’un signal d’alarme oculaire (photophobie, atteinte visuelle, douleur profonde, traumatisme, écoulement hyperpurulent ou vésicules).",
+        "en": "Presence of ocular alarm feature (photophobia, visual change, deep pain, trauma, hyperpurulent discharge, or vesicles)."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "aafp-conjunctivitis-2024"
+    },
+    {
+      "id": "same-day-exclusion-referral",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même (exclusion clinique)", "en": "Same-day medical referral (clinical exclusion)" },
+      "rationale": {
+        "fr": "Nourrisson de moins de 12 mois ou antécédent de pathologie oculaire à risque (iritis, kératite, glaucome à angle fermé).",
+        "en": "Infant under 12 months or history of high-risk ocular pathology (iritis, keratitis, angle-closure glaucoma)."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "cdc-conjunctivitis"
+    },
+    {
+      "id": "contact-lens-fluoroquinolone-branch",
+      "priority": 30,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Cesser les lentilles et amorcer une fluoroquinolone topique + suivi étroit", "en": "Discontinue lenses and initiate topical fluoroquinolone + close review" },
+      "rationale": {
+        "fr": "Chez le porteur de lentilles sans signe d’alarme cornéen franc, une couverture antipseudomonale rapide et une réévaluation clinique précoce (12–24 h) sont essentielles.",
+        "en": "In contact lens wearers without overt corneal alarm signs, prompt anti-pseudomonal coverage and early (12–24 h) clinical re-evaluation are critical."
+      },
+      "when": { "all": [{ "questionId": "contact_lens_wearer", "equals": true }] },
+      "citationRef": "cdc-conjunctivitis"
+    },
+    {
+      "id": "bacterial-treatment-candidate",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Antibiothérapie topique de 1re ligne (ou surveillance 48–72 h chez l’adulte léger)", "en": "First-line topical antibiotic (or 48–72 h watchful waiting in mild adult case)" },
+      "rationale": {
+        "fr": "Tableau mucopurulent compatible; les cas légers non porteurs de lentilles peuvent bénéficier d’une observation de 48–72 h avec mesures non pharmacologiques, tandis que l’antibiothérapie topique accélère la résolution chez l’enfant ou en milieu de garde.",
+        "en": "Compatible mucopurulent presentation; mild non-lens cases may use 48–72 h observation with supportive care, while topical antibiotics shorten symptoms in children or daycare settings."
+      },
+      "when": { "all": [{ "questionId": "mucopurulent_crusting", "equals": true }] },
+      "citationRef": "aafp-conjunctivitis-2024"
+    },
+    {
+      "id": "supportive-observation",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Mesures de soutien et observation pendant 48 à 72 h", "en": "Supportive measures and 48 to 72 h observation" },
+      "rationale": {
+        "fr": "Tableau probablement viral ou irritatif léger sans sécrétion purulente typique; éviter les antibiotiques inutiles.",
+        "en": "Likely viral or mild irritant presentation without typical purulent discharge; avoid unnecessary antibiotics."
+      },
+      "when": { "fallback": true },
+      "citationRef": "cdc-conjunctivitis"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "erythromycin-ointment",
+      "line": "first-line",
+      "population": "pediatric",
+      "medicationInn": "Erythromycin",
+      "route": "Ophthalmic ointment",
+      "regimen": { "fr": "Onguent ophtalmique 0,5 % (5 mg/g), ruban d’environ 1 cm QID dans l’œil atteint", "en": "0.5% ophthalmic ointment, ~1 cm ribbon QID into affected eye" },
+      "duration": { "fr": "5 à 7 jours", "en": "5 to 7 days" },
+      "cautions": { "fr": "Formulation en onguent privilégiée en pédiatrie; brouille temporairement la vision après l’application.", "en": "Ointment preferred in pediatrics; causes transient blurred vision after instillation." },
+      "citationRef": "ecbc-conjunctivitis"
+    },
+    {
+      "id": "polymyxin-b-gramicidin-or-bacitracin",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Polymyxin B / Gramicidin",
+      "route": "Ophthalmic",
+      "regimen": { "fr": "1 à 2 gouttes QID (adulte) ou onguent polymyxine B / bacitracine QID", "en": "1 to 2 drops QID (adult) or polymyxin B / bacitracin ointment QID" },
+      "duration": { "fr": "5 à 7 jours", "en": "5 to 7 days" },
+      "citationRef": "aafp-conjunctivitis-2024"
+    },
+    {
+      "id": "fusidic-acid-viscous-drops",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Fusidic acid",
+      "route": "Ophthalmic gel drops",
+      "regimen": { "fr": "Solution visqueuse 1 %, 1 goutte BID (2 ans et plus)", "en": "1% viscous drops, 1 drop BID (aged 2 years and older)" },
+      "duration": { "fr": "5 à 7 jours", "en": "5 to 7 days" },
+      "cautions": { "fr": "Posologie BID pratique favorisant l’adhésion.", "en": "Convenient BID dosing supporting adherence." },
+      "citationRef": "ecbc-conjunctivitis"
+    },
+    {
+      "id": "ciprofloxacin-or-moxifloxacin-lens",
+      "line": "special-population",
+      "population": "contact-lens",
+      "medicationInn": "Ciprofloxacin",
+      "route": "Ophthalmic drops",
+      "regimen": {
+        "fr": "Réservé aux porteurs de lentilles cornéennes en 1re intention (ou alternative à spectre ciblé) : ciprofloxacine 0,3 % QID ou moxifloxacine 0,5 % TID (1 an et plus)",
+        "en": "Reserved first-line for contact lens wearers: ciprofloxacin 0.3% QID or moxifloxacin 0.5% TID (aged 1 year and older)"
+      },
+      "duration": { "fr": "5 à 7 jours (avec contrôle obligatoire à 12–24 h)", "en": "5 to 7 days (mandatory 12–24 h clinical re-check)" },
+      "cautions": { "fr": "Ne pas utiliser les fluoroquinolones de routine chez les non-porteurs de lentilles.", "en": "Avoid routine fluoroquinolone use in non-contact-lens uncomplicated cases." },
+      "citationRef": "cdc-conjunctivitis"
+    },
+    {
+      "id": "tobramycin-second-line",
+      "line": "second-line",
+      "population": "all",
+      "medicationInn": "Tobramycin",
+      "route": "Ophthalmic",
+      "regimen": { "fr": "Solution 0,3 % 1 goutte QID ou onguent BID à TID (2 mois et plus si option requise après avis)", "en": "0.3% solution 1 drop QID or ointment BID–TID (alternative if first-line unavailable)" },
+      "duration": { "fr": "5 à 7 jours", "en": "5 to 7 days" },
+      "cautions": { "fr": "Option de 2e intention en raison de la sensibilité conjonctivale potentielle.", "en": "Second-line option due to potential local hypersensitivity." },
+      "citationRef": "aafp-conjunctivitis-2024"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "lens-cessation-and-discard",
+      "label": {
+        "fr": "Retirer immédiatement les lentilles cornéennes jusqu’à résolution complète et jeter les lentilles ainsi que l’étui utilisés au début de l’épisode.",
+        "en": "Remove contact lenses immediately until full resolution and discard lenses and case used when symptoms began."
+      },
+      "citationRef": "cdc-conjunctivitis"
+    },
+    {
+      "id": "hygiene-compresses-lubricants",
+      "label": {
+        "fr": "Compresses tièdes pour décoller les sécrétions ou froides pour apaiser; larmes artificielles sans agent de conservation; lavage fréquent des mains et non-partage des serviettes/oreillers; jeter le produit ophtalmique en fin de traitement.",
+        "en": "Warm compresses to clear crusts or cool compresses for comfort; preservative-free artificial tears; frequent handwashing; avoid sharing towels/pillows; discard eye product after treatment."
+      },
+      "citationRef": "cdc-conjunctivitis"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "fu-contact-lens-12-24h",
+      "timeframe": { "fr": "12 à 24 heures (porteurs de lentilles)", "en": "12 to 24 hours (contact lens wearers)" },
+      "criteria": { "fr": "Régression rapide de la rougeur et absence d’apparition de douleur ou de photophobie.", "en": "Prompt reduction in redness without emerging pain or photophobia." },
+      "actionIfNotImproved": { "fr": "Consultation urgente en optométrie ou urgence ophtalmique pour écarter un ulcère cornéen.", "en": "Urgent optometry or emergency eye assessment to rule out corneal ulcer." },
+      "citationRef": "cdc-conjunctivitis"
+    },
+    {
+      "id": "fu-24h-daycare",
+      "timeframe": { "fr": "24 heures après le début de l’antibiothérapie", "en": "24 hours after starting antibiotics" },
+      "criteria": { "fr": "Réduction de la contagiosité; exclusion non requise en milieu de garde si l’enfant est confortable et sans sécrétions abondantes.", "en": "Reduced infectivity; daycare exclusion not required if child is comfortable without profuse discharge." },
+      "actionIfNotImproved": { "fr": "Poursuivre l’hygiène oculaire stricte et surveiller l’évolution clinique.", "en": "Continue strict ocular hygiene and monitor clinical evolution." },
+      "citationRef": "qc-milieu-garde"
+    },
+    {
+      "id": "fu-48h-and-7d",
+      "timeframe": { "fr": "48 heures puis 5 à 7 jours", "en": "48 hours and 5 to 7 days" },
+      "criteria": { "fr": "Amélioration nette à 48 h et résolution à 7 jours maximum.", "en": "Clear improvement by 48 h and full resolution by day 7." },
+      "actionIfNotImproved": { "fr": "Référer vers un optométriste ou un service médical en l’absence d’amélioration à 48 h ou de persistance au jour 7.", "en": "Refer to an optometrist or physician if unimproved at 48 h or persistent at day 7." },
+      "citationRef": "aafp-conjunctivitis-2024"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "screen-vision-red-flags", "label": { "fr": "Exclure baisse de vision, photophobie, douleur profonde et traumatisme.", "en": "Rule out vision change, photophobia, deep pain, and trauma." }, "citationRef": "aafp-conjunctivitis-2024" },
+    { "id": "screen-contact-lens", "label": { "fr": "Vérifier le port de lentilles cornéennes et appliquer la règle des fluoroquinolones + suivi 12–24 h.", "en": "Verify contact lens use and apply fluoroquinolone + 12–24 h follow-up rule." }, "citationRef": "cdc-conjunctivitis" },
+    { "id": "confirm-age-over-1y", "label": { "fr": "Confirmer l’âge >= 1 an et l’absence d’antécédent oculaire exclu.", "en": "Confirm age >= 1 year and absence of excluded ocular history." }, "citationRef": "cdc-conjunctivitis" }
+  ],
+  "actionTemplates": [
+    { "id": "record-ocular-assessment", "label": { "fr": "Consigner l’évaluation oculaire PL 67 et la date de réévaluation au dossier local.", "en": "Document Bill 67 ocular assessment and review date in local record." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-pl67-conjonctivite-bacterienne"
+  ]
+}

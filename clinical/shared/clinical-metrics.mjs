@@ -182,7 +182,7 @@ export function calculateClCr({ age, sex, weightKg, creatinineUmol, creatinineUn
  * Body mass index in kg/m², one decimal. Both inputs are required and bounded: an impossible weight
  * or height refuses the metric instead of producing a category from a guessed value.
  */
-export function calculateBmi({ weightKg, heightCm } = {}) {
+export function calculateBmi({ weightKg, heightCm, age = null } = {}) {
   const missing = [];
   const weight = Number(weightKg);
   if (!isNumber(weight) || weight < 1 || weight > 400) missing.push('weight-invalid');
@@ -190,7 +190,10 @@ export function calculateBmi({ weightKg, heightCm } = {}) {
   if (!isNumber(height) || height < 30 || height > 260) missing.push('height-invalid');
   if (missing.length) return { value: null, unit: 'kg/m2', category: null, missing };
   const value = Math.round((weight / ((height / 100) ** 2)) * 10) / 10;
-  const category = value < 18.5 ? 'underweight' : value < 25 ? 'normal' : value < 30 ? 'overweight' : 'obese';
+  const isPediatric = typeof age === 'number' && Number.isFinite(age) && age >= 0 && age < 18;
+  const category = isPediatric
+    ? 'pediatric-use-percentile'
+    : (value < 18.5 ? 'underweight' : value < 25 ? 'normal' : value < 30 ? 'overweight' : 'obese');
   return { value, unit: 'kg/m2', category, missing: [], details: { weightKg: weight, heightCm: height } };
 }
 
@@ -568,8 +571,10 @@ const latestBy = (rows, dateOf) => rows
   .sort((left, right) => String(dateOf(right) ?? '').localeCompare(String(dateOf(left) ?? '')))[0] ?? null;
 
 const numericValue = (row) => {
-  if (!row) return null;
-  const value = Number(String(row.value ?? '').replace(',', '.'));
+  if (!row || row.value === null || row.value === undefined || typeof row.value === 'boolean') return null;
+  const raw = String(row.value).trim();
+  if (!raw) return null;
+  const value = Number(raw.replace(',', '.'));
   return isNumber(value) ? value : null;
 };
 
@@ -612,7 +617,7 @@ export function computeDashboardMetrics({ form, clinical = {}, now = new Date() 
   const sex = identity.sex === 'female' || identity.sex === 'male' ? identity.sex : null;
   const weightKg = positiveNumber(meta.techBiometrics?.weightKg) ?? positiveNumber(identity.weightKg);
   const heightCm = positiveNumber(meta.techBiometrics?.heightCm) ?? positiveNumber(identity.heightCm);
-  const bmi = calculateBmi({ weightKg, heightCm });
+  const bmi = calculateBmi({ weightKg, heightCm, age });
   const ibw = calculateIdealAndAdjustedWeight({ age, sex, weightKg, heightCm });
   const bsa = calculateBsaMosteller({ weightKg, heightCm });
 
@@ -635,7 +640,8 @@ export function computeDashboardMetrics({ form, clinical = {}, now = new Date() 
     creatinineUnit: creatinine?.unit ?? 'umol/L', collectedOn: creatinine?.collectedOn,
   });
 
-  const labDfge = labNumber(labs, 'dfge');
+  const labDfgeRaw = labNumber(labs, 'dfge');
+  const labDfge = labDfgeRaw && labDfgeRaw.value > 0 && labDfgeRaw.value <= 200 ? labDfgeRaw : null;
   const dfge = labDfge
     ? { value: labDfge.value, unit: labDfge.unit || 'mL/min/1.73m2', collectedOn: labDfge.collectedOn }
     : { value: null, unit: 'mL/min/1.73m2', missing: ['dfge-missing'] };
@@ -695,20 +701,21 @@ export function computeDashboardMetrics({ form, clinical = {}, now = new Date() 
   });
 
   // Smoking flows from Validation Tech / ATP complements or the patient form (or explicit boolean
-  // if provided); treatedHta defaults to false unless checked by the pharmacist inside the FRS card.
+  // if provided). Both explicit FRS acknowledgement and treatedHta status are required before
+  // emitting a percentage from the unvalidated transcribed CHD table.
   const smokingChoice = techComp.smoking ?? answers.smoking;
   const smoker = techComp.smoking === 'yes' ? true
     : (techComp.smoking === 'no' || techComp.smoking === 'former') ? false
       : typeof meta.evaluation?.smoker === 'boolean' ? meta.evaluation.smoker
         : smokingChoice === 'yes' ? true
           : (smokingChoice === 'no' || smokingChoice === 'former') ? false : null;
-  const treatedHta = meta.evaluation?.treatedHta === true;
+  const treatedHta = typeof meta.evaluation?.treatedHta === 'boolean' ? meta.evaluation.treatedHta : null;
 
   const frs = calculateFrs({
     age, sex, cholTotalMmol: chol?.value, hdlMmol: hdl?.value, ldlMmol: ldl?.value,
     sbp: latestBp ? Number(latestBp.sbp) : null, smoker, treatedHta,
     cholDate: chol?.collectedOn, hdlDate: hdl?.collectedOn, bpDate: latestBp?.measuredOn,
-    modelAcknowledged: true,
+    modelAcknowledged: meta.evaluation?.frsModelAcknowledged === true,
   });
 
   return {
@@ -795,21 +802,26 @@ const briefVitals = (vitals) => (Array.isArray(vitals) ? vitals : []).map((row) 
   const month = monthOnly(row?.measuredOn);
   if (month) entry.measuredOn = month;
   for (const key of ['sbp', 'dbp', 'pulse', 'glycemia']) {
-    const number = Number(row?.[key]);
-    if (isNumber(number)) entry[key] = number;
+    const raw = row?.[key];
+    if (raw === null || raw === undefined || typeof raw === 'boolean' || String(raw).trim() === '') continue;
+    const number = Number(String(raw).replace(',', '.'));
+    if (isNumber(number) && number > 0) entry[key] = number;
   }
   return entry;
 });
 
 const briefLabs = (labs, identity) => (Array.isArray(labs) ? labs : []).map((row) => {
   const definition = labDefinition(row?.analyte);
+  const availability = row?.availability === 'not-available' || row?.availability === 'not-checked'
+    ? row.availability : 'available';
   const entry = {
     analyte: definition ? definition.id : (cleanText(row?.analyte, identity) ?? 'other'),
-    availability: row?.availability === 'not-available' || row?.availability === 'not-checked'
-      ? row.availability : 'available',
+    availability,
   };
-  const value = numericValue(row);
-  if (value !== null) entry.value = value;
+  if (availability === 'available') {
+    const value = numericValue(row);
+    if (value !== null) entry.value = value;
+  }
   if (typeof row?.unit === 'string' && row.unit) entry.unit = row.unit.slice(0, 20);
   const month = monthOnly(row?.collectedOn);
   if (month) entry.collectedOn = month;
@@ -1137,18 +1149,169 @@ export function projectDashboardCaseJsonLd({
 
 const valueOr = (value, fallback) => (value === undefined || value === null || value === '' ? fallback : String(value));
 
-/**
- * Clean local copy for the pharmacy's own software: identity, clinical rows, metrics, notes and
- * follow-ups. It carries PHI and exists only for an explicit, local staff paste — the AI-facing copy
- * is `buildZeroPiiAiBrief`, which never contains any of this.
- */
-export function buildLocalPharmacyCopy({
-  caseCode, form, clinical = {}, metrics = null, notes = [], followUps = [],
-} = {}) {
-  const identity = form?.identity ?? {};
-  const rawAnswers = form?.answers ?? {};
-  const meta = clinical ?? {};
-  const techComp = meta.techComplements && typeof meta.techComplements === 'object' ? meta.techComplements : {};
+const FR_SEX_LABELS = Object.freeze({
+  female: 'Féminin',
+  male: 'Masculin',
+  other: 'Autre',
+});
+
+const FR_INTENT_LABELS = Object.freeze({
+  consultation: 'Consultation',
+  symptoms: 'Symptômes',
+  renewal: 'Renouvellement',
+  'chronic-followup': 'Suivi chronique',
+  prevention: 'Prévention',
+  vaccination: 'Vaccination',
+  cou: 'Contraception orale d’urgence (COU)',
+  voyage: 'Santé voyage',
+  travel: 'Santé voyage',
+  'nouveau-dossier': 'Nouveau dossier',
+  'new-rx': 'Nouveau dossier',
+  other: 'Autre',
+});
+
+const FR_ACT_LABELS = Object.freeze({
+  consultation: 'Consultation pharmacien',
+  adaptation: 'Ajustement / modification de thérapie',
+  prolongation: 'Prolongation d’ordonnance',
+  'minor-ailment': 'Condition mineure / prophylaxie',
+  'otc-recommendation': 'Recommandation MVL / mesures non pharmacologiques',
+  referral: 'Orientation / référence médicale',
+  vaccination: 'Évaluation / administration vaccinale',
+  other: 'Autre acte clinique',
+});
+
+const FR_ANSWER_LABELS = Object.freeze({
+  reason: 'Motif',
+  forSelf: 'Demande pour',
+  alreadyConsulted: 'Déjà consulté',
+  familyDoctorAware: 'Médecin de famille informé',
+  onset: 'Début / durée',
+  course: 'Évolution',
+  intensity: 'Intensité',
+  location: 'Localisation',
+  quality: 'Description',
+  onsetCircumstances: 'Circonstances d’apparition',
+  aggravating: 'Facteurs aggravants',
+  relieving: 'Facteurs soulageants',
+  associated: 'Symptômes associés',
+  labs: 'Valeurs / résultats',
+  tried: 'Déjà essayé',
+  product: 'Produit ou médicament concerné',
+  productRecommendedBy: 'Recommandé par',
+  smoking: 'Tabac / vapotage',
+  smokingAmount: 'Quantité de tabac',
+  alcohol: 'Alcool',
+  alcoholPerWeek: 'Consommation d’alcool',
+  otherPharmacy: 'Autre pharmacie',
+  otherPharmacyDetails: 'Précisions autre pharmacie',
+  medsChanged: 'Médicaments cessés ou modifiés',
+  medsChangedDetails: 'Précisions médicaments modifiés',
+  otcNatural: 'MVL / produits naturels',
+  otcNaturalDetails: 'Précisions MVL / produits naturels',
+  other: 'Autres précisions',
+});
+
+const FR_ANSWER_VALUES = Object.freeze({
+  self: 'Le patient lui-même',
+  other: 'Une autre personne',
+  yes: 'Oui',
+  no: 'Non',
+  unknown: 'Ne sait pas',
+  former: 'Ancien fumeur',
+  sudden: 'Soudain',
+  progressive: 'Progressif',
+  'not-applicable': 'Sans objet',
+  undisclosed: 'Non précisé',
+});
+
+const FR_BMI_CATEGORIES = Object.freeze({
+  underweight: 'Maigreur',
+  normal: 'Normal',
+  overweight: 'Embonpoint',
+  obese: 'Obésité',
+});
+
+const FR_FRS_CATEGORIES = Object.freeze({
+  low: 'Risque faible',
+  intermediate: 'Risque intermédiaire',
+  high: 'Risque élevé',
+});
+
+const FR_VITAL_KINDS = Object.freeze({
+  'blood-pressure': 'Tension artérielle',
+  glycemia: 'Glycémie',
+  'heart-rate': 'Fréquence cardiaque',
+  temperature: 'Température',
+});
+
+const FR_FOLLOWUP_STATUS = Object.freeze({
+  pending: 'En cours',
+  completed: 'Terminé',
+  cancelled: 'Annulé',
+});
+
+const FR_LAB_AVAILABILITY = Object.freeze({
+  'not-available': 'Non disponible',
+  'not-checked': 'Non vérifié',
+});
+
+const DEFAULT_NEGATIVE_BOILERPLATE_KEYS = new Set([
+  'forSelf', 'alreadyConsulted', 'familyDoctorAware',
+  'smoking', 'alcohol', 'otherPharmacy', 'medsChanged', 'otcNatural',
+]);
+
+const SKIPPED_ANSWER_KEYS = new Set(['category', 'photoAttachment', 'dynamicQa']);
+
+const frChoice = (value) => {
+  const key = String(value ?? '').trim();
+  return FR_ANSWER_VALUES[key] ?? key;
+};
+
+function formatDynamicQaLines(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const item of list) {
+    if (!item || typeof item !== 'object') {
+      const s = String(item ?? '').trim();
+      if (s && s !== '[object Object]') out.push(`- ${s}`);
+      continue;
+    }
+    const q = String(item.question ?? item.label ?? '').trim();
+    const rawAns = Array.isArray(item.answer)
+      ? item.answer.map((x) => frChoice(x)).filter(Boolean).join(', ')
+      : frChoice(item.answer ?? '');
+    if (!q && !rawAns) continue;
+    out.push(q ? `- ${q} : ${rawAns || '—'}` : `- ${rawAns}`);
+  }
+  return out;
+}
+
+function formatSafeAnswerValue(value) {
+  if (Array.isArray(value)) {
+    const items = value.map((item) => {
+      if (item && typeof item === 'object') {
+        const q = String(item.question ?? item.label ?? '').trim();
+        const a = frChoice(item.answer ?? item.value ?? '');
+        if (q || a) return q ? `${q} : ${a}` : a;
+        return '';
+      }
+      return frChoice(item);
+    }).filter(Boolean);
+    return items.join(' ; ');
+  }
+  if (value && typeof value === 'object') {
+    const label = String(value.label ?? value.question ?? '').trim();
+    const val = frChoice(value.answer ?? value.value ?? '');
+    if (label && val) return `${label} : ${val}`;
+    if (val) return val;
+    if (label) return label;
+    return '';
+  }
+  return frChoice(value);
+}
+
+function mergeAnswersForCopy(rawAnswers = {}, techComp = {}) {
   const answers = { ...rawAnswers };
   for (const key of [
     'smoking', 'smokingAmount', 'alcohol', 'alcoholPerWeek',
@@ -1159,6 +1322,104 @@ export function buildLocalPharmacyCopy({
       answers[key] = techComp[key];
     }
   }
+  return answers;
+}
+
+function computedCalculatorLines(resolved) {
+  const lines = [];
+  if (resolved?.bmi?.value !== null && resolved?.bmi?.value !== undefined) {
+    const cat = FR_BMI_CATEGORIES[resolved.bmi.category] ?? resolved.bmi.category;
+    lines.push(`IMC: ${resolved.bmi.value} ${resolved.bmi.unit}${cat ? ` (${cat})` : ''}`);
+  }
+  if (resolved?.ibw?.value) {
+    lines.push(`Poids idéal (Devine): ${resolved.ibw.value} kg${resolved.ibw.adjBwKg ? ` | ajusté ${resolved.ibw.adjBwKg} kg` : ''}`);
+  }
+  if (resolved?.bsa?.value) lines.push(`Surface corporelle (Mosteller): ${resolved.bsa.value} m²`);
+  if (resolved?.clcr?.value !== null && resolved?.clcr?.value !== undefined) {
+    lines.push(`ClCr (Cockcroft-Gault): ${resolved.clcr.value} ${resolved.clcr.unit}`);
+  }
+  if (resolved?.clcrAdjusted?.value) {
+    lines.push(`ClCr (poids ajusté): ${resolved.clcrAdjusted.value} ${resolved.clcrAdjusted.unit}`);
+  }
+  if (resolved?.dfge?.value !== null && resolved?.dfge?.value !== undefined) {
+    lines.push(`DFGe: ${resolved.dfge.value} ${resolved.dfge.unit}${resolved.dfge.collectedOn ? ` (${resolved.dfge.collectedOn})` : ''}`);
+  }
+  if (resolved?.egfrCkdEpi?.value !== null && resolved?.egfrCkdEpi?.value !== undefined) {
+    const egfr = resolved.egfrCkdEpi;
+    lines.push(`DFGe CKD-EPI 2021: ${egfr.value} ${egfr.unit}${resolved?.ckdStage ? ` [${resolved.ckdStage}]` : ''}${egfr.collectedOn ? ` (${egfr.collectedOn})` : ''}`);
+  }
+  const frs = resolved?.frs;
+  if (frs?.score !== null && frs?.score !== undefined) {
+    const frsCat = FR_FRS_CATEGORIES[frs.category] ?? frs.category;
+    lines.push(`FRS 10 ans (risque coronarien / CHD, table transcrite non validée — hors MCV totale SCC): ${frs.score} % (${frsCat}) — ${frs.points} points`);
+  }
+  if (resolved?.nonHdl?.value !== null && resolved?.nonHdl?.value !== undefined) {
+    lines.push(`Cholestérol non-HDL: ${resolved.nonHdl.value} mmol/L${resolved.nonHdl.cholHdlRatio ? ` | ratio ${resolved.nonHdl.cholHdlRatio}` : ''}`);
+  }
+  if (resolved?.map?.value) lines.push(`PAM: ${resolved.map.value} mmHg (PP ${resolved.map.pulsePressure} mmHg)`);
+  if (resolved?.correctedCalcium?.value) lines.push(`Calcium corrigé: ${resolved.correctedCalcium.value} mmol/L`);
+  if (resolved?.fib4?.value !== null && resolved?.fib4?.value !== undefined) {
+    lines.push(`Score FIB-4: ${resolved.fib4.value} (${resolved.fib4.category})`);
+  }
+  if (resolved?.eag?.value) lines.push(`Glycémie moyenne estimée (eAG): ${resolved.eag.value} mmol/L`);
+  if (resolved?.correctedSodium?.value) lines.push(`Sodium corrigé: ${resolved.correctedSodium.value} mmol/L`);
+  return lines;
+}
+
+function vitalLines(vitals) {
+  const out = [];
+  for (const row of Array.isArray(vitals) ? vitals : []) {
+    if (!row || typeof row !== 'object') continue;
+    const parts = [FR_VITAL_KINDS[row.kind] ?? valueOr(row.kind, 'Mesure')];
+    if (row.sbp !== undefined && row.sbp !== null) {
+      parts.push(`TA ${row.sbp}${row.dbp !== undefined && row.dbp !== null ? `/${row.dbp}` : ''} mmHg`);
+    }
+    if (row.pulse !== undefined && row.pulse !== null) parts.push(`pouls ${row.pulse}/min`);
+    if (row.glycemia !== undefined && row.glycemia !== null) parts.push(`glycémie ${row.glycemia} mmol/L`);
+    if (row.measuredOn) parts.push(String(row.measuredOn));
+    out.push(parts.join(' — '));
+  }
+  return out;
+}
+
+function labLines(labs) {
+  const out = [];
+  for (const row of Array.isArray(labs) ? labs : []) {
+    if (!row || typeof row !== 'object') continue;
+    const definition = labDefinition(row?.analyte);
+    const name = definition ? definition.label.fr : valueOr(row?.analyte, '');
+    const core = [name, valueOr(row?.value, ''), valueOr(row?.unit, '')].filter(Boolean).join(' ');
+    const datePart = row?.collectedOn ? ` (${row.collectedOn})` : '';
+    const avail = FR_LAB_AVAILABILITY[row?.availability];
+    const availPart = avail ? ` [${avail}]` : '';
+    if (core) out.push(`${core}${datePart}${availPart}`);
+  }
+  return out;
+}
+
+function followUpLines(followUps) {
+  const out = [];
+  for (const entry of Array.isArray(followUps) ? followUps : []) {
+    if (!entry || typeof entry !== 'object') continue;
+    const status = FR_FOLLOWUP_STATUS[entry.status] ?? valueOr(entry.status, 'En cours');
+    out.push([status, entry.dueOn || null, entry.note || null].filter(Boolean).join(' — '));
+  }
+  return out;
+}
+
+/**
+ * Clean local copy for the pharmacy's own software: identity, pharmacist SOAP/intervention note,
+ * clinical rows, computed metrics, notes and follow-ups — 100% French, zero `[object Object]` or
+ * empty placeholder noise. It carries PHI and exists only for local staff paste.
+ */
+export function buildLocalPharmacyCopy({
+  caseCode, form, clinical = {}, metrics = null, notes = [], followUps = [],
+} = {}) {
+  const identity = form?.identity ?? {};
+  const rawAnswers = form?.answers ?? {};
+  const meta = clinical ?? {};
+  const techComp = meta.techComplements && typeof meta.techComplements === 'object' ? meta.techComplements : {};
+  const answers = mergeAnswersForCopy(rawAnswers, techComp);
   const mergedAllergies = textValue(techComp.allergies).trim() ? techComp.allergies : identity.allergies;
   const mergedIntolerances = textValue(techComp.intolerances).trim() ? techComp.intolerances : identity.intolerances;
   const resolved = metrics ?? computeDashboardMetrics({ form, clinical: meta });
@@ -1171,117 +1432,274 @@ export function buildLocalPharmacyCopy({
   lines.push(`CONSULTATION ${valueOr(caseCode, '')}`.trim());
   lines.push('', 'PATIENT');
   add('Nom', [identity.firstName, identity.lastName].filter(Boolean).join(' ') || identity.fullName);
-  add('Date de naissance', identity.dateOfBirth);
+  add('Date de naissance', asDateOnly(identity.dateOfBirth));
   add('RAMQ', identity.ramq);
-  add('Sexe', identity.sex);
+  add('Sexe', FR_SEX_LABELS[identity.sex] ?? identity.sex);
   add('Téléphone', identity.phone);
   add('Téléphone (autre)', identity.phoneAlt);
   add('Courriel', identity.email);
   add('Adresse', identity.address);
   add('Code postal', identity.postalCode);
-  add('Personne à joindre en cas d\'urgence', identity.emergencyContact);
+  add('Personne à joindre en cas d’urgence', identity.emergencyContact);
   add('Médecin traitant', identity.physician);
   add('Allergies', mergedAllergies);
   add('Intolérances', mergedIntolerances);
-  add('Grossesse', identity.pregnant);
-  add('Date d\'accouchement prévue', identity.dueDate);
-  add('Allaitement', identity.breastfeeding);
+  add('Grossesse', identity.pregnant ? frChoice(identity.pregnant) : null);
+  add('Date d’accouchement prévue', asDateOnly(identity.dueDate));
+  add('Allaitement', identity.breastfeeding ? frChoice(identity.breastfeeding) : null);
   add('Poids (kg)', resolved?.weightKg ?? identity.weightKg);
   add('Taille (cm)', resolved?.heightCm ?? identity.heightCm);
 
-  lines.push('', 'MOTIF ET RÉPONSES');
-  add('Intention', form?.intent ?? form?.reportedIntent);
+  const evaluation = meta.evaluation && typeof meta.evaluation === 'object' ? meta.evaluation : null;
+  const assessmentText = textValue(evaluation?.assessment).trim();
+  const intervention = meta.intervention && typeof meta.intervention === 'object' ? meta.intervention : null;
+  const interventionSummary = textValue(intervention?.summary).trim();
+  const patientSummary = textValue(intervention?.patientSummary).trim();
+  const clarificationText = textValue(meta.pharmacistClarification).trim();
+  const hasPharmacistNote = Boolean(assessmentText || interventionSummary);
+
+  if (hasPharmacistNote || patientSummary || clarificationText || intervention?.actType) {
+    lines.push('', 'NOTE CLINIQUE & INTERVENTION');
+    if (intervention?.actType) add('Acte', FR_ACT_LABELS[intervention.actType] ?? intervention.actType);
+    if (assessmentText) lines.push(assessmentText);
+    if (interventionSummary && !assessmentText.includes(interventionSummary)) {
+      lines.push('', `Notes d’intervention :\n${interventionSummary}`);
+    }
+    if (clarificationText && !assessmentText.includes(clarificationText)) {
+      add('Précisions du pharmacien', clarificationText);
+    }
+    if (evaluation?.pharmInitials) add('Initiales pharmacien', evaluation.pharmInitials);
+    if (patientSummary) lines.push('', 'RÉSUMÉ POUR LE PATIENT', patientSummary);
+  }
+
+  const calcLines = computedCalculatorLines(resolved);
+  if (calcLines.length) {
+    lines.push('', 'CALCULS', ...calcLines);
+  }
+
+  const vLines = vitalLines(meta.vitals);
+  if (vLines.length) {
+    lines.push('', 'SIGNES VITAUX', ...vLines);
+  }
+
+  const lLines = labLines(meta.labs);
+  if (lLines.length) {
+    lines.push('', 'LABORATOIRES', ...lLines);
+  }
+
+  const motifLines = [];
+  const rawIntent = form?.intent ?? form?.reportedIntent;
+  if (rawIntent) motifLines.push(`Type de demande: ${FR_INTENT_LABELS[rawIntent] ?? rawIntent}`);
+  if (answers.reason) motifLines.push(`Motif: ${formatSafeAnswerValue(answers.reason)}`);
   for (const [key, value] of Object.entries(answers)) {
+    if (key === 'reason' || SKIPPED_ANSWER_KEYS.has(key)) continue;
     if (value === undefined || value === null || value === '') continue;
-    lines.push(`${key}: ${Array.isArray(value) ? value.join(', ') : String(value)}`);
+    if (hasPharmacistNote && DEFAULT_NEGATIVE_BOILERPLATE_KEYS.has(key)) {
+      if ((key === 'forSelf' && value === 'self') || value === 'no') continue;
+    }
+    const formatted = formatSafeAnswerValue(value);
+    if (!formatted) continue;
+    motifLines.push(`${FR_ANSWER_LABELS[key] ?? key}: ${formatted}`);
   }
-
-  lines.push('', 'CALCULS');
-  const bmi = resolved?.bmi;
-  add('IMC', bmi?.value === null || bmi?.value === undefined ? 'Non disponible'
-    : `${bmi.value} ${bmi.unit}${bmi.category ? ` (${bmi.category})` : ''}`);
-  if (resolved?.ibw?.value) add('Poids idéal (Devine)', `${resolved.ibw.value} kg${resolved.ibw.adjBwKg ? ` | ajusté ${resolved.ibw.adjBwKg} kg` : ''}`);
-  if (resolved?.bsa?.value) add('BSA (Mosteller)', `${resolved.bsa.value} m2`);
-  const clcr = resolved?.clcr;
-  add('ClCr (Cockcroft-Gault)', clcr?.value === null || clcr?.value === undefined ? 'Non disponible'
-    : `${clcr.value} ${clcr.unit}`);
-  if (resolved?.clcrAdjusted?.value) add('ClCr (poids ajusté)', `${resolved.clcrAdjusted.value} ${resolved.clcrAdjusted.unit}`);
-  const dfge = resolved?.dfge;
-  add('DFGe', dfge?.value === null || dfge?.value === undefined ? 'Non disponible'
-    : `${dfge.value} ${dfge.unit}${dfge.collectedOn ? ` (${dfge.collectedOn})` : ''}`);
-  const egfr = resolved?.egfrCkdEpi;
-  add('DFGe CKD-EPI 2021', egfr?.value === null || egfr?.value === undefined ? 'Non disponible'
-    : `${egfr.value} ${egfr.unit}${resolved?.ckdStage ? ` [${resolved.ckdStage}]` : ''}${egfr.collectedOn ? ` (${egfr.collectedOn})` : ''}`);
-  const frs = resolved?.frs;
-  add('FRS 10 ans', frs?.score === null || frs?.score === undefined ? 'Non disponible'
-    : `${frs.score} % (${frs.category}) — ${frs.points} points`);
-  if (resolved?.nonHdl?.value !== null && resolved?.nonHdl?.value !== undefined) {
-    add('Non-HDL', `${resolved.nonHdl.value} mmol/L${resolved.nonHdl.cholHdlRatio ? ` | ratio ${resolved.nonHdl.cholHdlRatio}` : ''}`);
+  const qaLines = formatDynamicQaLines(answers.dynamicQa);
+  if (qaLines.length) {
+    motifLines.push('Questions ciblées :', ...qaLines);
   }
-  if (resolved?.map?.value) add('PAM', `${resolved.map.value} mmHg (PP ${resolved.map.pulsePressure} mmHg)`);
-  if (resolved?.correctedCalcium?.value) add('Calcium corrigé', `${resolved.correctedCalcium.value} mmol/L`);
-  if (resolved?.fib4?.value !== null && resolved?.fib4?.value !== undefined) add('FIB-4', `${resolved.fib4.value} (${resolved.fib4.category})`);
-  if (resolved?.eag?.value) add('Glycémie moyenne estimée (eAG)', `${resolved.eag.value} mmol/L`);
-  if (resolved?.correctedSodium?.value) add('Sodium corrigé', `${resolved.correctedSodium.value} mmol/L`);
-
-  lines.push('', 'SIGNES VITAUX');
-  const vitals = Array.isArray(meta.vitals) ? meta.vitals : [];
-  if (!vitals.length) lines.push('Aucun.');
-  for (const row of vitals) {
-    const parts = [valueOr(row.kind, 'vital')];
-    if (row.sbp !== undefined && row.sbp !== null) parts.push(`TA ${row.sbp}${row.dbp !== undefined && row.dbp !== null ? `/${row.dbp}` : ''}`);
-    if (row.pulse !== undefined && row.pulse !== null) parts.push(`pouls ${row.pulse}`);
-    if (row.glycemia !== undefined && row.glycemia !== null) parts.push(`glycémie ${row.glycemia} mmol/L`);
-    if (row.measuredOn) parts.push(String(row.measuredOn));
-    lines.push(parts.join(' — '));
-  }
-
-  lines.push('', 'LABORATOIRES');
-  const labs = Array.isArray(meta.labs) ? meta.labs : [];
-  if (!labs.length) lines.push('Aucun.');
-  for (const row of labs) {
-    const definition = labDefinition(row?.analyte);
-    const name = definition ? definition.label.fr : valueOr(row?.analyte, '');
-    lines.push(`${name} ${valueOr(row?.value, '')} ${valueOr(row?.unit, '')}`
-      + `${row?.collectedOn ? ` (${row.collectedOn})` : ''} [${valueOr(row?.availability, 'available')}]`);
+  if (motifLines.length) {
+    lines.push('', 'MOTIF ET RÉPONSES', ...motifLines);
   }
 
   const pl67 = meta.pl67 ?? form?.pl67 ?? null;
   if (pl67 && typeof pl67 === 'object') {
-    lines.push('', 'PL67');
-    add('Activité', pl67.activityCategory);
-    add('Date de service', pl67.serviceDate);
-    add('Confirmé', pl67.confirmed === true ? 'oui' : 'non');
+    const plLines = [];
+    if (pl67.activityCategory) plLines.push(`Activité: ${pl67.activityCategory}`);
+    if (pl67.serviceDate) plLines.push(`Date de service: ${pl67.serviceDate}`);
+    if (pl67.confirmed === true) plLines.push('Confirmé: Oui');
     for (const [id, dimension] of Object.entries(pl67.dimensions ?? {})) {
-      add(`Dimension ${id}`, [dimension?.state, dimension?.reason].filter(Boolean).join(' — '));
+      const desc = [dimension?.state, dimension?.reason].filter(Boolean).join(' — ');
+      if (desc) plLines.push(`Dimension ${id}: ${desc}`);
+    }
+    if (plLines.length) lines.push('', 'PL67', ...plLines);
+  }
+
+  const noteLines = [];
+  for (const note of Array.isArray(notes) ? notes : []) {
+    if (note === undefined || note === null) continue;
+    if (typeof note === 'string') {
+      if (note.trim()) noteLines.push(note.trim());
+    } else {
+      const entry = [note.createdAt, note.author, note.text ?? note.note].filter(Boolean).join(' — ');
+      if (entry.trim()) noteLines.push(entry.trim());
     }
   }
-  const intervention = meta.intervention ?? null;
-  if (intervention && typeof intervention === 'object') {
-    lines.push('', 'INTERVENTION');
-    add('Acte', intervention.actType);
-    add('Résumé', intervention.summary);
+  if (noteLines.length) {
+    lines.push('', 'NOTES', ...noteLines);
   }
 
-  lines.push('', 'NOTES');
-  const noteList = Array.isArray(notes) ? notes : [];
-  if (!noteList.length) lines.push('Aucune note.');
-  for (const note of noteList) {
-    if (note === undefined || note === null) continue;
-    if (typeof note === 'string') lines.push(note);
-    else lines.push([note.createdAt, note.author, note.text ?? note.note].filter(Boolean).join(' — '));
-  }
-
-  lines.push('', 'SUIVIS');
-  const followUpList = Array.isArray(followUps) ? followUps : [];
-  if (!followUpList.length) lines.push('Aucun.');
-  for (const entry of followUpList) {
-    if (entry === undefined || entry === null) continue;
-    lines.push(`${valueOr(entry.status, 'pending')}${entry.dueOn ? ` — ${entry.dueOn}` : ''}`
-      + `${entry.note ? ` — ${entry.note}` : ''}`);
+  const fLines = followUpLines(followUps);
+  if (fLines.length) {
+    lines.push('', 'SUIVIS', ...fLines);
   }
 
   return lines.join('\n').trim();
+}
+
+/**
+ * Focused, ready-to-paste clinical note for the pharmacist's software: leads with the
+ * finalized SOAP / structured evaluation note and act when available, adding only non-empty
+ * clinical context; falls back to `buildLocalPharmacyCopy` if no pharmacist note is drafted yet.
+ */
+export function buildPharmacistNoteCopy({
+  caseCode, form, clinical = {}, metrics = null, notes = [], followUps = [],
+} = {}) {
+  const meta = clinical ?? {};
+  const evaluation = meta.evaluation && typeof meta.evaluation === 'object' ? meta.evaluation : null;
+  const intervention = meta.intervention && typeof meta.intervention === 'object' ? meta.intervention : null;
+  const assessmentText = textValue(evaluation?.assessment).trim();
+  const interventionSummary = textValue(intervention?.summary).trim();
+
+  if (!assessmentText && !interventionSummary) {
+    return buildLocalPharmacyCopy({ caseCode, form, clinical: meta, metrics, notes, followUps });
+  }
+
+  const identity = form?.identity ?? {};
+  const techComp = meta.techComplements && typeof meta.techComplements === 'object' ? meta.techComplements : {};
+  const resolved = metrics ?? computeDashboardMetrics({ form, clinical: meta });
+  const mergedAllergies = textValue(techComp.allergies).trim() || textValue(identity.allergies).trim();
+  const who = [identity.firstName, identity.lastName].filter(Boolean).join(' ')
+    || identity.fullName
+    || identity.ramq
+    || '';
+  const ageBit = resolved?.age !== null && resolved?.age !== undefined ? `${resolved.age} ans` : '';
+  const sexBit = FR_SEX_LABELS[identity.sex] ?? '';
+  const patientBits = [
+    who,
+    identity.ramq && identity.ramq !== who ? `RAMQ ${identity.ramq}` : '',
+    ageBit,
+    sexBit,
+    mergedAllergies ? `Allergies : ${mergedAllergies}` : '',
+  ].filter(Boolean);
+
+  const lines = [
+    `NOTE CLINIQUE${caseCode ? ` — ${caseCode}` : ''}`,
+    ...(patientBits.length ? [`Patient : ${patientBits.join(' · ')}`] : []),
+    ...(intervention?.actType ? [`Acte : ${FR_ACT_LABELS[intervention.actType] ?? intervention.actType}`] : []),
+  ];
+
+  if (assessmentText) {
+    lines.push('', assessmentText);
+  }
+  if (interventionSummary && !assessmentText.includes(interventionSummary)) {
+    lines.push('', `Notes d’intervention :\n${interventionSummary}`);
+  }
+
+  const objBits = [
+    ...vitalLines(meta.vitals),
+    ...labLines(meta.labs),
+    ...computedCalculatorLines(resolved),
+  ];
+  if (objBits.length) {
+    lines.push('', 'Données objectives consignées :', ...objBits.map((line) => `- ${line}`));
+  }
+
+  const fLines = followUpLines(followUps);
+  if (fLines.length) {
+    lines.push('', 'Suivis planifiés :', ...fLines.map((line) => `- ${line}`));
+  }
+
+  if (evaluation?.pharmInitials) {
+    lines.push('', `Pharmacien : ${evaluation.pharmInitials}`);
+  }
+  return lines.join('\n').trim();
+}
+
+const CORE_CALCULATOR_IDS = Object.freeze(['bmi', 'clcr', 'egfr', 'frs']);
+const CORE_CALCULATOR_SET = new Set(CORE_CALCULATOR_IDS);
+
+/**
+ * Determine which clinical calculators are relevant to show inline for this case.
+ * Simple acute minor ailments hide weight/renal/Framingham clutter unless computed values
+ * exist or clinical context / AI warrants them.
+ */
+export function inferRelevantCalculators({
+  form = {}, clinical = {}, metrics = null, aiRelevantCalculators = null,
+} = {}) {
+  const meta = clinical ?? {};
+  const resolved = metrics ?? computeDashboardMetrics({ form, clinical: meta });
+  const computed = [];
+  if (resolved?.bmi?.value !== null && resolved?.bmi?.value !== undefined) computed.push('bmi');
+  if (resolved?.clcr?.value !== null && resolved?.clcr?.value !== undefined) computed.push('clcr');
+  if ((resolved?.egfrCkdEpi?.value !== null && resolved?.egfrCkdEpi?.value !== undefined)
+    || (resolved?.dfge?.value !== null && resolved?.dfge?.value !== undefined)) computed.push('egfr');
+  if (resolved?.frs?.score !== null && resolved?.frs?.score !== undefined) computed.push('frs');
+
+  const hasSecondaryComputed = Boolean(
+    resolved?.ibw?.value
+    || resolved?.bsa?.value
+    || (resolved?.nonHdl?.value !== null && resolved?.nonHdl?.value !== undefined)
+    || resolved?.map?.value
+    || resolved?.correctedCalcium?.value
+    || (resolved?.fib4?.value !== null && resolved?.fib4?.value !== undefined)
+    || resolved?.eag?.value
+    || resolved?.correctedSodium?.value,
+  );
+
+  const vitals = Array.isArray(meta.vitals) ? meta.vitals : [];
+  const labs = Array.isArray(meta.labs) ? meta.labs : [];
+  const hasBpVital = vitals.some((v) => v?.kind === 'blood-pressure');
+  const labCodes = new Set(labs.map((l) => labDefinition(l?.analyte)?.id || normalizeWord(l?.analyte)));
+
+  const visibleSet = new Set(computed);
+  if (hasBpVital && labCodes.has('chol_total') && labCodes.has('hdl')) {
+    visibleSet.add('frs');
+  }
+
+  if (Array.isArray(aiRelevantCalculators)) {
+    for (const rawId of aiRelevantCalculators) {
+      const id = String(rawId ?? '').trim().toLowerCase();
+      if (CORE_CALCULATOR_SET.has(id)) visibleSet.add(id);
+    }
+  } else {
+    const answers = form?.answers ?? {};
+    const category = normalizeWord(answers.category || form?.intent || '');
+    const evaluation = meta.evaluation && typeof meta.evaluation === 'object' ? meta.evaluation : {};
+    const qaText = Array.isArray(answers.dynamicQa)
+      ? answers.dynamicQa.map((q) => (q && typeof q === 'object' ? `${q.question ?? ''} ${q.answer ?? ''}` : '')).join(' ')
+      : '';
+    const textBlob = normalizeWord([
+      answers.reason, answers.product, answers.tried, answers.associated,
+      answers.labs, qaText, meta.pharmacistClarification,
+      evaluation.assessment, evaluation.conditions, evaluation.meds,
+      ...(Array.isArray(meta.conditions) ? meta.conditions : []),
+    ].filter(Boolean).join(' '));
+
+    const needsCardio = hasBpVital
+      || labCodes.has('chol_total') || labCodes.has('hdl') || labCodes.has('ldl') || labCodes.has('hba1c')
+      || /\b(hta|hypertens|tension arterielle|pression arterielle|dyslipid|cholesterol|statine|atorvastatin|rosuvastatin|diabet|hba1c|cardiovasc|risque cv|framingham|frs|cessation tabag|tabagisme|angine|coronarien|insuffisance cardiaque)\b/.test(textBlob);
+
+    const needsRenal = labCodes.has('creatinine') || labCodes.has('dfge')
+      || /\b(rein|renal|nephr|irc|ckd|dfg|dfge|clcr|creatinin|urinaire|cystite|pyelo|nitrofurantoin|macrobid|bactrim|cipro|levoflox|valacyclovir|valtrex|famciclovir|acyclovir|aod|doac|apixaban|rivaroxaban|dabigatran|edoxaban|metform|gabapentin|pregabalin|allopurinol|digoxin|lithium|ajustement|insuffisance renale)\b/.test(textBlob);
+
+    const needsBmi = category === 'cou'
+      || positiveNumber(meta.techBiometrics?.weightKg) !== null
+      || positiveNumber(meta.techBiometrics?.heightCm) !== null
+      || /\b(poids|obesite|surpoids|imc|bmi|contracept|levonorgestrel|plan b|ulipristal|glp1|semaglutide|ozempic|wegovy|pediatr|enfant|posologie poids)\b/.test(textBlob);
+
+    if (needsBmi) visibleSet.add('bmi');
+    if (needsRenal) {
+      visibleSet.add('clcr');
+      visibleSet.add('egfr');
+    }
+    if (needsCardio) {
+      visibleSet.add('frs');
+      visibleSet.add('bmi');
+      visibleSet.add('egfr');
+    }
+  }
+
+  const visible = CORE_CALCULATOR_IDS.filter((id) => visibleSet.has(id));
+  const optional = CORE_CALCULATOR_IDS.filter((id) => !visibleSet.has(id));
+  return { visible, optional, computed, hasSecondaryComputed };
 }
 
 // ---- Québec clinical biometrics unit auto-detection & dual formatting ----

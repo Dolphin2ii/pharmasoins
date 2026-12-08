@@ -64,564 +64,137 @@ function actionButton(text, className, action) {
   return button;
 }
 
-function buildDoseOptionsHtml() {
-  return '<option value="">Non précisée</option><option value="1">1re</option><option value="2">2e</option><option value="3">3e</option><option value="4">4e</option>';
+function makeCheckLabel(id, text, className = '') {
+  const label = el('label', className);
+  const input = document.createElement('input');
+  input.id = id;
+  input.type = 'checkbox';
+  label.append(input, ` ${text}`);
+  return label;
 }
 
-function buildManualVaccinesHtml(prefix = '') {
+function makeSelectLabel(labelText, selectId, options, className = '') {
+  const label = el('label', className, labelText);
+  const select = document.createElement('select');
+  select.id = selectId;
+  for (const [val, text] of options) select.append(new Option(text, val));
+  label.append(select);
+  return label;
+}
+
+function buildManualVaccinesNodes(prefix = '') {
+  const doseOptions = [
+    ['', 'Non précisée'],
+    ['1', '1re'],
+    ['2', '2e'],
+    ['3', '3e'],
+    ['4', '4e'],
+  ];
   return MANUAL_VACCINE_KEYS.map((key) => {
     const label = MANUAL_DOSE_VACCINES[key];
     const field = vaccineFieldName(key);
     const checkId = prefix ? `vacc-interestVaccine${field}` : `vacc-vaccine${field}`;
     const wrapId = prefix ? `vacc-interest${field}DoseWrap` : `vacc-${key}DoseWrap`;
     const selectId = prefix ? `vacc-interest${field}Dose` : `vacc-${key}Dose`;
-    return `<div class="vacc-manual-vaccine"><label><input id="${checkId}" type="checkbox" /> ${label}</label><label id="${wrapId}" class="vacc-manual-dose hidden">Dose ${label}<select id="${selectId}">${buildDoseOptionsHtml()}</select></label></div>`;
-  }).join('');
+    const wrap = el('div', 'vacc-manual-vaccine');
+    const doseWrap = makeSelectLabel(`Dose ${label}`, selectId, doseOptions, 'vacc-manual-dose hidden');
+    doseWrap.id = wrapId;
+    wrap.append(makeCheckLabel(checkId, label), doseWrap);
+    return wrap;
+  });
 }
 
-function buildTriageHtml(prefix = '') {
+function buildTriageNode(prefix = '') {
   const p = (name) => (prefix ? `vacc-interest${name}` : `vacc-${name[0].toLowerCase()}${name.slice(1)}`);
-  return `
-    <details id="${p('VaccineTriage')}" class="vacc-vaccine-triage hidden" open>
-      <summary>Critères d’admissibilité</summary>
-      <div class="vacc-triage-content">
-        <p class="vacc-triage-instruction">Cochez les critères auxquels le patient répond oui.</p>
-        <div id="${p('GrippeTriage')}" class="vacc-triage-vaccine hidden">
-          <label>Produit<select id="${p('GrippeProduct')}"><option value="">Choisir</option><option value="regulier">Fluviral</option><option value="fluzone">Fluzone</option><option value="fluad">Fluad</option></select></label>
-          <div id="${p('GrippeQuestions')}" class="vacc-clinical-questions hidden">
-            <label id="${p('FluadChsldWrap')}" class="vacc-triage-check hidden"><input id="${p('FluadChsld')}" type="checkbox" /> Réside en CHSLD ou RI-SAPA</label>
-            <label id="${p('FluChronicConditionWrap')}" class="vacc-triage-check hidden"><input id="${p('FluChronicCondition')}" type="checkbox" /> Maladie ou condition à risque élevé (dont IMC ≥ 40, immunodépression ou risque d’aspiration)</label>
-            <label id="${p('FluCollectiveSettingWrap')}" class="vacc-triage-check hidden"><input id="${p('FluCollectiveSetting')}" type="checkbox" /> Réside en CHSLD, RI-SAPA, RPA ou autre milieu collectif pour aînés vulnérables</label>
-            <label id="${p('FluPregnantSecondTrimesterWrap')}" class="vacc-triage-check hidden"><input id="${p('FluPregnantSecondTrimester')}" type="checkbox" /> Grossesse de 13 semaines ou plus</label>
-            <label id="${p('FluHouseholdRiskWrap')}" class="vacc-triage-check hidden"><input id="${p('FluHouseholdRisk')}" type="checkbox" /> Vit sous le même toit qu’une personne à risque</label>
-            <label id="${p('FluHealthcareWorkerWrap')}" class="vacc-triage-check hidden"><input id="${p('FluHealthcareWorker')}" type="checkbox" /> Travaille dans le domaine de la santé</label>
-          </div>
-        </div>
-        <div id="${p('CovidTriage')}" class="vacc-triage-vaccine hidden">
-          <div id="${p('CovidQuestions')}" class="vacc-clinical-questions hidden">
-            <label class="vacc-triage-check"><input id="${p('CovidCollectiveSetting')}" type="checkbox" /> Réside en CHSLD, RPA ou autre milieu collectif à forte proportion de personnes aînées ou vulnérables</label>
-            <label class="vacc-triage-check"><input id="${p('CovidImmunocompromised')}" type="checkbox" /> Est immunodéprimé</label>
-            <label class="vacc-triage-check"><input id="${p('CovidDialysis')}" type="checkbox" /> Est dialysé</label>
-            <label class="vacc-triage-check"><input id="${p('CovidChronicCondition')}" type="checkbox" /> Maladie chronique ou condition à risque élevé (dont IMC ≥ 40 ou risque d’aspiration)</label>
-            <label class="vacc-triage-check"><input id="${p('CovidRemoteCommunity')}" type="checkbox" /> Vit dans une communauté isolée et éloignée (18 ans et plus)</label>
-            <label class="vacc-triage-check"><input id="${p('CovidPregnant')}" type="checkbox" /> Est enceinte</label>
-            <label class="vacc-triage-check"><input id="${p('CovidHealthcareWorker')}" type="checkbox" /> Travaille dans le domaine de la santé</label>
-          </div>
-        </div>
-        <div id="${p('PneumonieTriage')}" class="vacc-triage-vaccine hidden">
-          <label>Dose contre la pneumonie reçue depuis 65 ans?<select id="${p('PneumoniaDoseAfter65')}"><option value="">Choisir</option><option value="oui">Oui</option><option value="non">Non</option><option value="inconnu">Inconnu</option></select></label>
-          <label class="vacc-triage-check"><input id="${p('PneumoniaWantsCapvaxive')}" type="checkbox" /> Souhaite Capvaxive malgré une dose reçue depuis 65 ans</label>
-        </div>
-        <div id="${p('ZonaTriage')}" class="vacc-triage-vaccine hidden">
-          <div id="${p('ZonaQuestions')}" class="vacc-clinical-questions hidden">
-            <label class="vacc-triage-check"><input id="${p('ZonaImmunocompromised')}" type="checkbox" /> Est immunodéprimé</label>
-          </div>
-        </div>
-        <div id="${p('TriageResults')}" class="vacc-triage-results"></div>
-      </div>
-    </details>
-  `;
+  const details = el('details', 'vacc-vaccine-triage hidden');
+  details.id = p('VaccineTriage');
+  details.open = true;
+
+  const summary = el('summary', '', 'Critères d’admissibilité');
+  const content = el('div', 'vacc-triage-content');
+  content.append(el('p', 'vacc-triage-instruction', 'Cochez les critères auxquels le patient répond oui.'));
+
+  const grippeTriage = el('div', 'vacc-triage-vaccine hidden');
+  grippeTriage.id = p('GrippeTriage');
+  grippeTriage.append(makeSelectLabel('Produit', p('GrippeProduct'), [
+    ['', 'Choisir'],
+    ['regulier', 'Fluviral'],
+    ['fluzone', 'Fluzone'],
+    ['fluad', 'Fluad'],
+  ]));
+  const grippeQuestions = el('div', 'vacc-clinical-questions hidden');
+  grippeQuestions.id = p('GrippeQuestions');
+  for (const [wrapKey, inputKey, text] of [
+    ['FluadChsldWrap', 'FluadChsld', 'Réside en CHSLD ou RI-SAPA'],
+    ['FluChronicConditionWrap', 'FluChronicCondition', 'Maladie ou condition à risque élevé (dont IMC ≥ 40, immunodépression ou risque d’aspiration)'],
+    ['FluCollectiveSettingWrap', 'FluCollectiveSetting', 'Réside en CHSLD, RI-SAPA, RPA ou autre milieu collectif pour aînés vulnérables'],
+    ['FluPregnantSecondTrimesterWrap', 'FluPregnantSecondTrimester', 'Grossesse de 13 semaines ou plus'],
+    ['FluHouseholdRiskWrap', 'FluHouseholdRisk', 'Vit sous le même toit qu’une personne à risque'],
+    ['FluHealthcareWorkerWrap', 'FluHealthcareWorker', 'Travaille dans le domaine de la santé'],
+  ]) {
+    const check = makeCheckLabel(p(inputKey), text, 'vacc-triage-check hidden');
+    check.id = p(wrapKey);
+    grippeQuestions.append(check);
+  }
+  grippeTriage.append(grippeQuestions);
+
+  const covidTriage = el('div', 'vacc-triage-vaccine hidden');
+  covidTriage.id = p('CovidTriage');
+  const covidQuestions = el('div', 'vacc-clinical-questions hidden');
+  covidQuestions.id = p('CovidQuestions');
+  for (const [inputKey, text] of [
+    ['CovidCollectiveSetting', 'Réside en CHSLD, RPA ou autre milieu collectif à forte proportion de personnes aînées ou vulnérables'],
+    ['CovidImmunocompromised', 'Est immunodéprimé'],
+    ['CovidDialysis', 'Est dialysé'],
+    ['CovidChronicCondition', 'Maladie chronique ou condition à risque élevé (dont IMC ≥ 40 ou risque d’aspiration)'],
+    ['CovidRemoteCommunity', 'Vit dans une communauté isolée et éloignée (18 ans et plus)'],
+    ['CovidPregnant', 'Est enceinte'],
+    ['CovidHealthcareWorker', 'Travaille dans le domaine de la santé'],
+  ]) {
+    covidQuestions.append(makeCheckLabel(p(inputKey), text, 'vacc-triage-check'));
+  }
+  covidTriage.append(covidQuestions);
+
+  const pneumonieTriage = el('div', 'vacc-triage-vaccine hidden');
+  pneumonieTriage.id = p('PneumonieTriage');
+  pneumonieTriage.append(
+    makeSelectLabel('Dose contre la pneumonie reçue depuis 65 ans?', p('PneumoniaDoseAfter65'), [
+      ['', 'Choisir'],
+      ['oui', 'Oui'],
+      ['non', 'Non'],
+      ['inconnu', 'Inconnu'],
+    ]),
+    makeCheckLabel(p('PneumoniaWantsCapvaxive'), 'Souhaite Capvaxive malgré une dose reçue depuis 65 ans', 'vacc-triage-check'),
+  );
+
+  const zonaTriage = el('div', 'vacc-triage-vaccine hidden');
+  zonaTriage.id = p('ZonaTriage');
+  const zonaQuestions = el('div', 'vacc-clinical-questions hidden');
+  zonaQuestions.id = p('ZonaQuestions');
+  zonaQuestions.append(makeCheckLabel(p('ZonaImmunocompromised'), 'Est immunodéprimé', 'vacc-triage-check'));
+  zonaTriage.append(zonaQuestions);
+
+  const triageResults = el('div', 'vacc-triage-results');
+  triageResults.id = p('TriageResults');
+
+  content.append(grippeTriage, covidTriage, pneumonieTriage, zonaTriage, triageResults);
+  details.append(summary, content);
+  return details;
 }
 
-function buildWorkspaceMarkup() {
-  return `
-    <div class="vacc-subbar">
-      <div class="vacc-subbar-title">
-        <p class="eyebrow">VACCINATION</p>
-        <h2>Clinique de vaccination</h2>
-      </div>
-      <div class="vacc-subbar-actions">
-        <button id="vacc-btnStats" class="secondary" type="button" aria-haspopup="dialog">Statistiques</button>
-        <button id="vacc-btnSettings" class="secondary" type="button" aria-haspopup="dialog">Paramètres et sauvegarde</button>
-        <div id="vacc-syncStatus" class="vacc-sync-status checking" role="status" aria-live="polite">Connexion…</div>
-      </div>
-    </div>
-
-    <nav id="vacc-scheduleShortcuts" class="vacc-schedule-shortcuts hidden" aria-label="Raccourcis de l’horaire de vaccination">
-      <button id="vacc-btnShortcutInterests" class="secondary" type="button" aria-haspopup="dialog">Liste d’attente</button>
-      <button id="vacc-btnShortcutNew" class="primary" type="button">+ Rendez-vous</button>
-      <button id="vacc-btnShortcutTop" class="secondary" type="button" aria-label="Retour en haut : date et filtres">↑ Haut</button>
-    </nav>
-
-    <div class="vacc-shell">
-      <section class="vacc-schedule-panel">
-        <div class="vacc-schedule-heading">
-          <div>
-            <p class="eyebrow">RENDEZ-VOUS</p>
-            <h3 id="vacc-dayTitle">Horaire</h3>
-          </div>
-          <div class="vacc-schedule-actions">
-            <button id="vacc-btnOpenInterests" class="secondary vacc-interest-trigger" type="button">Liste d’attente <span id="vacc-interestCount" class="vacc-interest-count">0</span></button>
-            <button id="vacc-btnNew" class="primary" type="button">+ Nouveau rendez-vous</button>
-          </div>
-        </div>
-
-        <div class="vacc-date-nav" aria-label="Navigation par date">
-          <button id="vacc-btnPreviousDay" class="icon-button" type="button" aria-label="Jour précédent">‹</button>
-          <input id="vacc-scheduleDate" type="date" aria-label="Date de l’horaire de vaccination" />
-          <button id="vacc-btnNextDay" class="icon-button" type="button" aria-label="Jour suivant">›</button>
-          <button id="vacc-btnToday" class="secondary" type="button">Aujourd’hui</button>
-        </div>
-
-        <div class="vacc-filters">
-          <div class="vacc-search-field">
-            <div class="vacc-search-label">
-              <label for="vacc-search">Rechercher</label>
-              <label class="vacc-search-scope"><input id="vacc-searchAllDates" type="checkbox" aria-controls="vacc-globalSearchPanel" /> Toutes les dates</label>
-            </div>
-            <input id="vacc-search" type="search" placeholder="Nom, téléphone ou RAMQ" autocomplete="off" />
-          </div>
-          <label><span>Statut</span><select id="vacc-statusFilter"><option value="">Tous les statuts</option></select></label>
-          <label><span>Vaccin</span><select id="vacc-vaccineFilter"><option value="">Tous les vaccins</option><option value="grippe">Grippe</option><option value="covid">COVID</option><option value="pneumonie">Pneumonie</option><option value="zona">Zona</option><option value="zona_missing_second">Zona (manque 2e dose)</option><option value="vrs">VRS · mRESVIA</option><option value="hepA">Hep A</option><option value="hepB">Hep B</option><option value="hepAB">Hep A+B</option><option value="dcat">dcaT</option><option value="vph">VPH</option><option value="other">Autre</option></select></label>
-          <label><span>Âge</span><select id="vacc-ageFilter"><option value="">Tous</option><option value="under65">≤ 64</option><option value="65to74">65–74</option><option value="75plus">≥ 75</option></select></label>
-        </div>
-
-        <section id="vacc-globalSearchPanel" class="vacc-global-search-panel hidden" aria-labelledby="vacc-globalSearchTitle">
-          <div class="vacc-global-search-head">
-            <strong id="vacc-globalSearchTitle">Toutes les dates</strong>
-            <button id="vacc-btnCloseGlobalSearch" class="close-button" type="button" aria-label="Fermer la recherche toutes les dates">×</button>
-          </div>
-          <p class="vacc-global-search-note">Tous les rendez-vous correspondant aux filtres de statut, vaccin et âge. Zona (manque 2e dose) : dose 1 reçue, sans dose 2 administrée enregistrée ici. Cliquez pour ouvrir le dossier à sa date.</p>
-          <p id="vacc-globalSearchCount" role="status" aria-live="polite"></p>
-          <div id="vacc-globalSearchResults" class="vacc-global-search-results"></div>
-        </section>
-
-        <div class="vacc-summary-row">
-          <div class="vacc-day-summary">
-            <strong id="vacc-appointmentCount">0 rendez-vous</strong>
-            <span id="vacc-daySummary"></span>
-            <button id="vacc-btnShowCancelled" class="vacc-cancelled-toggle secondary compact hidden" type="button" aria-controls="vacc-schedule" aria-expanded="false">Annulés (0) +</button>
-          </div>
-          <div class="vacc-followup-summary">
-            <button id="vacc-btnOverdue" class="vacc-overdue-button compact" type="button">Retards (0)</button>
-            <strong id="vacc-futureSummary" class="vacc-future-summary"></strong>
-          </div>
-        </div>
-
-        <div class="vacc-day-inventory" aria-label="Vaccins pour la date sélectionnée">
-          <span><strong id="vacc-dayFluadTotal">0</strong> Fluad</span>
-          <span><strong id="vacc-dayFluviralTotal">0</strong> Fluviral</span>
-          <span><strong id="vacc-dayFluzoneTotal">0</strong> Fluzone</span>
-          <span><strong id="vacc-dayCovidTotal">0</strong> COVID</span>
-          <span><strong id="vacc-dayCapvaxiveTotal">0</strong> Capvaxive</span>
-          <span><strong id="vacc-dayVrsTotal">0</strong> mRESVIA</span>
-          <span><strong id="vacc-dayZonaTotal">0</strong> Shingrix</span>
-          <span><strong id="vacc-dayHepATotal">0</strong> Hep A</span>
-          <span><strong id="vacc-dayHepBTotal">0</strong> Hep B</span>
-          <span><strong id="vacc-dayHepABTotal">0</strong> Hep A+B</span>
-          <span><strong id="vacc-dayDcatTotal">0</strong> dcaT</span>
-          <span><strong id="vacc-dayVphTotal">0</strong> VPH</span>
-          <span><strong id="vacc-dayOtherTotal">0</strong> Autre</span>
-          <span id="vacc-dayGrippeUnspecified" class="vacc-day-inventory-note hidden"></span>
-        </div>
-
-        <div id="vacc-schedule" class="vacc-schedule" aria-live="polite"></div>
-      </section>
-
-      <div class="vacc-right-sidebar">
-        <aside id="vacc-editorPanel" class="vacc-editor-panel" aria-labelledby="vacc-editorTitle">
-          <div class="vacc-editor-head">
-            <div><p class="eyebrow">DOSSIER</p><h3 id="vacc-editorTitle">Nouveau rendez-vous</h3></div>
-            <button id="vacc-btnCloseEditor" class="close-button" type="button" aria-label="Fermer">×</button>
-          </div>
-
-          <form id="vacc-appointmentForm" novalidate>
-            <input id="vacc-appointmentId" type="hidden" />
-            <input id="vacc-appointmentRevision" type="hidden" value="0" />
-            <input id="vacc-appointmentInterestId" type="hidden" />
-            <input id="vacc-appointmentInterestRevision" type="hidden" value="0" />
-
-            <fieldset class="vacc-when-card">
-              <legend>Date et heure</legend>
-              <div class="vacc-two-columns">
-                <label>Date<input id="vacc-appointmentDate" type="date" required /></label>
-                <label>Heure disponible<select id="vacc-appointmentTime" required aria-describedby="vacc-appointmentSlotHint"></select></label>
-              </div>
-              <small id="vacc-appointmentSlotHint" class="vacc-field-hint" role="status"></small>
-            </fieldset>
-
-            <div class="vacc-form-section">
-              <h4>Patient</h4>
-              <div class="vacc-two-columns">
-                <label>Nom complet<input id="vacc-patientName" required maxlength="160" autocomplete="off" /></label>
-                <label>Téléphone<input id="vacc-phone" required maxlength="40" inputmode="tel" autocomplete="off" placeholder="514 555-0199" /></label>
-              </div>
-              <div class="vacc-two-columns">
-                <label>RAMQ<input id="vacc-ramq" required maxlength="14" autocomplete="off" placeholder="ABCD 1234 5678" /></label>
-                <label>Date de naissance<input id="vacc-birthDate" type="date" /><small id="vacc-birthDateHint" class="vacc-field-hint"></small></label>
-              </div>
-            </div>
-
-            <div class="vacc-form-section">
-              <div class="vacc-section-title">
-                <h4>Vaccin demandé</h4>
-                <button id="vacc-btnPreImmunization" class="secondary compact vacc-pre-immunization-button" type="button" aria-haspopup="dialog">Pré-immunisation</button>
-                <button class="vacc-vaccine-info-button" type="button" data-open-vaccine-info aria-label="Afficher les questions sur la gratuité des vaccins">i</button>
-              </div>
-              <div class="vacc-vaccine-options">
-                <label><input id="vacc-vaccineGrippe" type="checkbox" /> Grippe</label>
-                <label><input id="vacc-vaccineCovid" type="checkbox" /> COVID</label>
-                <label><input id="vacc-vaccinePneumonie" type="checkbox" /> Pneumonie</label>
-                <label><input id="vacc-vaccineZona" type="checkbox" /> Zona</label>
-                <label><input id="vacc-vaccineVrs" type="checkbox" /> VRS · mRESVIA</label>
-                ${buildManualVaccinesHtml()}
-                <label><input id="vacc-vaccineOther" type="checkbox" /> Autre</label>
-              </div>
-              <label id="vacc-shingrixDoseWrap" class="hidden">Dose Shingrix<select id="vacc-shingrixDose"><option value="">Choisir</option><option value="1">1e dose</option><option value="2">2e dose</option></select></label>
-              <label id="vacc-otherVaccineWrap" class="hidden">Précisez le vaccin<input id="vacc-otherVaccine" maxlength="160" /></label>
-              ${buildTriageHtml()}
-            </div>
-
-            <div class="vacc-form-section">
-              <label>Statut<select id="vacc-status"></select></label>
-              <label>Notes<textarea id="vacc-notes" rows="1" maxlength="2000" placeholder="Information utile pour l’équipe…"></textarea></label>
-            </div>
-
-            <div id="vacc-formError" class="vacc-form-error hidden" role="alert"></div>
-            <div class="vacc-form-actions">
-              <button id="vacc-btnSave" class="primary" type="submit">Sauvegarder</button>
-              <button id="vacc-btnDelete" class="vacc-danger hidden" type="button">Supprimer</button>
-              <button id="vacc-btnReturnToInterest" class="secondary compact hidden" type="button">Retour liste</button>
-              <button id="vacc-btnCloneAppointment" class="secondary compact hidden" type="button">Cloner</button>
-              <button id="vacc-btnNewInterestFromAppointment" class="secondary compact hidden" type="button" aria-label="Créer une nouvelle entrée dans la liste d’attente pour ce patient">Ajouter à liste</button>
-              <span id="vacc-saveState" role="status" aria-live="polite"></span>
-            </div>
-          </form>
-        </aside>
-
-        <div id="vacc-calendarResizeHandle" class="vacc-calendar-resizer" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Redimensionner les panneaux patient et calendrier" aria-valuemin="130" aria-valuemax="300" aria-valuenow="180"><span aria-hidden="true">=</span></div>
-
-        <section class="vacc-month-calendar" aria-labelledby="vacc-monthLabel">
-          <div class="vacc-month-calendar-head">
-            <button id="vacc-btnPreviousMonth" class="icon-button" type="button" aria-label="Mois précédent">‹</button>
-            <strong id="vacc-monthLabel"></strong>
-            <button id="vacc-btnNextMonth" class="icon-button" type="button" aria-label="Mois suivant">›</button>
-          </div>
-          <div class="vacc-month-weekdays" aria-hidden="true">
-            <span>Lun</span><span>Mar</span><span>Mer</span><span>Jeu</span><span>Ven</span><span>Sam</span><span>Dim</span>
-          </div>
-          <div id="vacc-monthGrid" class="vacc-month-grid"></div>
-        </section>
-      </div>
-    </div>
-
-    <dialog id="vacc-statsDialog" class="vacc-stats-dialog" aria-labelledby="vacc-statsTitle" aria-describedby="vacc-statsScope">
-      <section class="vacc-stats-dashboard">
-        <div class="vacc-stats-head">
-          <div><p class="eyebrow">VACCINATION</p><h2 id="vacc-statsTitle">Statistiques de vaccination</h2></div>
-          <button id="vacc-btnCloseStats" class="close-button" type="button" aria-label="Fermer les statistiques">×</button>
-        </div>
-        <p id="vacc-statsScope" class="vacc-stats-note">Toutes les dates de l’historique conservé, sans filtre de date, de recherche ou du tableau de bord. Les rendez-vous annulés sont exclus des totaux actifs et des vaccins; le suivi Shingrix et la qualité des données incluent les annulations.</p>
-        <div class="vacc-stats-metrics">
-          <div class="vacc-stats-metric"><strong id="vacc-activeTotal">0 total</strong><span>Rendez-vous non annulés</span></div>
-          <div class="vacc-stats-metric"><strong id="vacc-statsPatientTotal">0</strong><span>Patients distincts non annulés</span></div>
-          <div class="vacc-stats-metric"><strong id="vacc-statsRequestedTotal">0</strong><span>Vaccins demandés (administrés inclus)</span></div>
-          <div class="vacc-stats-metric"><strong id="vacc-statsAdministeredTotal">0</strong><span>Vaccins administrés</span></div>
-          <div class="vacc-stats-metric"><strong id="vacc-statsVaccinatedPatientTotal">0</strong><span>Patients avec au moins un vaccin administré</span></div>
-          <div class="vacc-stats-metric"><strong id="vacc-vaccinatedTotal">0</strong><span>Rendez-vous au statut « Vacciné »</span></div>
-        </div>
-        <p class="vacc-stats-note">Une coche d’administration par vaccin prime sur le statut du rendez-vous. Sans coche enregistrée, le statut « Vacciné » indique que le vaccin demandé a été administré. Les patients sont regroupés par RAMQ, sinon par nom, naissance et téléphone. Aucun renseignement personnel n’est affiché.</p>
-        <section class="vacc-stats-section" aria-labelledby="vacc-statsMonthlyTitle">
-          <h3 id="vacc-statsMonthlyTitle">Vaccination par mois</h3>
-          <div class="vacc-stats-table-wrap">
-            <table class="vacc-stats-table">
-              <caption class="visually-hidden">Totaux mensuels de vaccination</caption>
-              <thead><tr><th scope="col">Mois</th><th scope="col">Rendez-vous actifs</th><th scope="col">Patients</th><th scope="col">Vaccins demandés</th><th scope="col">Administrés</th><th scope="col">Non administrés</th><th scope="col">Patients vaccinés</th><th scope="col">Annulés</th><th scope="col">Grippe par produit</th></tr></thead>
-              <tbody id="vacc-statsMonthlyBody"></tbody>
-            </table>
-          </div>
-          <div id="vacc-statsMonthlyBars" class="vacc-stats-bars" role="group" aria-label="Comparaison mensuelle des vaccins demandés et administrés"></div>
-        </section>
-        <section class="vacc-stats-section" aria-labelledby="vacc-statsVaccineTitle">
-          <h3 id="vacc-statsVaccineTitle">Totaux par type de vaccin</h3>
-          <div class="vacc-stats-table-wrap">
-            <table class="vacc-stats-table">
-              <caption class="visually-hidden">Vaccins demandés et administrés, hors annulations</caption>
-              <thead><tr><th scope="col">Vaccin</th><th scope="col">Demandés</th><th scope="col">Administrés</th><th scope="col">Non administrés</th></tr></thead>
-              <tbody id="vacc-statsVaccineBody">
-                <tr><th scope="row">Grippe</th><td id="vacc-grippeTotal">0</td><td id="vacc-statsGrippeAdministered">0</td><td id="vacc-statsGrippePending">0</td></tr>
-                <tr><th scope="row">COVID</th><td id="vacc-covidTotal">0</td><td id="vacc-statsCovidAdministered">0</td><td id="vacc-statsCovidPending">0</td></tr>
-                <tr><th scope="row">Pneumonie · Capvaxive</th><td id="vacc-pneumonieTotal">0</td><td id="vacc-statsPneumonieAdministered">0</td><td id="vacc-statsPneumoniePending">0</td></tr>
-                <tr><th scope="row">Zona · Shingrix</th><td id="vacc-zonaTotal">0</td><td id="vacc-statsZonaAdministered">0</td><td id="vacc-statsZonaPending">0</td></tr>
-                <tr><th scope="row">VRS · mRESVIA</th><td id="vacc-vrsTotal">0</td><td id="vacc-statsVrsAdministered">0</td><td id="vacc-statsVrsPending">0</td></tr>
-                <tr><th scope="row">Hep A</th><td id="vacc-hepATotal">0</td><td id="vacc-statsHepAAdministered">0</td><td id="vacc-statsHepAPending">0</td></tr>
-                <tr><th scope="row">Hep B</th><td id="vacc-hepBTotal">0</td><td id="vacc-statsHepBAdministered">0</td><td id="vacc-statsHepBPending">0</td></tr>
-                <tr><th scope="row">Hep A+B</th><td id="vacc-hepABTotal">0</td><td id="vacc-statsHepABAdministered">0</td><td id="vacc-statsHepABPending">0</td></tr>
-                <tr><th scope="row">dcaT</th><td id="vacc-dcatTotal">0</td><td id="vacc-statsDcatAdministered">0</td><td id="vacc-statsDcatPending">0</td></tr>
-                <tr><th scope="row">VPH</th><td id="vacc-vphTotal">0</td><td id="vacc-statsVphAdministered">0</td><td id="vacc-statsVphPending">0</td></tr>
-                <tr><th scope="row">Autre</th><td id="vacc-otherTotal">0</td><td id="vacc-statsOtherAdministered">0</td><td id="vacc-statsOtherPending">0</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-        <section class="vacc-stats-section" aria-labelledby="vacc-statsProductTitle">
-          <h3 id="vacc-statsProductTitle">Grippe par produit</h3>
-          <div class="vacc-stats-table-wrap">
-            <table class="vacc-stats-table">
-              <caption class="visually-hidden">Produits antigrippaux hors annulations</caption>
-              <thead><tr><th scope="col">Produit</th><th scope="col">Demandés</th><th scope="col">Administrés</th><th scope="col">Non administrés</th></tr></thead>
-              <tbody id="vacc-statsProductBody"></tbody>
-            </table>
-          </div>
-        </section>
-        <section class="vacc-stats-section" aria-labelledby="vacc-statsShingrixTitle">
-          <h3 id="vacc-statsShingrixTitle">Shingrix · doses administrées et suivi</h3>
-          <div class="vacc-stats-metrics">
-            <div class="vacc-stats-metric"><strong id="vacc-statsShingrixFirstAdministered">0</strong><span>Doses 1 administrées (hors annulations)</span></div>
-            <div class="vacc-stats-metric"><strong id="vacc-statsShingrixSecondAdministered">0</strong><span>Doses 2 administrées (hors annulations)</span></div>
-            <div class="vacc-stats-metric"><strong id="vacc-statsShingrixMissingSecond">0</strong><span>Patients distincts sans dose 2 administrée</span></div>
-            <div class="vacc-stats-metric"><strong id="vacc-statsShingrixBookedSecond">0</strong><span>Parmi eux : dose 2 prévue</span></div>
-            <div class="vacc-stats-metric"><strong id="vacc-statsShingrixUnbookedSecond">0</strong><span>Parmi eux : aucune dose 2 prévue</span></div>
-          </div>
-        </section>
-        <section class="vacc-stats-section" aria-labelledby="vacc-statsQualityTitle">
-          <h3 id="vacc-statsQualityTitle">Qualité des données</h3>
-          <div class="vacc-stats-metrics">
-            <div class="vacc-stats-metric"><strong id="vacc-statsQualityZonaUnknownDose">0</strong><span>Rendez-vous zona avec numéro de dose inconnu</span></div>
-            <div class="vacc-stats-metric"><strong id="vacc-statsQualityZonaUnknownDoseAdministered">0</strong><span>Zona administré, numéro de dose inconnu</span></div>
-            <div class="vacc-stats-metric"><strong id="vacc-statsQualityIncompleteIdentity">0</strong><span>Rendez-vous avec identité incomplète</span></div>
-          </div>
-        </section>
-        <section class="vacc-stats-section" aria-labelledby="vacc-statsStatusTitle">
-          <h3 id="vacc-statsStatusTitle">Répartition des statuts</h3>
-          <div class="vacc-stats-table-wrap">
-            <table class="vacc-stats-table">
-              <caption class="visually-hidden">Nombre de rendez-vous par statut</caption>
-              <thead><tr><th scope="col">Statut</th><th scope="col">Rendez-vous</th></tr></thead>
-              <tbody id="vacc-statsStatusBody"></tbody>
-            </table>
-          </div>
-        </section>
-      </section>
-    </dialog>
-
-    <dialog id="vacc-interestListDialog" class="vacc-interest-list-dialog" aria-labelledby="vacc-interestListTitle">
-      <section class="vacc-interest-registry">
-        <div class="vacc-registry-head">
-          <div><p class="eyebrow">RAPPELS</p><h2 id="vacc-interestListTitle">Liste d’attente</h2></div>
-          <div class="vacc-registry-head-actions">
-            <button id="vacc-btnPrintInterests" class="secondary" type="button">Imprimer</button>
-            <button id="vacc-btnNewInterest" class="primary" type="button">+ Ajouter</button>
-            <button id="vacc-btnCloseInterestList" class="close-button" type="button" aria-label="Fermer">×</button>
-          </div>
-        </div>
-        <div class="vacc-interest-tools">
-          <label class="vacc-registry-search"><span>Rechercher</span><input id="vacc-interestSearch" type="search" placeholder="Nom, téléphone ou RAMQ" autocomplete="off" /></label>
-          <label><span>Vaccin</span><select id="vacc-interestVaccineFilter"><option value="">Tous</option><option value="grippe">Grippe</option><option value="covid">COVID</option><option value="pneumonie">Pneumonie</option><option value="zona">Zona</option><option value="vrs">VRS · mRESVIA</option><option value="hepA">Hep A</option><option value="hepB">Hep B</option><option value="hepAB">Hep A+B</option><option value="dcat">dcaT</option><option value="vph">VPH</option><option value="other">Autre</option></select></label>
-          <label><span>Âge</span><select id="vacc-interestAgeFilter"><option value="">Tous</option><option value="under65">≤ 64</option><option value="65to74">65–74</option><option value="75plus">≥ 75</option></select></label>
-          <label><span>Planification</span><select id="vacc-interestScheduleFilter"><option value="a_appeler">Non planifiés</option><option value="">Tous</option><option value="planifie">Planifiés</option></select></label>
-          <label><span>Trier par</span><select id="vacc-interestSort"><option value="name">Nom: A à Z</option><option value="phone">Téléphone</option><option value="oldest">Ajout: plus ancien</option><option value="newest">Ajout: plus récent</option></select></label>
-        </div>
-        <div class="vacc-registry-summary"><strong id="vacc-interestVisibleCount">0 patient</strong><span id="vacc-interestQueueHint">Patients en attente d’un appel</span></div>
-        <div class="vacc-interest-inventory" aria-label="Vaccins à préparer">
-          <span><strong id="vacc-interestFluadTotal">0</strong> Fluad</span>
-          <span><strong id="vacc-interestGrippeTotal">0</strong> Fluviral</span>
-          <span><strong id="vacc-interestFluzoneTotal">0</strong> Fluzone</span>
-          <span><strong id="vacc-interestCovidTotal">0</strong> COVID</span>
-          <span><strong id="vacc-interestCapvaxiveTotal">0</strong> Capvaxive</span>
-          <span><strong id="vacc-interestVrsTotal">0</strong> mRESVIA</span>
-          <span><strong id="vacc-interestHepATotal">0</strong> Hep A</span>
-          <span><strong id="vacc-interestHepBTotal">0</strong> Hep B</span>
-          <span><strong id="vacc-interestHepABTotal">0</strong> Hep A+B</span>
-          <span><strong id="vacc-interestDcatTotal">0</strong> dcaT</span>
-          <span><strong id="vacc-interestVphTotal">0</strong> VPH</span>
-          <span id="vacc-interestGrippeUnspecified" class="vacc-interest-inventory-note hidden"></span>
-        </div>
-        <div class="vacc-interest-table-head" aria-hidden="true">
-          <span>Patient</span><span>RAMQ</span><span>Âge</span><span>Vaccin</span><span>Notes</span><span>Ajouté</span><span>Actions</span>
-        </div>
-        <div id="vacc-interestList" class="vacc-interest-list" aria-live="polite"></div>
-      </section>
-    </dialog>
-
-    <dialog id="vacc-scheduleInterestDialog" class="vacc-schedule-interest-dialog" aria-labelledby="vacc-scheduleInterestTitle">
-      <form id="vacc-scheduleInterestForm" novalidate>
-        <div class="vacc-editor-head">
-          <div><p class="eyebrow">PLANIFIER</p><h2 id="vacc-scheduleInterestTitle">Choisir un créneau</h2></div>
-          <button id="vacc-btnCloseScheduleInterest" class="close-button" type="button" aria-label="Fermer">×</button>
-        </div>
-        <p id="vacc-scheduleInterestPatient" class="vacc-schedule-interest-patient"></p>
-        <label>Date<input id="vacc-scheduleInterestDate" type="date" required /></label>
-        <div id="vacc-scheduleInterestSlots" class="vacc-schedule-slot-board" role="group" aria-label="Créneaux disponibles"></div>
-        <div id="vacc-scheduleInterestError" class="vacc-form-error hidden" role="alert"></div>
-        <div class="vacc-form-actions">
-          <button id="vacc-btnCancelScheduleInterest" class="secondary" type="button">Annuler</button>
-        </div>
-      </form>
-    </dialog>
-
-    <dialog id="vacc-interestDialog" class="vacc-interest-dialog" aria-labelledby="vacc-interestDialogTitle">
-      <form id="vacc-interestForm" novalidate>
-        <input id="vacc-interestId" type="hidden" />
-        <input id="vacc-interestRevision" type="hidden" value="0" />
-        <div class="vacc-editor-head">
-          <div><p class="eyebrow">LISTE D’INTÉRÊT</p><h2 id="vacc-interestDialogTitle">Ajouter un patient</h2></div>
-          <button id="vacc-btnCloseInterest" class="close-button" type="button" aria-label="Fermer">×</button>
-        </div>
-        <div class="vacc-form-section">
-          <div class="vacc-two-columns">
-            <label>Nom complet<input id="vacc-interestName" required maxlength="160" autocomplete="off" /></label>
-            <label>Téléphone<input id="vacc-interestPhone" required maxlength="40" inputmode="tel" autocomplete="off" placeholder="514 555-0199" /></label>
-          </div>
-          <div class="vacc-two-columns">
-            <label>RAMQ<input id="vacc-interestRamq" required maxlength="14" autocomplete="off" placeholder="ABCD 1234 5678" /></label>
-            <label>Date de naissance<input id="vacc-interestBirthDate" type="date" /><small id="vacc-interestBirthDateHint" class="vacc-field-hint"></small></label>
-          </div>
-        </div>
-        <div class="vacc-form-section">
-          <div class="vacc-section-title">
-            <h4>Vaccin souhaité</h4>
-            <button id="vacc-btnInterestPreImmunization" class="secondary compact vacc-pre-immunization-button" type="button" aria-haspopup="dialog">Pré-immunisation</button>
-            <button class="vacc-vaccine-info-button" type="button" data-open-vaccine-info aria-label="Afficher les questions sur la gratuité des vaccins">i</button>
-          </div>
-          <div class="vacc-vaccine-options">
-            <label><input id="vacc-interestVaccineGrippe" type="checkbox" /> Grippe</label>
-            <label><input id="vacc-interestVaccineCovid" type="checkbox" /> COVID</label>
-            <label><input id="vacc-interestVaccinePneumonie" type="checkbox" /> Pneumonie</label>
-            <label><input id="vacc-interestVaccineZona" type="checkbox" /> Zona</label>
-            <label><input id="vacc-interestVaccineVrs" type="checkbox" /> VRS · mRESVIA</label>
-            ${buildManualVaccinesHtml('interest')}
-            <label><input id="vacc-interestVaccineOther" type="checkbox" /> Autre</label>
-          </div>
-          <label id="vacc-interestShingrixDoseWrap" class="hidden">Dose Shingrix<select id="vacc-interestShingrixDose"><option value="">Choisir</option><option value="1">1e dose</option><option value="2">2e dose</option></select></label>
-          <label id="vacc-interestOtherVaccineWrap" class="hidden">Précisez le vaccin<input id="vacc-interestOtherVaccine" maxlength="160" /></label>
-          ${buildTriageHtml('interest')}
-          <label>Notes facultatives<textarea id="vacc-interestNotes" rows="2" maxlength="2000" placeholder="Disponibilités, meilleur moment pour rappeler…"></textarea></label>
-        </div>
-        <div id="vacc-interestFormError" class="vacc-form-error hidden" role="alert"></div>
-        <div class="vacc-form-actions">
-          <button id="vacc-btnSaveInterest" class="primary" type="submit">Ajouter à la liste</button>
-          <button id="vacc-btnCancelInterest" class="secondary" type="button">Annuler</button>
-        </div>
-      </form>
-    </dialog>
-
-    <dialog id="vacc-vaccineInfoDialog" class="vacc-vaccine-info-dialog" aria-labelledby="vacc-vaccineInfoTitle">
-      <section>
-        <div class="vacc-editor-head">
-          <div><p class="eyebrow">AIDE-MÉMOIRE</p><h2 id="vacc-vaccineInfoTitle">Questions sur la gratuité</h2></div>
-          <button id="vacc-btnCloseVaccineInfo" class="close-button" type="button" aria-label="Fermer">×</button>
-        </div>
-        <p class="vacc-vaccine-info-intro">Critères intégrés au formulaire pour orienter produit et gratuité immédiatement.</p>
-        <div class="vacc-vaccine-info-grid">
-          <article>
-            <h3>Grippe</h3>
-            <ul>
-              <li>Gratuit : 65 ans ou plus; dès 6 mois si maladie/condition à risque; tout âge en CHSLD, RI-SAPA, RPA ou milieu collectif pour aînés vulnérables; grossesse dès 13 semaines (ou à tout stade si à risque); soignants et proches à domicile d’une personne à risque.</li>
-              <li>Fluad ou Fluzone Haute dose de préférence : 75 ans ou plus, ou 65 ans ou plus en CHSLD/RI-SAPA.</li>
-            </ul>
-          </article>
-          <article>
-            <h3>COVID</h3>
-            <ul>
-              <li>Gratuit : 65 ans ou plus; tout âge en CHSLD, RI-SAPA, RPA ou milieu collectif pour aînés vulnérables.</li>
-              <li>Dès 6 mois : immunodépression, dialyse, maladie chronique ou condition à risque.</li>
-              <li>Grossesse, personnel de santé ou communauté isolée/éloignée (18 ans ou plus).</li>
-            </ul>
-          </article>
-          <article><h3>Pneumonie</h3><ul><li>Dose reçue depuis 65 ans: pas besoin de répéter.</li><li>Aucune dose depuis 65 ans: Capvaxive gratuit.</li><li>Capvaxive demandé malgré une dose depuis 65 ans: non couvert.</li></ul></article>
-          <article><h3>VRS · mRESVIA</h3><ul><li>Admissible à 75 ans ou plus.</li></ul></article>
-          <article><h3>Zona</h3><ul><li>Produit: Shingrix.</li><li>Gratuit à 71 ans ou plus.</li><li>Gratuit dès 18 ans si immunodéprimé.</li></ul></article>
-        </div>
-        <p class="vacc-vaccine-info-note">Aide-mémoire pour le triage. Valider selon les consignes officielles du PIQ en cas de doute.</p>
-      </section>
-    </dialog>
-
-    <dialog id="vacc-clinicalDialog" class="vacc-clinical-dialog" aria-labelledby="vacc-clinicalTitle" aria-describedby="vacc-clinicalDraftNote">
-      <form id="vacc-clinicalForm">
-        <div class="vacc-editor-head">
-          <h2 id="vacc-clinicalTitle">Pré-immunisation</h2>
-          <button id="vacc-btnCloseClinical" class="close-button" type="button" aria-label="Fermer la pré-immunisation">×</button>
-        </div>
-        <p id="vacc-clinicalDraftNote" class="vacc-field-hint">Questions prévaccinales AS624. Appliquer conserve ce brouillon; sauvegardez ensuite le dossier pour l’enregistrer.</p>
-        <p id="vacc-clinicalReviewer" class="vacc-clinical-reviewer"></p>
-        <div id="vacc-clinicalAnswers" class="vacc-clinical-answers"></div>
-        <fieldset class="vacc-clinical-consent">
-          <legend>Consentement</legend>
-          <label class="vacc-triage-check"><input id="vacc-clinicalInformationGiven" type="checkbox" /> L’information sur les vaccins, leurs avantages et leurs risques a été donnée; les questions ont reçu une réponse.</label>
-          <div class="vacc-two-columns">
-            <label>Décision<select id="vacc-clinicalDecision"><option value="consent">Consentement</option><option value="refusal">Refus</option><option value="not-applicable">Sans objet</option></select></label>
-            <label>Consentement donné par<select id="vacc-clinicalGivenBy"><option value="patient">Patient</option><option value="parent">Parent</option><option value="spouse">Conjoint</option><option value="mandatary">Mandataire</option><option value="interested-person">Personne démontrant un intérêt particulier</option><option value="relative">Proche parent</option><option value="guardian">Tuteur</option></select></label>
-          </div>
-          <label>Précisions / identité et qualité du représentant<textarea id="vacc-clinicalConsentDetails" rows="2" maxlength="2000"></textarea></label>
-          <label>Témoin<input id="vacc-clinicalWitness" maxlength="160" /></label>
-        </fieldset>
-        <div class="vacc-form-actions">
-          <button class="primary" type="submit">Appliquer au dossier</button>
-          <button id="vacc-btnCancelClinical" class="secondary" type="button">Annuler</button>
-        </div>
-      </form>
-    </dialog>
-
-    <dialog id="vacc-settingsDialog" class="vacc-settings-dialog" aria-labelledby="vacc-settingsTitle">
-      <section>
-        <div class="vacc-editor-head">
-          <div><p class="eyebrow">DONNÉES ET LOTS</p><h2 id="vacc-settingsTitle">Paramètres et sauvegarde chiffrée</h2></div>
-          <button id="vacc-btnCloseSettings" class="close-button" type="button" aria-label="Fermer">×</button>
-        </div>
-
-        <form id="vacc-vaccineLotsForm" class="vacc-form-section vacc-settings-lots">
-          <h3>Lots de vaccins</h3>
-          <p class="vacc-field-hint">Ajoutez les lots avant la clinique. Un seul lot actif par vaccin est inscrit au passage à Vacciné.</p>
-          <div id="vacc-vaccineLots"></div>
-          <div class="vacc-lot-add">
-            <label>Vaccin<select id="vacc-lotVaccine"></select></label>
-            <label id="vacc-lotProductWrap" class="hidden">Produit<select id="vacc-lotProduct"><option value="regulier">Fluviral</option><option value="fluzone">Fluzone</option><option value="fluad">Fluad</option></select></label>
-            <label>Lot<input id="vacc-lotNumber" maxlength="40" autocomplete="off" /></label>
-            <button id="vacc-btnAddLot" class="secondary" type="button">Ajouter</button>
-          </div>
-        </form>
-
-        <form id="vacc-pharmacistSettingsForm" class="vacc-form-section">
-          <h3>Pharmacien réviseur partagé</h3>
-          <p class="vacc-field-hint">Chaque sauvegarde de dossier inscrit ce pharmacien et son permis dans une révision individuelle. Les actions rapides ne changent pas la révision.</p>
-          <div class="vacc-two-columns">
-            <label>Nom du pharmacien<input id="vacc-pharmacistName" maxlength="160" /></label>
-            <label>Numéro de permis<input id="vacc-licenseNumber" maxlength="40" /></label>
-          </div>
-          <div class="vacc-form-actions">
-            <button id="vacc-btnSaveSettings" class="primary" type="submit">Sauvegarder le pharmacien</button>
-            <button id="vacc-btnBulkReview" class="secondary" type="button">Réviser tous les dossiers (pré-immunisation)</button>
-          </div>
-        </form>
-
-        <div id="vacc-backupSection" class="vacc-form-section">
-          <h3>Sauvegarde et restauration chiffrées (AES-256-GCM)</h3>
-          <p id="vacc-backupNotice" class="vacc-settings-intro">Les sauvegardes de vaccination sont chiffrées par enveloppe AES-256-GCM liée à cette pharmacie (jamais de données patients en clair). Réservé au pharmacien.</p>
-          <div class="vacc-settings-tools">
-            <article>
-              <h4>Exporter une sauvegarde chiffrée</h4>
-              <p>Télécharge une enveloppe chiffrée contenant les rendez-vous, la liste d’attente et les lots.</p>
-              <button id="vacc-btnExportBackup" class="secondary" type="button">Exporter (AES-256-GCM)</button>
-            </article>
-            <article>
-              <h4>Restaurer depuis une sauvegarde chiffrée</h4>
-              <p>Analyse l’enveloppe avant écriture; crée automatiquement un instantané de sécurité avant remplacement.</p>
-              <label>Mode<select id="vacc-restoreMode"><option value="merge">Fusionner avec les données récentes</option><option value="replace">Remplacer toutes les données</option></select></label>
-              <button id="vacc-btnRestoreBackup" class="secondary" type="button">Choisir une sauvegarde</button>
-              <input id="vacc-restoreFile" class="hidden" type="file" accept="application/json,.json" />
-            </article>
-          </div>
-          <div id="vacc-restorePreview" class="vacc-restore-preview hidden">
-            <p id="vacc-restorePreviewText"></p>
-            <div class="vacc-form-actions">
-              <button id="vacc-btnConfirmRestore" class="primary" type="button">Confirmer la restauration</button>
-              <button id="vacc-btnCancelRestore" class="secondary" type="button">Annuler la restauration</button>
-            </div>
-          </div>
-        </div>
-
-        <div id="vacc-settingsError" class="vacc-form-error hidden" role="alert"></div>
-      </section>
-    </dialog>
-
-    <div id="vacc-toast" class="vacc-toast" role="status" aria-live="polite"></div>
-    <section id="vacc-interestPrint" class="vacc-interest-print" aria-hidden="true"></section>
-  `;
-}
-
-export function mountVaccinationView(root, { api, getRole, isVisible }) {
-  root.innerHTML = buildWorkspaceMarkup();
+export function mountVaccinationView(root, { api, getRole, isVisible, beforeRestore, afterRestore }) {
+  const tpl = document.getElementById('vacc-workspace-template');
+  if (!tpl?.content) throw new Error('Missing #vacc-workspace-template');
+  const fragment = tpl.content.cloneNode(true);
+  for (const slot of fragment.querySelectorAll('[data-vacc-manual-slot]')) {
+    const mode = slot.getAttribute('data-vacc-manual-slot');
+    slot.replaceWith(...buildManualVaccinesNodes(mode === 'interest' ? 'interest' : ''));
+  }
+  for (const slot of fragment.querySelectorAll('[data-vacc-triage-slot]')) {
+    const mode = slot.getAttribute('data-vacc-triage-slot');
+    slot.replaceWith(buildTriageNode(mode === 'interest' ? 'interest' : ''));
+  }
+  root.replaceChildren(fragment);
 
   const $ = (selector) => root.querySelector(selector);
 
@@ -642,7 +215,7 @@ export function mountVaccinationView(root, { api, getRole, isVisible }) {
   let appointmentDetailsDraft = {};
   let interestDetailsDraft = {};
   let clinicalDraftTarget = '';
-  let backupStatus = { configured: false, encryptedAtRest: false };
+  let backupStatus = { configured: false, encryptedAtRest: false, legacyImportSupported: false };
   let pendingRestore = null;
   const pendingShingrix = new Set();
 
@@ -782,6 +355,8 @@ export function mountVaccinationView(root, { api, getRole, isVisible }) {
     } else if (!configured) {
       $('#vacc-backupNotice').textContent = 'Sauvegarde chiffrée indisponible : aucune clé de sauvegarde serveur configurée.';
       clearPendingRestore();
+    } else if (backupStatus.legacyImportSupported) {
+      $('#vacc-backupNotice').textContent = 'Les sauvegardes de vaccination sont chiffrées par enveloppe AES-256-GCM liée à cette pharmacie. En mode dossier local partagé, « Choisir une sauvegarde » accepte aussi un export JSON Réclamacie (reclamacie-vaccination), validé et chiffré localement sans transmission en clair.';
     } else {
       $('#vacc-backupNotice').textContent = 'Les sauvegardes de vaccination sont chiffrées par enveloppe AES-256-GCM liée à cette pharmacie (jamais de données patients en clair).';
     }
@@ -795,9 +370,10 @@ export function mountVaccinationView(root, { api, getRole, isVisible }) {
       backupStatus = {
         configured: Boolean(status.configured),
         encryptedAtRest: Boolean(status.encryptedAtRest),
+        legacyImportSupported: Boolean(status.legacyImportSupported),
       };
     } catch {
-      backupStatus = { configured: false, encryptedAtRest: false };
+      backupStatus = { configured: false, encryptedAtRest: false, legacyImportSupported: false };
     }
     applyRoleAndBackupGates();
   }
@@ -1250,8 +826,8 @@ export function mountVaccinationView(root, { api, getRole, isVisible }) {
   }
 
   async function previewRestoreBackup(file) {
-    if (file.size > 5.5 * 1024 * 1024) {
-      throw new Error('Fichier trop volumineux (maximum 5,5 Mo).');
+    if (file.size > 50 * 1024 * 1024) {
+      throw new Error('Fichier trop volumineux (maximum 50 Mo).');
     }
     let envelope;
     try {
@@ -1262,6 +838,10 @@ export function mountVaccinationView(root, { api, getRole, isVisible }) {
     if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)) {
       throw new Error('Enveloppe de sauvegarde invalide.');
     }
+    const isLegacyReclamacie = envelope.backupType === 'reclamacie-vaccination';
+    if (isLegacyReclamacie && !backupStatus.legacyImportSupported) {
+      throw new Error('L’importation d’un export JSON Réclamacie en clair est disponible uniquement en mode dossier local partagé chiffré (aucune donnée patient en clair n’est transmise au serveur).');
+    }
     const replace = $('#vacc-restoreMode').value === 'replace';
     setSettingsError();
     $('#vacc-btnRestoreBackup').disabled = true;
@@ -1269,7 +849,7 @@ export function mountVaccinationView(root, { api, getRole, isVisible }) {
     try {
       const preview = await apiFetch('/backup/restore', {
         method: 'POST',
-        body: JSON.stringify({ envelope, preview: true, replace }),
+        body: { envelope, preview: true, replace },
       });
       if (token !== mountToken) return;
       pendingRestore = { envelope, replace };
@@ -1279,7 +859,9 @@ export function mountVaccinationView(root, { api, getRole, isVisible }) {
       const modeLabel = replace
         ? 'Remplacer toutes les données actuelles de cette pharmacie'
         : 'Fusionner avec les données actuelles';
-      $('#vacc-restorePreviewText').textContent = `Aperçu de l’enveloppe (${exportedLabel}) : ${preview.appointments} rendez-vous, ${preview.interests} entrées liste d’attente. Mode : ${modeLabel}. Un instantané de sécurité chiffré sera créé avant l’écriture.`;
+      $('#vacc-restorePreviewText').textContent = preview.legacyReclamacie
+        ? `Aperçu de l’import Réclamacie (pharmacie source : ${preview.sourcePharmacyId || 'inconnue'} · ${exportedLabel}) : ${preview.appointments} rendez-vous, ${preview.interests} entrées liste d’attente${preview.vaccineLots ? `, ${preview.vaccineLots} lot${preview.vaccineLots === 1 ? '' : 's'}` : ''}. Mode : ${modeLabel}. Les données seront chiffrées localement (AES-256-GCM); un instantané de sécurité chiffré sera créé avant l’écriture.`
+        : `Aperçu de l’enveloppe (${exportedLabel}) : ${preview.appointments} rendez-vous, ${preview.interests} entrées liste d’attente. Mode : ${modeLabel}. Un instantané de sécurité chiffré sera créé avant l’écriture.`;
       $('#vacc-restorePreview').classList.remove('hidden');
       $('#vacc-btnConfirmRestore').focus();
     } catch (err) {
@@ -1297,19 +879,25 @@ export function mountVaccinationView(root, { api, getRole, isVisible }) {
     setSettingsError();
     const token = mountToken;
     try {
+      await beforeRestore?.();
+      if (token !== mountToken) return;
       const result = await apiFetch('/backup/restore', {
         method: 'POST',
-        body: JSON.stringify({
+        body: {
           envelope: pendingRestore.envelope,
           replace: pendingRestore.replace,
           confirm: true,
-        }),
+        },
       });
       if (token !== mountToken) return;
       clearPendingRestore();
       await loadBootstrap();
       $('#vacc-settingsDialog').close();
-      showToast(`Restauration chiffrée terminée : ${result.imported} élément${result.imported === 1 ? '' : 's'} importé${result.imported === 1 ? '' : 's'}`);
+      await afterRestore?.();
+      const countLabel = `${result.imported} élément${result.imported === 1 ? '' : 's'} importé${result.imported === 1 ? '' : 's'}`;
+      showToast(result.legacyReclamacie
+        ? `Import Réclamacie terminé : ${countLabel} (chiffrés localement)`
+        : `Restauration chiffrée terminée : ${countLabel}`);
     } catch (err) {
       if (token === mountToken) setSettingsError(`Restauration refusée: ${err.message}`);
     } finally {
@@ -3398,7 +2986,7 @@ export function mountVaccinationView(root, { api, getRole, isVisible }) {
     pharmacistSettings = { pharmacistName: '', licenseNumber: '' };
     settingsUpdatedAt = '';
     settingsDraftUpdatedAt = '';
-    backupStatus = { configured: false, encryptedAtRest: false };
+    backupStatus = { configured: false, encryptedAtRest: false, legacyImportSupported: false };
     pendingShingrix.clear();
     clearPendingRestore();
     setFormError('');

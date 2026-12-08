@@ -250,7 +250,7 @@ export async function handleVaccinationAction(action, db, pharmacy, body, crypto
   }
   const pharmacyId = pharmacy.id;
   if (action === 'pharmacy-vaccination-backup-status') {
-    return json(200, { ok: true, configured: true, encryptedAtRest: true });
+    return json(200, { ok: true, configured: true, encryptedAtRest: true, legacyImportSupported: false });
   }
 
   try {

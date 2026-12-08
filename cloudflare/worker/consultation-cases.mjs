@@ -2,7 +2,7 @@ import {
   buildLocalPharmacyCopy, buildZeroPiiAiBrief, computeDashboardMetrics,
   formatZeroPiiAiBriefText, projectDashboardCaseJsonLd,
 } from '../../clinical/shared/clinical-metrics.mjs';
-import { analyzeConsultation, assistConsultation } from '../../clinical/shared/ai-clinical.mjs';
+import { analyzeConsultation, assistConsultation, extractUserAiFromHeaders } from '../../clinical/shared/ai-clinical.mjs';
 import { normalizePhone } from '../../clinical/shared/phone.mjs';
 import { emailConfigured, sendDirectLinkEmail, sendOpaqueLinkEmail } from './consultation-email.mjs';
 import { smsConfigured, sendDirectLinkSms } from './consultation-sms.mjs';
@@ -14,7 +14,8 @@ import { hex, json, sha256 } from './util.mjs';
 const STATES = ['received', 'callback', 'done', 'cancelled', 'unreachable', 'refused'];
 const APPROACHES = ['counter', 'phone', 'assisted', 'web'];
 const URGENCIES = ['urgent', 'semi-urgent', 'non-urgent'];
-const ASSISTED_INTENTS = ['symptoms', 'renewal', 'chronic-followup', 'prevention', 'other', 'consultation', 'cou', 'vaccination', 'nouveau-dossier'];
+const ASSISTED_INTENTS = ['symptoms', 'renewal', 'chronic-followup', 'prevention', 'other', 'consultation', 'voyage', 'cou', 'vaccination', 'nouveau-dossier'];
+const ASSISTED_CATEGORIES = new Set(['consultation', 'voyage', 'cou', 'vaccination', 'nouveau-dossier']);
 const ASSISTED_ANSWER_ENUMS = {
   forSelf: ['self', 'other'],
   alreadyConsulted: ['yes', 'no', 'unknown'],
@@ -40,6 +41,13 @@ const OPENING_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const SLOT_MINUTES = [10, 15, 20, 30, 45, 60];
 const HHMM = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+function isValidCalendarDate(value) {
+  const s = String(value ?? '').trim();
+  if (!DATE_ONLY.test(s)) return false;
+  const [y, m, d] = s.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
 const TOKEN = /^[a-f0-9]{64}$/;
 const FOLLOWUP_ID = /^[A-Za-z0-9-]{8,64}$/;
 const CASE_CODE = /^PS-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
@@ -248,11 +256,13 @@ export async function callbackDirectory(db) {
   return rows.results.map((row) => ({ ...row, name: pharmacyName(row.id) }));
 }
 
-function validateLocalOrProdOrigin(value) {
+function validateLocalOrProdOrigin(value, env) {
   if (typeof value !== 'string') return null;
   if (value === PUBLIC_ORIGIN) return value;
-  if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(value)) return value;
-  if (/^https:\/\/192\.168\.\d{1,3}\.\d{1,3}:\d{1,5}$/.test(value)) return value;
+  if (env?.CONSULTATION_PHARMACY_MODE === 'isolated-fixtures') {
+    if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(value)) return value;
+    if (/^https:\/\/192\.168\.\d{1,3}\.\d{1,3}:\d{1,5}$/.test(value)) return value;
+  }
   return null;
 }
 
@@ -891,8 +901,8 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
       ? String(body.pregnant) : '';
     const breastfeeding = ['yes', 'no', 'not-applicable', 'undisclosed'].includes(String(body?.breastfeeding ?? ''))
       ? String(body.breastfeeding) : '';
-    const dueDate = pregnant === 'yes' && DATE_ONLY.test(String(body?.dueDate ?? ''))
-      ? String(body.dueDate) : '';
+    const dueDate = pregnant === 'yes' && isValidCalendarDate(body?.dueDate)
+      ? String(body.dueDate).trim() : '';
     const allergies = cleanStr(body?.allergies, 1000);
     const intolerances = cleanStr(body?.intolerances, 1000);
     const address = cleanStr(body?.address, 300);
@@ -905,7 +915,7 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
       ...(cleanEmail && EMAIL_BASIC.test(cleanEmail) ? { email: cleanEmail } : {}),
       ...(ramq ? { ramq } : {}),
       ...(cleanStr(body?.sex, 20) ? { sex: cleanStr(body.sex, 20) } : {}),
-      ...(DATE_ONLY.test(String(body?.dateOfBirth ?? '')) ? { dateOfBirth: String(body.dateOfBirth) } : {}),
+      ...(isValidCalendarDate(body?.dateOfBirth) ? { dateOfBirth: String(body.dateOfBirth).trim() } : {}),
       ...(address ? { address } : {}),
       ...(postalCode ? { postalCode } : {}),
       ...(Number.isFinite(weightVal) && weightVal > 0 && weightVal <= 400 ? { weightKg: Math.round(weightVal * 10) / 10 } : {}),
@@ -950,6 +960,9 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     if (answers.medsChanged !== 'yes') delete answers.medsChangedDetails;
     if (answers.otcNatural !== 'yes') delete answers.otcNaturalDetails;
     const intent = ASSISTED_INTENTS.includes(String(body?.intent ?? '')) ? String(body.intent) : 'consultation';
+    const rawCat = String(rawAnswers?.category ?? '').trim().toLowerCase();
+    if (ASSISTED_CATEGORIES.has(rawCat)) answers.category = rawCat;
+    else if (ASSISTED_CATEGORIES.has(intent)) answers.category = intent;
     const form = { version: 1, locale: 'fr', intent, identity, answers };
     const serialized = JSON.stringify(form);
     const creationHash = hex(crypto.getRandomValues(new Uint8Array(32)));
@@ -1159,7 +1172,8 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     } else {
       return refuse(400, 'request-invalid');
     }
-    const analysis = await analyzeConsultation(payload, { env });
+    const userAi = extractUserAiFromHeaders(request?.headers);
+    const analysis = await analyzeConsultation(payload, { env, userAi });
     return json(200, analysis);
   }
   if (action === 'pharmacy-ai-assist') {
@@ -1223,7 +1237,8 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     } else {
       return refuse(400, 'request-invalid');
     }
-    const assisted = await assistConsultation(payload, { env });
+    const userAi = extractUserAiFromHeaders(request?.headers);
+    const assisted = await assistConsultation(payload, { env, userAi });
     return json(assisted?.code === 'mode-invalid' ? 400 : 200, assisted);
   }
   if (action === 'pharmacy-followup-create') {
@@ -1423,7 +1438,7 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
       return json(429, { ok: false, code: 'pharmacy-rate-limited', retryAfterSec });
     }
 
-    const origin = validateLocalOrProdOrigin(body?.origin) || PUBLIC_ORIGIN;
+    const origin = validateLocalOrProdOrigin(body?.origin, env) || PUBLIC_ORIGIN;
     const locale = body?.locale === 'en' ? 'en' : 'fr';
     const url = `${origin}/p/${encodeURIComponent(pharmacy.id)}${locale === 'en' ? '?l=en' : ''}`;
     const displayName = cleanStr(pharmacy.name ?? '', 120) || pharmacyName(pharmacy.id);
@@ -1731,7 +1746,7 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     try { form = await openForm(existing); } catch { form = null; }
     const to = form?.identity?.email;
     if (!to) return refuse(409, 'patient-email-missing');
-    const origin = validateLocalOrProdOrigin(body?.origin) || PUBLIC_ORIGIN;
+    const origin = validateLocalOrProdOrigin(body?.origin, env) || PUBLIC_ORIGIN;
     const url = origin + '/remise#case=' + existing.creation_hash;
     const caseCode = existing.case_code || deriveCaseCode(existing.creation_hash);
     const result = await sendOpaqueLinkEmail(env, {

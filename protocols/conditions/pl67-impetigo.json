@@ -1,0 +1,543 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl67-impetigo",
+  "title": {
+    "fr": "Impétigo cutané aigu (PL 67)",
+    "en": "Acute Cutaneous Impetigo (Bill 67)"
+  },
+  "framework": "PL67",
+  "category": "minor-ailment-pl67",
+  "clinicalDomains": ["dermatologie", "infectiologie", "pediatrie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Algorithme de triage clinique pour différencier l’impétigo non bulleux localisé des atteintes bulleuses, étendues ou profondes nécessitant une antibiothérapie orale, et encadrer le traitement topique ainsi que la prévention en milieu de garde sous le projet de loi 67.",
+    "en": "Clinical triage algorithm distinguishing localized non-bullous impetigo from bullous, widespread, or deep infections requiring systemic therapy, while guiding topical antibiotics and daycare infection control under Québec Bill 67."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer le 911 ou diriger d’urgence vers l’hôpital en présence de fièvre élevée, altération de l’état général, déshydratation, hypotension ou décollement cutané douloureux diffus évoquant un syndrome de la peau ébouillantée staphylococcique.",
+      "en": "Call 911 or refer immediately to emergency care for high fever, lethargy, dehydration, hypotension, or widespread painful skin sloughing suggestive of staphylococcal scalded skin syndrome."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour évaluation infirmière hors des heures d’ouverture en l’absence de signes de toxicité systémique.",
+      "en": "Direct to Info-Santé 811 for nurse triage after hours when systemic toxicity signs are absent."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from CFP 2017 impetigo and cellulitis stewardship guidance, Québec daycare infection control guidance, MedSask minor ailment guidelines, NHS impetigo guidance, and OPQ PL 67 framework.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL67",
+    "activeLawSummary": {
+      "fr": "Sous le projet de loi 67 et l’encadrement de l’OPQ, le pharmacien peut évaluer un impétigo non bulleux localisé chez le patient admissible et prescrire un antibiotique topique de 1re intention tout en dirigeant les formes compliquées vers un médecin.",
+      "en": "Under Québec Bill 67 and OPQ rules, community pharmacists may assess eligible localized non-bullous impetigo and prescribe first-line topical antibiotics while referring complicated cases to a physician."
+    },
+    "prerequisites": [
+      {
+        "id": "localized-non-bullous-presentation",
+        "label": {
+          "fr": "Lésions superficielles localisées (au plus 2 à 3 petites plaques croûteuses jaune-miel) compatibles avec un impétigo non bulleux.",
+          "en": "Localized superficial lesions (at most 2 to 3 small honey-crusted plaques) consistent with non-bullous impetigo."
+        },
+        "citationRef": "cfp-impetigo-2017"
+      },
+      {
+        "id": "age-outside-neonatal-period",
+        "label": {
+          "fr": "Enfant âgé de plus de 2 mois ou adulte en bonne santé générale sans signe d’infection systémique ni atteinte profonde.",
+          "en": "Infant older than 2 months or healthy adult without systemic infection signs or deep tissue involvement."
+        },
+        "citationRef": "medsask-minor-ailments"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "neonate-under-2-months",
+        "label": {
+          "fr": "Nouveau-né ou nourrisson de moins de 2 mois (risque accru de dissémination et d’infection toxinique).",
+          "en": "Neonate or infant under 2 months of age (elevated risk of dissemination and toxin-mediated disease)."
+        },
+        "citationRef": "nhs-impetigo"
+      },
+      {
+        "id": "bullous-widespread-or-ecthyma",
+        "label": {
+          "fr": "Forme bulleuse (bulles fragiles claires), plus de 3 lésions ou atteinte étendue, ulcération profonde (ecthyma) ou cellulite associée.",
+          "en": "Bullous presentation (fragile fluid-filled blisters), more than 3 lesions or extensive surface area, deep ecthyma ulcers, or associated cellulitis."
+        },
+        "citationRef": "cfp-impetigo-2017"
+      },
+      {
+        "id": "comorbid-or-recurrent-outbreak",
+        "label": {
+          "fr": "Immunosuppression, diabète, insuffisance rénale, cardiopathie valvulaire, récidives répétées ou éclosion collective.",
+          "en": "Immunosuppression, diabetes, renal insufficiency, valvular heart disease, recurrent episodes, or institutional outbreak."
+        },
+        "citationRef": "medsask-minor-ailments"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner le type de lésions (non bulleux vs bulleux), leur nombre et localisation, l’absence de fièvre/cellulite, l’agent topique prescrit et les consignes de contagion.",
+        "en": "Document lesion morphology (non-bullous vs bullous), lesion count and distribution, absence of fever/cellulitis, topical prescription, and contagion precautions."
+      },
+      {
+        "fr": "Communiquer le suivi thérapeutique ou la référence au médecin traitant / IPS selon les exigences du dossier pharmacologique.",
+        "en": "Send clinical notice or medical referral communication to the treating physician / NP."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "L’élargissement des activités professionnelles en pharmacie sous la loi 67 (décrets 1340-2026 et 1341-2026) entre en vigueur le 2026-12-09; les critères cliniques et modalités de facturation suivent les normes OPQ et les ententes RAMQ/AQPP en vigueur.",
+      "en": "Expanded pharmacist prescribing under Québec Bill 67 (Orders in Council 1340-2026 and 1341-2026) takes effect on 2026-12-09; clinical eligibility and billing follow current OPQ standards and RAMQ/AQPP agreements."
+    }
+  },
+  "citations": [
+    {
+      "id": "cfp-impetigo-2017",
+      "authority": "Canadian Family Physician",
+      "title": "Management of impetigo and cellulitis: Simple considerations for promoting appropriate antibiotic use in skin infections (Kosar L, Laubscher T, Can Fam Physician 2017;63(8):615-619)",
+      "url": "https://www.cfp.ca/content/cfp/63/8/615.full.pdf",
+      "publishedDate": "2017-08-01"
+    },
+    {
+      "id": "qc-milieu-garde",
+      "authority": "Gouvernement du Québec",
+      "title": "Les infections en milieu de garde — Guide de prévention et contrôle",
+      "url": "https://cdn-contenu.quebec.ca/cdn-contenu/adm/min/famille/publications-adm/Service_de_garde/sante-securite/affiche_infection_infection-milieu-garde.pdf",
+      "publishedDate": "2019-01-01"
+    },
+    {
+      "id": "medsask-minor-ailments",
+      "authority": "MedSask",
+      "title": "Minor Ailment and Self-Care Guidelines — Impetigo (College of Pharmacy and Nutrition, University of Saskatchewan)",
+      "url": "https://medsask.usask.ca/professional-practice/minor-ailment-guidelines.php",
+      "publishedDate": "2024-07-29"
+    },
+    {
+      "id": "nhs-impetigo",
+      "authority": "NHS",
+      "title": "Health A to Z — Impetigo",
+      "url": "https://www.nhs.uk/conditions/impetigo/",
+      "publishedDate": "2024-06-06"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_months",
+      "type": "number",
+      "unit": "months",
+      "label": { "fr": "Âge du patient en mois (inscrire 24+ si 2 ans ou plus)", "en": "Patient age in months (enter 24+ if 2 years or older)" }
+    },
+    {
+      "id": "pregnant_or_lactating",
+      "type": "boolean",
+      "label": {
+        "fr": "Grossesse en cours, possibilité de grossesse ou allaitement (si applicable) ?",
+        "en": "Current pregnancy, possible pregnancy, or breastfeeding (if applicable)?"
+      }
+    },
+    {
+      "id": "systemic_or_ssss_signs",
+      "type": "boolean",
+      "label": { "fr": "Fièvre, frissons, léthargie, déshydratation, refus alimentaire ou érythème diffus douloureux avec décollement (SSSS) ?", "en": "Fever, chills, lethargy, dehydration, poor feeding, or diffuse painful erythema/skin sloughing (SSSS)?" }
+    },
+    {
+      "id": "bullous_or_deep_ulcer",
+      "type": "boolean",
+      "label": { "fr": "Présence de bulles/cloques fragiles remplies de liquide clair ou d’ulcérations profondes croûtées (ecthyma) ?", "en": "Presence of fragile fluid-filled blisters/bullae or deep punched-out crusted ulcers (ecthyma)?" }
+    },
+    {
+      "id": "rapid_spread_or_cellulitis",
+      "type": "boolean",
+      "label": { "fr": "Progression rapide en 24 h, chaleur marquée, induration extensive ou douleur disproportionnée (cellulite) ?", "en": "Rapid spread within 24 h, expanding warmth/induration, or disproportionate pain suggesting cellulitis?" }
+    },
+    {
+      "id": "lesion_count",
+      "type": "number",
+      "unit": "lesions",
+      "label": { "fr": "Nombre approximatif de plaques ou lésions cutanées distinctes", "en": "Approximate number of distinct skin plaques or lesions" }
+    },
+    {
+      "id": "comorbid_exclusion",
+      "type": "boolean",
+      "label": { "fr": "Immunosuppression, diabète, maladie rénale chronique ou cardiopathie valvulaire ?", "en": "Immunosuppression, diabetes, chronic kidney disease, or valvular heart disease?" }
+    },
+    {
+      "id": "recurrent_or_outbreak",
+      "type": "boolean",
+      "label": { "fr": "Épisodes d’impétigo à répétition ces derniers mois ou éclosion dans un milieu collectif ?", "en": "Recurrent impetigo episodes in recent months or cluster outbreak in a group setting?" }
+    },
+    {
+      "id": "classic_nonbullous_crusts",
+      "type": "boolean",
+      "label": { "fr": "Vésicules superficielles prurigineuses évoluant en croûtes jaune-miel (souvent au visage/nez/bouche ou membres) ?", "en": "Superficial pruritic vesicles evolving into honey-colored crusts (commonly perioral, perinasal, or limbs)?" }
+    },
+    {
+      "id": "topical_resistance_or_intolerance",
+      "type": "single-select",
+      "label": { "fr": "Particularité thérapeutique topique", "en": "Topical therapy considerations" },
+      "options": [
+        { "value": "standard", "label": { "fr": "Aucune contre-indication aux topiques usuels", "en": "No contraindication to standard topicals" } },
+        { "value": "mupirocin-allergy-or-resistance", "label": { "fr": "Intolérance ou suspicion de résistance à la mupirocine / acide fusidique", "en": "Intolerance or suspected resistance to mupirocin / fusidic acid" } }
+      ]
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "systemic-toxicity-ssss",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Signes de toxicité systémique ou de syndrome de peau ébouillantée staphylococcique — urgence médicale immédiate / 911.",
+        "en": "Signs of systemic toxicity or staphylococcal scalded skin syndrome — immediate emergency evaluation / 911."
+      },
+      "when": { "questionId": "systemic_or_ssss_signs", "equals": true },
+      "citationRef": "nhs-impetigo"
+    },
+    {
+      "code": "infant-under-2-months",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Nourrisson âgé de moins de 2 mois — évaluation médicale urgente le jour même.",
+        "en": "Infant under 2 months of age — urgent same-day medical evaluation."
+      },
+      "when": { "questionId": "age_months", "lte": 1 },
+      "citationRef": "nhs-impetigo"
+    },
+    {
+      "code": "bullous-or-ecthyma",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Impétigo bulleux ou ecthyma suspecté — traitement topique insuffisant, évaluation médicale requise pour antibiothérapie orale.",
+        "en": "Suspected bullous impetigo or ecthyma — topical therapy inadequate, medical assessment required for oral antibiotics."
+      },
+      "when": { "questionId": "bullous_or_deep_ulcer", "equals": true },
+      "citationRef": "cfp-impetigo-2017"
+    },
+    {
+      "code": "cellulitis-or-rapid-progression",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Progression rapide ou suspicion de cellulite secondaire — référence médicale le jour même pour traitement systémique.",
+        "en": "Rapid progression or suspected secondary cellulitis — same-day medical referral for systemic therapy."
+      },
+      "when": { "questionId": "rapid_spread_or_cellulitis", "equals": true },
+      "citationRef": "cfp-impetigo-2017"
+    },
+    {
+      "code": "widespread-multiple-plaques",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Plus de 3 lésions ou atteinte cutanée étendue — antibiothérapie orale généralement préférable sur évaluation médicale.",
+        "en": "More than 3 lesions or extensive cutaneous involvement — oral antibiotic therapy generally indicated after medical assessment."
+      },
+      "when": { "questionId": "lesion_count", "gte": 4 },
+      "citationRef": "cfp-impetigo-2017"
+    },
+    {
+      "code": "high-risk-comorbidity",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Comorbidité à risque (immunosuppression, diabète, insuffisance rénale ou valvulopathie) — avis médical requis.",
+        "en": "High-risk comorbidity (immunosuppression, diabetes, renal disease, or valvular heart disease) — medical evaluation required."
+      },
+      "when": { "questionId": "comorbid_exclusion", "equals": true },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "code": "recurrent-or-outbreak-eval",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Récidive ou éclosion collective — référence médicale pour dépistage de portage nasal à S. aureus et gestion collective.",
+        "en": "Recurrence or group outbreak — medical referral for S. aureus nasal carriage assessment and outbreak control."
+      },
+      "when": { "questionId": "recurrent_or_outbreak", "equals": true },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "code": "pregnancy-lactation-topical-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Grossesse ou allaitement : privilégier la mupirocine ou l’acide fusidique plutôt que l’ozénoxacine; nettoyer soigneusement le mamelon et l’aréole avant la tétée s’ils sont traités et éviter le contact peau à peau du nourrisson avec les lésions.",
+        "en": "Pregnancy or lactation: favor mupirocin or fusidic acid over ozenoxacin; thoroughly cleanse nipple and areola prior to breastfeeding if treated and avoid direct infant skin contact with active lesions."
+      },
+      "when": { "questionId": "pregnant_or_lactating", "equals": true },
+      "citationRef": "medsask-minor-ailments"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "impetigo-oral-referral-screen",
+      "name": {
+        "fr": "Dépistage d’extension vers antibiothérapie systémique",
+        "en": "Systemic Therapy & Extent Triage Screen"
+      },
+      "description": {
+        "fr": "Identifie les critères orientant vers un traitement antibiotique oral médical plutôt qu’une monothérapie topique en pharmacie.",
+        "en": "Identifies clinical criteria favoring physician-prescribed oral therapy rather than pharmacist-initiated topical monotherapy."
+      },
+      "citationRef": "cfp-impetigo-2017",
+      "items": [
+        {
+          "id": "imp-bullous",
+          "questionId": "bullous_or_deep_ulcer",
+          "label": { "fr": "Forme bulleuse ou ecthyma (+2)", "en": "Bullous morphology or ecthyma (+2)" },
+          "points": 2,
+          "when": { "questionId": "bullous_or_deep_ulcer", "equals": true }
+        },
+        {
+          "id": "imp-count",
+          "questionId": "lesion_count",
+          "label": { "fr": "4 lésions ou plus (+2)", "en": "4 or more plaques/lesions (+2)" },
+          "points": 2,
+          "when": { "questionId": "lesion_count", "gte": 4 }
+        },
+        {
+          "id": "imp-cellulitis",
+          "questionId": "rapid_spread_or_cellulitis",
+          "label": { "fr": "Progression rapide ou cellulite (+3)", "en": "Rapid spread or cellulitis (+3)" },
+          "points": 3,
+          "when": { "questionId": "rapid_spread_or_cellulitis", "equals": true }
+        },
+        {
+          "id": "imp-comorbid",
+          "questionId": "comorbid_exclusion",
+          "label": { "fr": "Comorbidité à risque (+2)", "en": "High-risk comorbidity (+2)" },
+          "points": 2,
+          "when": { "questionId": "comorbid_exclusion", "equals": true }
+        }
+      ],
+      "bands": [
+        {
+          "id": "topical-eligible",
+          "minScore": 0,
+          "maxScore": 0,
+          "label": { "fr": "Atteinte localisée non compliquée (score 0)", "en": "Uncomplicated localized disease (score 0)" },
+          "recommendation": {
+            "fr": "Admissible à un antibiotique topique de 1re intention en pharmacie (mupirocine, acide fusidique ou ozénoxacine) avec mesures d’hygiène.",
+            "en": "Eligible for pharmacist-initiated first-line topical antibiotic (mupirocin, fusidic acid, or ozenoxacin) plus hygiene measures."
+          }
+        },
+        {
+          "id": "oral-md-needed",
+          "minScore": 1,
+          "maxScore": 9,
+          "label": { "fr": "Indication probable d’évaluation médicale / traitement oral (score >= 1)", "en": "Systemic therapy / medical referral indicated (score >= 1)" },
+          "recommendation": {
+            "fr": "Diriger vers un médecin ou IPS pour antibiothérapie orale (ex. céphalexine ou cloxacilline selon le profil de résistance).",
+            "en": "Refer to a physician or NP for systemic oral antibiotic assessment (e.g., cephalexin or cloxacillin per resistance risk)."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-systemic-ssss",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Orientation urgente immédiate / 911", "en": "Immediate emergency referral / 911" },
+      "rationale": {
+        "fr": "Signes systémiques ou suspicion de syndrome de la peau ébouillantée staphylococcique exigeant une prise en charge hospitalière.",
+        "en": "Systemic toxicity or suspected staphylococcal scalded skin syndrome requiring urgent hospital evaluation."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "nhs-impetigo"
+    },
+    {
+      "id": "refer-md-oral-or-exclusion",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même pour traitement systémique ou exclusion", "en": "Same-day medical referral for systemic therapy or exclusion" },
+      "rationale": {
+        "fr": "Nourrisson < 2 mois, impétigo bulleux, ecthyma, lésions étendues (> 3 plaques), cellulite ou comorbidité majeure.",
+        "en": "Infant < 2 months, bullous impetigo, ecthyma, widespread lesions (> 3 plaques), cellulitis, or major comorbidity."
+      },
+      "when": {
+        "any": [
+          { "redFlagSeverity": "refer-md-same-day" },
+          { "calculatorId": "impetigo-oral-referral-screen", "gte": 1 }
+        ]
+      },
+      "citationRef": "cfp-impetigo-2017"
+    },
+    {
+      "id": "refer-72h-recurrent-outbreak",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Référence médicale pour récidive ou éclosion", "en": "Medical referral for recurrence or outbreak" },
+      "rationale": {
+        "fr": "Épisodes récurrents suggérant un portage nasal à S. aureus ou contexte d’éclosion nécessitant coordination médicale.",
+        "en": "Recurrent episodes suggesting S. aureus nasal carriage or group outbreak requiring medical coordination."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-72h" }] },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "initiate-topical-impetigo",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer un antibiotique topique ciblé et mesures d’hygiène", "en": "Initiate targeted topical antibiotic and infection-control measures" },
+      "rationale": {
+        "fr": "Impétigo non bulleux localisé admissible sans critère d’exclusion; le traitement topique réduit la durée clinique et limite la transmission.",
+        "en": "Eligible localized non-bullous impetigo without exclusions; topical antibiotics shorten symptom duration and curb contagion."
+      },
+      "when": {
+        "all": [
+          { "questionId": "classic_nonbullous_crusts", "equals": true },
+          { "questionId": "lesion_count", "gte": 1 }
+        ]
+      },
+      "citationRef": "cfp-impetigo-2017"
+    },
+    {
+      "id": "atypical-lesion-observation",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Lésion atypique — nettoyage doux et confirmation diagnostique si persistance", "en": "Atypical skin lesion — gentle cleansing and diagnostic clarification if persistent" },
+      "rationale": {
+        "fr": "Présentation sans croûtes jaune-miel typiques ni urgence; conseiller lavage doux et orienter vers un clinicien si l’éruption persiste ou s’étend.",
+        "en": "Presentation lacking classic honey-colored crusts or red flags; advise gentle cleansing and medical review if lesions persist or expand."
+      },
+      "when": { "fallback": true },
+      "citationRef": "medsask-minor-ailments"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "mupirocin-topical",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Mupirocin",
+      "route": "Topical cream or ointment",
+      "regimen": { "fr": "Mupirocine 2 % crème ou onguent en couche mince TID", "en": "Mupirocin 2% cream or ointment thin layer TID" },
+      "duration": { "fr": "5 à 10 jours (souvent 5 à 7 jours)", "en": "5 to 10 days (typically 5 to 7 days)" },
+      "cautions": {
+        "fr": "1re intention (>= 2 mois), compatible en grossesse/allaitement (nettoyer mamelon/aréole avant tétée si appliqué au sein). Précaution avec l’onguent à base de polyéthylèneglycol (PEG) sur peau étendue et lésée en insuffisance rénale (risque d’absorption systémique de PEG); préférer la crème le cas échéant.",
+        "en": "First-line (>= 2 months), compatible with pregnancy/lactation (wash nipple/areola before feeding if applied to breast). Avoid PEG-base ointment over extensive broken skin in renal impairment (systemic PEG absorption risk); use cream formulation if needed."
+      },
+      "citationRef": "cfp-impetigo-2017"
+    },
+    {
+      "id": "fusidic-acid-topical",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Fusidic acid",
+      "route": "Topical cream or ointment",
+      "regimen": { "fr": "Acide fusidique 2 % crème ou fusidate de sodium 2 % onguent TID à QID", "en": "Fusidic acid 2% cream or sodium fusidate 2% ointment TID to QID" },
+      "duration": { "fr": "5 à 7 jours", "en": "5 to 7 days" },
+      "cautions": {
+        "fr": "Option de 1re intention bien tolérée et privilégiée avec la mupirocine en grossesse/allaitement; laver le mamelon/aréole avant la tétée si application mammaire et surveiller l’efficacité si usage topique répété.",
+        "en": "Well-tolerated first-line option preferred alongside mupirocin in pregnancy/lactation; wash nipple/areola prior to breastfeeding if applied to breast and monitor efficacy after repeated topical exposure."
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "ozenoxacin-topical",
+      "line": "second-line",
+      "population": "all",
+      "medicationInn": "Ozenoxacin",
+      "route": "Topical cream",
+      "regimen": { "fr": "Ozénoxacine 1 % crème en couche mince BID (2 mois et plus)", "en": "Ozenoxacin 1% cream thin layer BID (aged 2 months and older)" },
+      "duration": { "fr": "5 jours", "en": "5 days" },
+      "cautions": {
+        "fr": "Utile en cas de résistance suspectée à la mupirocine ou à l’acide fusidique ou pour posologie BID. Données limitées en grossesse/allaitement : préférer mupirocine ou acide fusidique et ne jamais appliquer sur le mamelon ou le sein durant l’allaitement.",
+        "en": "Useful when mupirocin/fusidic acid resistance is suspected or BID dosing aids adherence. Limited pregnancy/lactation data: prefer mupirocin or fusidic acid and never apply to the nipple or breast during lactation."
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "otc-bacitracin-polymyxin-note",
+      "line": "supportive",
+      "population": "all",
+      "medicationInn": "Polymyxin B / Bacitracin / Gramicidin",
+      "route": "Topical ointment",
+      "regimen": { "fr": "Onguent MVL TID si aucune ordonnance topique accessible immédiatement (efficacité inférieure)", "en": "OTC ointment TID only if prescription topical inaccessible (lower efficacy)" },
+      "duration": { "fr": "5 à 7 jours", "en": "5 to 7 days" },
+      "cautions": { "fr": "Données d’efficacité limitées comparativement aux agents sur ordonnance; risque reconnu de dermatite de contact allergique à la bacitracine.", "en": "Limited efficacy compared with prescription agents; notable risk of contact dermatitis with bacitracin." },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "oral-cephalexin-referral-note",
+      "line": "special-population",
+      "population": "all",
+      "medicationInn": "Cefalexin",
+      "route": "PO",
+      "regimen": { "fr": "Traitement oral sur évaluation médicale (ex. céphalexine ou cloxacilline; TMP-SMX ou doxycycline si SARM suspecté) pour formes étendues ou bulleuses", "en": "Oral therapy via MD evaluation (e.g., cephalexin or cloxacillin; TMP-SMX or doxycycline if MRSA suspected) for widespread or bullous disease" },
+      "duration": { "fr": "7 jours (selon évaluation médicale)", "en": "7 days (per medical evaluation)" },
+      "cautions": {
+        "fr": "La forme orale relève d’une référence médicale lorsque les seuils topiques sont dépassés. Si SARM suspecté : éviter doxycycline en grossesse, allaitement prolongé et < 8 ans; éviter TMP-SMX au 1er trim., près du terme et chez nourrisson < 2 mois.",
+        "en": "Oral therapy requires medical referral when topical thresholds are exceeded. If MRSA is suspected: avoid doxycycline in pregnancy, prolonged lactation, and children < 8 yrs; avoid TMP-SMX in 1st trimester, near term, and infants < 2 months."
+      },
+      "citationRef": "cfp-impetigo-2017"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "soak-crusts-and-hygiene",
+      "label": {
+        "fr": "Ramollir doucement les croûtes à l’eau tiède savonneuse ou saline (10–15 min, TID–QID); appliquer l’onguent avec des gants ou un coton-tige; garder les ongles courts; éviter chlorhexidine et peroxyde d’hydrogène.",
+        "en": "Gently soak crusts with warm soapy or saline water (10–15 min, TID–QID); apply topical with gloves or cotton swab; keep nails trimmed; avoid chlorhexidine or hydrogen peroxide."
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "daycare-exclusion-24h-and-linens",
+      "label": {
+        "fr": "Retrait du milieu de garde/école jusqu’à 24 heures après le début d’une antibiothérapie appropriée; couvrir les lésions suintantes; laver séparément serviettes et vêtements.",
+        "en": "Exclude from daycare/school until 24 hours after starting appropriate antibiotics; cover oozing lesions with clean dressings; launder towels and linens separately."
+      },
+      "citationRef": "qc-milieu-garde"
+    },
+    {
+      "id": "breastfeeding-and-infant-contact",
+      "label": {
+        "fr": "En allaitement, nettoyer doucement mais complètement le mamelon et l’aréole avant la tétée si un topique y est appliqué, se laver les mains après les soins et éviter tout contact direct entre la peau du nourrisson et les lésions actives.",
+        "en": "During breastfeeding, gently but thoroughly cleanse the nipple and areola before nursing if a topical agent was applied nearby, wash hands after care, and prevent direct contact between active lesions and the infant's skin."
+      },
+      "citationRef": "nhs-impetigo"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-24h-daycare",
+      "timeframe": { "fr": "24 heures après le début du traitement", "en": "24 hours after starting therapy" },
+      "criteria": { "fr": "Diminution rapide de la contagiosité permettant le retour en milieu de garde avec lésions recouvertes.", "en": "Rapid drop in infectivity permitting daycare/school return when lesions are covered." },
+      "actionIfNotImproved": { "fr": "Maintenir l’isolement et réévaluer si extension rapide des lésions ou fièvre.", "en": "Maintain exclusion and reassess urgently if rapid spread or fever emerges." },
+      "citationRef": "qc-milieu-garde"
+    },
+    {
+      "id": "followup-48h-and-7d",
+      "timeframe": { "fr": "48 heures puis fin de traitement (5 à 7 jours)", "en": "48 hours and completion (5 to 7 days)" },
+      "criteria": { "fr": "Assèchement des vésicules et arrêt d’apparition de nouvelles plaques à 48 h.", "en": "Drying of crusts and no new lesions appearing by 48 h." },
+      "actionIfNotImproved": { "fr": "Référer vers un médecin en l’absence d’amélioration à 48 h, apparition de fièvre/cellulite ou persistance au jour 7.", "en": "Refer to a physician if unimproved at 48 h, fever/cellulitis develops, or lesions persist beyond day 7." },
+      "citationRef": "cfp-impetigo-2017"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "exclude-bullous-widespread", "label": { "fr": "Exclure forme bulleuse, ecthyma, > 3 plaques, cellulite et nourrisson < 2 mois.", "en": "Rule out bullous form, ecthyma, > 3 lesions, cellulitis, and infant < 2 months." }, "citationRef": "cfp-impetigo-2017" },
+    { "id": "confirm-topical-eligibility", "label": { "fr": "Sélectionner l’antibiotique topique adapté et vérifier l’absence de comorbidité exclue.", "en": "Select appropriate topical antibiotic and verify absence of excluded comorbidities." }, "citationRef": "medsask-minor-ailments" },
+    { "id": "counsel-24h-daycare-rule", "label": { "fr": "Expliquer la règle des 24 h d’exclusion en milieu de garde et le recouvrement des lésions.", "en": "Explain 24-hour daycare exclusion rule and lesion covering precautions." }, "citationRef": "qc-milieu-garde" },
+    { "id": "screen-pregnancy-lactation-peg", "label": { "fr": "Vérifier grossesse/allaitement (mupirocine/acide fusidique préférés, nettoyage du mamelon) et éviter le PEG sur plaies étendues en atteinte rénale.", "en": "Screen pregnancy/lactation (prefer mupirocin/fusidic acid, nipple cleansing) and avoid PEG ointment on extensive broken skin in renal impairment." }, "citationRef": "medsask-minor-ailments" }
+  ],
+  "actionTemplates": [
+    { "id": "record-impetigo-care", "label": { "fr": "Consigner l’évaluation cutanée PL 67 et le suivi à 48 h au dossier chiffré local.", "en": "Record Bill 67 skin assessment and 48-h follow-up plan in local encrypted record." } },
+    { "id": "notify-prescriber", "label": { "fr": "Transmettre l’avis d’ordonnance topique ou de référence au médecin traitant / IPS.", "en": "Transmit topical prescription or medical referral notice to treating physician / NP." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-pl67-impetigo"
+  ]
+}

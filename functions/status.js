@@ -2,13 +2,9 @@
 // deliberately exposes nothing else and answers 503 when no origin is configured or the host is
 // offline, so the page stats stay honestly unknown instead of showing stale numbers.
 // Matches Pages `_headers` and the relay Worker's SECURITY_HEADERS.
-const SECURITY_HEADERS = {
-  'cache-control': 'no-store',
-  'x-content-type-options': 'nosniff',
-  'x-frame-options': 'DENY',
-  'referrer-policy': 'no-referrer',
-  'strict-transport-security': 'max-age=31536000',
-};
+import { API_SECURITY_HEADERS } from '../cloudflare/worker/pages-guard.mjs';
+
+const SECURITY_HEADERS = API_SECURITY_HEADERS;
 
 const unavailable = () => new Response(JSON.stringify({ ok: false, code: 'mcp-unavailable' }), {
   status: 503,

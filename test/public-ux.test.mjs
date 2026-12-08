@@ -18,7 +18,7 @@ test('public navigation keeps a way home and no retired writer or Reclamacie sur
   await assert.rejects(fs.access(new URL('../site/writer.html', import.meta.url)));
   await assert.rejects(fs.access(new URL('../site/writer.js', import.meta.url)));
   const professional = await site('professionnel.html');
-  assert.match(professional, /href="\/connexion"/);
+  assert.match(professional, /id="open-workspace-link" href="\/tableau"/);
   // The local workspace is served by each pharmacy, never by the central Pages site.
   assert.doesNotMatch(professional, /href="\/consultation\/(?:staff|equipe)"|href="\/collecte\//);
   assert.doesNotMatch(professional, /Groupes de travail/);
@@ -61,9 +61,9 @@ test('patient intake has a directory list, a prior-file gate, staged form and a 
   assert.match(script, /setInterval\(\(\) => refreshTracking\(token\), 15_000\)/);
 });
 
-test('pharmacy registration is discoverable from the professional and staff pages', async () => {
+test('pharmacy workspace entry and registration are discoverable from the professional and staff pages', async () => {
   const professional = await site('professionnel.html');
-  assert.match(professional, /id="register-link" href="\/inscription"/);
+  assert.match(professional, /id="open-workspace-link" href="\/tableau"/);
   assert.match(professional, /href="\/"/, 'professional page keeps a home path');
   const staffHtml = await site('equipe.html');
   assert.match(staffHtml, /id="register-link" href="\/inscription"/);

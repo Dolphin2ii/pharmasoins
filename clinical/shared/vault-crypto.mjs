@@ -222,8 +222,14 @@ function validatePassphrase(passphrase) {
  * Initialize a brand-new encrypted pharmacy vault metadata document along with an unlocked VMK,
  * ECDH P-256 inbox identity (for iPad/QR submissions), and a single-display recovery key.
  */
-export async function createVaultMeta({ pharmacy, passphrase, iterations = DEFAULT_KDF_ITERATIONS }) {
-  validatePassphrase(passphrase);
+export async function createVaultMeta({
+  pharmacy,
+  passphrase = '',
+  accessMode = 'passphrase',
+  iterations = DEFAULT_KDF_ITERATIONS,
+}) {
+  const mode = accessMode === 'direct' ? 'direct' : 'passphrase';
+  if (mode === 'passphrase') validatePassphrase(passphrase);
   if (!pharmacy || typeof pharmacy.name !== 'string' || !pharmacy.name.trim()) {
     throw new Error('vault-pharmacy-invalid');
   }
@@ -242,7 +248,21 @@ export async function createVaultMeta({ pharmacy, passphrase, iterations = DEFAU
     `inbox-key|${vaultId}|${keyId}`,
     enc.encode(JSON.stringify(inboxPrivateJwk)),
   );
-  const passphraseWrap = await wrapBytesWithSecret(rawVmk, passphrase, `vmk|passphrase|${vaultId}`, iterations);
+  let passphraseWrap = null;
+  let directWrap = null;
+  let directKey = null;
+  if (mode === 'direct') {
+    const rawDirect = randomBytes(32);
+    try {
+      const aesDirect = await importAesGcmKey(rawDirect);
+      directWrap = await encryptAesGcm(aesDirect, `vmk|direct|${vaultId}`, rawVmk);
+      directKey = toBase64Url(rawDirect);
+    } finally {
+      rawDirect.fill(0);
+    }
+  } else {
+    passphraseWrap = await wrapBytesWithSecret(rawVmk, passphrase, `vmk|passphrase|${vaultId}`, iterations);
+  }
   const recoveryWrap = await wrapBytesWithSecret(rawVmk, recoveryKey, `vmk|recovery|${vaultId}`, iterations);
   const rawVmkCopy = new Uint8Array(rawVmk);
   rawVmk.fill(0);
@@ -251,6 +271,7 @@ export async function createVaultMeta({ pharmacy, passphrase, iterations = DEFAU
   const meta = {
     format: 'pharmasoins-vault-meta',
     version: VAULT_FORMAT_VERSION,
+    accessMode: mode,
     vaultId,
     createdAt: new Date().toISOString(),
     pharmacy: {
@@ -266,7 +287,8 @@ export async function createVaultMeta({ pharmacy, passphrase, iterations = DEFAU
       applicantName: String(pharmacy.applicantName ?? '').trim().slice(0, 120),
       termsVersion: String(pharmacy.termsVersion ?? '').trim().slice(0, 40),
     },
-    passphraseWrap,
+    ...(passphraseWrap ? { passphraseWrap } : { passphraseWrap: null }),
+    ...(directWrap ? { directWrap, directKey } : {}),
     recoveryWrap,
     inboxIdentity: {
       keyId,
@@ -283,32 +305,44 @@ export async function createVaultMeta({ pharmacy, passphrase, iterations = DEFAU
   return { meta, vmk, inboxPrivateJwk, recoveryKey };
 }
 
+async function unwrapRawVmkWithMeta(meta, secret = '') {
+  const value = String(secret ?? '');
+  if (!value && meta.accessMode === 'direct' && meta.directWrap && typeof meta.directKey === 'string') {
+    try {
+      const aesDirect = await importAesGcmKey(fromBase64Url(meta.directKey));
+      const rawVmk = await decryptAesGcm(aesDirect, `vmk|direct|${meta.vaultId}`, meta.directWrap.iv, meta.directWrap.ct);
+      return { rawVmk, unlockedWith: 'direct' };
+    } catch {
+      return null;
+    }
+  }
+  if (!value) return null;
+  if (meta.passphraseWrap) {
+    try {
+      const rawVmk = await unwrapBytesWithSecret(meta.passphraseWrap, value, `vmk|passphrase|${meta.vaultId}`);
+      return { rawVmk, unlockedWith: 'passphrase' };
+    } catch { /* fall through to recovery */ }
+  }
+  const normalizedRecovery = normalizeRecoveryKey(value);
+  if (normalizedRecovery && meta.recoveryWrap) {
+    try {
+      const rawVmk = await unwrapBytesWithSecret(meta.recoveryWrap, normalizedRecovery, `vmk|recovery|${meta.vaultId}`);
+      return { rawVmk, unlockedWith: 'recovery' };
+    } catch { /* ignore */ }
+  }
+  return null;
+}
+
 /**
- * Unlock `vault.meta.json` using either the staff passphrase or the offline recovery key.
+ * Unlock `vault.meta.json` using either direct folder mode, staff passphrase, or offline recovery key.
  */
-export async function unlockVaultMeta(meta, secret) {
+export async function unlockVaultMeta(meta, secret = '') {
   if (!meta || meta.format !== 'pharmasoins-vault-meta' || meta.version !== VAULT_FORMAT_VERSION || !TOKEN_32.test(meta.vaultId ?? '')) {
     throw new Error('vault-meta-invalid');
   }
-  const value = String(secret ?? '');
-  if (!value) throw new Error('vault-unlock-failed');
-
-  let rawVmk = null;
-  let unlockedWith = 'passphrase';
-  try {
-    rawVmk = await unwrapBytesWithSecret(meta.passphraseWrap, value, `vmk|passphrase|${meta.vaultId}`);
-  } catch {
-    const normalizedRecovery = normalizeRecoveryKey(value);
-    if (normalizedRecovery) {
-      try {
-        rawVmk = await unwrapBytesWithSecret(meta.recoveryWrap, normalizedRecovery, `vmk|recovery|${meta.vaultId}`);
-        unlockedWith = 'recovery';
-      } catch {
-        rawVmk = null;
-      }
-    }
-  }
-  if (!rawVmk) throw new Error('vault-unlock-failed');
+  const opened = await unwrapRawVmkWithMeta(meta, secret);
+  if (!opened?.rawVmk) throw new Error('vault-unlock-failed');
+  const { rawVmk, unlockedWith } = opened;
 
   let vmk;
   let inboxPrivateJwk;
@@ -332,33 +366,64 @@ export async function unlockVaultMeta(meta, secret) {
 }
 
 /**
- * Re-wrap the vault master key under a new passphrase (accepting either the current passphrase
- * or the offline recovery key so an admin recovering access can rotate the passphrase).
+ * Switch vault access mode between `'direct'` (passwordless shared folder) and `'passphrase'`,
+ * or rotate an existing passphrase while keeping the Vault Master Key and encrypted backups intact.
  */
-export async function changeVaultPassphrase(meta, currentSecret, newPassphrase, iterations = DEFAULT_KDF_ITERATIONS) {
-  validatePassphrase(newPassphrase);
-  if (!meta || meta.format !== 'pharmasoins-vault-meta') throw new Error('vault-meta-invalid');
-  const secret = String(currentSecret ?? '');
-  let rawVmk = null;
+export async function setVaultAccessMode(meta, {
+  currentSecret = '',
+  accessMode,
+  newPassphrase = '',
+  iterations = DEFAULT_KDF_ITERATIONS,
+} = {}) {
+  if (!meta || meta.format !== 'pharmasoins-vault-meta' || meta.version !== VAULT_FORMAT_VERSION || !TOKEN_32.test(meta.vaultId ?? '')) {
+    throw new Error('vault-meta-invalid');
+  }
+  const targetMode = accessMode === 'direct' ? 'direct' : 'passphrase';
+  if (targetMode === 'direct' && meta.remoteSync?.enabled) {
+    throw new Error('vault-remote-requires-password');
+  }
+  if (targetMode === 'passphrase') validatePassphrase(newPassphrase);
+  const opened = await unwrapRawVmkWithMeta(meta, currentSecret);
+  if (!opened?.rawVmk) throw new Error('vault-unlock-failed');
+  const rawVmk = opened.rawVmk;
   try {
-    rawVmk = await unwrapBytesWithSecret(meta.passphraseWrap, secret, `vmk|passphrase|${meta.vaultId}`);
-  } catch {
-    const normalizedRecovery = normalizeRecoveryKey(secret);
-    if (normalizedRecovery) {
+    if (targetMode === 'direct') {
+      const rawDirect = randomBytes(32);
       try {
-        rawVmk = await unwrapBytesWithSecret(meta.recoveryWrap, normalizedRecovery, `vmk|recovery|${meta.vaultId}`);
-      } catch {
-        rawVmk = null;
+        const aesDirect = await importAesGcmKey(rawDirect);
+        const directWrap = await encryptAesGcm(aesDirect, `vmk|direct|${meta.vaultId}`, rawVmk);
+        return {
+          ...meta,
+          accessMode: 'direct',
+          passphraseWrap: null,
+          directWrap,
+          directKey: toBase64Url(rawDirect),
+        };
+      } finally {
+        rawDirect.fill(0);
       }
     }
-  }
-  if (!rawVmk) throw new Error('vault-unlock-failed');
-  try {
     const passphraseWrap = await wrapBytesWithSecret(rawVmk, newPassphrase, `vmk|passphrase|${meta.vaultId}`, iterations);
-    return { ...meta, passphraseWrap };
+    const nextMeta = { ...meta, accessMode: 'passphrase', passphraseWrap };
+    delete nextMeta.directWrap;
+    delete nextMeta.directKey;
+    return nextMeta;
   } finally {
     rawVmk.fill(0);
   }
+}
+
+/**
+ * Re-wrap the vault master key under a new passphrase (accepting the current passphrase, direct
+ * folder access, or the offline recovery key).
+ */
+export async function changeVaultPassphrase(meta, currentSecret, newPassphrase, iterations = DEFAULT_KDF_ITERATIONS) {
+  return setVaultAccessMode(meta, {
+    currentSecret,
+    accessMode: 'passphrase',
+    newPassphrase,
+    iterations,
+  });
 }
 
 export async function sealEvent(vmk, vaultId, event) {
@@ -444,8 +509,17 @@ export async function exportEncryptedBackup(state, meta, backupPassphrase, itera
  * seamlessly using either the vault passphrase, offline recovery key, or an unlocked VMK.
  */
 export async function exportVaultKeyBackup(state, meta, vmk) {
-  if (!meta || !TOKEN_32.test(meta.vaultId ?? '') || !vmk || !meta.passphraseWrap || !meta.recoveryWrap) {
+  const hasWrap = Boolean(meta?.passphraseWrap || (meta?.accessMode === 'direct' && meta?.directWrap && meta?.directKey));
+  if (!meta || !TOKEN_32.test(meta.vaultId ?? '') || !vmk || !hasWrap || !meta.recoveryWrap) {
     throw new Error('vault-meta-invalid');
+  }
+  // Never embed unauthenticated directKey/directWrap inside portable `.psbackup.enc` archives:
+  // restoring externally must require the pharmacy passphrase, active VMK, or recovery key PS-….
+  const embeddedMeta = { ...meta };
+  if (embeddedMeta.directKey || embeddedMeta.directWrap || embeddedMeta.accessMode === 'direct') {
+    delete embeddedMeta.directKey;
+    delete embeddedMeta.directWrap;
+    embeddedMeta.accessMode = embeddedMeta.passphraseWrap ? 'passphrase' : 'recovery-only';
   }
   const payload = canonicalJson(state);
   const sha256 = await sha256Hex(payload);
@@ -457,11 +531,11 @@ export async function exportVaultKeyBackup(state, meta, vmk) {
     const vmkWrap = await encryptAesGcm(vmk, `backup-vmk|${meta.vaultId}|${sha256}`, rawDataKey);
     const compression = typeof CompressionStream === 'function' ? 'deflate-raw' : 'none';
     const compressed = compression === 'deflate-raw' ? await compressBytes(enc.encode(payload)) : enc.encode(payload);
-    header = buildBackupHeader(state, meta, sha256, {
+    header = buildBackupHeader(state, embeddedMeta, sha256, {
       version: 2,
       authMode: 'vault-key',
       compression,
-      vaultMeta: meta,
+      vaultMeta: embeddedMeta,
       vmkWrap,
     });
     sealed = await encryptAesGcm(dataKey, canonicalJson(header), compressed);
@@ -689,71 +763,140 @@ export async function decodePinQr(text, pin) {
   return JSON.parse(dec.decode(decompressed));
 }
 
+function padP256Coordinate(bytes) {
+  if (bytes.length > 32) throw new Error('vault-key-invalid');
+  if (bytes.length === 32) return bytes;
+  const out = new Uint8Array(32);
+  out.set(bytes, 32 - bytes.length);
+  return out;
+}
+
+function swapAsciiCase(value) {
+  return String(value).replace(/[A-Za-z]/g, (ch) => (ch <= 'Z' ? ch.toLowerCase() : ch.toUpperCase()));
+}
+
 /**
  * Self-contained compressed + ECDH-encrypted QR payload (`PSV1:...`) addressed to a specific pharmacy vault.
- * Used when an iPad/tablet is paired in serverless QR mode (no PIN required at the counter).
+ * Uses compact binary v2 framing (109-byte header + ciphertext) to avoid double base64url overhead.
  */
 export async function encodeVaultQr(form, recipientPublicJwk, vaultId) {
   if (!TOKEN_32.test(vaultId ?? '')) throw new Error('vault-qr-invalid');
   const compressed = await compressBytes(enc.encode(canonicalJson({ v: 1, createdAt: new Date().toISOString(), form })));
   const recipient = publicJwk(recipientPublicJwk);
   const kid = await keyIdFor(recipient);
-  const sid = hex(randomBytes(16));
+  const sidBytes = randomBytes(16);
+  const sid = hex(sidBytes);
+  const kidBytes = unhex(kid);
   const ephPair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
   const ephPriv = await crypto.subtle.exportKey('jwk', ephPair.privateKey);
   const ephPub = publicJwk(await crypto.subtle.exportKey('jwk', ephPair.publicKey));
+  const ephX = padP256Coordinate(fromBase64Url(ephPub.x));
+  const ephY = padP256Coordinate(fromBase64Url(ephPub.y));
   const key = await deriveInboxKey(ephPriv, recipient, {
     submissionId: sid, vaultId, ephemeralPublic: ephPub, staticPublic: recipient,
   });
-  const sealed = await encryptAesGcm(key, `PSV1|${vaultId}|${sid}|${kid}`, compressed);
-  const envObj = { v: 1, sid, kid, e: [ephPub.x, ephPub.y], iv: sealed.iv, ct: sealed.ct };
-  return `PSV1:${toBase64Url(enc.encode(JSON.stringify(envObj)))}`;
+  const iv = randomBytes(12);
+  const ct = new Uint8Array(await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv, additionalData: enc.encode(`PSV1|${vaultId}|${sid}|${kid}`) },
+    key,
+    compressed,
+  ));
+  const packed = new Uint8Array(109 + ct.length);
+  packed[0] = 2;
+  packed.set(sidBytes, 1);
+  packed.set(kidBytes, 17);
+  packed.set(ephX, 33);
+  packed.set(ephY, 65);
+  packed.set(iv, 97);
+  packed.set(ct, 109);
+  return `PSV1:${toBase64Url(packed)}`;
 }
 
 export async function decodeVaultQr(text, privateJwk, vaultId) {
   if (typeof text !== 'string' || !text.trim().startsWith('PSV1:') || !TOKEN_32.test(vaultId ?? '')) {
     throw new Error('vault-qr-invalid');
   }
-  let envObj;
+  let raw;
   try {
-    envObj = JSON.parse(dec.decode(fromBase64Url(text.trim().slice(5))));
+    raw = fromBase64Url(text.trim().slice(5));
   } catch {
     throw new Error('vault-qr-invalid');
   }
-  if (!envObj || envObj.v !== 1 || typeof envObj.sid !== 'string' || !Array.isArray(envObj.e) || envObj.e.length !== 2) {
+  let sid;
+  let kid;
+  let ephPub;
+  let ivBytes;
+  let ctBytes;
+  if (raw[0] === 2) {
+    if (raw.length < 109 + 16) throw new Error('vault-qr-invalid');
+    sid = hex(raw.subarray(1, 17));
+    kid = hex(raw.subarray(17, 33));
+    ephPub = {
+      kty: 'EC',
+      crv: 'P-256',
+      x: toBase64Url(raw.subarray(33, 65)),
+      y: toBase64Url(raw.subarray(65, 97)),
+    };
+    ivBytes = raw.subarray(97, 109);
+    ctBytes = raw.subarray(109);
+  } else if (raw[0] === 0x7b) {
+    let envObj;
+    try {
+      envObj = JSON.parse(dec.decode(raw));
+    } catch {
+      throw new Error('vault-qr-invalid');
+    }
+    if (!envObj || envObj.v !== 1 || typeof envObj.sid !== 'string'
+        || !Array.isArray(envObj.e) || envObj.e.length !== 2
+        || typeof envObj.iv !== 'string' || typeof envObj.ct !== 'string') {
+      throw new Error('vault-qr-invalid');
+    }
+    sid = envObj.sid;
+    kid = envObj.kid;
+    ephPub = { kty: 'EC', crv: 'P-256', x: envObj.e[0], y: envObj.e[1] };
+    try {
+      ivBytes = fromBase64Url(envObj.iv);
+      ctBytes = fromBase64Url(envObj.ct);
+    } catch {
+      throw new Error('vault-qr-invalid');
+    }
+  } else {
     throw new Error('vault-qr-invalid');
   }
   const recipient = publicJwk(privateJwk);
-  const kid = await keyIdFor(recipient);
-  if (envObj.kid !== kid) throw new Error('vault-qr-wrong-pharmacy');
-  const ephPub = { kty: 'EC', crv: 'P-256', x: envObj.e[0], y: envObj.e[1] };
+  const expectedKid = await keyIdFor(recipient);
+  if (kid !== expectedKid) throw new Error('vault-qr-wrong-pharmacy');
   const key = await deriveInboxKey(privateJwk, ephPub, {
-    submissionId: envObj.sid, vaultId, ephemeralPublic: ephPub, staticPublic: recipient,
+    submissionId: sid, vaultId, ephemeralPublic: ephPub, staticPublic: recipient,
   });
   let decompressed;
   try {
-    const plain = await decryptAesGcm(key, `PSV1|${vaultId}|${envObj.sid}|${kid}`, envObj.iv, envObj.ct);
-    decompressed = await decompressBytes(plain);
+    const plain = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: ivBytes, additionalData: enc.encode(`PSV1|${vaultId}|${sid}|${kid}`) },
+      key,
+      ctBytes,
+    );
+    decompressed = await decompressBytes(new Uint8Array(plain));
   } catch {
     throw new Error('vault-qr-decrypt-failed');
   }
   const parsed = JSON.parse(dec.decode(decompressed));
-  return { submissionId: envObj.sid, ...parsed };
+  return { submissionId: sid, ...parsed };
 }
 
 export function extractQrPayload(text) {
   const value = String(text ?? '').trim();
   if (!value) return '';
-  if (value.startsWith('PSQ1:') || value.startsWith('PSV1:')) return value;
+  if (/^PS(?:Q1|V1):[A-Za-z0-9_-]+$/.test(value)) return value;
   if (TOKEN_64.test(value)) return value;
   const fromParams = (rawQuery) => {
     const clean = String(rawQuery ?? '').replace(/^[?#]/, '');
     if (!clean) return '';
     const params = new URLSearchParams(clean);
     const q = (params.get('q') ?? '').trim();
-    if (q.startsWith('PSQ1:')) return q;
+    if (/^PSQ1:[A-Za-z0-9_-]+$/.test(q)) return q;
     const v = (params.get('v') ?? '').trim();
-    if (v.startsWith('PSV1:')) return v;
+    if (/^PSV1:[A-Za-z0-9_-]+$/.test(v)) return v;
     const r = (params.get('r') ?? '').trim();
     if (TOKEN_64.test(r)) return r;
     return '';
@@ -767,6 +910,14 @@ export function extractQrPayload(text) {
     const found = fromParams(parsed.hash) || fromParams(parsed.search);
     if (found) return found;
   } catch { /* ignore non-URL */ }
+  // Recover payloads from USB HID barcode wedges with mismatched keyboard layouts (e.g. Windows fr-CA `É`/`é`) or Caps Lock.
+  const directToken = value.match(/(?:^|[^A-Za-z0-9_-])(PS(?:Q1|V1))(?::|%3[Aa])([A-Za-z0-9_-]{16,})(?=$|[\s&#])/);
+  if (directToken) return `${directToken[1]}:${directToken[2]}`;
+  const capsToken = value.match(/(?:^|[^A-Za-z0-9_-])(ps(?:q1|v1))(?::|%3[Aa])([A-Za-z0-9_-]{16,})(?=$|[\s&#])/);
+  if (capsToken) return `${capsToken[1].toUpperCase()}:${swapAsciiCase(capsToken[2])}`;
+  const relayMatch = value.match(/(?:^|[^A-Za-z0-9_-])(?:r|case|R|CASE)=([a-fA-F0-9]{64})(?=$|[\s&#])/);
+  if (relayMatch) return relayMatch[1].toLowerCase();
+  if (/^[A-F0-9]{64}$/.test(value)) return value.toLowerCase();
   return '';
 }
 
@@ -777,4 +928,103 @@ export function parseQrPayloadKind(text) {
   if (value.startsWith('PSV1:')) return 'vault-qr';
   if (TOKEN_64.test(value)) return 'relay-ref';
   return 'unknown';
+}
+
+const REMOTE_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/**
+ * Normalize and validate an email address used for opt-in zero-knowledge remote access.
+ */
+export function normalizeRemoteEmail(email) {
+  const clean = String(email ?? '').trim().toLowerCase();
+  if (!clean || clean.length > 254 || !REMOTE_EMAIL_RE.test(clean)) {
+    throw new Error('remote-email-invalid');
+  }
+  return clean;
+}
+
+/**
+ * Generate a 16-byte random salt (base64url) for client-side remote auth key derivation.
+ */
+export function generateRemoteAuthSalt() {
+  return toBase64Url(randomBytes(16));
+}
+
+/**
+ * Derive a domain-separated remote login verifier independent of the vault's VMK so the server
+ * can authenticate remote sessions without ever learning the passphrase or encryption key.
+ */
+export async function deriveRemoteAuthKey({
+  email,
+  passphrase,
+  authSalt,
+  iterations = DEFAULT_KDF_ITERATIONS,
+}) {
+  const normalizedEmail = normalizeRemoteEmail(email);
+  if (typeof passphrase !== 'string' || !passphrase) throw new Error('vault-passphrase-invalid');
+  if (!Number.isInteger(iterations) || iterations < MIN_KDF_ITERATIONS || iterations > 5_000_000) {
+    throw new Error('vault-kdf-invalid');
+  }
+  const saltBytes = fromBase64Url(authSalt);
+  if (saltBytes.length < 16) throw new Error('remote-salt-invalid');
+  const baseKey = await crypto.subtle.importKey(
+    'raw',
+    enc.encode(`remote-auth-v1|${normalizedEmail}|${passphrase}`),
+    'PBKDF2',
+    false,
+    ['deriveBits'],
+  );
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt: saltBytes, iterations, hash: 'SHA-256' },
+    baseKey,
+    256,
+  );
+  return toBase64Url(new Uint8Array(bits));
+}
+
+/**
+ * Seal the remote sync token under the Vault Master Key so lab workstations share mirror access.
+ */
+export async function sealRemoteSyncToken(vmk, vaultId, token) {
+  if (!TOKEN_32.test(vaultId ?? '') || typeof token !== 'string' || !token.trim()) {
+    throw new Error('remote-sync-token-invalid');
+  }
+  return encryptAesGcm(vmk, `remote-sync-token|${vaultId}`, enc.encode(JSON.stringify({ token: token.trim() })));
+}
+
+/**
+ * Unseal the remote sync token from `meta.remoteSync.sealedToken` using the unlocked VMK.
+ */
+export async function unsealRemoteSyncToken(vmk, vaultId, sealed) {
+  if (!TOKEN_32.test(vaultId ?? '') || !sealed || typeof sealed.iv !== 'string' || typeof sealed.ct !== 'string') {
+    throw new Error('remote-sync-token-invalid');
+  }
+  const plain = await decryptAesGcm(vmk, `remote-sync-token|${vaultId}`, sealed.iv, sealed.ct);
+  const parsed = JSON.parse(dec.decode(plain));
+  if (!parsed || typeof parsed.token !== 'string' || !parsed.token.trim()) {
+    throw new Error('remote-sync-token-invalid');
+  }
+  return parsed.token.trim();
+}
+
+/**
+ * Rotate the offline `PS-...` recovery key while keeping the VMK and encrypted records intact.
+ */
+export async function rotateVaultRecoveryKey(meta, currentSecret = '', iterations = DEFAULT_KDF_ITERATIONS) {
+  if (!meta || meta.format !== 'pharmasoins-vault-meta' || meta.version !== VAULT_FORMAT_VERSION || !TOKEN_32.test(meta.vaultId ?? '')) {
+    throw new Error('vault-meta-invalid');
+  }
+  const opened = await unwrapRawVmkWithMeta(meta, currentSecret);
+  if (!opened?.rawVmk) throw new Error('vault-unlock-failed');
+  const rawVmk = opened.rawVmk;
+  try {
+    const recoveryKey = generateRecoveryKey();
+    const recoveryWrap = await wrapBytesWithSecret(rawVmk, recoveryKey, `vmk|recovery|${meta.vaultId}`, iterations);
+    return {
+      meta: { ...meta, recoveryWrap },
+      recoveryKey,
+    };
+  } finally {
+    rawVmk.fill(0);
+  }
 }

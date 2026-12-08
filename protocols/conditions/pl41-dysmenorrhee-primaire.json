@@ -1,0 +1,540 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-dysmenorrhee-primaire",
+  "title": {
+    "fr": "Dysménorrhée primaire (PL 41 / PL 67)",
+    "en": "Primary Dysmenorrhea (Bill 41 / Bill 67)"
+  },
+  "framework": "PL41",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["gynecologie", "douleur", "sante-feminine"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche structurée pour prendre en charge les crampes menstruelles cycliques typiques (dysménorrhée primaire), dépister les urgences (grossesse ectopique, AIP, abdomen aigu -> 911), écarter les drapeaux rouges de dysménorrhée secondaire (début > 25 ans, dyspareunie, ménorragies, saignement intermenstruel, échec AINS/CHC) et optimiser les AINS programmés dès le début des règles avec protection GI/rénale/grossesse >= 20 sem., chaleur locale et suivi à 1–3 cycles.",
+    "en": "Structured pathway for primary dysmenorrhea: triage emergencies (ectopic pregnancy, PID, acute abdomen -> 911), screen out secondary dysmenorrhea red flags (new onset > 25 yr, dyspareunia, heavy menorrhagia, intermenstrual bleeding, NSAID/CHC failure), initiate scheduled NSAIDs at or just before menses onset with GI/renal/pregnancy >= 20 wk warnings, pair local heat/exercise, and follow up at 1–3 cycles."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer le 911 ou diriger immédiatement vers l’urgence en présence de douleur abdominale ou pelvienne unilatérale brutale avec retard menstruel ou syncope (grossesse ectopique), défense/rebond abdominal, fièvre élevée avec frissons (AIP/appendicite) ou hémorragie vaginale massive.",
+      "en": "Call 911 or send immediately to the emergency department for sudden severe unilateral pelvic/abdominal pain with missed period or syncope (ectopic pregnancy), abdominal guarding/rebound, high fever with rigors (PID/appendicitis), or massive vaginal hemorrhage."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour triage infirmier hors des heures d’ouverture en présence de douleur menstruelle modérée sans fièvre, retard de règles ni signe péritonéal.",
+      "en": "Direct to Info-Santé 811 for after-hours nursing triage for moderate menstrual cramping without fever, delayed menses, or peritoneal signs."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from SOGC Primary Dysmenorrhea Clinical Practice Guidelines, INESSS NSAID utilization algorithm (Algorithme AINS), Health Canada DPD safety warnings, and OPQ Bill 67 practice guide (2026-10-14).",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "Sous la loi 41 (2015), le pharmacien pouvait prescrire un AINS d’ordonnance (ex. naproxène ou acide méfénamique) pour la dysménorrhée primaire si la patiente avait un diagnostic médical et une ordonnance datant de <= 2 ans. Sous le PL 67 (2026-12-09), l’évaluation et la prescription autonomes s’appliquent dès qu’une cause secondaire est écartée.",
+      "en": "Under Bill 41 (2015), pharmacists could prescribe Rx NSAIDs (e.g., naproxen or mefenamic acid) for primary dysmenorrhea with a prior MD/NP diagnosis and Rx <= 2 years. Under Bill 67 (2026-12-09), autonomous assessment and prescribing apply once secondary causes are excluded."
+    },
+    "prerequisites": [
+      {
+        "id": "cyclic-menstrual-cramping-onset",
+        "label": {
+          "fr": "Crampes sus-pubiennes cycliques typiques débutant dans les heures précédant ou suivant le flux menstruel, durant 48–72 heures, avec histoire débutant peu après la ménarche (<= 25 ans).",
+          "en": "Typical cyclic suprapubic cramping beginning just before or at menses onset, lasting 48–72 hours, classically starting within a few years of menarche (<= 25 years)."
+        },
+        "citationRef": "sogc-guidelines"
+      },
+      {
+        "id": "prior-dx-2yr-pl41-transition",
+        "label": {
+          "fr": "Sous le PL 41 antérieur au 2026-12-09, ordonnance antérieure <= 2 ans requise pour un AINS d’ordonnance; sous le PL 67, l’amorce autonome s’applique selon l’algorithme AINS de l’INESSS.",
+          "en": "Under pre-2026-12-09 Bill 41 rules, prior Rx <= 2 years was required for prescription NSAIDs; under Bill 67, autonomous prescribing applies per INESSS NSAID guidance."
+        },
+        "citationRef": "opq-pl67"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "secondary-dysmenorrhea-red-flags",
+        "label": {
+          "fr": "Apparition inaugurale après 25 ans, douleur progressive ou hors menstruations, dyspareunie profonde, ménorragies abondantes avec caillots/anémie ou saignements intermenstruels/post-coïtaux : référer pour évaluation (endométriose, adénomyose, fibromes).",
+          "en": "New onset after age 25, progressive or non-cyclic pain, deep dyspareunia, heavy menorrhagia with clots/anemia, or intermenstrual/postcoital bleeding: refer to rule out endometriosis, adenomyosis, or fibroids."
+        },
+        "citationRef": "sogc-guidelines"
+      },
+      {
+        "id": "nsaid-absolute-contraindications",
+        "label": {
+          "fr": "Ulcère peptique/hémorragie digestive active, ClCr < 30 mL/min, insuffisance cardiaque ou hépatique sévère, allergie AINS/asthme à l’AAS ou grossesse (notamment >= 20 semaines) : proscrire les AINS.",
+          "en": "Active peptic ulcer/GI bleed, CrCl < 30 mL/min, severe heart/liver failure, NSAID/ASA-exacerbated respiratory disease, or pregnancy (especially >= 20 weeks): avoid NSAIDs."
+        },
+        "citationRef": "inesss-ains"
+      },
+      {
+        "id": "refractory-to-nsaids-and-chc",
+        "label": {
+          "fr": "Douleur menstruelle ne répondant pas à un AINS bien pris à dose optimale (+/- contraception hormonale) après 3 cycles consécutifs : orientation médicale/gynécologique requise.",
+          "en": "Menstrual pain failing optimal scheduled NSAID therapy (+/- hormonal contraception) across 3 consecutive cycles: physician/gynecology referral required."
+        },
+        "citationRef": "sogc-guidelines"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner l’âge d’apparition des douleurs, l’exclusion d’ectopique/AIP et de drapeaux rouges secondaires, le profil GI/rénal/CV (algorithme INESSS), le schéma AINS programmé, la chaleur/exercice et le suivi à 1–3 cycles.",
+        "en": "Document pain onset age, ectopic/PID and secondary red-flag screening, GI/renal/CV NSAID risk (INESSS algorithm), scheduled NSAID regimen, heat/exercise counseling, and 1–3 cycle follow-up."
+      },
+      {
+        "fr": "Transmettre l’avis de prescription ou de référence gynécologique au médecin traitant / IPS.",
+        "en": "Transmit prescription notice or gynecologic referral summary to treating physician/NP."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Réconciliation PL 41 -> PL 67 (décrets 1340-2026 et 1341-2026 du 2026-12-09) : le délai maximal PL 41 de 2 ans est levé sous le PL 67 pour amorcer un AINS (ou une contraception hormonale) sans drapeau rouge. La dysménorrhée primaire figure parmi les 17 exceptions nommées à la Règle 30 (évaluation payable même si ibuprofène/naproxène MVL choisi).",
+      "en": "Bill 41 -> Bill 67 reconciliation (Decrees 1340-2026 and 1341-2026, 2026-12-09): the Bill 41 2-year prior-Rx window is lifted under Bill 67 for autonomous NSAID (or hormonal contraception) prescribing when red flags are absent. Primary dysmenorrhea is one of 17 named Rule 30 exceptions (billable assessment even if OTC ibuprofen/naproxen is chosen)."
+    }
+  },
+  "citations": [
+    {
+      "id": "sogc-guidelines",
+      "authority": "SOGC",
+      "title": "SOGC Clinical Practice Guideline No. 345 — Primary Dysmenorrhea Consensus Guideline (J Obstet Gynaecol Can 2017;39(7):585–595)",
+      "url": "https://doi.org/10.1016/j.jogc.2016.12.023",
+      "publishedDate": "2017-05-01"
+    },
+    {
+      "id": "inesss-ains",
+      "authority": "INESSS",
+      "title": "Algorithme d’utilisation des anti-inflammatoires non stéroïdiens (AINS)",
+      "url": "https://www.inesss.qc.ca/fr/publications/publications/publication/algorithme-dutilisation-des-anti-inflammatoires-non-steroidiens.html",
+      "publishedDate": "2010-03-31"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Ibuprofène, naproxène, acide méfénamique et avis AINS grossesse",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "acute_abdomen_or_ectopic_signs",
+      "type": "boolean",
+      "label": {
+        "fr": "Douleur pelvienne brutale/unilatérale avec retard de règles ou syncope (ectopique), fièvre/frissons (AIP) ou défense abdominale ?",
+        "en": "Sudden/unilateral pelvic pain with missed period or syncope (ectopic), fever/rigors (PID), or abdominal guarding?"
+      }
+    },
+    {
+      "id": "age_at_dysmenorrhea_onset_over_25",
+      "type": "boolean",
+      "label": {
+        "fr": "Dysménorrhée d’apparition récente à l’âge > 25 ans (ou absence d’antécédent de crampes à l’adolescence) ?",
+        "en": "New-onset dysmenorrhea starting at age > 25 years (without prior adolescent cramping)?"
+      }
+    },
+    {
+      "id": "secondary_red_flags",
+      "type": "multi-select",
+      "label": {
+        "fr": "Signes évoquant une dysménorrhée secondaire ou une pathologie pelvienne",
+        "en": "Features suggesting secondary dysmenorrhea or pelvic pathology"
+      },
+      "options": [
+        { "value": "dyspareunia", "label": { "fr": "Dyspareunie profonde ou douleur pelvienne hors des règles", "en": "Deep dyspareunia or non-cyclic pelvic pain" } },
+        { "value": "intermenstrual-or-postcoital-bleeding", "label": { "fr": "Saignements intermenstruels ou post-coïtaux", "en": "Intermenstrual or postcoital bleeding" } },
+        { "value": "heavy-menorrhagia-anemia", "label": { "fr": "Ménorragies sévères, caillots fréquents ou symptômes d’anémie", "en": "Heavy menorrhagia, large clots, or anemia symptoms" } },
+        { "value": "progressive-refractory-3-cycles", "label": { "fr": "Douleur progressive ayant échoué aux AINS bien pris ou aux CHC (>= 3 cycles)", "en": "Progressive pain failing optimal NSAIDs or CHC (>= 3 cycles)" } },
+        { "value": "none", "label": { "fr": "Aucun de ces signes de dysménorrhée secondaire", "en": "None of these secondary dysmenorrhea flags" } }
+      ]
+    },
+    {
+      "id": "pregnant_or_possible",
+      "type": "boolean",
+      "label": {
+        "fr": "Grossesse confirmée ou soupçonnée (attention : AINS formellement proscrits dès >= 20 semaines et à éviter en grossesse) ?",
+        "en": "Confirmed or suspected pregnancy (warning: NSAIDs strictly contraindicated >= 20 weeks and avoided in pregnancy)?"
+      },
+      "showWhen": { "sex": ["female", "other", "undisclosed"] }
+    },
+    {
+      "id": "nsaid_contraindication",
+      "type": "boolean",
+      "label": {
+        "fr": "Contre-indication majeure aux AINS (ulcère/saignement GI actif, ClCr < 30 mL/min, HTA/IC sévère, allergie AINS/AAS ou anticoagulant) ?",
+        "en": "Major NSAID contraindication (active peptic ulcer/GI bleed, CrCl < 30 mL/min, severe HTN/HF, NSAID/ASA allergy, or anticoagulant)?"
+      }
+    },
+    {
+      "id": "gi_risk_needs_ppi",
+      "type": "boolean",
+      "label": {
+        "fr": "Antécédent d’ulcère non actif, âge avancé ou prise d’ISRS/corticoïde augmentant le risque GI sous AINS ?",
+        "en": "Prior healed ulcer, older age, or SSRI/steroid co-therapy increasing GI risk on NSAIDs?"
+      }
+    },
+    {
+      "id": "typical_cyclic_cramps",
+      "type": "boolean",
+      "label": {
+        "fr": "Crampes menstruelles cycliques typiques (48–72 h au début des règles) compatibles avec une dysménorrhée primaire ?",
+        "en": "Typical cyclic menstrual cramps (48–72 h at menses onset) consistent with primary dysmenorrhea?"
+      }
+    },
+    {
+      "id": "prior_dx_2yr_pl41",
+      "type": "single-select",
+      "label": {
+        "fr": "Diagnostic médical et ordonnance antérieure pour dysménorrhée (critère PL 41 <= 2 ans avant le 2026-12-09)",
+        "en": "Prior MD/NP diagnosis and Rx for dysmenorrhea (pre-2026-12-09 Bill 41 <= 2 yr rule)"
+      },
+      "options": [
+        { "value": "within-2yr", "label": { "fr": "Oui, dans les 2 dernières années (ou cadre PL 67 actif)", "en": "Yes, within past 2 years (or active Bill 67 scope)" } },
+        { "value": "none-or-over-2yr", "label": { "fr": "Non ou > 2 ans (MVL disponible; vérifier date PL 67 / référer si PL 41)", "en": "No or > 2 years (OTC available; verify Bill 67 date / refer under Bill 41)" } }
+      ]
+    },
+    {
+      "id": "desires_hormonal_contraception",
+      "type": "boolean",
+      "label": {
+        "fr": "La patiente souhaite-t-elle aussi envisager une contraception hormonale pour réduire les crampes ?",
+        "en": "Is the patient also interested in hormonal contraception to reduce menstrual pain?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "ectopic-pid-or-acute-abdomen",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Suspicion de grossesse ectopique, d’AIP ou d’abdomen aigu — composer immédiatement le 911 / urgence.",
+        "en": "Suspected ectopic pregnancy, acute PID, or acute abdomen — call 911 / immediate emergency care."
+      },
+      "when": { "questionId": "acute_abdomen_or_ectopic_signs", "equals": true },
+      "citationRef": "sogc-guidelines"
+    },
+    {
+      "code": "new-onset-after-25",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Début à > 25 ans — évaluation gynécologique requise pour exclure une cause secondaire (fibromes, endométriose, adénomyose).",
+        "en": "New onset > 25 years — gynecologic evaluation required to rule out secondary causes (fibroids, endometriosis, adenomyosis)."
+      },
+      "when": { "questionId": "age_at_dysmenorrhea_onset_over_25", "equals": true },
+      "citationRef": "sogc-guidelines"
+    },
+    {
+      "code": "dyspareunia-flag",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Dyspareunie profonde ou douleur hors menstruations — orientation médicale requise (endométriose ou pathologie pelvienne).",
+        "en": "Deep dyspareunia or non-cyclic pelvic pain — medical referral required (endometriosis or pelvic pathology)."
+      },
+      "when": { "questionId": "secondary_red_flags", "includes": "dyspareunia" },
+      "citationRef": "sogc-guidelines"
+    },
+    {
+      "code": "abnormal-bleeding-flag",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Saignements intermenstruels ou post-coïtaux — examen pelvien et bilan médical requis.",
+        "en": "Intermenstrual or postcoital bleeding — pelvic exam and medical workup required."
+      },
+      "when": { "questionId": "secondary_red_flags", "includes": "intermenstrual-or-postcoital-bleeding" },
+      "citationRef": "sogc-guidelines"
+    },
+    {
+      "code": "heavy-menorrhagia-anemia",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Ménorragies importantes ou signes d’anémie — bilan martial/hémoglobine et investigation utérine requis.",
+        "en": "Heavy menorrhagia or anemia symptoms — CBC/ferritin and uterine investigation required."
+      },
+      "when": { "questionId": "secondary_red_flags", "includes": "heavy-menorrhagia-anemia" },
+      "citationRef": "sogc-guidelines"
+    },
+    {
+      "code": "refractory-to-nsaids-chc",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Échec aux AINS bien pris ou aux CHC (>= 3 cycles) — référer pour bilan d’endométriose ou évaluation gynécologique.",
+        "en": "Failure of optimal NSAIDs or CHC (>= 3 cycles) — refer for endometriosis workup or gynecologic evaluation."
+      },
+      "when": { "questionId": "secondary_red_flags", "includes": "progressive-refractory-3-cycles" },
+      "citationRef": "sogc-guidelines"
+    },
+    {
+      "code": "pregnancy-avoid-nsaids",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Grossesse confirmée ou possible : proscrire les AINS (risque rénal fœtal/oligohydramnios dès >= 20 sem. et canal artériel) et évaluer médicalement toute douleur pelvienne.",
+        "en": "Confirmed or possible pregnancy: avoid NSAIDs (fetal renal toxicity/oligohydramnios >= 20 wks and ductus closure) and refer pelvic pain for medical evaluation."
+      },
+      "when": { "questionId": "pregnant_or_possible", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "nsaid-contraindication-alert",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Contre-indication GI, rénale, CV ou allergique aux AINS : proscrire les AINS, privilégier chaleur locale/acétaminophène ou discuter contraception hormonale (PL 67).",
+        "en": "GI, renal, CV, or allergic NSAID contraindication: avoid NSAIDs, favor heat/acetaminophen, or consider hormonal contraception (Bill 67)."
+      },
+      "when": { "questionId": "nsaid_contraindication", "equals": true },
+      "citationRef": "inesss-ains"
+    },
+    {
+      "code": "gi-risk-ppi-gastroprotection",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Risque gastro-intestinal accru sous AINS (antécédent d’ulcère, âge avancé, ISRS ou corticoïde) : associer une gastroprotection par IPP durant l’AINS ou privilégier acétaminophène / contraception hormonale.",
+        "en": "Elevated GI risk on NSAIDs (healed ulcer, older age, SSRI, or steroid): add PPI gastroprotection during NSAID therapy or choose acetaminophen / hormonal contraception."
+      },
+      "when": { "questionId": "gi_risk_needs_ppi", "equals": true },
+      "citationRef": "inesss-ains"
+    },
+    {
+      "code": "hormonal-contraception-option-desired",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Patiente intéressée par une contraception hormonale : évaluer CHC, PPS ou DIU-LNG (très efficaces sur la dysménorrhée primaire) selon le protocole de contraception PL 67.",
+        "en": "Patient interested in hormonal contraception: evaluate CHC, POP, or LNG-IUD (highly effective for primary dysmenorrhea) under the Bill 67 contraception protocol."
+      },
+      "when": { "questionId": "desires_hormonal_contraception", "equals": true },
+      "citationRef": "sogc-guidelines"
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-ectopic-or-acute-abdomen",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence 911 / Hôpital — Ectopique, AIP ou abdomen aigu", "en": "Emergency 911 / ED — Ectopic pregnancy, PID, or acute abdomen" },
+      "rationale": {
+        "fr": "Douleur brutale unilatérale, retard menstruel, syncope, fièvre ou signes péritonéaux nécessitant une évaluation hospitalière immédiate.",
+        "en": "Sudden unilateral pain, missed menses, syncope, fever, or peritoneal signs require immediate emergency evaluation."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "sogc-guidelines"
+    },
+    {
+      "id": "same-day-pregnancy-or-abnormal-bleed",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même (grossesse ou saignement intermenstruel/post-coïtal)", "en": "Same-day medical referral (pregnancy or intermenstrual/postcoital bleeding)" },
+      "rationale": {
+        "fr": "Toute grossesse ou métrorragie inhabituelle exclut la dysménorrhée primaire simple et interdit les AINS.",
+        "en": "Pregnancy or abnormal uterine bleeding excludes simple primary dysmenorrhea and contraindicates NSAIDs."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "sogc-guidelines"
+    },
+    {
+      "id": "refer-secondary-dysmenorrhea",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Référence médicale — Suspicion de dysménorrhée secondaire", "en": "Medical referral — Suspected secondary dysmenorrhea" },
+      "rationale": {
+        "fr": "Début > 25 ans, dyspareunie, ménorragies sévères ou échec aux AINS/CHC après 3 cycles exigent une échographie pelvienne ou un avis gynécologique.",
+        "en": "Onset > 25 yr, dyspareunia, heavy menorrhagia, or failure of NSAIDs/CHC over 3 cycles require pelvic imaging or gynecology assessment."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-72h" }] },
+      "citationRef": "sogc-guidelines"
+    },
+    {
+      "id": "nsaid-contraindicated-alternative",
+      "priority": 40,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "AINS contre-indiqués — Chaleur locale, acétaminophène ou contraception hormonale", "en": "NSAIDs contraindicated — Local heat, acetaminophen, or hormonal contraception" },
+      "rationale": {
+        "fr": "Lorsque les AINS sont contre-indiqués (ulcère, ClCr < 30, allergie AINS, anticoagulant), recommander la chaleur locale/exercice, l’acétaminophène ou évaluer une contraception hormonale.",
+        "en": "When NSAIDs are contraindicated (ulcer, CrCl < 30, NSAID allergy, anticoagulant), use local heat/exercise, acetaminophen, or evaluate hormonal contraception."
+      },
+      "when": { "all": [{ "questionId": "nsaid_contraindication", "equals": true }] },
+      "citationRef": "inesss-ains"
+    },
+    {
+      "id": "initiate-scheduled-nsaid-pl41-pl67",
+      "priority": 50,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer un AINS programmé dès le début des règles + chaleur locale (suivi 1–3 cycles)", "en": "Initiate scheduled NSAID at menses onset + local heat (1–3 cycle follow-up)" },
+      "rationale": {
+        "fr": "Dysménorrhée primaire typique sans drapeau rouge ni contre-indication aux AINS : prescrire ibuprofène, naproxène ou acide méfénamique en prises régulières 2–3 j dès le début des règles (avec IPP si risque GI; évaluer contraception hormonale si souhaitée).",
+        "en": "Typical primary dysmenorrhea without secondary flags or NSAID contraindications: start scheduled ibuprofen, naproxen, or mefenamic acid for 2–3 days from menses onset (with PPI if GI risk; evaluate hormonal contraception if desired)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "acute_abdomen_or_ectopic_signs", "equals": false },
+          { "questionId": "age_at_dysmenorrhea_onset_over_25", "equals": false },
+          { "questionId": "secondary_red_flags", "includes": "none" },
+          { "questionId": "typical_cyclic_cramps", "equals": true },
+          { "questionId": "nsaid_contraindication", "equals": false },
+          { "questionId": "pregnant_or_possible", "equals": false },
+          { "questionId": "prior_dx_2yr_pl41", "equals": "within-2yr" }
+        ]
+      },
+      "citationRef": "sogc-guidelines"
+    },
+    {
+      "id": "otc-nsaid-or-pl67-transition",
+      "priority": 60,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "AINS MVL programmé (ibuprofène/naproxène) ou amorce autonome PL 67 (dès 2026-12-09)", "en": "Scheduled OTC NSAID (ibuprofen/naproxen) or autonomous Bill 67 start (from 2026-12-09)" },
+      "rationale": {
+        "fr": "Sans ordonnance antérieure <= 2 ans avant le 2026-12-09, utiliser l’ibuprofène ou le naproxène MVL à dose régulière (Règle 30) dès le début des règles; dès le 2026-12-09 (PL 67), prescription autonome d’AINS ou contraception hormonale si souhaitée.",
+        "en": "Without a <= 2 yr prior Rx before 2026-12-09, initiate scheduled OTC ibuprofen or naproxen (Rule 30) at menses onset; from 2026-12-09 (Bill 67), autonomous NSAID or desired hormonal contraception prescribing applies."
+      },
+      "when": {
+        "all": [
+          { "questionId": "acute_abdomen_or_ectopic_signs", "equals": false },
+          { "questionId": "age_at_dysmenorrhea_onset_over_25", "equals": false },
+          { "questionId": "secondary_red_flags", "includes": "none" },
+          { "questionId": "typical_cyclic_cramps", "equals": true },
+          { "questionId": "nsaid_contraindication", "equals": false },
+          { "questionId": "pregnant_or_possible", "equals": false }
+        ]
+      },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "id": "complete-dysmenorrhea-screen-fallback",
+      "priority": 90,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Compléter le dépistage de dysménorrhée secondaire et des risques AINS", "en": "Complete secondary dysmenorrhea and NSAID safety screening" },
+      "rationale": {
+        "fr": "Vérifier l’absence de grossesse, les drapeaux rouges secondaires (âge > 25 ans, dyspareunie, saignement anormal) et les contre-indications GI/rénales aux AINS avant de traiter.",
+        "en": "Verify pregnancy exclusion, secondary red flags (age > 25 yr, dyspareunia, abnormal bleeding), and GI/renal NSAID contraindications prior to therapy."
+      },
+      "when": { "fallback": true },
+      "citationRef": "inesss-ains"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "ibuprofen-scheduled-menses",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Ibuprofen",
+      "route": "PO",
+      "regimen": {
+        "fr": "400 mg PO q4–6h en prise régulière dès les premières crampes ou le début des règles (jusqu’à 600 mg q6h sur ordonnance)",
+        "en": "400 mg PO q4–6h scheduled at first cramping or menses onset (up to 600 mg q6h Rx)"
+      },
+      "duration": { "fr": "2 à 3 premiers jours du cycle menstruel", "en": "First 2 to 3 days of menstrual flow" },
+      "maxDose": { "fr": "Max 1200 mg/j en MVL (2400 mg/j sur ordonnance)", "en": "Max 1200 mg/day OTC (2400 mg/day Rx)" },
+      "cautions": {
+        "fr": "Prendre avec aliments; bloquer tôt la synthèse des prostaglandines. Éviter si ulcère actif, ClCr < 30 mL/min, HTA/IC non maîtrisée ou grossesse (strictement proscrit >= 20 sem.).",
+        "en": "Take with food; early regular dosing blocks prostaglandin surge. Avoid in active ulcer, CrCl < 30 mL/min, uncontrolled HTN/HF, or pregnancy (strictly contraindicated >= 20 wks)."
+      },
+      "citationRef": "sogc-guidelines"
+    },
+    {
+      "id": "naproxen-scheduled-menses",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Naproxen / Naproxen sodium",
+      "route": "PO",
+      "regimen": {
+        "fr": "Naproxène 500 mg PO dose initiale puis 250 mg q6–8h ou 500 mg q12h régulier (ou naproxène sodique 550 mg puis 275 mg q6–8h / 550 mg q12h)",
+        "en": "Naproxen 500 mg PO initial dose then 250 mg q6–8h or 500 mg q12h scheduled (or naproxen sodium 550 mg then 275 mg q6–8h / 550 mg q12h)"
+      },
+      "duration": { "fr": "2 à 3 premiers jours des règles", "en": "First 2 to 3 days of menses" },
+      "maxDose": { "fr": "Max 1250 mg jour 1 puis 1000 mg/j (naproxène); 1375 mg j1 / 1100 mg/j (sodique)", "en": "Max 1250 mg day 1 then 1000 mg/d (naproxen); 1375 mg d1 / 1100 mg/d (sodium)" },
+      "cautions": {
+        "fr": "Demi-vie longue permettant un schéma q12h pratique (utile contre les crampes nocturnes); profil CV plus neutre parmi les AINS, mais mêmes précautions GI, rénales et grossesse >= 20 sem.",
+        "en": "Longer half-life supports convenient q12h coverage (helpful for nocturnal cramps); relatively favorable CV profile among NSAIDs, with standard GI, renal, and >= 20 wk pregnancy warnings."
+      },
+      "citationRef": "inesss-ains"
+    },
+    {
+      "id": "mefenamic-acid-scheduled",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Mefenamic acid",
+      "route": "PO",
+      "regimen": {
+        "fr": "500 mg PO dose initiale dès le début des règles ou douleurs, puis 250 mg PO q6h avec aliments",
+        "en": "500 mg PO loading dose at onset of menses or pain, then 250 mg PO q6h with food"
+      },
+      "duration": { "fr": "2 à 3 jours (ne jamais dépasser 7 jours)", "en": "2 to 3 days (never exceed 7 days)" },
+      "maxDose": { "fr": "1500 mg le jour 1 puis 1000 mg/jour", "en": "1500 mg day 1 then 1000 mg/day" },
+      "cautions": {
+        "fr": "Option utile si ménorragie légère associée ou réponse partielle à l’ibuprofène/naproxène; cesser si diarrhée ou éruption; proscrire en insuffisance rénale, ulcère et grossesse.",
+        "en": "Useful if mild heavy bleeding coexists or partial response to ibuprofen/naproxen; stop if diarrhea or rash occurs; contraindicated in renal failure, ulcer, and pregnancy."
+      },
+      "citationRef": "sogc-guidelines"
+    },
+    {
+      "id": "acetaminophen-nsaid-contraindicated",
+      "line": "supportive",
+      "population": "adult",
+      "medicationInn": "Acetaminophen",
+      "route": "PO",
+      "regimen": { "fr": "500 à 1000 mg PO q4–6h au besoin (lorsque les AINS sont contre-indiqués)", "en": "500 to 1000 mg PO q4–6h PRN (when NSAIDs are contraindicated)" },
+      "duration": { "fr": "Durant les 2 à 3 jours douloureux", "en": "During painful days (2–3 days)" },
+      "maxDose": { "fr": "Max 4000 mg/jour (réduire en atteinte hépatique ou alcoolisme)", "en": "Max 4000 mg/day (reduce in liver impairment or chronic alcohol use)" },
+      "cautions": {
+        "fr": "Moins efficace que les AINS car n’inhibe pas les prostaglandines utérines périphériques; associer chaleur locale ou évaluer une contraception hormonale selon le protocole dédié.",
+        "en": "Less effective than NSAIDs as it lacks peripheral uterine prostaglandin blockade; pair with local heat or assess hormonal contraception per dedicated protocol."
+      },
+      "citationRef": "sogc-guidelines"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "local-heat-and-exercise",
+      "label": {
+        "fr": "Appliquer une source de chaleur locale sur le bas-ventre (bouillotte ou timbre chauffant à ~40 °C : efficacité comparable à l’ibuprofène dans certains essais) et maintenir une activité physique régulière / étirements.",
+        "en": "Apply local abdominal heat (heating pad or wrap ~40 °C: comparable pain relief to ibuprofen in trials) and maintain regular aerobic exercise and stretching."
+      },
+      "citationRef": "sogc-guidelines"
+    },
+    {
+      "id": "tens-and-cycle-tracking",
+      "label": {
+        "fr": "Envisager la neurostimulation électrique transcutanée (TENS) en adjuvant et tenir un journal des cycles (intensité, flux, réponse aux AINS) en vue du suivi.",
+        "en": "Consider transcutaneous electrical nerve stimulation (TENS) as an adjunct and keep a cycle diary (pain score, flow, NSAID timing) for follow-up."
+      },
+      "citationRef": "sogc-guidelines"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "fu-1-to-3-cycles",
+      "timeframe": { "fr": "Après 1 à 3 cycles menstruels", "en": "After 1 to 3 menstrual cycles" },
+      "criteria": {
+        "fr": "Réduction marquée des crampes et reprise des activités quotidiennes avec prise précoce et régulière de l’AINS (sans effets GI ou rénaux).",
+        "en": "Meaningful pain reduction and normal daily functioning with early scheduled NSAID dosing (and no GI or renal side effects)."
+      },
+      "actionIfNotImproved": {
+        "fr": "Envisager un changement d’AINS ou une contraception hormonale (COC, PPS, DIU-LNG) si éligible, ou référer au médecin/gynécologue après 3 cycles d’échec pour investiguer une dysménorrhée secondaire (endométriose).",
+        "en": "Consider switching NSAID class or adding hormonal contraception (CHC, POP, LNG-IUD) if eligible, or refer to MD/gynecology after 3 failed cycles to evaluate secondary dysmenorrhea (endometriosis)."
+      },
+      "citationRef": "sogc-guidelines"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "exclude-ectopic-and-secondary", "label": { "fr": "Écarter grossesse ectopique/AIP (911), début > 25 ans, dyspareunie, saignement anormal et ménorragie sévère.", "en": "Rule out ectopic/PID (911), onset > 25 yr, dyspareunia, abnormal bleeding, and severe menorrhagia." }, "citationRef": "sogc-guidelines" },
+    { "id": "screen-nsaid-gi-renal-pregnancy", "label": { "fr": "Vérifier l’algorithme AINS INESSS (GI, ClCr < 30, CV, allergie, grossesse >= 20 sem.) avant toute prescription.", "en": "Screen INESSS NSAID algorithm (GI, CrCl < 30, CV, allergy, pregnancy >= 20 wks) before prescribing." }, "citationRef": "inesss-ains" },
+    { "id": "counsel-scheduled-dosing-heat-followup", "label": { "fr": "Enseigner la prise programmée dès le début des règles, la chaleur locale/exercice et fixer le suivi à 1–3 cycles.", "en": "Counsel scheduled dosing from menses onset, local heat/exercise, and 1–3 cycle reassessment." }, "citationRef": "opq-pl67" }
+  ],
+  "actionTemplates": [
+    { "id": "record-dysmenorrhea-plan", "label": { "fr": "Consigner l’exclusion des drapeaux rouges secondaires, le profil AINS INESSS et le suivi 1–3 cycles au dossier local chiffré.", "en": "Document secondary red-flag screen, INESSS NSAID profile, and 1–3 cycle follow-up in local encrypted file." } },
+    { "id": "notify-prescriber-dysmenorrhea", "label": { "fr": "Transmettre l’avis de prescription ou de référence gynécologique au médecin traitant / IPS.", "en": "Transmit prescription notice or gynecologic referral summary to treating physician / NP." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-dysmenorrhee-primaire"
+  ]
+}

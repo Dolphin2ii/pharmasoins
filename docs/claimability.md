@@ -32,13 +32,13 @@ Each reference uses:
 
 ### Existing evidence API relationship
 
-`evidence.mjs` exposes reviewed `ClinicalCandidate` items via `searchEvidence`/`getEvidence`, filters drafts and converts the stored string `needsHumanReview` flag to a boolean. Its `applicability.status: "current-date-only"` is explicitly not authority. Those records currently lack the independent primary-verification/role/version/service-field contract above. **Do not mechanically cast API responses into qualifying billing evidence** or derive missing primary verification from a reviewed clinical status. A separate human primary-source review must establish the missing metadata. This module does not change that API or promote AQPP candidates.
+`evidence.mjs` exposes reviewed `ClinicalCandidate` items via `searchEvidence`/`getEvidence`, filters drafts and converts the stored string `needsHumanReview` flag to a boolean. Its `applicability.status: "current-date-only"` is explicitly not authority. Those records currently lack the independent primary-verification/role/version/service-field contract above. **Do not mechanically cast API responses into qualifying billing evidence** or derive missing primary verification from a reviewed clinical status. A separate human primary-source review must establish the missing metadata. This module does not change that API or promote unverified secondary candidates.
 
 ## Source gaps mapped to original PDF pages
 
-Basis: [full 102-page analysis](aqpp-msss-2025-analysis.md) and [primary verification, cutoff 2026-10-30](aqpp-primary-verification.md). These are documentary research notes, not approvals. All page references below are **original PDF pages**, not printed-slide offsets. Source URN: `urn:aipharmagent:aqpp-msss-2025:d8570dd464563d848e26554405f3c64872ffe362f6a8637cf8bd8f2a6e2854b2#page=N`.
+Basis: [full 102-page analysis](pl67-entente-2025-analysis.md), [primary verification, cutoff 2026-10-30](pl67-primary-verification.md), and [Bill 67 decision trees](pl67-decision-trees.md). These are documentary research notes, not approvals. All page references below are **original PDF pages**, not printed-slide offsets.
 
-The local AQPP deck is secondary training material. It is never an accepted primary source, even with review flags. The checklist contains questions, not extracted secondary fee rules.
+The local secondary training deck is never an accepted primary source, even with review flags. The checklist contains questions, not extracted secondary fee rules.
 
 | Checklist field | Original PDF pages guiding review | Actual primary/record gap |
 |---|---|---|

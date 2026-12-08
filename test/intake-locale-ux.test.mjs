@@ -68,6 +68,8 @@ test('every data-i18n key used by the intake page exists in all eight patient lo
       'dictatePermissionDenied', 'dictateNoSpeech', 'dictateNoMic', 'dictateLangUnsupported',
       'addPhotoBtn', 'photoPrivacyNote', 'removePhotoBtn', 'photoPreviewAlt', 'photoSizeUnit', 'datePlaceholder',
       'extraSymptomsSummary', 'receiptEmailSend',
+      'phoneHandoffBtn', 'phoneHandoffTitle', 'phoneHandoffDesc', 'phoneHandoffQrAlt', 'phoneHandoffNote',
+      'phoneHandoffCopy', 'phoneHandoffCopied', 'phoneHandoffCopyFail', 'phoneHandoffClose',
     ]) {
       assert.ok(STATIC[locale][extraKey], `${locale}:${extraKey}`);
     }
@@ -86,6 +88,9 @@ test('every data-i18n key used by the intake page exists in all eight patient lo
   assert.notEqual(STATIC.fr.noMatch, STATIC.fr.lookupError);
   assert.notEqual(STATIC.fr.directoryEmpty, STATIC.fr.lookupError);
   assert.equal(html.includes('ai-questions-refresh'), false, 'formulaire.html must remove ai-questions-refresh');
+  assert.ok(html.includes('id="phone-handoff-btn"'), 'formulaire.html must include phone-handoff-btn');
+  assert.ok(html.includes('id="phone-handoff-dialog"'), 'formulaire.html must include phone-handoff-dialog');
+  assert.ok(html.includes('id="phone-handoff-qr"'), 'formulaire.html must include phone-handoff-qr');
   assert.equal(STATIC.fr.receiptEmailSend, 'M’envoyer le formulaire par courriel');
   assert.equal(STATIC.en.receiptEmailSend, 'Email me the form');
   assert.doesNotMatch(STATIC.en.receiptEmailSend, /\bQR\b/);

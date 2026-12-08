@@ -1,13 +1,13 @@
-# AQPP–MSSS: analysis of the user-supplied training deck
+# Entente MSSS–pharmaciens & Bill 67: analysis of the user-supplied training deck
 
 ## Identity, authority, provenance
 
-- Private original: `clippings/entente aqpp-MSSS 2025.pdf` (retained unchanged), 1,646,604 bytes, **102 landscape PDF pages**, 960 × 540 points, PDF 1.7.
+- Private original: `clippings/` training deck PDF (filename omitted) (retained unchanged), 1,646,604 bytes, **102 landscape PDF pages**, 960 × 540 points, PDF 1.7.
 - SHA-256: `d8570dd464563d848e26554405f3c64872ffe362f6a8637cf8bd8f2a6e2854b2`.
-- Source identifier: `urn:aipharmagent:aqpp-msss-2025:d8570dd464563d848e26554405f3c64872ffe362f6a8637cf8bd8f2a6e2854b2`. Add `#page=N` for the **original PDF page**.
-- Visible title, PDF p. 1: **« La nouvelle entente : ce qu'il faut savoir »**, **« 1er octobre 2026 »**. Footer throughout: « Comprendre la nouvelle entente AQPP-MSSS ».
-- **This is a secondary AQPP training slide deck, not the signed AQPP–MSSS agreement.** User-supplied provenance does not verify authorship, completeness, signature or present legal force. No exact public original URL was verified. Do not label it authoritative primary legislation or a binding contract.
-- PDF p. 2 says « Le contenu de cette présentation vous est soumis à des fins de formation » and « Les informations contenues dans ce document sont à jour en date du 1er octobre 2026. » It reserves use to owner-pharmacists and employees and prohibits reproduction/distribution without AQPP consent. Keep draft evidence private; do not publish the source or promote extracted fees.
+- Source identifier: `urn:aipharmagent:entente-msss-2025:d8570dd464563d848e26554405f3c64872ffe362f6a8637cf8bd8f2a6e2854b2`. Add `#page=N` for the **original PDF page**.
+- Visible title, PDF p. 1: **« La nouvelle entente : ce qu'il faut savoir »**, **« 1er octobre 2026 »**. Footer throughout: « Comprendre la nouvelle entente ».
+- **This is a secondary training slide deck, not the signed Entente MSSS–pharmaciens agreement.** User-supplied provenance does not verify authorship, completeness, signature or present legal force. No exact public original URL was verified. Do not label it authoritative primary legislation or a binding contract.
+- PDF p. 2 says « Le contenu de cette présentation vous est soumis à des fins de formation » and « Les informations contenues dans ce document sont à jour en date du 1er octobre 2026. » It reserves use to owner-pharmacists and employees and prohibits reproduction/distribution without owner consent. Keep draft evidence private; do not publish the source or promote extracted fees.
 - Metadata is inconsistent: title `Webinaire du 12 octobre 2023`, created September 10, 2026, modified October 6, 2026. Neither that stale title nor the filename's “2025” determines the visible content date.
 - Extraction: complete `pdfinfo` and UTF-8 `pdftotext -layout` for **all 102 pages**. Text-layer pages are not equivalent to complete visual extraction. Image-based answer diagrams (PDF 30, 32, 34, 36, 40, 42, 60) and tariff tables (91–100) require bounded rendering/OCR and human visual verification. OCR is labelled unverified and not used as approved billing data. For example p. 98 OCR omitted insulin table amounts visible in the rendered image; never treat OCR as complete table transcription.
 - PDF and printed slide pagination can differ: PDF 38 visibly prints **40**, while PDF 46 prints **46**. Most extracted slides have no printed number. References below always mean PDF pages, not an invented printed-page offset.
@@ -139,15 +139,15 @@ The deck's phrase “découlant du PL 67” does **not** mean a remuneration agr
 
 ## Bounded draft intake and continuation
 
-`scripts/aqpp-agreement.mjs` only calls existing `ingest({text, source, name}, {dryRun})`; never feeds the whole PDF into intake/OCR, never approves, promotes or shares. All 102 text-layer pages must match the expected count and exact original PDF hash. Each batch is **one original PDF page**, <256 KiB, with source-status/date/hash header. Form-feed padding preserves existing intake `pageNumber` and citation `#page=N`. Generic intake `sourceHash` hashes the extracted text input, **not the PDF**; the original hash is explicitly in the source URN, source quote and checkpoint `originalSourceHash`. Do not confuse those hashes.
+The bounded agreement intake script only calls existing `ingest({text, source, name}, {dryRun})`; never feeds the whole PDF into intake/OCR, never approves, promotes or shares. All 102 text-layer pages must match the expected count and exact original PDF hash. Each batch is **one original PDF page**, <256 KiB, with source-status/date/hash header. Form-feed padding preserves existing intake `pageNumber` and citation `#page=N`. Generic intake `sourceHash` hashes the extracted text input, **not the PDF**; the original hash is explicitly in the source URN, source quote and checkpoint `originalSourceHash`. Do not confuse those hashes.
 
-- Default: `node scripts/aqpp-agreement.mjs --dry-run --start 1 --limit 5` (dry-run is also default without the flag).
-- Stage ≤5 pages: `node scripts/aqpp-agreement.mjs --stage --start 1 --limit 5`.
-- Checkpoint: private `data/aqpp-agreement.checkpoint.json`; each successful written page or blocked page saved atomically. Without `--start`, resumes at first non-written page. Explicit `--start` supports retry/continuing past a blocked page. One operator/process at a time; checkpoint is not a multi-writer scheduler.
+- Default: `node scripts/<agreement-intake-script>.mjs --dry-run --start 1 --limit 5` (dry-run is also default without the flag).
+- Stage ≤5 pages: `node scripts/<agreement-intake-script>.mjs --stage --start 1 --limit 5`.
+- Checkpoint: private private checkpoint JSON under `data/`; each successful written page or blocked page saved atomically. Without `--start`, resumes at first non-written page. Explicit `--start` supports retry/continuing past a blocked page. One operator/process at a time; checkpoint is not a multi-writer scheduler.
 - Rendering, text extraction and OCR each have 30-second timeout and 4 MiB output bounds. Image-content pages require OCR; if unavailable/empty the page is blocked rather than falsely complete. Source text is preserved; OCR appended and explicitly unverified. Images themselves are temporary and removed.
 - Existing intake privacy screening remains unchanged. A fictional birth-date teaching case may be blocked; do not erase its identifiers or weaken the guard to force ingestion. Review a separately authorized/de-identified derivative only through a distinct provenance workflow.
 - Existing intake retries are content-addressed/idempotent and reject modified staged drafts. Acquisition time is not part of the deterministic text header. No publish/share endpoint exists in this script.
-- Verification: `node --test test/aqpp-agreement.test.mjs` (page completeness, original citations/hash, dry-run bounds, retry inputs/checkpoints, image OCR failure, unchanged privacy block, unshared status).
+- Verification: the bounded intake unit test suite (page completeness, original citations/hash, dry-run bounds, retry inputs/checkpoints, image OCR failure, unchanged privacy block, unshared status).
 
 ### Actual staging coverage (bounded runs)
 
@@ -157,11 +157,11 @@ All **102/102 original PDF pages were attempted**. **99 pages have written priva
 |---|---|---|
 | 71 | Blocked by unchanged privacy guard | `Possible PHI in raw source; de-identify before intake`. Oncology documentation/fee-table page; do not assume the detector found a real patient or bypass it as a false positive. Human privacy review required. |
 | 78 | Blocked by unchanged privacy guard | `Possible PHI in raw source; de-identify before intake`. PL 67 summary table; same manual-review requirement. |
-| 99 | Blocked by intake lock | `Intake already running; remove .intake.lock only after confirming its process stopped`. Initial outer staging runner timed out during later annex pages. Retry found a lock in `inbox/aqpp-secondary-9ae94c2ffc93373c18b3dfe46cfac76060368c5bdc397ee7aeeb0463afd1b181/`; it was **not deleted**, because process stoppage was not independently established. Confirm no writer remains, then use existing intake's safe recovery instructions and retry `--stage --start 99 --limit 1`. |
+| 99 | Blocked by intake lock | `Intake already running; remove .intake.lock only after confirming its process stopped`. Initial outer staging runner timed out during later annex pages. Retry found a lock in `inbox/<secondary-staging-dir>/`; it was **not deleted**, because process stoppage was not independently established. Confirm no writer remains, then use existing intake's safe recovery instructions and retry `--stage --start 99 --limit 1`. |
 
 No source content was removed or rewritten to bypass screening. Page 19's fictitious prescription passed the existing guard in this exact extraction; this is not a claim that the guard exhaustively detects every French date-of-birth label. All 17 image-content pages were rendered/OCR-extracted during source inspection, and staged pages among them include labelled unverified OCR; blocked p. 99 remains incomplete in the graph. Human visual/primary-source corroboration of all OCR amounts and answer diagrams remains outstanding.
 
-The main session reports a separate promotion guard rejecting this `urn:aipharmagent:aqpp-msss-2025:` source even when approval flags are supplied. This is appropriate: independent primary evidence **and reuse rights** are required before a separately sourced candidate could be considered for promotion. This subtask did not edit or independently test that guard. No clinical/fee approval or public sharing was performed here. Draft staging is never human review or clinical approval.
+The main session reports a separate promotion guard rejecting this this secondary deck URN source even when approval flags are supplied. This is appropriate: independent primary evidence **and reuse rights** are required before a separately sourced candidate could be considered for promotion. This subtask did not edit or independently test that guard. No clinical/fee approval or public sharing was performed here. Draft staging is never human review or clinical approval.
 
 ## Recovery checkpoint — 2026-10-30
 

@@ -1,0 +1,580 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-muguet-pediatrique",
+  "title": {
+    "fr": "Muguet buccal pédiatrique (nourrisson et duo mère-enfant) — PL 41 / PL 67",
+    "en": "Pediatric Oral Thrush (Infant & Mother-Infant Dyad) — Bill 41 / Bill 67"
+  },
+  "framework": "PL41",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["pediatrie", "infectiologie", "perinatalite"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Triage pédiatrique du muguet buccal chez le nourrisson né à terme (>= 1 mois) et l’enfant afin d’écarter la déshydratation, la fièvre néonatale, la prématurité, l’immunosuppression et l’atteinte œsophagienne, tout en coordonnant la nystatine orale QID (poursuivie 48 h après guérison), le traitement simultané des mamelons lors de l’allaitement et la stérilisation des suçons/biberons.",
+    "en": "Pediatric triage of oral thrush in healthy term infants (>= 1 month) and children to exclude dehydration, neonatal fever, prematurity, immunodeficiency, and esophageal refusal, while coordinating topical oral nystatin QID (continued 48 h past clearance), simultaneous maternal nipple treatment during breastfeeding, and pacifier/bottle sterilization."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers les urgences pédiatriques si le nourrisson présente fièvre (>= 38,0 °C chez le jeune bébé), léthargie, détresse respiratoire, refus complet de boire ou signes de déshydratation (couches sèches, fontanelle creusée, pleurs sans larmes).",
+      "en": "Call 911 or go immediately to pediatric emergency care if the infant shows fever (>= 38.0 °C in young infants), lethargy, respiratory distress, complete feeding refusal, or dehydration signs (dry diapers, sunken fontanelle, tearless crying)."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour un triage infirmier pédiatrique hors des heures d’ouverture lorsque aucun signe de gravité aiguë n’est présent.",
+      "en": "Direct to Info-Santé 811 for after-hours pediatric nurse triage when acute emergency warning signs are absent."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from Canadian Paediatric Society (CPS) antifungal guidelines for common pediatric infections, CHU Sainte-Justine pediatric and lactation thrush care principles, and OPQ Bill 67 / Bill 41 standards.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-08"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "Réconciliant la pratique PL 41/PL 31 avec les décrets du PL 67 et l’encadrement de l’OPQ, ce protocole guide l’évaluation sécuritaire du muguet pédiatrique non compliqué (>= 1 mois à terme) ainsi que la prise en charge simultanée du duo mère-enfant allaité et les références urgentes des nouveau-nés.",
+      "en": "Aligning Bill 41/Bill 31 practice with Bill 67 regulations and OPQ standards, this protocol guides safe triage of uncomplicated pediatric thrush (term infant >= 1 month), concurrent maternal nipple care during breastfeeding, and prompt medical referral of neonates."
+    },
+    "prerequisites": [
+      {
+        "id": "term-immunocompetent-over-1mo",
+        "label": {
+          "fr": "Nourrisson né à terme âgé d’au moins 1 mois (>= 4 semaines) ou enfant immunocompétent, afébrile, s’hydratant bien (mouillage adéquat des couches).",
+          "en": "Healthy term infant aged >= 1 month (>= 4 weeks) or immunocompetent child who is afebrile, feeding adequately, and maintaining wet diapers."
+        },
+        "citationRef": "cps-antifungals"
+      },
+      {
+        "id": "breastfeeding-dyad-evaluated",
+        "label": {
+          "fr": "Vérification systématique de l’allaitement maternel et des symptômes mammaires afin de traiter le duo mère-enfant simultanément.",
+          "en": "Systematic assessment of breastfeeding and maternal nipple symptoms so the mother-infant dyad is treated concurrently."
+        },
+        "citationRef": "chusj-pediatrie"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "neonate-under-1-month",
+        "label": {
+          "fr": "Nouveau-né âgé de moins de 1 mois (< 28–30 jours) : évaluation médicale le jour même obligatoire (risque d’infection invasive ou de sepsis).",
+          "en": "Neonate under 1 month of age (< 28–30 days): mandatory same-day medical evaluation (invasive infection and sepsis risk)."
+        },
+        "citationRef": "cps-antifungals"
+      },
+      {
+        "id": "preterm-or-immunocompromised",
+        "label": {
+          "fr": "Prématurité (éviter la nystatine orale hyperosmolaire chez le prématuré) ou déficit immunitaire connu/suspecté, exposition VIH ou corticothérapie systémique.",
+          "en": "Prematurity (avoid hyperosmolar oral nystatin in preterm neonates) or known/suspected immunodeficiency, HIV exposure, or systemic corticosteroids."
+        },
+        "citationRef": "cps-antifungals"
+      },
+      {
+        "id": "esophageal-refusal-or-dehydration",
+        "label": {
+          "fr": "Refus alimentaire persistant, pleurs marqués à la déglutition évoquant une œsophagite ou signes de déshydratation (< 4–6 couches mouillées/24 h).",
+          "en": "Persistent feeding refusal, painful swallowing suggestive of esophageal extension, or dehydration signs (< 4–6 wet diapers/24 h)."
+        },
+        "citationRef": "chusj-pediatrie"
+      },
+      {
+        "id": "refractory-beyond-14d",
+        "label": {
+          "fr": "Persistance du muguet au-delà de 14 jours malgré application topique conforme et stérilisation rigoureuse des sucettes/biberons.",
+          "en": "Thrush persisting beyond 14 days despite proper topical nystatin application and strict pacifier/bottle sterilization."
+        },
+        "citationRef": "cps-antifungals"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner l’âge en mois, le statut à terme, l’hydratation/absence de fièvre, l’aspect adhérent des plaques, le mode d’alimentation, la prise en charge simultanée mère-enfant et les consignes de stérilisation.",
+        "en": "Document age in months, term birth status, hydration/afebrile status, plaque adherence, feeding mode, concurrent mother-infant plan, and sterilization counseling."
+      },
+      {
+        "fr": "Transmettre l’avis de suivi pédiatrique ou la référence médicale au médecin traitant, pédiatre ou IPS.",
+        "en": "Transmit pediatric care note or urgent referral communication to the treating physician, pediatrician, or NP."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Alignement PL 41 vers PL 67 (décrets 1340-2026 et 1341-2026 en vigueur le 2026-12-09) : le cadre historique PL 41 (axé sur la candidose post-CSI) est harmonisé avec le PL 67; vérifier les exigences d’âge et de facturation RAMQ/AQPP applicables en pédiatrie.",
+      "en": "Bill 41 to Bill 67 alignment (Decrees 1340-2026 and 1341-2026 effective 2026-12-09): historical Bill 41 ICS-focused candidiasis scope aligns with Bill 67; verify pediatric age limits and active RAMQ/AQPP billing rules."
+    }
+  },
+  "citations": [
+    {
+      "id": "cps-antifungals",
+      "authority": "Société canadienne de pédiatrie",
+      "title": "Les antifongiques pour traiter des mycoses pédiatriques courantes dans un contexte ambulatoire",
+      "url": "https://cps.ca/fr/documents/position/antifongiques-traitement-infections-courantes",
+      "publishedDate": "2024-11-21"
+    },
+    {
+      "id": "chusj-pediatrie",
+      "authority": "CHU Sainte-Justine",
+      "title": "CHU Sainte-Justine — Soutien pendant l’allaitement : muguet (candidose buccale et mammaire)",
+      "url": "https://www.chusj.org/fr/Soins-services/A/Allaitement/Soutien-pendant-l-allaitement/Mon-bebe-n-arrive-pas-a-prendre-le-sein-ou-s-acc/Autres-situations",
+      "publishedDate": "2025-01-01"
+    },
+    {
+      "id": "soins-enfants-muguet",
+      "authority": "Société canadienne de pédiatrie — Soins de nos enfants",
+      "title": "Le muguet (candidose buccale du nourrisson)",
+      "url": "https://soinsdenosenfants.cps.ca/handouts/health-conditions-and-treatments/muguet",
+      "publishedDate": "2018-08-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_months",
+      "type": "number",
+      "unit": "months",
+      "label": { "fr": "Âge de l’enfant en mois (ex. 0,5 pour 2 semaines; <= 0,9 si < 1 mois)", "en": "Child age in months (e.g., 0.5 for 2 weeks; <= 0.9 if < 1 month)" }
+    },
+    {
+      "id": "weight_kg",
+      "type": "number",
+      "unit": "kg",
+      "label": { "fr": "Poids actuel de l’enfant (kg)", "en": "Current child weight (kg)" }
+    },
+    {
+      "id": "dehydration_fever_or_respiratory_distress",
+      "type": "boolean",
+      "label": {
+        "fr": "Fièvre (>= 38,0 °C), léthargie, détresse respiratoire, refus total de boire ou déshydratation (< 4–6 couches mouillées/24 h) ?",
+        "en": "Fever (>= 38.0 °C), lethargy, respiratory distress, total refusal to feed, or dehydration (< 4–6 wet diapers/24 h)?"
+      }
+    },
+    {
+      "id": "preterm_or_immunocompromised",
+      "type": "boolean",
+      "label": {
+        "fr": "Nouveau-né prématuré, immunodéficience connue/suspectée, exposition VIH ou corticothérapie systémique ?",
+        "en": "Preterm neonate, known/suspected immunodeficiency, HIV exposure, or systemic corticosteroid therapy?"
+      }
+    },
+    {
+      "id": "esophageal_pain_or_refusal",
+      "type": "boolean",
+      "label": {
+        "fr": "Pleurs douloureux à la déglutition, haut-le-cœur répétés ou diminution marquée des boires évoquant une atteinte œsophagienne ?",
+        "en": "Painful crying during swallowing, repeated gagging/vomiting, or marked drop in oral intake suggesting esophageal involvement?"
+      }
+    },
+    {
+      "id": "symptom_or_treatment_days",
+      "type": "number",
+      "unit": "days",
+      "label": {
+        "fr": "Durée des plaques buccales ou d’un traitement antifongique déjà entamé (jours)",
+        "en": "Duration of oral plaques or ongoing antifungal treatment (days)"
+      }
+    },
+    {
+      "id": "classic_thrush_vs_milk_curd",
+      "type": "boolean",
+      "label": {
+        "fr": "Plaques blanches veloutées adhérentes (joues, gencives, palais, langue) qui ne partent pas à l’essuyage doux et laissent une muqueuse rouge ?",
+        "en": "Adherent velvety white plaques (inner cheeks, gums, palate, tongue) that do not wipe away easily and reveal reddened mucosa?"
+      }
+    },
+    {
+      "id": "breastfeeding_dyad_or_nipple_pain",
+      "type": "single-select",
+      "label": { "fr": "Mode d’alimentation et état des mamelons maternels", "en": "Feeding method and maternal nipple status" },
+      "options": [
+        { "value": "formula-only", "label": { "fr": "Préparation pour nourrissons / biberon exclusif", "en": "Formula / bottle-fed only" } },
+        { "value": "breastfeeding-no-maternal-symptoms", "label": { "fr": "Allaitement maternel sans symptôme mammaire chez la mère", "en": "Breastfeeding without maternal breast/nipple symptoms" } },
+        { "value": "breastfeeding-with-nipple-pain", "label": { "fr": "Allaitement avec douleur/brûlure ou rougeur/desquamation du mamelon", "en": "Breastfeeding with maternal nipple burning, shooting pain, or shiny/flaky erythema" } }
+      ]
+    },
+    {
+      "id": "concomitant_candida_diaper_rash",
+      "type": "boolean",
+      "label": {
+        "fr": "Érythème fessier rouge vif dans les plis avec papules satellites évocateur de candidose du siège ?",
+        "en": "Beefy-red diaper rash involving skin folds with satellite papules suggesting candidal diaper dermatitis?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "neonatal-dehydration-fever-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Fièvre du nourrisson, léthargie, détresse respiratoire ou déshydratation aiguë — urgence pédiatrique immédiate / 911.",
+        "en": "Infant fever, lethargy, respiratory distress, or acute dehydration — immediate pediatric emergency / 911."
+      },
+      "when": { "questionId": "dehydration_fever_or_respiratory_distress", "equals": true },
+      "citationRef": "cps-antifungals"
+    },
+    {
+      "code": "neonate-under-1-month",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Nouveau-né de moins de 1 mois — évaluation médicale obligatoire le jour même.",
+        "en": "Neonate under 1 month of age — mandatory same-day medical evaluation."
+      },
+      "when": { "questionId": "age_months", "lte": 0.9 },
+      "citationRef": "cps-antifungals"
+    },
+    {
+      "code": "preterm-or-immunocompromised",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Prématurité (contre-indication à la nystatine hyperosmolaire) ou déficit immunitaire — référence médicale urgente.",
+        "en": "Prematurity (avoid hyperosmolar oral nystatin) or immunodeficiency — urgent medical referral."
+      },
+      "when": { "questionId": "preterm_or_immunocompromised", "equals": true },
+      "citationRef": "cps-antifungals"
+    },
+    {
+      "code": "esophageal-feeding-refusal",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Refus des boires ou douleur œsophagienne à la déglutition — évaluation médicale requise le jour même.",
+        "en": "Feeding refusal or suspected esophageal discomfort on swallowing — same-day medical evaluation required."
+      },
+      "when": { "questionId": "esophageal_pain_or_refusal", "equals": true },
+      "citationRef": "chusj-pediatrie"
+    },
+    {
+      "code": "refractory-thrush-gt-14d",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Muguet persistant > 14 jours — référence pédiatrique pour évaluer le fluconazole oral ou rechercher un facteur sous-jacent.",
+        "en": "Thrush persisting > 14 days — pediatric referral to consider oral fluconazole or underlying factors."
+      },
+      "when": { "questionId": "symptom_or_treatment_days", "gte": 15 },
+      "citationRef": "cps-antifungals"
+    },
+    {
+      "code": "concomitant-diaper-candidiasis",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Candidose fessière concomitante : traiter aussi la zone du siège avec un antifongique topique en crème pour éviter les récidives.",
+        "en": "Concurrent candidal diaper rash: treat the diaper area concurrently with a topical antifungal cream to prevent reinfection."
+      },
+      "when": { "questionId": "concomitant_candida_diaper_rash", "equals": true },
+      "citationRef": "cps-antifungals"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "pediatric-thrush-triage-score",
+      "name": {
+        "fr": "Score de triage pédiatrique du muguet buccal",
+        "en": "Pediatric Oral Thrush Safety Triage Screen"
+      },
+      "description": {
+        "fr": "Détecte les signes de gravité néonatale, de déshydratation, d’atteinte œsophagienne et de persistance réfractaire.",
+        "en": "Screens for neonatal vulnerability, dehydration, esophageal feeding refusal, and refractory course."
+      },
+      "citationRef": "cps-antifungals",
+      "items": [
+        {
+          "id": "mug-emergency",
+          "questionId": "dehydration_fever_or_respiratory_distress",
+          "label": { "fr": "Fièvre, léthargie, détresse ou déshydratation (+5)", "en": "Fever, lethargy, respiratory distress, or dehydration (+5)" },
+          "points": 5,
+          "when": { "questionId": "dehydration_fever_or_respiratory_distress", "equals": true }
+        },
+        {
+          "id": "mug-neonate",
+          "questionId": "age_months",
+          "label": { "fr": "Nouveau-né < 1 mois (+4)", "en": "Neonate < 1 month (+4)" },
+          "points": 4,
+          "when": { "questionId": "age_months", "lte": 0.9 }
+        },
+        {
+          "id": "mug-preterm",
+          "questionId": "preterm_or_immunocompromised",
+          "label": { "fr": "Prématurité ou immunosuppression (+4)", "en": "Preterm infant or immunodeficiency (+4)" },
+          "points": 4,
+          "when": { "questionId": "preterm_or_immunocompromised", "equals": true }
+        },
+        {
+          "id": "mug-refusal",
+          "questionId": "esophageal_pain_or_refusal",
+          "label": { "fr": "Refus des boires / suspicion œsophagienne (+3)", "en": "Feeding refusal / esophageal concern (+3)" },
+          "points": 3,
+          "when": { "questionId": "esophageal_pain_or_refusal", "equals": true }
+        },
+        {
+          "id": "mug-gt14d",
+          "questionId": "symptom_or_treatment_days",
+          "label": { "fr": "Évolution ou traitement > 14 jours (+2)", "en": "Duration or therapy > 14 days (+2)" },
+          "points": 2,
+          "when": { "questionId": "symptom_or_treatment_days", "gte": 15 }
+        }
+      ],
+      "bands": [
+        {
+          "id": "peds-topical-eligible",
+          "minScore": 0,
+          "maxScore": 0,
+          "label": { "fr": "Nourrisson à terme >= 1 mois ou enfant admissible (score 0)", "en": "Eligible healthy term infant >= 1 mo or child (score 0)" },
+          "recommendation": {
+            "fr": "Nystatine en suspension appliquée localement dans la bouche après les boires QID x 7–14 j (+ 48 h après guérison), soin simultané des mamelons si allaité et stérilisation quotidienne.",
+            "en": "Topical oral nystatin suspension applied inside cheeks/tongue after feeds QID x 7–14 d (plus 48 h past clearance), simultaneous maternal nipple care if breastfed, and daily sterilization."
+          }
+        },
+        {
+          "id": "peds-72h-refractory",
+          "minScore": 1,
+          "maxScore": 2,
+          "label": { "fr": "Muguet réfractaire > 14 jours (score 1–2)", "en": "Refractory thrush > 14 days (score 1–2)" },
+          "recommendation": {
+            "fr": "Évaluation médicale dans les 72 h pour vérifier l’adhésion, le duo mère-enfant et envisager un traitement systémique au fluconazole selon le poids.",
+            "en": "Medical review within 72 h to assess adherence, dyad cross-infection, and weight-based oral fluconazole."
+          }
+        },
+        {
+          "id": "peds-urgent-referral",
+          "minScore": 3,
+          "maxScore": 18,
+          "label": { "fr": "Exclusion néonatale ou signe d’alarme (score >= 3)", "en": "Neonatal exclusion or alarm sign (score >= 3)" },
+          "recommendation": {
+            "fr": "Orientation médicale immédiate ou le jour même (911 si fièvre/déshydratation/détresse respiratoire).",
+            "en": "Immediate or same-day pediatric medical evaluation (911 if fever, dehydration, or respiratory distress)."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-neonatal-dehydration-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Orientation immédiate aux urgences pédiatriques / 911", "en": "Immediate pediatric emergency referral / 911" },
+      "rationale": {
+        "fr": "Fièvre chez le jeune nourrisson, détresse respiratoire, léthargie ou signes de déshydratation aiguë.",
+        "en": "Young-infant fever, respiratory distress, lethargy, or acute dehydration signs."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "cps-antifungals"
+    },
+    {
+      "id": "refer-md-neonate-preterm-refusal",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence pédiatrique le jour même", "en": "Same-day pediatric medical referral" },
+      "rationale": {
+        "fr": "Nouveau-né < 1 mois, prématurité, déficit immunitaire ou refus alimentaire évoquant une atteinte œsophagienne.",
+        "en": "Neonate < 1 month, prematurity, immunodeficiency, or feeding refusal suggesting esophageal involvement."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "cps-antifungals"
+    },
+    {
+      "id": "refer-md-72h-refractory-thrush",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Référence médicale dans les 72 h pour muguet > 14 jours", "en": "Medical referral within 72 h for thrush > 14 days" },
+      "rationale": {
+        "fr": "Non-guérison après 14 jours nécessitant une réévaluation pédiatrique (fluconazole oral mg/kg ou recherche de cause sous-jacente).",
+        "en": "Lack of clearance beyond 14 days requires pediatric reassessment (weight-based oral fluconazole or underlying factor check)."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-72h" }] },
+      "citationRef": "cps-antifungals"
+    },
+    {
+      "id": "initiate-dyad-nystatin-and-maternal-care",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Traiter simultanément le nourrisson (nystatine orale) et la mère (crème mamelon/aréole) + stérilisation", "en": "Treat infant (oral nystatin) AND mother (nipple/areola cream) simultaneously + sterilization" },
+      "rationale": {
+        "fr": "Allaitement maternel en cours : le traitement conjoint mère-bébé pendant toute la cure (+ 48 h après guérison) est indispensable pour éviter les réinfections croisées.",
+        "en": "Active breastfeeding dyad: simultaneous maternal nipple and infant oral therapy (+ 48 h past resolution) prevents ping-pong cross-reinfection."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_months", "gte": 1 },
+          { "questionId": "classic_thrush_vs_milk_curd", "equals": true }
+        ],
+        "any": [
+          { "questionId": "breastfeeding_dyad_or_nipple_pain", "equals": "breastfeeding-with-nipple-pain" },
+          { "questionId": "breastfeeding_dyad_or_nipple_pain", "equals": "breastfeeding-no-maternal-symptoms" }
+        ]
+      },
+      "citationRef": "chusj-pediatrie"
+    },
+    {
+      "id": "initiate-infant-nystatin-formula",
+      "priority": 50,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer la nystatine orale pédiatrique et stériliser tétines et biberons", "en": "Initiate pediatric oral nystatin and sterilize pacifiers and bottles" },
+      "rationale": {
+        "fr": "Muguet buccal non compliqué chez un nourrisson >= 1 mois nourri au biberon; badigeonnage après les boires QID x 7–14 j et stérilisation quotidienne.",
+        "en": "Uncomplicated oral thrush in formula-fed infant >= 1 month; swab/apply inside mouth after feeds QID x 7–14 d plus daily sterilization."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_months", "gte": 1 },
+          { "questionId": "classic_thrush_vs_milk_curd", "equals": true }
+        ]
+      },
+      "citationRef": "cps-antifungals"
+    },
+    {
+      "id": "milk-residue-or-atypical-fallback",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Dépôt lacté bénin probable ou lésion atypique — vérification douce et suivi", "en": "Likely benign milk residue or atypical finding — gentle check and follow-up" },
+      "rationale": {
+        "fr": "Dépôt lingual s’essuyant facilement sans rougeur sous-jacente; rassurer sur les résidus de lait et consulter un médecin si des plaques adhérentes apparaissent.",
+        "en": "Coating wiping off cleanly without underlying erythema suggests benign milk film; advise medical evaluation if adherent plaques emerge."
+      },
+      "when": { "fallback": true },
+      "citationRef": "soins-enfants-muguet"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "nystatin-infant-oral-suspension",
+      "line": "first-line",
+      "population": "pediatric",
+      "medicationInn": "Nystatin",
+      "route": "Topical oral suspension (buccal swab/dropper)",
+      "regimen": {
+        "fr": "Suspension orale 100 000 UI/mL : 1 à 2 mL (100 000–200 000 UI) QID après les boires; appliquer moitié dans chaque joue, sur les gencives et la langue avec un coton-tige/compresse propre ou compte-gouttes",
+        "en": "100,000 IU/mL oral suspension: 1 to 2 mL (100,000–200,000 IU) QID after feeds; apply half inside each cheek, gums, and tongue with a clean swab/gauze or dropper"
+      },
+      "duration": {
+        "fr": "7 à 14 jours (poursuivre au moins 48 heures après la disparition complète des plaques)",
+        "en": "7 to 14 days (continue at least 48 hours past complete lesion clearance)"
+      },
+      "maxDose": {
+        "fr": "Nourrisson >= 1 mois : max 200 000 UI (2 mL) QID; enfant plus âgé : 400 000–600 000 UI QID",
+        "en": "Infant >= 1 month: max 200,000 IU (2 mL) QID; older child: 400,000–600,000 IU QID"
+      },
+      "cautions": {
+        "fr": "Appliquer APRÈS le boire (éviter de nourrir pendant ~30 min); ne pas gicler au fond de la gorge. CONTRE-INDIQUÉ chez les prématurés (osmolalité élevée). Éviter le gel oral de miconazole (risque d’étouffement / non homologué au Canada).",
+        "en": "Apply AFTER feeds (wait ~30 min before next feed); do not squirt deep into throat. CONTRAINDICATED in preterm neonates (high osmolality). Avoid oral miconazole gel (choking hazard / not approved in Canada)."
+      },
+      "citationRef": "cps-antifungals"
+    },
+    {
+      "id": "maternal-nipple-antifungal-cream",
+      "line": "first-line",
+      "population": "lactation",
+      "medicationInn": "Clotrimazole / Miconazole / Nystatin",
+      "route": "Topical cream (nipple and areola)",
+      "regimen": {
+        "fr": "Crème clotrimazole 1 %, miconazole 2 % ou nystatine 100 000 UI/g : appliquer une mince couche sur les deux mamelons et aréoles APRÈS chaque tétée, en même temps que le traitement du bébé",
+        "en": "Clotrimazole 1%, miconazole 2%, or nystatin 100,000 IU/g cream: apply thinly to both nipples and areolae AFTER every breastfeeding session, concurrently with infant therapy"
+      },
+      "duration": {
+        "fr": "7 à 14 jours (poursuivre 48 h après disparition des symptômes du duo mère-enfant)",
+        "en": "7 to 14 days (continue 48 h past resolution in both mother and infant)"
+      },
+      "cautions": {
+        "fr": "Laisser sécher à l’air; essuyer délicatement tout excédent visible avant la tétée suivante (sans savonner agressivement). Si douleur mammaire profonde persistante, référer pour écarter vasospasme, mastite ou mauvaise prise du sein.",
+        "en": "Air-dry; gently wipe off visible residue prior to the next latch if needed (avoid harsh washing). If deep shooting breast pain persists, refer to rule out vasospasm, mastitis, or latch issues."
+      },
+      "citationRef": "chusj-pediatrie"
+    },
+    {
+      "id": "diaper-candidiasis-topical-cream",
+      "line": "supportive",
+      "population": "pediatric",
+      "medicationInn": "Nystatin / Clotrimazole",
+      "route": "Topical cream",
+      "regimen": {
+        "fr": "Si érythème fessier fongique concomitant : crème de nystatine 100 000 UI/g ou clotrimazole 1 % BID–QID aux changements de couche (pâte barrière à l’oxyde de zinc par-dessus au besoin)",
+        "en": "If concomitant candidal diaper rash: nystatin 100,000 IU/g or clotrimazole 1% cream BID–QID at diaper changes (zinc-oxide barrier paste layered over top)"
+      },
+      "duration": { "fr": "7 à 14 jours", "en": "7 to 14 days" },
+      "citationRef": "cps-antifungals"
+    },
+    {
+      "id": "pediatric-fluconazole-referral",
+      "line": "second-line",
+      "population": "pediatric",
+      "medicationInn": "Fluconazole",
+      "route": "PO",
+      "regimen": {
+        "fr": "Option médicale en cas d’échec documenté après 14 jours de nystatine conforme : dose de charge 6 mg/kg PO au jour 1 (max 400 mg au jour 1), puis 3 mg/kg PO DIE (max 200 mg/j; suspension orale ajustée au poids exact)",
+        "en": "Physician-directed option for documented failure after 14 d compliant nystatin: 6 mg/kg PO day 1 loading dose (max 400 mg day 1), then 3 mg/kg PO once daily (max 200 mg/day; exact weight-based oral suspension)"
+      },
+      "duration": { "fr": "7 à 14 jours (selon avis pédiatrique)", "en": "7 to 14 days (per pediatrician)" },
+      "cautions": {
+        "fr": "Relève d’une évaluation médicale pédiatrique; vérifier l’intervalle QT, la fonction hépatique/rénale et les interactions CYP.",
+        "en": "Requires pediatric medical assessment; verify QT interval, hepatic/renal function, and CYP drug interactions."
+      },
+      "citationRef": "cps-antifungals"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "sterilize-pacifiers-bottles-pump-parts",
+      "label": {
+        "fr": "Nettoyer et faire bouillir pendant 5 à 10 minutes chaque jour les tétines de biberons, sucettes (suçons), jouets de dentition et pièces de tire-lait en contact avec le lait ou la bouche; jeter les tétines poreuses après guérison.",
+        "en": "Wash and boil bottle nipples, pacifiers, teething rings, and breast-pump parts contacting milk or mouth for 5 to 10 minutes daily; discard worn/cracked silicone nipples once cleared."
+      },
+      "citationRef": "chusj-pediatrie"
+    },
+    {
+      "id": "maternal-hygiene-and-linens",
+      "label": {
+        "fr": "Laver rigoureusement les mains avant et après chaque boire/change; changer les compresses d’allaitement dès qu’elles sont humides (éviter celles avec pellicule plastique); laver soutiens-gorge et serviettes à l’eau chaude.",
+        "en": "Wash hands thoroughly before and after every feed and diaper change; change nursing pads whenever damp (avoid plastic-backed occlusive pads); launder bras and towels in hot water."
+      },
+      "citationRef": "chusj-pediatrie"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-48-72h-feeding",
+      "timeframe": { "fr": "48 à 72 heures", "en": "48 to 72 hours" },
+      "criteria": {
+        "fr": "Maintien d’une bonne hydratation (couches mouillées normales), absence de fièvre et tolérance de l’application buccale et mammaire.",
+        "en": "Maintained hydration (normal wet diapers), afebrile status, and good tolerance of buccal and maternal nipple applications."
+      },
+      "actionIfNotImproved": {
+        "fr": "Orientation médicale immédiate en cas de fièvre, refus alimentaire, diminution des couches mouillées ou aggravation.",
+        "en": "Immediate medical referral if fever, feeding refusal, decreased wet diapers, or worsening develops."
+      },
+      "citationRef": "chusj-pediatrie"
+    },
+    {
+      "id": "followup-7-14d-clearance",
+      "timeframe": { "fr": "7 à 14 jours (+ 48 h après disparition)", "en": "7 to 14 days (+ 48 h past clearance)" },
+      "criteria": {
+        "fr": "Disparition complète des plaques buccales chez l’enfant et des symptômes mammaires chez la mère, avec maintien des mesures de stérilisation.",
+        "en": "Complete clearance of infant oral plaques and maternal nipple symptoms alongside sustained sterilization measures."
+      },
+      "actionIfNotImproved": {
+        "fr": "Référer vers le pédiatre ou médecin si persistance au jour 14 pour envisager le fluconazole oral et rechercher un facteur récidivant.",
+        "en": "Refer to pediatrician or physician if thrush persists past day 14 to evaluate oral fluconazole and recurring triggers."
+      },
+      "citationRef": "cps-antifungals"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "exclude-neonate-preterm-dehydration", "label": { "fr": "Exclure nouveau-né < 1 mois, prématurité, fièvre/déshydratation (911) et refus alimentaire œsophagien.", "en": "Exclude neonate < 1 mo, prematurity, fever/dehydration (911), and esophageal feeding refusal." }, "citationRef": "cps-antifungals" },
+    { "id": "verify-nystatin-technique-and-48h", "label": { "fr": "Expliquer le badigeonnage de nystatine dans les joues/langue après les boires QID x 7–14 j (+ 48 h après guérison).", "en": "Teach buccal nystatin swabbing after feeds QID x 7–14 d (continuing 48 h past lesion clearance)." }, "citationRef": "cps-antifungals" },
+    { "id": "treat-mother-and-baby-concurrently", "label": { "fr": "Assurer un traitement antifongique simultané des mamelons/aréoles chez la mère allaitante.", "en": "Ensure simultaneous maternal nipple/areola antifungal care when breastfeeding." }, "citationRef": "chusj-pediatrie" },
+    { "id": "counsel-sterilization-and-followup", "label": { "fr": "Enseigner l’ébullition quotidienne (5–10 min) des suçons/biberons/tire-lait et planifier le suivi à 7–14 jours.", "en": "Counsel on daily boiling (5–10 min) of pacifiers/bottles/pump parts and schedule 7–14 day follow-up." }, "citationRef": "opq-pl67" }
+  ],
+  "actionTemplates": [
+    { "id": "record-pediatric-thrush", "label": { "fr": "Consigner l’âge en mois, l’hydratation, le traitement du duo mère-enfant et les consignes de stérilisation au dossier local.", "en": "Record age in months, hydration check, mother-infant dyad plan, and sterilization counseling in local chart." } },
+    { "id": "notify-pediatrician", "label": { "fr": "Transmettre le résumé de soins ou la référence néonatale/réfractaire au médecin ou pédiatre traitant.", "en": "Send care summary or neonatal/refractory referral to treating physician or pediatrician." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-muguet"
+  ]
+}

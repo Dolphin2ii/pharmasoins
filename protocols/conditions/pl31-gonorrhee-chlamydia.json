@@ -1,0 +1,681 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl31-gonorrhee-chlamydia",
+  "title": {
+    "fr": "Infection à Chlamydia trachomatis ou Neisseria gonorrhoeae — TAP (PL 31 / PL 67)",
+    "en": "Chlamydia trachomatis & Neisseria gonorrhoeae — EPT / Partner Care (Bill 31 / Bill 67)"
+  },
+  "framework": "PL31",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["infectiologie", "sante-sexuelle", "sante-publique"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche structurée pour la prise en charge de la chlamydia et de la gonorrhée selon l’INESSS et le Traitement accéléré des partenaires (TAP) de l’INSPQ sous la loi 31 / PL 67 : dépister AIP, ectopique, orchi-épididymite et gonococcémie (911), appliquer les limites du TAP (asymptomatique, >= 14 ans, hors grossesse/HARSAH/pharyngite), choisir doxycycline/azithromycine ou ceftriaxone/céfixime, imposer 7 j d’abstinence, dépistage ITSS/VIH et test de contrôle.",
+    "en": "Structured pathway for INESSS Chlamydia/Gonorrhea therapy and Québec Expedited Partner Therapy (TAP/EPT) under Bill 31 / Bill 67: exclude PID, ectopic, epididymo-orchitis, and DGI (911); enforce TAP limits (asymptomatic partner, >= 14 yr, non-pregnant, non-GBMSM/pharyngeal); select doxycycline/azithromycin or ceftriaxone/cefixime; and ensure 7-day abstinence, STI/HIV testing, and test-of-cure rules."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer le 911 ou diriger immédiatement vers l’urgence en présence de douleur pelvienne/abdominale aiguë avec fièvre ou défense (atteinte inflammatoire pelvienne / abcès tubo-ovarien), suspicion de grossesse ectopique, douleur/œdème aigu du scrotum (orchi-épididymite / torsion) ou polyarthrite/ténosynovite/pustules fébriles (gonococcémie disséminée).",
+      "en": "Call 911 or send immediately to the emergency department for acute pelvic/abdominal pain with fever or guarding (PID / tubo-ovarian abscess), suspected ectopic pregnancy, acute scrotal pain/swelling (epididymo-orchitis / torsion), or fever with polyarthralgia/tenosynovitis/pustules (disseminated gonococcemia)."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 ou les cliniques ITSS/SIDEP+ hors des heures d’ouverture pour localiser rapidement un dépistage TAAN/culture et une prise en charge clinique.",
+      "en": "Direct to Info-Santé 811 or STI/SIDEP+ clinics after hours to locate rapid NAAT/culture screening and clinical evaluation."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from INESSS GUO Chlamydia trachomatis / Neisseria gonorrhoeae (Sep 2024), INESSS PMN ITSS, INSPQ Traitement accéléré des partenaires (TAP) guidelines, and OPQ Bill 67 practice guide (2026-10-14).",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL31",
+    "activeLawSummary": {
+      "fr": "Sous la loi 31 (et le cadre consolidé du PL 67), le pharmacien peut prescrire un traitement épidémiologique dans le cadre du Traitement accéléré des partenaires (TAP) à un partenaire asymptomatique d’une personne atteinte d’infection confirmée à Chlamydia trachomatis ou Neisseria gonorrhoeae (sur présentation de l’ordonnance/avis TAP ou selon les modalités cliniques en vigueur).",
+      "en": "Under Bill 31 (and consolidated Bill 67 framework), pharmacists may initiate epidemiological partner treatment (TAP/EPT) for an asymptomatic partner of a confirmed Chlamydia trachomatis or Neisseria gonorrhoeae index case (upon presentation of partner Rx/notice or active protocol criteria)."
+    },
+    "prerequisites": [
+      {
+        "id": "confirmed-index-sti-partner-exposed-60d",
+        "label": {
+          "fr": "Partenaire sexuel (exposition <= 60 jours) d’un cas index ayant une infection confirmée à Chlamydia trachomatis ou Neisseria gonorrhoeae, âgé de 14 ans ou plus et strictement asymptomatique.",
+          "en": "Sexual partner (exposed <= 60 days) of a confirmed Chlamydia trachomatis or Neisseria gonorrhoeae index case, aged 14 years or older and strictly asymptomatic."
+        },
+        "citationRef": "inspq-tap-ept"
+      },
+      {
+        "id": "screening-and-prevention-counseling",
+        "label": {
+          "fr": "Orientation systématique vers un dépistage complet ITSS/VIH (TAAN urinaire/génital, syphilis, VIH) même en cas de TAP, et enseignement sur l’abstinence de 7 jours.",
+          "en": "Routine referral for comprehensive STI/HIV screening (NAAT, syphilis, HIV) alongside TAP, plus counseling on 7-day sexual abstinence."
+        },
+        "citationRef": "inspq-tap-ept"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "symptomatic-partner-exclusion",
+        "label": {
+          "fr": "Partenaire symptomatique (dysurie, écoulement urétral/vaginal, douleur pelvienne/testiculaire, rectite, pharyngite) : EXCLU du TAP; examen médical, TAAN/culture et traitement ciblé requis.",
+          "en": "Symptomatic partner (dysuria, urethral/vaginal discharge, pelvic/testicular pain, proctitis, pharyngitis): EXCLUDED from TAP; clinical exam, NAAT/culture, and directed therapy required."
+        },
+        "citationRef": "inspq-tap-ept"
+      },
+      {
+        "id": "under-14-or-pregnancy-or-assault",
+        "label": {
+          "fr": "Âge < 14 ans, grossesse connue/soupçonnée ou contexte d’agression sexuelle/maltraitance : EXCLU du TAP autonome; évaluation médicale, dépistage complet et test de contrôle obligatoires.",
+          "en": "Age < 14 years, known/suspected pregnancy, or sexual assault/abuse context: EXCLUDED from autonomous TAP; medical evaluation, full screening, and test-of-cure mandatory."
+        },
+        "citationRef": "inspq-tap-ept"
+      },
+      {
+        "id": "gbmsm-or-pharyngeal-gonorrhea-limit",
+        "label": {
+          "fr": "Exposition pharyngée/rectale connue ou partenaire HARSAH : l’INSPQ privilégie fortement une consultation médicale avec prélèvements multi-sites et ceftriaxone 500 mg IM pour la gonorrhée (le céfixime oral étant sous-optimal au pharynx).",
+          "en": "Known pharyngeal/rectal exposure or GBMSM partner: INSPQ strongly recommends clinic evaluation with multi-site NAAT/culture and ceftriaxone 500 mg IM for gonorrhea (oral cefixime is suboptimal pharyngeally)."
+        },
+        "citationRef": "inesss-guo-chlamydia-gono"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner le germe index (chlamydia, gonorrhée ou co-infection), l’absence de symptômes et de grossesse, l’âge (>= 14 ans), les allergies/interactions, le schéma antibiotique, l’abstinence de 7 j, la recommandation de dépistage ITSS/VIH et les règles du test de contrôle.",
+        "en": "Document index pathogen (chlamydia, gonorrhea, or co-infection), asymptomatic and non-pregnant status, age (>= 14 yr), allergies/interactions, antibiotic regimen, 7-d abstinence, STI/HIV testing referral, and TOC rules."
+      },
+      {
+        "fr": "Transmettre l’avis d’intervention ou de référence médicale selon les exigences de l’OPQ et soutenir la notification des partenaires (60 jours).",
+        "en": "Transmit pharmacist intervention or medical referral notice per OPQ standards and support 60-day partner notification."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Transition PL 31 -> PL 67 (décrets 1340-2026 et 1341-2026 du 2026-12-09) : le pouvoir d’amorce épidémiologique (TAP) pour les partenaires asymptomatiques de chlamydia/gonorrhée est maintenu et intégré au cadre unifié PL 67, sous réserve des exclusions cliniques INSPQ/INESSS et des ententes RAMQ/AQPP.",
+      "en": "Bill 31 -> Bill 67 transition (Decrees 1340-2026 and 1341-2026 effective 2026-12-09): pharmacist authority to initiate epidemiological partner therapy (TAP/EPT) for asymptomatic chlamydia/gonorrhea partners continues within the unified Bill 67 framework, subject to INSPQ/INESSS clinical exclusions and RAMQ/AQPP rules."
+    }
+  },
+  "citations": [
+    {
+      "id": "inesss-guo-chlamydia-gono",
+      "authority": "INESSS",
+      "title": "Guide d’usage optimal — Traitement pharmacologique des ITSS : Infection confirmée à Chlamydia trachomatis ou à Neisseria gonorrhoeae",
+      "url": "https://www.inesss.qc.ca/fr/publications/publications/publication/infection-confirmee-a-chlamydia-trachomatis-ou-a-neisseria-gonorrhoeae.html",
+      "publishedDate": "2024-09-01"
+    },
+    {
+      "id": "inesss-pmn-itss",
+      "authority": "INESSS",
+      "title": "Protocole médical national — Traitement d’une infection à Chlamydia trachomatis ou à Neisseria gonorrhoeae chez une personne asymptomatique",
+      "url": "https://www.inesss.qc.ca/thematiques/medicaments/protocoles-medicaux-nationaux-et-ordonnances-associees/chlamydia-et-gonorrhoeae.html",
+      "publishedDate": "2024-09-01"
+    },
+    {
+      "id": "inspq-tap-ept",
+      "authority": "INSPQ",
+      "title": "Traitement accéléré des partenaires (TAP) — Chlamydia trachomatis et Neisseria gonorrhoeae",
+      "url": "https://www.inspq.qc.ca/espace-itss/traitement-accelere-des-partenaires-tap-de-personnes-atteintes-d-infection-chlamydia-trachomatis-ou-neisseria-gonorrhoeae",
+      "publishedDate": "2023-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge de la personne évaluée (années)", "en": "Patient/partner age (years)" }
+    },
+    {
+      "id": "pid_abscess_ectopic_orchitis_dgi",
+      "type": "boolean",
+      "label": {
+        "fr": "Signes d’AIP/abcès tubo-ovarien, grossesse ectopique, orchi-épididymite aiguë ou gonococcémie disséminée (douleur pelvienne/scrotale intense, fièvre, arthrite, pustules) ?",
+        "en": "Signs of PID/tubo-ovarian abscess, ectopic pregnancy, acute epididymo-orchitis, or disseminated gonococcemia (severe pelvic/scrotal pain, fever, arthritis, skin pustules)?"
+      }
+    },
+    {
+      "id": "patient_context",
+      "type": "single-select",
+      "label": { "fr": "Contexte de prise en charge", "en": "Clinical presentation context" },
+      "options": [
+        { "value": "asymptomatic-partner-tap", "label": { "fr": "Partenaire asymptomatique (exposition <= 60 j) admissible au TAP avec preuve du cas index", "en": "Asymptomatic partner (exposed <= 60 d) eligible for TAP with index confirmation" } },
+        { "value": "symptomatic-patient-or-partner", "label": { "fr": "Personne symptomatique (dysurie, écoulement, douleur pelvienne/rectale/gorge)", "en": "Symptomatic person (dysuria, discharge, pelvic/rectal/throat pain)" } },
+        { "value": "confirmed-index-with-rx", "label": { "fr": "Cas index avec diagnostic confirmé / ordonnance ou protocole collectif actif", "en": "Confirmed index case with diagnosis / prescription or active collective order" } }
+      ]
+    },
+    {
+      "id": "target_pathogen",
+      "type": "single-select",
+      "label": { "fr": "Infection documentée chez le cas index ou suspectée", "en": "Documented index pathogen" },
+      "options": [
+        { "value": "chlamydia-only", "label": { "fr": "Chlamydia trachomatis uniquement", "en": "Chlamydia trachomatis only" } },
+        { "value": "gonorrhea-or-coinfection", "label": { "fr": "Neisseria gonorrhoeae (ou co-infection chlamydia/gonorrhée)", "en": "Neisseria gonorrhoeae (or chlamydia/gonorrhea co-infection)" } },
+        { "value": "uncertain", "label": { "fr": "Pathogène non précisé", "en": "Pathogen unclear" } }
+      ]
+    },
+    {
+      "id": "pregnant_or_possible",
+      "type": "boolean",
+      "label": {
+        "fr": "Grossesse confirmée ou soupçonnée ?",
+        "en": "Confirmed or suspected pregnancy?"
+      }
+    },
+    {
+      "id": "lactating_status",
+      "type": "boolean",
+      "label": {
+        "fr": "Allaitement en cours (dose unique d’azithromycine 1 g, céfixime ou ceftriaxone compatible) ?",
+        "en": "Currently breastfeeding (single-dose azithromycin 1 g, cefixime, or ceftriaxone compatible)?"
+      }
+    },
+    {
+      "id": "cefixime_resistant_or_im_needed",
+      "type": "boolean",
+      "label": {
+        "fr": "Souche de gonorrhée résistante/intolérante au céfixime ou besoin de ceftriaxone 500 mg IM (hors TAP oral) ?",
+        "en": "Suspected cefixime resistance/intolerance or need for IM ceftriaxone 500 mg (outside oral TAP scope)?"
+      }
+    },
+    {
+      "id": "gbmsm_or_pharyngeal_rectal",
+      "type": "boolean",
+      "label": {
+        "fr": "Exposition pharyngée/rectale, contexte HARSAH, ou suspicion d’agression sexuelle ?",
+        "en": "Pharyngeal/rectal exposure, GBMSM context, or suspected sexual assault?"
+      }
+    },
+    {
+      "id": "antibiotic_allergy_or_qt",
+      "type": "single-select",
+      "label": { "fr": "Allergie médicamenteuse ou précaution pharmacologique", "en": "Drug allergy or pharmacological caution" },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucune allergie aux bêta-lactamines, tétracyclines ni macrolides", "en": "No beta-lactam, tetracycline, or macrolide allergy" } },
+        { "value": "doxycycline-avoid", "label": { "fr": "Allergie aux tétracyclines ou enjeu majeur d’adhésion à un traitement de 7 jours", "en": "Tetracycline allergy or major barrier to 7-day adherence" } },
+        { "value": "severe-cephalosporin-or-macrolide", "label": { "fr": "Allergie sévère aux céphalosporines/pénicillines ou risque majeur QT/azithromycine", "en": "Severe cephalosporin/penicillin allergy or major QT/azithromycin risk" } }
+      ]
+    },
+    {
+      "id": "hiv_pep_exposure_within_72h",
+      "type": "boolean",
+      "label": {
+        "fr": "Exposition potentielle au VIH datant de moins de 72 heures (nécessitant une PPE d’urgence) ?",
+        "en": "Potential HIV exposure within the past 72 hours (requiring urgent PEP)?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "pid-ectopic-orchitis-dgi-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Suspicion d’AIP/abcès tubo-ovarien, grossesse ectopique, orchi-épididymite ou gonococcémie disséminée — urgence 911 / hôpital.",
+        "en": "Suspected PID/tubo-ovarian abscess, ectopic pregnancy, acute epididymo-orchitis, or disseminated gonococcemia — call 911 / emergency care."
+      },
+      "when": { "questionId": "pid_abscess_ectopic_orchitis_dgi", "equals": true },
+      "citationRef": "inesss-guo-chlamydia-gono"
+    },
+    {
+      "code": "symptomatic-excluded-from-tap",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Personne symptomatique — exclue du TAP autonome; nécessite examen clinique, prélèvement TAAN/culture et évaluation d’AIP/LGV.",
+        "en": "Symptomatic presentation — excluded from autonomous TAP; requires physical exam, NAAT/culture testing, and PID/LGV assessment."
+      },
+      "when": { "questionId": "patient_context", "equals": "symptomatic-patient-or-partner" },
+      "citationRef": "inspq-tap-ept"
+    },
+    {
+      "code": "pediatric-under-14-sti",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Âge < 14 ans — exclu du TAP; évaluation pédiatrique, prélèvements et signalement/protection de la jeunesse requis.",
+        "en": "Age < 14 years — excluded from TAP; pediatric evaluation, cultures/NAAT, and child protection assessment required."
+      },
+      "when": { "questionId": "age_years", "lte": 13.99 },
+      "citationRef": "inspq-tap-ept"
+    },
+    {
+      "code": "pregnancy-sti-excluded-tap",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Grossesse : exclue du TAP autonome; proscrire la doxycycline, traiter par azithromycine 1 g PO (CT) / ceftriaxone 500 mg IM (NG) et faire un test de contrôle >= 3–4 sem.",
+        "en": "Pregnancy: excluded from autonomous TAP; strictly avoid doxycycline, treat with azithromycin 1 g PO (CT) / ceftriaxone 500 mg IM (NG), and mandate >= 3–4 wk test-of-cure."
+      },
+      "when": { "questionId": "pregnant_or_possible", "equals": true },
+      "citationRef": "inesss-guo-chlamydia-gono"
+    },
+    {
+      "code": "lactation-compatible-single-dose-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Allaitement : une dose unique d’azithromycine 1 g, de céfixime 800 mg ou de ceftriaxone 500 mg IM est compatible; préférer l’azithromycine 1 g à la doxycycline 7 j.",
+        "en": "Lactation: single-dose azithromycin 1 g, cefixime 800 mg, or ceftriaxone 500 mg IM is compatible with breastfeeding; prefer single-dose azithromycin 1 g over 7-day doxycycline."
+      },
+      "when": { "questionId": "lactating_status", "equals": true },
+      "citationRef": "inesss-guo-chlamydia-gono"
+    },
+    {
+      "code": "cefixime-resistant-or-im-required",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Résistance au céfixime ou ceftriaxone IM requise — hors portée du TAP oral; orienter le jour même vers une clinique ITSS/MD pour ceftriaxone 500 mg IM (ou administrer selon ordonnance).",
+        "en": "Cefixime resistance or IM ceftriaxone required — outside oral TAP scope; refer same day to MD/STI clinic for ceftriaxone 500 mg IM (or dispense if index Rx present)."
+      },
+      "when": { "questionId": "cefixime_resistant_or_im_needed", "equals": true },
+      "citationRef": "inesss-guo-chlamydia-gono"
+    },
+    {
+      "code": "gbmsm-pharyngeal-or-assault",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Exposition pharyngée/rectale, HARSAH ou agression : consultation clinique avec prélèvements multi-sites et ceftriaxone IM privilégiée (le céfixime est sous-optimal au pharynx).",
+        "en": "Pharyngeal/rectal exposure, GBMSM, or assault: clinic evaluation with multi-site testing and IM ceftriaxone strongly preferred (oral cefixime suboptimal pharyngeally)."
+      },
+      "when": { "questionId": "gbmsm_or_pharyngeal_rectal", "equals": true },
+      "citationRef": "inspq-tap-ept"
+    },
+    {
+      "code": "severe-allergy-cephalosporin-qt",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Allergie sévère aux céphalosporines ou contre-indication majeure — avis médical requis pour schéma alternatif (gentamicine/azithromycine ou désensibilisation).",
+        "en": "Severe cephalosporin allergy or major contraindication — medical evaluation required for alternative regimen (gentamicin/azithromycin or specialist guidance)."
+      },
+      "when": { "questionId": "antibiotic_allergy_or_qt", "equals": "severe-cephalosporin-or-macrolide" },
+      "citationRef": "inesss-guo-chlamydia-gono"
+    },
+    {
+      "code": "urgent-hiv-pep-72h-check",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Exposition VIH < 72 h : amorcer ou référer d’urgence le jour même pour PPE VIH en plus de la prise en charge ITSS.",
+        "en": "HIV exposure < 72 h: initiate or refer urgently same day for HIV PEP alongside STI management."
+      },
+      "when": { "questionId": "hiv_pep_exposure_within_72h", "equals": true },
+      "citationRef": "opq-pl67"
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-pid-ectopic-orchitis-dgi",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence 911 / Hôpital — AIP, ectopique, orchi-épididymite ou gonococcémie", "en": "Emergency 911 / ED — PID, ectopic, epididymo-orchitis, or DGI" },
+      "rationale": {
+        "fr": "Complications aiguës ou invasives nécessitant antibiothérapie parentérale, imagerie ou chirurgie d’urgence.",
+        "en": "Acute or invasive STI complications requiring urgent parenteral antibiotics, imaging, or surgical evaluation."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "inesss-guo-chlamydia-gono"
+    },
+    {
+      "id": "urgent-hiv-pep-within-72h",
+      "priority": 15,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Urgence le jour même : exposition VIH < 72 h (PPE prioritaire + dépistage/soins ITSS)", "en": "Same-day emergency: HIV exposure < 72 h (urgent PEP priority + STI care)" },
+      "rationale": {
+        "fr": "Une exposition VIH datant de < 72 h constitue une urgence temps-dépendante (dose 1 idéale < 2–4 h) : amorcer la trousse PPE ou référer d’urgence le jour même sans retard, parallèlement à la prise en charge ITSS.",
+        "en": "HIV exposure < 72 h is a time-critical emergency (ideal dose 1 < 2–4 h): immediately start PEP starter pack or refer same day without delay alongside STI management."
+      },
+      "when": { "all": [{ "questionId": "hiv_pep_exposure_within_72h", "equals": true }] },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "id": "same-day-symptomatic-pregnancy-peds-allergy",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même (symptômes, grossesse, < 14 ans ou allergie sévère)", "en": "Same-day medical referral (symptomatic, pregnancy, < 14 yr, or severe allergy)" },
+      "rationale": {
+        "fr": "Hors champ du TAP autonome : exige un examen clinique, prélèvements TAAN/culture et adaptation sécuritaire (éviter doxycycline en grossesse).",
+        "en": "Outside autonomous TAP scope: requires physical exam, NAAT/culture testing, and safe regimen selection (avoid doxycycline in pregnancy)."
+      },
+      "when": {
+        "any": [
+          { "questionId": "patient_context", "equals": "symptomatic-patient-or-partner" },
+          { "questionId": "age_years", "lte": 13.99 },
+          { "questionId": "pregnant_or_possible", "equals": true },
+          { "questionId": "antibiotic_allergy_or_qt", "equals": "severe-cephalosporin-or-macrolide" }
+        ]
+      },
+      "citationRef": "inspq-tap-ept"
+    },
+    {
+      "id": "same-day-tap-cefixime-resistant-or-im-needed",
+      "priority": 25,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "TAP oral contre-indiqué (résistance céfixime / ceftriaxone IM requise) — référence le jour même", "en": "Oral TAP unsuitable (cefixime resistance / IM ceftriaxone needed) — same-day referral" },
+      "rationale": {
+        "fr": "Sous TAP autonome, seul le céfixime 800 mg PO est prescrit pour la gonorrhée : si résistance/intolérance au céfixime ou indication de ceftriaxone 500 mg IM, référer le jour même en clinique ITSS/MD.",
+        "en": "Autonomous TAP covers oral cefixime 800 mg only: if cefixime resistance/intolerance or IM ceftriaxone 500 mg is required, refer same day to MD/STI clinic."
+      },
+      "when": {
+        "all": [
+          { "questionId": "patient_context", "equals": "asymptomatic-partner-tap" },
+          { "questionId": "cefixime_resistant_or_im_needed", "equals": true }
+        ]
+      },
+      "citationRef": "inesss-guo-chlamydia-gono"
+    },
+    {
+      "id": "refer-gbmsm-pharyngeal-rectal",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Orientation clinique prioritaire (exposition pharyngée/rectale ou HARSAH)", "en": "Priority clinic referral (pharyngeal/rectal exposure or GBMSM)" },
+      "rationale": {
+        "fr": "Risque accru d’échec au pharynx sous céfixime, de LGV ou de co-infections VIH/syphilis; privilégier prélèvements multi-sites et ceftriaxone 500 mg IM.",
+        "en": "Higher risk of pharyngeal cefixime failure, LGV, or HIV/syphilis co-infection; prioritize multi-site testing and ceftriaxone 500 mg IM."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-72h" }] },
+      "citationRef": "inspq-tap-ept"
+    },
+    {
+      "id": "tap-gonorrhea-oral-cefixime-doxy",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "TAP oral gonorrhée urogénitale : céfixime 800 mg PO x 1 + doxycycline 100 mg BID x 7 j (ou azithromycine si allaitement)", "en": "Oral gonorrhea TAP: cefixime 800 mg PO x 1 + doxycycline 100 mg BID x 7 d (or azithromycin if lactating)" },
+      "rationale": {
+        "fr": "Partenaire asymptomatique urogénital admissible au TAP (céfixime utilisable, sans exposition pharyngée/HARSAH/VIH < 72 h) : prescrire le schéma oral TAP céfixime 800 mg PO x 1 + doxycycline 100 mg BID x 7 j (azithromycine 1 g si allaitement), abstinence 7 j et dépistage ITSS.",
+        "en": "Eligible asymptomatic urogenital TAP partner (cefixime suitable, no pharyngeal/GBMSM/HIV < 72 h risk): prescribe oral TAP cefixime 800 mg PO x 1 + doxycycline 100 mg BID x 7 d (single-dose azithromycin 1 g if lactating), 7-d abstinence, and STI/HIV testing."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 14 },
+          { "questionId": "pid_abscess_ectopic_orchitis_dgi", "equals": false },
+          { "questionId": "pregnant_or_possible", "equals": false },
+          { "questionId": "gbmsm_or_pharyngeal_rectal", "equals": false },
+          { "questionId": "hiv_pep_exposure_within_72h", "equals": false },
+          { "questionId": "patient_context", "equals": "asymptomatic-partner-tap" },
+          { "questionId": "target_pathogen", "equals": "gonorrhea-or-coinfection" },
+          { "questionId": "cefixime_resistant_or_im_needed", "equals": false },
+          { "questionId": "antibiotic_allergy_or_qt", "equals": "none" }
+        ]
+      },
+      "citationRef": "inspq-tap-ept"
+    },
+    {
+      "id": "tap-gonorrhea-oral-cefixime-azithro",
+      "priority": 42,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "TAP oral gonorrhée (doxycycline évitée) : céfixime 800 mg PO x 1 + azithromycine 1 g PO x 1", "en": "Oral gonorrhea TAP (doxycycline avoided): cefixime 800 mg PO x 1 + azithromycin 1 g PO x 1" },
+      "rationale": {
+        "fr": "Partenaire asymptomatique urogénital admissible au TAP avec allergie/évitement de la doxycycline : prescrire céfixime 800 mg PO x 1 + azithromycine 1 g PO x 1 (compatible allaitement), abstinence 7 j, dépistage ITSS/VIH et test de contrôle.",
+        "en": "Eligible asymptomatic urogenital TAP partner avoiding doxycycline: prescribe cefixime 800 mg PO x 1 + azithromycin 1 g PO x 1 (lactation-compatible), 7-d abstinence, STI/HIV testing, and test-of-cure guidance."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 14 },
+          { "questionId": "pid_abscess_ectopic_orchitis_dgi", "equals": false },
+          { "questionId": "pregnant_or_possible", "equals": false },
+          { "questionId": "gbmsm_or_pharyngeal_rectal", "equals": false },
+          { "questionId": "hiv_pep_exposure_within_72h", "equals": false },
+          { "questionId": "patient_context", "equals": "asymptomatic-partner-tap" },
+          { "questionId": "target_pathogen", "equals": "gonorrhea-or-coinfection" },
+          { "questionId": "cefixime_resistant_or_im_needed", "equals": false },
+          { "questionId": "antibiotic_allergy_or_qt", "equals": "doxycycline-avoid" }
+        ]
+      },
+      "citationRef": "inspq-tap-ept"
+    },
+    {
+      "id": "index-rx-gonorrhea-ceftriaxone-im-doxy",
+      "priority": 44,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Cas index gonorrhée (Rx/protocole) : ceftriaxone 500 mg IM x 1 + doxycycline 100 mg BID x 7 j", "en": "Confirmed index gonorrhea (Rx/order): ceftriaxone 500 mg IM x 1 + doxycycline 100 mg BID x 7 d" },
+      "rationale": {
+        "fr": "Cas index confirmé avec ordonnance/protocole actif : délivrer ceftriaxone 500 mg IM x 1 + co-traitement chlamydia par doxycycline 100 mg BID x 7 j (azithromycine 1 g si allaitement), abstinence 7 j et notification des partenaires (60 j).",
+        "en": "Confirmed index case with active Rx/order: dispense ceftriaxone 500 mg IM x 1 + chlamydia co-therapy doxycycline 100 mg BID x 7 d (single-dose azithromycin 1 g if lactating), 7-d abstinence, and 60-day partner notification."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 14 },
+          { "questionId": "pid_abscess_ectopic_orchitis_dgi", "equals": false },
+          { "questionId": "pregnant_or_possible", "equals": false },
+          { "questionId": "gbmsm_or_pharyngeal_rectal", "equals": false },
+          { "questionId": "hiv_pep_exposure_within_72h", "equals": false },
+          { "questionId": "patient_context", "equals": "confirmed-index-with-rx" },
+          { "questionId": "target_pathogen", "equals": "gonorrhea-or-coinfection" },
+          { "questionId": "antibiotic_allergy_or_qt", "equals": "none" }
+        ]
+      },
+      "citationRef": "inesss-guo-chlamydia-gono"
+    },
+    {
+      "id": "index-rx-gonorrhea-ceftriaxone-im-azithro",
+      "priority": 46,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Cas index gonorrhée (doxycycline évitée) : ceftriaxone 500 mg IM x 1 + azithromycine 1 g PO x 1", "en": "Confirmed index gonorrhea (doxycycline avoided): ceftriaxone 500 mg IM x 1 + azithromycin 1 g PO x 1" },
+      "rationale": {
+        "fr": "Cas index confirmé avec allergie/évitement de la doxycycline : délivrer ceftriaxone 500 mg IM x 1 + azithromycine 1 g PO x 1, assurer l’abstinence 7 j, le test de contrôle si indiqué et la notification des partenaires.",
+        "en": "Confirmed index case avoiding doxycycline: dispense ceftriaxone 500 mg IM x 1 + azithromycin 1 g PO x 1, counsel 7-d abstinence, TOC if indicated, and 60-day partner notification."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 14 },
+          { "questionId": "pid_abscess_ectopic_orchitis_dgi", "equals": false },
+          { "questionId": "pregnant_or_possible", "equals": false },
+          { "questionId": "gbmsm_or_pharyngeal_rectal", "equals": false },
+          { "questionId": "hiv_pep_exposure_within_72h", "equals": false },
+          { "questionId": "patient_context", "equals": "confirmed-index-with-rx" },
+          { "questionId": "target_pathogen", "equals": "gonorrhea-or-coinfection" },
+          { "questionId": "antibiotic_allergy_or_qt", "equals": "doxycycline-avoid" }
+        ]
+      },
+      "citationRef": "inesss-guo-chlamydia-gono"
+    },
+    {
+      "id": "tap-or-index-chlamydia-azithromycin-lactation",
+      "priority": 49,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Chlamydia en allaitement : azithromycine 1 g PO x 1 (compatible allaitement)", "en": "Chlamydia during lactation: azithromycin 1 g PO x 1 (lactation-compatible)" },
+      "rationale": {
+        "fr": "Chez la patiente qui allaite (>= 14 ans, non enceinte, hors VIH < 72 h), l’azithromycine 1 g PO en dose unique est compatible avec l’allaitement et préférée à 7 j de doxycycline; maintenir abstinence 7 j et dépistage ITSS/VIH.",
+        "en": "In breastfeeding patients (>= 14 yr, non-pregnant, no HIV < 72 h risk), single-dose azithromycin 1 g PO is lactation-compatible and preferred over 7-day doxycycline; advise 7-d abstinence and STI/HIV testing."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 14 },
+          { "questionId": "pid_abscess_ectopic_orchitis_dgi", "equals": false },
+          { "questionId": "pregnant_or_possible", "equals": false },
+          { "questionId": "gbmsm_or_pharyngeal_rectal", "equals": false },
+          { "questionId": "hiv_pep_exposure_within_72h", "equals": false },
+          { "questionId": "lactating_status", "equals": true },
+          { "questionId": "target_pathogen", "equals": "chlamydia-only" },
+          { "questionId": "patient_context", "in": ["asymptomatic-partner-tap", "confirmed-index-with-rx"] },
+          { "questionId": "antibiotic_allergy_or_qt", "in": ["none", "doxycycline-avoid"] }
+        ]
+      },
+      "citationRef": "inesss-guo-chlamydia-gono"
+    },
+    {
+      "id": "tap-or-index-chlamydia-only",
+      "priority": 50,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Traiter chlamydia : doxycycline 100 mg PO BID x 7 j (1re intention INESSS)", "en": "Treat chlamydia: doxycycline 100 mg PO BID x 7 d (INESSS first-line)" },
+      "rationale": {
+        "fr": "Partenaire asymptomatique (>= 14 ans, non enceinte) ou cas index chlamydia sans allergie tétracycline ni VIH < 72 h : doxycycline 100 mg PO BID x 7 j en 1re intention INESSS, abstinence 7 j et dépistage ITSS/VIH.",
+        "en": "Asymptomatic partner (>= 14 yr, non-pregnant) or index chlamydia without tetracycline allergy or HIV < 72 h risk: INESSS first-line doxycycline 100 mg PO BID x 7 d, 7-d abstinence, and STI/HIV testing."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 14 },
+          { "questionId": "pid_abscess_ectopic_orchitis_dgi", "equals": false },
+          { "questionId": "pregnant_or_possible", "equals": false },
+          { "questionId": "gbmsm_or_pharyngeal_rectal", "equals": false },
+          { "questionId": "hiv_pep_exposure_within_72h", "equals": false },
+          { "questionId": "target_pathogen", "equals": "chlamydia-only" },
+          { "questionId": "patient_context", "in": ["asymptomatic-partner-tap", "confirmed-index-with-rx"] },
+          { "questionId": "antibiotic_allergy_or_qt", "equals": "none" }
+        ]
+      },
+      "citationRef": "inesss-guo-chlamydia-gono"
+    },
+    {
+      "id": "tap-or-index-chlamydia-azithromycin-only",
+      "priority": 52,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Traiter chlamydia (doxycycline évitée) : azithromycine 1 g PO x 1 dose unique", "en": "Treat chlamydia (doxycycline avoided): azithromycin 1 g PO single dose" },
+      "rationale": {
+        "fr": "Allergie aux tétracyclines ou enjeu majeur d’adhésion à 7 j (>= 14 ans, non enceinte, hors VIH < 72 h) : prescrire azithromycine 1 g PO en dose unique avec abstinence 7 j, dépistage ITSS/VIH et suivi/TDC selon indication.",
+        "en": "Tetracycline allergy or major 7-day adherence barrier (>= 14 yr, non-pregnant, no HIV < 72 h risk): prescribe single-dose azithromycin 1 g PO with 7-d abstinence, STI/HIV testing, and TOC per indication."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 14 },
+          { "questionId": "pid_abscess_ectopic_orchitis_dgi", "equals": false },
+          { "questionId": "pregnant_or_possible", "equals": false },
+          { "questionId": "gbmsm_or_pharyngeal_rectal", "equals": false },
+          { "questionId": "hiv_pep_exposure_within_72h", "equals": false },
+          { "questionId": "target_pathogen", "equals": "chlamydia-only" },
+          { "questionId": "patient_context", "in": ["asymptomatic-partner-tap", "confirmed-index-with-rx"] },
+          { "questionId": "antibiotic_allergy_or_qt", "equals": "doxycycline-avoid" }
+        ]
+      },
+      "citationRef": "inesss-guo-chlamydia-gono"
+    },
+    {
+      "id": "complete-sti-triage-fallback",
+      "priority": 90,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Compléter le dépistage clinique ITSS (symptômes, pathogène, grossesse, âge) avant traitement", "en": "Complete STI triage (symptoms, pathogen, pregnancy, age) and arrange NAAT screening" },
+      "rationale": {
+        "fr": "Confirmer la documentation du cas index, l’absence de symptômes/grossesse et l’âge (>= 14 ans), ou orienter vers une clinique ITSS pour TAAN urinaire/génital, syphilis et VIH.",
+        "en": "Confirm index case documentation, asymptomatic non-pregnant status, and age (>= 14 yr), or refer to an STI clinic for NAAT, syphilis, and HIV screening."
+      },
+      "when": { "fallback": true },
+      "citationRef": "inspq-tap-ept"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "doxycycline-chlamydia-first-line",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Doxycycline",
+      "route": "PO",
+      "regimen": { "fr": "100 mg PO BID (aux 12 heures) avec un grand verre d’eau", "en": "100 mg PO BID (every 12 hours) with a full glass of water" },
+      "duration": { "fr": "7 jours", "en": "7 days" },
+      "cautions": {
+        "fr": "1er choix INESSS hors grossesse (supérieur au niveau rectal et sans pression de résistance macrolide). CONTRE-INDIQUÉ en grossesse. Rester debout >= 30 min (œsophagite), espacer de 2 h avec Ca/Fe/Mg/Zn/antiacides et protéger contre les UV.",
+        "en": "INESSS non-pregnant first-line (superior rectal efficacy and spares macrolide resistance). CONTRAINDICATED in pregnancy. Stay upright >= 30 min (esophagitis), separate 2 h from Ca/Fe/Mg/Zn/antacids, and counsel photoprotection."
+      },
+      "citationRef": "inesss-guo-chlamydia-gono"
+    },
+    {
+      "id": "azithromycin-chlamydia-pregnancy-or-adherence",
+      "line": "special-population",
+      "population": "pregnancy",
+      "medicationInn": "Azithromycin",
+      "route": "PO",
+      "regimen": { "fr": "1 g PO en dose unique (grossesse, contre-indication à la doxycycline ou enjeu majeur d’adhésion)", "en": "1 g PO single dose (pregnancy, doxycycline contraindication, or major adherence barrier)" },
+      "duration": { "fr": "1 dose unique", "en": "Single dose" },
+      "cautions": {
+        "fr": "Schéma privilégié durant la grossesse (avec test de contrôle obligatoire >= 3–4 sem. post-traitement). Vérifier le risque d’allongement du QT et les interactions CYP3A4/P-gp (warfarine, statines, antiarythmiques).",
+        "en": "Preferred regimen in pregnancy (with mandatory test-of-cure >= 3–4 wks post-treatment). Screen QT prolongation risk and CYP3A4/P-gp interactions (warfarin, statins, antiarrhythmics)."
+      },
+      "citationRef": "inesss-guo-chlamydia-gono"
+    },
+    {
+      "id": "ceftriaxone-500mg-im-gonorrhea",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Ceftriaxone",
+      "route": "IM",
+      "regimen": {
+        "fr": "500 mg IM en dose unique (+ doxycycline 100 mg PO BID x 7 j ou azithromycine 1 g PO x 1 si co-infection chlamydia non exclue)",
+        "en": "500 mg IM single dose (+ doxycycline 100 mg PO BID x 7 d or azithromycin 1 g PO x 1 if chlamydia not excluded)"
+      },
+      "duration": { "fr": "1 dose unique IM (+ 7 j si doxycycline associée)", "en": "Single IM dose (+ 7 d if paired with doxycycline)" },
+      "cautions": {
+        "fr": "Traitement de premier choix INESSS pour toute gonorrhée (urogénitale, rectale et surtout pharyngée); sécuritaire en grossesse (associer azithromycine 1 g plutôt que doxycycline si enceinte). Diluer dans lidocaïne 1 % pour confort IM si admissible.",
+        "en": "INESSS first-line for all gonorrhea sites (urogenital, rectal, and essential for pharyngeal); safe in pregnancy (pair with azithromycin 1 g instead of doxycycline if pregnant). Reconstitute with 1% lidocaine if safe for IM comfort."
+      },
+      "citationRef": "inesss-guo-chlamydia-gono"
+    },
+    {
+      "id": "cefixime-800mg-po-tap-alternative",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Cefixime",
+      "route": "PO",
+      "regimen": {
+        "fr": "800 mg PO en dose unique (+ co-traitement chlamydia par doxycycline 100 mg BID x 7 j ou azithromycine selon protocole INESSS/TAP)",
+        "en": "800 mg PO single dose (+ chlamydia co-therapy with doxycycline 100 mg BID x 7 d or azithromycin per INESSS/TAP)"
+      },
+      "duration": { "fr": "1 dose unique PO", "en": "Single oral dose" },
+      "cautions": {
+        "fr": "Réservé aux infections urogénitales non compliquées ou au TAP lorsque la ceftriaxone IM est impossible; efficacité insuffisante en atteinte pharyngée (référer pour ceftriaxone IM ou test de contrôle). Éviter si allergie grave aux bêta-lactamines.",
+        "en": "Reserved for uncomplicated urogenital infection or TAP when IM ceftriaxone is infeasible; suboptimal for pharyngeal gonorrhea (refer for IM ceftriaxone or TOC). Avoid in severe beta-lactam allergy."
+      },
+      "citationRef": "inspq-tap-ept"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "abstinence-7-days-mandatory",
+      "label": {
+        "fr": "Abstinence sexuelle stricte (vaginale, anale et orale) pendant 7 jours après un traitement en dose unique, ou jusqu’à la fin complète du traitement de 7 jours ET la résolution des symptômes ET le traitement complet de tous les partenaires.",
+        "en": "Strict sexual abstinence (vaginal, anal, and oral) for 7 days after single-dose therapy, or until full completion of 7-day therapy AND symptom resolution AND treatment of all partners."
+      },
+      "citationRef": "inesss-pmn-itss"
+    },
+    {
+      "id": "partner-notification-and-sti-hiv-screening",
+      "label": {
+        "fr": "Notifier tous les partenaires sexuels des 60 derniers jours et encourager fortement un dépistage complet ITSS/VIH (chlamydia, gonorrhée, syphilis, VIH, VHB/VHC selon risques) même si le partenaire a reçu un TAP.",
+        "en": "Notify all sexual partners from the past 60 days and strongly encourage complete STI/HIV testing (chlamydia, gonorrhea, syphilis, HIV, HBV/HCV as indicated) even after TAP."
+      },
+      "citationRef": "inspq-tap-ept"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "fu-test-of-cure-rules",
+      "timeframe": { "fr": "Test de contrôle (TDC) si indiqué (3–7 j culture / >= 3–4 sem. TAAN)", "en": "Test-of-cure (TOC) when indicated (3–7 d culture / >= 3–4 wk NAAT)" },
+      "criteria": {
+        "fr": "Non requis d’emblée pour chlamydia urogénitale/rectale non enceinte traitée par doxycycline; OBLIGATOIRE en grossesse (>= 3–4 sem. TAAN), gonorrhée pharyngée/compliquée, schéma alternatif, non-adhésion ou symptômes persistants.",
+        "en": "Not routine for non-pregnant urogenital/rectal chlamydia treated with doxycycline; MANDATORY in pregnancy (>= 3–4 wk NAAT), pharyngeal/complicated gonorrhea, alternative regimen, poor adherence, or persistent symptoms."
+      },
+      "actionIfNotImproved": {
+        "fr": "Référer rapidement vers un médecin ou une clinique ITSS pour culture/antibiogramme et recherche de réinfection ou de souche résistante.",
+        "en": "Refer promptly to MD or STI clinic for culture/susceptibility testing and evaluation of reinfection or resistant strain."
+      },
+      "citationRef": "inesss-guo-chlamydia-gono"
+    },
+    {
+      "id": "fu-retesting-3-to-6-months",
+      "timeframe": { "fr": "3 à 6 mois après le traitement (dépistage de réinfection)", "en": "3 to 6 months post-treatment (reinfection screen)" },
+      "criteria": {
+        "fr": "Répéter systématiquement le dépistage TAAN pour chlamydia et gonorrhée en raison du taux élevé de réinfection.",
+        "en": "Routinely repeat chlamydia and gonorrhea NAAT screening due to high reinfection rates."
+      },
+      "actionIfNotImproved": {
+        "fr": "Retraiter le patient et ses partenaires, vérifier les barrières préventives et offrir la vaccination VHA/VHB/VPH (PIQ) ou la PrEP VIH si risque continu.",
+        "en": "Re-treat patient and partners, reinforce barrier prevention, and evaluate PIQ HAV/HBV/HPV vaccination or HIV PrEP if ongoing risk."
+      },
+      "citationRef": "inesss-pmn-itss"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "exclude-pid-orchitis-dgi-911", "label": { "fr": "Exclure AIP/abcès, grossesse ectopique, orchi-épididymite et gonococcémie disséminée (911).", "en": "Rule out PID/abscess, ectopic pregnancy, epididymo-orchitis, and DGI (911)." }, "citationRef": "inesss-guo-chlamydia-gono" },
+    { "id": "enforce-tap-scope-limits", "label": { "fr": "Valider l’admissibilité au TAP (partenaire asymptomatique, >= 14 ans, hors grossesse, hors exposition pharyngée/HARSAH).", "en": "Verify TAP eligibility (asymptomatic partner, >= 14 yr, non-pregnant, non-pharyngeal/non-GBMSM)." }, "citationRef": "inspq-tap-ept" },
+    { "id": "counsel-abstinence-screening-toc", "label": { "fr": "Enseigner l’abstinence de 7 j, la notification à 60 j, le dépistage ITSS/VIH et les règles du test de contrôle.", "en": "Counsel 7-day abstinence, 60-day partner notification, STI/HIV screening, and test-of-cure rules." }, "citationRef": "opq-pl67" }
+  ],
+  "actionTemplates": [
+    { "id": "record-sti-tap-care", "label": { "fr": "Consigner le germe index, la vérification TAP/exclusions, l’antibiotique, l’abstinence 7 j et le TDC au dossier local chiffré.", "en": "Document index pathogen, TAP/exclusion check, antibiotic, 7-d abstinence, and TOC guidance in local encrypted chart." } },
+    { "id": "refer-sti-hiv-clinic", "label": { "fr": "Remettre les coordonnées de dépistage ITSS/VIH et transmettre l’avis de prise en charge selon les normes OPQ.", "en": "Provide STI/HIV screening clinic referral and transmit care summary per OPQ standards." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-gonorrhee-et-chlamydia-2"
+  ]
+}

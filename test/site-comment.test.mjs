@@ -54,7 +54,7 @@ test('accueil : entrées d’audience et liens d’explication résolus', () => 
   for (const id of ['patient', 'professionnel', 'comment-ca-marche', 'pl67', 'a-propos']) assert.ok(homeIds.includes(id), `missing home #${id}`);
   assert.ok(!professionalIds.includes('obsidian'), 'retired professionnel #obsidian must not return');
   assert.match(agent, /https:\/\/pharmasoins\.ca\/mcp/);
-  assert.match(agent, /contextGraphId vaut exactement aipharmagent/);
+  assert.match(agent, /contextGraphId vaut exactement pharmasoins/);
   assert.doesNotMatch(home, /href="\/writer"/);
 
 });
@@ -124,7 +124,8 @@ test('mission et parcours patient restent sans base centrale de patients', () =>
   assert.match(page, /Architecture locale et zéro base centrale de patients/);
   assert.match(page, /préparer une demande structurée/);
   assert.match(page, /Aucune donnée réelle n’est utilisée sur ce site\./);
-  assert.match(page, /Coffre chiffré local de la pharmacie et sauvegardes/);
+  assert.match(page, /Dossier local partagé de la pharmacie et sauvegardes/);
+  assert.doesNotMatch(page, /Resend|coffre/i);
 });
 
 test('références externes présentées comme des références', () => {
@@ -167,7 +168,7 @@ test('les pages publiques expliquent les sigles et identifient les détails tech
 
 test('page sans script inline, formulaire ni ressource tierce', () => {
   const scripts = [...page.matchAll(/<script\b[^>]*>/g)].map((match) => match[0]);
-  assert.deepEqual(scripts, ['<script src="/theme.js?v=20261130-s5a-r4">']);
+  assert.deepEqual(scripts, ['<script src="/theme.js?v=20261207-audit">']);
   assert.doesNotMatch(page, /<script(?![^>]*\bsrc=)/i);
   assert.doesNotMatch(page, /fetch\(|XMLHttpRequest|sendBeacon|analytics/i);
   assert.doesNotMatch(page, /<link[^>]+rel="stylesheet"[^>]+href="(?:https?:)?\/\//i);

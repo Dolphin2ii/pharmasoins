@@ -7,8 +7,11 @@ import {
   assistConsultation,
   detectConsultationTopic,
   ensureSevenDimensions,
+  fetchClinicalKnowledgeContext,
   gatherCandidateCatalogReferences,
   generateAdaptiveQuestions,
+  generateEvaluationDraft,
+  generateInterventionDraft,
   isDuplicateFixedFormQuestion,
   parseClinicalTextOffline,
   parseNaturalFollowUpText,
@@ -19,9 +22,22 @@ import {
   translateClinicalSummary,
 } from '../clinical/shared/ai-clinical.mjs';
 import {
+  computeClinicalReasoningEffort,
+  exchangeOpenRouterPkce,
+  extractUserAiFromHeaders,
+  getPublicAiStatus,
+  invokeClinicalAi,
+  modelReasoningKind,
+  resetPoolState,
+  sanitizeUserAiConfig,
+  testAiConnection,
+} from '../clinical/shared/ai-provider.mjs';
+import {
   formatStructuredClinicalNote,
+  generateFollowUpSuggestion,
   ingestClinicalData,
 } from '../clinical/shared/ai-workflow-assist.mjs';
+import { DEFAULT_PHARMASOINS_DKG_GRAPH_ID } from '../clinical/shared/dkg-rag.mjs';
 import {
   AI_DISCLAIMERS,
   SEVEN_DIMENSION_IDS,
@@ -843,13 +859,13 @@ test('formatStructuredClinicalNote emits newline-separated S/O/A/P headers', () 
     'S Subjectif : douleur. O Objectif : TA 145/92. A Appréciation : HTA. P Plan : ajuster la dose.',
   );
   const lines = note.split('\n');
-  for (const header of ['S — Subjectif :', 'O — Objectif :', 'A — Appréciation :', 'P — Plan :']) {
+  for (const header of ['S — Subjectif :', 'O — Objectif :', 'A — Analyse :', 'P — Plan d’intervention :']) {
     assert.ok(lines.includes(header), `missing standalone header: ${header}`);
   }
   assert.match(note, /(^|\n)S — Subjectif :\n\S/);
   assert.match(note, /(^|\n)O — Objectif :\n\S/);
-  assert.match(note, /(^|\n)A — Appréciation :\n\S/);
-  assert.match(note, /(^|\n)P — Plan :\n\S/);
+  assert.match(note, /(^|\n)A — Analyse :\n\S/);
+  assert.match(note, /(^|\n)P — Plan d’intervention :\n\S/);
   assert.doesNotMatch(note, /Subjectif :.*Objectif :/, 'sections must not collapse on one line');
 });
 
@@ -868,13 +884,13 @@ test('intervention assist returns a simplified plain-language patient summary', 
   assert.equal(typeof offline.patientSummary, 'string');
   assert.ok(offline.patientSummary.length > 40);
   assert.doesNotMatch(offline.patientSummary, /\bHTA\b|\bPRN\b|\bBID\b|\bPO\b/, 'jargon abbreviations must be expanded');
-  assert.doesNotMatch(offline.patientSummary, /Subjectif|Objectif|Appréciation/, 'the patient summary must not be a SOAP note');
+  assert.doesNotMatch(offline.patientSummary, /Subjectif|Objectif|Appréciation|Analyse|Plan d’intervention/, 'the patient summary must not be a SOAP note');
   assert.match(offline.patientSummary, /pharmacien/i);
   assert.match(offline.patientSummary, /811|911/);
 
   const fetchImpl = async () => openCodeJson({
     actType: 'adaptation',
-    finalizedNote: 'S — Subjectif : HTA.\nO — Objectif : TA 145/92.\nA — Appréciation : à ajuster.\nP — Plan : ajuster.',
+    finalizedNote: 'S — Subjectif : HTA.\nO — Objectif : TA 145/92.\nA — Analyse : à ajuster.\nP — Plan d’intervention : ajuster.',
     internalNotes: 'Ajuster amlodipine.',
     patientSummary: 'Prenez votre HTA PRN BID et PO.',
   });
@@ -1181,4 +1197,1076 @@ test('generateAdaptiveQuestions rejects French-leaked LLM output for non-French 
       assert.doesNotMatch(JSON.stringify(out), FRENCH_LEAK, `nouveau-dossier ${locale} must contain zero French leaks`);
     }
   }
+});
+
+test('evaluation assist defaults to SOAP with Analyse/Plan d’intervention and returns plain-language patientSummary and actType', async () => {
+  const out = await assistConsultation({
+    mode: 'evaluation',
+    form: {
+      locale: 'fr',
+      answers: {
+        category: 'consultation',
+        reason: 'Mal de gorge et fièvre depuis 2 jours',
+      },
+    },
+  });
+  assert.equal(out.ok, true);
+  assert.equal(out.template, 'soap');
+  for (const header of ['S — Subjectif :', 'O — Objectif :', 'A — Analyse :', 'P — Plan d’intervention :']) {
+    assert.ok(out.text.includes(header), `evaluation draft must include ${header}`);
+  }
+  assert.equal(typeof out.patientSummary, 'string');
+  assert.ok(out.patientSummary.length > 25);
+  assert.doesNotMatch(out.patientSummary, /Subjectif|Objectif|Appréciation|Analyse|Plan d’intervention/, 'patientSummary must not leak SOAP headings');
+  assert.doesNotMatch(out.patientSummary, /\bHTA\b|\bPRN\b|\bBID\b|\bPO\b/, 'patientSummary must expand medical abbreviations');
+  assert.equal(typeof out.actType, 'string');
+  assert.ok(out.actType.length > 0);
+});
+
+test('analyzeConsultation infers relevantCalculators contextually across acute, COU, renal and cardiometabolic cases', async () => {
+  const viral = await analyzeConsultation({
+    locale: 'fr',
+    category: 'consultation',
+    motif: 'Mal de gorge léger sans fièvre depuis 2 jours',
+  });
+  assert.deepEqual(viral.relevantCalculators, []);
+
+  const routineNew = await analyzeConsultation({
+    locale: 'fr',
+    category: 'nouveau-dossier',
+    motif: '',
+  });
+  assert.deepEqual(routineNew.relevantCalculators, []);
+
+  const cou = await analyzeConsultation({
+    locale: 'fr',
+    category: 'cou',
+    motif: 'Contraception orale d’urgence demandée',
+  });
+  assert.ok(cou.relevantCalculators.includes('bmi'));
+
+  const uti = await analyzeConsultation({
+    locale: 'fr',
+    category: 'consultation',
+    motif: 'Brûlures mictionnelles et cystite non compliquée',
+    labs: [{ name: 'Créatinine', value: 92, unit: 'umol/L' }],
+  });
+  assert.ok(uti.relevantCalculators.includes('clcr'));
+  assert.ok(uti.relevantCalculators.includes('egfr'));
+
+  const hta = await analyzeConsultation({
+    locale: 'fr',
+    category: 'consultation',
+    motif: 'Suivi hypertension artérielle et dyslipidémie',
+    vitals: [{ kind: 'blood-pressure', sbp: 148, dbp: 92 }],
+  });
+  for (const id of ['bmi', 'egfr', 'frs']) {
+    assert.ok(hta.relevantCalculators.includes(id), `HTA/dyslipidemia should include ${id}`);
+  }
+});
+
+test('scrubClinicalPayloadForAi rejects invalid calendar DOB such as 1960-00-00', () => {
+  const scrubbed = scrubClinicalPayloadForAi({
+    identity: { firstName: 'Jean', lastName: 'Test', dateOfBirth: '1960-00-00' },
+    answers: { reason: 'Mal de gorge' },
+  });
+  assert.equal(scrubbed.ageYears, null);
+});
+
+test('computeClinicalReasoningEffort defaults to low on fast tasks/routine adults and escalates to high on clinical complexity', () => {
+  assert.equal(computeClinicalReasoningEffort({ task: 'questions', scrubbed: { ageYears: 4 } }).effort, 'low');
+  assert.equal(computeClinicalReasoningEffort({ task: 'translate', scrubbed: { ageYears: 82 } }).effort, 'low');
+  assert.equal(computeClinicalReasoningEffort({ task: 'tech-guidance', scrubbed: { pregnant: 'yes' } }).effort, 'low');
+
+  const routine = computeClinicalReasoningEffort({
+    task: 'analyze',
+    scrubbed: { ageYears: 34, motif: 'Mal de gorge léger sans fièvre', allergies: 'Aucune' },
+  });
+  assert.equal(routine.effort, 'low');
+  assert.deepEqual(routine.reasons, []);
+
+  assert.equal(computeClinicalReasoningEffort({ task: 'analyze', scrubbed: { ageYears: 7 } }).effort, 'high');
+  assert.equal(computeClinicalReasoningEffort({ task: 'analyze', scrubbed: { ageYears: 78 } }).effort, 'high');
+  assert.equal(computeClinicalReasoningEffort({ task: 'analyze', scrubbed: { ageYears: 29, pregnant: 'yes' } }).effort, 'high');
+  assert.equal(computeClinicalReasoningEffort({ task: 'analyze', scrubbed: { ageYears: 62 }, extra: { metrics: { egfr: 42 } } }).effort, 'high');
+  assert.equal(computeClinicalReasoningEffort({
+    task: 'analyze',
+    scrubbed: { ageYears: 58, extractedMeds: 'Metformine, Ramipril, Atorvastatine, Bisoprolol, Apixaban' },
+  }).effort, 'high');
+  assert.equal(computeClinicalReasoningEffort({
+    task: 'analyze',
+    scrubbed: { ageYears: 45, motif: 'Douleur thoracique' },
+    signals: { redFlagsPresent: [{ label: 'Douleur thoracique' }] },
+  }).effort, 'high');
+  assert.equal(computeClinicalReasoningEffort({
+    task: 'analyze',
+    scrubbed: { ageYears: 34 },
+    userPreference: 'high',
+  }).effort, 'high');
+});
+
+test('extractUserAiFromHeaders rejects arbitrary URL overrides and validates allowed providers', () => {
+  const valid = extractUserAiFromHeaders(new Headers({
+    'x-ps-ai-provider': 'openrouter',
+    'x-ps-ai-key': 'sk-or-v1-testkey-123456',
+    'x-ps-ai-model': 'deepseek/deepseek-r1',
+    'x-ps-ai-zdr': '1',
+    'x-ps-ai-reasoning': 'high',
+    'x-ps-ai-auth': 'oauth-pkce',
+  }));
+  assert.deepEqual(valid, {
+    provider: 'openrouter',
+    apiKey: 'sk-or-v1-testkey-123456',
+    model: 'deepseek/deepseek-r1',
+    zdr: true,
+    reasoningMode: 'high',
+    authMethod: 'oauth-pkce',
+  });
+
+  // SSRF / arbitrary baseUrl/endpoint is completely ignored / never returned.
+  const noSsrf = sanitizeUserAiConfig({
+    provider: 'openai',
+    apiKey: 'sk-openai-validkey-1234',
+    baseUrl: 'https://evil.internal/v1',
+    endpoint: 'http://169.254.169.254/',
+  });
+  assert.equal(noSsrf.provider, 'openai');
+  assert.equal('baseUrl' in noSsrf, false);
+  assert.equal('endpoint' in noSsrf, false);
+
+  assert.equal(sanitizeUserAiConfig({ provider: 'evil-custom', apiKey: 'sk-1234567890' }), null);
+  assert.equal(extractUserAiFromHeaders(new Headers({ 'x-ps-ai-provider': 'openai', 'x-ps-ai-key': 'short' })), null);
+});
+
+test('invokeClinicalAi supports OpenRouter ZDR, OpenAI, Gemini, Anthropic, and strips rejected reasoning params on HTTP 400', async () => {
+  resetPoolState();
+  const seen = [];
+
+  // OpenRouter with strict ZDR + reasoning
+  const orFetch = async (url, init) => {
+    seen.push({ url, headers: init.headers, body: JSON.parse(init.body) });
+    return new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":true}' } }] }), { status: 200 });
+  };
+  const orRes = await invokeClinicalAi({
+    userAi: { provider: 'openrouter', apiKey: 'sk-or-test-key-1234', model: 'deepseek/deepseek-r1', zdr: true },
+    messages: [{ role: 'user', content: '{}' }],
+    reasoningEffort: 'high',
+    fetchImpl: orFetch,
+  });
+  assert.equal(orRes.source, 'byok:openrouter');
+  assert.equal(orRes.aiMeta.zdrEnforced, true);
+  assert.equal(seen[0].url, 'https://openrouter.ai/api/v1/chat/completions');
+  assert.deepEqual(seen[0].body.provider, { data_collection: 'deny', zdr: true });
+  assert.deepEqual(seen[0].body.reasoning, { effort: 'high', exclude: true });
+
+  // OpenAI o4-mini vs gpt-4.1-mini
+  assert.equal(modelReasoningKind('openai', 'o4-mini'), 'openai_reasoning');
+  assert.equal(modelReasoningKind('openai', 'gpt-4.1-mini'), 'none');
+
+  // Gemini x-goog-api-key + thinkingConfig
+  const gemCalls = [];
+  const gemRes = await invokeClinicalAi({
+    userAi: { provider: 'gemini', apiKey: 'AIzaTestKey1234567890', model: 'gemini-2.5-flash' },
+    messages: [{ role: 'system', content: 'sys' }, { role: 'user', content: 'usr' }],
+    reasoningEffort: 'high',
+    fetchImpl: async (url, init) => {
+      gemCalls.push({ url, headers: init.headers, body: JSON.parse(init.body) });
+      return new Response(JSON.stringify({
+        candidates: [{ content: { parts: [{ text: '{"ok":true}' }] } }],
+      }), { status: 200 });
+    },
+  });
+  assert.equal(gemRes.source, 'byok:gemini');
+  assert.equal(gemCalls[0].headers['x-goog-api-key'], 'AIzaTestKey1234567890');
+  assert.equal(gemCalls[0].body.generationConfig.thinkingConfig.thinkingBudget, 2048);
+
+  // Anthropic x-api-key + thinking
+  const antCalls = [];
+  const antRes = await invokeClinicalAi({
+    userAi: { provider: 'anthropic', apiKey: 'sk-ant-testkey-123456', model: 'claude-sonnet-4-20250514' },
+    messages: [{ role: 'system', content: 'sys' }, { role: 'user', content: 'usr' }],
+    reasoningEffort: 'high',
+    fetchImpl: async (url, init) => {
+      antCalls.push({ url, headers: init.headers, body: JSON.parse(init.body) });
+      return new Response(JSON.stringify({
+        content: [{ type: 'text', text: '{"ok":true}' }],
+      }), { status: 200 });
+    },
+  });
+  assert.equal(antRes.source, 'byok:anthropic');
+  assert.equal(antCalls[0].headers['x-api-key'], 'sk-ant-testkey-123456');
+  assert.equal(antCalls[0].body.thinking.type, 'enabled');
+
+  // HTTP 400 unsupported reasoning parameter triggers clean strip-and-retry
+  const retryBodies = [];
+  const retryRes = await invokeClinicalAi({
+    userAi: { provider: 'opencode-go', apiKey: 'sk-ocg-test-123456' },
+    messages: [{ role: 'user', content: '{}' }],
+    reasoningEffort: 'high',
+    fetchImpl: async (_url, init) => {
+      const parsed = JSON.parse(init.body);
+      retryBodies.push(parsed);
+      if (retryBodies.length === 1) {
+        return new Response('{"error":{"message":"Unsupported parameter: reasoning_effort"}}', { status: 400 });
+      }
+      return new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":true}' } }] }), { status: 200 });
+    },
+  });
+  assert.equal(retryRes.source, 'byok:opencode-go');
+  assert.equal(retryBodies.length, 2);
+  assert.equal('reasoning_effort' in retryBodies[0], true);
+  assert.equal('reasoning_effort' in retryBodies[1], false);
+});
+
+test('routing honors opencode-first vs pool-first, cools down 429 providers, and supports testAiConnection / PKCE / getPublicAiStatus', async () => {
+  resetPoolState();
+  const calls = [];
+  const env = {
+    OPENCODE_GO_API_KEY: 'sk-ocg-key-12345678',
+    GROQ_API_KEY: 'gsk-groq-key-12345678',
+    OPENROUTER_API_KEY: 'sk-or-pool-key-12345678',
+  };
+
+  // Default: OpenCode Go 429 -> fallback to pool -> succeeds
+  const fallbackRes = await invokeClinicalAi({
+    env,
+    messages: [{ role: 'user', content: '{}' }],
+    fetchImpl: async (url) => {
+      calls.push(url);
+      if (url.includes('opencode.ai')) return new Response('rate limited', { status: 429 });
+      return new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":true}' } }] }), { status: 200 });
+    },
+  });
+  assert.match(calls[0], /opencode\.ai/);
+  assert.equal(fallbackRes.aiMeta.fallbackUsed, true);
+  assert.match(fallbackRes.source, /^pool:/);
+
+  // pool-first routing toggle tries pool before OpenCode Go
+  resetPoolState();
+  const poolFirstCalls = [];
+  const poolFirstRes = await invokeClinicalAi({
+    env: { ...env, AI_ROUTING_MODE: 'pool-first' },
+    messages: [{ role: 'user', content: '{}' }],
+    fetchImpl: async (url) => {
+      poolFirstCalls.push(url);
+      return new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":true}' } }] }), { status: 200 });
+    },
+  });
+  assert.equal(poolFirstCalls[0].includes('opencode.ai'), false);
+  assert.match(poolFirstRes.source, /^pool:/);
+
+  // Status inventory stays secret-free
+  const pubStatus = getPublicAiStatus(env);
+  assert.equal(pubStatus.ok, true);
+  assert.equal(pubStatus.defaultProvider, 'opencode-go');
+  assert.equal(pubStatus.noTraining, true);
+  assert.equal(pubStatus.zdrGuaranteed, false);
+  assert.equal(pubStatus.fallbackPoolCount, 2);
+  assert.doesNotMatch(JSON.stringify(pubStatus), /sk-ocg-key|gsk-groq|sk-or-pool/);
+
+  // testAiConnection returns latency & model metadata without leaking key
+  const testOk = await testAiConnection({
+    userAi: { provider: 'openai', apiKey: 'sk-openai-12345678' },
+    fetchImpl: async () => new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":true}' } }] }), { status: 200 }),
+  });
+  assert.equal(testOk.ok, true);
+  assert.equal(testOk.aiMeta.provider, 'openai');
+
+  // exchangeOpenRouterPkce exchanges code + verifier for key
+  const verifier = 'a'.repeat(48);
+  const pkceRes = await exchangeOpenRouterPkce({
+    code: 'auth-code-123',
+    codeVerifier: verifier,
+    fetchImpl: async (url, init) => {
+      assert.equal(url, 'https://openrouter.ai/api/v1/auth/keys');
+      const reqBody = JSON.parse(init.body);
+      assert.equal(reqBody.code, 'auth-code-123');
+      assert.equal(reqBody.code_verifier, verifier);
+      assert.equal(reqBody.code_challenge_method, 'S256');
+      return new Response(JSON.stringify({ key: 'sk-or-oauth-returned-1234' }), { status: 200 });
+    },
+  });
+  assert.equal(pkceRes.ok, true);
+  assert.equal(pkceRes.key, 'sk-or-oauth-returned-1234');
+});
+
+// ---------------------------------------------------------------------------
+// Zero-PII Semantic Clinical Knowledge Retrieval (DKG RAG) integration
+// ---------------------------------------------------------------------------
+
+test('fetchClinicalKnowledgeContext queries MCP /api/clinical-search, scrubs PII, and supports MCP_ORIGIN', async () => {
+  const mcpCalls = [];
+  const mockFetch = async (url, init) => {
+    mcpCalls.push({ url, headers: init.headers || {}, body: JSON.parse(init.body) });
+    return new Response(JSON.stringify({
+      contextGraphId: '0x6c6ad1453153ea0dc5e0c86524e1756aa279C1Ad/pharmasoins',
+      matchedProtocols: [
+        {
+          id: 'pharyngite',
+          title: 'Pharyngite aiguë (INESSS)',
+          framework: 'PL 31 / INESSS',
+          score: 18,
+          description: 'Prise en charge de la pharyngite aiguë streptococcique.',
+          redFlags: [{ severity: 'emergency', label: 'Dysphagie sévère ou stridor' }],
+          therapeuticOptions: [{ line: '1re ligne', medicationInn: 'Pénicilline V', regimen: '500 mg BID', duration: '10 jours' }],
+          citations: [
+            { id: 'inesss-pharyngite', title: 'Guide INESSS pharyngite', authority: 'INESSS', url: 'https://www.inesss.qc.ca/dkg-pharyngite' },
+            { id: 'insecure-cite', title: 'HTTP non sécurisé', authority: 'Test', url: 'http://insecure.invalid/doc' },
+          ],
+        },
+      ],
+      catalogReferences: [
+        { id: 'cat-pharyngite', title: 'Référence pharyngite', authority: 'INESSS', url: 'https://www.inesss.qc.ca/fileadmin/doc/INESSS/Rapports/Medicaments/GUO_Maux_gorge_FR.pdf' },
+      ],
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+
+  const dirtyScrubbed = {
+    locale: 'fr',
+    category: 'consultation',
+    motif: 'Mal de gorge BOUC95031500 camille@example.com 514-555-0144 H2X 1Y4',
+    associated: 'Fièvre 38.5',
+    tried: 'Acétaminophène',
+    allergies: 'Pénicilline',
+    firstName: 'Camille',
+    lastName: 'Bouchard',
+    ramq: 'BOUC95031500',
+    phone: '514-555-0144',
+    email: 'camille@example.com',
+    address: '123 Rue Privée',
+    dateOfBirth: '1995-03-15',
+  };
+
+  const res = await fetchClinicalKnowledgeContext({
+    env: { PHARMASOINS_MCP_ORIGIN: 'https://mcp.pharmasoins.test/', AIPHARM_READER_TOKEN: 'reader-secret-tok' },
+    scrubbed: dirtyScrubbed,
+    extra: {
+      conditionsText: 'Asthme',
+      medsText: 'Salbutamol BOUC95031500',
+      evalNotes: 'Joindre au 514-555-0144 ou H2X 1Y4',
+    },
+    task: 'analyze',
+    fetchImpl: mockFetch,
+  });
+
+  assert.ok(res);
+  assert.equal(mcpCalls.length, 1);
+  assert.equal(mcpCalls[0].url, 'https://mcp.pharmasoins.test/api/clinical-search');
+  assert.equal(mcpCalls[0].headers.authorization, 'Bearer reader-secret-tok');
+  const wire = JSON.stringify(mcpCalls[0].body);
+  for (const pii of ['Camille', 'Bouchard', 'BOUC95031500', 'camille@example.com', '514-555-0144', 'H2X 1Y4', '123 Rue Privée', '1995-03-15']) {
+    assert.equal(wire.includes(pii), false, `MCP payload leaked PII: ${pii}`);
+  }
+  assert.equal(res.knowledgeMeta.source, 'dkg-pharmasoins');
+  assert.equal(res.knowledgeMeta.transport, 'mcp-api');
+  assert.equal(res.knowledgeMeta.matchedProtocols[0].id, 'pharyngite');
+  assert.equal(res.promptBlock.matchedProtocols[0].id, 'pharyngite');
+  assert.ok(res.citations.every((c) => c.url.startsWith('https://')));
+  assert.equal(res.citations.some((c) => /insecure\.invalid/.test(c.url)), false);
+
+  const aliasRes = await fetchClinicalKnowledgeContext({
+    env: { MCP_ORIGIN: 'https://alias-mcp.pharmasoins.test' },
+    scrubbed: { locale: 'fr', category: 'consultation', motif: 'Mal de gorge' },
+    fetchImpl: mockFetch,
+  });
+  assert.equal(mcpCalls.length, 2);
+  assert.equal(mcpCalls[1].url, 'https://alias-mcp.pharmasoins.test/api/clinical-search');
+  assert.equal(aliasRes.knowledgeMeta.transport, 'mcp-api');
+});
+
+test('fetchClinicalKnowledgeContext falls back to DKG SWM (/api/query) and fails open on 503 or timeout', async () => {
+  const swmCalls = [];
+  const fallbackFetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    if (url.endsWith('/api/clinical-search')) {
+      return new Response('Service Unavailable', { status: 503 });
+    }
+    swmCalls.push({ url, headers: init.headers || {}, body });
+    if (body.sparql.includes('?protocol a ps:ClinicalProtocol')) {
+      return new Response(JSON.stringify({
+        result: {
+          bindings: [
+            {
+              protocol: 'https://pharmasoins.ca/ka/protocol/pharyngite',
+              id: '"pharyngite"',
+              title: '"Pharyngite aiguë"@fr',
+              description: '"Protocole mal de gorge streptocoque"@fr',
+              framework: '"INESSS"',
+              category: '"consultation"',
+            },
+          ],
+        },
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    const base = 'https://pharmasoins.ca/ka/protocol/pharyngite';
+    return new Response(JSON.stringify({
+      result: {
+        bindings: [
+          { s: base, p: 'http://purl.org/dc/terms/identifier', o: '"pharyngite"' },
+          { s: base, p: 'http://purl.org/dc/terms/title', o: '"Pharyngite aiguë"@fr' },
+          { s: base, p: 'https://pharmasoins.ca/ontology#framework', o: '"INESSS"' },
+          { s: base, p: 'https://pharmasoins.ca/ontology#hasCitation', o: `${base}#citation/ines-1` },
+          { s: `${base}#citation/ines-1`, p: 'https://pharmasoins.ca/ontology#authority', o: '"INESSS"' },
+          { s: `${base}#citation/ines-1`, p: 'http://purl.org/dc/terms/title', o: '"Guide pharyngite DKG"@fr' },
+          { s: `${base}#citation/ines-1`, p: 'https://pharmasoins.ca/ontology#sourceDocument', o: '"https://www.inesss.qc.ca/dkg-swm-pharyngite"' },
+        ],
+      },
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+
+  const swmRes = await fetchClinicalKnowledgeContext({
+    env: {
+      PHARMASOINS_MCP_ORIGIN: 'https://mcp.pharmasoins.test',
+      DKG_API_URL: 'https://dkg.pharmasoins.test',
+      DKG_API_TOKEN: 'dkg-token-123',
+    },
+    scrubbed: { locale: 'fr', category: 'consultation', motif: 'Mal de gorge aigu' },
+    fetchImpl: fallbackFetch,
+  });
+
+  assert.ok(swmRes);
+  assert.equal(swmRes.knowledgeMeta.transport, 'dkg-swm');
+  assert.equal(swmRes.knowledgeMeta.matchedProtocols[0].id, 'pharyngite');
+  assert.equal(swmRes.citations[0].url, 'https://www.inesss.qc.ca/dkg-swm-pharyngite');
+  assert.equal(swmCalls.length, 2);
+  assert.equal(swmCalls[0].url, 'https://dkg.pharmasoins.test/api/query');
+  assert.equal(swmCalls[0].headers.authorization, 'Bearer dkg-token-123');
+  assert.equal(swmCalls[0].body.view, 'shared-working-memory');
+
+  const failing503Fetch = async () => new Response('Unavailable', { status: 503 });
+  const downRes = await fetchClinicalKnowledgeContext({
+    env: {
+      PHARMASOINS_MCP_ORIGIN: 'https://mcp.pharmasoins.test',
+      DKG_API_URL: 'https://dkg.pharmasoins.test',
+    },
+    scrubbed: { locale: 'fr', category: 'consultation', motif: 'Mal de gorge' },
+    fetchImpl: failing503Fetch,
+  });
+  assert.equal(downRes, null);
+
+  const slowFetch = (_url, init) => new Promise((_resolve, reject) => {
+    const onAbort = () => reject(init?.signal?.reason || new DOMException('Aborted', 'AbortError'));
+    if (init?.signal?.aborted) return onAbort();
+    init?.signal?.addEventListener('abort', onAbort, { once: true });
+  });
+  const started = Date.now();
+  const timedOut = await fetchClinicalKnowledgeContext({
+    env: { PHARMASOINS_MCP_ORIGIN: 'https://mcp.pharmasoins.test' },
+    scrubbed: { locale: 'fr', category: 'consultation', motif: 'Mal de gorge' },
+    fetchImpl: slowFetch,
+    timeoutMs: 60,
+  });
+  assert.equal(timedOut, null);
+  assert.ok(Date.now() - started < 1000, 'timeout fail-open must resolve promptly');
+
+  let calledRoutine = false;
+  const routineRes = await fetchClinicalKnowledgeContext({
+    env: { PHARMASOINS_MCP_ORIGIN: 'https://mcp.pharmasoins.test' },
+    scrubbed: { locale: 'fr', category: 'nouveau-dossier', motif: '' },
+    routineNewFile: true,
+    fetchImpl: async () => { calledRoutine = true; return new Response('{}', { status: 200 }); },
+  });
+  assert.equal(routineRes, null);
+  assert.equal(calledRoutine, false);
+});
+
+test('analyzeConsultation grounds LLM in dkgKnowledgeContext, merges DKG citations, escalates reasoning for >=2 protocols, and includes knowledgeMeta', async () => {
+  resetPoolState();
+  const capturedMcp = [];
+  const capturedLlm = [];
+
+  const mockFetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    if (url.endsWith('/api/clinical-search')) {
+      capturedMcp.push(body);
+      return new Response(JSON.stringify({
+        contextGraphId: '0x6c6ad1453153ea0dc5e0c86524e1756aa279C1Ad/pharmasoins',
+        matchedProtocols: [
+          {
+            id: 'pharyngite',
+            title: 'Pharyngite aiguë (INESSS)',
+            framework: 'PL 31 / INESSS',
+            score: 20,
+            citations: [
+              {
+                id: 'dkg-dup-catalog',
+                title: 'GUO Maux de gorge (doublon catalogue)',
+                authority: 'INESSS',
+                url: 'https://www.inesss.qc.ca/fileadmin/doc/INESSS/Rapports/Medicaments/GUO_Maux_gorge_FR.pdf',
+              },
+              {
+                id: 'dkg-pharyngite-1',
+                title: 'Protocole DKG Pharyngite',
+                authority: 'INESSS',
+                url: 'https://www.inesss.qc.ca/dkg-protocol-pharyngite',
+              },
+              {
+                id: 'dkg-unsafe-http',
+                title: 'Lien HTTP non chiffré',
+                authority: 'Test',
+                url: 'http://unsafe.invalid/pharyngite',
+              },
+            ],
+          },
+          {
+            id: 'douleur-legere',
+            title: 'Analgésie / douleur aiguë légère',
+            framework: 'OPQ',
+            score: 12,
+            citations: [
+              {
+                id: 'dkg-douleur-1',
+                title: 'Guide analgésie Pharmasoins DKG',
+                authority: 'OPQ',
+                url: 'https://www.opq.org/dkg-analgesie-guide',
+              },
+            ],
+          },
+        ],
+        catalogReferences: [],
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    capturedLlm.push({ url, body });
+    return openCodeJson({
+      patientSummary: 'Pharyngite à évaluer avec test rapide.',
+      decisionRapide: {
+        triage: 'further-assessment',
+        headline: 'Test rapide streptococcique indiqué',
+        rationale: 'Selon le protocole INESSS dans dkgKnowledgeContext.',
+        attentionPoints: ['Allergie à vérifier'],
+      },
+      planRapide: [{ id: 'p1', category: 'Test', label: 'Réaliser RADT', detail: 'INESSS' }],
+      explainer: { factsUsed: ['Mal de gorge'], reasoningSteps: ['Vérifier Centor'], missingInfo: [] },
+      references: [
+        { id: 'fake-ref', url: 'https://evil.invalid/hallucinated-guideline', whyRelevant: 'invented' },
+        { id: 'ines-maux-gorge-2016', whyRelevant: 'Guide officiel pharyngite' },
+      ],
+    });
+  };
+
+  const piiInput = {
+    form: {
+      locale: 'fr',
+      identity: {
+        firstName: 'JeanSecret',
+        lastName: 'PatientPrive',
+        ramq: 'PATJ88041200',
+        dateOfBirth: '1992-05-10',
+        phone: '514-555-9876',
+        email: 'jeansecret@example.com',
+        postalCode: 'H2X 1Y4',
+      },
+      answers: {
+        category: 'consultation',
+        reason: 'Mal de gorge et douleur depuis 2 jours pour JeanSecret PATJ88041200',
+        photoAttachment: { dataUrl: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQ==' },
+      },
+    },
+    clinical: {
+      evaluation: { meds: 'Acétaminophène JeanSecret' },
+    },
+  };
+
+  const env = {
+    OPENCODE_GO_API_KEY: 'sk-test-opencode-key-1234',
+    PHARMASOINS_MCP_ORIGIN: 'https://mcp.pharmasoins.test',
+  };
+
+  const result = await analyzeConsultation(piiInput, { env, fetchImpl: mockFetch });
+  assert.equal(result.ok, true);
+  assert.equal(result.source, 'opencode-go');
+  assert.equal(capturedMcp.length, 1);
+  assert.equal(capturedLlm.length, 1);
+
+  for (const wire of [JSON.stringify(capturedMcp[0]), JSON.stringify(capturedLlm[0])]) {
+    for (const secret of ['JeanSecret', 'PatientPrive', 'PATJ88041200', '514-555-9876', 'jeansecret@example.com', 'H2X 1Y4', 'data:image/jpeg']) {
+      assert.equal(wire.includes(secret), false, `wire payload leaked ${secret}`);
+    }
+  }
+
+  const sysMsg = capturedLlm[0].body.messages.find((m) => m.role === 'system').content;
+  const userMsg = JSON.parse(capturedLlm[0].body.messages.find((m) => m.role === 'user').content);
+  assert.match(sysMsg, /dkgKnowledgeContext/);
+  assert.ok(userMsg.dkgKnowledgeContext);
+  assert.equal(userMsg.dkgKnowledgeContext.matchedProtocols.length, 2);
+
+  assert.equal(capturedLlm[0].body.reasoning_effort, 'high');
+  assert.equal(result.aiMeta.reasoningEffort, 'high');
+  assert.ok(result.aiMeta.reasoningReasons.includes('Multiples protocoles DKG à concilier'));
+  assert.equal(result.knowledgeMeta.source, 'dkg-pharmasoins');
+  assert.equal(result.knowledgeMeta.matchedProtocols.length, 2);
+
+  const urls = result.references.map((r) => r.url);
+  assert.ok(result.references.length <= 6);
+  assert.equal(new Set(urls).size, urls.length, 'references must be deduplicated by URL');
+  assert.equal(urls.some((u) => /evil\.invalid|unsafe\.invalid/.test(u)), false);
+  assert.ok(urls.includes('https://www.inesss.qc.ca/dkg-protocol-pharyngite'));
+  assert.ok(urls.includes('https://www.opq.org/dkg-analgesie-guide'));
+  assert.ok(urls.some((u) => catalogUrls.has(u)), 'catalog-verified references must be preserved');
+
+  // Forced reasoningMode: 'low' overrides >=2 DKG protocol escalation
+  const forcedLow = await analyzeConsultation(piiInput, {
+    env: { PHARMASOINS_MCP_ORIGIN: 'https://mcp.pharmasoins.test' },
+    userAi: { provider: 'opencode-go', apiKey: 'sk-byok-opencode-1234', reasoningMode: 'low' },
+    fetchImpl: mockFetch,
+  });
+  assert.equal(capturedLlm[1].body.reasoning_effort, 'low');
+  assert.equal(forcedLow.aiMeta.reasoningEffort, 'low');
+  assert.equal(forcedLow.aiMeta.reasoningReasons.includes('Multiples protocoles DKG à concilier'), false);
+
+  // Protocol-local fallback path also preserves knowledgeMeta, reasoning escalation, and verified DKG citations
+  const localOnly = await analyzeConsultation(piiInput, {
+    env: { PHARMASOINS_MCP_ORIGIN: 'https://mcp.pharmasoins.test' },
+    fetchImpl: mockFetch,
+  });
+  assert.equal(localOnly.source, 'protocol-local');
+  assert.equal(localOnly.aiMeta.reasoningEffort, 'high');
+  assert.ok(localOnly.aiMeta.reasoningReasons.includes('Multiples protocoles DKG à concilier'));
+  assert.equal(localOnly.knowledgeMeta.source, 'dkg-pharmasoins');
+  assert.ok(localOnly.references.some((r) => r.url === 'https://www.inesss.qc.ca/dkg-protocol-pharyngite'));
+});
+
+test('generateEvaluationDraft and generateInterventionDraft ground prompts in dkgKnowledgeContext and return knowledgeMeta', async () => {
+  resetPoolState();
+  const capturedMcp = [];
+  const capturedLlm = [];
+
+  const mockFetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    if (url.endsWith('/api/clinical-search')) {
+      capturedMcp.push(body);
+      return new Response(JSON.stringify({
+        contextGraphId: '0x6c6ad1453153ea0dc5e0c86524e1756aa279C1Ad/pharmasoins',
+        matchedProtocols: [
+          {
+            id: 'pharyngite',
+            title: 'Pharyngite aiguë (INESSS)',
+            framework: 'PL 31 / INESSS',
+            score: 19,
+            therapeuticOptions: [{ line: '1re ligne', medicationInn: 'Pénicilline V', regimen: '500 mg BID', duration: '10 jours' }],
+            followUpPlan: [{ timeframe: '48-72 h', criteria: 'Persistance fièvre', actionIfNotImproved: 'Réévaluation médicale' }],
+          },
+        ],
+        catalogReferences: [],
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    capturedLlm.push({ url, body });
+    const sys = body.messages.find((m) => m.role === 'system').content;
+    if (sys.includes('finalise la note clinique')) {
+      return openCodeJson({
+        actType: 'minor-ailment',
+        finalizedNote: 'S — Subjectif : Mal de gorge.\nO — Objectif : Fièvre 38,5 °C.\nA — Analyse : Pharyngite.\nP — Plan d’intervention : RADT puis Pénicilline V 500 mg BID 10 j.',
+        internalNotes: 'Protocole DKG pharyngite vérifié.',
+        patientSummary: 'Prenez le traitement prescrit selon les directives. Consulter si fièvre persistante après 48-72 h.',
+      });
+    }
+    return openCodeJson({
+      template: 'soap',
+      text: 'S — Subjectif : Mal de gorge depuis 2 jours.\nO — Objectif : Pas d’allergie.\nA — Analyse : Critères Centor.\nP — Plan d’intervention : Test rapide strep.',
+      patientSummary: 'Votre pharmacien vous propose un test rapide en pharmacie.',
+      actType: 'minor-ailment',
+    });
+  };
+
+  const baseInput = {
+    template: 'soap',
+    form: {
+      locale: 'fr',
+      identity: {
+        firstName: 'SecretEval',
+        lastName: 'PatientName',
+        ramq: 'SECE90010100',
+        phone: '514-555-3333',
+        email: 'secreteval@example.com',
+      },
+      answers: {
+        category: 'consultation',
+        reason: 'Mal de gorge intense chez SecretEval',
+      },
+    },
+    clinical: {
+      evaluation: {
+        conditions: 'Aucune',
+        meds: 'Acétaminophène',
+        assessment: 'Exsudats amygdaliens pour SecretEval SECE90010100',
+      },
+      intervention: {
+        summary: 'Test rapide positif, traitement initié',
+      },
+    },
+  };
+
+  const env = {
+    OPENCODE_GO_API_KEY: 'sk-test-opencode-key-1234',
+    PHARMASOINS_MCP_ORIGIN: 'https://mcp.pharmasoins.test',
+  };
+
+  const evalRes = await generateEvaluationDraft(baseInput, { env, fetchImpl: mockFetch });
+  assert.equal(evalRes.ok, true);
+  assert.equal(evalRes.source, 'opencode-go');
+  assert.equal(evalRes.knowledgeMeta.source, 'dkg-pharmasoins');
+  assert.equal(evalRes.knowledgeMeta.matchedProtocols[0].id, 'pharyngite');
+
+  const evalPayload = JSON.parse(capturedLlm[0].body.messages.find((m) => m.role === 'user').content);
+  assert.ok(evalPayload.dkgKnowledgeContext);
+  assert.equal(evalPayload.dkgKnowledgeContext.matchedProtocols[0].id, 'pharyngite');
+
+  const intRes = await generateInterventionDraft(baseInput, { env, fetchImpl: mockFetch });
+  assert.equal(intRes.ok, true);
+  assert.equal(intRes.source, 'opencode-go');
+  assert.equal(intRes.knowledgeMeta.source, 'dkg-pharmasoins');
+  assert.equal(intRes.knowledgeMeta.matchedProtocols[0].id, 'pharyngite');
+
+  const intPayload = JSON.parse(capturedLlm[1].body.messages.find((m) => m.role === 'user').content);
+  assert.ok(intPayload.dkgKnowledgeContext);
+  assert.equal(intPayload.dkgKnowledgeContext.matchedProtocols[0].id, 'pharyngite');
+
+  for (const wire of [...capturedMcp.map((x) => JSON.stringify(x)), ...capturedLlm.map((x) => JSON.stringify(x))]) {
+    for (const secret of ['SecretEval', 'PatientName', 'SECE90010100', '514-555-3333', 'secreteval@example.com']) {
+      assert.equal(wire.includes(secret), false, `workflow assist leaked ${secret}`);
+    }
+  }
+
+  // Fail-open when MCP returns HTTP 503: workflow still succeeds cleanly without knowledgeMeta
+  const mcpDownRes = await generateInterventionDraft(baseInput, {
+    env: { PHARMASOINS_MCP_ORIGIN: 'https://mcp.pharmasoins.test' },
+    fetchImpl: async () => new Response('Unavailable', { status: 503 }),
+  });
+  assert.equal(mcpDownRes.ok, true);
+  assert.equal(mcpDownRes.source, 'protocol-local');
+  assert.equal('knowledgeMeta' in mcpDownRes, false);
+});
+
+test('strict OpenRouter ZDR BYOK never falls back to non-ZDR managed or pool providers on error', async () => {
+  resetPoolState();
+  const urls = [];
+  const res = await invokeClinicalAi({
+    env: {
+      OPENCODE_GO_API_KEY: 'sk-ocg-nonzdr-1234',
+      GROQ_API_KEY: 'gsk-groq-nonzdr-1234',
+      ZAI_API_KEY: 'zai-nonzdr-1234',
+    },
+    userAi: {
+      provider: 'openrouter',
+      apiKey: 'sk-or-byok-key-1234',
+      model: 'deepseek/deepseek-r1',
+      zdr: true,
+    },
+    messages: [{ role: 'user', content: '{}' }],
+    fetchImpl: async (url) => {
+      urls.push(String(url));
+      return new Response('No ZDR endpoints found', { status: 404 });
+    },
+  });
+  assert.equal(urls.length, 1);
+  assert.match(urls[0], /openrouter\.ai/);
+  assert.equal(res.source, 'protocol-local');
+  assert.equal(res.aiMeta?.byokError, 'HTTP 404');
+  assert.equal(res.aiMeta?.zdrFallbackBlocked, true);
+});
+
+test('scrubClinicalPayloadForAi handles Unicode French names, phone/RAMQ variants, DOBs/addresses, and null/blank numbers', () => {
+  const scrubbed = scrubClinicalPayloadForAi({
+    ageYears: null,
+    weightKg: '',
+    heightCm: null,
+    form: {
+      identity: {
+        firstName: 'Émilie',
+        lastName: 'Côté',
+        fullName: 'Émilie Jean-François Côté',
+        dateOfBirth: '',
+        ramq: 'BOUC-9503-1500',
+        phone: '(514) 555-0199',
+        email: 'emilie.cote@example.invalid',
+        address: '1234 rue Masson',
+        postalCode: 'H1Y 2X1',
+      },
+      answers: {
+        reason: 'Émilie Côté (Jean-François) 1988-04-12 joindre au 5145550199 ou +1 514-555-0199, RAMQ BOUC-9503-1500, 1234 rue Masson.',
+        intensity: '',
+      },
+    },
+    clinical: {
+      vitals: [{ kind: 'blood-pressure', measuredOn: '2026-12-01', sbp: '', dbp: null, glucose: '' }],
+      labs: [{ name: 'Créatinine de Émilie Côté', value: '82', unit: 'µmol/L', date: '2026-12-01' }],
+    },
+  });
+
+  assert.equal(scrubbed.ageYears, null);
+  assert.equal(scrubbed.weightKg, null);
+  assert.equal(scrubbed.heightCm, null);
+  assert.equal(scrubbed.intensity, null);
+  assert.equal(scrubbed.vitals[0].sbp, null);
+  assert.equal(scrubbed.vitals[0].dbp, null);
+  assert.equal(scrubbed.vitals[0].glucose, null);
+
+  const wire = JSON.stringify(scrubbed);
+  for (const leak of ['Émilie', 'Côté', 'Jean-François', '1988-04-12', '5145550199', '514-555-0199', 'BOUC-9503-1500', 'Masson']) {
+    assert.equal(wire.includes(leak), false, `scrubber leaked ${leak}`);
+  }
+});
+
+test('sanitizeExtraContext forwards canonical computeDashboardMetrics keys into evaluation drafts', async () => {
+  const captured = [];
+  const res = await generateEvaluationDraft({
+    form: { locale: 'fr', identity: { dateOfBirth: '1970-01-15', sex: 'male' }, answers: { category: 'consultation', reason: 'Suivi HTA' } },
+    metrics: {
+      age: 56,
+      bmi: { value: 26.4 },
+      egfrCkdEpi: { value: 75 },
+      clcr: { value: 82 },
+      frs: { score: 11 },
+    },
+  }, {
+    env: { OPENCODE_GO_API_KEY: 'sk-ocg-key-123456' },
+    fetchImpl: async (_url, init) => {
+      captured.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: JSON.stringify({ template: 'soap', text: 'Note SOAP' }) } }],
+      }), { status: 200 });
+    },
+  });
+  assert.equal(res.ok, true);
+  const userPayload = JSON.parse(captured[0].messages.find((m) => m.role === 'user').content);
+  assert.equal(userPayload.metrics.ageYears, 56);
+  assert.equal(userPayload.metrics.bmi, 26.4);
+  assert.equal(userPayload.metrics.egfr, 75);
+  assert.equal(userPayload.metrics.crcl, 82);
+  assert.equal(userPayload.metrics.frs10Pct, 11);
+});
+
+test('AI provider enforces body-read timeout, cumulative multi-candidate deadline, thinkingBudget=0 on testAiConnection, and skips retry on 429/timeout/auth', async () => {
+  resetPoolState();
+  // 1. Stalled response body aborts within timeoutMs
+  const stalledBodyFetch = async (_url, init) => ({
+    ok: true,
+    status: 200,
+    headers: new Headers(),
+    text: () => new Promise((_resolve, reject) => {
+      const abort = () => reject(init?.signal?.reason || new DOMException('Timeout', 'TimeoutError'));
+      if (init?.signal?.aborted) return abort();
+      init?.signal?.addEventListener('abort', abort, { once: true });
+    }),
+  });
+  const startedStall = Date.now();
+  const stallRes = await invokeClinicalAi({
+    env: { OPENCODE_GO_API_KEY: 'sk-ocg-stall-123456' },
+    messages: [{ role: 'user', content: '{}' }],
+    timeoutMs: 120,
+    fetchImpl: stalledBodyFetch,
+  });
+  assert.equal(stallRes.data, null);
+  assert.equal(stallRes.aiMeta?.lastFailureCode, 'timeout');
+  assert.ok(Date.now() - startedStall < 800);
+
+  // 2. Cumulative deadline prevents multiplying timeoutMs across candidate chain
+  resetPoolState();
+  let multiCalls = 0;
+  const startedMulti = Date.now();
+  const multiRes = await invokeClinicalAi({
+    env: {
+      OPENCODE_GO_API_KEY: 'sk-ocg-12345678',
+      GROQ_API_KEY: 'gsk-groq-12345678',
+      ZAI_API_KEY: 'zai-key-12345678',
+      OPENROUTER_API_KEY: 'sk-or-12345678',
+    },
+    messages: [{ role: 'user', content: '{}' }],
+    timeoutMs: 140,
+    fetchImpl: async (_url, init) => {
+      multiCalls += 1;
+      await new Promise((_resolve, reject) => {
+        const abort = () => reject(init?.signal?.reason || new DOMException('Timeout', 'TimeoutError'));
+        if (init?.signal?.aborted) return abort();
+        init?.signal?.addEventListener('abort', abort, { once: true });
+      });
+      return new Response('{}', { status: 200 });
+    },
+  });
+  assert.equal(multiRes.data, null);
+  assert.ok(Date.now() - startedMulti < 800);
+  assert.ok(multiCalls <= 2, `expected cumulative deadline to cap retries, ran ${multiCalls}`);
+
+  // 3. testAiConnection disables Gemini thinkingBudget and raises token ceiling >= 512
+  let geminiTestBody = null;
+  const gemTest = await testAiConnection({
+    userAi: { provider: 'gemini', apiKey: 'AIzaTestKey1234567890', model: 'gemini-2.5-flash' },
+    fetchImpl: async (_url, init) => {
+      geminiTestBody = JSON.parse(init.body);
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"ok":true}' }] } }] }), { status: 200 });
+    },
+  });
+  assert.equal(gemTest.ok, true);
+  assert.equal(geminiTestBody.generationConfig.thinkingConfig.thinkingBudget, 0);
+  assert.ok(geminiTestBody.generationConfig.maxOutputTokens >= 512);
+
+  // 4. ingestClinicalData skips second text-only pass on 429 rate-limit or 401 auth errors
+  for (const status of [429, 401]) {
+    resetPoolState();
+    let ingestCalls = 0;
+    const ingRes = await ingestClinicalData({
+      text: 'TA 130/80 mmHg',
+      images: ['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='],
+    }, {
+      env: { OPENCODE_GO_API_KEY: 'sk-ocg-ingest-123456' },
+      fetchImpl: async () => {
+        ingestCalls += 1;
+        return new Response('err', { status });
+      },
+    });
+    assert.equal(ingRes.ok, true);
+    assert.equal(ingestCalls, 1, `status ${status} should not double-invoke provider chain`);
+  }
+});
+
+test('DKG RAG rejects non-public HTTPS citation URLs and preserves curation warning', async () => {
+  const res = await fetchClinicalKnowledgeContext({
+    env: { PHARMASOINS_MCP_ORIGIN: 'https://mcp.pharmasoins.test' },
+    scrubbed: { locale: 'fr', category: 'consultation', motif: 'Mal de gorge' },
+    task: 'analyze',
+    fetchImpl: async () => new Response(JSON.stringify({
+      contextGraphId: '0x6c6ad1453153ea0dc5e0c86524e1756aa279C1Ad/pharmasoins',
+      matchedProtocols: [
+        {
+          id: 'pharyngite',
+          title: 'Pharyngite',
+          citations: [
+            { id: 'c-local', title: 'Loopback', authority: 'Test', url: 'https://127.0.0.1/doc' },
+            { id: 'c-intranet', title: 'Local', authority: 'Test', url: 'https://intranet.local/doc' },
+            { id: 'c-ok', title: 'INESSS', authority: 'INESSS', url: 'https://www.inesss.qc.ca/doc' },
+          ],
+        },
+      ],
+      catalogReferences: [],
+    }), { status: 200 }),
+  });
+  assert.equal(res.promptBlock.curationNotice, 'automatically curated; not human verified');
+  assert.match(res.knowledgeMeta.warning, /automatically curated; not human verified/);
+  assert.deepEqual(res.citations.map((c) => c.url), ['https://www.inesss.qc.ca/doc']);
+});
+
+test('Wave 3A: INESSS McIsaac thresholds, age < 3 exclusion, negated follow-up short-circuit, translate aiMeta fallback, graph-ID allowlist, and pool 401/403/404 cooldown', async () => {
+  // 1. Adult with 2 Centor criteria -> score 2 -> low risk / viral (RADT not indicated by default)
+  const score2 = await analyzeConsultation({
+    form: {
+      locale: 'fr',
+      identity: { dateOfBirth: '1995-03-15', sex: 'female' },
+      answers: {
+        category: 'consultation',
+        reason: 'Mal de gorge',
+        dynamicQa: [
+          { id: 'throat_fever', question: 'Fièvre ?', answer: 'Oui' },
+          { id: 'throat_cough', question: 'Toux ?', answer: 'Non' },
+        ],
+      },
+    },
+  }, { env: {} });
+  assert.equal(score2.decisionRapide.triage, 'pharmacy-treatable');
+  assert.equal(score2.decisionRapide.scores[0]?.score, 2);
+  assert.match(score2.decisionRapide.scores[0]?.interpretation || '', /≤ 2/);
+
+  // 2. Adult with 3 criteria -> score 3 -> RADT indicated
+  const score3 = await analyzeConsultation({
+    form: {
+      locale: 'fr',
+      identity: { dateOfBirth: '1995-03-15', sex: 'female' },
+      answers: {
+        category: 'consultation',
+        reason: 'Mal de gorge',
+        dynamicQa: [
+          { id: 'throat_fever', question: 'Fièvre ?', answer: 'Oui' },
+          { id: 'throat_cough', question: 'Toux ?', answer: 'Non' },
+          { id: 'throat_exudate', question: 'Exsudat ?', answer: 'Oui' },
+        ],
+      },
+    },
+  }, { env: {} });
+  assert.equal(score3.decisionRapide.triage, 'further-assessment');
+  assert.equal(score3.decisionRapide.scores[0]?.score, 3);
+  assert.match(score3.decisionRapide.scores[0]?.interpretation || '', /RADT/);
+
+  // 3. Pediatric < 3 years excluded from strep pharmacy protocol (no McIsaac RADT recommendation)
+  const childUnder3 = await analyzeConsultation({
+    form: {
+      locale: 'fr',
+      identity: { dateOfBirth: '2024-06-01', sex: 'male' },
+      answers: {
+        category: 'consultation',
+        reason: 'Mal de gorge',
+        dynamicQa: [
+          { id: 'throat_fever', question: 'Fièvre ?', answer: 'Oui' },
+          { id: 'throat_cough', question: 'Toux ?', answer: 'Non' },
+          { id: 'throat_exudate', question: 'Exsudat ?', answer: 'Oui' },
+        ],
+      },
+    },
+  }, { env: {} });
+  assert.equal(childUnder3.decisionRapide.triage, 'medical-referral');
+  assert.equal(childUnder3.decisionRapide.scores.length, 0);
+  assert.ok(childUnder3.decisionRapide.attentionPoints.some((p) => /moins de 3 ans/i.test(p)));
+
+  // 4. Negated follow-up short-circuits without calling remote LLM
+  let fuCalls = 0;
+  const negatedFu = await generateFollowUpSuggestion({
+    naturalRequest: 'Aucun suivi requis pour ce dossier.',
+    form: { locale: 'fr', answers: { reason: 'Pharyngite' } },
+  }, {
+    env: { OPENCODE_GO_API_KEY: 'sk-ocg-must-not-run' },
+    fetchImpl: async () => {
+      fuCalls += 1;
+      return new Response('{}', { status: 200 });
+    },
+  });
+  assert.equal(fuCalls, 0);
+  assert.equal(negatedFu.recommended, false);
+  assert.deepEqual(negatedFu.items, []);
+
+  // 5. translateClinicalSummary preserves aiMeta / byokError when remote BYOK fails
+  const trFallback = await translateClinicalSummary({
+    sourceLocale: 'fr',
+    targetLocale: 'en',
+    motif: 'Douleur dorsale atypique non repertoriée',
+  }, {
+    userAi: { provider: 'openrouter', apiKey: 'sk-or-v1-testkey123456', zdr: true },
+    fetchImpl: async () => new Response('unauthorized', { status: 401 }),
+  });
+  assert.equal(trFallback.aiMeta?.byokError, 'HTTP 401');
+  assert.equal(trFallback.aiMeta?.zdrFallbackBlocked, true);
+
+  // 6. dkg-rag falls back to DEFAULT_PHARMASOINS_DKG_GRAPH_ID when env graph ID violates allowlist
+  const badGraphRes = await fetchClinicalKnowledgeContext({
+    env: {
+      PHARMASOINS_MCP_ORIGIN: 'https://mcp.pharmasoins.test',
+      PHARMASOINS_DKG_GRAPH_ID: 'https://evil.example/graph',
+    },
+    scrubbed: { locale: 'fr', category: 'consultation', motif: 'Mal de gorge' },
+    task: 'analyze',
+    fetchImpl: async () => new Response(JSON.stringify({
+      matchedProtocols: [{ id: 'pl67-pharyngite-streptocoque', title: 'Pharyngite', citations: [] }],
+      catalogReferences: [],
+    }), { status: 200 }),
+  });
+  assert.equal(badGraphRes.knowledgeMeta.graphId, DEFAULT_PHARMASOINS_DKG_GRAPH_ID);
+
+  // 7. invokeClinicalAi places failing free-pool candidate on cooldown after HTTP 404/401/403
+  for (const status of [404, 401, 403]) {
+    resetPoolState();
+    let groqHits = 0;
+    const poolEnv = {
+      AI_ROUTING_MODE: 'pool-first',
+      GROQ_API_KEY: 'gsk-pool-test-123456',
+      OPENCODE_GO_API_KEY: 'sk-managed-test-123456',
+    };
+    const mockFetch = async (url) => {
+      if (String(url).includes('groq')) {
+        groqHits += 1;
+        return new Response('err', { status });
+      }
+      return new Response(JSON.stringify({ choices: [{ message: { content: '{}' } }] }), { status: 200 });
+    };
+    await invokeClinicalAi({ env: poolEnv, messages: [{ role: 'user', content: '{}' }], fetchImpl: mockFetch });
+    await invokeClinicalAi({ env: poolEnv, messages: [{ role: 'user', content: '{}' }], fetchImpl: mockFetch });
+    assert.equal(groqHits, 1, `pool status ${status} should cool down after first failure`);
+  }
+  resetPoolState();
 });

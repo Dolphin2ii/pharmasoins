@@ -1,0 +1,576 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl67-vaginose-bacterienne",
+  "title": {
+    "fr": "Vaginose bactérienne (PL 67)",
+    "en": "Bacterial Vaginosis (Bill 67)"
+  },
+  "framework": "PL67",
+  "category": "minor-ailment-pl67",
+  "clinicalDomains": ["infectiologie", "sante-feminine", "gynecologie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Évaluation structurée des pertes vaginales malodorantes afin de distinguer la vaginose bactérienne de la candidose vulvovaginale ou d’une ITSS, dépister les signes d’atteinte inflammatoire pelvienne et guider la prescription sécuritaire sous le projet de loi 67.",
+    "en": "Structured assessment of malodorous vaginal discharge to differentiate bacterial vaginosis from vulvovaginal candidiasis or STIs, screen for pelvic inflammatory disease, and guide safe prescribing under Québec Bill 67."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Diriger immédiatement vers les urgences ou composer le 911 en présence de douleur abdominale ou pelvienne aiguë intense, de fièvre élevée avec frissons, de malaise hémodynamique ou de suspicion de grossesse ectopique ou d’abcès pelvien.",
+      "en": "Send immediately to the emergency department or call 911 for severe acute abdominal or pelvic pain, high fever with rigors, hemodynamic instability, or suspected ectopic pregnancy or pelvic abscess."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour un triage infirmier hors des heures d’ouverture lorsque aucun signe de gravité pelvienne aiguë n’est présent.",
+      "en": "Direct to Info-Santé 811 for after-hours nursing triage when acute pelvic emergency signs are absent."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from INESSS 2025 national protocol on unusual vaginal discharge, CDC 2021 STI Treatment Guidelines for bacterial vaginosis, Health Canada product monographs, and OPQ Bill 67 practice framework.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL67",
+    "activeLawSummary": {
+      "fr": "Selon les activités encadrées par le projet de loi 67 et l’OPQ, le pharmacien peut évaluer une vaginose bactérienne symptomatique non compliquée et amorcer un traitement antibactérien ciblé en l’absence de drapeau rouge ou de critère d’exclusion.",
+      "en": "Under Québec Bill 67 and OPQ standards, community pharmacists may assess uncomplicated symptomatic bacterial vaginosis and initiate targeted antibacterial therapy when red flags and exclusion criteria are absent."
+    },
+    "prerequisites": [
+      {
+        "id": "symptomatic-adult-or-postpubertal-14-to-49",
+        "label": {
+          "fr": "Patiente symptomatique âgée de 14 à 49 ans présentant des pertes homogènes malodorantes typiques sans facteur de complication.",
+          "en": "Symptomatic patient aged 14 to 49 years presenting typical malodorous homogeneous discharge without complicating factors."
+        },
+        "citationRef": "inesss-pertes-vaginales-2024"
+      },
+      {
+        "id": "no-sti-or-pid-exclusion",
+        "label": {
+          "fr": "Absence d’indice d’atteinte inflammatoire pelvienne, de grossesse, d’immunosuppression, de récidives fréquentes ou d’exposition ITSS non dépistée.",
+          "en": "Absence of suspected pelvic inflammatory disease, pregnancy, immunosuppression, frequent recurrences, or unscreened STI exposure."
+        },
+        "citationRef": "cdc-bv-2021"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "age-under-14-or-50-plus",
+        "label": {
+          "fr": "Âge < 14 ans ou >= 50 ans (période postménopausique exigeant d’écarter une autre pathologie gynécologique).",
+          "en": "Age < 14 years or >= 50 years (postmenopausal presentations require physician assessment to exclude alternative pathology)."
+        },
+        "citationRef": "opq-pl67"
+      },
+      {
+        "id": "pregnancy-or-immunosuppression",
+        "label": {
+          "fr": "Grossesse connue ou soupçonnée (risque obstétrical incluant travail prématuré) ou immunosuppression nécessitant un suivi médical.",
+          "en": "Known or suspected pregnancy (obstetric risks including preterm birth) or immunosuppression requiring medical management."
+        },
+        "citationRef": "cdc-bv-2021"
+      },
+      {
+        "id": "recurrent-or-post-gyn-risk",
+        "label": {
+          "fr": "Trois épisodes ou plus en 12 mois, rechute sous 3 mois, échec d’un traitement récent ou geste intra-utérin/accouchement dans les 30 derniers jours.",
+          "en": "Three or more episodes in 12 months, relapse within 3 months, recent antibiotic failure, or intrauterine procedure/delivery within 30 days."
+        },
+        "citationRef": "inesss-pertes-vaginales-2024"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner l’anamnèse gynécologique et sexuelle, les caractéristiques des pertes, l’exclusion d’AIP/ITSS, le schéma choisi, les précautions hépatiques/rénales et les conseils alcool ou latex.",
+        "en": "Document gynecologic and sexual history, discharge traits, PID/STI exclusion, chosen regimen, hepatic/renal checks, and alcohol or latex counseling."
+      },
+      {
+        "fr": "Encourager un dépistage ITSS/VIH auprès d’un médecin, d’une IPS ou d’une clinique et transmettre l’avis de prise en charge au besoin.",
+        "en": "Recommend routine STI/HIV testing with a physician, NP, or clinic and transmit care documentation when indicated."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Entrée en vigueur le 2026-12-09 (décrets 1340-2026 et 1341-2026) : seules les patientes symptomatiques sont traitées en pharmacie; le traitement simultané d’un partenaire masculin relève d’un suivi médical.",
+      "en": "Effective 2026-12-09 (Orders in Council 1340-2026 and 1341-2026): only symptomatic patients are treated by the pharmacist; concurrent male partner treatment requires medical care."
+    }
+  },
+  "citations": [
+    {
+      "id": "inesss-pertes-vaginales-2024",
+      "authority": "INESSS",
+      "title": "Protocole médical national — Pertes vaginales inhabituelles : mesures diagnostiques et traitement pharmacologique",
+      "url": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Rapports/ITSS/INESSS_PMN_Pertes_vaginales.pdf",
+      "publishedDate": "2025-01-01"
+    },
+    {
+      "id": "cdc-bv-2021",
+      "authority": "CDC",
+      "title": "Sexually Transmitted Infections Treatment Guidelines — Bacterial Vaginosis",
+      "url": "https://www.cdc.gov/std/treatment-guidelines/bv.htm",
+      "publishedDate": "2021-07-23"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Monographies canadiennes",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Ordre des pharmaciens du Québec — Guide d’exercice : Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge de la patiente (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "pregnant_or_possible",
+      "type": "boolean",
+      "label": { "fr": "Grossesse confirmée ou retard menstruel faisant suspecter une grossesse ?", "en": "Confirmed or suspected pregnancy?" },
+      "showWhen": { "sex": ["female", "other", "undisclosed"] }
+    },
+    {
+      "id": "lactating_status",
+      "type": "boolean",
+      "label": { "fr": "Allaitement en cours ?", "en": "Currently breastfeeding?" },
+      "showWhen": { "sex": ["female", "other", "undisclosed"] }
+    },
+    {
+      "id": "acute_pelvic_emergency",
+      "type": "boolean",
+      "label": {
+        "fr": "Douleur abdominale ou pelvienne aiguë intense, fièvre élevée, frissons ou faiblesse marquée ?",
+        "en": "Severe acute abdominal/pelvic pain, high fever, chills, or marked systemic malaise?"
+      }
+    },
+    {
+      "id": "pid_bleeding_or_lesions",
+      "type": "boolean",
+      "label": {
+        "fr": "Dyspareunie profonde, douleur pelvienne, saignements vaginaux inhabituels ou lésions/ulcères/vésicules génitales ?",
+        "en": "Deep dyspareunia, pelvic discomfort, abnormal vaginal bleeding, or genital ulcers/vesicles/warts?"
+      }
+    },
+    {
+      "id": "recent_gyn_procedure_or_sti_risk",
+      "type": "boolean",
+      "label": {
+        "fr": "Pose/retrait de stérilet ou accouchement/IVG (< 30 j), antécédent d’AIP, ITSS (< 12 mois), partenaire symptomatique ou risque élevé d’ITSS ?",
+        "en": "IUD insertion/removal or delivery/abortion (< 30 d), prior PID, STI (< 12 mo), symptomatic partner, or high STI exposure risk?"
+      }
+    },
+    {
+      "id": "immunocompromised_status",
+      "type": "boolean",
+      "label": { "fr": "Immunosuppression connue ?", "en": "Known immunosuppression?" }
+    },
+    {
+      "id": "recurrent_or_failed_bv",
+      "type": "boolean",
+      "label": {
+        "fr": "Trois épisodes ou plus dans les 12 derniers mois, récidive en moins de 3 mois ou persistance après antibiothérapie récente ?",
+        "en": "Three or more episodes in the past 12 months, relapse within 3 months, or persistent symptoms after recent antibiotics?"
+      }
+    },
+    {
+      "id": "classic_bv_presentation",
+      "type": "boolean",
+      "label": {
+        "fr": "Pertes fluides homogènes blanchâtres ou grisâtres à odeur caractéristique de poisson (accentuée après rapport ou règles) avec prurit minime ou absent ?",
+        "en": "Thin homogeneous whitish-grey discharge with fishy odor (more noticeable after sex or menses) and minimal or absent itching?"
+      }
+    },
+    {
+      "id": "differential_yeast_trich_or_uti",
+      "type": "boolean",
+      "label": {
+        "fr": "Prurit vulvaire marqué, pertes épaisses caillebotées, sécrétions mousseuses jaune-vert ou brûlure mictionnelle ?",
+        "en": "Marked vulvar itching, thick curdy discharge, frothy yellow-green secretions, or urinary burning?"
+      }
+    },
+    {
+      "id": "nitroimidazole_allergy",
+      "type": "boolean",
+      "label": {
+        "fr": "Allergie ou hypersensibilité vraie confirmée aux nitro-imidazolés (métronidazole, tinidazole) ?",
+        "en": "Confirmed true allergy or hypersensitivity to nitroimidazoles (metronidazole, tinidazole)?"
+      }
+    },
+    {
+      "id": "alcohol_intake_planned",
+      "type": "boolean",
+      "label": {
+        "fr": "Consommation d’alcool prévue durant le traitement (ne constitue pas une allergie aux nitro-imidazolés) ?",
+        "en": "Alcohol consumption expected during therapy (not a true nitroimidazole allergy)?"
+      }
+    },
+    {
+      "id": "hepatic_or_renal_impairment",
+      "type": "boolean",
+      "label": {
+        "fr": "Insuffisance hépatique sévère (Child-Pugh C) ou insuffisance rénale sévère / dialyse connue ?",
+        "en": "Known severe hepatic impairment (Child-Pugh C) or severe renal impairment / dialysis?"
+      }
+    },
+    {
+      "id": "uses_latex_barriers",
+      "type": "boolean",
+      "label": {
+        "fr": "Utilisation actuelle de condoms en latex ou de diaphragme ?",
+        "en": "Current use of latex condoms or diaphragm?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "acute-pelvic-or-systemic-emergency",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Douleur pelvienne intense ou signes infectieux systémiques graves — urgence médicale immédiate (911 / urgences).",
+        "en": "Severe pelvic pain or acute systemic toxicity — immediate emergency department care (911)."
+      },
+      "when": { "questionId": "acute_pelvic_emergency", "equals": true },
+      "citationRef": "inesss-pertes-vaginales-2024"
+    },
+    {
+      "code": "pid-abnormal-bleeding-or-lesions",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Signes évocateurs d’atteinte inflammatoire pelvienne, de métrorragie ou d’ulcération génitale — examen clinique requis.",
+        "en": "Signs of pelvic inflammatory disease, abnormal uterine bleeding, or genital lesions — same-day medical exam required."
+      },
+      "when": { "questionId": "pid_bleeding_or_lesions", "equals": true },
+      "citationRef": "inesss-pertes-vaginales-2024"
+    },
+    {
+      "code": "pregnancy-obstetric-review",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Grossesse — suivi obstétrical requis; selon l’INESSS, éviter le métronidazole oral au 1er trimestre et privilégier un traitement local si requis par le médecin.",
+        "en": "Pregnancy — obstetric review required; per INESSS, avoid oral metronidazole in the 1st trimester and favor topical therapy if prescribed by MD/NP."
+      },
+      "when": { "questionId": "pregnant_or_possible", "equals": true },
+      "citationRef": "inesss-pertes-vaginales-2024"
+    },
+    {
+      "code": "post-gyn-or-sti-exposure",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Manipulation intra-utérine récente, partenaire symptomatique ou risque d’ITSS — examen pelvien et dépistage requis.",
+        "en": "Recent intrauterine instrumentation, symptomatic partner, or STI risk — pelvic exam and NAAT screening required."
+      },
+      "when": { "questionId": "recent_gyn_procedure_or_sti_risk", "equals": true },
+      "citationRef": "inesss-pertes-vaginales-2024"
+    },
+    {
+      "code": "age-under-14-exclusion",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Âge inférieur à 14 ans — évaluation médicale requise.",
+        "en": "Patient under 14 years of age — physician evaluation required."
+      },
+      "when": { "questionId": "age_years", "lte": 13 },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "age-50-plus-exclusion",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Âge de 50 ans ou plus — exclure une atrophie ou autre cause gynécologique auprès d’un médecin.",
+        "en": "Age 50 years or older — rule out postmenopausal or structural pathology with a physician."
+      },
+      "when": { "questionId": "age_years", "gte": 50 },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "immunocompromised-status-exclusion",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Immunosuppression connue — évaluation médicale requise avant d’amorcer le traitement.",
+        "en": "Known immunosuppression — medical evaluation required before initiating therapy."
+      },
+      "when": { "questionId": "immunocompromised_status", "equals": true },
+      "citationRef": "cdc-bv-2021"
+    },
+    {
+      "code": "recurrent-or-failed-bv",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Récidives fréquentes (>= 3/an, rechute < 3 mois) ou échec récent — bilan diagnostique complet et schéma prolongé médical requis.",
+        "en": "Frequent recurrence (>= 3/yr, < 3 mo relapse) or recent failure — formal diagnostic testing and extended medical therapy needed."
+      },
+      "when": { "questionId": "recurrent_or_failed_bv", "equals": true },
+      "citationRef": "cdc-bv-2021"
+    },
+    {
+      "code": "nitroimidazole-allergy-select-clindamycin",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Allergie vraie aux nitro-imidazolés — éviter le métronidazole (oral et gel) et sélectionner la clindamycine vaginale ou orale (si intolérance locale).",
+        "en": "True nitroimidazole allergy — avoid oral and vaginal metronidazole and select vaginal clindamycin (or oral clindamycin if topical unsuitable)."
+      },
+      "when": { "questionId": "nitroimidazole_allergy", "equals": true },
+      "citationRef": "cdc-bv-2021"
+    },
+    {
+      "code": "alcohol-intake-guidance-nuance",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Alcool prévu — les CDC 2021 ont retiré l’obligation d’abstinence, mais l’INESSS et les monographies canadiennes maintiennent la prudence (effet disulfirame); ne pas confondre avec une allergie.",
+        "en": "Alcohol planned — CDC 2021 removed the abstinence mandate, though Canadian monographs/INESSS still advise disulfiram-like caution; never mistake alcohol intake for metronidazole allergy."
+      },
+      "when": { "questionId": "alcohol_intake_planned", "equals": true },
+      "citationRef": "cdc-bv-2021"
+    },
+    {
+      "code": "severe-hepatic-or-renal-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Atteinte hépatique sévère (Child-Pugh C) : réduire le métronidazole oral d’environ 50 % (ex. 500 mg DIE) ou privilégier la voie vaginale; surveiller l’accumulation en insuffisance rénale sévère/anurie.",
+        "en": "Severe hepatic impairment (Child-Pugh C): reduce oral metronidazole dose by ~50% (e.g., 500 mg daily) or prefer intravaginal therapy; monitor accumulation in severe renal failure/anuria."
+      },
+      "when": { "questionId": "hepatic_or_renal_impairment", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "lactation-regimen-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Allaitement — le gel vaginal de métronidazole 0,75 % (passage minime) est souvent privilégié; le métronidazole oral reste compatible (surveiller selles molles/muguet chez le nourrisson).",
+        "en": "Lactation — metronidazole 0.75% vaginal gel (minimal transfer) is often favored; oral metronidazole remains compatible (monitor infant for loose stools or oral thrush)."
+      },
+      "when": { "questionId": "lactating_status", "equals": true },
+      "citationRef": "inesss-pertes-vaginales-2024"
+    },
+    {
+      "code": "latex-barrier-clindamycin-warning",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Usage de condoms en latex ou diaphragme — éviter la crème vaginale de clindamycine à base huileuse (fragilise le latex >= 5 j post-traitement) et préférer le métronidazole oral ou gel aqueux.",
+        "en": "Latex condom or diaphragm use — avoid oil-based clindamycin vaginal cream (weakens latex for >= 5 d post-therapy) and prefer oral or water-based gel metronidazole."
+      },
+      "when": { "questionId": "uses_latex_barriers", "equals": true },
+      "citationRef": "cdc-bv-2021"
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-pelvic-emergency",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence médicale immédiate / 911", "en": "Immediate emergency referral / 911" },
+      "rationale": {
+        "fr": "Symptômes pelviens sévères ou fièvre élevée évoquant une infection pelvienne compliquée ou une urgence chirurgicale.",
+        "en": "Severe pelvic pain or high fever suggesting complicated pelvic infection or acute surgical emergency."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "inesss-pertes-vaginales-2024"
+    },
+    {
+      "id": "medical-exclusion-referral",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Orientation médicale prioritaire (exclusion clinique ou risque ITSS/AIP)", "en": "Priority medical referral (exclusion or STI/PID risk)" },
+      "rationale": {
+        "fr": "Présence de grossesse, âge hors 14–49 ans, immunosuppression, récidive fréquente, saignement anormal, lésion ou exposition ITSS/geste gynécologique.",
+        "en": "Presence of pregnancy, age outside 14–49 years, immunosuppression, frequent recurrence, abnormal bleeding, genital lesions, or STI/procedure risk."
+      },
+      "when": {
+        "any": [
+          { "redFlagSeverity": "refer-md-same-day" },
+          { "questionId": "immunocompromised_status", "equals": true }
+        ]
+      },
+      "citationRef": "inesss-pertes-vaginales-2024"
+    },
+    {
+      "id": "differential-diagnosis-evaluation",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Évaluation différentielle (candidose, trichomonase ou infection urinaire)", "en": "Differential assessment (candidiasis, trichomoniasis, or UTI)" },
+      "rationale": {
+        "fr": "Signes évocateurs d’une vaginite à levures, d’une trichomonase ou d’une infection urinaire (y compris tableau mixte); nécessite un examen et prélèvement médical.",
+        "en": "Features suggesting vulvovaginal candidiasis, trichomoniasis, or UTI (including mixed presentations); refer for diagnostic confirmation."
+      },
+      "when": {
+        "all": [
+          { "questionId": "differential_yeast_trich_or_uti", "equals": true }
+        ]
+      },
+      "citationRef": "cdc-bv-2021"
+    },
+    {
+      "id": "initiate-bv-therapy",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer le traitement ciblé de la vaginose bactérienne", "en": "Initiate targeted bacterial vaginosis therapy" },
+      "rationale": {
+        "fr": "Présentation clinique typique sans diagnostic différentiel ni exclusion; choisir métronidazole oral/gel ou clindamycine vaginale selon l’allaitement, les allergies et la contraception.",
+        "en": "Typical symptomatic BV without differential symptoms or exclusions; select oral/topical metronidazole or vaginal clindamycin based on lactation, allergies, and barrier use."
+      },
+      "when": {
+        "all": [
+          { "questionId": "classic_bv_presentation", "equals": true },
+          { "questionId": "differential_yeast_trich_or_uti", "equals": false }
+        ]
+      },
+      "citationRef": "inesss-pertes-vaginales-2024"
+    },
+    {
+      "id": "atypical-or-asymptomatic-observation",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Confirmation diagnostique clinique avant antibiothérapie", "en": "Clinical diagnostic confirmation before antibiotics" },
+      "rationale": {
+        "fr": "Pertes atypiques ou absence de critères cliniques clairs; éviter un traitement empirique inutile et orienter vers un examen avec pH vaginal, test KOH et dépistage ITSS.",
+        "en": "Atypical discharge or unclear clinical criteria; avoid unnecessary empiric antibiotics and advise clinic testing (vaginal pH, whiff/microscopy, STI screen)."
+      },
+      "when": { "fallback": true },
+      "citationRef": "cdc-bv-2021"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "metronidazole-po-first-line",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Metronidazole",
+      "route": "PO",
+      "regimen": { "fr": "500 mg PO BID", "en": "500 mg PO BID" },
+      "duration": { "fr": "7 jours", "en": "7 days" },
+      "cautions": {
+        "fr": "Prendre avec aliments si inconfort gastrique. CDC 2021 : abstinence alcool non requise, mais monographies canadiennes/INESSS notent prudence disulfirame (ne pas confondre avec allergie). Child-Pugh C : réduire la dose de ~50 %; prudence si ClCr sévère/anurie. Compatible latex.",
+        "en": "Take with food if GI upset occurs. CDC 2021 removed alcohol abstinence mandate, while Canadian labels/INESSS retain disulfiram caution (do not mistake for allergy). Child-Pugh C: reduce dose ~50%; caution in severe renal failure/anuria. Latex compatible."
+      },
+      "citationRef": "cdc-bv-2021"
+    },
+    {
+      "id": "metronidazole-vaginal-gel-first-line",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Metronidazole",
+      "route": "Intravaginal gel",
+      "regimen": { "fr": "Gel vaginal 0,75 % : 1 applicateur (5 g) intravaginal DIE au coucher", "en": "0.75% vaginal gel: 1 applicatorful (5 g) intravaginally once daily at bedtime" },
+      "duration": { "fr": "5 jours", "en": "5 days" },
+      "cautions": {
+        "fr": "Formule aqueuse compatible avec le latex; passage systémique minime (souvent privilégiée durant l’allaitement, pour éviter les effets GI ou en insuffisance hépatique/rénale sévère).",
+        "en": "Water-based gel compatible with latex condoms; minimal systemic absorption (often preferred in lactation, for GI tolerability, or in severe hepatic/renal impairment)."
+      },
+      "citationRef": "inesss-pertes-vaginales-2024"
+    },
+    {
+      "id": "clindamycin-vaginal-cream-first-line",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Clindamycin",
+      "route": "Intravaginal cream",
+      "regimen": { "fr": "Crème vaginale 2 % : 1 applicateur (5 g) intravaginal DIE au coucher", "en": "2% vaginal cream: 1 applicatorful (5 g) intravaginally once daily at bedtime" },
+      "duration": { "fr": "7 jours", "en": "7 days" },
+      "cautions": {
+        "fr": "Base huileuse fragilisant les condoms en latex et diaphragmes pendant le traitement et au moins 5 jours après l’arrêt; utile si intolérance aux nitro-imidazolés.",
+        "en": "Oil-based cream weakens latex condoms and diaphragms during use and for at least 5 days afterward; preferred when nitroimidazoles are contraindicated."
+      },
+      "citationRef": "cdc-bv-2021"
+    },
+    {
+      "id": "clindamycin-po-second-line",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Clindamycin",
+      "route": "PO",
+      "regimen": { "fr": "300 mg PO BID", "en": "300 mg PO BID" },
+      "duration": { "fr": "7 jours", "en": "7 days" },
+      "cautions": {
+        "fr": "Option de rechange systémique si métronidazole et voies vaginales inappropriés; surveiller l’apparition de diarrhée associée à C. difficile.",
+        "en": "Systemic alternative when metronidazole and vaginal options are unsuitable; monitor for C. difficile–associated diarrhea."
+      },
+      "citationRef": "cdc-bv-2021"
+    },
+    {
+      "id": "lactation-intravaginal-metronidazole",
+      "line": "special-population",
+      "population": "lactation",
+      "medicationInn": "Metronidazole",
+      "route": "Intravaginal gel",
+      "regimen": { "fr": "Gel vaginal 0,75 % DIE x 5 j (absorption faible; métronidazole 500 mg PO BID x 7 j aussi compatible)", "en": "0.75% vaginal gel daily x 5 d (low systemic transfer; oral metronidazole 500 mg BID x 7 d also compatible)" },
+      "duration": { "fr": "5 à 7 jours", "en": "5 to 7 days" },
+      "cautions": {
+        "fr": "Surveiller les selles molles ou la candidose buccale chez le nourrisson allaité si la voie orale est choisie.",
+        "en": "Monitor breastfed infant for loose stools or oral thrush if oral regimen is selected."
+      },
+      "citationRef": "inesss-pertes-vaginales-2024"
+    },
+    {
+      "id": "pregnancy-md-managed",
+      "line": "special-population",
+      "population": "pregnancy",
+      "medicationInn": "Metronidazole",
+      "route": "PO",
+      "regimen": { "fr": "Prise en charge médicale en grossesse (INESSS : éviter le métronidazole oral au 1er trimestre; voie vaginale ou clindamycine selon avis obstétrical)", "en": "Physician-directed care in pregnancy (INESSS: avoid oral metronidazole in 1st trimester; topical/clindamycin or later oral therapy per obstetric guidance)" },
+      "duration": { "fr": "7 jours (selon prescription médicale)", "en": "7 days (per physician prescription)" },
+      "cautions": {
+        "fr": "Le traitement de la vaginose symptomatique en grossesse réduit le risque obstétrical, mais exige une évaluation médicale/IPS et d’éviter le métronidazole oral au 1er trimestre.",
+        "en": "Treating symptomatic BV during pregnancy lowers obstetric risk, but requires physician/NP management and avoiding oral metronidazole during the 1st trimester."
+      },
+      "citationRef": "inesss-pertes-vaginales-2024"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "avoid-vaginal-douching",
+      "label": {
+        "fr": "Cesser toute douche vaginale, savon parfumé ou lingette irritante qui perturbent le microbiote lactobacillaire et favorisent les rechutes.",
+        "en": "Avoid vaginal douching, scented washes, or irritating wipes that disrupt protective lactobacilli and promote recurrence."
+      },
+      "citationRef": "cdc-bv-2021"
+    },
+    {
+      "id": "sexual-precautions-and-sti-screening",
+      "label": {
+        "fr": "S’abstenir de rapports sexuels ou utiliser systématiquement un condom pendant le traitement (attention au latex >= 5 jours après la crème de clindamycine) et planifier un dépistage ITSS/VIH.",
+        "en": "Abstain from intercourse or use condoms consistently during treatment (avoid latex for >= 5 days after clindamycin cream) and arrange STI/HIV screening."
+      },
+      "citationRef": "inesss-pertes-vaginales-2024"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "fu-48-72h-response",
+      "timeframe": { "fr": "48 à 72 heures", "en": "48 to 72 hours" },
+      "criteria": { "fr": "Atténuation de l’odeur et des pertes vaginales, sans apparition de douleur pelvienne ni de fièvre.", "en": "Reduction in odor and discharge without emerging pelvic pain or fever." },
+      "actionIfNotImproved": { "fr": "Référer vers un médecin ou une IPS si aggravation, fièvre, douleur pelvienne ou absence d’amélioration.", "en": "Refer to a physician or NP if symptoms worsen, fail to improve, or fever/pelvic pain develops." },
+      "citationRef": "inesss-pertes-vaginales-2024"
+    },
+    {
+      "id": "fu-end-of-course-sti",
+      "timeframe": { "fr": "Fin du traitement (jour 7) et suivi ITSS", "en": "End of therapy (day 7) and STI screening" },
+      "criteria": { "fr": "Résolution complète des symptômes et confirmation du dépistage ITSS/VIH; noter qu’une candidose secondaire peut survenir après antibiothérapie.", "en": "Complete symptom resolution and STI/HIV testing completion; monitor for post-antibiotic vaginal candidiasis." },
+      "actionIfNotImproved": { "fr": "Orienter vers un examen gynécologique avec prélèvement (pH > 4,5, cellules cibles, test aux amines et TAAN ITSS) et discuter des options en cas de récidives.", "en": "Refer for pelvic exam and laboratory workup (vaginal pH, clue cells, KOH whiff test, STI NAATs) and recurrent BV management." },
+      "citationRef": "cdc-bv-2021"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "screen-pid-and-pregnancy", "label": { "fr": "Écarter grossesse, atteinte inflammatoire pelvienne, saignement anormal et risque d’ITSS.", "en": "Rule out pregnancy, pelvic inflammatory disease, abnormal bleeding, and STI risk." }, "citationRef": "inesss-pertes-vaginales-2024" },
+    { "id": "confirm-differential", "label": { "fr": "Différencier la présentation typique de BV de la candidose vulvovaginale et de la trichomonase.", "en": "Differentiate typical BV from vulvovaginal candidiasis and trichomoniasis." }, "citationRef": "cdc-bv-2021" },
+    { "id": "counsel-latex-alcohol-sti", "label": { "fr": "Couvrir la nuance alcool (CDC 2021 vs monographie), l’ajustement Child-Pugh C/rénal, le latex (clindamycine) et le dépistage ITSS/VIH.", "en": "Counsel on alcohol guidance nuance (CDC 2021 vs Canadian label), Child-Pugh C/renal checks, latex warning (clindamycin), and STI/HIV screening." }, "citationRef": "opq-pl67" }
+  ],
+  "actionTemplates": [
+    { "id": "record-bv-assessment", "label": { "fr": "Consigner l’évaluation PL 67, l’exclusion d’AIP/ITSS et les consignes de suivi au dossier local.", "en": "Document Bill 67 assessment, PID/STI exclusion, and follow-up guidance in local chart." } },
+    { "id": "notify-primary-care", "label": { "fr": "Transmettre l’avis de prescription ou de référence ITSS au médecin traitant ou à l’IPS.", "en": "Send prescribing or STI referral summary to primary care physician or NP." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-pl67-vaginose-bacterienne"
+  ]
+}

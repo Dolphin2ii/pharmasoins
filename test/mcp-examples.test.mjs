@@ -18,6 +18,9 @@ const EXPECTED_READ_TOOLS = [
   'get_document',
   'search_products',
   'search_graph',
+  'search_protocols',
+  'get_protocol',
+  'semantic_clinical_search',
 ];
 
 const SECRET_PATTERN = /(Bearer\s+[A-Za-z0-9._-]{12,}|sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{16,}|ghu_[A-Za-z0-9]{16,})/;
@@ -49,16 +52,19 @@ test('all MCP example JSON files match their target client config shapes without
 
   const spec = readJson('generic-streamable-http.json');
   assert.equal(spec.url, MCP_URL);
-  assert.equal(spec.expectedContextGraphId, 'aipharmagent');
+  assert.equal(spec.expectedContextGraphId, 'pharmasoins');
   assert.equal(spec.readOnly, true);
   assert.match(spec._note || '', /pseudoconfig/i);
 });
 
-test('docs/mcp-ai-harnesses.md documents all 8 tools, fork env vars, rate limits, and embeds no secrets', () => {
+test('docs/mcp-ai-harnesses.md documents all 11 tools, fork env vars, rate limits, and embeds no secrets', () => {
   const guide = fs.readFileSync(GUIDE_PATH, 'utf8');
   assert.equal(SECRET_PATTERN.test(guide), false, 'MCP guide must not contain real tokens or secrets');
   assert.ok(guide.includes(MCP_URL));
+  assert.ok(guide.includes('pharmasoins'));
+  assert.ok(guide.includes('legacyArchiveContextGraphId'));
   assert.ok(guide.includes('aipharmagent'));
+  assert.ok(guide.includes('pharmasoinsContextGraphId'));
   assert.ok(guide.includes('AIPHARM_MCP_HOST=127.0.0.1'));
   assert.ok(guide.includes('60 reads/min'));
   for (const tool of EXPECTED_READ_TOOLS) {

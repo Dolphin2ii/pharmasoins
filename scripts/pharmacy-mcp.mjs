@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Local, read-only MCP bridge for the Pharmasoins pharmacy workspace. It never writes a case, a note,
-// a booking or a claim. Every payload leaving the workspace is stripped of nominative fields and then
-// asserted again, so a schema drift fails closed instead of forwarding a name or a health identifier.
+// Local MCP bridge for the Pharmasoins pharmacy workspace. It is read-only for clinical dossiers
+// except explicit zero-PII follow-up scheduling (`create_case_followup`), and never writes patient
+// notes, assessments, or nominative fields. Every payload entering or leaving the bridge is screened
+// for nominative fields and identifier patterns so schema drift fails closed before network egress.
 //
 // Environment:
 //   PHARMASOINS_ORIGIN        pharmacy workspace origin (default http://127.0.0.1:8795)
@@ -19,6 +20,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
+import { INTAKE_PHI } from './curate.mjs';
 import { createPharmacyCaseGraph } from './pharmacy-graph.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -101,6 +103,36 @@ function sanitize(payload, label) {
   if (removed.length) console.error(`pharmacy-mcp: stripped ${removed.length} nominative field(s) from ${label}`);
   assertZeroPiiPayload(payload, label);
   return payload;
+}
+
+const OUTBOUND_RAMQ_RE = /(?<![\p{L}\p{N}])(?!(?:PMID|ISSN|ISBN)(?![\p{L}\p{N}]))(?:[A-Z]{4}(?:\d{8}|[\s-]\d{4}[\s-]\d{4})|[a-z]{4}\d{8})(?![\p{L}\p{N}])/u;
+const OUTBOUND_PHONE_RE = /(?<!\d)(?:\+?1[-.\s]?)?(?:\(\d{3}\)|\d{3})[-.\s]?\d{3}[-.\s]?\d{4}(?!\d)/;
+const OUTBOUND_EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
+
+export function assertNoOutboundPiiText(value, label = '$') {
+  if (typeof value === 'string') {
+    if (
+      INTAKE_PHI.test(value)
+      || OUTBOUND_RAMQ_RE.test(value)
+      || OUTBOUND_PHONE_RE.test(value)
+      || OUTBOUND_EMAIL_RE.test(value)
+    ) {
+      const error = new Error(`pii-text-refused: ${label}`);
+      error.code = 'pii-text-refused';
+      throw error;
+    }
+    return value;
+  }
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => assertNoOutboundPiiText(item, `${label}[${index}]`));
+    return value;
+  }
+  if (value && typeof value === 'object') {
+    for (const [key, item] of Object.entries(value)) {
+      assertNoOutboundPiiText(item, `${label}.${key}`);
+    }
+  }
+  return value;
 }
 
 function cookieHeader(raw) {
@@ -339,14 +371,15 @@ function parseRpcPayload(text, contentType) {
 function createEvidenceClient({ url, token, fetchImpl }) {
   const endpoint = typeof url === 'string' ? url.trim() : '';
   const bearer = typeof token === 'string' ? token.trim() : '';
-  if (!endpoint || !bearer) return null;
+  if (!endpoint) return null;
   let sessionId = null;
+  let initialized = false;
   let nextId = 1;
   async function rpc(method, params, notify = false) {
     const headers = {
       'content-type': 'application/json',
       accept: 'application/json, text/event-stream',
-      authorization: `Bearer ${bearer}`,
+      ...(bearer ? { authorization: `Bearer ${bearer}` } : {}),
     };
     if (sessionId) headers['mcp-session-id'] = sessionId;
     const body = notify
@@ -371,7 +404,10 @@ function createEvidenceClient({ url, token, fetchImpl }) {
   }
   return {
     async call(name, args) {
-      if (!sessionId) await initialize();
+      if (!initialized) {
+        await initialize();
+        initialized = true;
+      }
       return rpc('tools/call', { name, arguments: args });
     },
   };
@@ -386,8 +422,8 @@ export function createPharmacyMcpServer(options = {}) {
     fetchImpl,
   });
   const evidence = options.evidence ?? createEvidenceClient({
-    url: options.evidenceUrl ?? env.PHARMASOINS_MCP_URL,
-    token: options.evidenceToken ?? env.AIPHARMAGENT_READER_TOKEN,
+    url: options.evidenceUrl ?? env.PHARMASOINS_MCP_URL ?? (env.MCP_ORIGIN ? `${String(env.MCP_ORIGIN).replace(/\/$/, '')}/mcp` : ''),
+    token: options.evidenceToken ?? env.AIPHARM_READER_TOKEN ?? env.AIPHARMAGENT_READER_TOKEN,
     fetchImpl,
   });
   let lazyGraph = options.graph ?? null;
@@ -512,6 +548,7 @@ export function createPharmacyMcpServer(options = {}) {
   }, async ({ caseCode, id, firstDueOn, plannedCount = 1, intervalDays = 14, actType = 'suivi-clinique', urgency = 'non-urgent', note }) => {
     if (!caseCode && !id) throw new Error('Provide caseCode or id');
     if (!validIsoDate(firstDueOn)) throw new Error('firstDueOn must be a real calendar date in YYYY-MM-DD');
+    if (note) assertNoOutboundPiiText({ note }, 'create_case_followup');
     const body = {
       ...(caseCode ? { caseCode } : {}),
       ...(id ? { id } : {}),
@@ -592,11 +629,52 @@ export function createPharmacyMcpServer(options = {}) {
         term: z.string().min(2).max(120), topic: z.string().min(2).max(120).optional(),
         limit: z.number().int().min(1).max(20).optional(), asOf: z.string().regex(DATE_RE).optional(),
       },
-    }, async (input) => json(await evidence.call('search_evidence', input)));
+    }, async (input) => {
+      assertNoOutboundPiiText(input, 'search_evidence');
+      return json(await evidence.call('search_evidence', input));
+    });
     server.registerTool('get_evidence', {
       description: 'Forward get_evidence to the read-only clinical SWM graph, keeping citations and the automated-versus-human verification distinction.',
       inputSchema: { id: z.string().max(500), asOf: z.string().regex(DATE_RE).optional() },
     }, async (input) => json(await evidence.call('get_evidence', input)));
+    server.registerTool('search_protocols', {
+      description: 'Search Pharmasoins structured clinical protocols in the pharmasoins DKG context graph (Bill 67 / PL-67, bilingual FR/EN). Zero patient data.',
+      inputSchema: {
+        query: z.string().max(300).optional(),
+        topic: z.string().max(120).optional(),
+        framework: z.string().max(60).optional(),
+        category: z.string().max(80).optional(),
+        limit: z.number().int().min(1).max(50).optional(),
+        language: z.enum(['fr', 'en']).optional(),
+      },
+    }, async (input) => {
+      assertNoOutboundPiiText(input, 'search_protocols');
+      return json(await evidence.call('search_protocols', input));
+    });
+    server.registerTool('get_protocol', {
+      description: 'Retrieve one complete Pharmasoins clinical protocol by identifier from the pharmasoins DKG context graph.',
+      inputSchema: {
+        id: z.string().min(2).max(200),
+        language: z.enum(['fr', 'en']).optional(),
+      },
+    }, async (input) => json(await evidence.call('get_protocol', input)));
+    server.registerTool('semantic_clinical_search', {
+      description: 'Semantic bilingual French/English search over Pharmasoins DKG clinical protocols and reference catalog. Never accepts patient-identifying data.',
+      inputSchema: {
+        query: z.string().max(600).optional(),
+        motifs: z.array(z.string().max(120)).max(20).optional(),
+        clinicalDomain: z.string().max(120).optional(),
+        category: z.string().max(120).optional(),
+        medications: z.array(z.string().max(120)).max(25).optional(),
+        allergies: z.array(z.string().max(120)).max(20).optional(),
+        limit: z.number().int().min(1).max(20).optional(),
+        includeCatalog: z.boolean().optional(),
+        language: z.enum(['fr', 'en']).optional(),
+      },
+    }, async (input) => {
+      assertNoOutboundPiiText(input, 'semantic_clinical_search');
+      return json(await evidence.call('semantic_clinical_search', input));
+    });
   }
 
   const originalClose = server.close.bind(server);

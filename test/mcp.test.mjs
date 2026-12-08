@@ -39,7 +39,9 @@ test("reader can read graph_info and cannot write or skip the token", async () =
     assert.equal(pubInfoRes.status, 200);
     const pubInfo = JSON.parse(await toolText(pubInfoRes));
     assert.equal(pubInfo.access, "public-reader");
-    assert.equal(pubInfo.contextGraphId, "aipharmagent");
+    assert.equal(pubInfo.contextGraphId, "pharmasoins");
+    assert.equal(pubInfo.legacyArchiveContextGraphId, "aipharmagent");
+    assert.match(pubInfo.dkgContextGraphId, /pharmasoins$/);
 
     process.env.AIPHARM_PUBLIC_READ = "false";
     const denied = await fetch(`${base}/mcp`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
@@ -63,7 +65,8 @@ test("reader can read graph_info and cannot write or skip the token", async () =
       });
       assert.equal(ok.status, 200);
       const info = JSON.parse(await toolText(ok));
-      assert.equal(info.contextGraphId, "aipharmagent");
+      assert.equal(info.contextGraphId, "pharmasoins");
+      assert.equal(info.legacyArchiveContextGraphId, "aipharmagent");
       assert.equal(info.access, "reader");
 
       const evidenceResponse = await fetch(`${base}/mcp`, {
@@ -219,11 +222,11 @@ test("owner and reader tool surfaces, get_evidence, 401 and capacity over Stream
     });
     assert.equal(pubListRes.status, 200);
     const pubTools = JSON.parse(await toolText(pubListRes)).result.tools.map((tool) => tool.name).sort();
-    assert.deepEqual(pubTools, ["get_document", "get_evidence", "graph_info", "list_topics", "search_catalog", "search_evidence", "search_graph", "search_products"]);
+    assert.deepEqual(pubTools, ["get_document", "get_evidence", "get_protocol", "graph_info", "list_topics", "search_catalog", "search_evidence", "search_graph", "search_products", "search_protocols", "semantic_clinical_search"]);
 
     const list = (token) => rpc(base, token, { jsonrpc: "2.0", id: 10, method: "tools/list", params: {} });
     const readerTools = JSON.parse((await list("e2e-reader-token")).text).result.tools.map((tool) => tool.name).sort();
-    for (const name of ["get_document", "get_evidence", "graph_info", "list_topics", "search_catalog", "search_evidence", "search_graph", "search_products"]) assert.ok(readerTools.includes(name), name);
+    for (const name of ["get_document", "get_evidence", "get_protocol", "graph_info", "list_topics", "search_catalog", "search_evidence", "search_graph", "search_products", "search_protocols", "semantic_clinical_search"]) assert.ok(readerTools.includes(name), name);
     assert.equal(readerTools.includes("stage_source"), false, "a reader can never stage a source");
 
     const ownerTools = JSON.parse((await list("e2e-owner-token")).text).result.tools.map((tool) => tool.name);
@@ -237,7 +240,8 @@ test("owner and reader tool surfaces, get_evidence, 401 and capacity over Stream
     assert.match(deniedStage.text, /not found|unknown|error/i);
 
     const info = JSON.parse((await rpc(base, "e2e-reader-token", { jsonrpc: "2.0", id: 11, method: "tools/call", params: { name: "graph_info", arguments: {} } })).text);
-    assert.equal(info.contextGraphId, "aipharmagent");
+    assert.equal(info.contextGraphId, "pharmasoins");
+    assert.equal(info.legacyArchiveContextGraphId, "aipharmagent");
     assert.equal(info.view, "shared-working-memory");
 
     const evidence = JSON.parse((await rpc(base, "e2e-reader-token", {
@@ -302,4 +306,254 @@ test("POST /mcp rejects malformed JSON and oversized payloads with bounded JSON 
   } finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }
+});
+
+test("/api/clinical-search and /api/protocols enforce Zod bounds, JSON errors, and curation warnings", async () => {
+  const originalFetch = global.fetch;
+  global.fetch = async (url, opts) => {
+    if (!String(url).includes("/api/query")) return originalFetch(url, opts);
+    return new Response(JSON.stringify({ result: { bindings: [] } }), { status: 200 });
+  };
+  const server = await appServer();
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const malformed = await fetch(`${base}/api/clinical-search`, {
+      method: "POST",
+      headers: { authorization: "Bearer test-reader-token", "content-type": "application/json" },
+      body: '{"query":',
+    });
+    assert.equal(malformed.status, 400);
+    assert.match(malformed.headers.get("content-type") || "", /^application\/json/);
+    const malformedJson = await malformed.json();
+    assert.equal(malformedJson.error, "Invalid JSON");
+
+    const badSearch = await fetch(`${base}/api/clinical-search`, {
+      method: "POST",
+      headers: { authorization: "Bearer test-reader-token", "content-type": "application/json" },
+      body: JSON.stringify({ query: "x".repeat(650) }),
+    });
+    assert.equal(badSearch.status, 400);
+    assert.equal((await badSearch.json()).error, "Invalid request parameters");
+
+    const badProtos = await fetch(`${base}/api/protocols?limit=999`, {
+      headers: { authorization: "Bearer test-reader-token" },
+    });
+    assert.equal(badProtos.status, 400);
+
+    const okProtos = await fetch(`${base}/api/protocols?limit=10`, {
+      headers: { authorization: "Bearer test-reader-token" },
+    });
+    assert.equal(okProtos.status, 200);
+    const okJson = await okProtos.json();
+    assert.match(okJson.warning, /automatically curated; not human verified/);
+  } finally {
+    global.fetch = originalFetch;
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
+});
+
+test("pharmasoins-graph functions, /api/clinical-search happy path, and pharmacy-mcp outbound PII & stateless single-init work", async () => {
+  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+  const { InMemoryTransport } = await import("@modelcontextprotocol/sdk/inMemory.js");
+  const {
+    clearPharmasoinsGraphCache,
+    listPharmasoinsProtocols,
+    searchProtocols,
+    getProtocol,
+    searchClinicalKnowledge,
+  } = await import("../pharmasoins-graph.mjs");
+  const {
+    assertNoOutboundPiiText,
+    createPharmacyMcpServer,
+  } = await import("../scripts/pharmacy-mcp.mjs");
+
+  const protoUri = "https://pharmasoins.ca/ka/protocol/pl67-pharyngite-streptocoque";
+  const mockBindings = [
+    { s: { value: protoUri }, p: { value: "http://www.w3.org/1999/02/22-rdf-syntax-ns#type" }, o: { value: "https://pharmasoins.ca/ontology#ClinicalProtocol" } },
+    { s: { value: protoUri }, p: { value: "http://purl.org/dc/terms/identifier" }, o: { value: "pl67-pharyngite-streptocoque" } },
+    { s: { value: protoUri }, p: { value: "http://purl.org/dc/terms/title" }, o: { value: "Pharyngite streptococcique", "xml:lang": "fr" } },
+    { s: { value: protoUri }, p: { value: "http://purl.org/dc/terms/description" }, o: { value: "Évaluation INESSS en pharmacie", "xml:lang": "fr" } },
+    { s: { value: protoUri }, p: { value: "https://pharmasoins.ca/ontology#framework" }, o: { value: "PL67" } },
+    { s: { value: protoUri }, p: { value: "https://pharmasoins.ca/ontology#category" }, o: { value: "minor-ailment-pl67" } },
+    { s: { value: protoUri }, p: { value: "https://pharmasoins.ca/ontology#curationLabel" }, o: { value: "automatically curated; not human verified" } },
+    { s: { value: protoUri }, p: { value: "https://pharmasoins.ca/ontology#humanVerification" }, o: { value: "unverified" } },
+    { s: { value: `${protoUri}#cit-1` }, p: { value: "http://www.w3.org/1999/02/22-rdf-syntax-ns#type" }, o: { value: "https://pharmasoins.ca/ontology#PrimaryCitation" } },
+    { s: { value: `${protoUri}#cit-1` }, p: { value: "https://pharmasoins.ca/ontology#officialUrl" }, o: { value: "https://www.inesss.qc.ca/doc" } },
+    { s: { value: `${protoUri}#cit-1` }, p: { value: "http://purl.org/dc/terms/title" }, o: { value: "Guide INESSS pharyngite", "xml:lang": "fr" } },
+  ];
+  const indexRows = [
+    {
+      protocol: { value: protoUri },
+      id: { value: "pl67-pharyngite-streptocoque" },
+      title: { value: "Pharyngite streptococcique", "xml:lang": "fr" },
+      description: { value: "Évaluation INESSS en pharmacie", "xml:lang": "fr" },
+      framework: { value: "PL67" },
+      category: { value: "minor-ailment-pl67" },
+      verificationStatus: { value: "community-proposed" },
+      curationLabel: { value: "automatically curated; not human verified" },
+      humanVerification: { value: "unverified" },
+    },
+  ];
+  const mockSparql = (sparql) => {
+    if (String(sparql).includes("SELECT ?protocol ?id ?title")) return indexRows;
+    if (String(sparql).includes("SELECT ?s ?p ?o")) return mockBindings;
+    return [];
+  };
+  const mockRequest = async (_method, _path, body) => ({ result: { bindings: mockSparql(body?.sparql) } });
+
+  const listed = await listPharmasoinsProtocols({ limit: 5, request: mockRequest });
+  assert.equal(listed.protocols.length, 1);
+  assert.equal(listed.protocols[0].id, "pl67-pharyngite-streptocoque");
+  assert.match(listed.warning, /automatically curated; not human verified/);
+
+  const searched = await searchProtocols({ query: "pharyngite", request: mockRequest });
+  assert.equal(searched.protocols.length, 1);
+
+  const fetchedProto = await getProtocol("pl67-pharyngite-streptocoque", { request: mockRequest });
+  assert.equal(fetchedProto.protocol.id, "pl67-pharyngite-streptocoque");
+
+  const sem = await searchClinicalKnowledge({ query: "pharyngite", includeCatalog: false, request: mockRequest });
+  assert.ok(sem.matchedProtocols.length >= 1);
+  assert.match(sem.warning, /automatically curated; not human verified/);
+
+  // Outbound text PII guard catches RAMQ, phone, and email while allowing PubMed IDs like PMID 32118725.
+  assert.doesNotThrow(() => assertNoOutboundPiiText({ query: "biotine PMID 32118725" }, "test"));
+  assert.throws(() => assertNoOutboundPiiText({ query: "ABCD 1234 5678" }, "test"), /pii-text-refused/);
+  assert.throws(() => assertNoOutboundPiiText({ note: "Appeler 514-555-0199" }, "test"), /pii-text-refused/);
+  assert.throws(() => assertNoOutboundPiiText({ query: "patient@example.com" }, "test"), /pii-text-refused/);
+
+  // Stateless Streamable HTTP evidence bridge initializes only once across repeated calls without mcp-session-id.
+  const rpcMethods = [];
+  const bridgeServer = createPharmacyMcpServer({
+    origin: "http://127.0.0.1:8795",
+    evidenceUrl: "https://mcp.example.invalid/mcp",
+    fetchImpl: async (_url, opts) => {
+      const body = JSON.parse(opts.body);
+      rpcMethods.push(body.method);
+      return new Response(JSON.stringify({ jsonrpc: "2.0", id: body.id ?? 1, result: { content: [{ type: "text", text: "{}" }] } }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    },
+  });
+  const client = new Client({ name: "mcp-wave3a-test", version: "1.0.0" });
+  const [cTransport, sTransport] = InMemoryTransport.createLinkedPair();
+  await Promise.all([bridgeServer.connect(sTransport), client.connect(cTransport)]);
+  try {
+    const blocked = await client.callTool({ name: "search_protocols", arguments: { query: "ABCD 1234 5678" } });
+    assert.equal(blocked.isError, true);
+    assert.match(blocked.content?.[0]?.text || "", /pii-text-refused/i);
+    assert.equal(rpcMethods.length, 0);
+    await client.callTool({ name: "search_protocols", arguments: { query: "pharyngite PMID 32118725" } });
+    await client.callTool({ name: "semantic_clinical_search", arguments: { query: "pharyngite" } });
+    assert.deepEqual(rpcMethods, ["initialize", "notifications/initialized", "tools/call", "tools/call"]);
+  } finally {
+    await Promise.allSettled([client.close(), bridgeServer.close()]);
+  }
+
+  // Happy path HTTP POST /api/clinical-search.
+  clearPharmasoinsGraphCache();
+  const originalFetch = global.fetch;
+  global.fetch = async (url, opts) => {
+    if (!String(url).includes("/api/query")) return originalFetch(url, opts);
+    const parsed = JSON.parse(opts?.body || "{}");
+    return new Response(JSON.stringify({ result: { bindings: mockSparql(parsed.sparql) } }), { status: 200 });
+  };
+  const httpServer = await appServer();
+  const base = `http://127.0.0.1:${httpServer.address().port}`;
+  try {
+    const okSearch = await fetch(`${base}/api/clinical-search`, {
+      method: "POST",
+      headers: { authorization: "Bearer test-reader-token", "content-type": "application/json" },
+      body: JSON.stringify({ query: "pharyngite", includeCatalog: false }),
+    });
+    assert.equal(okSearch.status, 200);
+    const okSearchJson = await okSearch.json();
+    assert.equal(okSearchJson.matchedProtocols[0]?.id, "pl67-pharyngite-streptocoque");
+    assert.match(okSearchJson.warning, /automatically curated; not human verified/);
+  } finally {
+    clearPharmasoinsGraphCache();
+    global.fetch = originalFetch;
+    await new Promise((resolve, reject) => httpServer.close((error) => error ? reject(error) : resolve()));
+  }
+});
+
+test("searchPharmasoinsProducts and listPharmasoinsTopics enforce PHI guards and query pharmasoins SWM", async () => {
+  const { searchPharmasoinsProducts, listPharmasoinsTopics, clearPharmasoinsGraphCache: resetCache } = await import("../pharmasoins-graph.mjs");
+  resetCache();
+  await assert.rejects(
+    () => searchPharmasoinsProducts({ term: "NAM: ABCD12345678" }, ),
+    /Patient-identifying/i,
+  );
+  await assert.rejects(
+    () => searchPharmasoinsProducts({}),
+    /Provide at least one/,
+  );
+
+  const calls = [];
+  const fakeRequest = async (_method, _endpoint, body) => {
+    calls.push(body);
+    if (body.sparql.includes("ps:ProductMetadata")) {
+      return {
+        result: {
+          bindings: [
+            {
+              product: "https://pharmasoins.ca/ka/dpd/12345",
+              drugCode: "12345",
+              din: "02240123",
+              brandName: "AMOXIL",
+              activeIngredients: "AMOXICILLIN TRIHYDRATE",
+              dosageForm: "CAPSULE",
+              route: "ORAL",
+              companyName: "SYNTHETIC PHARMA",
+              productStatus: "MARKETED",
+              sourceDocument: "https://health-products.canada.ca/dpd-bdpp/info?lang=eng&code=12345",
+              inn: "amoxicilline",
+            },
+          ],
+        },
+      };
+    }
+    if (body.sparql.includes("GROUP BY ?type")) {
+      return {
+        result: {
+          bindings: [
+            { type: "https://pharmasoins.ca/ontology#ClinicalProtocol", count: "55" },
+            { type: "https://pharmasoins.ca/ontology#ProductMetadata", count: "160" },
+          ],
+        },
+      };
+    }
+    if (body.sparql.includes("?protocol a ps:ClinicalProtocol")) {
+      return {
+        result: {
+          bindings: [
+            {
+              protocol: "https://pharmasoins.ca/ka/protocol/pl67-pharyngite-streptocoque",
+              id: "pl67-pharyngite-streptocoque",
+              title: "Pharyngite a streptocoque@fr",
+              framework: "PL67",
+              category: "pl67-minor-ailment",
+              verificationStatus: "unverified",
+            },
+          ],
+        },
+      };
+    }
+    return { result: { bindings: [] } };
+  };
+
+  const dpdResult = await searchPharmasoinsProducts({ term: "amoxicillin", request: fakeRequest });
+  assert.equal(dpdResult.contextGraphId, "0x6c6ad1453153ea0dc5e0c86524e1756aa279C1Ad/pharmasoins");
+  assert.equal(dpdResult.count, 1);
+  assert.equal(dpdResult.items[0].din, "02240123");
+  assert.deepEqual(dpdResult.items[0].matchedInns, ["amoxicilline"]);
+
+  const topicsResult = await listPharmasoinsTopics({ request: fakeRequest });
+  assert.equal(topicsResult.totalProtocols, 1);
+  assert.equal(topicsResult.entityCounts.ClinicalProtocol, 55);
+  assert.equal(topicsResult.entityCounts.ProductMetadata, 160);
+  assert.equal(topicsResult.frameworks.PL67, 1);
+  assert.ok(calls.every((c) => c.view === "shared-working-memory"));
+  resetCache();
 });

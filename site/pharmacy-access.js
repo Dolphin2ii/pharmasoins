@@ -73,7 +73,7 @@ if (summary) void handoffFetch('pharmacy-config').then(async (reply) => {
     try {
       const { LanVaultAdapter } = await import('/vault-adapters.js');
       const lan = await LanVaultAdapter.detect();
-      if (lan.available) summary.textContent = 'Connectez-vous ou inscrivez votre pharmacie.';
+      if (lan.available) summary.textContent = 'Serveur local de la pharmacie détecté — ouvrez directement votre tableau de bord sans compte.';
     } catch { /* stay quiet */ }
   }
 });

@@ -1,0 +1,988 @@
+#!/usr/bin/env node
+// Deterministic compiler from validated Pharmasoins clinical protocols & public catalog
+// to N-Triples Knowledge Assets for the `pharmasoins` DKG context graph.
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { PROTOCOL_V2_SCHEMA_VERSION, validateClinicalProtocol } from '../clinical/shared/protocols.mjs';
+import {
+  COVERAGE_REGIMES,
+  LISTE_6_2_4_1_EXCLUSIONS,
+  PL67_BILLING_PRINCIPLES,
+  PL67_DECISION_TREES,
+  PL67_SCOPE_CRITERIA,
+  REGLE_30_NAMED_OTC_EXCEPTIONS,
+  REGLE_31_NAMED_OTC_EXCEPTIONS,
+  REGLE_32_TARGETED_CHRONIC_FIELDS,
+} from '../clinical/shared/pl67-decision-trees.mjs';
+import { pharmasoinsGraphId } from './dkg.mjs';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const DEFAULT_OUT_DIR = path.join(ROOT, 'data', 'dkg-compiled');
+
+export const PS = 'https://pharmasoins.ca/ontology#';
+const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
+const RDFS_LABEL = 'http://www.w3.org/2000/01/rdf-schema#label';
+const DCTERMS_TITLE = 'http://purl.org/dc/terms/title';
+const DCTERMS_DESC = 'http://purl.org/dc/terms/description';
+const DCTERMS_ID = 'http://purl.org/dc/terms/identifier';
+const DCTERMS_DATE = 'http://purl.org/dc/terms/date';
+const PROV_PRIMARY = 'http://www.w3.org/ns/prov#hadPrimarySource';
+const XSD_BOOLEAN = 'http://www.w3.org/2001/XMLSchema#boolean';
+const XSD_INTEGER = 'http://www.w3.org/2001/XMLSchema#integer';
+const XSD_DECIMAL = 'http://www.w3.org/2001/XMLSchema#decimal';
+
+const sha256 = (value) => createHash('sha256').update(value).digest('hex');
+
+function escapeLiteral(str) {
+  return String(str)
+    .normalize('NFC')
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/gu, ' ')
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n')
+    .replace(/\t/g, '\\t');
+}
+
+function iri(value) {
+  const clean = String(value).trim();
+  if (!/^https?:\/\/[^\s<>"{}|\\^`]+$/u.test(clean)) {
+    throw new Error(`Invalid IRI: ${clean}`);
+  }
+  return `<${clean}>`;
+}
+
+function lit(value, lang = null) {
+  const escaped = escapeLiteral(value);
+  return lang ? `"${escaped}"@${lang}` : `"${escaped}"`;
+}
+
+function typedLit(value, datatype) {
+  return `"${escapeLiteral(String(value))}"^^<${datatype}>`;
+}
+
+function addLocalized(triples, s, p, localized) {
+  if (!localized || typeof localized !== 'object') return;
+  if (typeof localized.fr === 'string' && localized.fr.trim()) {
+    triples.push(`${s} ${iri(p)} ${lit(localized.fr.trim(), 'fr')} .`);
+  }
+  if (typeof localized.en === 'string' && localized.en.trim()) {
+    triples.push(`${s} ${iri(p)} ${lit(localized.en.trim(), 'en')} .`);
+  }
+}
+
+function triple(s, p, o) {
+  return `${s} ${iri(p)} ${o} .`;
+}
+
+function citationIri(base, citationId, index) {
+  const slug = encodeURIComponent(citationId || `c${index}`);
+  return iri(`${base}#citation/${slug}`);
+}
+
+/**
+ * Compile one validated clinical protocol object into deterministic N-Triples lines.
+ */
+export function compileProtocolToTriples(protocol, { catalogMap = new Map() } = {}) {
+  const check = validateClinicalProtocol(protocol);
+  if (!check.ok) {
+    throw new Error(`Protocol "${protocol?.id || 'unknown'}" failed validation: ${check.errors.join('; ')}`);
+  }
+
+  const base = `https://pharmasoins.ca/ka/protocol/${encodeURIComponent(protocol.id)}`;
+  const root = iri(base);
+  const digest = sha256(JSON.stringify(protocol));
+  const triples = [];
+
+  triples.push(triple(root, RDF_TYPE, iri(`${PS}ClinicalProtocol`)));
+  triples.push(triple(root, DCTERMS_ID, lit(protocol.id)));
+  addLocalized(triples, root, RDFS_LABEL, protocol.title);
+  addLocalized(triples, root, DCTERMS_TITLE, protocol.title);
+  if (protocol.summary) addLocalized(triples, root, DCTERMS_DESC, protocol.summary);
+  triples.push(triple(root, DCTERMS_DATE, lit(protocol.effectiveDate)));
+  triples.push(triple(root, `${PS}schemaVersion`, lit(protocol.schemaVersion)));
+  triples.push(triple(root, `${PS}framework`, lit(protocol.framework)));
+  triples.push(triple(root, `${PS}verificationStatus`, lit(protocol.verificationStatus)));
+  triples.push(triple(root, `${PS}protocolSha256`, lit(digest)));
+
+  if (protocol.category) triples.push(triple(root, `${PS}category`, lit(protocol.category)));
+  for (const domain of protocol.clinicalDomains ?? []) {
+    triples.push(triple(root, `${PS}clinicalDomain`, lit(domain)));
+  }
+
+  if (protocol.emergencyRouting) {
+    triples.push(triple(root, `${PS}emergencyNumber`, lit(protocol.emergencyRouting.emergencyNumber)));
+    triples.push(triple(root, `${PS}infoSanteNumber`, lit(protocol.emergencyRouting.infoSanteNumber)));
+    addLocalized(triples, root, `${PS}emergencyGuidance`, protocol.emergencyRouting.emergencyGuidance);
+    addLocalized(triples, root, `${PS}infoSanteGuidance`, protocol.emergencyRouting.infoSanteGuidance);
+  } else {
+    triples.push(triple(root, `${PS}emergencyNumber`, lit('911')));
+    triples.push(triple(root, `${PS}infoSanteNumber`, lit('811')));
+  }
+
+  const curationMode = protocol.provenance?.curationMode || 'automatically curated; not human verified';
+  triples.push(triple(root, `${PS}curationLabel`, lit(curationMode)));
+  if (protocol.provenance) {
+    triples.push(triple(root, `${PS}humanVerification`, lit(protocol.provenance.humanVerification)));
+    triples.push(triple(root, `${PS}cleanRoomBasis`, lit(protocol.provenance.cleanRoomBasis)));
+    triples.push(triple(root, `${PS}lastReviewedAt`, lit(protocol.provenance.lastReviewedAt)));
+  }
+
+  const citMap = new Map();
+  (protocol.citations ?? []).forEach((c, idx) => {
+    const cIri = citationIri(base, c.id, idx);
+    if (c.id) citMap.set(c.id, cIri);
+    triples.push(triple(root, `${PS}hasCitation`, cIri));
+    triples.push(triple(cIri, RDF_TYPE, iri(`${PS}PrimaryCitation`)));
+    triples.push(triple(cIri, `${PS}authority`, lit(c.authority)));
+    triples.push(triple(cIri, DCTERMS_TITLE, lit(c.title)));
+    triples.push(triple(cIri, `${PS}sourceDocument`, iri(c.url)));
+    triples.push(triple(cIri, PROV_PRIMARY, iri(c.url)));
+    triples.push(triple(cIri, `${PS}publishedDate`, lit(c.publishedDate)));
+  });
+
+  if (protocol.regulatoryEligibility) {
+    const reg = protocol.regulatoryEligibility;
+    const regIri = iri(`${base}#eligibility`);
+    triples.push(triple(root, `${PS}hasRegulatoryEligibility`, regIri));
+    triples.push(triple(regIri, RDF_TYPE, iri(`${PS}RegulatoryEligibility`)));
+    triples.push(triple(regIri, `${PS}framework`, lit(reg.framework)));
+    addLocalized(triples, regIri, `${PS}activeLawSummary`, reg.activeLawSummary);
+    triples.push(triple(regIri, `${PS}physicianCommunicationRequired`, typedLit(reg.physicianCommunicationRequired, XSD_BOOLEAN)));
+    if (reg.regulatoryNotes) addLocalized(triples, regIri, `${PS}regulatoryNotes`, reg.regulatoryNotes);
+
+    for (const item of reg.prerequisites ?? []) {
+      const pIri = iri(`${base}#prereq/${encodeURIComponent(item.id)}`);
+      triples.push(triple(regIri, `${PS}hasPrerequisite`, pIri));
+      triples.push(triple(pIri, RDF_TYPE, iri(`${PS}Prerequisite`)));
+      addLocalized(triples, pIri, RDFS_LABEL, item.label);
+      if (citMap.has(item.citationRef)) triples.push(triple(pIri, `${PS}hasCitation`, citMap.get(item.citationRef)));
+    }
+    for (const item of reg.legalExclusions ?? []) {
+      const eIri = iri(`${base}#excl/${encodeURIComponent(item.id)}`);
+      triples.push(triple(regIri, `${PS}hasLegalExclusion`, eIri));
+      triples.push(triple(eIri, RDF_TYPE, iri(`${PS}LegalExclusion`)));
+      addLocalized(triples, eIri, RDFS_LABEL, item.label);
+      if (citMap.has(item.citationRef)) triples.push(triple(eIri, `${PS}hasCitation`, citMap.get(item.citationRef)));
+    }
+    (reg.documentationRequired ?? []).forEach((docReq, idx) => {
+      const dIri = iri(`${base}#docreq/${idx + 1}`);
+      triples.push(triple(regIri, `${PS}requiresDocumentation`, dIri));
+      triples.push(triple(dIri, RDF_TYPE, iri(`${PS}DocumentationRequirement`)));
+      addLocalized(triples, dIri, RDFS_LABEL, docReq);
+    });
+  }
+
+  for (const q of protocol.intakeQuestions ?? []) {
+    const qIri = iri(`${base}#q/${encodeURIComponent(q.id)}`);
+    triples.push(triple(root, `${PS}hasIntakeQuestion`, qIri));
+    triples.push(triple(qIri, RDF_TYPE, iri(`${PS}IntakeQuestion`)));
+    triples.push(triple(qIri, `${PS}questionId`, lit(q.id)));
+    triples.push(triple(qIri, `${PS}questionType`, lit(q.type)));
+    if (q.unit) triples.push(triple(qIri, `${PS}unit`, lit(q.unit)));
+    addLocalized(triples, qIri, RDFS_LABEL, q.label);
+    if (q.showWhen) triples.push(triple(qIri, `${PS}showWhenJson`, lit(JSON.stringify(q.showWhen))));
+  }
+
+  for (const rf of protocol.redFlags ?? []) {
+    const rfIri = iri(`${base}#rf/${encodeURIComponent(rf.code)}`);
+    triples.push(triple(root, `${PS}hasRedFlag`, rfIri));
+    triples.push(triple(rfIri, RDF_TYPE, iri(`${PS}RedFlagRule`)));
+    triples.push(triple(rfIri, `${PS}ruleCode`, lit(rf.code)));
+    triples.push(triple(rfIri, `${PS}severity`, lit(rf.severity)));
+    addLocalized(triples, rfIri, RDFS_LABEL, rf.label);
+    triples.push(triple(rfIri, `${PS}conditionJson`, lit(JSON.stringify(rf.when))));
+    if (citMap.has(rf.citationRef)) triples.push(triple(rfIri, `${PS}hasCitation`, citMap.get(rf.citationRef)));
+  }
+
+  for (const calc of protocol.clinicalCalculators ?? []) {
+    const cIri = iri(`${base}#calc/${encodeURIComponent(calc.id)}`);
+    triples.push(triple(root, `${PS}hasCalculator`, cIri));
+    triples.push(triple(cIri, RDF_TYPE, iri(`${PS}ClinicalCalculator`)));
+    triples.push(triple(cIri, DCTERMS_ID, lit(calc.id)));
+    addLocalized(triples, cIri, RDFS_LABEL, calc.name);
+    addLocalized(triples, cIri, DCTERMS_DESC, calc.description);
+    if (citMap.has(calc.citationRef)) triples.push(triple(cIri, `${PS}hasCitation`, citMap.get(calc.citationRef)));
+
+    for (const item of calc.items ?? []) {
+      const iIri = iri(`${base}#calc/${encodeURIComponent(calc.id)}/item/${encodeURIComponent(item.id)}`);
+      triples.push(triple(cIri, `${PS}hasCalculatorItem`, iIri));
+      triples.push(triple(iIri, RDF_TYPE, iri(`${PS}CalculatorItem`)));
+      triples.push(triple(iIri, `${PS}questionId`, lit(item.questionId)));
+      triples.push(triple(iIri, `${PS}points`, typedLit(item.points, XSD_DECIMAL)));
+      addLocalized(triples, iIri, RDFS_LABEL, item.label);
+      triples.push(triple(iIri, `${PS}conditionJson`, lit(JSON.stringify(item.when))));
+    }
+    for (const band of calc.bands ?? []) {
+      const bIri = iri(`${base}#calc/${encodeURIComponent(calc.id)}/band/${encodeURIComponent(band.id)}`);
+      triples.push(triple(cIri, `${PS}hasCalculatorBand`, bIri));
+      triples.push(triple(bIri, RDF_TYPE, iri(`${PS}CalculatorBand`)));
+      triples.push(triple(bIri, `${PS}minScore`, typedLit(band.minScore, XSD_DECIMAL)));
+      triples.push(triple(bIri, `${PS}maxScore`, typedLit(band.maxScore, XSD_DECIMAL)));
+      addLocalized(triples, bIri, RDFS_LABEL, band.label);
+      addLocalized(triples, bIri, `${PS}recommendation`, band.recommendation);
+    }
+  }
+
+  for (const node of protocol.decisionTree ?? []) {
+    const dIri = iri(`${base}#decision/${encodeURIComponent(node.id)}`);
+    triples.push(triple(root, `${PS}hasDecisionNode`, dIri));
+    triples.push(triple(dIri, RDF_TYPE, iri(`${PS}DecisionNode`)));
+    triples.push(triple(dIri, `${PS}priority`, typedLit(node.priority, XSD_INTEGER)));
+    triples.push(triple(dIri, `${PS}outcome`, lit(node.outcome)));
+    addLocalized(triples, dIri, RDFS_LABEL, node.label);
+    addLocalized(triples, dIri, `${PS}rationale`, node.rationale);
+    triples.push(triple(dIri, `${PS}conditionJson`, lit(JSON.stringify(node.when))));
+    if (citMap.has(node.citationRef)) triples.push(triple(dIri, `${PS}hasCitation`, citMap.get(node.citationRef)));
+  }
+
+  for (const opt of protocol.therapeuticOptions ?? []) {
+    const tIri = iri(`${base}#therapy/${encodeURIComponent(opt.id)}`);
+    triples.push(triple(root, `${PS}hasTherapeuticOption`, tIri));
+    triples.push(triple(tIri, RDF_TYPE, iri(`${PS}TherapeuticRegimen`)));
+    triples.push(triple(tIri, `${PS}therapyLine`, lit(opt.line)));
+    triples.push(triple(tIri, `${PS}targetPopulation`, lit(opt.population)));
+    triples.push(triple(tIri, `${PS}medicationInn`, lit(opt.medicationInn)));
+    triples.push(triple(tIri, `${PS}route`, lit(opt.route)));
+    addLocalized(triples, tIri, `${PS}regimen`, opt.regimen);
+    addLocalized(triples, tIri, `${PS}duration`, opt.duration);
+    if (opt.maxDose) addLocalized(triples, tIri, `${PS}maxDose`, opt.maxDose);
+    if (opt.cautions) addLocalized(triples, tIri, `${PS}cautions`, opt.cautions);
+    if (citMap.has(opt.citationRef)) triples.push(triple(tIri, `${PS}hasCitation`, citMap.get(opt.citationRef)));
+  }
+
+  for (const np of protocol.nonPharmacologic ?? []) {
+    const npIri = iri(`${base}#nonpharm/${encodeURIComponent(np.id)}`);
+    triples.push(triple(root, `${PS}hasNonPharmacologicMeasure`, npIri));
+    triples.push(triple(npIri, RDF_TYPE, iri(`${PS}NonPharmacologicMeasure`)));
+    addLocalized(triples, npIri, RDFS_LABEL, np.label);
+    if (citMap.has(np.citationRef)) triples.push(triple(npIri, `${PS}hasCitation`, citMap.get(np.citationRef)));
+  }
+
+  for (const fu of protocol.followUpPlan ?? []) {
+    const fuIri = iri(`${base}#followup/${encodeURIComponent(fu.id)}`);
+    triples.push(triple(root, `${PS}hasFollowUpMilestone`, fuIri));
+    triples.push(triple(fuIri, RDF_TYPE, iri(`${PS}FollowUpMilestone`)));
+    addLocalized(triples, fuIri, `${PS}timeframe`, fu.timeframe);
+    addLocalized(triples, fuIri, `${PS}criteria`, fu.criteria);
+    addLocalized(triples, fuIri, `${PS}actionIfNotImproved`, fu.actionIfNotImproved);
+    if (citMap.has(fu.citationRef)) triples.push(triple(fuIri, `${PS}hasCitation`, citMap.get(fu.citationRef)));
+  }
+
+  for (const ck of protocol.pl67Checklist ?? []) {
+    const ckIri = iri(`${base}#checklist/${encodeURIComponent(ck.id)}`);
+    triples.push(triple(root, `${PS}hasChecklistItem`, ckIri));
+    triples.push(triple(ckIri, RDF_TYPE, iri(`${PS}ChecklistItem`)));
+    addLocalized(triples, ckIri, RDFS_LABEL, ck.label);
+    if (ck.citationRef && citMap.has(ck.citationRef)) {
+      triples.push(triple(ckIri, `${PS}hasCitation`, citMap.get(ck.citationRef)));
+    }
+  }
+
+  for (const refId of protocol.externalCatalogRefs ?? []) {
+    const xIri = iri(`${base}#extref/${encodeURIComponent(refId)}`);
+    triples.push(triple(root, `${PS}hasExternalCatalogLink`, xIri));
+    triples.push(triple(xIri, RDF_TYPE, iri(`${PS}ExternalCatalogLink`)));
+    triples.push(triple(xIri, DCTERMS_ID, lit(refId)));
+    const cat = catalogMap.get(refId);
+    if (cat) {
+      triples.push(triple(xIri, DCTERMS_TITLE, lit(cat.title)));
+      triples.push(triple(xIri, `${PS}authority`, lit(cat.authority)));
+      if (cat.url) triples.push(triple(xIri, `${PS}officialUrl`, iri(cat.url)));
+      if (cat.accessType) triples.push(triple(xIri, `${PS}accessType`, lit(cat.accessType)));
+    }
+  }
+
+  if (protocol.schemaVersion === PROTOCOL_V2_SCHEMA_VERSION && protocol.actionTemplates?.length) {
+    for (const act of protocol.actionTemplates) {
+      const aIri = iri(`${base}#action/${encodeURIComponent(act.id)}`);
+      triples.push(triple(root, `${PS}hasActionTemplate`, aIri));
+      triples.push(triple(aIri, RDF_TYPE, iri(`${PS}ActionTemplate`)));
+      addLocalized(triples, aIri, RDFS_LABEL, act.label);
+    }
+  }
+
+  return triples;
+}
+
+const BILLING_OFFICIAL_CITATIONS = [
+  {
+    id: 'legisquebec-p10',
+    authority: 'LégisQuébec',
+    title: 'Loi sur la pharmacie (RLRQ, c. P-10 — PL 67 / Décret 1340-2026)',
+    url: 'https://www.legisquebec.gouv.qc.ca/fr/document/lc/P-10',
+    publishedDate: '2026-12-09',
+  },
+  {
+    id: 'ramq-manuel',
+    authority: 'RAMQ',
+    title: 'Manuel des pharmaciens — Entente MSSS–pharmaciens 2025–2030',
+    url: 'https://www.ramq.gouv.qc.ca/fr/professionnels/pharmaciens',
+    publishedDate: '2026-12-09',
+  },
+  {
+    id: 'ramq-liste-6241',
+    authority: 'RAMQ',
+    title: 'Liste des médicaments — Article 6.2.4.1 (exclusions)',
+    url: 'https://www.ramq.gouv.qc.ca/fr/professionnels/pharmaciens/medicaments/liste-medicaments',
+    publishedDate: '2026-10-22',
+  },
+  {
+    id: 'opq-normes',
+    authority: 'OPQ',
+    title: 'Ordre des pharmaciens du Québec — Normes et guides d’exercice',
+    url: 'https://www.opq.org/',
+    publishedDate: '2026-12-09',
+  },
+];
+
+const TREE_BI_METADATA = {
+  'regle-30': {
+    title: {
+      fr: 'Prescrire pour une condition courante — Outil d’aide à la facturation (Règle 30)',
+      en: 'Prescribing for a Minor Condition — Billing Decision Aid (Rule 30)',
+    },
+    description: {
+      fr: 'Arbre décisionnel PL 67 / RAMQ pour évaluer l’admissibilité de la Règle 30 (collecte suffisante, exclusions art. 6.2.4.1, annexe I vs 17 exceptions nommées, tarif à 0 $ si non admissible).',
+      en: 'Bill 67 / RAMQ decision tree to assess Rule 30 billing eligibility (appropriate professional, Liste art. 6.2.4.1 exclusions, Schedule I vs 17 named OTC exceptions, $0 insured tariff if ineligible).',
+    },
+    domains: ['conditions-courantes', 'facturation-pl67'],
+    keywords: [
+      'condition courante', 'pharyngite', 'sinusite', 'impetigo', 'vaginite',
+      'eczema', 'annexe i', '6.2.4.1', 'mvl', 'regle 30', 'facturation', 'pl67', 'remuneration',
+    ],
+    refLists: ['liste-6-2-4-1', 'regle-30-otc-exceptions'],
+  },
+  'regle-31': {
+    title: {
+      fr: 'Prescrire en prévention — Outil d’aide à la facturation (Règle 31)',
+      en: 'Preventive Prescribing — Billing Decision Aid (Rule 31)',
+    },
+    description: {
+      fr: 'Arbre décisionnel PL 67 / RAMQ pour évaluer la Règle 31 (exclusions art. 6.2.4.1 et mal des transports, annexe I dont COU/PrEP/statines vs 4 exceptions nommées, renvoi vaccination vers Règle 42).',
+      en: 'Bill 67 / RAMQ decision tree to assess Rule 31 eligibility (art. 6.2.4.1 and motion sickness exclusions, Schedule I incl. EC/PrEP/statins vs 4 named exceptions, vaccination redirect to Rule 42).',
+    },
+    domains: ['prevention-pl67', 'facturation-pl67'],
+    keywords: [
+      'prevention', 'prophylaxie', 'contraception orale d urgence', 'cou',
+      'levonorgestrel', 'prep', 'cessation tabagique', 'voyageur', 'paludisme',
+      'mal des transports', 'vaccination', 'regle 42', 'regle 31', 'pl67', 'facturation',
+    ],
+    refLists: ['liste-6-2-4-1', 'regle-31-otc-exceptions'],
+  },
+  'chronique-38-32-10': {
+    title: {
+      fr: 'Du patient à l’entente — Règles 38, 32 et 10 (maladies chroniques et concomitance)',
+      en: 'Chronic Conditions Pathway — RAMQ Rules 38, 32 and 10 (Concurrency)',
+    },
+    description: {
+      fr: 'Arbre parallèle PL 67 / RAMQ : Voie B prise en charge Règle 32 (11 champs dont TAG, dépression majeure, IC sans clinique spécialisée, max 2/an) et Voie A Règle 38 / Règle 10 / Référence avec règles de concomitance.',
+      en: 'Parallel Bill 67 / RAMQ chronic pathway: Track B Rule 32 chronic care (11 fields incl. GAD, MDD, HF without specialized HF clinic, max 2/yr) and Track A Rule 38 / Rule 10 / Referral with concurrency rules.',
+    },
+    domains: ['maladies-chroniques', 'facturation-pl67'],
+    keywords: [
+      'maladie chronique', 'hypertension', 'diabete', 'dyslipidemie', 'asthme',
+      'mpoc', 'hypothyroidie', 'migraine', 'douleur chronique', 'anxiete generalisee',
+      'depression majeure', 'insuffisance cardiaque', 'prise en charge', 'pec',
+      'concomitance', 'regle 32', 'regle 38', 'regle 10', 'opinion pharmaceutique', 'pl67', 'facturation',
+    ],
+    refLists: ['liste-6-2-4-1', 'regle-32-chronic-fields'],
+  },
+  'regle-38-cessation': {
+    title: {
+      fr: 'Règle 38 – Volet cessation (Arbre décisionnel)',
+      en: 'Rule 38 – Therapy Cessation Decision Tree',
+    },
+    description: {
+      fr: 'Arbre décisionnel PL 67 / RAMQ pour la cessation sous la Règle 38 (initiative du pharmacien, exceptions 7 j antibiotique test négatif et 90 j substance désignée, justification clinique, non-cumul après acte R30/R31/R37/R38).',
+      en: 'Bill 67 / RAMQ cessation decision tree under Rule 38 (pharmacist initiative, 7d antibiotic negative-test and 90d controlled substance exceptions, clinical justification, non-cumulation after R30/R31/R37/R38 acts).',
+    },
+    domains: ['cessation-therapie', 'facturation-pl67'],
+    keywords: [
+      'cessation', 'arret de traitement', 'tenue de dossier', 'antibiotique 7 jours',
+      'substance designee 90 jours', 'sitagliptine', 'semaglutide', 'regle 38', 'pl67', 'facturation',
+    ],
+    refLists: [],
+  },
+};
+
+const BILLING_DISCLAIMER = {
+  fr: 'Aide documentaire PL 67 / RAMQ uniquement : ne constitue ni une validation clinique automatisée ni une adjudication RAMQ. Vérification par le pharmacien requise selon les textes officiels; urgences 911 / Info-Santé 811.',
+  en: 'Bill 67 / RAMQ documentation support only: neither automated clinical validation nor RAMQ billing adjudication. Pharmacist verification against official texts required; emergencies 911 / Info-Santé 811.',
+};
+
+const BILLING_CLEAN_ROOM_BASIS =
+  'Synthesized clean-room from Bill 67 (Loi sur la pharmacie, Décret 1340-2026), Entente MSSS-pharmaciens 2025-2030, Liste des médicaments art. 6.2.4.1, and RAMQ Manuel des pharmaciens.';
+
+function emitCommonBillingMetadata(triples, root, {
+  base,
+  identifier,
+  title,
+  description,
+  category,
+  digest,
+}) {
+  triples.push(triple(root, DCTERMS_ID, lit(identifier)));
+  addLocalized(triples, root, RDFS_LABEL, title);
+  addLocalized(triples, root, DCTERMS_TITLE, title);
+  addLocalized(triples, root, DCTERMS_DESC, description);
+  triples.push(triple(root, DCTERMS_DATE, lit('2026-12-09')));
+  triples.push(triple(root, `${PS}schemaVersion`, lit('2.0.0')));
+  triples.push(triple(root, `${PS}framework`, lit('PL67')));
+  triples.push(triple(root, `${PS}category`, lit(category)));
+  triples.push(triple(root, `${PS}decisionTreeSha256`, lit(digest)));
+  triples.push(triple(root, `${PS}verificationStatus`, lit('community-proposed')));
+  triples.push(triple(root, `${PS}humanVerification`, lit('unverified')));
+  triples.push(triple(root, `${PS}curationLabel`, lit('automatically curated; not human verified')));
+  triples.push(triple(root, `${PS}cleanRoomBasis`, lit(BILLING_CLEAN_ROOM_BASIS)));
+  triples.push(triple(root, `${PS}lastReviewedAt`, lit('2026-12-09')));
+  triples.push(triple(root, `${PS}emergencyNumber`, lit('911')));
+  triples.push(triple(root, `${PS}infoSanteNumber`, lit('811')));
+  addLocalized(triples, root, `${PS}disclaimer`, BILLING_DISCLAIMER);
+
+  for (const cit of BILLING_OFFICIAL_CITATIONS) {
+    const cIri = citationIri(base, cit.id, 0);
+    triples.push(triple(root, `${PS}hasCitation`, cIri));
+    triples.push(triple(cIri, RDF_TYPE, iri(`${PS}PrimaryCitation`)));
+    triples.push(triple(cIri, `${PS}authority`, lit(cit.authority)));
+    triples.push(triple(cIri, DCTERMS_TITLE, lit(cit.title)));
+    triples.push(triple(cIri, `${PS}sourceDocument`, iri(cit.url)));
+    triples.push(triple(cIri, PROV_PRIMARY, iri(cit.url)));
+    triples.push(triple(cIri, `${PS}publishedDate`, lit(cit.publishedDate)));
+  }
+}
+
+/**
+ * Compile one structured Bill 67 / RAMQ decision tree into deterministic N-Triples lines.
+ */
+export function compileDecisionTreeToTriples(tree) {
+  if (!tree?.id || !Array.isArray(tree.nodes)) {
+    throw new Error(`Invalid decision tree: ${String(tree?.id || 'unknown')}`);
+  }
+  const meta = TREE_BI_METADATA[tree.id];
+  const base = `https://pharmasoins.ca/ka/decision-tree/${encodeURIComponent(tree.id)}`;
+  const root = iri(base);
+  const title = meta?.title || { fr: tree.title, en: tree.title };
+  const description = meta?.description || { fr: tree.title, en: tree.title };
+  const digest = sha256(JSON.stringify({ tree, meta }));
+  const triples = [];
+
+  triples.push(triple(root, RDF_TYPE, iri(`${PS}BillingDecisionTree`)));
+  emitCommonBillingMetadata(triples, root, {
+    base,
+    identifier: tree.id,
+    title,
+    description,
+    category: 'billing-decision-tree',
+    digest,
+  });
+
+  if (tree.coverageRegime) triples.push(triple(root, `${PS}coverageRegime`, lit(tree.coverageRegime)));
+  if (tree.entryNodeId) triples.push(triple(root, `${PS}entryNodeId`, lit(tree.entryNodeId)));
+  for (const rule of tree.rules ?? []) {
+    triples.push(triple(root, `${PS}ramqRule`, lit(rule)));
+  }
+  for (const domain of meta?.domains ?? []) {
+    triples.push(triple(root, `${PS}clinicalDomain`, lit(domain)));
+  }
+  for (const kw of meta?.keywords ?? []) {
+    triples.push(triple(root, `${PS}keyword`, lit(kw)));
+  }
+
+  tree.nodes.forEach((node, idx) => {
+    const nIri = iri(`${base}#node/${encodeURIComponent(node.id)}`);
+    triples.push(triple(root, `${PS}hasDecisionNode`, nIri));
+    triples.push(triple(nIri, RDF_TYPE, iri(`${PS}DecisionTreeNode`)));
+    triples.push(triple(nIri, DCTERMS_ID, lit(node.id)));
+    triples.push(triple(nIri, `${PS}priority`, typedLit(idx + 1, XSD_INTEGER)));
+    if (node.factKey) triples.push(triple(nIri, `${PS}factKey`, lit(node.factKey)));
+    if (node.question) triples.push(triple(nIri, RDFS_LABEL, lit(node.question, 'fr')));
+    if (node.yesNext) triples.push(triple(nIri, `${PS}yesNext`, lit(node.yesNext)));
+    if (node.noNext) triples.push(triple(nIri, `${PS}noNext`, lit(node.noNext)));
+    if (node.trackA) triples.push(triple(nIri, `${PS}trackA`, lit(node.trackA)));
+    if (node.trackB) triples.push(triple(nIri, `${PS}trackB`, lit(node.trackB)));
+  });
+
+  for (const [outcomeId, outcome] of Object.entries(tree.outcomes ?? {})) {
+    const oIri = iri(`${base}#outcome/${encodeURIComponent(outcomeId)}`);
+    triples.push(triple(root, `${PS}hasOutcome`, oIri));
+    triples.push(triple(oIri, RDF_TYPE, iri(`${PS}DecisionTreeOutcome`)));
+    triples.push(triple(oIri, DCTERMS_ID, lit(outcomeId)));
+    if (outcome?.status) triples.push(triple(oIri, `${PS}outcomeStatus`, lit(outcome.status)));
+    if (outcome?.label) triples.push(triple(oIri, RDFS_LABEL, lit(outcome.label, 'fr')));
+  }
+
+  (tree.compactSteps ?? []).forEach((step, idx) => {
+    const sIri = iri(`${base}#step/${idx + 1}`);
+    triples.push(triple(root, `${PS}hasCompactStep`, sIri));
+    triples.push(triple(sIri, RDF_TYPE, iri(`${PS}DecisionTreeStep`)));
+    triples.push(triple(sIri, `${PS}priority`, typedLit(idx + 1, XSD_INTEGER)));
+    triples.push(triple(sIri, RDFS_LABEL, lit(step, 'fr')));
+  });
+
+  (tree.particularities ?? []).forEach((note, idx) => {
+    const pIri = iri(`${base}#note/${idx + 1}`);
+    triples.push(triple(root, `${PS}hasParticularity`, pIri));
+    triples.push(triple(pIri, RDF_TYPE, iri(`${PS}BillingNote`)));
+    triples.push(triple(pIri, RDFS_LABEL, lit(note, 'fr')));
+  });
+
+  (tree.nonCumulation ?? []).forEach((ruleText, idx) => {
+    const cIri = iri(`${base}#noncumul/${idx + 1}`);
+    triples.push(triple(root, `${PS}hasNonCumulationRule`, cIri));
+    triples.push(triple(cIri, RDF_TYPE, iri(`${PS}NonCumulationRule`)));
+    triples.push(triple(cIri, RDFS_LABEL, lit(ruleText, 'fr')));
+  });
+
+  for (const listId of meta?.refLists ?? []) {
+    const refIri = iri(`https://pharmasoins.ca/ka/decision-tree/pl67-reference-lists#list/${encodeURIComponent(listId)}`);
+    triples.push(triple(root, `${PS}referencesList`, refIri));
+  }
+
+  return triples;
+}
+
+/**
+ * Compile Bill 67 shared reference lists, scope criteria, coverage regimes, and billing principles.
+ */
+export function compileBillingReferenceListsToTriples() {
+  const id = 'pl67-reference-lists';
+  const base = `https://pharmasoins.ca/ka/decision-tree/${id}`;
+  const root = iri(base);
+  const title = {
+    fr: 'Listes de référence PL 67 / RAMQ — Exclusions 6.2.4.1, exceptions MVL, champs Règle 32 et régimes',
+    en: 'Bill 67 / RAMQ Reference Lists — Art. 6.2.4.1 Exclusions, OTC Exceptions, Rule 32 Fields and Coverage Regimes',
+  };
+  const description = {
+    fr: 'Catalogue structuré PL 67 / Entente MSSS–pharmaciens : 11 exclusions art. 6.2.4.1, 17 exceptions Règle 30, 4 exceptions Règle 31, 11 champs chroniques Règle 32, régimes et principes transversaux.',
+    en: 'Structured Bill 67 / Entente MSSS–pharmaciens catalog: 11 art. 6.2.4.1 exclusions, 17 Rule 30 exceptions, 4 Rule 31 exceptions, 11 Rule 32 chronic fields, coverage regimes and cross-cutting principles.',
+  };
+  const payload = {
+    LISTE_6_2_4_1_EXCLUSIONS,
+    REGLE_30_NAMED_OTC_EXCEPTIONS,
+    REGLE_31_NAMED_OTC_EXCEPTIONS,
+    REGLE_32_TARGETED_CHRONIC_FIELDS,
+    PL67_SCOPE_CRITERIA,
+    COVERAGE_REGIMES,
+    PL67_BILLING_PRINCIPLES,
+  };
+  const digest = sha256(JSON.stringify(payload));
+  const triples = [];
+
+  triples.push(triple(root, RDF_TYPE, iri(`${PS}BillingReferenceCatalog`)));
+  emitCommonBillingMetadata(triples, root, {
+    base,
+    identifier: id,
+    title,
+    description,
+    category: 'billing-reference-catalog',
+    digest,
+  });
+
+  const lists = [
+    {
+      listId: 'liste-6-2-4-1',
+      label: 'Exclusions de l’article 6.2.4.1 de la Liste des médicaments (11 catégories)',
+      items: LISTE_6_2_4_1_EXCLUSIONS,
+    },
+    {
+      listId: 'regle-30-otc-exceptions',
+      label: 'Exceptions nommées à la Règle 30 — Annexe II, III ou hors annexe (17 conditions)',
+      items: REGLE_30_NAMED_OTC_EXCEPTIONS,
+    },
+    {
+      listId: 'regle-31-otc-exceptions',
+      label: 'Exceptions nommées à la Règle 31 — Prévention annexe II, III ou hors annexe (4 conditions)',
+      items: REGLE_31_NAMED_OTC_EXCEPTIONS,
+    },
+    {
+      listId: 'regle-32-chronic-fields',
+      label: 'Champs thérapeutiques ciblés par la Règle 32 — Prise en charge (11 champs dont 3 nouveaux PL 67)',
+      items: REGLE_32_TARGETED_CHRONIC_FIELDS,
+    },
+  ];
+
+  for (const group of lists) {
+    const lIri = iri(`${base}#list/${encodeURIComponent(group.listId)}`);
+    triples.push(triple(root, `${PS}hasReferenceList`, lIri));
+    triples.push(triple(lIri, RDF_TYPE, iri(`${PS}BillingReferenceList`)));
+    triples.push(triple(lIri, DCTERMS_ID, lit(group.listId)));
+    triples.push(triple(lIri, RDFS_LABEL, lit(group.label, 'fr')));
+
+    for (const item of group.items) {
+      const iIri = iri(`${base}#list/${encodeURIComponent(group.listId)}/${encodeURIComponent(item.id)}`);
+      triples.push(triple(lIri, `${PS}hasReferenceItem`, iIri));
+      triples.push(triple(iIri, RDF_TYPE, iri(`${PS}BillingReferenceItem`)));
+      triples.push(triple(iIri, DCTERMS_ID, lit(item.id)));
+      triples.push(triple(iIri, RDFS_LABEL, lit(item.label, 'fr')));
+      if (item.article) triples.push(triple(iIri, `${PS}article`, lit(item.article)));
+      if (item.limitNote) triples.push(triple(iIri, `${PS}limitNote`, lit(item.limitNote, 'fr')));
+      if (item.isNewPl67 !== undefined) triples.push(triple(iIri, `${PS}isNewPl67`, typedLit(item.isNewPl67, XSD_BOOLEAN)));
+      if (item.exclusionCondition) triples.push(triple(iIri, `${PS}exclusionCondition`, lit(item.exclusionCondition, 'fr')));
+      for (const kw of item.keywords ?? []) {
+        triples.push(triple(iIri, `${PS}keyword`, lit(kw)));
+      }
+    }
+  }
+
+  for (const [scopeId, entry] of Object.entries(PL67_SCOPE_CRITERIA)) {
+    const sIri = iri(`${base}#scope/${encodeURIComponent(scopeId)}`);
+    triples.push(triple(root, `${PS}hasScopeCriterion`, sIri));
+    triples.push(triple(sIri, RDF_TYPE, iri(`${PS}ScopeCriterion`)));
+    triples.push(triple(sIri, DCTERMS_ID, lit(scopeId)));
+    triples.push(triple(sIri, RDFS_LABEL, lit(entry.legalBasis, 'fr')));
+    for (const crit of entry.criteria ?? []) {
+      triples.push(triple(sIri, `${PS}criterionText`, lit(crit, 'fr')));
+    }
+  }
+
+  for (const regime of Object.values(COVERAGE_REGIMES)) {
+    const rIri = iri(`${base}#regime/${encodeURIComponent(regime.id)}`);
+    triples.push(triple(root, `${PS}hasCoverageRegime`, rIri));
+    triples.push(triple(rIri, RDF_TYPE, iri(`${PS}CoverageRegime`)));
+    triples.push(triple(rIri, DCTERMS_ID, lit(regime.id)));
+    triples.push(triple(rIri, RDFS_LABEL, lit(regime.label, 'fr')));
+    for (const rule of regime.rules ?? []) {
+      triples.push(triple(rIri, `${PS}ramqRule`, lit(rule)));
+    }
+  }
+
+  for (const [principleId, text] of Object.entries(PL67_BILLING_PRINCIPLES)) {
+    const bIri = iri(`${base}#principle/${encodeURIComponent(principleId)}`);
+    triples.push(triple(root, `${PS}hasBillingPrinciple`, bIri));
+    triples.push(triple(bIri, RDF_TYPE, iri(`${PS}BillingPrinciple`)));
+    triples.push(triple(bIri, DCTERMS_ID, lit(principleId)));
+    triples.push(triple(bIri, RDFS_LABEL, lit(text, 'fr')));
+  }
+
+  return triples;
+}
+
+/**
+ * Compile the public Boîte à outils references catalog into clean metadata-only N-Triples.
+ */
+export function compileCatalogToTriples(catalog) {
+  const triples = [];
+  const list = Array.isArray(catalog?.references) ? catalog.references : [];
+  for (const ref of list) {
+    if (!ref?.id || !ref?.url) continue;
+    const subj = iri(`https://pharmasoins.ca/ka/catalog/${encodeURIComponent(ref.id)}`);
+    triples.push(triple(subj, RDF_TYPE, iri(`${PS}ReferenceCatalogEntry`)));
+    triples.push(triple(subj, DCTERMS_ID, lit(ref.id)));
+    triples.push(triple(subj, DCTERMS_TITLE, lit(ref.title)));
+    triples.push(triple(subj, RDFS_LABEL, lit(ref.title)));
+    triples.push(triple(subj, `${PS}authority`, lit(ref.authority)));
+    triples.push(triple(subj, `${PS}officialUrl`, iri(ref.url)));
+    if (ref.category) triples.push(triple(subj, `${PS}category`, lit(ref.category)));
+    if (ref.accessType) triples.push(triple(subj, `${PS}accessType`, lit(ref.accessType)));
+    if (ref.isPdf !== undefined) triples.push(triple(subj, `${PS}isPdf`, typedLit(Boolean(ref.isPdf), XSD_BOOLEAN)));
+    if (ref.summary?.fr || ref.summary?.en) addLocalized(triples, subj, DCTERMS_DESC, ref.summary);
+    for (const kw of ref.keywords ?? []) {
+      if (typeof kw === 'string' && kw.trim()) triples.push(triple(subj, `${PS}keyword`, lit(kw.trim())));
+    }
+    triples.push(triple(subj, `${PS}curationLabel`, lit('automatically curated; not human verified')));
+  }
+  return triples;
+}
+
+/**
+ * Compile Santé Canada DPD ProductMetadata records (OGL-Canada v2.0) into N-Triples.
+ */
+export function compileDpdProductsToTriples(records, { attribution, licenceUrl } = {}) {
+  const triples = [];
+  const oglAttr = attribution || 'Contains information licensed under the Open Government Licence – Canada (Version 2.0), Health Canada Drug Product Database (DPD).';
+  const oglUrl = licenceUrl || 'https://open.canada.ca/en/open-government-licence-canada';
+
+  for (const rec of records ?? []) {
+    if (!rec?.drugCode || !rec?.din) continue;
+    const subj = iri(`https://pharmasoins.ca/ka/dpd/${encodeURIComponent(String(rec.drugCode))}`);
+    triples.push(triple(subj, RDF_TYPE, iri(`${PS}ProductMetadata`)));
+    triples.push(triple(subj, `${PS}drugCode`, lit(String(rec.drugCode))));
+    triples.push(triple(subj, `${PS}din`, lit(String(rec.din))));
+    if (rec.brandName) {
+      triples.push(triple(subj, `${PS}brandName`, lit(rec.brandName)));
+      triples.push(triple(subj, RDFS_LABEL, lit(`${rec.brandName} (DIN ${rec.din})`)));
+    }
+    if (rec.activeIngredients) triples.push(triple(subj, `${PS}activeIngredients`, lit(rec.activeIngredients)));
+    if (rec.dosageForm) triples.push(triple(subj, `${PS}dosageForm`, lit(rec.dosageForm)));
+    if (rec.route) triples.push(triple(subj, `${PS}route`, lit(rec.route)));
+    if (rec.companyName) triples.push(triple(subj, `${PS}companyName`, lit(rec.companyName)));
+    if (rec.productStatus) triples.push(triple(subj, `${PS}productStatus`, lit(rec.productStatus)));
+    if (rec.sourceUrl) {
+      triples.push(triple(subj, `${PS}sourceDocument`, iri(rec.sourceUrl)));
+      triples.push(triple(subj, PROV_PRIMARY, iri(rec.sourceUrl)));
+    }
+    for (const inn of rec.matchedInns ?? []) {
+      triples.push(triple(subj, `${PS}matchesMedicationInn`, lit(inn)));
+    }
+    triples.push(triple(subj, `${PS}licenceName`, lit('Open Government Licence – Canada v2.0')));
+    triples.push(triple(subj, `${PS}licenceUrl`, iri(oglUrl)));
+    triples.push(triple(subj, `${PS}attribution`, lit(oglAttr)));
+    triples.push(triple(subj, `${PS}curationLabel`, lit('automatically curated; not human verified')));
+  }
+  return triples;
+}
+
+/**
+ * Compile all non-template protocol files (plus optional catalog/DPD) to `.nt` files.
+ */
+export function compileAll({
+  root = ROOT,
+  outDir = DEFAULT_OUT_DIR,
+  compileCatalog = false,
+  dpdRecords = null,
+  onlyIds = null,
+  compileDecisionTrees = false,
+  onlyDecisionTrees = false,
+} = {}) {
+  const condDir = path.join(root, 'protocols', 'conditions');
+  const catalogPath = path.join(root, 'protocols', 'references-catalog.json');
+  const catalog = fs.existsSync(catalogPath) ? JSON.parse(fs.readFileSync(catalogPath, 'utf8')) : { references: [] };
+  const catalogMap = new Map((catalog.references ?? []).map((r) => [r.id, r]));
+
+  fs.mkdirSync(outDir, { recursive: true });
+  const onlySet = Array.isArray(onlyIds) && onlyIds.length > 0 ? new Set(onlyIds) : null;
+  const assets = [];
+
+  if (!onlyDecisionTrees && fs.existsSync(condDir)) {
+    const files = fs.readdirSync(condDir)
+      .filter((f) => f.endsWith('.json') && !f.endsWith('.template.json'))
+      .sort();
+
+    for (const file of files) {
+      const protocol = JSON.parse(fs.readFileSync(path.join(condDir, file), 'utf8'));
+      if (onlySet && !onlySet.has(protocol.id)) continue;
+      const triples = compileProtocolToTriples(protocol, { catalogMap });
+      const kaName = `protocol-${protocol.id}`;
+      const ntPath = path.join(outDir, `${kaName}.nt`);
+      const content = `${triples.join('\n')}\n`;
+      fs.writeFileSync(ntPath, content, 'utf8');
+      assets.push({
+        kaName,
+        protocolId: protocol.id,
+        protocolSha256: sha256(JSON.stringify(protocol)),
+        sha256: sha256(content),
+        tripleCount: triples.length,
+        ntPath,
+      });
+    }
+  }
+
+  if (compileDecisionTrees || onlyDecisionTrees) {
+    for (const tree of Object.values(PL67_DECISION_TREES)) {
+      if (onlySet && !onlySet.has(tree.id)) continue;
+      const triples = compileDecisionTreeToTriples(tree);
+      const kaName = `decision-tree-${tree.id}`;
+      const ntPath = path.join(outDir, `${kaName}.nt`);
+      const content = `${triples.join('\n')}\n`;
+      fs.writeFileSync(ntPath, content, 'utf8');
+      assets.push({
+        kaName,
+        protocolId: tree.id,
+        protocolSha256: sha256(JSON.stringify({ tree, meta: TREE_BI_METADATA[tree.id] })),
+        sha256: sha256(content),
+        tripleCount: triples.length,
+        ntPath,
+      });
+    }
+    if (!onlySet || onlySet.has('pl67-reference-lists')) {
+      const triples = compileBillingReferenceListsToTriples();
+      const kaName = 'decision-tree-pl67-reference-lists';
+      const ntPath = path.join(outDir, `${kaName}.nt`);
+      const content = `${triples.join('\n')}\n`;
+      fs.writeFileSync(ntPath, content, 'utf8');
+      const refPayload = {
+        LISTE_6_2_4_1_EXCLUSIONS,
+        REGLE_30_NAMED_OTC_EXCEPTIONS,
+        REGLE_31_NAMED_OTC_EXCEPTIONS,
+        REGLE_32_TARGETED_CHRONIC_FIELDS,
+        PL67_SCOPE_CRITERIA,
+        COVERAGE_REGIMES,
+        PL67_BILLING_PRINCIPLES,
+      };
+      assets.push({
+        kaName,
+        protocolId: 'pl67-reference-lists',
+        protocolSha256: sha256(JSON.stringify(refPayload)),
+        sha256: sha256(content),
+        tripleCount: triples.length,
+        ntPath,
+      });
+    }
+  }
+
+  if (!onlyDecisionTrees && compileCatalog && (!onlySet || onlySet.has('pharmasoins-references-catalog'))) {
+    const triples = compileCatalogToTriples(catalog);
+    const kaName = 'pharmasoins-references-catalog';
+    const ntPath = path.join(outDir, `${kaName}.nt`);
+    const content = `${triples.join('\n')}\n`;
+    fs.writeFileSync(ntPath, content, 'utf8');
+    assets.push({
+      kaName,
+      protocolId: null,
+      sha256: sha256(content),
+      tripleCount: triples.length,
+      ntPath,
+    });
+  }
+
+  if (!onlyDecisionTrees && Array.isArray(dpdRecords) && dpdRecords.length > 0 && (!onlySet || onlySet.has('pharmasoins-dpd-products'))) {
+    const triples = compileDpdProductsToTriples(dpdRecords);
+    const kaName = 'pharmasoins-dpd-products';
+    const ntPath = path.join(outDir, `${kaName}.nt`);
+    const content = `${triples.join('\n')}\n`;
+    fs.writeFileSync(ntPath, content, 'utf8');
+    assets.push({
+      kaName,
+      protocolId: null,
+      sha256: sha256(content),
+      tripleCount: triples.length,
+      ntPath,
+    });
+  }
+
+  return {
+    outDir,
+    assetCount: assets.length,
+    totalTriples: assets.reduce((sum, a) => sum + a.tripleCount, 0),
+    assets,
+  };
+}
+
+const SAFE_SSH_HOST_RE = /^[A-Za-z0-9][A-Za-z0-9._@-]{0,127}$/;
+const SAFE_KA_NAME_RE = /^[a-z0-9][a-z0-9._-]{0,140}$/i;
+
+function runRemoteBash(host, scriptText) {
+  return execFileSync('ssh', ['-o', 'BatchMode=yes', '--', host, 'bash', '-s'], {
+    input: String(scriptText).replace(/\r\n/g, '\n'),
+    encoding: 'utf8',
+    maxBuffer: 20 * 1024 * 1024,
+  });
+}
+
+/**
+ * Push compiled `.nt` KAs to a remote DKG node via SSH (`create --share` or update when hash changed).
+ */
+export function pushCompiledAssetsOverSsh(assets, { host, graphId, forceUpdate = false } = {}) {
+  if (!host || !graphId) throw new Error('pushCompiledAssetsOverSsh requires host and graphId');
+  if (typeof host !== 'string' || !SAFE_SSH_HOST_RE.test(host)) {
+    throw new Error('Invalid SSH host');
+  }
+  const safeGraphId = pharmasoinsGraphId({ PHARMASOINS_DKG_GRAPH_ID: String(graphId) });
+  for (const asset of assets ?? []) {
+    if (typeof asset?.kaName !== 'string' || !SAFE_KA_NAME_RE.test(asset.kaName)) {
+      throw new Error(`Invalid KA name: ${String(asset?.kaName ?? '')}`);
+    }
+  }
+  const stageDir = `/tmp/pharmasoins-ka-staging-${Date.now()}`;
+  const results = [];
+
+  runRemoteBash(host, `mkdir -p '${stageDir}'`);
+  try {
+    const existingOutput = runRemoteBash(
+      host,
+      `dkg query '${safeGraphId}' --include-shared-memory -q 'SELECT ?id ?hash WHERE { VALUES ?hashPred { <${PS}protocolSha256> <${PS}decisionTreeSha256> } ?s ?hashPred ?hash . OPTIONAL { ?s <http://purl.org/dc/terms/identifier> ?id } }' 2>/dev/null || true`,
+    );
+
+    const existingProtocolHashes = new Map();
+    for (const line of existingOutput.split(/\r?\n/)) {
+      const m = /^(\S+)\s+([a-f0-9]{64})\s*$/.exec(line.trim());
+      if (m) {
+        if (!existingProtocolHashes.has(m[1])) existingProtocolHashes.set(m[1], new Set());
+        existingProtocolHashes.get(m[1]).add(m[2]);
+      }
+    }
+
+    for (const asset of assets) {
+      const remoteNt = `${stageDir}/${asset.kaName}.nt`;
+      const ntB64 = Buffer.from(fs.readFileSync(asset.ntPath, 'utf8'), 'utf8').toString('base64');
+      const remoteHashes = asset.protocolId ? existingProtocolHashes.get(asset.protocolId) : null;
+      const shouldUpdate = Boolean(
+        forceUpdate
+        || (asset.protocolId && asset.protocolSha256 && (!remoteHashes || remoteHashes.size !== 1 || !remoteHashes.has(asset.protocolSha256))),
+      );
+      const remoteScript = `
+set -e
+echo '${ntB64}' | base64 -d > '${remoteNt}'
+if dkg ka history '${asset.kaName}' -c '${safeGraphId}' >/dev/null 2>&1; then
+  if [ '${shouldUpdate ? '1' : '0'}' = '1' ]; then
+    dkg ka pull-from '${asset.kaName}' -c '${safeGraphId}' --layer swm --on-conflict replace >/dev/null 2>&1 || true
+    dkg ka discard '${asset.kaName}' -c '${safeGraphId}' >/dev/null 2>&1 || true
+    dkg ka create '${asset.kaName}' -c '${safeGraphId}' -f '${remoteNt}' --format ntriples --share >/dev/null
+    echo "UPDATED ${asset.kaName}"
+  else
+    echo "EXISTS_SKIPPED ${asset.kaName}"
+  fi
+else
+  dkg ka create '${asset.kaName}' -c '${safeGraphId}' -f '${remoteNt}' --format ntriples --share >/dev/null
+  echo "CREATED_SHARED ${asset.kaName}"
+fi
+`;
+      const out = runRemoteBash(host, remoteScript).trim();
+      results.push({ kaName: asset.kaName, tripleCount: asset.tripleCount, status: out });
+    }
+  } finally {
+    try {
+      runRemoteBash(host, `rm -rf '${stageDir}'`);
+    } catch {
+      // Ignore cleanup failures
+    }
+  }
+  return results;
+}
+
+function parseCliArgs(argv) {
+  const opts = {
+    compileCatalog: false,
+    dpdJsonPath: null,
+    pushSsh: null,
+    graphId: null,
+    forceUpdate: false,
+    onlyIds: null,
+    compileDecisionTrees: false,
+    onlyDecisionTrees: false,
+  };
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--compile-catalog') opts.compileCatalog = true;
+    else if (arg === '--compile-decision-trees') opts.compileDecisionTrees = true;
+    else if (arg === '--only-decision-trees') opts.onlyDecisionTrees = true;
+    else if (arg === '--dpd-json' && argv[i + 1]) opts.dpdJsonPath = argv[++i];
+    else if (arg === '--push-ssh' && argv[i + 1]) opts.pushSsh = argv[++i];
+    else if (arg === '--graph' && argv[i + 1]) opts.graphId = argv[++i];
+    else if (arg === '--force-update') opts.forceUpdate = true;
+    else if (arg === '--only' && argv[i + 1]) opts.onlyIds = argv[++i].split(',').map((s) => s.trim()).filter(Boolean);
+  }
+  return opts;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const opts = parseCliArgs(process.argv.slice(2));
+  const dpdRecords = opts.dpdJsonPath ? JSON.parse(fs.readFileSync(opts.dpdJsonPath, 'utf8')) : null;
+  const compiled = compileAll({
+    compileCatalog: opts.compileCatalog,
+    dpdRecords,
+    onlyIds: opts.onlyIds,
+    compileDecisionTrees: opts.compileDecisionTrees,
+    onlyDecisionTrees: opts.onlyDecisionTrees,
+  });
+  let pushResults = null;
+  if (opts.pushSsh) {
+    if (!opts.graphId) throw new Error('--graph <contextGraphId> is required with --push-ssh');
+    pushResults = pushCompiledAssetsOverSsh(compiled.assets, {
+      host: opts.pushSsh,
+      graphId: opts.graphId,
+      forceUpdate: opts.forceUpdate,
+    });
+  }
+  console.log(JSON.stringify({
+    ok: true,
+    assetCount: compiled.assetCount,
+    totalTriples: compiled.totalTriples,
+    assets: compiled.assets.map(({ kaName, protocolId, tripleCount }) => ({ kaName, protocolId, tripleCount })),
+    pushResults,
+  }, null, 2));
+}

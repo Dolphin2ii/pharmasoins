@@ -1,0 +1,948 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "chronic-anticoagulotherapie",
+  "title": {
+    "fr": "Suivi et ajustement de l’anticoagulothérapie orale (Warfarine et AOD)",
+    "en": "Oral Anticoagulation Monitoring and Dose Adjustment (Warfarin and DOACs)"
+  },
+  "framework": "chronic-adjustment",
+  "category": "chronic-care",
+  "clinicalDomains": ["cardiologie", "hematologie", "soins-chroniques", "geriatrie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Protocole structuré d’évaluation et d’ajustement de la warfarine (selon le RNI et le PMN INESSS) et des anticoagulants oraux directs (selon la ClCr Cockcroft-Gault), intégrant CHA2DS2-VASc, HAS-BLED, exclusions valvulaires/SAPL/grossesse, interactions et suivi rénal.",
+    "en": "Structured protocol for warfarin adjustment (INR and INESSS national protocol) and DOAC dosing (Cockcroft-Gault CrCl), integrating CHA2DS2-VASc and HAS-BLED calculators, valvular/APS/pregnancy exclusions, drug interactions, bleeding triage, and renal monitoring."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers l’urgence en cas d’hémorragie majeure (hématémèse, méléna, rectorragie abondante, hématurie macroscopique importante), traumatisme crânien, céphalée brutale, déficit neurologique aigu ou instabilité hémodynamique.",
+      "en": "Call 911 or refer immediately to emergency care for major bleeding (hematemesis, melena, brisk hematochezia, gross hematuria), head trauma, sudden severe headache, acute neurologic deficit, or hemodynamic instability."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 hors des heures d’ouverture pour un triage infirmier devant un saignement mineur sans signe d’alarme.",
+      "en": "Direct to Info-Santé 811 after hours for nurse triage of minor bleeding without emergency warning signs."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from INESSS Warfarin national medical protocol, CIUSSS Capitale-Nationale DOAC v3.0 guide, Thrombosis Canada clinical guides, and OPQ Bill 67 practice framework.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "chronic-adjustment",
+    "activeLawSummary": {
+      "fr": "Sous la Loi sur la pharmacie (PL 31/PL 67) et le protocole médical national de l’INESSS sur la warfarine, le pharmacien peut ajuster la posologie de l’anticoagulant selon le RNI ou la ClCr, prescrire les bilans RNI/créatinine requis et assurer le suivi interdisciplinaire.",
+      "en": "Under the Québec Pharmacy Act (Bill 31/Bill 67) and the INESSS warfarin national medical protocol, pharmacists may adjust anticoagulant dosing by INR or CrCl, order INR/creatinine labs, and coordinate prescriber follow-up."
+    },
+    "prerequisites": [
+      {
+        "id": "established-thromboembolic-indication",
+        "label": {
+          "fr": "Indication d’anticoagulothérapie documentée (fibrillation auriculaire, thromboembolie veineuse, prothèse valvulaire) avec cible RNI ou posologie AOD définie.",
+          "en": "Documented indication for anticoagulation (atrial fibrillation, venous thromboembolism, prosthetic valve) with defined target INR or DOAC regimen."
+        },
+        "citationRef": "inesss-pmn-warfarine"
+      },
+      {
+        "id": "recent-inr-or-cockcroft-gault",
+        "label": {
+          "fr": "Résultat de RNI récent pour la warfarine ou créatininémie / ClCr calculée selon Cockcroft-Gault à jour pour les AOD.",
+          "en": "Recent INR result for warfarin or current serum creatinine / Cockcroft-Gault CrCl for DOACs."
+        },
+        "citationRef": "ciusss-cn-guide-aod"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "pregnancy-exclusion",
+        "label": {
+          "fr": "Grossesse : les AOD sont contre-indiqués et la warfarine est généralement contre-indiquée (tératogénicité / hémorragie fœtale); suivi obstétrical/hématologique requis (HBPM privilégiée).",
+          "en": "Pregnancy: DOACs are contraindicated and warfarin is generally contraindicated (embryopathy / fetal bleeding); specialist obstetric/hematology management with LMWH is required."
+        },
+        "citationRef": "thrombosis-canada"
+      },
+      {
+        "id": "mechanical-valve-mitral-stenosis-aps",
+        "label": {
+          "fr": "Valve cardiaque mécanique, sténose mitrale modérée à sévère ou syndrome des antiphospholipides (SAPL) : AOD formellement exclus — warfarine obligatoire.",
+          "en": "Mechanical heart valve, moderate-to-severe mitral stenosis, or antiphospholipid syndrome (APS): DOACs strictly contraindicated — warfarin required."
+        },
+        "citationRef": "ciusss-cn-guide-aod"
+      },
+      {
+        "id": "severe-renal-failure-or-major-bleed",
+        "label": {
+          "fr": "Hémorragie active, RNI > 9,0, ou insuffisance rénale sous le seuil minimal d’un AOD (ClCr < 30 mL/min pour dabigatran; < 15 mL/min pour anti-Xa).",
+          "en": "Active bleeding, INR > 9.0, or renal function below DOAC safety threshold (CrCl < 30 mL/min for dabigatran; < 15 mL/min for factor Xa inhibitors)."
+        },
+        "citationRef": "inesss-pmn-warfarine"
+      },
+      {
+        "id": "pediatric-age-exclusion",
+        "label": {
+          "fr": "Patient de moins de 18 ans : l’anticoagulothérapie pédiatrique relève d’une prise en charge médicale spécialisée.",
+          "en": "Patient under 18 years: pediatric anticoagulation requires specialist medical management."
+        },
+        "citationRef": "opq-pl67"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner l’indication, les scores CHA2DS2-VASc et HAS-BLED, le RNI et la dose hebdomadaire (warfarine) ou la ClCr Cockcroft-Gault (AOD), le dépistage hémorragique et les interactions.",
+        "en": "Document indication, CHA2DS2-VASc and HAS-BLED scores, INR and weekly warfarin dose or Cockcroft-Gault CrCl for DOACs, bleeding screening, and drug interactions."
+      },
+      {
+        "fr": "Aviser le médecin ou l’IPS traitant de tout ajustement posologique, RNI critique, écart rénal ou référence médicale.",
+        "en": "Notify treating physician or NP of any dose adjustment, critical INR, renal dosing discrepancy, or medical referral."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Les activités élargies des décrets 1340-2026 et 1341-2026 entrent en vigueur le 2026-12-09; l’ajustement sous protocole national warfarine ou activité autonome suit les normes OPQ et règles RAMQ/AQPP en vigueur.",
+      "en": "Expanded activities under Orders in Council 1340-2026 and 1341-2026 take effect 2026-12-09; adjustments under the INESSS warfarin protocol or autonomous scope follow OPQ standards and active RAMQ/AQPP rules."
+    }
+  },
+  "citations": [
+    {
+      "id": "inesss-pmn-warfarine",
+      "authority": "INESSS",
+      "title": "Protocole médical national — Ajustement de la warfarine (No 628003)",
+      "url": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Ordonnances_collectives/Anticoagulotherapie/INESSS_Protocole_medical_national_Warfarine.pdf",
+      "publishedDate": "2019-07-01"
+    },
+    {
+      "id": "ciusss-cn-guide-aod",
+      "authority": "CIUSSS de la Capitale-Nationale",
+      "title": "Guide d’utilisation des anticoagulants oraux directs (AOD) — Version 3.0",
+      "url": "https://www.ciusss-capitalenationale.gouv.qc.ca/sites/d8/files/docs/ProfSante/Pharmacie/CRSP/Guide-AOD-version-3.0-sept-2021.pdf",
+      "publishedDate": "2021-09-01"
+    },
+    {
+      "id": "thrombosis-canada",
+      "authority": "Thrombosis Canada",
+      "title": "Thrombosis Canada Clinical Guides — Atrial Fibrillation, DOACs, Warfarin, and Bleeding Management",
+      "url": "https://thrombosiscanada.ca",
+      "publishedDate": "2025-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Monographies canadiennes des AOD (apixaban, rivaroxaban, édoxaban, dabigatran)",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "biological_sex",
+      "type": "single-select",
+      "label": { "fr": "Sexe biologique (pour CHA2DS2-VASc et Cockcroft-Gault)", "en": "Biological sex (for CHA2DS2-VASc and Cockcroft-Gault)" },
+      "options": [
+        { "value": "female", "label": { "fr": "Féminin", "en": "Female" } },
+        { "value": "male", "label": { "fr": "Masculin", "en": "Male" } },
+        { "value": "other", "label": { "fr": "Autre / non précisé", "en": "Other / undisclosed" } }
+      ]
+    },
+    {
+      "id": "weight_kg",
+      "type": "number",
+      "unit": "kg",
+      "label": { "fr": "Poids corporel actuel (kg)", "en": "Current body weight (kg)" }
+    },
+    {
+      "id": "serum_creatinine_umol_l",
+      "type": "number",
+      "unit": "umol/L",
+      "label": { "fr": "Créatinine sérique (umol/L)", "en": "Serum creatinine (umol/L)" }
+    },
+    {
+      "id": "crcl_cockcroft_gault_ml_min",
+      "type": "number",
+      "unit": "mL/min",
+      "label": { "fr": "Clairance de la créatinine estimée selon Cockcroft-Gault (mL/min)", "en": "Estimated Cockcroft-Gault creatinine clearance (mL/min)" }
+    },
+    {
+      "id": "major_bleed_or_intracranial_emergency",
+      "type": "boolean",
+      "label": {
+        "fr": "Hémorragie majeure active (hématémèse, méléna, rectorragie, hématurie franche), traumatisme crânien, céphalée soudaine intense ou déficit neurologique aigu ?",
+        "en": "Active major bleeding (hematemesis, melena, brisk rectal bleed, gross hematuria), head trauma, sudden severe headache, or acute focal neurologic deficit?"
+      }
+    },
+    {
+      "id": "minor_bleed_or_thrombosis_concern",
+      "type": "boolean",
+      "label": {
+        "fr": "Saignement mineur persistant (épistaxis prolongée, saignement gingival, ecchymoses étendues) ou symptôme évoquant une récidive de TVP/EP ou d’AVC/AIT ?",
+        "en": "Persistent minor bleeding (prolonged epistaxis, gum bleeding, extensive bruising) or suspected recurrent DVT/PE or stroke/TIA symptoms?"
+      }
+    },
+    {
+      "id": "pregnant_status",
+      "type": "boolean",
+      "label": { "fr": "Grossesse confirmée ou suspectée ?", "en": "Confirmed or suspected pregnancy?" },
+      "showWhen": { "sex": ["female", "other", "undisclosed"] }
+    },
+    {
+      "id": "doac_excluded_valvular_or_aps",
+      "type": "boolean",
+      "label": {
+        "fr": "Valve cardiaque mécanique, sténose mitrale modérée à sévère ou syndrome des antiphospholipides (SAPL) ?",
+        "en": "Mechanical heart valve, moderate-to-severe mitral stenosis, or antiphospholipid syndrome (APS)?"
+      }
+    },
+    {
+      "id": "anticoagulant_agent",
+      "type": "single-select",
+      "label": { "fr": "Anticoagulant actif ou évaluation thérapeutique", "en": "Active anticoagulant agent or risk review" },
+      "options": [
+        { "value": "warfarin", "label": { "fr": "Warfarine (Coumadin)", "en": "Warfarin" } },
+        { "value": "apixaban", "label": { "fr": "Apixaban", "en": "Apixaban" } },
+        { "value": "rivaroxaban", "label": { "fr": "Rivaroxaban", "en": "Rivaroxaban" } },
+        { "value": "dabigatran", "label": { "fr": "Dabigatran", "en": "Dabigatran" } },
+        { "value": "edoxaban", "label": { "fr": "Édoxaban", "en": "Edoxaban" } },
+        { "value": "afib-risk-assessment", "label": { "fr": "Aucun encore — évaluation du risque en fibrillation auriculaire", "en": "None yet — AFib anticoagulation risk assessment" } }
+      ]
+    },
+    {
+      "id": "warfarin_inr_status",
+      "type": "single-select",
+      "label": { "fr": "Statut du RNI actuel (si sous warfarine)", "en": "Current INR status (if taking warfarin)" },
+      "options": [
+        { "value": "in-target", "label": { "fr": "Dans l’intervalle cible (ex. 2,0–3,0 ou 2,5–3,5)", "en": "Within target range (e.g., 2.0–3.0 or 2.5–3.5)" } },
+        { "value": "below-target", "label": { "fr": "Sous-thérapeutique (< cible)", "en": "Subtherapeutic (below target)" } },
+        { "value": "above-target-lt-5", "label": { "fr": "Suprathérapeutique léger (> cible mais < 5,0)", "en": "Mildly supratherapeutic (above target but < 5.0)" } },
+        { "value": "inr-5-to-9", "label": { "fr": "RNI entre 5,0 et 9,0 sans saignement", "en": "INR 5.0 to 9.0 without bleeding" } },
+        { "value": "inr-gt-9", "label": { "fr": "RNI > 9,0 sans saignement majeur", "en": "INR > 9.0 without major bleeding" } },
+        { "value": "pending-or-not-applicable", "label": { "fr": "Non applicable (patient sous AOD) ou RNI en attente", "en": "Not applicable (DOAC patient) or INR pending" } }
+      ]
+    },
+    {
+      "id": "doac_dose_renal_mismatch_or_interaction",
+      "type": "boolean",
+      "label": {
+        "fr": "Dose d’AOD non concordante avec ClCr/âge/poids/CrS (ex. critère apixaban 2/3, rivaroxaban 15 mg si ClCr 15–49, édoxaban 30 mg ou ClCr > 95) ou interaction majeure CYP3A4/P-gp/AINS ?",
+        "en": "DOAC dose discordant with CrCl/age/weight/SCr (e.g., apixaban 2-of-3 criteria, rivaroxaban 15 mg for CrCl 15–49, edoxaban 30 mg or CrCl > 95) or major CYP3A4/P-gp/NSAID interaction?"
+      }
+    },
+    {
+      "id": "heart_failure_lv_dysfunction",
+      "type": "boolean",
+      "label": { "fr": "CHA2DS2-VASc [C] — Insuffisance cardiaque congestive ou dysfonction VG ?", "en": "CHA2DS2-VASc [C] — Congestive heart failure or LV dysfunction?" }
+    },
+    {
+      "id": "hypertension_history",
+      "type": "boolean",
+      "label": { "fr": "CHA2DS2-VASc [H] — Antécédent ou traitement d’hypertension artérielle ?", "en": "CHA2DS2-VASc [H] — History of or treated hypertension?" }
+    },
+    {
+      "id": "diabetes_mellitus",
+      "type": "boolean",
+      "label": { "fr": "CHA2DS2-VASc [D] — Diabète sucré ?", "en": "CHA2DS2-VASc [D] — Diabetes mellitus?" }
+    },
+    {
+      "id": "prior_stroke_tia_te",
+      "type": "boolean",
+      "label": { "fr": "CHA2DS2-VASc [S2] & HAS-BLED [S] — Antécédent d’AVC, d’AIT ou de thromboembolie ?", "en": "CHA2DS2-VASc [S2] & HAS-BLED [S] — Prior stroke, TIA, or thromboembolism?" }
+    },
+    {
+      "id": "vascular_disease_history",
+      "type": "boolean",
+      "label": { "fr": "CHA2DS2-VASc [V] — Maladie vasculaire (infarctus, maladie artérielle périphérique, plaque aortique) ?", "en": "CHA2DS2-VASc [V] — Vascular disease (prior MI, PAD, aortic plaque)?" }
+    },
+    {
+      "id": "uncontrolled_htn_sbp_gt_160",
+      "type": "boolean",
+      "label": { "fr": "HAS-BLED [H] — Hypertension artérielle non maîtrisée (PAS > 160 mmHg) ?", "en": "HAS-BLED [H] — Uncontrolled hypertension (SBP > 160 mmHg)?" }
+    },
+    {
+      "id": "abnormal_renal_hasbled",
+      "type": "boolean",
+      "label": { "fr": "HAS-BLED [A] — Dialyse, greffe rénale ou créatinine >= 200 umol/L ?", "en": "HAS-BLED [A] — Dialysis, renal transplant, or SCr >= 200 umol/L?" }
+    },
+    {
+      "id": "abnormal_liver_hasbled",
+      "type": "boolean",
+      "label": { "fr": "HAS-BLED [A] — Cirrhose ou bilirubine > 2x LSN avec AST/ALT/PAL > 3x LSN ?", "en": "HAS-BLED [A] — Cirrhosis or bilirubin > 2x ULN with AST/ALT/ALP > 3x ULN?" }
+    },
+    {
+      "id": "bleeding_history_or_anemia",
+      "type": "boolean",
+      "label": { "fr": "HAS-BLED [B] — Antécédent d’hémorragie majeure, prédisposition hémorragique ou anémie ?", "en": "HAS-BLED [B] — Prior major bleeding, bleeding diathesis, or anemia?" }
+    },
+    {
+      "id": "labile_inr_ttr_lt_60",
+      "type": "boolean",
+      "label": { "fr": "HAS-BLED [L] — RNI labiles / temps dans l’intervalle thérapeutique (TTR) < 60 % (sous AVK) ?", "en": "HAS-BLED [L] — Labile INRs / time in therapeutic range (TTR) < 60% (on VKA)?" }
+    },
+    {
+      "id": "concomitant_antiplatelet_or_nsaid",
+      "type": "boolean",
+      "label": { "fr": "HAS-BLED [D] — Prise concomitante d’antiplaquettaire (AAS, clopidogrel) ou d’AINS ?", "en": "HAS-BLED [D] — Concomitant antiplatelet (ASA, clopidogrel) or NSAID use?" }
+    },
+    {
+      "id": "excess_alcohol_ge_8_wk",
+      "type": "boolean",
+      "label": { "fr": "HAS-BLED [D] — Consommation d’alcool >= 8 consommations par semaine ?", "en": "HAS-BLED [D] — Alcohol consumption >= 8 drinks per week?" }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "major-intracranial-or-gi-bleed",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Hémorragie majeure, saignement digestif, traumatisme crânien ou déficit neurologique aigu sous anticoagulant — urgence 911 immédiate.",
+        "en": "Major hemorrhage, GI bleed, head trauma, or acute neurologic deficit while anticoagulated — immediate 911 emergency."
+      },
+      "when": { "questionId": "major_bleed_or_intracranial_emergency", "equals": true },
+      "citationRef": "thrombosis-canada"
+    },
+    {
+      "code": "minor-bleed-or-recurrent-clot",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Saignement mineur persistant ou suspicion de récidive thrombotique (TVP/EP/AVC) — évaluation médicale le jour même requise.",
+        "en": "Persistent minor bleeding or suspected recurrent thrombosis (DVT/PE/stroke) — same-day medical assessment required."
+      },
+      "when": { "questionId": "minor_bleed_or_thrombosis_concern", "equals": true },
+      "citationRef": "thrombosis-canada"
+    },
+    {
+      "code": "pregnancy-anticoagulant-exclusion",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Grossesse sous warfarine ou AOD — contre-indication fœtale exigeant une transition urgente supervisée (HBPM) par le médecin/obstétricien.",
+        "en": "Pregnancy on warfarin or DOAC — fetal contraindication requiring urgent physician/obstetric transition (LMWH)."
+      },
+      "when": { "questionId": "pregnant_status", "equals": true },
+      "citationRef": "thrombosis-canada"
+    },
+    {
+      "code": "critical-inr-above-9",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "RNI > 9,0 : cesser immédiatement la warfarine et obtenir une évaluation médicale le jour même pour vitamine K1 orale et contrôle à 24 h.",
+        "en": "INR > 9.0: hold warfarin immediately and arrange same-day medical order for oral vitamin K1 and 24 h INR recheck."
+      },
+      "when": { "questionId": "warfarin_inr_status", "equals": "inr-gt-9" },
+      "citationRef": "inesss-pmn-warfarine"
+    },
+    {
+      "code": "valvular-or-aps-doac-exclusion",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Valve mécanique, sténose mitrale modérée-sévère ou SAPL : les AOD sont contre-indiqués — seule la warfarine avec RNI cible approprié doit être utilisée.",
+        "en": "Mechanical valve, moderate-to-severe mitral stenosis, or APS: DOACs are contraindicated — warfarin with target INR is mandatory."
+      },
+      "when": { "questionId": "doac_excluded_valvular_or_aps", "equals": true },
+      "citationRef": "ciusss-cn-guide-aod"
+    },
+    {
+      "code": "pediatric-age-exclusion",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Patient de moins de 18 ans — l’anticoagulothérapie pédiatrique exige une évaluation médicale spécialisée.",
+        "en": "Patient under 18 years — pediatric anticoagulation requires specialist medical evaluation."
+      },
+      "when": { "questionId": "age_years", "lte": 17 },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "inr-5-to-9-supratherapeutic",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "RNI entre 5,0 et 9,0 sans saignement : omettre 1–2 doses, rechercher la cause transitoire/interaction, recontrôler dans 24–48 h et envisager vitamine K 1 mg si risque hémorragique élevé.",
+        "en": "INR 5.0–9.0 without bleeding: omit 1–2 doses, evaluate transient triggers/interactions, recheck INR in 24–48 h, and consider low-dose oral vitamin K if high bleed risk."
+      },
+      "when": { "questionId": "warfarin_inr_status", "equals": "inr-5-to-9" },
+      "citationRef": "inesss-pmn-warfarine"
+    },
+    {
+      "code": "crcl-below-30-doac-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "ClCr Cockcroft-Gault < 30 mL/min : dabigatran CONTRE-INDIQUÉ (< 30 mL/min); vérifier l’admissibilité et la dose des anti-Xa (apixaban, rivaroxaban, édoxaban) ou privilégier la warfarine.",
+        "en": "Cockcroft-Gault CrCl < 30 mL/min: dabigatran is CONTRAINDICATED (< 30 mL/min); verify factor Xa inhibitor eligibility/dose (apixaban, rivaroxaban, edoxaban) or consider warfarin."
+      },
+      "when": { "questionId": "crcl_cockcroft_gault_ml_min", "lte": 29 },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "crcl-below-15-doac-exclusion",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "ClCr Cockcroft-Gault < 15 mL/min : tous les AOD (dabigatran, apixaban, rivaroxaban, édoxaban) sont contre-indiqués / à éviter — warfarine avec suivi RNI ou avis néphrologique requis.",
+        "en": "Cockcroft-Gault CrCl < 15 mL/min: all DOACs (dabigatran, apixaban, rivaroxaban, edoxaban) are contraindicated/avoided — warfarin with INR monitoring or nephrology review required."
+      },
+      "when": { "questionId": "crcl_cockcroft_gault_ml_min", "lte": 14 },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "crcl-above-95-edoxaban-nvaf-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "ClCr Cockcroft-Gault >= 96 mL/min : si édoxaban en FA non valvulaire, efficacité réduite vs warfarine selon monographie Santé Canada — évaluer le risque thromboembolique ou privilégier un autre AOD.",
+        "en": "Cockcroft-Gault CrCl >= 96 mL/min: if on edoxaban for NVAF, reduced stroke-prevention efficacy vs warfarin per Health Canada monograph — reassess thromboembolic risk or prefer another DOAC."
+      },
+      "when": { "questionId": "crcl_cockcroft_gault_ml_min", "gte": 96 },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "cha2ds2-vasc",
+      "name": {
+        "fr": "Score CHA2DS2-VASc (risque d’AVC en fibrillation auriculaire)",
+        "en": "CHA2DS2-VASc Score (AFib Stroke Risk)"
+      },
+      "description": {
+        "fr": "Estime le risque annuel d’AVC ischémique et d’embolie systémique dans la fibrillation auriculaire non valvulaire (0 à 9 points).",
+        "en": "Estimates annual ischemic stroke and systemic embolism risk in non-valvular atrial fibrillation (0 to 9 points)."
+      },
+      "citationRef": "thrombosis-canada",
+      "items": [
+        {
+          "id": "cv-chf",
+          "questionId": "heart_failure_lv_dysfunction",
+          "label": { "fr": "C — Insuffisance cardiaque / dysfonction VG (+1)", "en": "C — Congestive heart failure / LV dysfunction (+1)" },
+          "points": 1,
+          "when": { "questionId": "heart_failure_lv_dysfunction", "equals": true }
+        },
+        {
+          "id": "cv-htn",
+          "questionId": "hypertension_history",
+          "label": { "fr": "H — Hypertension artérielle (+1)", "en": "H — Hypertension (+1)" },
+          "points": 1,
+          "when": { "questionId": "hypertension_history", "equals": true }
+        },
+        {
+          "id": "cv-age-75",
+          "questionId": "age_years",
+          "label": { "fr": "A2 — Âge >= 75 ans (+2)", "en": "A2 — Age >= 75 years (+2)" },
+          "points": 2,
+          "when": { "questionId": "age_years", "gte": 75 }
+        },
+        {
+          "id": "cv-age-65-74",
+          "questionId": "age_years",
+          "label": { "fr": "A — Âge de 65 à 74 ans (+1)", "en": "A — Age 65 to 74 years (+1)" },
+          "points": 1,
+          "when": { "questionId": "age_years", "gte": 65, "lte": 74 }
+        },
+        {
+          "id": "cv-dm",
+          "questionId": "diabetes_mellitus",
+          "label": { "fr": "D — Diabète sucré (+1)", "en": "D — Diabetes mellitus (+1)" },
+          "points": 1,
+          "when": { "questionId": "diabetes_mellitus", "equals": true }
+        },
+        {
+          "id": "cv-stroke",
+          "questionId": "prior_stroke_tia_te",
+          "label": { "fr": "S2 — Antécédent d’AVC, AIT ou thromboembolie (+2)", "en": "S2 — Prior stroke, TIA, or thromboembolism (+2)" },
+          "points": 2,
+          "when": { "questionId": "prior_stroke_tia_te", "equals": true }
+        },
+        {
+          "id": "cv-vascular",
+          "questionId": "vascular_disease_history",
+          "label": { "fr": "V — Maladie vasculaire (IM, MAP, plaque aortique) (+1)", "en": "V — Vascular disease (MI, PAD, aortic plaque) (+1)" },
+          "points": 1,
+          "when": { "questionId": "vascular_disease_history", "equals": true }
+        },
+        {
+          "id": "cv-sex-female",
+          "questionId": "biological_sex",
+          "label": { "fr": "Sc — Sexe féminin (+1)", "en": "Sc — Female sex category (+1)" },
+          "points": 1,
+          "when": { "questionId": "biological_sex", "equals": "female" }
+        }
+      ],
+      "bands": [
+        {
+          "id": "cha2ds2-low",
+          "minScore": 0,
+          "maxScore": 0,
+          "label": { "fr": "Score 0 — Faible risque thromboembolique", "en": "Score 0 — Low thromboembolic risk" },
+          "recommendation": {
+            "fr": "Anticoagulation orale généralement non indiquée en FA isolée; réévaluer périodiquement selon l’âge (CHADS-65) et les comorbidités.",
+            "en": "Oral anticoagulation generally not indicated for isolated AFib; reassess periodically with advancing age (CHADS-65) or new risk factors."
+          }
+        },
+        {
+          "id": "cha2ds2-borderline",
+          "minScore": 1,
+          "maxScore": 1,
+          "label": { "fr": "Score 1 — Risque faible à modéré (vérifier facteur lié au sexe)", "en": "Score 1 — Low-moderate risk (check sex modifier)" },
+          "recommendation": {
+            "fr": "Chez la femme sans autre facteur (1 point lié au sexe seul), l’anticoagulation n’est pas requise; chez l’homme avec 1 facteur non lié au sexe (ou selon algorithme CHADS-65 si âge >= 65 ou facteur CHADS2), envisager un AOD.",
+            "en": "In females with 1 point from sex alone, anticoagulation is not indicated; in males with 1 non-sex risk factor (or CHADS-65 criteria: age >= 65 or CHADS2 factor), consider oral anticoagulation."
+          }
+        },
+        {
+          "id": "cha2ds2-high",
+          "minScore": 2,
+          "maxScore": 9,
+          "label": { "fr": "Score >= 2 — Risque d’AVC modéré à élevé", "en": "Score >= 2 — Moderate-to-high stroke risk" },
+          "recommendation": {
+            "fr": "Anticoagulation orale recommandée (privilégier un AOD ajusté à la ClCr sauf valve mécanique, sténose mitrale modérée-sévère ou SAPL).",
+            "en": "Oral anticoagulation recommended (prefer CrCl-adjusted DOAC unless mechanical valve, moderate-severe mitral stenosis, or APS)."
+          }
+        }
+      ]
+    },
+    {
+      "id": "has-bled",
+      "name": {
+        "fr": "Score HAS-BLED (risque hémorragique sous anticoagulant)",
+        "en": "HAS-BLED Score (Anticoagulant Bleeding Risk)"
+      },
+      "description": {
+        "fr": "Identifie les facteurs de risque hémorragique modifiables sur 1 an afin de sécuriser l’anticoagulothérapie (0 à 9 points).",
+        "en": "Identifies modifiable 1-year major bleeding risk factors to optimize anticoagulation safety (0 to 9 points)."
+      },
+      "citationRef": "thrombosis-canada",
+      "items": [
+        {
+          "id": "hb-htn",
+          "questionId": "uncontrolled_htn_sbp_gt_160",
+          "label": { "fr": "H — HTA non maîtrisée (PAS > 160 mmHg) (+1)", "en": "H — Uncontrolled hypertension (SBP > 160 mmHg) (+1)" },
+          "points": 1,
+          "when": { "questionId": "uncontrolled_htn_sbp_gt_160", "equals": true }
+        },
+        {
+          "id": "hb-renal",
+          "questionId": "abnormal_renal_hasbled",
+          "label": { "fr": "A — Insuffisance rénale sévère (dialyse, greffe ou CrS >= 200 umol/L) (+1)", "en": "A — Abnormal renal function (dialysis, transplant, SCr >= 200 umol/L) (+1)" },
+          "points": 1,
+          "when": { "questionId": "abnormal_renal_hasbled", "equals": true }
+        },
+        {
+          "id": "hb-liver",
+          "questionId": "abnormal_liver_hasbled",
+          "label": { "fr": "A — Atteinte hépatique (cirrhose ou bilirubine > 2x / transaminases > 3x LSN) (+1)", "en": "A — Abnormal liver function (cirrhosis or bilirubin > 2x / AST-ALT > 3x ULN) (+1)" },
+          "points": 1,
+          "when": { "questionId": "abnormal_liver_hasbled", "equals": true }
+        },
+        {
+          "id": "hb-stroke",
+          "questionId": "prior_stroke_tia_te",
+          "label": { "fr": "S — Antécédent d’AVC (+1)", "en": "S — Stroke history (+1)" },
+          "points": 1,
+          "when": { "questionId": "prior_stroke_tia_te", "equals": true }
+        },
+        {
+          "id": "hb-bleed",
+          "questionId": "bleeding_history_or_anemia",
+          "label": { "fr": "B — Antécédent ou prédisposition hémorragique / anémie (+1)", "en": "B — Bleeding history, predisposition, or anemia (+1)" },
+          "points": 1,
+          "when": { "questionId": "bleeding_history_or_anemia", "equals": true }
+        },
+        {
+          "id": "hb-labile-inr",
+          "questionId": "labile_inr_ttr_lt_60",
+          "label": { "fr": "L — RNI labiles / TTR < 60 % (+1)", "en": "L — Labile INR / TTR < 60% (+1)" },
+          "points": 1,
+          "when": { "questionId": "labile_inr_ttr_lt_60", "equals": true }
+        },
+        {
+          "id": "hb-elderly",
+          "questionId": "age_years",
+          "label": { "fr": "E — Âge > 65 ans (+1)", "en": "E — Elderly (age > 65 years) (+1)" },
+          "points": 1,
+          "when": { "questionId": "age_years", "gte": 66 }
+        },
+        {
+          "id": "hb-drugs",
+          "questionId": "concomitant_antiplatelet_or_nsaid",
+          "label": { "fr": "D — Antiplaquettaire concomitant ou AINS (+1)", "en": "D — Concomitant antiplatelet or NSAID (+1)" },
+          "points": 1,
+          "when": { "questionId": "concomitant_antiplatelet_or_nsaid", "equals": true }
+        },
+        {
+          "id": "hb-alcohol",
+          "questionId": "excess_alcohol_ge_8_wk",
+          "label": { "fr": "D — Alcool >= 8 consommations/semaine (+1)", "en": "D — Excess alcohol >= 8 drinks/week (+1)" },
+          "points": 1,
+          "when": { "questionId": "excess_alcohol_ge_8_wk", "equals": true }
+        }
+      ],
+      "bands": [
+        {
+          "id": "hasbled-low-mod",
+          "minScore": 0,
+          "maxScore": 2,
+          "label": { "fr": "Score 0–2 — Risque hémorragique faible à modéré", "en": "Score 0–2 — Low-to-moderate bleeding risk" },
+          "recommendation": {
+            "fr": "Poursuivre le suivi standard du RNI ou de la ClCr et éviter les AINS en vente libre.",
+            "en": "Continue standard INR or CrCl monitoring and counsel against OTC NSAIDs."
+          }
+        },
+        {
+          "id": "hasbled-high",
+          "minScore": 3,
+          "maxScore": 9,
+          "label": { "fr": "Score >= 3 — Risque hémorragique élevé (facteurs modifiables à corriger)", "en": "Score >= 3 — High bleeding risk (address modifiable factors)" },
+          "recommendation": {
+            "fr": "Ne pas suspendre l’anticoagulation sur la seule base du score : maîtriser la TA, cesser tout AINS ou antiplaquettaire superflu, évaluer IPP gastroprotecteur, limiter l’alcool et optimiser TTR ou dose rénale.",
+            "en": "Do not withhold indicated anticoagulation solely for score >= 3: control BP, deprescribe unnecessary NSAIDs/antiplatelets, consider PPI gastroprotection, cut alcohol, and optimize TTR or renal dosing."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-bleed-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence 911 — hémorragie majeure ou soupçon d’hémorragie intracrânienne", "en": "Immediate 911 — major or suspected intracranial hemorrhage" },
+      "rationale": {
+        "fr": "Tout saignement majeur digestif/systémique, traumatisme crânien ou déficit neurologique sous anticoagulant requiert des soins d’urgence immédiats (antidote / concentré prothrombinique).",
+        "en": "Major GI/systemic bleeding, head trauma, or acute neurologic deficit on anticoagulation requires immediate ED care and reversal assessment."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "thrombosis-canada"
+    },
+    {
+      "id": "pediatric-anticoag-referral",
+      "priority": 15,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale spécialisée — patient pédiatrique (< 18 ans)", "en": "Specialist medical referral — pediatric patient (< 18 years)" },
+      "rationale": {
+        "fr": "Les patients de moins de 18 ans sont exclus de l’ajustement autonome de l’anticoagulothérapie; diriger vers le pédiatre ou l’hématologue traitant.",
+        "en": "Patients under 18 years are outside autonomous anticoagulation adjustment scope; refer to pediatric or hematology care."
+      },
+      "when": { "all": [{ "questionId": "age_years", "lte": 17 }] },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "id": "same-day-referral-red-flags",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même — grossesse, RNI > 9 ou saignement/thrombose", "en": "Same-day medical referral — pregnancy, INR > 9, or bleeding/thrombosis alert" },
+      "rationale": {
+        "fr": "Grossesse sous anticoagulant, RNI > 9,0, saignement mineur persistant ou suspicion de récidive thrombotique (TVP/EP/AVC) exigeant une évaluation médicale rapide.",
+        "en": "Pregnancy on anticoagulant, INR > 9.0, persistent minor bleeding, or suspected recurrent DVT/PE/stroke requires prompt medical evaluation."
+      },
+      "when": {
+        "any": [{ "redFlagSeverity": "refer-md-same-day" }]
+      },
+      "citationRef": "inesss-pmn-warfarine"
+    },
+    {
+      "id": "same-day-valvular-or-aps-on-doac",
+      "priority": 22,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale urgente — AOD contre-indiqué (valve mécanique, sténose mitrale ou SAPL)", "en": "Same-day medical referral — DOAC contraindicated (mechanical valve, mitral stenosis, or APS)" },
+      "rationale": {
+        "fr": "Les AOD sont formellement contre-indiqués en présence d’une valve mécanique, d’une sténose mitrale modérée à sévère ou d’un SAPL; transition urgente vers warfarine requise.",
+        "en": "DOACs are strictly contraindicated with mechanical valves, moderate-to-severe mitral stenosis, or APS; urgent transition to warfarin is required."
+      },
+      "when": {
+        "all": [
+          { "questionId": "doac_excluded_valvular_or_aps", "equals": true },
+          { "questionId": "anticoagulant_agent", "in": ["apixaban", "rivaroxaban", "dabigatran", "edoxaban"] }
+        ]
+      },
+      "citationRef": "ciusss-cn-guide-aod"
+    },
+    {
+      "id": "same-day-dabigatran-crcl-below-30",
+      "priority": 24,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale urgente — dabigatran avec ClCr < 30 mL/min", "en": "Same-day medical referral — dabigatran with CrCl < 30 mL/min" },
+      "rationale": {
+        "fr": "Le dabigatran est éliminé à ~80 % par voie rénale et contre-indiqué lorsque la ClCr Cockcroft-Gault est < 30 mL/min; révision urgente vers warfarine ou apixaban requise.",
+        "en": "Dabigatran is ~80% renally cleared and contraindicated when Cockcroft-Gault CrCl is < 30 mL/min; urgent switch to warfarin or apixaban required."
+      },
+      "when": {
+        "all": [
+          { "questionId": "anticoagulant_agent", "equals": "dabigatran" },
+          { "questionId": "crcl_cockcroft_gault_ml_min", "lte": 29 }
+        ]
+      },
+      "citationRef": "ciusss-cn-guide-aod"
+    },
+    {
+      "id": "same-day-antixa-crcl-below-15",
+      "priority": 26,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale urgente — anti-Xa contre-indiqué/à éviter si ClCr < 15 mL/min", "en": "Same-day medical referral — factor Xa inhibitor contraindicated/avoided if CrCl < 15 mL/min" },
+      "rationale": {
+        "fr": "L’apixaban, le rivaroxaban et l’édoxaban sont contre-indiqués ou déconseillés lorsque la ClCr Cockcroft-Gault est < 15 mL/min; révision urgente vers warfarine ou avis néphrologique requis.",
+        "en": "Apixaban, rivaroxaban, and edoxaban are contraindicated or avoided when Cockcroft-Gault CrCl is < 15 mL/min; urgent switch to warfarin or nephrology review required."
+      },
+      "when": {
+        "all": [
+          { "questionId": "anticoagulant_agent", "in": ["apixaban", "rivaroxaban", "edoxaban"] },
+          { "questionId": "crcl_cockcroft_gault_ml_min", "lte": 14 }
+        ]
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "edoxaban-high-crcl-nvaf-review",
+      "priority": 28,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Révision médicale (<= 72 h) — édoxaban avec ClCr >= 96 mL/min (avertissement FA non valvulaire)", "en": "Medical review (<= 72 h) — edoxaban with CrCl >= 96 mL/min (NVAF reduced-efficacy warning)" },
+      "rationale": {
+        "fr": "Selon la monographie canadienne, l’édoxaban présente une tendance à une efficacité moindre vs warfarine en FA non valvulaire lorsque la ClCr > 95 mL/min; évaluer le risque thromboembolique avec le prescripteur ou privilégier un autre AOD.",
+        "en": "Per the Health Canada monograph, edoxaban shows reduced stroke-prevention efficacy vs warfarin in NVAF when CrCl > 95 mL/min; review thromboembolic risk with the prescriber or transition to an alternative DOAC."
+      },
+      "when": {
+        "all": [
+          { "questionId": "anticoagulant_agent", "equals": "edoxaban" },
+          { "questionId": "crcl_cockcroft_gault_ml_min", "gte": 96 }
+        ]
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "warfarin-inr-5-to-9-management",
+      "priority": 35,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Warfarine avec RNI 5,0–9,0 sans saignement — omission et réduction de dose", "en": "Warfarin INR 5.0–9.0 without bleeding — omit doses and reduce weekly dose" },
+      "rationale": {
+        "fr": "Omettre 1 à 2 doses de warfarine, vérifier les interactions (antibiotiques, amiodarone, diète), recontrôler le RNI en 24–48 h et réduire la dose hebdomadaire de ~10–20 % (coordonner vitamine K 1 mg si risque hémorragique élevé).",
+        "en": "Omit 1–2 warfarin doses, screen precipitants/interactions, recheck INR in 24–48 h, and reduce weekly dose ~10–20% (coordinate low-dose oral vitamin K if high bleeding risk)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "anticoagulant_agent", "equals": "warfarin" },
+          { "questionId": "warfarin_inr_status", "equals": "inr-5-to-9" }
+        ]
+      },
+      "citationRef": "inesss-pmn-warfarine"
+    },
+    {
+      "id": "warfarin-mild-inr-adjustment",
+      "priority": 40,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Ajustement de la warfarine selon le PMN INESSS (RNI sous cible ou < 5,0)", "en": "Warfarin adjustment per INESSS protocol (subtherapeutic or INR < 5.0)" },
+      "rationale": {
+        "fr": "Évaluer observance, apports en vitamine K et interactions; ajuster la dose hebdomadaire de +/- 5 à 15 % selon le protocole INESSS (avec dose ponctuelle au besoin) et recontrôler le RNI dans 3 à 7 jours.",
+        "en": "Check adherence, dietary vitamin K shifts, and drug interactions; adjust weekly warfarin dose by +/- 5–15% per INESSS protocol and recheck INR in 3–7 days."
+      },
+      "when": {
+        "all": [
+          { "questionId": "anticoagulant_agent", "equals": "warfarin" },
+          { "questionId": "warfarin_inr_status", "in": ["below-target", "above-target-lt-5"] }
+        ]
+      },
+      "citationRef": "inesss-pmn-warfarine"
+    },
+    {
+      "id": "doac-renal-or-interaction-adjustment",
+      "priority": 45,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Ajustement de l’AOD selon ClCr Cockcroft-Gault, critères cliniques ou interactions", "en": "Adjust DOAC dose for Cockcroft-Gault CrCl, clinical criteria, or interactions" },
+      "rationale": {
+        "fr": "Adapter l’apixaban (critères 2/3), le rivaroxaban (ClCr 15–49 et prise avec repas), le dabigatran (110 mg BID si >= 80 ans/vérapamil) ou l’édoxaban (ClCr 15–50/poids <= 60/P-gp, éviter si ClCr > 95) et éliminer les interactions majeures.",
+        "en": "Align apixaban (2-of-3 reduction), rivaroxaban (15 mg with food if CrCl 15–49), dabigatran (110 mg BID if >= 80/verapamil), or edoxaban (30 mg if CrCl 15–50/wt <= 60/P-gp; avoid if CrCl > 95) and resolve major CYP3A4/P-gp interactions."
+      },
+      "when": {
+        "all": [
+          { "questionId": "anticoagulant_agent", "in": ["apixaban", "rivaroxaban", "dabigatran", "edoxaban"] },
+          { "questionId": "doac_dose_renal_mismatch_or_interaction", "equals": true }
+        ]
+      },
+      "citationRef": "ciusss-cn-guide-aod"
+    },
+    {
+      "id": "afib-stroke-risk-anticoag-initiation",
+      "priority": 55,
+      "outcome": "test-then-treat",
+      "label": { "fr": "FA avec CHA2DS2-VASc >= 2 — bilan rénal/hématologique et coordination d’anticoagulation", "en": "AFib with CHA2DS2-VASc >= 2 — order renal/CBC panel and coordinate anticoagulation" },
+      "rationale": {
+        "fr": "Score CHA2DS2-VASc >= 2 confirmant un risque thrombotique élevé : obtenir ClCr Cockcroft-Gault, FSC et bilan hépatique avant d’amorcer l’anticoagulant approprié avec le prescripteur.",
+        "en": "CHA2DS2-VASc >= 2 indicates elevated stroke risk: obtain baseline Cockcroft-Gault CrCl, CBC, and liver panel to coordinate appropriate anticoagulant initiation."
+      },
+      "when": {
+        "all": [
+          { "questionId": "anticoagulant_agent", "equals": "afib-risk-assessment" },
+          { "calculatorId": "cha2ds2-vasc", "gte": 2 }
+        ]
+      },
+      "citationRef": "thrombosis-canada"
+    },
+    {
+      "id": "high-hasbled-risk-mitigation",
+      "priority": 65,
+      "outcome": "observation-supportive",
+      "label": { "fr": "HAS-BLED >= 3 : maintien sécuritaire et correction des facteurs hémorragiques modifiables", "en": "HAS-BLED >= 3: maintain therapy while correcting modifiable bleeding risks" },
+      "rationale": {
+        "fr": "Un score HAS-BLED >= 3 impose d’optimiser la tension artérielle, de retirer les AINS/antiplaquettaires non essentiels, d’évaluer un IPP et de resserrer le suivi RNI ou rénal plutôt que d’interrompre l’anticoagulant.",
+        "en": "HAS-BLED >= 3 warrants blood pressure control, stopping unnecessary NSAIDs/antiplatelets, evaluating PPI gastroprotection, and closer INR/renal monitoring rather than stopping indicated therapy."
+      },
+      "when": { "all": [{ "calculatorId": "has-bled", "gte": 3 }] },
+      "citationRef": "thrombosis-canada"
+    },
+    {
+      "id": "stable-anticoagulation-maintenance",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Poursuivre le traitement anticoagulant — paramètres cibles et fonction rénale adéquats", "en": "Continue current anticoagulant — target INR/DOAC dosing and renal parameters met" },
+      "rationale": {
+        "fr": "RNI dans la cible ou posologie d’AOD concordante avec la ClCr sans signe hémorragique : renforcer l’observance, les consignes d’oubli et la surveillance périodique.",
+        "en": "Therapeutic INR or CrCl-concordant DOAC regimen without bleeding: reinforce adherence, missed-dose instructions, and scheduled lab monitoring."
+      },
+      "when": { "fallback": true },
+      "citationRef": "ciusss-cn-guide-aod"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "apixaban-afib-vte",
+      "line": "first-line",
+      "population": "renal-adjusted",
+      "medicationInn": "Apixaban",
+      "route": "PO",
+      "regimen": {
+        "fr": "FA : 5 mg PO BID; réduire à 2,5 mg PO BID si >= 2 des 3 critères : âge >= 80 ans, poids <= 60 kg ou créatinine >= 133 umol/L (éviter si ClCr < 15 mL/min; données limitées sans recommandation posologique si ClCr 15–24 mL/min)",
+        "en": "AFib: 5 mg PO BID; reduce to 2.5 mg PO BID if >= 2 of 3 criteria: age >= 80 yrs, weight <= 60 kg, or SCr >= 133 umol/L (avoid if CrCl < 15 mL/min; limited data with no official dosing recommendation for CrCl 15–24 mL/min)"
+      },
+      "duration": { "fr": "Chronique (FA) ou >= 3–6 mois (TEV : 10 mg BID x 7 j puis 5 mg BID)", "en": "Chronic (AFib) or >= 3–6 mo (VTE: 10 mg BID x 7 d then 5 mg BID)" },
+      "cautions": {
+        "fr": "ClCr 15–24 mL/min : données cliniques insuffisantes et aucune recommandation posologique officielle dans la monographie canadienne; éviter si ClCr < 15 mL/min. Éviter les inhibiteurs puissants doubles CYP3A4+P-gp (ou réduire de 50 % si applicable) et les inducteurs puissants (rifampicine, carbamazépine, phénytoïne, millepertuis).",
+        "en": "CrCl 15–24 mL/min: insufficient clinical data and no official dosing recommendation in the Canadian monograph; avoid if CrCl < 15 mL/min. Avoid strong dual CYP3A4+P-gp inhibitors (or reduce 50% per monograph) and strong inducers (rifampin, carbamazepine, phenytoin, St. John’s wort)."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "rivaroxaban-afib-vte",
+      "line": "first-line",
+      "population": "renal-adjusted",
+      "medicationInn": "Rivaroxaban",
+      "route": "PO",
+      "regimen": {
+        "fr": "FA : 20 mg PO DIE avec le repas principal si ClCr >= 50 mL/min; réduire à 15 mg PO DIE avec nourriture si ClCr 15–49 mL/min",
+        "en": "AFib: 20 mg PO once daily with the main meal if CrCl >= 50 mL/min; reduce to 15 mg PO once daily with food if CrCl 15–49 mL/min"
+      },
+      "duration": { "fr": "Chronique (FA) ou >= 3–6 mois (TEV : 15 mg BID x 21 j puis 20 mg DIE avec repas)", "en": "Chronic (AFib) or >= 3–6 mo (VTE: 15 mg BID x 21 d then 20 mg daily with food)" },
+      "cautions": {
+        "fr": "Les doses de 15 mg et 20 mg DOIVENT être prises avec de la nourriture pour assurer la biodisponibilité. Contre-indiqué si ClCr < 15 mL/min ou Child-Pugh B/C.",
+        "en": "15 mg and 20 mg doses MUST be taken with food for adequate absorption. Contraindicated if CrCl < 15 mL/min or Child-Pugh B/C."
+      },
+      "citationRef": "ciusss-cn-guide-aod"
+    },
+    {
+      "id": "edoxaban-afib-vte",
+      "line": "first-line",
+      "population": "renal-adjusted",
+      "medicationInn": "Edoxaban",
+      "route": "PO",
+      "regimen": {
+        "fr": "60 mg PO DIE; réduire à 30 mg PO DIE si ClCr 15–50 mL/min, poids <= 60 kg ou inhibiteur P-gp fort (cyclosporine, dronédarone, érythromycine, kétoconazole)",
+        "en": "60 mg PO once daily; reduce to 30 mg PO once daily if CrCl 15–50 mL/min, weight <= 60 kg, or strong P-gp inhibitor (cyclosporine, dronedarone, erythromycin, ketoconazole)"
+      },
+      "duration": { "fr": "Chronique (FA) ou après >= 5 jours d’anticoagulant parentéral en TEV aiguë", "en": "Chronic (AFib) or after >= 5 days parenteral anticoagulation for acute VTE" },
+      "cautions": {
+        "fr": "FA non valvulaire : éviter/réévaluer si ClCr > 95 mL/min (efficacité moindre vs warfarine); contre-indiqué si ClCr < 15 mL/min. Contre-indiqué/à éviter avec inducteurs puissants P-gp/CYP3A4 (rifampicine, carbamazépine, phénytoïne, millepertuis). Prudence si Child-Pugh B et contre-indiqué si Child-Pugh C ou coagulopathie hépatique.",
+        "en": "NVAF: avoid/reassess if CrCl > 95 mL/min (reduced efficacy vs warfarin); contraindicated if CrCl < 15 mL/min. Contraindicated/avoid with strong P-gp/CYP3A4 inducers (rifampin, carbamazepine, phenytoin, St. John’s wort). Use caution in Child-Pugh B and contraindicated in Child-Pugh C or hepatic coagulopathy."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "dabigatran-afib-vte",
+      "line": "second-line",
+      "population": "renal-adjusted",
+      "medicationInn": "Dabigatran etexilate",
+      "route": "PO",
+      "regimen": {
+        "fr": "150 mg PO BID si ClCr >= 50 mL/min; 110 mg PO BID si âge >= 80 ans, vérapamil concomitant ou risque hémorragique / ClCr 30–49 mL/min",
+        "en": "150 mg PO BID if CrCl >= 50 mL/min; 110 mg PO BID if age >= 80 yrs, concurrent verapamil, or elevated bleed risk / CrCl 30–49 mL/min"
+      },
+      "duration": { "fr": "Chronique (FA) ou TEV après >= 5 jours d’anticoagulant parentéral", "en": "Chronic (AFib) or VTE after >= 5 days parenteral anticoagulation" },
+      "cautions": {
+        "fr": "CONTRE-INDIQUÉ si ClCr < 30 mL/min ou avec inhibiteurs puissants de la P-gp (dronédarone, kétoconazole systémique). Ne jamais ouvrir ou écraser les capsules et conserver dans l’emballage d’origine à l’abri de l’humidité.",
+        "en": "CONTRAINDICATED if CrCl < 30 mL/min or with strong P-gp inhibitors (dronedarone, systemic ketoconazole). Never open or crush capsules and store in original moisture-protective blister/bottle."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "warfarin-vka-protocol",
+      "line": "special-population",
+      "population": "all",
+      "medicationInn": "Warfarin sodium",
+      "route": "PO",
+      "regimen": {
+        "fr": "Posologie individualisée visant RNI 2,0–3,0 (ou 2,5–3,5 si valve mitrale mécanique); ajuster la dose hebdomadaire par paliers de 5–15 % selon le PMN INESSS",
+        "en": "Individualized dosing targeting INR 2.0–3.0 (or 2.5–3.5 for mechanical mitral valve); adjust total weekly dose by 5–15% increments per INESSS protocol"
+      },
+      "duration": { "fr": "Chronique avec contrôle RNI toutes les 1–4 semaines (jusqu’à 6–12 sem. si très stable)", "en": "Chronic with INR every 1–4 weeks (up to 6–12 wks when stably in range)" },
+      "cautions": {
+        "fr": "Traitement obligatoire pour valve mécanique, sténose mitrale modérée-sévère et SAPL; surveiller CYP2C9/antibiotiques (TMP-SMX, métronidazole, fluconazole) et constance alimentaire en vitamine K.",
+        "en": "Mandatory choice for mechanical valves, moderate-severe mitral stenosis, and APS; screen CYP2C9/antibiotic interactions (TMP-SMX, metronidazole, fluconazole) and consistent dietary vitamin K."
+      },
+      "citationRef": "inesss-pmn-warfarine"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "missed-dose-and-nsaid-counseling",
+      "label": {
+        "fr": "En cas d’oubli, ne JAMAIS doubler la dose : AOD BID -> prendre le jour même si >= 6 h avant la suivante; AOD DIE / warfarine -> prendre le jour même, sinon sauter si découvert le lendemain. Éviter tous les AINS sans ordonnance (ibuprofène, naproxène, AAS analgésique).",
+        "en": "NEVER double a missed dose: BID DOAC -> take same day if >= 6 h before next dose; once-daily DOAC / warfarin -> take same day or skip if next day. Avoid all OTC NSAIDs (ibuprofen, naproxen, analgesic ASA)."
+      },
+      "citationRef": "thrombosis-canada"
+    },
+    {
+      "id": "bleeding-alert-and-vitamin-k-stability",
+      "label": {
+        "fr": "Conserver un apport stable en légumes verts riches en vitamine K sous warfarine (ne pas les éliminer), porter une identification médicale d’anticoagulant et aviser dentistes/chirurgiens avant toute intervention.",
+        "en": "Keep dietary vitamin K intake consistent on warfarin (do not eliminate greens), carry anticoagulant medical identification, and notify dentists/surgeons prior to procedures."
+      },
+      "citationRef": "inesss-pmn-warfarine"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-inr-warfarin",
+      "timeframe": { "fr": "24–48 h si RNI >= 5,0; 3–7 jours après ajustement; 4–12 semaines si stable", "en": "24–48 h if INR >= 5.0; 3–7 days after dose change; 4–12 weeks if stable" },
+      "criteria": { "fr": "RNI dans la cible thérapeutique sans ecchymose ni saignement.", "en": "INR within target range without bruising or bleeding." },
+      "actionIfNotImproved": { "fr": "Réviser observance, médicaments récents, alcool et diète; réajuster ou référer si RNI labile ou > 9,0.", "en": "Review adherence, recent meds, alcohol, and diet; re-adjust or refer medically if labile or INR > 9.0." },
+      "citationRef": "inesss-pmn-warfarine"
+    },
+    {
+      "id": "followup-doac-renal-monitoring",
+      "timeframe": { "fr": "ClCr Cockcroft-Gault aux 12 mois (si >= 60), aux 6 mois (si 30–59 ou >= 75 ans), aux 3 mois (si 15–29)", "en": "Cockcroft-Gault CrCl every 12 mo (>= 60), every 6 mo (30–59 or age >= 75), every 3 mo (15–29)" },
+      "criteria": { "fr": "Stabilité de la fonction rénale, observance BID/DIE et absence de saignement ou nouvel antiplaquettaire.", "en": "Stable renal function, BID/daily adherence, and absence of bleeding or new antiplatelets." },
+      "actionIfNotImproved": { "fr": "Recalculer la ClCr (poids/créatinine à jour) après déshydratation/infection aiguë; ajuster l’AOD ou référer au prescripteur si déclin sous le seuil.", "en": "Recalculate CrCl after acute dehydration/illness; adjust DOAC dose or refer to prescriber if dropping below safety threshold." },
+      "citationRef": "ciusss-cn-guide-aod"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "screen-bleed-and-pregnancy", "label": { "fr": "Exclure hémorragie majeure/mineure, grossesse et récidive thrombotique.", "en": "Rule out major/minor bleeding, pregnancy, and recurrent thrombosis." }, "citationRef": "thrombosis-canada" },
+    { "id": "compute-cha2ds2-hasbled", "label": { "fr": "Calculer CHA2DS2-VASc et HAS-BLED et corriger les risques modifiables.", "en": "Calculate CHA2DS2-VASc and HAS-BLED and address modifiable bleeding risks." }, "citationRef": "thrombosis-canada" },
+    { "id": "verify-valve-aps-crcl-inr", "label": { "fr": "Vérifier valve mécanique/SAPL, ClCr Cockcroft-Gault (AOD) ou RNI (warfarine).", "en": "Verify mechanical valve/APS, Cockcroft-Gault CrCl (DOAC), or INR (warfarin)." }, "citationRef": "ciusss-cn-guide-aod" },
+    { "id": "screen-interactions-missed-doses", "label": { "fr": "Vérifier AINS/antiplaquettaires/CYP/P-gp, consignes d’oubli et aviser le médecin.", "en": "Screen NSAIDs/antiplatelets/CYP/P-gp, counsel missed doses, and notify MD." }, "citationRef": "inesss-pmn-warfarine" }
+  ],
+  "actionTemplates": [
+    { "id": "record-anticoag-review", "label": { "fr": "Consigner RNI/ClCr, CHA2DS2-VASc, HAS-BLED et ajustement posologique au dossier local.", "en": "Record INR/CrCl, CHA2DS2-VASc, HAS-BLED, and dose adjustment in local chart." } },
+    { "id": "notify-prescriber-anticoag", "label": { "fr": "Transmettre le suivi d’anticoagulothérapie et les requêtes de laboratoire au médecin / IPS.", "en": "Transmit anticoagulation follow-up note and lab requests to physician / NP." } }
+  ],
+  "externalCatalogRefs": [
+    "appsq-boite-a-outils-anticoag",
+    "inesss-protocole-medical-national-warfarine",
+    "ciusss-capitale-nationale-guide-aod-v3-0",
+    "thrombosis-canada-clinical-guides"
+  ]
+}

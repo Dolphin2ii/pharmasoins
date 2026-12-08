@@ -4,6 +4,17 @@ import { renderAddenda, renderAnswers } from '/consultation-display.js';
 import { followupCopy, followupDate, followupUrl, preferredFollowupLocale, statusLabel } from '/consultation-followup-copy.js';
 
 const $ = (id) => document.getElementById(id);
+
+function safeHref(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw || raw.startsWith('//')) return '';
+  if (/^\/(?!\/)/.test(raw)) return raw;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href;
+  } catch { /* invalid URL */ }
+  return '';
+}
 // The pharmacy viewer's own FR / EN choice, not the patient's 8-language intake locale.
 let viewLang = detectViewLang();
 const locale = preferredFollowupLocale();
@@ -509,7 +520,7 @@ function hasTranslatableContent(payload) {
 }
 
 function needsAiTranslationUpgrade(payload, data) {
-  if (data?.source === 'opencode-go') return false;
+  if (data?.source && data.source !== 'protocol-local' && data.source !== 'noop') return false;
   const texts = payload?.clinicalTexts && typeof payload.clinicalTexts === 'object'
     ? payload.clinicalTexts : {};
   const hasFreeTexts = Object.entries(texts).some(
@@ -537,7 +548,7 @@ async function requestApercuTranslation(payload) {
       const data = await response.json().catch(() => null);
       if (data?.ok && data.translated) {
         if (!needsAiTranslationUpgrade(payload, data)) return data;
-        if (!bestFallback || data.source === 'opencode-go') bestFallback = data;
+        if (!bestFallback || (data.source && data.source !== 'protocol-local')) bestFallback = data;
       }
     } catch { /* try the next endpoint */ }
   }
@@ -640,8 +651,22 @@ function bindApercuLinks(pendingRef, hashKey, { allowVault = false, signupVisibl
       try { sessionStorage.setItem('ps_pending_claim_ref', pendingRef); } catch { /* storage blocked */ }
     };
   };
-  if ($('apercu-signup')) $('apercu-signup').hidden = !signupVisible;
-  if ($('apercu-vault')) $('apercu-vault').hidden = !allowVault;
+  if (allowVault) {
+    if ($('apercu-signup')) $('apercu-signup').hidden = true;
+    if ($('apercu-signin')) $('apercu-signin').hidden = true;
+    if ($('apercu-vault')) {
+      $('apercu-vault').hidden = false;
+      $('apercu-vault').className = 'button primary';
+      $('apercu-vault').textContent = viewLang === 'en' ? 'Open my shared local folder' : 'Ouvrir mon dossier local partagé';
+    }
+  } else {
+    if ($('apercu-signup')) $('apercu-signup').hidden = !signupVisible;
+    if ($('apercu-signin')) $('apercu-signin').hidden = false;
+    if ($('apercu-vault')) {
+      $('apercu-vault').hidden = true;
+      $('apercu-vault').className = 'button secondary';
+    }
+  }
   wire($('apercu-signup'), '/inscription');
   wire($('apercu-signin'), '/connexion');
   wire($('apercu-vault'), '/tableau');
@@ -849,13 +874,13 @@ async function openQrScan(qrValue, qrKind) {
   try {
     const { detectVaultState } = await import('/vault-adapters.js');
     if (nav !== navigation) return;
-    const vaultState = await detectVaultState();
+    const vaultState = await detectVaultState({ includeMeta: false });
     if (nav !== navigation) return;
     if (qrKind === 'pin-qr' && !vaultState.lan?.available && !vaultState.hasMeta && $('apercu-panel')) {
       showPinQrApercu(qrValue, nav, { allowVault: true });
       return;
     }
-    forwardTo(vaultState.hasMeta ? '/connexion' : '/inscription');
+    forwardTo('/tableau');
   } catch {
     $('message').textContent = copy.professionalClosed;
     $('message').focus?.();
@@ -884,7 +909,8 @@ async function openLocalReceipt(localId) {
     const stamp = whenText(entry.createdAt);
     $('local-meta').textContent = [entry.reason, stamp, entry.pharmacyName].filter(Boolean).join(' · ');
     const qrTarget = entry.url || entry.payload;
-    drawHandoff($('local-qr'), qrMatrixAuto(qrTarget).rows);
+    const localQr = qrMatrixAuto(qrTarget);
+    drawHandoff($('local-qr'), localQr.rows, { withLogo: false });
     $('local-qr').setAttribute('aria-label', copy.qrLabel);
     if (entry.kind === 'pin-qr' && entry.pin) {
       $('local-pin-box').hidden = false;
@@ -954,7 +980,12 @@ async function openLocalReceipt(localId) {
     }
     $('local-download').onclick = () => {
       const fileName = entry.kind === 'vault-qr' ? 'pharmasoins-comptoir-qr.png' : 'pharmasoins-demande-qr.png';
-      downloadQrPng($('local-qr'), fileName);
+      downloadQrPng($('local-qr'), fileName, {
+        matrix: localQr.rows,
+        withLogo: false,
+        locale,
+        pin: entry.kind === 'pin-qr' ? entry.pin : '',
+      });
     };
     $('local-copy').onclick = async () => {
       try {
@@ -1404,8 +1435,10 @@ async function openPatient(data, before, { preserveFocus = false } = {}) {
     $('replacement').hidden = false;
     $('show-code').textContent = copy.show;
     if ($('replacement-link-label')) $('replacement-link-label').textContent = followup.linkLabel || 'Lien pour accéder à votre formulaire :';
-    $('replacement-link').href = data.qr.url;
-    $('replacement-link').textContent = data.qr.url;
+    const safeQrUrl = safeHref(data.qr.url);
+    if (safeQrUrl) $('replacement-link').href = safeQrUrl;
+    else $('replacement-link').removeAttribute('href');
+    $('replacement-link').textContent = safeQrUrl || String(data.qr.url ?? '');
     if ($('replacement-note')) $('replacement-note').textContent = '';
     $('replacement-qr').setAttribute('aria-label', copy.qrLabel);
     drawHandoff($('replacement-qr'), data.qr.matrix, { withLogo: true });
@@ -1614,8 +1647,10 @@ $('replace').addEventListener('click', () => void action('replace', (result) => 
   $('replacement').hidden = false;
   $('show-code').textContent = copy.show;
   if ($('replacement-link-label')) $('replacement-link-label').textContent = followup.linkLabel || 'Lien pour accéder à votre formulaire :';
-  $('replacement-link').href = result.url;
-  $('replacement-link').textContent = result.url;
+  const safeResultUrl = safeHref(result.url);
+  if (safeResultUrl) $('replacement-link').href = safeResultUrl;
+  else $('replacement-link').removeAttribute('href');
+  $('replacement-link').textContent = safeResultUrl || String(result.url ?? '');
   if ($('replacement-note')) $('replacement-note').textContent = '';
   $('replacement-qr').setAttribute('aria-label', copy.qrLabel);
   drawHandoff($('replacement-qr'), result.matrix, { withLogo: true });

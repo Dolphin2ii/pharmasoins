@@ -1,5 +1,5 @@
 import { qrMatrixH } from '../../clinical/qr.mjs';
-import { generateAdaptiveQuestions, translateClinicalSummary } from '../../clinical/shared/ai-clinical.mjs';
+import { extractUserAiFromHeaders, generateAdaptiveQuestions, translateClinicalSummary } from '../../clinical/shared/ai-clinical.mjs';
 import { LOCALES, normalizeHandoff, record, standaloneDefinition } from '../../clinical/consultation/handoff-definition.mjs';
 import { constantTimeEqual, hex, json, readJson, sha256 } from './util.mjs';
 import { isolatedPharmacyEnabled, pharmacyAccessEnabled, phoneAction, purgePharmacySessions } from './consultation-phone.mjs';
@@ -63,11 +63,13 @@ function ownerCookie(request) {
 
 // The email link may be previewed on a loopback/LAN origin during local development, but anything
 // else is refused so a blended origin can never be put into an email.
-function localOrProdOrigin(value) {
+function localOrProdOrigin(value, env) {
   if (typeof value !== 'string' || !value) return null;
   if (value === ORIGIN) return value;
-  if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(value)) return value;
-  if (/^https:\/\/192\.168\.\d{1,3}\.\d{1,3}:\d{1,5}$/.test(value)) return value;
+  if (env?.CONSULTATION_PHARMACY_MODE === 'isolated-fixtures') {
+    if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(value)) return value;
+    if (/^https:\/\/192\.168\.\d{1,3}\.\d{1,3}:\d{1,5}$/.test(value)) return value;
+  }
   return null;
 }
 
@@ -699,11 +701,15 @@ export async function handleConsultation(request, env, url, path, now = Date.now
     }
   }
   if (action === 'preview') return previewByRef(env, body, now);
-  if (action === 'ai-questions') return json(200, await generateAdaptiveQuestions(body ?? {}, { env }));
+  if (action === 'ai-questions') {
+    const userAi = extractUserAiFromHeaders(request?.headers);
+    return json(200, await generateAdaptiveQuestions(body ?? {}, { env, userAi }));
+  }
   if (action === 'ai-translate') {
     const payload = translatePayload(body);
     if (!payload) return fail(400, 'locale-invalid');
-    return json(200, await translateClinicalSummary(payload, { env }));
+    const userAi = extractUserAiFromHeaders(request?.headers);
+    return json(200, await translateClinicalSummary(payload, { env, userAi }));
   }
   if (action === 'address-search') return placesSearch(env, body, fetch, { mode: 'address' });
   if (action === 'address-detail') return placesDetail(env, body);
@@ -735,7 +741,7 @@ export async function handleConsultation(request, env, url, path, now = Date.now
     if (!keys.every((key) => ['caseId', 'origin', 'email'].includes(key)) || typeof body.caseId !== 'string' || !TOKEN.test(body.caseId)) {
       return fail(400, 'request-invalid');
     }
-    const requested = body.origin === undefined || body.origin === null ? ORIGIN : localOrProdOrigin(body.origin);
+    const requested = body.origin === undefined || body.origin === null ? ORIGIN : localOrProdOrigin(body.origin, env);
     if (!requested) return fail(400, 'request-invalid');
     const receiptRow = await db.prepare('SELECT * FROM consultation_handoffs WHERE creation_hash = ?').bind(body.caseId).first();
     if (!receiptRow?.ciphertext || !constantTimeEqual(receiptRow.owner_hash, ownerHash)) return fail(403, 'patient-access-required');

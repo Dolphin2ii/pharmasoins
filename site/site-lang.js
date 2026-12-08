@@ -2,7 +2,7 @@
 // patient intake/followup pages). Reads and responds to `window.pharmasoinsSiteLang` from theme.js.
 const frTextCache = new WeakMap();
 const frAttrCache = new WeakMap();
-const frHtmlCache = new WeakMap();
+const frNodesCache = new WeakMap();
 
 export const SITE_PAGE_EN = Object.freeze({
   shared: {
@@ -43,7 +43,7 @@ export const SITE_PAGE_EN = Object.freeze({
     trust1: '100% free',
     trust2: 'In 8 languages',
     trust3: 'Built in Quebec',
-    trust4: 'No patient account required',
+    trust4: 'No accounts or cookies',
     howEyebrow: 'In 2 minutes',
     howTitle: 'How Pharmasoins works',
     howLede: 'From your phone to the pharmacy counter in three clear steps.',
@@ -100,7 +100,9 @@ export const SITE_PAGE_EN = Object.freeze({
     lede: 'Fill out the form in a few minutes on your phone so you do not have to explain symptoms in line, then show your QR code at the counter.',
     ctaPrimary: 'Fill out the form',
     ctaRequests: 'My requests',
-    safetyHtml: 'Emergency: <a href="tel:911">911</a>. Non-urgent situation: Info-Santé <a href="tel:811">811</a>, option 1.',
+    safetyLead: 'Emergency: ',
+    safetyMid: '. Non-urgent situation: Info-Santé ',
+    safetyEnd: ', option 1.',
     step1: 'Fill out the form.',
     step1Desc: 'Takes about 2 minutes in your language (8 languages), with no account or password.',
     step2: 'Show your encrypted QR code at the pharmacy.',
@@ -122,35 +124,41 @@ export const SITE_PAGE_EN = Object.freeze({
     pageTitle: 'Pharmacy space | Pharmasoins',
     eyebrow: 'Pharmacist',
     title: 'Pharmacy space',
-    lede: 'Organize requests, follow up with patients, and keep your history in a local encrypted vault.',
+    lede: 'Organize requests, follow up with patients, and keep your history in a shared encrypted pharmacy workspace.',
+    openWorkspace: 'Open my shared local folder',
     signIn: 'Unlock workspace',
-    register: 'Create a pharmacy vault',
+    register: 'Create a pharmacy workspace',
     teamSpace: 'Team space',
-    accessNote: 'Create your local encrypted pharmacy database in minutes or sign in to open your dashboard.',
-    step1Title: 'Start in 2 minutes, no installation',
-    step1Desc: 'Create your pharmacy’s local encrypted vault right in your browser and print your counter QR poster — free, no external server, and ready today.',
+    accessNote: 'No account, no cookies, no tracking — open your pharmacy’s shared local folder directly in your browser to start in 2 minutes.',
+    step1Title: 'Start in 2 minutes, no account or login',
+    step1Desc: 'Create your pharmacy workspace by pointing your browser to a shared local folder across technician and pharmacist workstations (internal server or OneDrive) — no email or password required.',
     step2Title: 'Receive complete requests in French',
     step2Desc: 'Before stepping up to the counter, patients answer in 2 minutes in their language (8 languages) about symptoms, allergies, and history. Scan their QR code and everything opens structured for technicians and pharmacists.',
     step3Title: 'Document, follow up, and keep your data local',
-    step3Html: 'Prioritize urgent cases, work through the 6-step dossier with S/O/A/P note drafting, schedule callbacks and vaccination clinics, and keep your encrypted history under your control with automatic backups (<a href="/documents.html#confidentialite">privacy notice</a>).',
+    step3Prefix: 'Prioritize urgent cases, work through the 6-step dossier with S/O/A/P note drafting, schedule callbacks and vaccination clinics, and keep your encrypted history under your control with automatic backups (',
+    step3LinkLabel: 'privacy notice',
+    step3Suffix: ').',
     ramqNote: 'The pharmacist separately records clinical judgment, authorized activities to verify, coverage criteria, and administrative follow-up. Pharmasoins calculates no fees and transmits no claims to the Régie de l’assurance maladie du Québec (RAMQ).',
     previewHeading: 'Inside the pharmacy dashboard',
     previewLede: 'A local-first interface designed to streamline triage, track clinical steps, keep your own history, and manage counter vaccination.',
     shot1Alt: 'Active consultation queue sorted by urgency inside the pharmacy dashboard',
-    shot1Html: '<strong>Active queue &amp; triage</strong> — See incoming requests, prioritize urgent cases, and filter by status or appointment.',
+    shot1Lead: 'Active queue & triage',
+    shot1Rest: ' — See incoming requests, prioritize urgent cases, and filter by status or appointment.',
     shot2Alt: 'Structured patient dossier with targeted answers and six-step progress rail',
-    shot2Html: '<strong>Six-step clinical dossier</strong> — Review structured patient answers and track case progress from intake to closure.',
+    shot2Lead: 'Six-step clinical dossier',
+    shot2Rest: ' — Review structured patient answers and track case progress from intake to closure.',
     shot3Alt: 'Vaccination clinic panel with schedule, recorded lots, and daily appointments',
-    shot3Html: '<strong>Vaccination &amp; group tracking</strong> — Manage daily appointments, vaccine lots, and pre-immunization screening at a glance.',
+    shot3Lead: 'Vaccination & group tracking',
+    shot3Rest: ' — Manage daily appointments, vaccine lots, and pre-immunization screening at a glance.',
     benefitsHeading: 'Why use Pharmasoins in your pharmacy?',
     b1Title: 'Complete intake before the conversation',
     b1Desc: 'Patients answer structured questions in 8 languages covering onset, severity, allergies, and context — translated directly into French.',
-    b2Title: 'Your data stays under your roof',
-    b2Desc: 'AES-256-GCM encrypted local vault on your workstation, shared pharmacy folder (OneDrive, NAS, network drive), or local LAN server — zero patient records stored on our servers.',
-    b3Title: 'Automatic backups & effortless restore',
-    b3Desc: 'Schedule encrypted backups to a folder of your choice, keep browser checkpoints, or download a backup file in one click to restore or move PCs.',
-    b4Title: 'Built for Quebec pharmacy practice',
-    b4Desc: 'Clear separation between technician and pharmacist tasks, longitudinal follow-ups, vaccination tracking, and verifiable OPQ, INESSS, and RAMQ references.',
+    b2Title: 'Clear teamwork between pharmacy technicians and pharmacists',
+    b2Desc: 'Each request moves cleanly from technician prep to pharmacist assessment and follow-up in one shared workspace — no duplicate notes or loose paper.',
+    b3Title: 'Encrypted shared local folder & automatic backups',
+    b3Desc: 'AES-256-GCM encryption on your workstation, shared pharmacy folder (OneDrive, NAS, network drive), or local LAN server, with scheduled backups and one-click restore.',
+    b4Title: 'No account · No cookies · No tracking',
+    b4Desc: 'Free, no subscription, no cookies, and nothing to install: open your shared local folder directly in your browser to collaborate across workstations.',
     commEyebrow: 'Open project · Co-designed with pharmacists',
     commHeading: 'Share your feedback or contribute directly on GitHub',
     commLede: 'Pharmasoins is built with and for community pharmacy teams. Any pharmacist or pharmacy staff member is welcome to share feedback, suggest clinical or UI/UX improvements, or even submit changes directly on the Pharmasoins GitHub repository.',
@@ -164,8 +172,8 @@ export const SITE_PAGE_EN = Object.freeze({
     commIssuesBtn: 'Suggest an improvement →',
     commEmailPrefix: 'Prefer email? Reach us at',
     commEmailSuffix: '(no patient data).',
-    ctaTitle: 'Ready to set up your pharmacy workspace?',
-    ctaDesc: 'Create your local encrypted database in minutes or unlock an existing workspace from your dashboard.',
+    ctaTitle: 'Ready to open your pharmacy workspace?',
+    ctaDesc: 'No account, no mandatory password, and no cookies — just point your browser to your pharmacy’s shared local folder.',
   },
   agent: {
     pageTitle: 'Reference access for AI tools | Pharmasoins',
@@ -183,13 +191,17 @@ export const SITE_PAGE_EN = Object.freeze({
     pageTitle: 'Sign in — Pharmasoins',
     eyebrow: 'Professional space',
     title: 'Pharmacy sign-in',
+    remoteTitle: 'Remote access — Pharmacy',
     pending: 'A consultation request is waiting for you. It will be ready to add to your pharmacy once signed in.',
     closed: 'Online pharmacy sign-in is not open yet.',
     phoneLabel: 'Phone number or email',
+    remoteEmailLabel: 'Remote access email',
     passwordLabel: 'Password',
     submit: 'Sign in',
     register: 'Register my pharmacy',
     forgot: 'Forgot password?',
+    resetTableauLink: 'Open dashboard (PS-… recovery key)',
+    resetCancel: 'Back to sign in',
   },
   inscription: {
     pageTitle: 'Register my pharmacy — Pharmasoins',
@@ -229,7 +241,7 @@ export const SITE_PAGE_EN = Object.freeze({
   },
   faq: {
     pageTitle: 'Frequently asked questions (FAQ) | Pharmasoins',
-    pageDescription: 'Frequently asked questions about Pharmasoins: encrypted patient QR requests, local pharmacy vault, automatic backups, Law 67, Law 25, and privacy.',
+    pageDescription: 'Frequently asked questions about Pharmasoins: encrypted patient QR requests, shared local pharmacy folder, automatic backups, Law 67, Law 25, and privacy.',
     navAria: 'FAQ categories',
     eyebrow: 'Help and compliance',
     title: 'Frequently asked questions',
@@ -252,7 +264,7 @@ export const SITE_PAGE_EN = Object.freeze({
     q5: 'How do I prepare or show my request with Pharmasoins?',
     a5: 'Open the Patient space or scan the QR code displayed at your pharmacy, complete the step-by-step form on your phone or computer, and present your encrypted QR code and PIN at the counter. You can also email yourself a secure link to find it easily — that email never contains your health details or PIN.',
     q6: 'My pharmacy does not use Pharmasoins yet — can I still show them my QR code?',
-    a6: 'Yes. Even if your pharmacy does not yet have a Pharmasoins workspace, they can read your request right on screen by entering your PIN, or create their local encrypted vault for free in a few minutes to track follow-ups.',
+    a6: 'Yes. Even if your pharmacy does not yet have a Pharmasoins workspace, they can read your request right on screen by entering your PIN, or create their shared local encrypted folder for free in a few minutes to track follow-ups.',
     q7: 'Do I need to create an account or remember a password?',
     a7: 'No. Patients never create an account or password. The form generates an encrypted QR code (with a 6-digit PIN) directly in your browser.',
     q8: 'Where are my answers and drafts stored?',
@@ -265,9 +277,9 @@ export const SITE_PAGE_EN = Object.freeze({
     q11: 'How are Law 67 and OPQ, INESSS, and RAMQ sources handled?',
     a11: 'The worksheet separates the pharmacist’s clinical decision, authorized activities (including expanded scope under Law 67), coverage criteria, and claim status. Displayed reference excerpts are not automated clinical validation, and Pharmasoins never submits claims to RAMQ.',
     q12: 'Can I edit my pharmacy’s contact details and opening hours?',
-    a12: 'Yes. In the Settings tab of the pharmacy dashboard, you can update the contact details and opening hours configured when you created your vault.',
+    a12: 'Yes. In the Settings tab of the pharmacy dashboard, you can update the contact details and opening hours configured when you created your shared folder.',
     q12b: 'How do I easily back up and restore our pharmacy’s history?',
-    a12b: 'Under Settings → Encrypted Vault & Backups, you can enable automatic backups to a folder of your choice (local drive, NAS, OneDrive, Google Drive) on your preferred schedule, keep encrypted browser checkpoints, or manually download a .psbackup.enc file. Restore lets you preview backup contents and merge or replace records — including directly from the lock screen on a new computer.',
+    a12b: 'Under Settings → Shared folder & backups, you can enable automatic backups to a folder of your choice (local drive, NAS, OneDrive, Google Drive) on your preferred schedule, keep encrypted browser checkpoints, or manually download a .psbackup.enc file. Restore lets you preview backup contents and merge or replace records — including directly from the lock screen on a new computer.',
     hVaccination: 'Vaccination and clinical follow-ups',
     q13: 'How is vaccination organized in the pharmacy dashboard?',
     a13: 'Vaccination has its own dedicated tab in the pharmacy dashboard alongside Schedule, Consultations, and Add a request, keeping vaccination distinct from general clinical follow-ups.',
@@ -278,12 +290,12 @@ export const SITE_PAGE_EN = Object.freeze({
     a15: 'Pharmasoins applies privacy by design and data minimization: patient answers stay in their browser (AES-256-GCM encrypted QR code) and pharmacy records remain encrypted locally on their own devices with their own keys, with zero central patient database on our servers. Review our privacy policy for full details and your rights.',
     btnPrivacyPolicy: 'Read the privacy policy',
     q16: 'Do you use tracking or advertising cookies?',
-    a16: 'No. Pharmasoins uses no advertising cookies, third-party trackers, or web analytics tools, so no cookie consent banner is shown. Your browser only stores what is strictly needed locally on your device: language, theme, a temporary RAMQ-free form draft, and for pharmacies, their local encrypted vault (plus strictly necessary session cookies only when running a private self-hosted relay). You can clear site data anytime in your browser.',
+    a16: 'No. Pharmasoins uses no advertising cookies, third-party trackers, or web analytics tools, so no cookie consent banner is shown. Your browser only stores what is strictly needed locally on your device: language, theme, a temporary RAMQ-free form draft, and for pharmacies, their shared local encrypted folder (plus strictly necessary session cookies only when running a private self-hosted relay). You can clear site data anytime in your browser.',
     btnCookieDetails: 'View details in the privacy policy',
     q17: 'How can I contact the Pharmasoins team?',
     a17Prefix: 'For questions about the platform, privacy protection, or partnering with your pharmacy, write to',
     ctaTitle: 'Ready to use Pharmasoins?',
-    ctaBody: 'Prepare a patient request or set up your pharmacy’s encrypted vault in minutes.',
+    ctaBody: 'Prepare a patient request or set up your pharmacy’s shared local folder in minutes.',
     ctaPatient: 'Patient space',
     ctaPharmacy: 'Pharmacy space',
   },
@@ -307,10 +319,28 @@ function setAttr(el, attr, enVal, lang) {
   if (target !== null && target !== undefined) el.setAttribute(attr, target);
 }
 
-function setHtml(el, enHtml, lang) {
-  if (!el || enHtml === undefined) return;
-  if (!frHtmlCache.has(el)) frHtmlCache.set(el, el.innerHTML);
-  el.innerHTML = lang === 'en' ? enHtml : frHtmlCache.get(el);
+function setRichNodes(el, buildEnNodes, lang) {
+  if (!el || typeof buildEnNodes !== 'function') return;
+  if (!frNodesCache.has(el)) {
+    frNodesCache.set(el, Array.from(el.childNodes, (n) => n.cloneNode(true)));
+  }
+  const nodes = lang === 'en'
+    ? buildEnNodes()
+    : frNodesCache.get(el).map((n) => n.cloneNode(true));
+  el.replaceChildren(...nodes);
+}
+
+function makeLink(href, label) {
+  const a = document.createElement('a');
+  a.href = href;
+  a.textContent = label;
+  return a;
+}
+
+function makeStrongLead(strongText, restText) {
+  const strong = document.createElement('strong');
+  strong.textContent = strongText;
+  return [strong, document.createTextNode(restText)];
 }
 
 function setDocTitle(enTitle, lang) {
@@ -391,7 +421,13 @@ function applyPatientPage(lang) {
   const reqLink = document.querySelector('.cta-row a.text-link');
   setText(reqLink, c.ctaRequests, lang);
   setAttr(reqLink, 'href', '/demandes?lang=en', lang);
-  setHtml(document.querySelector('.safety'), c.safetyHtml, lang);
+  setRichNodes(document.querySelector('.safety'), () => [
+    document.createTextNode(c.safetyLead),
+    makeLink('tel:911', '911'),
+    document.createTextNode(c.safetyMid),
+    makeLink('tel:811', '811'),
+    document.createTextNode(c.safetyEnd),
+  ], lang);
   const stepTitles = document.querySelectorAll('.flow-steps .flow-step h2');
   [c.step1, c.step2, c.step3].forEach((txt, i) => setText(stepTitles[i], txt, lang));
   const stepDescs = document.querySelectorAll('.flow-steps .flow-step .flow-step-desc');
@@ -418,6 +454,7 @@ function applyProfessionnelPage(lang) {
   setText(document.querySelector('.home-intro .eyebrow'), c.eyebrow, lang);
   setText(document.getElementById('title'), c.title, lang);
   setText(document.querySelector('.home-lede'), c.lede, lang);
+  setText(document.getElementById('open-workspace-link'), c.openWorkspace, lang);
   setText(document.querySelector('.cta-row a[href="/connexion"]'), c.signIn, lang);
   setText(document.getElementById('register-link'), c.register, lang);
   setText(document.querySelector('.home-intro a[href="/equipe"]'), c.teamSpace, lang);
@@ -433,18 +470,22 @@ function applyProfessionnelPage(lang) {
   }
   if (cards[2]) {
     setText(cards[2].querySelector('h2'), c.step3Title, lang);
-    setHtml(cards[2].querySelector('p'), c.step3Html, lang);
+    setRichNodes(cards[2].querySelector('p'), () => [
+      document.createTextNode(c.step3Prefix),
+      makeLink('/documents.html#confidentialite', c.step3LinkLabel),
+      document.createTextNode(c.step3Suffix),
+    ], lang);
   }
   setText(document.getElementById('espace-ramq-note'), c.ramqNote, lang);
   setText(document.getElementById('apercu-heading'), c.previewHeading, lang);
   setText(document.querySelector('#apercu-tableau .pro-section-lede'), c.previewLede, lang);
   const shots = document.querySelectorAll('#apercu-tableau .pro-shot');
   const shotData = [
-    [c.shot1Alt, c.shot1Html],
-    [c.shot2Alt, c.shot2Html],
-    [c.shot3Alt, c.shot3Html],
+    [c.shot1Alt, c.shot1Lead, c.shot1Rest],
+    [c.shot2Alt, c.shot2Lead, c.shot2Rest],
+    [c.shot3Alt, c.shot3Lead, c.shot3Rest],
   ];
-  shotData.forEach(([alt, html], i) => {
+  shotData.forEach(([alt, lead, rest], i) => {
     const card = shots[i];
     if (!card) return;
     const img = card.querySelector('img');
@@ -452,7 +493,7 @@ function applyProfessionnelPage(lang) {
       if (!img.dataset.frAlt) img.dataset.frAlt = img.getAttribute('alt') || '';
       img.setAttribute('alt', lang === 'en' ? alt : img.dataset.frAlt);
     }
-    setHtml(card.querySelector('figcaption'), html, lang);
+    setRichNodes(card.querySelector('figcaption'), () => makeStrongLead(lead, rest), lang);
   });
   setText(document.getElementById('avantages-heading'), c.benefitsHeading, lang);
   const benefitCards = document.querySelectorAll('#avantages-pharmacie .pro-benefit-card');
@@ -482,6 +523,7 @@ function applyProfessionnelPage(lang) {
   setText(document.getElementById('communaute-email-suffix'), c.commEmailSuffix, lang);
   setText(document.getElementById('pro-cta-heading'), c.ctaTitle, lang);
   setText(document.querySelector('.pro-cta-band p'), c.ctaDesc, lang);
+  setText(document.querySelector('.pro-cta-actions a[href="/tableau"]'), c.openWorkspace, lang);
   setText(document.querySelector('.pro-cta-actions a[href="/inscription"]'), c.register, lang);
   setText(document.querySelector('.pro-cta-actions a[href="/connexion"]'), c.signIn, lang);
 }
@@ -502,16 +544,19 @@ function applyAgentPage(lang) {
 
 function applyConnexionPage(lang) {
   const c = SITE_PAGE_EN.connexion;
+  const isRemote = document.body?.dataset?.remoteAuth === '1';
   setDocTitle(c.pageTitle, lang);
   setText(document.querySelector('main .eyebrow'), c.eyebrow, lang);
-  setText(document.getElementById('title'), c.title, lang);
+  setText(document.getElementById('title'), isRemote ? c.remoteTitle : c.title, lang);
   setText(document.getElementById('connexion-pending'), c.pending, lang);
   setText(document.getElementById('connexion-closed'), c.closed, lang);
-  setText(document.querySelector('label[for="login-phone"]'), c.phoneLabel, lang);
+  setText(document.querySelector('label[for="login-phone"]'), isRemote ? c.remoteEmailLabel : c.phoneLabel, lang);
   setText(document.querySelector('label[for="login-password"]'), c.passwordLabel, lang);
   setText(document.getElementById('login-submit'), c.submit, lang);
   setText(document.querySelector('#connexion-form .actions a[href^="/inscription"]'), c.register, lang);
   setText(document.getElementById('forgot-password-toggle'), c.forgot, lang);
+  setText(document.getElementById('reset-vault-tableau-link'), c.resetTableauLink, lang);
+  setText(document.getElementById('reset-request-cancel'), c.resetCancel, lang);
 }
 
 function applyInscriptionPage(lang) {
@@ -585,7 +630,7 @@ export function applySitePageLanguage(lang) {
     applyFaqPage(active);
   } else if (document.body?.classList.contains('patient-page')) {
     applyPatientPage(active);
-  } else if (document.getElementById('register-link') && (document.getElementById('apercu-tableau') || document.getElementById('espace'))) {
+  } else if ((document.getElementById('open-workspace-link') || document.getElementById('register-link')) && (document.getElementById('apercu-tableau') || document.getElementById('espace'))) {
     applyProfessionnelPage(active);
   } else if (document.getElementById('equipes-techniques') && document.getElementById('ia-pharmacie')) {
     applyAgentPage(active);

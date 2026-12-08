@@ -1,0 +1,714 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-prophylaxie-antibiotique-valve",
+  "title": {
+    "fr": "Prophylaxie antibiotique de l’endocardite infectieuse (PL 41 / PL 67)",
+    "en": "Antibiotic Prophylaxis for Infective Endocarditis (Bill 41 / Bill 67)"
+  },
+  "framework": "PL41",
+  "category": "prevention-prophylaxis",
+  "clinicalDomains": ["cardiologie", "infectiologie", "medecine-dentaire", "prevention"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Vérification stricte de l’indication d’antibioprophylaxie de l’endocardite infectieuse (EI) chez les porteurs de valve prothétique ou de cardiopathie à très haut risque avant une intervention dentaire admissible, dépistage d’EI active (911), stratification des allergies aux pénicillines selon l’INESSS 2025 et éviction de la clindamycine selon l’AHA.",
+    "en": "Strict verification of infective endocarditis (IE) antibiotic prophylaxis eligibility in prosthetic-valve or highest-risk cardiac patients prior to qualifying dental procedures, active IE emergency screening (911), INESSS 2025 penicillin-allergy stratification, and AHA-aligned clindamycin removal."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers l’urgence devant toute fièvre inexpliquée, frissons, nouveau souffle cardiaque, signes emboliques (AVC, pétéchies, lésions cutanées) ou dyspnée aiguë après une intervention dentaire ou cardiaque pour éliminer une endocardite infectieuse.",
+      "en": "Call 911 or refer immediately to emergency care for unexplained fever, chills, new heart murmur, embolic findings (stroke, petechiae, skin lesions), or acute dyspnea after a dental or cardiac procedure to rule out infective endocarditis."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 hors des heures d’ouverture si le patient ne présente aucun signe infectieux aigu mais s’interroge sur l’admissibilité avant un rendez-vous dentaire à venir.",
+      "en": "Direct to Info-Santé 811 after hours when acute infectious signs are absent and a patient needs non-urgent guidance ahead of a scheduled dental visit."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from AHA 2007 Infective Endocarditis Prevention Guidelines, AHA 2021 Viridans Group Streptococcal IE Scientific Statement, INESSS 2025 Penicillin Allergy decision tool, and OPQ Bill 67 practice framework.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-08"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "Dans le prolongement de la loi 41 et du projet de loi 67 (OPQ), le pharmacien peut prescrire une antibioprophylaxie pré-interventionnelle chez le patient porteur d’une cardiopathie à très haut risque lorsque l’indication dentaire et le profil allergique sont conformes aux lignes directrices.",
+      "en": "Continuing Bill 41 into Québec Bill 67 (OPQ), pharmacists may prescribe single-dose pre-procedural IE antibiotic prophylaxis for patients with qualifying highest-risk cardiac conditions undergoing eligible dental procedures after allergy stratification."
+    },
+    "prerequisites": [
+      {
+        "id": "highest-risk-cardiac-verified",
+        "label": {
+          "fr": "Condition cardiaque à très haut risque confirmée : valve ou matériel prothétique (TAVI/anneau), antécédent d’EI, cardiopathie congénitale cyanogène admissible ou valvulopathie post-greffe cardiaque.",
+          "en": "Verified highest-risk cardiac condition: prosthetic valve or repair material (TAVR/ring), prior IE, qualifying cyanotic congenital heart disease, or cardiac transplant valvulopathy."
+        },
+        "citationRef": "aha-ie-2007"
+      },
+      {
+        "id": "qualifying-dental-procedure",
+        "label": {
+          "fr": "Intervention dentaire impliquant la manipulation de la gencive, de la région périapicale ou une perforation de la muqueuse buccale.",
+          "en": "Dental procedure involving manipulation of gingival tissue, periapical region of teeth, or perforation of oral mucosa."
+        },
+        "citationRef": "aha-vgs-ie-2021"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "non-qualifying-cardiac-conditions",
+        "label": {
+          "fr": "Prolapsus valvulaire mitral (PVM), bicuspidie aortique isolée, souffle fonctionnel ou endoprothèse coronarienne SANS valve prothétique ni antécédent d’EI : prophylaxie NON indiquée.",
+          "en": "Mitral valve prolapse (MVP), isolated bicuspid aortic valve (BAV), innocent murmur, or coronary stent WITHOUT prosthetic valve or prior IE: prophylaxis NOT indicated."
+        },
+        "citationRef": "aha-ie-2007"
+      },
+      {
+        "id": "non-qualifying-gi-gu-or-routine-dental",
+        "label": {
+          "fr": "Interventions GI ou GU de routine, ou actes dentaires sans atteinte gingivale/muqueuse (radiographie, examen, ajustement orthodontique) : prophylaxie NON recommandée.",
+          "en": "Routine GI or GU procedures, or atraumatic dental care without gingival/mucosal manipulation (radiographs, routine exam, orthodontic adjustment): prophylaxis NOT recommended."
+        },
+        "citationRef": "aha-vgs-ie-2021"
+      },
+      {
+        "id": "unable-oral-or-active-infection",
+        "label": {
+          "fr": "Incapacité d’avaler par voie orale (requiert dose IV/IM), suspicion d’endocardite active ou chirurgie respiratoire/cutanée infectée nécessitant coordination médicale.",
+          "en": "Inability to take oral therapy (requires IV/IM prophylaxis), suspected active IE, or infected respiratory/skin surgery requiring MD coordination."
+        },
+        "citationRef": "aha-vgs-ie-2021"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner la condition cardiaque exacte (excluant PVM/bicuspidie isolée), l’acte dentaire prévu, l’évaluation des allergies aux pénicillines (INESSS 2025), la dose unique prescrite 30–60 min avant et la recommandation d’hygiène buccodentaire.",
+        "en": "Document exact qualifying cardiac condition (ruling out MVP/isolated BAV), planned dental procedure, INESSS 2025 penicillin allergy stratification, single dose 30–60 min pre-procedure, and oral hygiene counseling."
+      },
+      {
+        "fr": "Transmettre l’avis de prescription au médecin/cardiologue traitant et au dentiste, et documenter toute non-indication afin d’éviter une antibiothérapie inappropriée.",
+        "en": "Transmit prescription notice to the treating physician/cardiologist and dentist, and document non-indications to prevent inappropriate antibiotic exposure."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Réconciliation PL 41 -> PL 67 (Décret 1340-2026 art. 2(3) et Règle 31 pour prescription préventive; Décret 1341-2026 en vigueur le 2026-12-09) : l’antibioprophylaxie pré-interventionnelle s’appuie sur l’AHA 2021 (retrait de la clindamycine) et l’outil INESSS 2025 sur les allergies aux pénicillines.",
+      "en": "Bill 41 -> Bill 67 reconciliation (Order 1340-2026 s. 2(3) and Rule 31 preventive prescribing; Order 1341-2026 effective 2026-12-09): pre-procedural IE prophylaxis follows the AHA 2021 update (clindamycin removed) and the INESSS 2025 penicillin allergy decision tool."
+    }
+  },
+  "citations": [
+    {
+      "id": "aha-ie-2007",
+      "authority": "AHA",
+      "title": "Prevention of Infective Endocarditis: Guidelines From the American Heart Association (Wilson W et al., Circulation 2007;116:1736-1754)",
+      "url": "https://www.ahajournals.org/doi/abs/10.1161/circulationaha.106.183095",
+      "publishedDate": "2007-10-09"
+    },
+    {
+      "id": "aha-vgs-ie-2021",
+      "authority": "AHA",
+      "title": "Prevention of Viridans Group Streptococcal Infective Endocarditis: A Scientific Statement From the American Heart Association (Wilson WR et al., Circulation 2021;143:e963-e978)",
+      "url": "https://www.ahajournals.org/doi/10.1161/CIR.0000000000000969",
+      "publishedDate": "2021-04-15"
+    },
+    {
+      "id": "inesss-pen-allergy",
+      "authority": "INESSS",
+      "title": "Allergie présumée aux pénicillines — Évaluer les risques et optimiser l’usage des bêta-lactamines",
+      "url": "https://www.inesss.qc.ca/publications/repertoire-des-publications/publication/allergie-aux-penicillines.html",
+      "publishedDate": "2025-10-02"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "weight_kg",
+      "type": "number",
+      "unit": "kg",
+      "label": { "fr": "Poids pédiatrique (kg)", "en": "Pediatric weight (kg)" },
+      "showWhen": { "ageMax": 17 }
+    },
+    {
+      "id": "ie_red_flags_post_procedure",
+      "type": "boolean",
+      "label": {
+        "fr": "Fièvre inexpliquée, frissons, nouveau souffle cardiaque, signes emboliques ou malaise systémique après un acte dentaire/cardiaque ?",
+        "en": "Unexplained fever, chills, new cardiac murmur, embolic signs, or systemic illness following a dental or cardiac procedure?"
+      }
+    },
+    {
+      "id": "unable_oral_intake",
+      "type": "boolean",
+      "label": {
+        "fr": "Incapacité de prendre un médicament par voie orale (dysphagie sévère, jeûne pré-anesthésie stricte ou vomissements) ?",
+        "en": "Unable to take oral medication (severe dysphagia, strict NPO anesthesia rule, or vomiting)?"
+      }
+    },
+    {
+      "id": "cardiac_risk_category",
+      "type": "single-select",
+      "label": {
+        "fr": "Condition cardiaque documentée du patient",
+        "en": "Patient’s documented cardiac condition"
+      },
+      "options": [
+        {
+          "value": "prosthetic-valve-or-material",
+          "label": {
+            "fr": "Valve cardiaque prothétique (mécanique, bioprothèse, TAVI) ou matériel prothétique de réparation valvulaire (anneau/clip)",
+            "en": "Prosthetic cardiac valve (mechanical, bioprosthetic, TAVR) or prosthetic valve repair material (annuloplasty ring/clip)"
+          }
+        },
+        {
+          "value": "prior-ie",
+          "label": {
+            "fr": "Antécédent d’endocardite infectieuse (EI)",
+            "en": "Prior episode of infective endocarditis (IE)"
+          }
+        },
+        {
+          "value": "high-risk-chd",
+          "label": {
+            "fr": "Cardiopathie congénitale cyanogène non réparée, réparée < 6 mois avec matériel, ou défauts résiduels au site/à proximité d’une pièce ou dispositif prothétique",
+            "en": "Unrepaired cyanotic CHD, repaired CHD with prosthetic material < 6 months, or residual defects at or adjacent to a prosthetic patch or prosthetic device"
+          }
+        },
+        {
+          "value": "transplant-valvulopathy",
+          "label": {
+            "fr": "Receveur de greffe cardiaque présentant une valvulopathie du greffon",
+            "en": "Cardiac transplant recipient with graft valvulopathy"
+          }
+        },
+        {
+          "value": "non-qualifying-mvp-bav-other",
+          "label": {
+            "fr": "Prolapsus valvulaire mitral (PVM), bicuspidie aortique simple, souffle fonctionnel ou tuteur coronarien SANS antécédent d’EI",
+            "en": "Mitral valve prolapse (MVP), simple bicuspid aortic valve, innocent murmur, or coronary stent WITHOUT prior IE"
+          }
+        },
+        {
+          "value": "none-unknown",
+          "label": {
+            "fr": "Diagnostic cardiaque incertain ou aucune cardiopathie à risque connue",
+            "en": "Uncertain cardiac diagnosis or no known qualifying cardiac condition"
+          }
+        }
+      ]
+    },
+    {
+      "id": "procedure_type",
+      "type": "single-select",
+      "label": {
+        "fr": "Type d’intervention prévue",
+        "en": "Planned procedure type"
+      },
+      "options": [
+        {
+          "value": "qualifying-dental",
+          "label": {
+            "fr": "Soin dentaire manipulant gencive, région périapicale ou perforant la muqueuse (extraction, détartrage profond, implant, canal)",
+            "en": "Dental procedure manipulating gingiva/periapical region or perforating oral mucosa (extraction, deep scaling, implant, root canal)"
+          }
+        },
+        {
+          "value": "non-qualifying-dental",
+          "label": {
+            "fr": "Soin dentaire sans manipulation gingivale (examen, radiographie, anesthésie locale en zone saine, orthodontie)",
+            "en": "Dental care without gingival/mucosal trauma (routine exam, X-ray, anesthetic through noninfected tissue, brackets)"
+          }
+        },
+        {
+          "value": "respiratory-biopsy-infected-skin",
+          "label": {
+            "fr": "Acte invasif respiratoire avec incision/biopsie ou geste sur peau/tissus mous infectés",
+            "en": "Invasive respiratory incision/biopsy or procedure on infected skin/soft tissue"
+          }
+        },
+        {
+          "value": "gi-gu-routine",
+          "label": {
+            "fr": "Endoscopie digestive (coloscopie/gastroscopie) ou urologique de routine (prophylaxie EI non recommandée)",
+            "en": "Routine GI endoscopy or GU procedure (IE prophylaxis not recommended)"
+          }
+        }
+      ]
+    },
+    {
+      "id": "penicillin_allergy_type",
+      "type": "single-select",
+      "label": {
+        "fr": "Statut d’allergie aux pénicillines (stratification INESSS 2025)",
+        "en": "Penicillin allergy status (INESSS 2025 stratification)"
+      },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucune allergie aux bêta-lactamines", "en": "No known beta-lactam allergy" } },
+        { "value": "non-type1-delayed", "label": { "fr": "Réaction retardée bénigne / faible risque (sans anaphylaxie ni toxidermie grave)", "en": "Mild delayed / low-risk reaction (no anaphylaxis or severe cutaneous reaction)" } },
+        { "value": "type1-or-scar", "label": { "fr": "Allergie immédiate sévère (type 1 : urticaire, angio-œdème, anaphylaxie) ou SJS/TEN/DRESS", "en": "Severe immediate (type 1: urticaria, angioedema, anaphylaxis) or SJS/TEN/DRESS" } }
+      ]
+    },
+    {
+      "id": "already_on_chronic_beta_lactam",
+      "type": "boolean",
+      "label": {
+        "fr": "Patient déjà sous pénicilline/amoxicilline en continu ou ayant reçu une bêta-lactamine récemment ?",
+        "en": "Patient already on chronic daily penicillin/amoxicillin or recent beta-lactam therapy?"
+      }
+    },
+    {
+      "id": "pregnancy_or_lactation",
+      "type": "single-select",
+      "label": {
+        "fr": "Statut de grossesse ou d’allaitement (éviter la doxycycline pendant la grossesse)",
+        "en": "Pregnancy or lactation status (avoid doxycycline during pregnancy)"
+      },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucune grossesse ni allaitement", "en": "Not pregnant or breastfeeding" } },
+        { "value": "pregnant", "label": { "fr": "Grossesse en cours (proscrire la doxycycline)", "en": "Currently pregnant (avoid doxycycline)" } },
+        { "value": "lactating", "label": { "fr": "Allaitement en cours (privilégier azithromycine si allergie type 1)", "en": "Currently breastfeeding (prefer azithromycin if type 1 allergy)" } },
+        { "value": "not-applicable", "label": { "fr": "Non applicable", "en": "Not applicable" } }
+      ]
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "suspected-infective-endocarditis",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Fièvre inexpliquée, nouveau souffle ou signes emboliques post-intervention — urgence 911 / hôpital pour hémocultures et échocardiographie (éliminer une EI).",
+        "en": "Unexplained fever, new murmur, or post-procedure embolic signs — call 911 / ED immediately for blood cultures and echo to rule out IE."
+      },
+      "when": { "questionId": "ie_red_flags_post_procedure", "equals": true },
+      "citationRef": "aha-ie-2007"
+    },
+    {
+      "code": "unable-oral-route-iv-im",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Voie orale impossible — référer à l’équipe médicale/dentaire pour prophylaxie parentérale IM/IV 30–60 min avant l’intervention.",
+        "en": "Oral intake not possible — refer to medical/dental team for IM/IV prophylaxis 30–60 min before procedure."
+      },
+      "when": { "questionId": "unable_oral_intake", "equals": true },
+      "citationRef": "aha-vgs-ie-2021"
+    },
+    {
+      "code": "uncertain-cardiac-indication",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Diagnostic cardiaque à confirmer avant d’initier ou d’écarter l’antibioprophylaxie — vérifier auprès du cardiologue/médecin traitant.",
+        "en": "Uncertain cardiac diagnosis — confirm qualifying condition with cardiologist or treating physician before prescribing."
+      },
+      "when": { "questionId": "cardiac_risk_category", "equals": "none-unknown" },
+      "citationRef": "aha-ie-2007"
+    },
+    {
+      "code": "respiratory-or-infected-tissue-md",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Intervention respiratoire invasive ou sur tissu infecté — coordonner l’antibioprophylaxie ciblée (anti-staphylococcique/streptococcique) avec le médecin.",
+        "en": "Invasive respiratory or infected-tissue procedure — coordinate targeted prophylaxis with the procedural physician."
+      },
+      "when": { "questionId": "procedure_type", "equals": "respiratory-biopsy-infected-skin" },
+      "citationRef": "aha-ie-2007"
+    },
+    {
+      "code": "non-qualifying-mvp-bav-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "PVM ou bicuspidie aortique isolée sans antécédent d’EI : l’AHA exclut explicitement ces conditions de la prophylaxie antibiotique.",
+        "en": "MVP or simple bicuspid aortic valve without prior IE: AHA explicitly excludes these from routine IE antibiotic prophylaxis."
+      },
+      "when": { "questionId": "cardiac_risk_category", "equals": "non-qualifying-mvp-bav-other" },
+      "citationRef": "aha-ie-2007"
+    },
+    {
+      "code": "chronic-beta-lactam-switch-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Déjà sous bêta-lactamine chronique/récente : choisir un agent non bêta-lactamine (azithromycine ou doxycycline si non enceinte) en raison de la résistance des streptocoques viridans.",
+        "en": "Already on chronic/recent beta-lactam: select a non-beta-lactam agent (azithromycin or doxycycline if non-pregnant) due to viridans streptococcal resistance."
+      },
+      "when": { "questionId": "already_on_chronic_beta_lactam", "equals": true },
+      "citationRef": "aha-vgs-ie-2021"
+    },
+    {
+      "code": "pregnancy-lactation-doxycycline-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Grossesse ou allaitement : ÉVITER la doxycycline; privilégier l’azithromycine si allergie de type 1 aux pénicillines (amoxicilline/céfalexine sûres si absence d’allergie).",
+        "en": "Pregnancy or lactation: AVOID doxycycline; prefer azithromycin if type 1 penicillin allergy (amoxicillin/cephalexin remain safe when non-allergic)."
+      },
+      "when": { "questionId": "pregnancy_or_lactation", "in": ["pregnant", "lactating"] },
+      "citationRef": "aha-vgs-ie-2021"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "aha-ie-prophylaxis-eligibility",
+      "name": {
+        "fr": "Vérification d’admissibilité AHA à la prophylaxie de l’EI",
+        "en": "AHA Infective Endocarditis Prophylaxis Eligibility Check"
+      },
+      "description": {
+        "fr": "Vérifie la double exigence AHA : condition cardiaque à très haut risque (+2) ET intervention dentaire gingivale/périapicale (+1). Seul un score de 3 justifie la prophylaxie.",
+        "en": "Verifies dual AHA requirement: highest-risk cardiac condition (+2) AND qualifying gingival/periapical dental procedure (+1). Only a score of 3 qualifies."
+      },
+      "citationRef": "aha-vgs-ie-2021",
+      "items": [
+        {
+          "id": "aha-qualifying-cardiac",
+          "questionId": "cardiac_risk_category",
+          "label": { "fr": "Cardiopathie à très haut risque AHA (+2)", "en": "AHA highest-risk cardiac condition (+2)" },
+          "points": 2,
+          "when": {
+            "questionId": "cardiac_risk_category",
+            "in": ["prosthetic-valve-or-material", "prior-ie", "high-risk-chd", "transplant-valvulopathy"]
+          }
+        },
+        {
+          "id": "aha-qualifying-dental",
+          "questionId": "procedure_type",
+          "label": { "fr": "Acte dentaire manipulant gencive/périapex (+1)", "en": "Qualifying gingival/periapical dental procedure (+1)" },
+          "points": 1,
+          "when": { "questionId": "procedure_type", "equals": "qualifying-dental" }
+        }
+      ],
+      "bands": [
+        {
+          "id": "aha-not-indicated",
+          "minScore": 0,
+          "maxScore": 2,
+          "label": { "fr": "Prophylaxie NON indiquée (score 0 à 2)", "en": "Prophylaxis NOT indicated (score 0 to 2)" },
+          "recommendation": {
+            "fr": "Conditions cardiaque et dentaire non réunies simultanément; ne pas prescrire d’antibiotique prophylactique et renforcer l’hygiène buccale.",
+            "en": "Qualifying cardiac and dental criteria are not both met; withhold antibiotic prophylaxis and reinforce daily oral hygiene."
+          }
+        },
+        {
+          "id": "aha-indicated",
+          "minScore": 3,
+          "maxScore": 3,
+          "label": { "fr": "Prophylaxie indiquée (score 3)", "en": "Prophylaxis indicated (score 3)" },
+          "recommendation": {
+            "fr": "Prescrire une dose orale unique 30 à 60 minutes avant l’intervention selon la stratification allergique (sans jamais utiliser la clindamycine).",
+            "en": "Prescribe single oral prophylactic dose 30 to 60 minutes before procedure per allergy stratification (never clindamycin)."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-ie-ruleout-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Évaluation d’urgence (911) pour éliminer une endocardite infectieuse", "en": "Emergency evaluation (911) to rule out infective endocarditis" },
+      "rationale": {
+        "fr": "Fièvre inexpliquée, nouveau souffle ou signes emboliques après un acte à risque : urgence médicale et bilan par hémocultures avant antibiothérapie.",
+        "en": "Unexplained fever, new murmur, or embolic findings after a procedure: emergency care and blood cultures prior to antibiotics."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "aha-ie-2007"
+    },
+    {
+      "id": "refer-iv-im-prophylaxis",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence pour prophylaxie parentérale IM/IV", "en": "Refer for parenteral IM/IV prophylaxis" },
+      "rationale": {
+        "fr": "Le patient ne peut pas recevoir la dose orale; administration parentérale 30–60 min avant l’acte requise.",
+        "en": "Patient cannot take oral medication; IM/IV prophylaxis 30–60 min pre-procedure is required."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "aha-vgs-ie-2021"
+    },
+    {
+      "id": "refer-md-clarification",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Référence médicale pour confirmation cardiaque ou acte non dentaire", "en": "Medical referral for cardiac clarification or non-dental procedure" },
+      "rationale": {
+        "fr": "Statut cardiaque imprécis ou acte invasif respiratoire/cutané infecté nécessitant une coordination avec le médecin.",
+        "en": "Uncertain cardiac diagnosis or invasive respiratory/infected skin procedure requiring physician coordination."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-72h" }] },
+      "citationRef": "aha-ie-2007"
+    },
+    {
+      "id": "adjust-pregnant-type1-allergy-ie",
+      "priority": 35,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Grossesse + allergie sévère aux pénicillines — proscrire doxycycline, choisir azithromycine", "en": "Pregnancy + severe penicillin allergy — avoid doxycycline, select azithromycin" },
+      "rationale": {
+        "fr": "En grossesse avec allergie de type 1 / toxidermie grave aux pénicillines, la doxycycline est contre-indiquée : prescrire l’azithromycine 500 mg (ou coordonner avec le médecin si macrolide contre-indiqué).",
+        "en": "In pregnancy with type 1 / SCAR penicillin allergy, doxycycline is contraindicated: select azithromycin 500 mg single dose (or coordinate with physician if macrolides are contraindicated)."
+      },
+      "when": {
+        "all": [
+          { "calculatorId": "aha-ie-prophylaxis-eligibility", "equals": 3 },
+          { "questionId": "ie_red_flags_post_procedure", "equals": false },
+          { "questionId": "unable_oral_intake", "equals": false },
+          { "questionId": "already_on_chronic_beta_lactam", "in": [true, false] },
+          { "questionId": "pregnancy_or_lactation", "equals": "pregnant" },
+          { "questionId": "penicillin_allergy_type", "equals": "type1-or-scar" }
+        ]
+      },
+      "citationRef": "aha-vgs-ie-2021"
+    },
+    {
+      "id": "adjust-chronic-beta-lactam-ie",
+      "priority": 36,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Bêta-lactamine chronique en cours — substituer par azithromycine (ou doxycycline si non enceinte)", "en": "Chronic beta-lactam active — switch to azithromycin (or doxycycline if non-pregnant)" },
+      "rationale": {
+        "fr": "Chez un patient déjà sous pénicilline/amoxicilline en continu, ne pas doubler l’amoxicilline ni choisir une céphalosporine : prescrire l’azithromycine (ou doxycycline si >= 8 ans et non enceinte).",
+        "en": "In patients already taking daily penicillin/amoxicillin, avoid repeating amoxicillin or cephalexin: select azithromycin (or doxycycline if >= 8 yr and non-pregnant) for viridans coverage."
+      },
+      "when": {
+        "all": [
+          { "calculatorId": "aha-ie-prophylaxis-eligibility", "equals": 3 },
+          { "questionId": "ie_red_flags_post_procedure", "equals": false },
+          { "questionId": "unable_oral_intake", "equals": false },
+          { "questionId": "already_on_chronic_beta_lactam", "equals": true },
+          { "questionId": "penicillin_allergy_type", "in": ["none", "non-type1-delayed", "type1-or-scar"] },
+          { "questionId": "pregnancy_or_lactation", "in": ["none", "pregnant", "lactating", "not-applicable"] }
+        ]
+      },
+      "citationRef": "aha-vgs-ie-2021"
+    },
+    {
+      "id": "initiate-ie-prophylaxis",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Prescrire la dose unique d’antibioprophylaxie 30–60 min avant l’acte", "en": "Prescribe single-dose antibiotic prophylaxis 30–60 min pre-procedure" },
+      "rationale": {
+        "fr": "Cardiopathie à très haut risque et acte dentaire admissible confirmés (score AHA = 3); sélectionner l’agent selon l’allergie INESSS 2025 sans clindamycine.",
+        "en": "Highest-risk cardiac condition and qualifying dental procedure verified (AHA score = 3); select agent per INESSS 2025 allergy status without clindamycin."
+      },
+      "when": {
+        "all": [
+          { "calculatorId": "aha-ie-prophylaxis-eligibility", "equals": 3 },
+          { "questionId": "ie_red_flags_post_procedure", "equals": false },
+          { "questionId": "unable_oral_intake", "equals": false },
+          { "questionId": "penicillin_allergy_type", "in": ["none", "non-type1-delayed", "type1-or-scar"] },
+          { "questionId": "already_on_chronic_beta_lactam", "equals": false },
+          { "questionId": "pregnancy_or_lactation", "in": ["none", "pregnant", "lactating", "not-applicable"] }
+        ]
+      },
+      "citationRef": "aha-vgs-ie-2021"
+    },
+    {
+      "id": "no-prophylaxis-indicated",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Antibioprophylaxie NON indiquée — soins dentaires et hygiène buccale", "en": "Antibiotic prophylaxis NOT indicated — oral hygiene counseling" },
+      "rationale": {
+        "fr": "PVM, bicuspidie simple, soin dentaire non traumatique ou endoscopie GI/GU : éviter les antibiotiques inutiles et promouvoir le brossage et suivi dentaire.",
+        "en": "MVP, simple BAV, atraumatic dental care, or routine GI/GU procedure: avoid unnecessary antibiotics and emphasize daily oral hygiene."
+      },
+      "when": {
+        "all": [
+          { "questionId": "ie_red_flags_post_procedure", "equals": false }
+        ],
+        "any": [
+          { "questionId": "cardiac_risk_category", "equals": "non-qualifying-mvp-bav-other" },
+          { "questionId": "procedure_type", "in": ["non-qualifying-dental", "gi-gu-routine"] }
+        ]
+      },
+      "citationRef": "aha-vgs-ie-2021"
+    },
+    {
+      "id": "complete-ie-cardiac-dental-allergy-assessment",
+      "priority": 95,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Compléter l’évaluation cardiaque, dentaire et allergique", "en": "Complete cardiac, dental, and allergy assessment" },
+      "rationale": {
+        "fr": "Données insuffisantes : confirmer la cardiopathie, l’acte dentaire, l’absence de fièvre post-intervention, la voie orale, le statut allergique, la bêta-lactamine chronique et la grossesse avant toute décision.",
+        "en": "Incomplete assessment: verify cardiac diagnosis, procedure type, post-procedure fever absence, oral route, penicillin allergy, chronic beta-lactam use, and pregnancy status first."
+      },
+      "when": { "fallback": true },
+      "citationRef": "aha-vgs-ie-2021"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "amoxicillin-adult-ie",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Amoxicillin",
+      "route": "PO",
+      "regimen": { "fr": "2 g PO en dose unique 30 à 60 minutes avant l’intervention", "en": "2 g PO as a single dose 30 to 60 minutes before procedure" },
+      "duration": { "fr": "Dose unique (rattrapage toléré jusqu’à 2 h après uniquement si oubli)", "en": "Single dose (up to 2 h post-procedure only if inadvertently missed prior)" },
+      "cautions": {
+        "fr": "Si le patient prend déjà une pénicilline ou amoxicilline quotidienne (ex. prophylaxie RAA), privilégier une autre classe (azithromycine/clarithromycine ou doxycycline) en raison de souches résistantes.",
+        "en": "If already taking chronic daily penicillin/amoxicillin, select a different class (azithromycin/clarithromycin or doxycycline) rather than doubling amoxicillin."
+      },
+      "citationRef": "aha-vgs-ie-2021"
+    },
+    {
+      "id": "amoxicillin-pediatric-ie",
+      "line": "first-line",
+      "population": "pediatric",
+      "medicationInn": "Amoxicillin",
+      "route": "PO",
+      "regimen": { "fr": "50 mg/kg PO en dose unique 30 à 60 minutes avant l’intervention", "en": "50 mg/kg PO as a single dose 30 to 60 minutes before procedure" },
+      "duration": { "fr": "Dose unique", "en": "Single dose" },
+      "maxDose": { "fr": "Max 2 g par dose", "en": "Max 2 g per dose" },
+      "cautions": {
+        "fr": "Si l’enfant reçoit déjà une pénicilline ou amoxicilline quotidienne, substituer par une autre classe (azithromycine ou doxycycline si >= 8 ans) pour éviter les souches résistantes.",
+        "en": "If already taking chronic daily penicillin/amoxicillin, select a different class (azithromycin or doxycycline if >= 8 yr) due to resistant oral viridans strains."
+      },
+      "citationRef": "aha-vgs-ie-2021"
+    },
+    {
+      "id": "cephalexin-non-type1-ie",
+      "line": "allergy-non-type1",
+      "population": "all",
+      "medicationInn": "Cefalexin",
+      "route": "PO",
+      "regimen": {
+        "fr": "Adulte : 2 g PO dose unique 30–60 min avant; Enfant : 50 mg/kg PO dose unique (max 2 g)",
+        "en": "Adult: 2 g PO single dose 30–60 min prior; Child: 50 mg/kg PO single dose (max 2 g)"
+      },
+      "duration": { "fr": "Dose unique", "en": "Single dose" },
+      "cautions": {
+        "fr": "Option INESSS 2025 si allergie retardée bénigne non-type 1; éviter toutefois la céfalexine en réaction récente (< 5 ans) à l’amoxicilline/ampicilline (similarité de chaîne latérale R1) ou si anaphylaxie/SJS/TEN/DRESS.",
+        "en": "INESSS 2025 option for low-risk non-type-1 allergy; however avoid cephalexin after recent (< 5 yr) amoxicillin/ampicillin reactions (shared R1 side-chain similarity) or any anaphylaxis/SCAR."
+      },
+      "citationRef": "inesss-pen-allergy"
+    },
+    {
+      "id": "macrolide-type1-ie",
+      "line": "allergy-type1",
+      "population": "all",
+      "medicationInn": "Azithromycin",
+      "route": "PO",
+      "regimen": {
+        "fr": "Azithromycine ou clarithromycine — Adulte : 500 mg PO dose unique; Enfant : 15 mg/kg PO dose unique (max 500 mg), 30–60 min avant",
+        "en": "Azithromycin or clarithromycin — Adult: 500 mg PO single dose; Child: 15 mg/kg PO single dose (max 500 mg), 30–60 min prior"
+      },
+      "duration": { "fr": "Dose unique", "en": "Single dose" },
+      "cautions": {
+        "fr": "Note AHA 2021 : la CLINDAMYCINE a été retirée des schémas prophylactiques en raison du risque grave d’infection à C. difficile et d’effets indésirables. Vérifier l’intervalle QT et les interactions CYP3A4 (clarithromycine).",
+        "en": "AHA 2021 update: CLINDAMYCIN was removed from IE prophylaxis due to C. difficile toxicity and severe reactions. Screen QT interval and CYP3A4 interactions (clarithromycin)."
+      },
+      "citationRef": "aha-vgs-ie-2021"
+    },
+    {
+      "id": "doxycycline-type1-ie",
+      "line": "allergy-type1",
+      "population": "all",
+      "medicationInn": "Doxycycline",
+      "route": "PO",
+      "regimen": {
+        "fr": "Adulte et enfant >= 45 kg : 100 mg PO dose unique; Enfant < 45 kg : 2,2 mg/kg PO dose unique, 30–60 min avant",
+        "en": "Adult and child >= 45 kg: 100 mg PO single dose; Child < 45 kg: 2.2 mg/kg PO single dose, 30–60 min prior"
+      },
+      "duration": { "fr": "Dose unique", "en": "Single dose" },
+      "maxDose": { "fr": "Max 100 mg par dose", "en": "Max 100 mg per dose" },
+      "cautions": {
+        "fr": "Ajoutée par l’AHA 2021 pour remplacer la clindamycine; prendre avec un grand verre d’eau en position assise/debout; éviter durant la grossesse (préférer azithromycine).",
+        "en": "Added by AHA 2021 after clindamycin removal; take upright with a full glass of water; avoid in pregnancy (prefer azithromycin)."
+      },
+      "citationRef": "aha-vgs-ie-2021"
+    },
+    {
+      "id": "parenteral-iv-im-reference",
+      "line": "special-population",
+      "population": "all",
+      "medicationInn": "Ampicillin",
+      "route": "IV",
+      "regimen": {
+        "fr": "Si voie orale impossible (équipe médicale/dentaire) : ampicilline 2 g IM/IV (50 mg/kg enfant) ou céfazoline/ceftriaxone 1 g IM/IV (50 mg/kg enfant) 30–60 min avant",
+        "en": "If oral route impossible (MD/dental team): ampicillin 2 g IM/IV (50 mg/kg child) or cefazolin/ceftriaxone 1 g IM/IV (50 mg/kg child) 30–60 min prior"
+      },
+      "duration": { "fr": "Dose unique pré-interventionnelle", "en": "Single pre-procedural dose" },
+      "citationRef": "aha-vgs-ie-2021"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "daily-oral-hygiene-priority",
+      "label": {
+        "fr": "Hygiène buccodentaire quotidienne rigoureuse (brossage 2x/jour, soie dentaire) et suivi dentaire régulier : mesure la plus déterminante pour prévenir la bactériémie à streptocoques viridans.",
+        "en": "Rigorous daily oral hygiene (twice-daily brushing, flossing) and regular dental visits: the most impactful strategy against viridans streptococcal bacteremia."
+      },
+      "citationRef": "aha-vgs-ie-2021"
+    },
+    {
+      "id": "educate-on-ie-warning-signs",
+      "label": {
+        "fr": "Informer le patient de consulter immédiatement (sans auto-médication antibiotique préalable) en cas de fièvre inexpliquée persistante ou de frissons dans les semaines suivant un soin dentaire.",
+        "en": "Advise patient to seek immediate medical assessment (without empiric self-antibiotics) for persistent unexplained fever or chills in the weeks following dental care."
+      },
+      "citationRef": "aha-ie-2007"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-pre-procedure-timing",
+      "timeframe": { "fr": "30 à 60 minutes avant l’intervention dentaire", "en": "30 to 60 minutes prior to dental procedure" },
+      "criteria": {
+        "fr": "Prise confirmée de la dose unique et absence de réaction d’hypersensibilité aiguë.",
+        "en": "Confirmed ingestion of single prophylactic dose without acute hypersensitivity."
+      },
+      "actionIfNotImproved": {
+        "fr": "En cas de réaction allergique aiguë, activer le 911; si la dose a été oubliée juste avant l’acte, elle peut exceptionnellement être prise jusqu’à 2 h après.",
+        "en": "Activate 911 for any acute allergic reaction; if inadvertently forgotten beforehand, dose may be taken up to 2 hours post-procedure."
+      },
+      "citationRef": "aha-vgs-ie-2021"
+    },
+    {
+      "id": "followup-post-procedure-surveillance",
+      "timeframe": { "fr": "1 à 8 semaines suivant l’intervention", "en": "1 to 8 weeks following the procedure" },
+      "criteria": {
+        "fr": "Apyrexie et absence de malaise systémique ou de signes emboliques.",
+        "en": "Afebrile course without systemic malaise or embolic symptoms."
+      },
+      "actionIfNotImproved": {
+        "fr": "Orientation d’urgence (911 / hôpital) si fièvre inexpliquée, frissons ou essoufflement apparaissent.",
+        "en": "Urgent 911 / ED evaluation if unexplained fever, chills, or dyspnea emerges."
+      },
+      "citationRef": "aha-ie-2007"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "verify-aha-high-risk-only",
+      "label": { "fr": "Confirmer une cardiopathie à très haut risque AHA (exclure PVM et bicuspidie isolée sans EI).", "en": "Confirm AHA highest-risk cardiac condition (exclude MVP and simple BAV without prior IE)." },
+      "citationRef": "aha-ie-2007"
+    },
+    {
+      "id": "stratify-penicillin-allergy-inesss",
+      "label": { "fr": "Stratifier l’allergie aux pénicillines selon l’INESSS 2025 et éviter absolument la clindamycine (retrait AHA 2021).", "en": "Stratify penicillin allergy per INESSS 2025 and strictly avoid clindamycin (removed AHA 2021)." },
+      "citationRef": "inesss-pen-allergy"
+    },
+    {
+      "id": "document-and-notify-dentist-md",
+      "label": { "fr": "Documenter la dose unique 30–60 min pré-intervention et aviser le dentiste et le médecin traitant.", "en": "Document single 30–60 min pre-procedure dose and notify dentist and treating physician." },
+      "citationRef": "opq-pl67"
+    }
+  ],
+  "actionTemplates": [
+    { "id": "record-ie-prophylaxis-chart", "label": { "fr": "Consigner la condition cardiaque, l’acte dentaire et la prophylaxie au dossier chiffré local.", "en": "Record cardiac condition, dental procedure, and prophylaxis order in local encrypted chart." } },
+    { "id": "notify-dentist-cardiologist", "label": { "fr": "Transmettre la confirmation de prescription (ou de non-indication) au dentiste et au médecin/cardiologue.", "en": "Transmit prescription notice (or non-indication rationale) to dentist and physician/cardiologist." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-prophylaxie-antibiotique-chez-les-porteurs-de-valve",
+    "inesss-outil-d-aide-a-la-decision-allergies-aux-penicillines"
+  ]
+}

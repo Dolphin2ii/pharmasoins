@@ -6,9 +6,10 @@
   <meta name="robots" content="noindex">
   <title>Tableau de la pharmacie — Pharmasoins</title>
   <link rel="icon" href="/favicon.svg?v=20261204-logo" type="image/svg+xml">
-  <link rel="stylesheet" href="/intake.css?v=20261206-ux1">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/intake.css?v=20261207-audit">
   <link rel="stylesheet" href="/vaccination.css?v=20261204-v1">
-  <script src="/theme.js?v=20261202-clinical"></script>
+  <script src="/theme.js?v=20261207-audit"></script>
 </head>
 <body class="consultation-dashboard">
   <a class="skip" href="#main">Aller au contenu</a>
@@ -23,45 +24,102 @@
   </header>
 
   <main id="main" class="wrap dashboard-wrap">
-    <h1>Tableau de la pharmacie</h1>
-    <p id="closed">Connectez-vous pour accéder au tableau.</p>
-    <p id="signin-link"><a href="/connexion">Se connecter</a></p>
+    <div class="dashboard-title-row">
+      <h1>Tableau de la pharmacie</h1>
+      <span id="vault-sync-pill" class="sync-pill is-synced" role="status" aria-live="polite" hidden><span class="sync-dot" aria-hidden="true"></span><span id="vault-sync-text">Synchronisé</span></span>
+    </div>
+    <p id="closed" hidden>Connectez-vous pour accéder au tableau.</p>
+    <p id="signin-link" hidden><a href="/connexion">Se connecter</a></p>
 
     <section id="vault-gate" class="dashboard-card vault-gate" aria-labelledby="vault-gate-title" hidden>
-      <p class="eyebrow">100 % web · Sans installation · Chiffrement local</p>
-      <h2 id="vault-gate-title">Coffre chiffré de la pharmacie</h2>
-      <p class="muted">Aucune donnée patient n’est stockée sur Pharmasoins.ca. Connectez votre dossier partagé ou le serveur local de votre pharmacie pour synchroniser tous vos postes.</p>
+      <header class="vault-gate-header">
+        <p class="eyebrow">100 % web · Sans installation · Dossier local partagé</p>
+        <h2 id="vault-gate-title">Dossier local partagé de la pharmacie</h2>
+        <p class="vault-gate-lead">Aucune donnée patient n’est hébergée sur Pharmasoins.ca. Vos consultations et suivis restent dans votre dossier local partagé sur les postes de travail de la pharmacie.</p>
+      </header>
+
+      <ol class="vault-onboarding-steps" aria-label="Fonctionnement en trois étapes">
+        <li class="vault-step-card">
+          <span class="vault-step-num" aria-hidden="true">1</span>
+          <div class="vault-step-body">
+            <strong>Choisissez un dossier local partagé</strong>
+            <p>Créez ou sélectionnez un dossier partagé entre les postes de travail des techniciens et pharmaciens (généralement sur le serveur principal de la pharmacie, ex. <code>S:\Pharmasoins</code>, ou OneDrive d’équipe) pour que chaque poste voie et synchronise les consultations et suivis en temps réel. Pharmasoins reçoit uniquement un accès lecture/écriture à ce dossier précis.</p>
+          </div>
+        </li>
+        <li class="vault-step-card">
+          <span class="vault-step-num" aria-hidden="true">2</span>
+          <div class="vault-step-body">
+            <strong>Vos données restent chez vous</strong>
+            <p>Toutes les fiches patients, consultations et suivis restent stockés dans votre dossier, les sauvegardes <code>.psbackup.enc</code> sont chiffrées localement, et aucune donnée n’est utilisée pour entraîner l’IA.</p>
+          </div>
+        </li>
+        <li class="vault-step-card">
+          <span class="vault-step-num" aria-hidden="true">3</span>
+          <div class="vault-step-body">
+            <strong>Démarrage direct sans compte</strong>
+            <p>Aucun courriel ni mot de passe obligatoire au comptoir : ouvrez votre dossier en un clic. Vous pourrez activer un mot de passe d’équipe ou l’accès à distance chiffré en tout temps dans Paramètres.</p>
+          </div>
+        </li>
+      </ol>
+
       <div class="vault-mode-grid">
-        <button type="button" id="vault-pick-dir" class="primary">Connecter un dossier partagé chiffré</button>
-        <button type="button" id="vault-reconnect-dir" class="secondary" hidden>Reconnecter le dossier mémorisé</button>
-        <button type="button" id="vault-use-lan" class="secondary" hidden>Serveur local de la pharmacie (LAN)</button>
-        <button type="button" id="vault-use-browser" class="secondary">Ouvrir dans ce navigateur (local / essai)</button>
-        <button type="button" id="vault-gate-restore-open" class="secondary">Restaurer depuis une sauvegarde</button>
+        <div class="vault-mode-card vault-mode-card-primary">
+          <div class="vault-mode-card-head">
+            <span class="vault-mode-badge">Recommandé</span>
+            <strong>Poste de la pharmacie (multi-postes)</strong>
+          </div>
+          <p class="vault-mode-desc">Partagez et synchronisez les dossiers en temps réel entre techniciens et pharmaciens depuis votre dossier local partagé.</p>
+          <div class="vault-mode-actions">
+            <form id="vault-reconnect-form" class="vault-reconnect-form" novalidate hidden>
+              <p id="vault-reconnect-label" class="vault-reconnect-label small"></p>
+              <div id="vault-reconnect-secret-field" class="field" hidden>
+                <label for="vault-reconnect-secret">Mot de passe d’équipe</label>
+                <input id="vault-reconnect-secret" type="password" autocomplete="current-password" placeholder="Mot de passe configuré pour ce dossier">
+              </div>
+              <button type="submit" id="vault-reconnect-dir" class="primary">Rouvrir mon dossier local partagé</button>
+              <p id="vault-reconnect-tip" class="hint small">Astuce Chrome / Edge : choisissez « Autoriser à chaque visite » lors de la demande d’autorisation pour rouvrir ce poste directement.</p>
+            </form>
+            <button type="button" id="vault-pick-dir" class="primary">Ouvrir un dossier local partagé (plusieurs postes)</button>
+          </div>
+        </div>
+        <div class="vault-mode-card vault-mode-card-secondary">
+          <div class="vault-mode-card-head">
+            <strong>Autres modes d’accès et de reprise</strong>
+          </div>
+          <p class="vault-mode-desc">Connectez un serveur interne, restaurez une sauvegarde chiffrée ou connectez-vous à distance.</p>
+          <div class="vault-mode-actions">
+            <button type="button" id="vault-use-lan" class="secondary" hidden>Serveur local de la pharmacie (réseau interne)</button>
+            <button type="button" id="vault-gate-restore-open" class="secondary">Restaurer depuis une sauvegarde (.psbackup.enc)</button>
+            <a id="vault-gate-remote-link" class="button secondary" href="/connexion" hidden>Connexion à distance (courriel + mot de passe)</a>
+          </div>
+          <div id="vault-legacy-browser-notice" class="note vault-legacy-notice" hidden>
+            <p class="small">Des données enregistrées précédemment dans ce navigateur ont été détectées. Choisissez votre dossier local partagé pour les y transférer.</p>
+          </div>
+        </div>
       </div>
       <p id="vault-backend-badge" class="note" hidden></p>
 
       <div id="vault-gate-restore-panel" class="vault-auth-panel vault-gate-restore-panel" hidden>
-        <h3>Restaurer une pharmacie depuis une sauvegarde (<code>.psbackup.enc</code>)</h3>
-        <p class="muted small">Utile sur un nouvel ordinateur ou après un nettoyage du navigateur. Déchiffrez avec la phrase secrète du coffre ou sa clé de récupération (<code>PS-…</code>).</p>
+        <h3>Restaurer les dossiers depuis une sauvegarde (<code>.psbackup.enc</code>)</h3>
+        <p class="muted small">Utile sur un nouvel ordinateur ou après un changement de poste. Déchiffrez avec le mot de passe de la pharmacie ou sa clé de secours (<code>PS-…</code>).</p>
         <div id="vault-gate-checkpoints-wrap" hidden>
           <p class="small"><strong>Points de reprise trouvés dans ce navigateur :</strong></p>
           <div id="vault-gate-checkpoints-list" class="vault-backup-list"></div>
         </div>
         <div class="two-columns">
           <div class="field"><label for="vault-gate-restore-file">Fichier de sauvegarde (.psbackup.enc)</label><input id="vault-gate-restore-file" type="file" accept=".enc,.json"></div>
-          <div class="field"><label for="vault-gate-restore-secret">Phrase secrète ou clé de récupération (PS-…)</label><input id="vault-gate-restore-secret" type="password" autocomplete="current-password"></div>
+          <div class="field"><label for="vault-gate-restore-secret">Mot de passe ou clé de secours (PS-…)</label><input id="vault-gate-restore-secret" type="password" autocomplete="current-password"></div>
         </div>
         <div class="two-columns">
           <div class="field">
-            <label for="vault-gate-restore-target">Destination du coffre restauré</label>
+            <label for="vault-gate-restore-target">Destination des dossiers restaurés</label>
             <select id="vault-gate-restore-target">
-              <option value="browser" selected>Ce navigateur (IndexedDB local)</option>
-              <option value="folder">Dossier partagé chiffré (Chrome / Edge)</option>
-              <option value="lan" hidden>Serveur local de la pharmacie (LAN)</option>
+              <option value="folder" selected>Dossier local partagé (Chrome / Edge)</option>
+              <option value="lan" hidden>Serveur local de la pharmacie (réseau interne)</option>
             </select>
           </div>
           <div class="field">
-            <label for="vault-gate-restore-newpass">Nouvelle phrase secrète pour ce poste (facultatif, 12 car. min.)</label>
+            <label for="vault-gate-restore-newpass">Nouveau mot de passe pour ce dossier (12 car. min., facultatif)</label>
             <input id="vault-gate-restore-newpass" type="password" autocomplete="new-password" minlength="12">
           </div>
         </div>
@@ -74,37 +132,57 @@
       </div>
 
       <div id="vault-auth-panel" class="vault-auth-panel" hidden>
-        <form id="vault-create-form" novalidate hidden>
-          <h3>Créer un nouveau coffre chiffré</h3>
+        <form id="vault-create-form" class="vault-subform-card" novalidate hidden>
+          <h3>Créer l’espace de la pharmacie</h3>
           <div class="two-columns">
-            <div class="field"><label for="vault-create-name">Nom de la pharmacie *</label><input id="vault-create-name" maxlength="120" required></div>
-            <div class="field"><label for="vault-create-phone">Téléphone</label><input id="vault-create-phone" type="tel" maxlength="40"></div>
+            <div class="field">
+              <label for="vault-create-name">Nom de la pharmacie *</label>
+              <input id="vault-create-name" maxlength="120" required autocomplete="organization" placeholder="ex. Pharmacie Jean Coutu, rue Masson…">
+              <ul id="vault-create-name-suggestions" class="address-suggestions" role="listbox" hidden></ul>
+            </div>
+            <div class="field"><label for="vault-create-phone">Téléphone</label><input id="vault-create-phone" type="tel" maxlength="40" autocomplete="tel"></div>
           </div>
-          <div class="field"><label for="vault-create-address">Adresse</label><input id="vault-create-address" maxlength="240"></div>
-          <div class="two-columns">
-            <div class="field"><label for="vault-create-passphrase">Phrase secrète (12 caractères min.) *</label><input id="vault-create-passphrase" type="password" autocomplete="new-password" minlength="12" required></div>
-            <div class="field"><label for="vault-create-confirm">Confirmer la phrase secrète *</label><input id="vault-create-confirm" type="password" autocomplete="new-password" minlength="12" required></div>
+          <div class="field">
+            <label for="vault-create-address">Adresse</label>
+            <input id="vault-create-address" maxlength="240" autocomplete="street-address" placeholder="Commencez à taper l’adresse ou le nom de la pharmacie…">
+            <ul id="vault-create-address-suggestions" class="address-suggestions" role="listbox" hidden></ul>
           </div>
-          <div class="actions"><button type="submit" id="vault-create-submit" class="primary">Créer le coffre chiffré</button></div>
+          <div class="field vault-optional-pw-box">
+            <label class="inline-check"><input type="checkbox" id="vault-create-use-password"> Protéger ce dossier avec un mot de passe d’équipe (facultatif)</label>
+            <p class="hint small">Par défaut, le dossier s’ouvre directement sans mot de passe au comptoir. Cochez cette option pour chiffrer la clé avec un mot de passe d’équipe (recommandé si ce dossier est synchronisé dans OneDrive ou activé à distance).</p>
+          </div>
+          <div id="vault-create-password-fields" class="two-columns" hidden>
+            <div class="field"><label for="vault-create-passphrase">Mot de passe d’équipe (12 caractères min.) *</label><input id="vault-create-passphrase" type="password" autocomplete="new-password" minlength="12"></div>
+            <div class="field"><label for="vault-create-confirm">Confirmer le mot de passe *</label><input id="vault-create-confirm" type="password" autocomplete="new-password" minlength="12"></div>
+          </div>
+          <div class="actions"><button type="submit" id="vault-create-submit" class="primary">Créer et ouvrir le tableau de bord</button></div>
         </form>
 
-        <div id="vault-recovery-panel" class="note" hidden>
-          <h3>Clé de récupération (à conserver en lieu sûr)</h3>
-          <p>Cette clé permet de déverrouiller vos dossiers chiffrés et sauvegardes si la phrase secrète est perdue. Elle ne s’affiche qu’une seule fois.</p>
+        <div id="vault-recovery-panel" class="note vault-recovery-card" hidden>
+          <h3>Clé de secours (à conserver en lieu sûr)</h3>
+          <p>Cette clé permet de rouvrir vos dossiers et sauvegardes si le mot de passe de la pharmacie est oublié. Elle ne s’affiche qu’une seule fois.</p>
           <p><code id="vault-recovery-key" class="recovery-code"></code></p>
-          <div class="actions"><button type="button" id="vault-recovery-copy" class="secondary">Copier la clé</button></div>
-          <p><label><input type="checkbox" id="vault-recovery-ack"> J’ai noté ou imprimé cette clé de récupération.</label></p>
+          <div class="actions">
+            <button type="button" id="vault-recovery-copy" class="secondary">Copier la clé</button>
+            <button type="button" id="vault-recovery-print" class="secondary">Imprimer la fiche de secours</button>
+          </div>
+          <p><label class="inline-check"><input type="checkbox" id="vault-recovery-ack"> J’ai noté ou imprimé cette clé de secours.</label></p>
           <div class="actions"><button type="button" id="vault-recovery-continue" class="primary" disabled>Ouvrir le tableau</button></div>
         </div>
 
-        <form id="vault-unlock-form" novalidate hidden>
-          <h3>Déverrouiller le coffre</h3>
+        <form id="vault-unlock-form" class="vault-subform-card" novalidate hidden>
+          <h3>Ouvrir le tableau de bord</h3>
           <p id="vault-unlock-pharmacy" class="pharmacy"></p>
-          <div class="field">
-            <label for="vault-unlock-secret">Phrase secrète ou clé de récupération (PS-…)</label>
-            <input id="vault-unlock-secret" type="password" autocomplete="current-password" required>
+          <div id="vault-unlock-secret-field" class="field">
+            <label for="vault-unlock-secret">Mot de passe de la pharmacie</label>
+            <input id="vault-unlock-secret" type="password" autocomplete="current-password" placeholder="Votre mot de passe habituel" required>
+            <p id="vault-unlock-hint" class="hint small vault-unlock-hint">Entrez le mot de passe d’équipe configuré dans Paramètres pour ce dossier.</p>
+            <details class="vault-recovery-disclosure">
+              <summary>Mot de passe oublié ? Utiliser la clé de secours (PS-…)</summary>
+              <p class="hint small">En dernier recours, saisissez votre clé de secours (<code>PS-…</code>) dans le champ ci-dessus pour déverrouiller le dossier ou modifier le mot de passe dans Paramètres.</p>
+            </details>
           </div>
-          <div class="actions"><button type="submit" id="vault-unlock-submit" class="primary">Déverrouiller le tableau</button></div>
+          <div class="actions"><button type="submit" id="vault-unlock-submit" class="primary">Ouvrir le tableau de bord</button></div>
         </form>
       </div>
       <p id="vault-gate-message" class="status" role="status" aria-live="polite"></p>
@@ -112,15 +190,6 @@
 
     <div id="dashboard" hidden>
       <div class="dashboard-topbar dashboard-workspace-topbar">
-        <div class="topbar-identity">
-          <p id="address" class="muted"></p>
-          <span id="vault-sync-pill" class="sync-pill is-synced" role="status" aria-live="polite" hidden><span class="sync-dot" aria-hidden="true"></span><span id="vault-sync-text">Synchronisé</span></span>
-        </div>
-        <div class="topbar-utilities">
-          <button id="toolbox-open" type="button" class="secondary">Boîte à outils</button>
-          <button id="vault-lock" type="button" class="secondary" hidden>Verrouiller</button>
-          <button id="signout" type="button" class="secondary">Se déconnecter</button>
-        </div>
         <nav class="view-tabs" aria-label="Tableau">
           <button type="button" class="tab" data-panel="schedule" aria-pressed="true">Horaire</button>
           <button type="button" class="tab" data-panel="cases" aria-pressed="false">Consultations <span id="cases-badge" class="tab-badge" hidden>0</span></button>
@@ -129,6 +198,11 @@
           <button type="button" class="tab" data-panel="history" aria-pressed="false">Historique</button>
           <button type="button" class="tab" data-panel="settings" aria-pressed="false">Paramètres</button>
         </nav>
+        <div class="topbar-utilities">
+          <button id="toolbox-open" type="button" class="secondary compact-btn">Boîte à outils</button>
+          <button id="vault-lock" type="button" class="secondary compact-btn" hidden>Verrouiller</button>
+          <button id="signout" type="button" class="secondary compact-btn">Se déconnecter</button>
+        </div>
       </div>
 
       <div id="vault-backup-reminder" class="vault-backup-reminder" role="status" aria-live="polite" hidden>
@@ -400,23 +474,36 @@
               <div class="dossier-main">
                 <section class="dossier-section dossier-section-patient" id="section-patient-form" tabindex="-1" aria-labelledby="section-patient-form-title">
                   <div class="dossier-section-head">
-                    <h4 id="section-patient-form-title">Formulaire patient</h4>
-                    <span class="section-role-badge" data-role="readonly">Lecture seule</span>
+                    <div class="dossier-section-title-wrap">
+                      <span class="stage-step-num" aria-hidden="true">1</span>
+                      <h4 id="section-patient-form-title">Formulaire patient</h4>
+                    </div>
+                    <div class="tech-head-controls">
+                      <span class="section-role-badge" data-role="readonly">Lecture seule</span>
+                      <button type="button" class="secondary compact-btn stage-collapse-btn" data-collapse-section="section-patient-form" aria-expanded="true" aria-controls="section-patient-form-body">Réduire</button>
+                    </div>
                   </div>
-                  <div id="case-answers" class="pharmacist-summary"></div>
-                  <section id="case-addenda-block" hidden aria-labelledby="case-addenda-title">
-                    <h5 id="case-addenda-title">Ajouts datés</h5>
-                    <ol id="case-addenda"></ol>
-                  </section>
+                  <div class="dossier-section-body" id="section-patient-form-body">
+                    <div id="case-answers" class="pharmacist-summary"></div>
+                    <section id="case-addenda-block" hidden aria-labelledby="case-addenda-title">
+                      <h5 id="case-addenda-title">Ajouts datés</h5>
+                      <ol id="case-addenda"></ol>
+                    </section>
+                  </div>
                 </section>
 
                 <section class="dossier-section dossier-section-tech" id="section-tech-intake" tabindex="-1" aria-labelledby="section-tech-intake-title">
                   <div class="dossier-section-head">
-                    <h4 id="section-tech-intake-title">Validation Technicien(ne) / ATP</h4>
+                    <div class="dossier-section-title-wrap">
+                      <span class="stage-step-num" aria-hidden="true">2</span>
+                      <h4 id="section-tech-intake-title">Validation Technicien(ne) / ATP</h4>
+                    </div>
                     <div class="tech-head-controls">
                       <span class="section-role-badge" data-role="tech">Tech / ATP</span>
+                      <button type="button" class="secondary compact-btn stage-collapse-btn" data-collapse-section="section-tech-intake" aria-expanded="true" aria-controls="section-tech-intake-body">Réduire</button>
                     </div>
                   </div>
+                  <div class="dossier-section-body" id="section-tech-intake-body">
 
                   <div id="tech-validation-alerts" class="tech-validation-alerts" hidden>
                     <p id="identity-alert" class="validation-alert-chip" role="note" hidden>Identité à confirmer (sans adresse)</p>
@@ -443,20 +530,22 @@
                     <h5>Ajouter des données</h5>
                     <ul id="case-notes-list" class="list"></ul>
                     <div class="field">
-                      <label for="case-note-input">Coller des résultats (DSQ, labos, signes vitaux) ou notes cliniques</label>
-                      <textarea id="case-note-input" rows="3" maxlength="4000" placeholder="Collez ici des résultats de laboratoire (ex. Créatinine 84, DFGe 72, HbA1c 7.1%) ou des signes vitaux…"></textarea>
+                      <label for="case-note-input">Résultats (DSQ, labos, vitaux) ou note clinique</label>
+                      <textarea id="case-note-input" rows="2" maxlength="4000" placeholder="ex. TA 138/86, Créatinine 84 µmol/L, HbA1c 7,1 %…"></textarea>
                     </div>
-                    <div id="tech-capture-dropzone" class="capture-dropzone" tabindex="0">
-                      <span class="capture-dropzone-label">Captures d’écran de résultats (Ctrl+V dans ce cadre ou importer)</span>
-                      <span id="tech-capture-hint" class="small muted capture-shortcut-hint">Windows : Win + Maj + S puis Ctrl+V · Mac : ⌘ + Maj + 4 puis ⌘+V</span>
-                      <div class="capture-actions">
-                        <button type="button" id="tech-capture-browse" class="secondary compact-btn">Importer image(s)</button>
-                        <input type="file" id="tech-capture-file" accept="image/*" multiple hidden>
+                    <div id="tech-capture-dropzone" class="capture-dropzone capture-dropzone-compact" tabindex="0">
+                      <div class="capture-dropzone-row">
+                        <span class="capture-dropzone-label">Captures résultats (Ctrl+V ou importer)</span>
+                        <div class="capture-actions">
+                          <button type="button" id="tech-capture-browse" class="secondary compact-btn">Importer image</button>
+                          <input type="file" id="tech-capture-file" accept="image/*" multiple hidden>
+                        </div>
                       </div>
+                      <span id="tech-capture-hint" class="small muted capture-shortcut-hint">Win + Maj + S puis Ctrl+V · Mac : ⌘ + Maj + 4 puis ⌘+V</span>
                       <div id="tech-capture-previews" class="capture-previews" hidden></div>
                     </div>
                     <div class="actions">
-                      <button type="button" id="save-case-note" class="primary">Ajouter les données via IA</button>
+                      <button type="button" id="save-case-note" class="primary compact-btn">Ajouter (IA)</button>
                     </div>
                     <p id="tech-ingest-status" class="status small" role="status" aria-live="polite"></p>
                   </div>
@@ -494,8 +583,8 @@
                     <div class="tech-subhead-row">
                       <span class="small muted">Type de mesure</span>
                       <div id="vital-kind-group" class="toggle-group compact-toggle-group" role="radiogroup" aria-label="Type de signe vital">
-                        <button type="button" class="toggle-pill" data-vital-kind="blood-pressure" role="radio" aria-checked="true" aria-pressed="true">Tension artérielle</button>
-                        <button type="button" class="toggle-pill" data-vital-kind="glycemia" role="radio" aria-checked="false" aria-pressed="false">Glycémie</button>
+                        <button type="button" class="toggle-pill" data-vital-kind="blood-pressure" role="radio" aria-checked="true">Tension artérielle</button>
+                        <button type="button" class="toggle-pill" data-vital-kind="glycemia" role="radio" aria-checked="false">Glycémie</button>
                       </div>
                       <input type="hidden" id="vital-kind" value="blood-pressure">
                     </div>
@@ -552,21 +641,29 @@
 
                   <div class="tech-confirm-stack">
                     <div class="field">
-                      <label for="tech-initials">Initiales du technicien(ne) / ATP</label>
+                      <label for="tech-initials">Initiales Tech / ATP</label>
                       <input id="tech-initials" class="initials-input" maxlength="8" autocomplete="off" placeholder="ex. AB">
                     </div>
                     <div class="actions">
-                      <button type="button" id="tech-confirm-btn" class="primary">Confirmer</button>
+                      <button type="button" id="tech-confirm-btn" class="primary">Confirmer Tech / ATP</button>
                     </div>
                   </div>
                   <p class="status" id="tech-message" role="status" aria-live="polite"></p>
+                  </div>
                 </section>
 
                 <section class="dossier-section dossier-section-pharm" id="section-pharmacist-eval" tabindex="-1" aria-labelledby="section-pharmacist-eval-title">
                   <div class="dossier-section-head">
-                    <h4 id="section-pharmacist-eval-title">Évaluation pharmacien</h4>
-                    <span class="section-role-badge" data-role="pharmacist">Pharmacien</span>
+                    <div class="dossier-section-title-wrap">
+                      <span class="stage-step-num" aria-hidden="true">3</span>
+                      <h4 id="section-pharmacist-eval-title">Évaluation pharmacien</h4>
+                    </div>
+                    <div class="tech-head-controls">
+                      <span class="section-role-badge" data-role="pharmacist">Pharmacien</span>
+                      <button type="button" class="secondary compact-btn stage-collapse-btn" data-collapse-section="section-pharmacist-eval" aria-expanded="true" aria-controls="section-pharmacist-eval-body">Réduire</button>
+                    </div>
                   </div>
+                  <div class="dossier-section-body" id="section-pharmacist-eval-body">
 
                   <section class="ai-clinical-panel" id="ai-clinical-panel" tabindex="-1" aria-labelledby="ai-panel-title">
                     <div class="ai-panel-top">
@@ -598,18 +695,19 @@
                       </div>
                       <p id="ai-claimability-rationale" class="small"></p>
                       <ul id="ai-claimability-conditions" class="ai-claimability-conditions" hidden></ul>
+                      <p id="ai-claimability-disclaimer" class="small muted"></p>
                     </div>
 
                     <details id="ai-plan-details" class="clinixio-details" open>
-                      <summary>Plan rapide &amp; Références (Boîte à outils)</summary>
+                      <summary>Plan rapide &amp; Références</summary>
                       <div id="ai-plan-card" class="ai-plan-card" hidden>
                         <div id="ai-plan-list" class="ai-plan-list"></div>
                         <div class="ai-plan-add-row">
-                          <input id="ai-plan-custom-input" type="text" maxlength="160" placeholder="Ajouter une action au plan…" aria-label="Ajouter une action au plan">
+                          <input id="ai-plan-custom-input" type="text" maxlength="160" placeholder="Ajouter une action…" aria-label="Ajouter une action au plan">
                           <button type="button" id="ai-plan-custom-add" class="secondary compact-btn">Ajouter</button>
                         </div>
                         <div class="actions">
-                          <button type="button" id="ai-document-plan-btn" class="primary compact-btn">Documenter ce plan →</button>
+                          <button type="button" id="ai-document-plan-btn" class="primary compact-btn">Insérer au dossier →</button>
                         </div>
                         <p id="ai-plan-status" class="small muted" role="status" aria-live="polite"></p>
                       </div>
@@ -620,7 +718,7 @@
                     </details>
 
                     <details id="ai-explainer-details" class="clinixio-details ai-explainer-details" hidden>
-                      <summary>Explication du raisonnement IA</summary>
+                      <summary>Raisonnement IA</summary>
                       <div class="ai-explainer-body">
                         <h6>Faits cliniques utilisés</h6>
                         <ul id="ai-facts-list"></ul>
@@ -633,48 +731,72 @@
                         <p id="ai-disclaimer" class="small muted"></p>
                       </div>
                     </details>
+                    <div id="ai-engine-meta" class="ai-engine-meta" hidden>
+                      <div class="ai-engine-meta-info">
+                        <span class="ai-engine-meta-dot" aria-hidden="true"></span>
+                        <span id="ai-engine-meta-text" class="ai-engine-meta-text small"></span>
+                      </div>
+                      <button type="button" id="ai-open-settings-btn" class="ghost compact-btn">Paramètres IA</button>
+                    </div>
                   </section>
 
-                  <h5>Calculs cliniques</h5>
-                  <div class="calc-kpi-grid" id="calc-scores-grid"></div>
+                  <div id="calc-scores-wrap" class="calc-scores-wrap">
+                    <h5 id="calc-scores-heading">Calculs cliniques pertinents</h5>
+                    <div class="calc-kpi-grid" id="calc-scores-grid"></div>
+                    <details id="calc-optional-details" class="details-compact calc-optional-details" hidden>
+                      <summary id="calc-optional-summary">Calculateurs cliniques optionnels</summary>
+                      <div class="calc-kpi-grid" id="calc-optional-grid"></div>
+                    </details>
+                  </div>
 
                   <div class="field pharmacist-clarification-box">
                     <div class="eval-label-row">
-                      <label for="pharmacist-clarification">Précision du pharmacien</label>
+                      <label for="pharmacist-clarification">Précisions cliniques (DSQ, examens)</label>
                       <div class="actions">
                         <button type="button" id="pharmacist-dictate-btn" class="secondary compact-btn">Dicter</button>
-                        <button type="button" id="pharmacist-reanalyze-btn" class="secondary compact-btn">Actualiser l’analyse IA</button>
+                        <button type="button" id="pharmacist-reanalyze-btn" class="secondary compact-btn">Actualiser IA</button>
                       </div>
                     </div>
-                    <textarea id="pharmacist-clarification" rows="2" maxlength="2000" placeholder="Conditions médicales connues, médicaments actifs (DSQ), précisions cliniques…"></textarea>
+                    <textarea id="pharmacist-clarification" rows="2" maxlength="2000" placeholder="Conditions, médication DSQ, observations cliniques…"></textarea>
                     <span id="pharmacist-dictate-status" class="small muted" role="status" aria-live="polite"></span>
-                    <div id="pharm-capture-dropzone" class="capture-dropzone" tabindex="0">
-                      <span class="capture-dropzone-label">Captures DSQ / laboratoires (Ctrl+V dans ce cadre ou importer)</span>
-                      <span id="pharm-capture-hint" class="small muted capture-shortcut-hint">Collez vos captures avant d’actualiser l’analyse IA (signes vitaux, labos et calculateurs).</span>
-                      <div class="capture-actions">
-                        <button type="button" id="pharm-capture-browse" class="secondary compact-btn">Importer image(s)</button>
-                        <input type="file" id="pharm-capture-file" accept="image/*" multiple hidden>
+                    <div id="pharm-capture-dropzone" class="capture-dropzone capture-dropzone-compact" tabindex="0">
+                      <div class="capture-dropzone-row">
+                        <span class="capture-dropzone-label">Captures DSQ / labos (Ctrl+V ou importer)</span>
+                        <div class="capture-actions">
+                          <button type="button" id="pharm-capture-browse" class="secondary compact-btn">Importer image</button>
+                          <input type="file" id="pharm-capture-file" accept="image/*" multiple hidden>
+                        </div>
                       </div>
+                      <span id="pharm-capture-hint" class="small muted capture-shortcut-hint">Collez vos captures avant d’actualiser l’analyse IA.</span>
                       <div id="pharm-capture-previews" class="capture-previews" hidden></div>
                     </div>
                   </div>
 
                   <p class="status" id="eval-message" role="status" aria-live="polite"></p>
+                  </div>
                 </section>
 
-                <section class="dossier-section dossier-section-pharm" id="section-intervention" tabindex="-1" aria-labelledby="section-intervention-title">
+                <section class="dossier-section dossier-section-intervention" id="section-intervention" tabindex="-1" aria-labelledby="section-intervention-title">
                   <div class="dossier-section-head">
-                    <h4 id="section-intervention-title">Intervention pharmacien</h4>
+                    <div class="dossier-section-title-wrap">
+                      <span class="stage-step-num" aria-hidden="true">4</span>
+                      <h4 id="section-intervention-title">Intervention &amp; Note SOAP</h4>
+                    </div>
+                    <div class="tech-head-controls">
+                      <span class="section-role-badge" data-role="intervention">Intervention</span>
+                      <button type="button" class="secondary compact-btn stage-collapse-btn" data-collapse-section="section-intervention" aria-expanded="true" aria-controls="section-intervention-body">Réduire</button>
+                    </div>
                     <input type="hidden" id="intervention-act" value="consultation">
                   </div>
+                  <div class="dossier-section-body" id="section-intervention-body">
 
                   <div class="field structured-note-box">
                     <div class="eval-label-row">
-                      <label for="eval-assessment">Note clinique structurée (SOAP / Plan de soins / DAP)</label>
+                      <label for="eval-assessment">Note clinique (SOAP par défaut)</label>
                       <div class="eval-ai-toolbar">
-                        <button type="button" id="eval-ai-generate-btn" class="primary compact-btn">Générer avec IA</button>
+                        <button type="button" id="eval-ai-generate-btn" class="primary compact-btn">Générer SOAP + résumé (IA)</button>
                         <div id="eval-template-bar" class="eval-template-bar" role="group" aria-label="Modèles de note clinique">
-                          <button type="button" class="chip template-chip" data-eval-template="soap" aria-pressed="false">SOAP</button>
+                          <button type="button" class="chip template-chip" data-eval-template="soap" aria-pressed="true">SOAP</button>
                           <button type="button" class="chip template-chip" data-eval-template="plan-de-soins" aria-pressed="false">Plan de soins</button>
                           <button type="button" class="chip template-chip" data-eval-template="dap" aria-pressed="false">DAP</button>
                           <button type="button" class="chip template-chip" data-eval-template="condition-mineure" aria-pressed="false">Condition mineure</button>
@@ -683,36 +805,39 @@
                       </div>
                     </div>
                     <div id="eval-template-confirm" class="eval-template-confirm" hidden>
-                      <span>L’évaluation contient déjà du texte.</span>
+                      <span>La note contient déjà du texte.</span>
                       <button type="button" id="eval-tpl-replace" class="secondary compact-btn">Remplacer</button>
-                      <button type="button" id="eval-tpl-append" class="secondary compact-btn">Ajouter à la suite</button>
+                      <button type="button" id="eval-tpl-append" class="secondary compact-btn">Ajouter</button>
                       <button type="button" id="eval-tpl-cancel" class="ghost compact-btn">Annuler</button>
                     </div>
                     <textarea id="eval-assessment" rows="10" maxlength="6000"></textarea>
                   </div>
 
-                  <div class="actions">
-                    <button type="button" id="intervention-ai-draft-btn" class="secondary">Finaliser la note et résumé patient (IA)</button>
-                  </div>
                   <div class="field">
-                    <label for="intervention-patient-summary">Résumé simplifié pour le patient</label>
+                    <div class="eval-label-row">
+                      <label for="intervention-patient-summary">Résumé simplifié pour le patient</label>
+                      <div class="actions">
+                        <button type="button" id="intervention-ai-draft-btn" class="secondary compact-btn">Affiner résumé (IA)</button>
+                        <button type="button" id="copy-patient-summary-btn" class="secondary compact-btn">Copier résumé</button>
+                      </div>
+                    </div>
                     <textarea id="intervention-patient-summary" rows="3" maxlength="2000"></textarea>
                   </div>
 
                   <div class="intervention-save-row">
                     <div class="field">
-                      <label for="eval-pharm-initials">Initiales du pharmacien</label>
+                      <label for="eval-pharm-initials">Initiales</label>
                       <input id="eval-pharm-initials" class="initials-input" maxlength="8" autocomplete="off" placeholder="ex. PH">
                     </div>
-                    <button type="button" id="new-dossier-validate-btn" class="primary" hidden>Valider le dossier (aucune intervention requise)</button>
-                    <button type="button" id="intervention-save-btn" class="primary">Enregistrer l’intervention</button>
+                    <button type="button" id="new-dossier-validate-btn" class="primary compact-btn" hidden>Valider sans intervention</button>
+                    <button type="button" id="intervention-save-btn" class="primary">Enregistrer</button>
                   </div>
 
                   <div class="actions doc-actions intervention-utility-actions">
-                    <button type="button" id="copy-local-btn" class="secondary">Copier</button>
-                    <button type="button" id="copy-ai-btn" class="secondary">Copier sans données nominatives</button>
-                    <button type="button" id="print-case-btn" class="secondary">Imprimer la consultation</button>
-                    <button type="button" id="email-summary-btn" class="secondary">Envoyer par courriel</button>
+                    <button type="button" id="copy-local-btn" class="secondary">Copier la note</button>
+                    <button type="button" id="copy-ai-btn" class="secondary">Copier (anonyme)</button>
+                    <button type="button" id="print-case-btn" class="secondary">Imprimer</button>
+                    <button type="button" id="email-summary-btn" class="secondary">Courriel patient</button>
                   </div>
 
                   <p class="status" id="intervention-message" role="status" aria-live="polite"></p>
@@ -721,26 +846,35 @@
                     <pre class="preview-text" id="ai-brief-preview"></pre>
                   </details>
                   <button type="button" id="eval-save-btn" class="primary" hidden>Enregistrer l’évaluation</button>
+                  </div>
                 </section>
 
-                <section class="dossier-section" id="section-followups" tabindex="-1" aria-labelledby="section-followups-title">
+                <section class="dossier-section dossier-section-followup" id="section-followups" tabindex="-1" aria-labelledby="section-followups-title">
                   <div class="dossier-section-head">
-                    <h4 id="section-followups-title">Suivi</h4>
+                    <div class="dossier-section-title-wrap">
+                      <span class="stage-step-num" aria-hidden="true">5</span>
+                      <h4 id="section-followups-title">Suivi</h4>
+                    </div>
+                    <div class="tech-head-controls">
+                      <span class="section-role-badge" data-role="followup">Suivi</span>
+                      <button type="button" class="secondary compact-btn stage-collapse-btn" data-collapse-section="section-followups" aria-expanded="true" aria-controls="section-followups-body">Réduire</button>
+                    </div>
                   </div>
+                  <div class="dossier-section-body" id="section-followups-body">
                   <div class="field">
                     <label for="case-fu-nl-input">Instructions de suivi (IA)</label>
-                    <textarea id="case-fu-nl-input" rows="2" maxlength="600" placeholder="ex. : suivi TA aux mois pour 2 reprises et prise de sang dans 8 semaines"></textarea>
+                    <textarea id="case-fu-nl-input" rows="2" maxlength="600" placeholder="ex. : suivi TA aux mois (2x) et prise de sang dans 8 sem."></textarea>
                   </div>
                   <div class="actions">
-                    <button type="button" id="case-fu-ai-plan-btn" class="primary">Générer et enregistrer le suivi (IA)</button>
-                    <button type="button" id="followup-ai-suggest-btn" class="secondary">Suggérer suivi (IA)</button>
-                    <button type="button" id="no-followup-btn" class="secondary">Aucun suivi requis</button>
+                    <button type="button" id="case-fu-ai-plan-btn" class="primary">Planifier (IA)</button>
+                    <button type="button" id="followup-ai-suggest-btn" class="secondary">Suggérer (IA)</button>
+                    <button type="button" id="no-followup-btn" class="secondary">Aucun suivi</button>
                   </div>
                   <div id="followup-ai-box" class="followup-ai-box" hidden>
                     <p id="followup-ai-rationale" class="small"></p>
                     <ul id="followup-ai-items" class="ai-followup-items-preview" hidden></ul>
                     <div class="actions">
-                      <button type="button" id="followup-ai-apply-btn" class="primary compact-btn" hidden>Créer le suivi suggéré (1 clic)</button>
+                      <button type="button" id="followup-ai-apply-btn" class="primary compact-btn" hidden>Appliquer (1 clic)</button>
                     </div>
                   </div>
                   <ul id="case-followups-list" class="patient-followups-list"></ul>
@@ -771,6 +905,7 @@
                   </details>
                   <div id="case-fu-missing-alert" class="form-missing-alert" role="alert" hidden></div>
                   <p class="status" id="case-fu-message" role="status" aria-live="polite"></p>
+                  </div>
                 </section>
 
               </div>
@@ -795,6 +930,501 @@
       </section>
 
       <section id="vaccination-panel" class="vacc-workspace" aria-label="Clinique de vaccination" hidden></section>
+
+      <template id="vacc-workspace-template">
+        <div class="vacc-subbar">
+          <div class="vacc-subbar-title">
+            <p class="eyebrow">VACCINATION</p>
+            <h2>Clinique de vaccination</h2>
+          </div>
+          <div class="vacc-subbar-actions">
+            <button id="vacc-btnStats" class="secondary" type="button" aria-haspopup="dialog">Statistiques</button>
+            <button id="vacc-btnSettings" class="secondary" type="button" aria-haspopup="dialog">Paramètres et sauvegarde</button>
+            <div id="vacc-syncStatus" class="vacc-sync-status checking" role="status" aria-live="polite">Connexion…</div>
+          </div>
+        </div>
+
+        <nav id="vacc-scheduleShortcuts" class="vacc-schedule-shortcuts hidden" aria-label="Raccourcis de l’horaire de vaccination">
+          <button id="vacc-btnShortcutInterests" class="secondary" type="button" aria-haspopup="dialog">Liste d’attente</button>
+          <button id="vacc-btnShortcutNew" class="primary" type="button">+ Rendez-vous</button>
+          <button id="vacc-btnShortcutTop" class="secondary" type="button" aria-label="Retour en haut : date et filtres">↑ Haut</button>
+        </nav>
+
+        <div class="vacc-shell">
+          <section class="vacc-schedule-panel">
+            <div class="vacc-schedule-heading">
+              <div>
+                <p class="eyebrow">RENDEZ-VOUS</p>
+                <h3 id="vacc-dayTitle">Horaire</h3>
+              </div>
+              <div class="vacc-schedule-actions">
+                <button id="vacc-btnOpenInterests" class="secondary vacc-interest-trigger" type="button">Liste d’attente <span id="vacc-interestCount" class="vacc-interest-count">0</span></button>
+                <button id="vacc-btnNew" class="primary" type="button">+ Nouveau rendez-vous</button>
+              </div>
+            </div>
+
+            <div class="vacc-date-nav" aria-label="Navigation par date">
+              <button id="vacc-btnPreviousDay" class="icon-button" type="button" aria-label="Jour précédent">‹</button>
+              <input id="vacc-scheduleDate" type="date" aria-label="Date de l’horaire de vaccination">
+              <button id="vacc-btnNextDay" class="icon-button" type="button" aria-label="Jour suivant">›</button>
+              <button id="vacc-btnToday" class="secondary" type="button">Aujourd’hui</button>
+            </div>
+
+            <div class="vacc-filters">
+              <div class="vacc-search-field">
+                <div class="vacc-search-label">
+                  <label for="vacc-search">Rechercher</label>
+                  <label class="vacc-search-scope"><input id="vacc-searchAllDates" type="checkbox" aria-controls="vacc-globalSearchPanel"> Toutes les dates</label>
+                </div>
+                <input id="vacc-search" type="search" placeholder="Nom, téléphone ou RAMQ" autocomplete="off">
+              </div>
+              <label><span>Statut</span><select id="vacc-statusFilter"><option value="">Tous les statuts</option></select></label>
+              <label><span>Vaccin</span><select id="vacc-vaccineFilter"><option value="">Tous les vaccins</option><option value="grippe">Grippe</option><option value="covid">COVID</option><option value="pneumonie">Pneumonie</option><option value="zona">Zona</option><option value="zona_missing_second">Zona (manque 2e dose)</option><option value="vrs">VRS · mRESVIA</option><option value="hepA">Hep A</option><option value="hepB">Hep B</option><option value="hepAB">Hep A+B</option><option value="dcat">dcaT</option><option value="vph">VPH</option><option value="other">Autre</option></select></label>
+              <label><span>Âge</span><select id="vacc-ageFilter"><option value="">Tous</option><option value="under65">≤ 64</option><option value="65to74">65–74</option><option value="75plus">≥ 75</option></select></label>
+            </div>
+
+            <section id="vacc-globalSearchPanel" class="vacc-global-search-panel hidden" aria-labelledby="vacc-globalSearchTitle">
+              <div class="vacc-global-search-head">
+                <strong id="vacc-globalSearchTitle">Toutes les dates</strong>
+                <button id="vacc-btnCloseGlobalSearch" class="close-button" type="button" aria-label="Fermer la recherche toutes les dates">×</button>
+              </div>
+              <p class="vacc-global-search-note">Tous les rendez-vous correspondant aux filtres de statut, vaccin et âge. Zona (manque 2e dose) : dose 1 reçue, sans dose 2 administrée enregistrée ici. Cliquez pour ouvrir le dossier à sa date.</p>
+              <p id="vacc-globalSearchCount" role="status" aria-live="polite"></p>
+              <div id="vacc-globalSearchResults" class="vacc-global-search-results"></div>
+            </section>
+
+            <div class="vacc-summary-row">
+              <div class="vacc-day-summary">
+                <strong id="vacc-appointmentCount">0 rendez-vous</strong>
+                <span id="vacc-daySummary"></span>
+                <button id="vacc-btnShowCancelled" class="vacc-cancelled-toggle secondary compact hidden" type="button" aria-controls="vacc-schedule" aria-expanded="false">Annulés (0) +</button>
+              </div>
+              <div class="vacc-followup-summary">
+                <button id="vacc-btnOverdue" class="vacc-overdue-button compact" type="button">Retards (0)</button>
+                <strong id="vacc-futureSummary" class="vacc-future-summary"></strong>
+              </div>
+            </div>
+
+            <div class="vacc-day-inventory" aria-label="Vaccins pour la date sélectionnée">
+              <span><strong id="vacc-dayFluadTotal">0</strong> Fluad</span>
+              <span><strong id="vacc-dayFluviralTotal">0</strong> Fluviral</span>
+              <span><strong id="vacc-dayFluzoneTotal">0</strong> Fluzone</span>
+              <span><strong id="vacc-dayCovidTotal">0</strong> COVID</span>
+              <span><strong id="vacc-dayCapvaxiveTotal">0</strong> Capvaxive</span>
+              <span><strong id="vacc-dayVrsTotal">0</strong> mRESVIA</span>
+              <span><strong id="vacc-dayZonaTotal">0</strong> Shingrix</span>
+              <span><strong id="vacc-dayHepATotal">0</strong> Hep A</span>
+              <span><strong id="vacc-dayHepBTotal">0</strong> Hep B</span>
+              <span><strong id="vacc-dayHepABTotal">0</strong> Hep A+B</span>
+              <span><strong id="vacc-dayDcatTotal">0</strong> dcaT</span>
+              <span><strong id="vacc-dayVphTotal">0</strong> VPH</span>
+              <span><strong id="vacc-dayOtherTotal">0</strong> Autre</span>
+              <span id="vacc-dayGrippeUnspecified" class="vacc-day-inventory-note hidden"></span>
+            </div>
+
+            <div id="vacc-schedule" class="vacc-schedule" aria-live="polite"></div>
+          </section>
+
+          <div class="vacc-right-sidebar">
+            <aside id="vacc-editorPanel" class="vacc-editor-panel" aria-labelledby="vacc-editorTitle">
+              <div class="vacc-editor-head">
+                <div><p class="eyebrow">DOSSIER</p><h3 id="vacc-editorTitle">Nouveau rendez-vous</h3></div>
+                <button id="vacc-btnCloseEditor" class="close-button" type="button" aria-label="Fermer">×</button>
+              </div>
+
+              <form id="vacc-appointmentForm" novalidate>
+                <input id="vacc-appointmentId" type="hidden">
+                <input id="vacc-appointmentRevision" type="hidden" value="0">
+                <input id="vacc-appointmentInterestId" type="hidden">
+                <input id="vacc-appointmentInterestRevision" type="hidden" value="0">
+
+                <fieldset class="vacc-when-card">
+                  <legend>Date et heure</legend>
+                  <div class="vacc-two-columns">
+                    <label>Date<input id="vacc-appointmentDate" type="date" required></label>
+                    <label>Heure disponible<select id="vacc-appointmentTime" required aria-describedby="vacc-appointmentSlotHint"></select></label>
+                  </div>
+                  <small id="vacc-appointmentSlotHint" class="vacc-field-hint" role="status"></small>
+                </fieldset>
+
+                <div class="vacc-form-section">
+                  <h4>Patient</h4>
+                  <div class="vacc-two-columns">
+                    <label>Nom complet<input id="vacc-patientName" required maxlength="160" autocomplete="off"></label>
+                    <label>Téléphone<input id="vacc-phone" required maxlength="40" inputmode="tel" autocomplete="off" placeholder="514 555-0199"></label>
+                  </div>
+                  <div class="vacc-two-columns">
+                    <label>RAMQ<input id="vacc-ramq" required maxlength="14" autocomplete="off" placeholder="ABCD 1234 5678"></label>
+                    <label>Date de naissance<input id="vacc-birthDate" type="date"><small id="vacc-birthDateHint" class="vacc-field-hint"></small></label>
+                  </div>
+                </div>
+
+                <div class="vacc-form-section">
+                  <div class="vacc-section-title">
+                    <h4>Vaccin demandé</h4>
+                    <button id="vacc-btnPreImmunization" class="secondary compact vacc-pre-immunization-button" type="button" aria-haspopup="dialog">Pré-immunisation</button>
+                    <button class="vacc-vaccine-info-button" type="button" data-open-vaccine-info aria-label="Afficher les questions sur la gratuité des vaccins">i</button>
+                  </div>
+                  <div class="vacc-vaccine-options">
+                    <label><input id="vacc-vaccineGrippe" type="checkbox"> Grippe</label>
+                    <label><input id="vacc-vaccineCovid" type="checkbox"> COVID</label>
+                    <label><input id="vacc-vaccinePneumonie" type="checkbox"> Pneumonie</label>
+                    <label><input id="vacc-vaccineZona" type="checkbox"> Zona</label>
+                    <label><input id="vacc-vaccineVrs" type="checkbox"> VRS · mRESVIA</label>
+                    <span data-vacc-manual-slot="appointment"></span>
+                    <label><input id="vacc-vaccineOther" type="checkbox"> Autre</label>
+                  </div>
+                  <label id="vacc-shingrixDoseWrap" class="hidden">Dose Shingrix<select id="vacc-shingrixDose"><option value="">Choisir</option><option value="1">1e dose</option><option value="2">2e dose</option></select></label>
+                  <label id="vacc-otherVaccineWrap" class="hidden">Précisez le vaccin<input id="vacc-otherVaccine" maxlength="160"></label>
+                  <div data-vacc-triage-slot="appointment"></div>
+                </div>
+
+                <div class="vacc-form-section">
+                  <label>Statut<select id="vacc-status"></select></label>
+                  <label>Notes<textarea id="vacc-notes" rows="1" maxlength="2000" placeholder="Information utile pour l’équipe…"></textarea></label>
+                </div>
+
+                <div id="vacc-formError" class="vacc-form-error hidden" role="alert"></div>
+                <div class="vacc-form-actions">
+                  <button id="vacc-btnSave" class="primary" type="submit">Sauvegarder</button>
+                  <button id="vacc-btnDelete" class="vacc-danger hidden" type="button">Supprimer</button>
+                  <button id="vacc-btnReturnToInterest" class="secondary compact hidden" type="button">Retour liste</button>
+                  <button id="vacc-btnCloneAppointment" class="secondary compact hidden" type="button">Cloner</button>
+                  <button id="vacc-btnNewInterestFromAppointment" class="secondary compact hidden" type="button" aria-label="Créer une nouvelle entrée dans la liste d’attente pour ce patient">Ajouter à liste</button>
+                  <span id="vacc-saveState" role="status" aria-live="polite"></span>
+                </div>
+              </form>
+            </aside>
+
+            <div id="vacc-calendarResizeHandle" class="vacc-calendar-resizer" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Redimensionner les panneaux patient et calendrier" aria-valuemin="130" aria-valuemax="300" aria-valuenow="180"><span aria-hidden="true">=</span></div>
+
+            <section class="vacc-month-calendar" aria-labelledby="vacc-monthLabel">
+              <div class="vacc-month-calendar-head">
+                <button id="vacc-btnPreviousMonth" class="icon-button" type="button" aria-label="Mois précédent">‹</button>
+                <strong id="vacc-monthLabel"></strong>
+                <button id="vacc-btnNextMonth" class="icon-button" type="button" aria-label="Mois suivant">›</button>
+              </div>
+              <div class="vacc-month-weekdays" aria-hidden="true">
+                <span>Lun</span><span>Mar</span><span>Mer</span><span>Jeu</span><span>Ven</span><span>Sam</span><span>Dim</span>
+              </div>
+              <div id="vacc-monthGrid" class="vacc-month-grid"></div>
+            </section>
+          </div>
+        </div>
+
+        <dialog id="vacc-statsDialog" class="vacc-stats-dialog" aria-labelledby="vacc-statsTitle" aria-describedby="vacc-statsScope">
+          <section class="vacc-stats-dashboard">
+            <div class="vacc-stats-head">
+              <div><p class="eyebrow">VACCINATION</p><h2 id="vacc-statsTitle">Statistiques de vaccination</h2></div>
+              <button id="vacc-btnCloseStats" class="close-button" type="button" aria-label="Fermer les statistiques">×</button>
+            </div>
+            <p id="vacc-statsScope" class="vacc-stats-note">Toutes les dates de l’historique conservé, sans filtre de date, de recherche ou du tableau de bord. Les rendez-vous annulés sont exclus des totaux actifs et des vaccins; le suivi Shingrix et la qualité des données incluent les annulations.</p>
+            <div class="vacc-stats-metrics">
+              <div class="vacc-stats-metric"><strong id="vacc-activeTotal">0 total</strong><span>Rendez-vous non annulés</span></div>
+              <div class="vacc-stats-metric"><strong id="vacc-statsPatientTotal">0</strong><span>Patients distincts non annulés</span></div>
+              <div class="vacc-stats-metric"><strong id="vacc-statsRequestedTotal">0</strong><span>Vaccins demandés (administrés inclus)</span></div>
+              <div class="vacc-stats-metric"><strong id="vacc-statsAdministeredTotal">0</strong><span>Vaccins administrés</span></div>
+              <div class="vacc-stats-metric"><strong id="vacc-statsVaccinatedPatientTotal">0</strong><span>Patients avec au moins un vaccin administré</span></div>
+              <div class="vacc-stats-metric"><strong id="vacc-vaccinatedTotal">0</strong><span>Rendez-vous au statut « Vacciné »</span></div>
+            </div>
+            <p class="vacc-stats-note">Une coche d’administration par vaccin prime sur le statut du rendez-vous. Sans coche enregistrée, le statut « Vacciné » indique que le vaccin demandé a été administré. Les patients sont regroupés par RAMQ, sinon par nom, naissance et téléphone. Aucun renseignement personnel n’est affiché.</p>
+            <section class="vacc-stats-section" aria-labelledby="vacc-statsMonthlyTitle">
+              <h3 id="vacc-statsMonthlyTitle">Vaccination par mois</h3>
+              <div class="vacc-stats-table-wrap">
+                <table class="vacc-stats-table">
+                  <caption class="visually-hidden">Totaux mensuels de vaccination</caption>
+                  <thead><tr><th scope="col">Mois</th><th scope="col">Rendez-vous actifs</th><th scope="col">Patients</th><th scope="col">Vaccins demandés</th><th scope="col">Administrés</th><th scope="col">Non administrés</th><th scope="col">Patients vaccinés</th><th scope="col">Annulés</th><th scope="col">Grippe par produit</th></tr></thead>
+                  <tbody id="vacc-statsMonthlyBody"></tbody>
+                </table>
+              </div>
+              <div id="vacc-statsMonthlyBars" class="vacc-stats-bars" role="group" aria-label="Comparaison mensuelle des vaccins demandés et administrés"></div>
+            </section>
+            <section class="vacc-stats-section" aria-labelledby="vacc-statsVaccineTitle">
+              <h3 id="vacc-statsVaccineTitle">Totaux par type de vaccin</h3>
+              <div class="vacc-stats-table-wrap">
+                <table class="vacc-stats-table">
+                  <caption class="visually-hidden">Vaccins demandés et administrés, hors annulations</caption>
+                  <thead><tr><th scope="col">Vaccin</th><th scope="col">Demandés</th><th scope="col">Administrés</th><th scope="col">Non administrés</th></tr></thead>
+                  <tbody id="vacc-statsVaccineBody">
+                    <tr><th scope="row">Grippe</th><td id="vacc-grippeTotal">0</td><td id="vacc-statsGrippeAdministered">0</td><td id="vacc-statsGrippePending">0</td></tr>
+                    <tr><th scope="row">COVID</th><td id="vacc-covidTotal">0</td><td id="vacc-statsCovidAdministered">0</td><td id="vacc-statsCovidPending">0</td></tr>
+                    <tr><th scope="row">Pneumonie · Capvaxive</th><td id="vacc-pneumonieTotal">0</td><td id="vacc-statsPneumonieAdministered">0</td><td id="vacc-statsPneumoniePending">0</td></tr>
+                    <tr><th scope="row">Zona · Shingrix</th><td id="vacc-zonaTotal">0</td><td id="vacc-statsZonaAdministered">0</td><td id="vacc-statsZonaPending">0</td></tr>
+                    <tr><th scope="row">VRS · mRESVIA</th><td id="vacc-vrsTotal">0</td><td id="vacc-statsVrsAdministered">0</td><td id="vacc-statsVrsPending">0</td></tr>
+                    <tr><th scope="row">Hep A</th><td id="vacc-hepATotal">0</td><td id="vacc-statsHepAAdministered">0</td><td id="vacc-statsHepAPending">0</td></tr>
+                    <tr><th scope="row">Hep B</th><td id="vacc-hepBTotal">0</td><td id="vacc-statsHepBAdministered">0</td><td id="vacc-statsHepBPending">0</td></tr>
+                    <tr><th scope="row">Hep A+B</th><td id="vacc-hepABTotal">0</td><td id="vacc-statsHepABAdministered">0</td><td id="vacc-statsHepABPending">0</td></tr>
+                    <tr><th scope="row">dcaT</th><td id="vacc-dcatTotal">0</td><td id="vacc-statsDcatAdministered">0</td><td id="vacc-statsDcatPending">0</td></tr>
+                    <tr><th scope="row">VPH</th><td id="vacc-vphTotal">0</td><td id="vacc-statsVphAdministered">0</td><td id="vacc-statsVphPending">0</td></tr>
+                    <tr><th scope="row">Autre</th><td id="vacc-otherTotal">0</td><td id="vacc-statsOtherAdministered">0</td><td id="vacc-statsOtherPending">0</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+            <section class="vacc-stats-section" aria-labelledby="vacc-statsProductTitle">
+              <h3 id="vacc-statsProductTitle">Grippe par produit</h3>
+              <div class="vacc-stats-table-wrap">
+                <table class="vacc-stats-table">
+                  <caption class="visually-hidden">Produits antigrippaux hors annulations</caption>
+                  <thead><tr><th scope="col">Produit</th><th scope="col">Demandés</th><th scope="col">Administrés</th><th scope="col">Non administrés</th></tr></thead>
+                  <tbody id="vacc-statsProductBody"></tbody>
+                </table>
+              </div>
+            </section>
+            <section class="vacc-stats-section" aria-labelledby="vacc-statsShingrixTitle">
+              <h3 id="vacc-statsShingrixTitle">Shingrix · doses administrées et suivi</h3>
+              <div class="vacc-stats-metrics">
+                <div class="vacc-stats-metric"><strong id="vacc-statsShingrixFirstAdministered">0</strong><span>Doses 1 administrées (hors annulations)</span></div>
+                <div class="vacc-stats-metric"><strong id="vacc-statsShingrixSecondAdministered">0</strong><span>Doses 2 administrées (hors annulations)</span></div>
+                <div class="vacc-stats-metric"><strong id="vacc-statsShingrixMissingSecond">0</strong><span>Patients distincts sans dose 2 administrée</span></div>
+                <div class="vacc-stats-metric"><strong id="vacc-statsShingrixBookedSecond">0</strong><span>Parmi eux : dose 2 prévue</span></div>
+                <div class="vacc-stats-metric"><strong id="vacc-statsShingrixUnbookedSecond">0</strong><span>Parmi eux : aucune dose 2 prévue</span></div>
+              </div>
+            </section>
+            <section class="vacc-stats-section" aria-labelledby="vacc-statsQualityTitle">
+              <h3 id="vacc-statsQualityTitle">Qualité des données</h3>
+              <div class="vacc-stats-metrics">
+                <div class="vacc-stats-metric"><strong id="vacc-statsQualityZonaUnknownDose">0</strong><span>Rendez-vous zona avec numéro de dose inconnu</span></div>
+                <div class="vacc-stats-metric"><strong id="vacc-statsQualityZonaUnknownDoseAdministered">0</strong><span>Zona administré, numéro de dose inconnu</span></div>
+                <div class="vacc-stats-metric"><strong id="vacc-statsQualityIncompleteIdentity">0</strong><span>Rendez-vous avec identité incomplète</span></div>
+              </div>
+            </section>
+            <section class="vacc-stats-section" aria-labelledby="vacc-statsStatusTitle">
+              <h3 id="vacc-statsStatusTitle">Répartition des statuts</h3>
+              <div class="vacc-stats-table-wrap">
+                <table class="vacc-stats-table">
+                  <caption class="visually-hidden">Nombre de rendez-vous par statut</caption>
+                  <thead><tr><th scope="col">Statut</th><th scope="col">Rendez-vous</th></tr></thead>
+                  <tbody id="vacc-statsStatusBody"></tbody>
+                </table>
+              </div>
+            </section>
+          </section>
+        </dialog>
+
+        <dialog id="vacc-interestListDialog" class="vacc-interest-list-dialog" aria-labelledby="vacc-interestListTitle">
+          <section class="vacc-interest-registry">
+            <div class="vacc-registry-head">
+              <div><p class="eyebrow">RAPPELS</p><h2 id="vacc-interestListTitle">Liste d’attente</h2></div>
+              <div class="vacc-registry-head-actions">
+                <button id="vacc-btnPrintInterests" class="secondary" type="button">Imprimer</button>
+                <button id="vacc-btnNewInterest" class="primary" type="button">+ Ajouter</button>
+                <button id="vacc-btnCloseInterestList" class="close-button" type="button" aria-label="Fermer">×</button>
+              </div>
+            </div>
+            <div class="vacc-interest-tools">
+              <label class="vacc-registry-search"><span>Rechercher</span><input id="vacc-interestSearch" type="search" placeholder="Nom, téléphone ou RAMQ" autocomplete="off"></label>
+              <label><span>Vaccin</span><select id="vacc-interestVaccineFilter"><option value="">Tous</option><option value="grippe">Grippe</option><option value="covid">COVID</option><option value="pneumonie">Pneumonie</option><option value="zona">Zona</option><option value="vrs">VRS · mRESVIA</option><option value="hepA">Hep A</option><option value="hepB">Hep B</option><option value="hepAB">Hep A+B</option><option value="dcat">dcaT</option><option value="vph">VPH</option><option value="other">Autre</option></select></label>
+              <label><span>Âge</span><select id="vacc-interestAgeFilter"><option value="">Tous</option><option value="under65">≤ 64</option><option value="65to74">65–74</option><option value="75plus">≥ 75</option></select></label>
+              <label><span>Planification</span><select id="vacc-interestScheduleFilter"><option value="a_appeler">Non planifiés</option><option value="">Tous</option><option value="planifie">Planifiés</option></select></label>
+              <label><span>Trier par</span><select id="vacc-interestSort"><option value="name">Nom: A à Z</option><option value="phone">Téléphone</option><option value="oldest">Ajout: plus ancien</option><option value="newest">Ajout: plus récent</option></select></label>
+            </div>
+            <div class="vacc-registry-summary"><strong id="vacc-interestVisibleCount">0 patient</strong><span id="vacc-interestQueueHint">Patients en attente d’un appel</span></div>
+            <div class="vacc-interest-inventory" aria-label="Vaccins à préparer">
+              <span><strong id="vacc-interestFluadTotal">0</strong> Fluad</span>
+              <span><strong id="vacc-interestGrippeTotal">0</strong> Fluviral</span>
+              <span><strong id="vacc-interestFluzoneTotal">0</strong> Fluzone</span>
+              <span><strong id="vacc-interestCovidTotal">0</strong> COVID</span>
+              <span><strong id="vacc-interestCapvaxiveTotal">0</strong> Capvaxive</span>
+              <span><strong id="vacc-interestVrsTotal">0</strong> mRESVIA</span>
+              <span><strong id="vacc-interestHepATotal">0</strong> Hep A</span>
+              <span><strong id="vacc-interestHepBTotal">0</strong> Hep B</span>
+              <span><strong id="vacc-interestHepABTotal">0</strong> Hep A+B</span>
+              <span><strong id="vacc-interestDcatTotal">0</strong> dcaT</span>
+              <span><strong id="vacc-interestVphTotal">0</strong> VPH</span>
+              <span id="vacc-interestGrippeUnspecified" class="vacc-interest-inventory-note hidden"></span>
+            </div>
+            <div class="vacc-interest-table-head" aria-hidden="true">
+              <span>Patient</span><span>RAMQ</span><span>Âge</span><span>Vaccin</span><span>Notes</span><span>Ajouté</span><span>Actions</span>
+            </div>
+            <div id="vacc-interestList" class="vacc-interest-list" aria-live="polite"></div>
+          </section>
+        </dialog>
+
+        <dialog id="vacc-scheduleInterestDialog" class="vacc-schedule-interest-dialog" aria-labelledby="vacc-scheduleInterestTitle">
+          <form id="vacc-scheduleInterestForm" novalidate>
+            <div class="vacc-editor-head">
+              <div><p class="eyebrow">PLANIFIER</p><h2 id="vacc-scheduleInterestTitle">Choisir un créneau</h2></div>
+              <button id="vacc-btnCloseScheduleInterest" class="close-button" type="button" aria-label="Fermer">×</button>
+            </div>
+            <p id="vacc-scheduleInterestPatient" class="vacc-schedule-interest-patient"></p>
+            <label>Date<input id="vacc-scheduleInterestDate" type="date" required></label>
+            <div id="vacc-scheduleInterestSlots" class="vacc-schedule-slot-board" role="group" aria-label="Créneaux disponibles"></div>
+            <div id="vacc-scheduleInterestError" class="vacc-form-error hidden" role="alert"></div>
+            <div class="vacc-form-actions">
+              <button id="vacc-btnCancelScheduleInterest" class="secondary" type="button">Annuler</button>
+            </div>
+          </form>
+        </dialog>
+
+        <dialog id="vacc-interestDialog" class="vacc-interest-dialog" aria-labelledby="vacc-interestDialogTitle">
+          <form id="vacc-interestForm" novalidate>
+            <input id="vacc-interestId" type="hidden">
+            <input id="vacc-interestRevision" type="hidden" value="0">
+            <div class="vacc-editor-head">
+              <div><p class="eyebrow">LISTE D’INTÉRÊT</p><h2 id="vacc-interestDialogTitle">Ajouter un patient</h2></div>
+              <button id="vacc-btnCloseInterest" class="close-button" type="button" aria-label="Fermer">×</button>
+            </div>
+            <div class="vacc-form-section">
+              <div class="vacc-two-columns">
+                <label>Nom complet<input id="vacc-interestName" required maxlength="160" autocomplete="off"></label>
+                <label>Téléphone<input id="vacc-interestPhone" required maxlength="40" inputmode="tel" autocomplete="off" placeholder="514 555-0199"></label>
+              </div>
+              <div class="vacc-two-columns">
+                <label>RAMQ<input id="vacc-interestRamq" required maxlength="14" autocomplete="off" placeholder="ABCD 1234 5678"></label>
+                <label>Date de naissance<input id="vacc-interestBirthDate" type="date"><small id="vacc-interestBirthDateHint" class="vacc-field-hint"></small></label>
+              </div>
+            </div>
+            <div class="vacc-form-section">
+              <div class="vacc-section-title">
+                <h4>Vaccin souhaité</h4>
+                <button id="vacc-btnInterestPreImmunization" class="secondary compact vacc-pre-immunization-button" type="button" aria-haspopup="dialog">Pré-immunisation</button>
+                <button class="vacc-vaccine-info-button" type="button" data-open-vaccine-info aria-label="Afficher les questions sur la gratuité des vaccins">i</button>
+              </div>
+              <div class="vacc-vaccine-options">
+                <label><input id="vacc-interestVaccineGrippe" type="checkbox"> Grippe</label>
+                <label><input id="vacc-interestVaccineCovid" type="checkbox"> COVID</label>
+                <label><input id="vacc-interestVaccinePneumonie" type="checkbox"> Pneumonie</label>
+                <label><input id="vacc-interestVaccineZona" type="checkbox"> Zona</label>
+                <label><input id="vacc-interestVaccineVrs" type="checkbox"> VRS · mRESVIA</label>
+                <span data-vacc-manual-slot="interest"></span>
+                <label><input id="vacc-interestVaccineOther" type="checkbox"> Autre</label>
+              </div>
+              <label id="vacc-interestShingrixDoseWrap" class="hidden">Dose Shingrix<select id="vacc-interestShingrixDose"><option value="">Choisir</option><option value="1">1e dose</option><option value="2">2e dose</option></select></label>
+              <label id="vacc-interestOtherVaccineWrap" class="hidden">Précisez le vaccin<input id="vacc-interestOtherVaccine" maxlength="160"></label>
+              <div data-vacc-triage-slot="interest"></div>
+              <label>Notes facultatives<textarea id="vacc-interestNotes" rows="2" maxlength="2000" placeholder="Disponibilités, meilleur moment pour rappeler…"></textarea></label>
+            </div>
+            <div id="vacc-interestFormError" class="vacc-form-error hidden" role="alert"></div>
+            <div class="vacc-form-actions">
+              <button id="vacc-btnSaveInterest" class="primary" type="submit">Ajouter à la liste</button>
+              <button id="vacc-btnCancelInterest" class="secondary" type="button">Annuler</button>
+            </div>
+          </form>
+        </dialog>
+
+        <dialog id="vacc-vaccineInfoDialog" class="vacc-vaccine-info-dialog" aria-labelledby="vacc-vaccineInfoTitle">
+          <section>
+            <div class="vacc-editor-head">
+              <div><p class="eyebrow">AIDE-MÉMOIRE</p><h2 id="vacc-vaccineInfoTitle">Questions sur la gratuité</h2></div>
+              <button id="vacc-btnCloseVaccineInfo" class="close-button" type="button" aria-label="Fermer">×</button>
+            </div>
+            <p class="vacc-vaccine-info-intro">Critères intégrés au formulaire pour orienter produit et gratuité immédiatement.</p>
+            <div class="vacc-vaccine-info-grid">
+              <article>
+                <h3>Grippe</h3>
+                <ul>
+                  <li>Gratuit : 65 ans ou plus; dès 6 mois si maladie/condition à risque; tout âge en CHSLD, RI-SAPA, RPA ou milieu collectif pour aînés vulnérables; grossesse dès 13 semaines (ou à tout stade si à risque); soignants et proches à domicile d’une personne à risque.</li>
+                  <li>Fluad ou Fluzone Haute dose de préférence : 75 ans ou plus, ou 65 ans ou plus en CHSLD/RI-SAPA.</li>
+                </ul>
+              </article>
+              <article>
+                <h3>COVID</h3>
+                <ul>
+                  <li>Gratuit : 65 ans ou plus; tout âge en CHSLD, RI-SAPA, RPA ou milieu collectif pour aînés vulnérables.</li>
+                  <li>Dès 6 mois : immunodépression, dialyse, maladie chronique ou condition à risque.</li>
+                  <li>Grossesse, personnel de santé ou communauté isolée/éloignée (18 ans ou plus).</li>
+                </ul>
+              </article>
+              <article><h3>Pneumonie</h3><ul><li>Dose reçue depuis 65 ans: pas besoin de répéter.</li><li>Aucune dose depuis 65 ans: Capvaxive gratuit.</li><li>Capvaxive demandé malgré une dose depuis 65 ans: non couvert.</li></ul></article>
+              <article><h3>VRS · mRESVIA</h3><ul><li>Admissible à 75 ans ou plus.</li></ul></article>
+              <article><h3>Zona</h3><ul><li>Produit: Shingrix.</li><li>Gratuit à 71 ans ou plus.</li><li>Gratuit dès 18 ans si immunodéprimé.</li></ul></article>
+            </div>
+            <p class="vacc-vaccine-info-note">Aide-mémoire pour le triage. Valider selon les consignes officielles du PIQ en cas de doute.</p>
+          </section>
+        </dialog>
+
+        <dialog id="vacc-clinicalDialog" class="vacc-clinical-dialog" aria-labelledby="vacc-clinicalTitle" aria-describedby="vacc-clinicalDraftNote">
+          <form id="vacc-clinicalForm">
+            <div class="vacc-editor-head">
+              <h2 id="vacc-clinicalTitle">Pré-immunisation</h2>
+              <button id="vacc-btnCloseClinical" class="close-button" type="button" aria-label="Fermer la pré-immunisation">×</button>
+            </div>
+            <p id="vacc-clinicalDraftNote" class="vacc-field-hint">Questions prévaccinales AS624. Appliquer conserve ce brouillon; sauvegardez ensuite le dossier pour l’enregistrer.</p>
+            <p id="vacc-clinicalReviewer" class="vacc-clinical-reviewer"></p>
+            <div id="vacc-clinicalAnswers" class="vacc-clinical-answers"></div>
+            <fieldset class="vacc-clinical-consent">
+              <legend>Consentement</legend>
+              <label class="vacc-triage-check"><input id="vacc-clinicalInformationGiven" type="checkbox"> L’information sur les vaccins, leurs avantages et leurs risques a été donnée; les questions ont reçu une réponse.</label>
+              <div class="vacc-two-columns">
+                <label>Décision<select id="vacc-clinicalDecision"><option value="consent">Consentement</option><option value="refusal">Refus</option><option value="not-applicable">Sans objet</option></select></label>
+                <label>Consentement donné par<select id="vacc-clinicalGivenBy"><option value="patient">Patient</option><option value="parent">Parent</option><option value="spouse">Conjoint</option><option value="mandatary">Mandataire</option><option value="interested-person">Personne démontrant un intérêt particulier</option><option value="relative">Proche parent</option><option value="guardian">Tuteur</option></select></label>
+              </div>
+              <label>Précisions / identité et qualité du représentant<textarea id="vacc-clinicalConsentDetails" rows="2" maxlength="2000"></textarea></label>
+              <label>Témoin<input id="vacc-clinicalWitness" maxlength="160"></label>
+            </fieldset>
+            <div class="vacc-form-actions">
+              <button class="primary" type="submit">Appliquer au dossier</button>
+              <button id="vacc-btnCancelClinical" class="secondary" type="button">Annuler</button>
+            </div>
+          </form>
+        </dialog>
+
+        <dialog id="vacc-settingsDialog" class="vacc-settings-dialog" aria-labelledby="vacc-settingsTitle">
+          <section>
+            <div class="vacc-editor-head">
+              <div><p class="eyebrow">DONNÉES ET LOTS</p><h2 id="vacc-settingsTitle">Paramètres et sauvegarde chiffrée</h2></div>
+              <button id="vacc-btnCloseSettings" class="close-button" type="button" aria-label="Fermer">×</button>
+            </div>
+
+            <form id="vacc-vaccineLotsForm" class="vacc-form-section vacc-settings-lots">
+              <h3>Lots de vaccins</h3>
+              <p class="vacc-field-hint">Ajoutez les lots avant la clinique. Un seul lot actif par vaccin est inscrit au passage à Vacciné.</p>
+              <div id="vacc-vaccineLots"></div>
+              <div class="vacc-lot-add">
+                <label>Vaccin<select id="vacc-lotVaccine"></select></label>
+                <label id="vacc-lotProductWrap" class="hidden">Produit<select id="vacc-lotProduct"><option value="regulier">Fluviral</option><option value="fluzone">Fluzone</option><option value="fluad">Fluad</option></select></label>
+                <label>Lot<input id="vacc-lotNumber" maxlength="40" autocomplete="off"></label>
+                <button id="vacc-btnAddLot" class="secondary" type="button">Ajouter</button>
+              </div>
+            </form>
+
+            <form id="vacc-pharmacistSettingsForm" class="vacc-form-section">
+              <h3>Pharmacien réviseur partagé</h3>
+              <p class="vacc-field-hint">Chaque sauvegarde de dossier inscrit ce pharmacien et son permis dans une révision individuelle. Les actions rapides ne changent pas la révision.</p>
+              <div class="vacc-two-columns">
+                <label>Nom du pharmacien<input id="vacc-pharmacistName" maxlength="160"></label>
+                <label>Numéro de permis<input id="vacc-licenseNumber" maxlength="40"></label>
+              </div>
+              <div class="vacc-form-actions">
+                <button id="vacc-btnSaveSettings" class="primary" type="submit">Sauvegarder le pharmacien</button>
+                <button id="vacc-btnBulkReview" class="secondary" type="button">Réviser tous les dossiers (pré-immunisation)</button>
+              </div>
+            </form>
+
+            <div id="vacc-backupSection" class="vacc-form-section">
+              <h3>Sauvegarde et restauration chiffrées (AES-256-GCM)</h3>
+              <p id="vacc-backupNotice" class="vacc-settings-intro">Les sauvegardes de vaccination sont chiffrées par enveloppe AES-256-GCM liée à cette pharmacie (jamais de données patients en clair). Réservé au pharmacien.</p>
+              <div class="vacc-settings-tools">
+                <article>
+                  <h4>Exporter une sauvegarde chiffrée</h4>
+                  <p>Télécharge une enveloppe chiffrée contenant les rendez-vous, la liste d’attente et les lots.</p>
+                  <button id="vacc-btnExportBackup" class="secondary" type="button">Exporter (AES-256-GCM)</button>
+                </article>
+                <article>
+                  <h4>Restaurer ou importer Réclamacie</h4>
+                  <p>Analyse la sauvegarde (enveloppe chiffrée Pharmasoins ou export JSON Réclamacie en mode dossier local partagé) avant écriture; crée un instantané de sécurité avant remplacement.</p>
+                  <label>Mode<select id="vacc-restoreMode"><option value="merge">Fusionner avec les données récentes</option><option value="replace">Remplacer toutes les données</option></select></label>
+                  <button id="vacc-btnRestoreBackup" class="secondary" type="button">Choisir une sauvegarde</button>
+                  <input id="vacc-restoreFile" class="hidden" type="file" accept="application/json,.json">
+                </article>
+              </div>
+              <div id="vacc-restorePreview" class="vacc-restore-preview hidden">
+                <p id="vacc-restorePreviewText"></p>
+                <div class="vacc-form-actions">
+                  <button id="vacc-btnConfirmRestore" class="primary" type="button">Confirmer la restauration</button>
+                  <button id="vacc-btnCancelRestore" class="secondary" type="button">Annuler la restauration</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="vacc-settingsError" class="vacc-form-error hidden" role="alert"></div>
+          </section>
+        </dialog>
+
+        <div id="vacc-toast" class="vacc-toast" role="status" aria-live="polite"></div>
+        <section id="vacc-interestPrint" class="vacc-interest-print" aria-hidden="true"></section>
+      </template>
 
       <section id="patients-panel" class="dashboard-card" aria-labelledby="patients-panel-title" hidden>
         <div class="patients-head-bar">
@@ -852,275 +1482,542 @@
         <p class="muted" id="history-empty" hidden></p>
       </section>
 
-      <section id="settings-panel" class="dashboard-card" hidden>
-        <h2>Paramètres</h2>
-        <p id="profile-phone" class="muted small"></p>
+      <section id="settings-panel" class="dashboard-card settings-workspace" hidden>
+        <div class="settings-chrome">
+          <header class="settings-header">
+            <div class="settings-header-main">
+              <h2>Paramètres</h2>
+            </div>
+            <p id="profile-phone" class="settings-phone-pill"></p>
+          </header>
 
-        <section id="settings-posters-card" class="form-section" aria-labelledby="settings-posters-title">
-          <h3 id="settings-posters-title">Affiches &amp; Code QR pour la pharmacie</h3>
-          <p class="muted small">Générez, prévisualisez et imprimez les affiches de la salle d’attente et du comptoir pour que les patients remplissent leur demande de consultation en ligne.</p>
-          <button type="button" id="settings-qr-open" class="primary">Affiches pour la pharmacie</button>
-        </section>
+          <div id="settings-tabs" class="settings-tabs" role="tablist" aria-label="Catégories de paramètres">
+            <button type="button" id="settings-tab-pharmacy" class="settings-tab is-active" role="tab" data-settings-tab="pharmacy" aria-controls="settings-pane-pharmacy" aria-selected="true" tabindex="0">Pharmacie</button>
+            <button type="button" id="settings-tab-hours" class="settings-tab" role="tab" data-settings-tab="hours" aria-controls="settings-pane-hours" aria-selected="false" tabindex="-1">Horaire</button>
+            <button type="button" id="settings-tab-accueil" class="settings-tab" role="tab" data-settings-tab="accueil" aria-controls="settings-pane-accueil" aria-selected="false" tabindex="-1">Accueil &amp; QR</button>
+            <button type="button" id="settings-tab-ai" class="settings-tab" role="tab" data-settings-tab="ai" aria-controls="settings-pane-ai" aria-selected="false" tabindex="-1">IA clinique</button>
+            <button type="button" id="settings-tab-storage" class="settings-tab" role="tab" data-settings-tab="storage" aria-controls="settings-pane-storage" aria-selected="false" tabindex="-1" hidden>Dossier &amp; sauvegardes</button>
+            <button type="button" id="settings-tab-stats" class="settings-tab" role="tab" data-settings-tab="stats" aria-controls="settings-pane-stats" aria-selected="false" tabindex="-1">Statistiques</button>
+          </div>
+        </div>
 
-        <section id="settings-stats-section" class="form-section" aria-labelledby="settings-stats-title">
-          <h3 id="settings-stats-title">Statistiques de la pharmacie</h3>
-          <div class="settings-stats-grid">
-            <div class="stat-kpi-card">
-              <span class="stat-kpi-label">Consultations ouvertes / en cours</span>
-              <strong class="stat-kpi-value" id="stat-cases-open">0</strong>
-            </div>
-            <div class="stat-kpi-card">
-              <span class="stat-kpi-label">Consultations complétées</span>
-              <strong class="stat-kpi-value" id="stat-cases-done">0</strong>
-            </div>
-            <div class="stat-kpi-card">
-              <span class="stat-kpi-label">Demandes urgentes</span>
-              <strong class="stat-kpi-value" id="stat-cases-urgent">0</strong>
-            </div>
-            <div class="stat-kpi-card">
-              <span class="stat-kpi-label">Suivis planifiés</span>
-              <strong class="stat-kpi-value" id="stat-followups-count">0</strong>
-            </div>
-            <div class="stat-kpi-card">
-              <span class="stat-kpi-label">Temps moyen de traitement</span>
-              <strong class="stat-kpi-value" id="stat-avg-duration">—</strong>
-            </div>
-            <div class="stat-kpi-card stat-kpi-card-wide">
-              <span class="stat-kpi-label">Répartition par catégorie</span>
-              <ul id="stat-categories-breakdown" class="stat-categories-breakdown"></ul>
-            </div>
-          </div>
-        </section>
-
-        <section class="form-section" id="pharmacy-profile-section">
-          <h3>Informations de la pharmacie</h3>
-          <div class="two-columns">
-            <div class="field">
-              <label for="profile-name">Nom de la pharmacie *</label>
-              <input id="profile-name" maxlength="160" autocomplete="organization">
-            </div>
-            <div class="field">
-              <label for="profile-applicant">Nom du pharmacien / responsable</label>
-              <input id="profile-applicant" maxlength="160" autocomplete="name">
-            </div>
-          </div>
-          <div class="field">
-            <label for="profile-street">Rue *</label>
-            <input id="profile-street" maxlength="200" autocomplete="street-address">
-          </div>
-          <div class="field-grid profile-address-grid">
-            <div class="field">
-              <label for="profile-city">Ville *</label>
-              <input id="profile-city" maxlength="120" autocomplete="address-level2">
-            </div>
-            <div class="field">
-              <label for="profile-province">Province *</label>
-              <select id="profile-province"><option value="QC" selected>Québec</option></select>
-            </div>
-            <div class="field field-postal">
-              <label for="profile-postal">Code postal *</label>
-              <input id="profile-postal" maxlength="7" autocomplete="postal-code" placeholder="A1A 1A1">
-            </div>
-          </div>
-          <div class="two-columns">
-            <div class="field">
-              <label for="profile-phone-input">Téléphone principal *</label>
-              <input id="profile-phone-input" type="tel" inputmode="tel" maxlength="40" autocomplete="tel">
-            </div>
-            <div class="field">
-              <label for="profile-fax">Télécopieur</label>
-              <input id="profile-fax" type="tel" inputmode="tel" maxlength="40" autocomplete="tel">
-            </div>
-          </div>
-          <div class="field">
-            <label for="profile-email">Courriel principal</label>
-            <input id="profile-email" type="email" maxlength="254" autocomplete="email">
-          </div>
-          <div class="actions">
-            <button type="button" id="profile-save" class="primary">Enregistrer les informations</button>
-          </div>
-          <p class="status" id="profile-message" role="status" aria-live="polite"></p>
-        </section>
-
-        <section class="form-section" id="vault-storage-section" hidden>
-          <h3>Coffre chiffré, synchronisation &amp; sauvegardes</h3>
-          <p id="vault-storage-meta" class="muted small"></p>
-          <div class="actions">
-            <button type="button" id="vault-sync-now" class="secondary">Synchroniser maintenant</button>
-            <button type="button" id="vault-compact-now" class="secondary">Compacter l’instantané</button>
-            <button type="button" id="vault-migrate-folder" class="secondary">Migrer vers un dossier partagé</button>
-            <button type="button" id="vault-migrate-browser" class="secondary" hidden>Copier vers ce navigateur</button>
-          </div>
-
-          <div id="vault-autobackup-box" class="vault-backup-card">
-            <h4>Sauvegardes automatiques &amp; points de reprise locaux</h4>
-            <p id="vault-backup-health" class="muted small"></p>
-            <div class="actions">
-              <button type="button" id="vault-backup-pick-dir" class="secondary">Choisir un dossier de sauvegarde auto (OneDrive / NAS / disque)</button>
-              <button type="button" id="vault-backup-reconnect-dir" class="secondary" hidden>Réautoriser le dossier de sauvegarde</button>
-              <button type="button" id="vault-backup-clear-dir" class="secondary" hidden>Déconnecter le dossier</button>
-              <button type="button" id="vault-backup-run-now" class="primary">Sauvegarder maintenant</button>
-            </div>
-            <div class="vault-backup-prefs-grid">
-              <div class="field">
-                <label for="vault-backup-schedule">Fréquence automatique</label>
-                <select id="vault-backup-schedule">
-                  <option value="off">Désactivée (manuel seulement)</option>
-                  <option value="on-change">À chaque modification (délai 30 s)</option>
-                  <option value="hourly">Toutes les heures</option>
-                  <option value="daily" selected>Une fois par jour (recommandé)</option>
-                  <option value="on-lock">Au verrouillage du tableau</option>
-                </select>
+        <div class="settings-panels">
+          <div id="settings-pane-pharmacy" class="settings-tab-panel" role="tabpanel" data-settings-pane="pharmacy" aria-labelledby="settings-tab-pharmacy">
+            <section class="form-section settings-card" id="pharmacy-profile-section" aria-labelledby="pharmacy-profile-title">
+              <div class="settings-card-head">
+                <span class="settings-card-eyebrow">Identification</span>
+                <h3 id="pharmacy-profile-title">Informations de la pharmacie</h3>
+              </div>
+              <div class="two-columns">
+                <div class="field">
+                  <label for="profile-name">Nom de la pharmacie *</label>
+                  <input id="profile-name" maxlength="160" autocomplete="organization">
+                  <ul id="profile-name-suggestions" class="address-suggestions" role="listbox" hidden></ul>
+                </div>
+                <div class="field">
+                  <label for="profile-applicant">Nom du pharmacien / responsable</label>
+                  <input id="profile-applicant" maxlength="160" autocomplete="name">
+                </div>
               </div>
               <div class="field">
-                <label for="vault-backup-retention">Rétention dossier auto</label>
-                <select id="vault-backup-retention">
-                  <option value="10">10 dernières sauvegardes</option>
-                  <option value="30" selected>30 dernières sauvegardes</option>
-                  <option value="60">60 dernières sauvegardes</option>
-                  <option value="90">90 dernières sauvegardes</option>
-                </select>
+                <label for="profile-street">Rue *</label>
+                <input id="profile-street" maxlength="200" autocomplete="street-address">
+                <ul id="profile-street-suggestions" class="address-suggestions" role="listbox" hidden></ul>
+              </div>
+              <div class="field-grid profile-address-grid">
+                <div class="field">
+                  <label for="profile-city">Ville *</label>
+                  <input id="profile-city" maxlength="120" autocomplete="address-level2">
+                </div>
+                <div class="field">
+                  <label for="profile-province">Province *</label>
+                  <select id="profile-province"><option value="QC" selected>Québec</option></select>
+                </div>
+                <div class="field field-postal">
+                  <label for="profile-postal">Code postal *</label>
+                  <input id="profile-postal" maxlength="7" autocomplete="postal-code" placeholder="A1A 1A1">
+                </div>
+              </div>
+              <div class="two-columns">
+                <div class="field">
+                  <label for="profile-phone-input">Téléphone principal *</label>
+                  <input id="profile-phone-input" type="tel" inputmode="tel" maxlength="40" autocomplete="tel">
+                </div>
+                <div class="field">
+                  <label for="profile-fax">Télécopieur</label>
+                  <input id="profile-fax" type="tel" inputmode="tel" maxlength="40" autocomplete="tel">
+                </div>
               </div>
               <div class="field">
-                <label for="vault-backup-remind-days">Rappel copie externe</label>
-                <select id="vault-backup-remind-days">
-                  <option value="0">Aucun rappel</option>
-                  <option value="3">Après 3 jours</option>
-                  <option value="7" selected>Après 7 jours</option>
-                  <option value="14">Après 14 jours</option>
-                  <option value="30">Après 30 jours</option>
+                <label for="profile-email">Courriel principal</label>
+                <input id="profile-email" type="email" maxlength="254" autocomplete="email">
+              </div>
+              <div class="actions settings-card-actions">
+                <button type="button" id="profile-save" class="primary">Enregistrer les informations</button>
+              </div>
+              <p class="status" id="profile-message" role="status" aria-live="polite"></p>
+            </section>
+
+            <footer id="settings-save-footer" class="settings-footer-card">
+              <div class="settings-footer-head">
+                <h3>Préférences de réception</h3>
+              </div>
+              <div class="settings-footer-row">
+                <div class="settings-footer-checks">
+                  <p><label class="consent"><input type="checkbox" id="settings-terms"> <span>J’accepte les <a href="/conditions" target="_blank" rel="noopener noreferrer">conditions de participation</a>.</span></label></p>
+                  <p><label class="inline-check"><input type="checkbox" id="callbacks"> Accepter les demandes de rappel</label></p>
+                </div>
+                <div class="settings-footer-actions">
+                  <button type="button" id="save-settings" class="primary">Enregistrer les préférences</button>
+                </div>
+              </div>
+            </footer>
+          </div>
+
+          <div id="settings-pane-hours" class="settings-tab-panel" role="tabpanel" data-settings-pane="hours" aria-labelledby="settings-tab-hours" hidden>
+            <section class="form-section settings-card" id="opening-hours-section" aria-labelledby="opening-hours-title">
+              <div class="settings-card-head">
+                <span class="settings-card-eyebrow">Disponibilités</span>
+                <h3 id="opening-hours-title">Heures d’ouverture de la pharmacie</h3>
+              </div>
+              <p class="muted small">Définit automatiquement les plages proposées pour les rendez-vous.</p>
+              <div class="field hours-slot-field">
+                <label for="hours-slot-minutes">Fenêtre de plage horaire</label>
+                <select id="hours-slot-minutes">
+                  <option value="10">10 minutes</option>
+                  <option value="15">15 minutes</option>
+                  <option value="20">20 minutes</option>
+                  <option value="30">30 minutes</option>
+                  <option value="45">45 minutes</option>
+                  <option value="60">60 minutes</option>
                 </select>
               </div>
-            </div>
-            <div class="vault-checkpoints-bar">
-              <p id="vault-checkpoints-status" class="muted small"></p>
-              <button type="button" id="vault-checkpoint-now" class="secondary">Créer un point de reprise local</button>
-            </div>
+              <div class="hours-grid" id="opening-hours-grid"></div>
+              <div class="actions settings-card-actions">
+                <button type="button" id="hours-save" class="primary">Enregistrer les heures</button>
+              </div>
+              <p class="status" id="hours-message" role="status" aria-live="polite"></p>
+            </section>
           </div>
 
-          <div class="vault-quick-export-box">
-            <h4>Télécharger une sauvegarde</h4>
-            <p class="muted small">Téléchargez un fichier chiffré <code>.psbackup.enc</code> en un clic (déchiffrable avec la phrase secrète de la pharmacie ou sa clé de récupération), ou créez une archive avec une phrase secrète distincte.</p>
-            <div class="actions">
-              <button type="button" id="vault-quick-export" class="primary">Télécharger une sauvegarde rapide (.psbackup.enc)</button>
-            </div>
+          <div id="settings-pane-accueil" class="settings-tab-panel" role="tabpanel" data-settings-pane="accueil" aria-labelledby="settings-tab-accueil" hidden>
+            <section id="settings-posters-card" class="form-section settings-card settings-posters-card" aria-labelledby="settings-posters-title">
+              <div class="settings-posters-copy">
+                <div class="settings-card-head">
+                  <span class="settings-card-eyebrow">Accueil patient</span>
+                  <h3 id="settings-posters-title">Affiches &amp; code QR</h3>
+                </div>
+                <p class="muted small">Générez et imprimez les affiches du comptoir et de la salle d’attente.</p>
+              </div>
+              <div class="settings-posters-actions">
+                <button type="button" id="settings-qr-open" class="primary">Affiches pour la pharmacie</button>
+              </div>
+            </section>
+
+            <section class="form-section settings-card" id="vault-kiosk-section" aria-labelledby="vault-kiosk-title" hidden>
+              <div class="settings-card-head">
+                <span class="settings-card-eyebrow">Comptoir &amp; salle d’attente</span>
+                <h3 id="vault-kiosk-title">Mode tablette / kiosque</h3>
+              </div>
+              <p class="muted small">Permet aux patients de remplir le formulaire au comptoir avec envoi direct ou code QR dédié à votre pharmacie.</p>
+              <p class="kiosk-enable-row"><label class="inline-check"><input type="checkbox" id="kiosk-enabled"> Activer le mode tablette / kiosque</label></p>
+              <div class="two-columns">
+                <div class="field">
+                  <label for="kiosk-transport">Mode de liaison tablette</label>
+                  <select id="kiosk-transport">
+                    <option value="lan">Réseau local (LAN) — envoi direct sans QR</option>
+                    <option value="folder">Dossier local partagé — envoi direct sans QR</option>
+                    <option value="qr">Tablette autonome — code QR chiffré</option>
+                  </select>
+                </div>
+                <div class="field" id="kiosk-lan-field">
+                  <label for="kiosk-lan-url">Adresse locale du serveur (LAN)</label>
+                  <input id="kiosk-lan-url" type="url" placeholder="https://192.168.1.50:8796">
+                </div>
+              </div>
+              <div class="actions settings-card-actions">
+                <button type="button" id="kiosk-save" class="primary">Enregistrer et générer le jumelage</button>
+                <button type="button" id="kiosk-rotate-token" class="secondary">Régénérer le jeton kiosque</button>
+              </div>
+              <div id="kiosk-pairing-box" class="kiosk-pairing-card" hidden>
+                <canvas id="kiosk-pairing-qr" class="handoff-qr" role="img" aria-label="Code QR de jumelage tablette"></canvas>
+                <p><a id="kiosk-pairing-link" class="handoff-link" target="_blank" rel="noopener noreferrer"></a></p>
+                <div class="actions"><button type="button" id="kiosk-copy-link" class="secondary">Copier le lien tablette</button></div>
+                <p class="muted small" id="kiosk-lan-command-hint" hidden>Pour recevoir les formulaires directement sur le réseau local, exécutez sur un poste de la pharmacie :</p>
+                <pre id="kiosk-lan-command" class="kiosk-cmd" hidden tabindex="0"></pre>
+              </div>
+              <p class="status" id="kiosk-message" role="status" aria-live="polite"></p>
+              <div id="poster-card" class="poster-card" hidden>
+                <h4>Affiche salle d’attente (sans NIP)</h4>
+                <p class="muted small">Les patients balaient ce code QR avec leur téléphone : la demande est chiffrée pour votre pharmacie sans NIP.</p>
+                <canvas id="poster-qr" class="handoff-qr" role="img" aria-label="Code QR salle d’attente pour les patients"></canvas>
+                <p><a id="poster-link" class="handoff-link" target="_blank" rel="noopener noreferrer"></a></p>
+                <div class="actions">
+                  <button type="button" id="poster-download" class="secondary">Télécharger l’affiche QR</button>
+                  <button type="button" id="poster-copy" class="secondary">Copier le lien patient</button>
+                  <button type="button" id="poster-print" class="secondary">Imprimer l’affiche</button>
+                </div>
+                <p class="status" id="poster-message" role="status" aria-live="polite"></p>
+              </div>
+            </section>
           </div>
 
-          <div class="two-columns vault-backup-row">
-            <div class="field">
-              <label for="vault-export-passphrase">Sauvegarde portable · phrase secrète distincte (12 car. min.)</label>
-              <input id="vault-export-passphrase" type="password" autocomplete="new-password" minlength="12">
-            </div>
-            <div class="field field-aligned">
-              <button type="button" id="vault-export-backup" class="secondary">Télécharger avec phrase distincte</button>
-            </div>
+          <div id="settings-pane-ai" class="settings-tab-panel" role="tabpanel" data-settings-pane="ai" aria-labelledby="settings-tab-ai" hidden>
+            <section class="form-section settings-card" id="settings-ai-section" aria-labelledby="settings-ai-title">
+              <div class="settings-card-head">
+                <span class="settings-card-eyebrow">Moteur &amp; confidentialité</span>
+                <h3 id="settings-ai-title">Intelligence artificielle clinique</h3>
+              </div>
+
+              <div class="ai-status-banner">
+                <div class="ai-engine-header-row">
+                  <div class="ai-engine-title-wrap">
+                    <span class="ai-engine-badge-dot" aria-hidden="true"></span>
+                    <p id="ai-active-engine-summary"><strong>DeepSeek V4.1 Flash (DS4.1F)</strong> · OpenCode Go</p>
+                  </div>
+                  <ul id="ai-privacy-pills" class="ai-privacy-pills" aria-label="Garanties de confidentialité">
+                    <li id="ai-pill-no-training" class="ai-privacy-pill is-safe">Aucun entraînement</li>
+                    <li id="ai-pill-zdr" class="ai-privacy-pill is-neutral">Sans ZDR garanti</li>
+                    <li id="ai-pill-depersonalized" class="ai-privacy-pill is-safe">Identifiants retirés</li>
+                  </ul>
+                </div>
+                <p id="ai-privacy-stance" class="muted small">Aucun entraînement sur vos données · Sans ZDR garanti par le fournisseur par défaut — tous les identifiants patient sont retirés avant l’envoi.</p>
+                <p id="ai-pool-status" class="muted small"></p>
+              </div>
+
+              <div class="ai-oauth-card">
+                <div class="ai-oauth-copy">
+                  <strong>Connexion 1 clic via OpenRouter (ZDR)</strong>
+                  <p class="muted small">Utilisez votre compte OpenRouter avec routage sans rétention (ZDR). La clé demeure uniquement dans ce navigateur.</p>
+                  <p id="ai-openrouter-status" class="small muted" role="status" aria-live="polite"></p>
+                </div>
+                <div class="actions">
+                  <button type="button" id="ai-openrouter-oauth-btn" class="primary">Connecter OpenRouter</button>
+                </div>
+              </div>
+
+              <div class="ai-mode-switch" role="radiogroup" aria-label="Source du moteur d’IA">
+                <button type="button" id="ai-mode-default" class="chip" role="radio" aria-checked="true">Moteur par défaut (DS4.1F)</button>
+                <button type="button" id="ai-mode-byok" class="chip" role="radio" aria-checked="false">Ma propre clé API (BYOK)</button>
+              </div>
+
+              <div id="ai-byok-fields" class="ai-byok-fields" hidden>
+                <p class="hint small">La clé API reste enregistrée uniquement dans ce navigateur et n’est jamais transmise au dossier partagé ni aux sauvegardes.</p>
+                <div class="two-columns">
+                  <div class="field">
+                    <label for="ai-provider-select">Fournisseur IA</label>
+                    <select id="ai-provider-select">
+                      <option value="opencode-go">OpenCode Go (DS4.1F)</option>
+                      <option value="openrouter">OpenRouter (ZDR disponible)</option>
+                      <option value="openai">OpenAI</option>
+                      <option value="gemini">Google Gemini</option>
+                      <option value="anthropic">Anthropic Claude</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="ai-api-key-input">Clé API (ce navigateur)</label>
+                    <input id="ai-api-key-input" type="password" autocomplete="off" spellcheck="false" placeholder="sk-... ou AIza...">
+                  </div>
+                </div>
+                <div class="two-columns">
+                  <div class="field">
+                    <label for="ai-model-select">Modèle IA</label>
+                    <select id="ai-model-select"></select>
+                    <label for="ai-model-input" id="ai-model-input-label" class="ai-custom-model-label" hidden>Identifiant du modèle personnalisé</label>
+                    <input id="ai-model-input" type="text" autocomplete="off" spellcheck="false" placeholder="ex. deepseek-v4.1-flash" hidden>
+                  </div>
+                  <div class="field">
+                    <label for="ai-reasoning-select">Effort de raisonnement</label>
+                    <select id="ai-reasoning-select">
+                      <option value="auto" selected>Adaptatif (recommandé)</option>
+                      <option value="low">Rapide (bas)</option>
+                      <option value="high">Approfondi (élevé)</option>
+                    </select>
+                  </div>
+                </div>
+                <div id="ai-zdr-field" class="field" hidden>
+                  <label class="inline-check"><input type="checkbox" id="ai-zdr-only-check" checked> Exiger le mode ZDR strict (aucune rétention des requêtes sur OpenRouter)</label>
+                </div>
+              </div>
+
+              <div class="actions settings-card-actions">
+                <button type="button" id="ai-test-btn" class="secondary">Tester la connexion</button>
+                <button type="button" id="ai-save-btn" class="primary">Enregistrer l’IA</button>
+                <button type="button" id="ai-reset-btn" class="secondary">Revenir par défaut</button>
+              </div>
+              <p id="ai-settings-message" class="status" role="status" aria-live="polite"></p>
+            </section>
           </div>
 
-          <div class="vault-restore-box">
-            <h4>Restaurer facilement une sauvegarde (<code>.psbackup.enc</code>)</h4>
-            <p class="muted small">Avant chaque restauration, un point de reprise automatique de l’état actuel est créé localement.</p>
-            <div id="vault-folder-backups-wrap" hidden>
-              <p class="small"><strong>Sauvegardes dans le dossier connecté :</strong></p>
-              <div id="vault-folder-backups-list" class="vault-backup-list"></div>
-            </div>
-            <div id="vault-checkpoints-wrap" hidden>
-              <p class="small"><strong>Points de reprise dans ce navigateur :</strong></p>
-              <div id="vault-checkpoints-list" class="vault-backup-list"></div>
-            </div>
-            <div class="two-columns">
-              <div class="field"><label for="vault-restore-file">Fichier de sauvegarde</label><input id="vault-restore-file" type="file" accept=".enc,.json"></div>
-              <div class="field"><label for="vault-restore-passphrase">Phrase secrète ou clé PS-… (facultative si même coffre)</label><input id="vault-restore-passphrase" type="password" autocomplete="current-password"></div>
-            </div>
-            <div class="field">
-              <label for="vault-restore-mode">Mode de restauration</label>
-              <select id="vault-restore-mode">
-                <option value="replace" selected>Remplacer le coffre actuel (restauration complète)</option>
-                <option value="merge">Fusionner avec les dossiers actuels (ajouter sans perdre l’existant)</option>
-              </select>
-            </div>
-            <div class="actions">
-              <button type="button" id="vault-restore-preview" class="secondary">Vérifier la sauvegarde</button>
-              <button type="button" id="vault-restore-confirm" class="primary" hidden>Restaurer cette sauvegarde</button>
-            </div>
-            <p id="vault-restore-summary" class="note" hidden></p>
-          </div>
-          <div class="vault-pw-box">
-            <h4>Changer la phrase secrète du coffre</h4>
-            <div class="two-columns">
-              <div class="field"><label for="vault-pw-current">Phrase secrète actuelle (ou clé PS-…)</label><input id="vault-pw-current" type="password" autocomplete="current-password"></div>
-              <div class="field"><label for="vault-pw-next">Nouvelle phrase secrète (12 car. min.)</label><input id="vault-pw-next" type="password" autocomplete="new-password"></div>
-            </div>
-            <div class="actions"><button type="button" id="vault-pw-change" class="secondary">Mettre à jour la phrase secrète</button></div>
-          </div>
-          <p class="status" id="vault-settings-message" role="status" aria-live="polite"></p>
-        </section>
+          <div id="settings-pane-storage" class="settings-tab-panel" role="tabpanel" data-settings-pane="storage" aria-labelledby="settings-tab-storage" hidden>
+            <section class="form-section settings-card" id="vault-storage-section" aria-labelledby="vault-storage-title" hidden>
+              <div class="settings-card-head">
+                <span class="settings-card-eyebrow">Stockage local</span>
+                <h3 id="vault-storage-title">Dossier partagé &amp; sauvegardes</h3>
+              </div>
 
-        <section class="form-section" id="vault-kiosk-section" hidden>
-          <h3>Mode tablette / kiosque (iPad / Surface)</h3>
-          <p class="muted small">Permet aux patients de remplir le formulaire sur une tablette au comptoir avec envoi chiffré direct ou QR spécifique à votre pharmacie.</p>
-          <p><label><input type="checkbox" id="kiosk-enabled"> Activer le mode tablette / kiosque pour cette pharmacie</label></p>
-          <div class="two-columns">
-            <div class="field">
-              <label for="kiosk-transport">Mode de liaison tablette</label>
-              <select id="kiosk-transport">
-                <option value="lan">Serveur local LAN — iPad / Surface (envoi direct sans QR)</option>
-                <option value="folder">Dossier partagé — Surface / Windows (sans serveur, envoi direct sans QR)</option>
-                <option value="qr">iPad sans serveur — QR chiffré pour cette pharmacie</option>
-              </select>
-            </div>
-            <div class="field" id="kiosk-lan-field">
-              <label for="kiosk-lan-url">URL locale du serveur (LAN / iPad)</label>
-              <input id="kiosk-lan-url" type="url" placeholder="https://192.168.1.50:8796">
-            </div>
-          </div>
-          <div class="actions">
-            <button type="button" id="kiosk-save" class="primary">Enregistrer et générer le jumelage</button>
-            <button type="button" id="kiosk-rotate-token" class="secondary">Régénérer le jeton kiosque</button>
-          </div>
-          <div id="kiosk-pairing-box" class="kiosk-pairing-card" hidden>
-            <canvas id="kiosk-pairing-qr" class="handoff-qr" role="img" aria-label="Code QR de jumelage tablette"></canvas>
-            <p><a id="kiosk-pairing-link" class="handoff-link" target="_blank" rel="noopener noreferrer"></a></p>
-            <div class="actions"><button type="button" id="kiosk-copy-link" class="secondary">Copier le lien tablette</button></div>
-            <p class="muted small" id="kiosk-lan-command-hint" hidden>Pour recevoir les formulaires directement depuis un iPad sur votre réseau local (HTTPS), exécutez sur un poste de la pharmacie :</p>
-            <pre id="kiosk-lan-command" class="kiosk-cmd" hidden tabindex="0"></pre>
-          </div>
-          <p class="status" id="kiosk-message" role="status" aria-live="polite"></p>
-          <div id="poster-card" class="poster-card" hidden>
-            <h4>Affiche salle d’attente (sans NIP)</h4>
-            <p class="muted small">Les patients balaient ce code QR avec leur téléphone. Leur demande est chiffrée directement pour votre pharmacie — aucun NIP requis.</p>
-            <canvas id="poster-qr" class="handoff-qr" role="img" aria-label="Code QR salle d’attente pour les patients"></canvas>
-            <p><a id="poster-link" class="handoff-link" target="_blank" rel="noopener noreferrer"></a></p>
-            <div class="actions">
-              <button type="button" id="poster-download" class="secondary">Télécharger l’affiche QR</button>
-              <button type="button" id="poster-copy" class="secondary">Copier le lien patient</button>
-              <button type="button" id="poster-print" class="secondary">Imprimer l’affiche</button>
-            </div>
-            <p class="status" id="poster-message" role="status" aria-live="polite"></p>
-          </div>
-        </section>
+              <div class="vault-primary-grid">
+                <div class="vault-subcard vault-subcard-sync">
+                  <div class="vault-subcard-head">
+                    <h4>Synchronisation &amp; dossier partagé</h4>
+                    <p id="vault-storage-meta" class="vault-meta-banner small"></p>
+                  </div>
+                  <div class="actions">
+                    <button type="button" id="vault-sync-now" class="secondary">Synchroniser</button>
+                    <button type="button" id="vault-compact-now" class="secondary">Compacter l’instantané</button>
+                    <button type="button" id="vault-migrate-folder" class="secondary">Relier un autre dossier partagé</button>
+                  </div>
+                </div>
 
-        <section class="form-section" id="opening-hours-section">
-          <h3>Heures d’ouverture de la pharmacie</h3>
-          <p class="muted small">Détermine automatiquement les plages offertes dans « Heure disponible ».</p>
-          <div class="field">
-            <label for="hours-slot-minutes">Fenêtre de plage horaire</label>
-            <select id="hours-slot-minutes">
-              <option value="10">10 minutes</option>
-              <option value="15">15 minutes</option>
-              <option value="20">20 minutes</option>
-              <option value="30">30 minutes</option>
-              <option value="45">45 minutes</option>
-              <option value="60">60 minutes</option>
-            </select>
-          </div>
-          <div class="hours-grid" id="opening-hours-grid"></div>
-          <button type="button" id="hours-save" class="secondary">Enregistrer les heures</button>
-          <p class="status" id="hours-message" role="status" aria-live="polite"></p>
-        </section>
+                <div class="vault-subcard vault-quick-export-card">
+                  <h4>Sauvegarde rapide</h4>
+                  <p id="vault-backup-health" class="muted small"></p>
+                  <div class="actions">
+                    <button type="button" id="vault-backup-run-now" class="secondary">Sauvegarder maintenant</button>
+                    <button type="button" id="vault-quick-export" class="primary">Télécharger une sauvegarde (.psbackup.enc)</button>
+                  </div>
+                </div>
+              </div>
 
-        <p><label class="consent"><input type="checkbox" id="settings-terms"> <span>J’accepte les <a href="/conditions" target="_blank" rel="noopener noreferrer">conditions de participation</a>.</span></label></p>
-        <p><label><input type="checkbox" id="callbacks"> Accepter les demandes de rappel</label></p>
-        <button type="button" id="save-settings">Enregistrer les paramètres</button>
+              <div id="vault-cloud-folder-warning" class="note vault-cloud-warning" role="status" hidden>
+                <p class="small"><strong>Dossier synchronisé détecté sans mot de passe :</strong> ce dossier semble synchronisé dans le nuage (OneDrive / Google Drive / Dropbox / iCloud). Activez un mot de passe d’équipe ci-dessous afin que la clé ne reste pas en clair à côté des fichiers.</p>
+                <button type="button" id="vault-cloud-pw-cta" class="secondary small-button">Activer un mot de passe</button>
+              </div>
+
+              <div class="settings-accordions">
+                <details id="vault-autobackup-details" class="settings-accordion">
+                  <summary class="settings-accordion-summary">
+                    <span class="settings-accordion-title">Sauvegardes automatiques et points de reprise</span>
+                    <span class="settings-accordion-hint">Dossier de sauvegarde, fréquence, rétention et rappel</span>
+                  </summary>
+                  <div class="settings-accordion-body">
+                    <div id="vault-autobackup-box" class="vault-backup-card vault-subcard">
+                      <div class="actions">
+                        <button type="button" id="vault-backup-pick-dir" class="secondary">Choisir un dossier de sauvegarde</button>
+                        <button type="button" id="vault-backup-reconnect-dir" class="secondary" hidden>Réautoriser le dossier</button>
+                        <button type="button" id="vault-backup-clear-dir" class="secondary" hidden>Déconnecter le dossier</button>
+                      </div>
+                      <div class="vault-backup-prefs-grid">
+                        <div class="field">
+                          <label for="vault-backup-schedule">Fréquence automatique</label>
+                          <select id="vault-backup-schedule">
+                            <option value="off">Désactivée (manuel seulement)</option>
+                            <option value="on-change">À chaque modification (30 s)</option>
+                            <option value="hourly">Toutes les heures</option>
+                            <option value="daily" selected>Une fois par jour (recommandé)</option>
+                            <option value="on-lock">Au verrouillage du tableau</option>
+                          </select>
+                        </div>
+                        <div class="field">
+                          <label for="vault-backup-retention">Rétention dossier</label>
+                          <select id="vault-backup-retention">
+                            <option value="10">10 dernières sauvegardes</option>
+                            <option value="30" selected>30 dernières sauvegardes</option>
+                            <option value="60">60 dernières sauvegardes</option>
+                            <option value="90">90 dernières sauvegardes</option>
+                          </select>
+                        </div>
+                        <div class="field">
+                          <label for="vault-backup-remind-days">Rappel copie externe</label>
+                          <select id="vault-backup-remind-days">
+                            <option value="0">Aucun rappel</option>
+                            <option value="3">Après 3 jours</option>
+                            <option value="7" selected>Après 7 jours</option>
+                            <option value="14">Après 14 jours</option>
+                            <option value="30">Après 30 jours</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="vault-checkpoints-bar">
+                        <p id="vault-checkpoints-status" class="muted small"></p>
+                        <button type="button" id="vault-checkpoint-now" class="secondary">Créer un point de reprise</button>
+                      </div>
+                    </div>
+                  </div>
+                </details>
+
+                <details id="vault-export-passphrase-details" class="settings-accordion">
+                  <summary class="settings-accordion-summary">
+                    <span class="settings-accordion-title">Exporter avec phrase secrète distincte</span>
+                    <span class="settings-accordion-hint">Protéger un fichier .psbackup.enc avec un mot de passe dédié</span>
+                  </summary>
+                  <div class="settings-accordion-body">
+                    <div class="two-columns vault-backup-row">
+                      <div class="field">
+                        <label for="vault-export-passphrase">Phrase secrète distincte (12 car. min.)</label>
+                        <input id="vault-export-passphrase" type="password" autocomplete="new-password" minlength="12">
+                      </div>
+                      <div class="field field-aligned">
+                        <button type="button" id="vault-export-backup" class="secondary">Télécharger avec phrase distincte</button>
+                      </div>
+                    </div>
+                  </div>
+                </details>
+
+                <details id="vault-restore-details" class="settings-accordion">
+                  <summary class="settings-accordion-summary">
+                    <span class="settings-accordion-title">Restaurer une sauvegarde ou un point de reprise</span>
+                    <span class="settings-accordion-hint">Un point de reprise local est créé avant chaque restauration</span>
+                  </summary>
+                  <div class="settings-accordion-body">
+                    <div class="vault-restore-box">
+                      <div id="vault-folder-backups-wrap" hidden>
+                        <p class="small"><strong>Sauvegardes dans le dossier connecté :</strong></p>
+                        <div id="vault-folder-backups-list" class="vault-backup-list"></div>
+                      </div>
+                      <div id="vault-checkpoints-wrap" hidden>
+                        <p class="small"><strong>Points de reprise dans ce navigateur :</strong></p>
+                        <div id="vault-checkpoints-list" class="vault-backup-list"></div>
+                      </div>
+                      <div class="two-columns">
+                        <div class="field"><label for="vault-restore-file">Fichier de sauvegarde</label><input id="vault-restore-file" type="file" accept=".enc,.json"></div>
+                        <div class="field"><label for="vault-restore-passphrase">Mot de passe ou clé PS-…</label><input id="vault-restore-passphrase" type="password" autocomplete="current-password"></div>
+                      </div>
+                      <div class="field">
+                        <label for="vault-restore-mode">Mode de restauration</label>
+                        <select id="vault-restore-mode">
+                          <option value="replace" selected>Remplacer les dossiers actuels (restauration complète)</option>
+                          <option value="merge">Fusionner avec les dossiers actuels (sans perte)</option>
+                        </select>
+                      </div>
+                      <div class="actions">
+                        <button type="button" id="vault-restore-preview" class="secondary">Vérifier la sauvegarde</button>
+                        <button type="button" id="vault-restore-confirm" class="primary" hidden>Restaurer cette sauvegarde</button>
+                      </div>
+                      <p id="vault-restore-summary" class="note" hidden></p>
+                    </div>
+                  </div>
+                </details>
+
+                <details id="vault-password-details" class="settings-accordion">
+                  <summary class="settings-accordion-summary">
+                    <span class="settings-accordion-title">Mot de passe d’équipe et verrouillage</span>
+                    <span class="settings-accordion-hint">Mot de passe d’ouverture et délai d’inactivité</span>
+                  </summary>
+                  <div class="settings-accordion-body">
+                    <div class="vault-pw-box">
+                      <p id="vault-pw-mode-status" class="muted small"></p>
+                      <div class="field">
+                        <label for="vault-idle-timeout">Verrouillage automatique après inactivité</label>
+                        <select id="vault-idle-timeout">
+                          <option value="0" selected>Désactivé (toute la session — par défaut)</option>
+                          <option value="1800000">30 minutes</option>
+                          <option value="3600000">1 heure</option>
+                          <option value="14400000">4 heures</option>
+                          <option value="43200000">12 heures (quart complet)</option>
+                        </select>
+                      </div>
+                      <div class="two-columns">
+                        <div class="field" id="vault-pw-current-field"><label for="vault-pw-current">Mot de passe actuel (ou clé PS-…)</label><input id="vault-pw-current" type="password" autocomplete="current-password"></div>
+                        <div class="field"><label for="vault-pw-next">Nouveau mot de passe (12 car. min.)</label><input id="vault-pw-next" type="password" autocomplete="new-password"></div>
+                      </div>
+                      <div class="actions">
+                        <button type="button" id="vault-pw-change" class="secondary">Mettre à jour le mot de passe</button>
+                        <button type="button" id="vault-pw-disable-btn" class="secondary" hidden>Retirer le mot de passe</button>
+                      </div>
+                      <div id="vault-settings-recovery-box" class="note vault-recovery-card vault-settings-recovery-box" hidden>
+                        <h4>Nouvelle clé de secours (à conserver en lieu sûr)</h4>
+                        <p class="small">Notez ou imprimez cette clé unique : elle permet de récupérer l’accès si le mot de passe d’équipe est oublié.</p>
+                        <p><code id="vault-settings-recovery-key" class="recovery-code"></code></p>
+                        <div class="actions">
+                          <button type="button" id="vault-settings-recovery-copy" class="secondary small-button">Copier</button>
+                          <button type="button" id="vault-settings-recovery-print" class="secondary small-button">Imprimer</button>
+                          <button type="button" id="vault-settings-recovery-dismiss" class="primary small-button">J’ai noté cette clé</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </details>
+
+                <details id="vault-remote-details" class="settings-accordion">
+                  <summary class="settings-accordion-summary">
+                    <span class="settings-accordion-title">Accès à distance (courriel + mot de passe)</span>
+                    <span class="settings-accordion-hint">Consulter et synchroniser vos dossiers hors de la pharmacie (chiffré de bout en bout)</span>
+                  </summary>
+                  <div class="settings-accordion-body">
+                    <div id="vault-remote-box" class="vault-remote-box">
+                      <p id="vault-remote-status" class="muted small"></p>
+                      <p class="hint small">Chiffrement de bout en bout : vos consultations restent chiffrées avec la clé de votre pharmacie avant tout envoi, et votre mot de passe n’est jamais transmis en clair au serveur.</p>
+                      <div id="vault-remote-enroll-panel" hidden>
+                        <div class="two-columns">
+                          <div class="field">
+                            <label for="vault-remote-email">Courriel de connexion à distance *</label>
+                            <input id="vault-remote-email" type="email" maxlength="254" autocomplete="email" placeholder="ex. pharmacien@exemple.ca">
+                          </div>
+                          <div class="field">
+                            <label for="vault-remote-password">Mot de passe d’équipe (12 car. min.) *</label>
+                            <input id="vault-remote-password" type="password" minlength="12" autocomplete="new-password" placeholder="Votre mot de passe d’équipe">
+                          </div>
+                        </div>
+                        <p class="hint small">Si votre dossier local s’ouvrait sans mot de passe, l’activation de l’accès à distance protégera également le dossier local avec ce mot de passe d’équipe.</p>
+                        <div class="actions">
+                          <button type="button" id="vault-remote-start" class="primary">Envoyer le code de vérification</button>
+                        </div>
+                        <div id="vault-remote-verify-box" class="vault-remote-verify-box" hidden>
+                          <p id="vault-remote-dev-code" class="note small" hidden></p>
+                          <div class="two-columns">
+                            <div class="field">
+                              <label for="vault-remote-code">Code de vérification à 6 chiffres</label>
+                              <input id="vault-remote-code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000">
+                            </div>
+                            <div class="field field-aligned">
+                              <button type="button" id="vault-remote-confirm" class="primary">Confirmer et activer l’accès à distance</button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <div id="vault-remote-active-panel" hidden>
+                        <p id="vault-remote-linked-email" class="small"></p>
+                        <p id="vault-remote-mirror-status" class="muted small"></p>
+                        <div class="actions">
+                          <button type="button" id="vault-remote-sync-now" class="secondary">Synchroniser avec le serveur</button>
+                          <button type="button" id="vault-remote-rotate-token" class="secondary">Régénérer le jeton de synchro</button>
+                          <button type="button" id="vault-remote-disable" class="secondary">Désactiver l’accès à distance</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </details>
+              </div>
+              <p class="status" id="vault-settings-message" role="status" aria-live="polite"></p>
+            </section>
+          </div>
+
+          <div id="settings-pane-stats" class="settings-tab-panel" role="tabpanel" data-settings-pane="stats" aria-labelledby="settings-tab-stats" hidden>
+            <section id="settings-stats-section" class="form-section settings-card settings-stats-card" aria-labelledby="settings-stats-title">
+              <div class="settings-card-head">
+                <span class="settings-card-eyebrow">Activité clinique</span>
+                <h3 id="settings-stats-title">Statistiques de la pharmacie</h3>
+              </div>
+              <div class="settings-stats-grid">
+                <div class="stat-kpi-card">
+                  <span class="stat-kpi-label">Consultations ouvertes</span>
+                  <strong class="stat-kpi-value" id="stat-cases-open">0</strong>
+                </div>
+                <div class="stat-kpi-card">
+                  <span class="stat-kpi-label">Complétées</span>
+                  <strong class="stat-kpi-value" id="stat-cases-done">0</strong>
+                </div>
+                <div class="stat-kpi-card stat-kpi-card-urgent">
+                  <span class="stat-kpi-label">Demandes urgentes</span>
+                  <strong class="stat-kpi-value" id="stat-cases-urgent">0</strong>
+                </div>
+                <div class="stat-kpi-card">
+                  <span class="stat-kpi-label">Suivis planifiés</span>
+                  <strong class="stat-kpi-value" id="stat-followups-count">0</strong>
+                </div>
+                <div class="stat-kpi-card">
+                  <span class="stat-kpi-label">Temps moyen</span>
+                  <strong class="stat-kpi-value" id="stat-avg-duration">—</strong>
+                </div>
+                <div class="stat-kpi-card stat-kpi-card-wide">
+                  <span class="stat-kpi-label">Répartition par catégorie</span>
+                  <ul id="stat-categories-breakdown" class="stat-categories-breakdown"></ul>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
       </section>
 
       <p id="result" role="status" tabindex="-1"></p>
@@ -1138,6 +2035,7 @@
       <div class="field">
         <label for="claim-ref">Code de la demande ou contenu du QR</label>
         <input type="text" id="claim-ref" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="Code 64 car., PSQ1:… ou PSV1:…">
+        <small class="muted">Compatible avec un lecteur de code-barres USB (clavier canadien-français ou anglais) ou par copier-coller.</small>
       </div>
       <div class="field" id="claim-pin-field" hidden>
         <label for="claim-pin">NIP du patient (6 chiffres pour QR hors ligne)</label>
@@ -1164,7 +2062,7 @@
       <h3 id="settings-qr-studio-title">Code QR à imprimer pour la salle d’attente</h3>
       <p class="muted small">Choisissez un format, vérifiez l’aperçu, puis imprimez ou téléchargez l’affiche.</p>
       <div id="settings-qr-templates" class="settings-qr-templates" role="radiogroup" aria-label="Modèle d’affiche QR">
-        <button type="button" class="qr-format-btn" data-settings-qr-template="poster-full" data-qr-template="poster-full" role="radio" aria-checked="true" aria-pressed="true">
+        <button type="button" class="qr-format-btn" data-settings-qr-template="poster-full" data-qr-template="poster-full" role="radio" aria-checked="true">
           <strong>Affiche complète</strong>
           <span>8,5 × 11 po · salle d’attente</span>
         </button>
@@ -1178,11 +2076,11 @@
         </button>
         <button type="button" class="qr-format-btn" data-settings-qr-template="label" data-qr-template="label" role="radio" aria-checked="false">
           <strong>Étiquette</strong>
-          <span>Compacte · imprimante d’étiquettes</span>
+          <span>Format compact</span>
         </button>
         <button type="button" class="qr-format-btn" data-settings-qr-template="receipt" data-qr-template="receipt" role="radio" aria-checked="false">
           <strong>Reçu</strong>
-          <span>Rouleau thermique 80 mm</span>
+          <span>80 mm</span>
         </button>
       </div>
       <div class="settings-qr-preview-stage">
@@ -1212,7 +2110,7 @@
       <h2 id="patient-link-modal-title">Dossier &amp; historique du patient</h2>
       <button type="button" class="secondary" id="patient-link-close" aria-label="Fermer">×</button>
     </div>
-    <details id="patient-link-details" class="details-compact patient-history" aria-labelledby="patient-history-title">
+    <details id="patient-link-details" class="details-compact patient-history" aria-labelledby="patient-history-title" open>
       <summary id="patient-history-title">Dossier &amp; historique du patient (<span id="case-patient-link">—</span>)</summary>
       <ul id="patient-history-list" class="list patient-history-list"></ul>
       <div class="field">
@@ -1238,19 +2136,19 @@
       <h2 id="patient-qr-title">Code QR — Formulaire patient</h2>
       <button type="button" class="secondary" id="patient-qr-close" aria-label="Fermer">×</button>
     </div>
-    <p class="muted small">Choisissez le format d’impression. Le patient scanne ce code QR avec son téléphone et remplit le formulaire lui-même.</p>
+    <p class="muted small">Choisissez un format d’impression ou envoyez le lien au patient.</p>
     <div id="qr-format-group" class="qr-format-group" role="radiogroup" aria-label="Format d’impression">
       <button type="button" class="qr-format-btn" data-qr-format="letter" role="radio" aria-checked="true">
         <strong>Papier standard</strong>
-        <span>8,5 × 11 po · feuille comptoir</span>
+        <span>8,5 × 11 po</span>
       </button>
       <button type="button" class="qr-format-btn" data-qr-format="label" role="radio" aria-checked="false">
         <strong>Étiquette pharmacie</strong>
-        <span>Compact · imprimante d’étiquettes</span>
+        <span>Format compact</span>
       </button>
       <button type="button" class="qr-format-btn" data-qr-format="receipt" role="radio" aria-checked="false">
         <strong>Reçu Rx</strong>
-        <span>Rouleau thermique Zebra ZD421 (80 mm)</span>
+        <span>80 mm</span>
       </button>
     </div>
     <p class="hint" id="patient-qr-format-hint"></p>
@@ -1284,8 +2182,8 @@
       </div>
       <div class="direct-link-controls">
         <div class="direct-link-channels" role="radiogroup" aria-label="Canal d’envoi direct">
-          <button type="button" id="direct-link-tab-sms" class="chip template-chip is-selected" data-direct-channel="sms" role="radio" aria-checked="true">SMS (Telnyx)</button>
-          <button type="button" id="direct-link-tab-email" class="chip template-chip" data-direct-channel="email" role="radio" aria-checked="false">Courriel (Resend)</button>
+          <button type="button" id="direct-link-tab-sms" class="chip template-chip is-selected" data-direct-channel="sms" role="radio" aria-checked="true">SMS</button>
+          <button type="button" id="direct-link-tab-email" class="chip template-chip" data-direct-channel="email" role="radio" aria-checked="false">Courriel</button>
         </div>
         <select id="direct-link-lang" aria-label="Langue du message">
           <option value="fr">Français</option>
@@ -1296,7 +2194,7 @@
         <input id="direct-link-dest" type="tel" inputmode="tel" autocomplete="off" maxlength="160" placeholder="514-555-0199" aria-label="Numéro de cellulaire ou courriel du patient">
         <button type="button" id="direct-link-send-btn" class="primary">Envoyer par SMS</button>
       </div>
-      <p id="direct-link-hint" class="small muted">Aucun renseignement clinique n’est inclus. Lien court sécurisé Pharmasoins.</p>
+      <p id="direct-link-hint" class="small muted">Aucun renseignement clinique n’est inclus.</p>
       <p id="direct-link-status" class="status small" role="status" aria-live="polite"></p>
     </section>
     <p class="small muted qr-direct-link-row">Lien direct : <a id="patient-qr-link" class="handoff-link" target="_blank" rel="noopener noreferrer"></a></p>
@@ -1304,8 +2202,6 @@
       <button type="button" id="patient-qr-print" class="primary">Imprimer</button>
       <button type="button" id="patient-qr-download" class="secondary">Télécharger PNG</button>
       <button type="button" id="patient-qr-copy" class="secondary">Copier le lien</button>
-      <button type="button" id="patient-qr-email" class="secondary">Envoyer par courriel</button>
-      <button type="button" id="patient-qr-sms" class="secondary">Envoyer par SMS</button>
       <button type="button" id="patient-qr-cancel" class="secondary">Fermer</button>
     </div>
     <p class="note" id="patient-qr-message" role="status" aria-live="polite"></p>
@@ -1313,197 +2209,246 @@
 
   <dialog id="assisted-dialog" class="staff-modal assisted-modal" aria-labelledby="assisted-modal-title">
     <div class="dashboard-topbar">
-      <h2 id="assisted-modal-title">Mode assisté</h2>
+      <div>
+        <h2 id="assisted-modal-title">Mode assisté</h2>
+        <p class="muted small assisted-direct-note">Collecte rapide au comptoir — même structure clinique que le formulaire patient.</p>
+      </div>
       <button type="button" class="secondary" id="assisted-close" aria-label="Fermer">×</button>
     </div>
     <form id="assisted-form" novalidate>
-      <p class="muted small assisted-direct-note">Enregistrement rapide au comptoir dans Consultations (sans code QR).</p>
-
-      <h3 class="assisted-section-title">1. Identification et sécurité du patient</h3>
-      <div class="two-columns">
-        <div class="field">
-          <label for="assisted-ramq">Numéro d’assurance maladie (RAMQ) *</label>
-          <input id="assisted-ramq" autocomplete="off" maxlength="14" placeholder="ABVD 1234 2345">
-          <label class="check-inline small assisted-no-ramq-check"><input type="checkbox" id="assisted-no-ramq"> Pas de carte RAMQ</label>
-          <div class="identity-derived" id="assisted-ramq-century" hidden>
-            <p class="hint" id="assisted-ramq-century-text"></p>
-            <div class="row" id="assisted-ramq-century-choices" role="group" aria-labelledby="assisted-ramq-century-text"></div>
+      <div class="assisted-step-card">
+        <h3 class="assisted-section-title"><span class="stage-step-num" aria-hidden="true">1</span> Identification du patient</h3>
+        <div class="two-columns">
+          <div class="field">
+            <label for="assisted-ramq">Numéro d’assurance maladie (RAMQ) *</label>
+            <input id="assisted-ramq" autocomplete="off" maxlength="14" placeholder="ABCD 1234 5678">
+            <label class="check-inline small assisted-no-ramq-check"><input type="checkbox" id="assisted-no-ramq"> Pas de carte RAMQ</label>
+            <p class="hint" id="assisted-ramq-hint" hidden></p>
+            <div class="identity-derived" id="assisted-ramq-century" hidden>
+              <p class="hint" id="assisted-ramq-century-text"></p>
+              <div class="row" id="assisted-ramq-century-choices" role="group" aria-labelledby="assisted-ramq-century-text"></div>
+            </div>
+          </div>
+          <div class="field">
+            <label for="assisted-phone">Téléphone *</label>
+            <input id="assisted-phone" type="tel" inputmode="tel" autocomplete="off" maxlength="24" placeholder="(514) 555-0199" required>
+          </div>
+          <div class="field" id="assisted-dob-wrap" hidden>
+            <label for="assisted-dob">Date de naissance *</label>
+            <input id="assisted-dob" type="text" inputmode="numeric" maxlength="10" placeholder="AAAA-MM-JJ" data-smart-date="1" autocomplete="off">
+          </div>
+          <div class="field assisted-sex-field">
+            <label for="assisted-sex" id="assisted-sex-label">Sexe biologique</label>
+            <div id="assisted-sex-pills" class="toggle-group sex-toggle-group" role="group" aria-labelledby="assisted-sex-label">
+              <button type="button" class="toggle-pill" data-assisted-sex="female" aria-pressed="false">Féminin</button>
+              <button type="button" class="toggle-pill" data-assisted-sex="male" aria-pressed="false">Masculin</button>
+              <button type="button" class="toggle-pill" data-assisted-sex="other" aria-pressed="false">Autre</button>
+            </div>
+            <select id="assisted-sex" class="assisted-select-proxy" tabindex="-1"><option value="">—</option><option value="female">Féminin</option><option value="male">Masculin</option><option value="other">Autre</option></select>
           </div>
         </div>
-        <div class="field">
-          <label for="assisted-phone">Téléphone *</label>
-          <input id="assisted-phone" type="tel" inputmode="tel" autocomplete="off" maxlength="24" placeholder="(514) 555-0199" required>
+
+        <div id="assisted-fallback-identity" class="two-columns" hidden>
+          <div class="field"><label for="assisted-first-name">Prénom *</label><input id="assisted-first-name" autocomplete="off" maxlength="60"></div>
+          <div class="field"><label for="assisted-last-name">Nom *</label><input id="assisted-last-name" autocomplete="off" maxlength="60"></div>
         </div>
-        <div class="field" id="assisted-dob-wrap" hidden>
-          <label for="assisted-dob">Date de naissance</label>
-          <input id="assisted-dob" type="text" inputmode="numeric" maxlength="10" placeholder="AAAA-MM-JJ" data-smart-date="1" autocomplete="off">
-        </div>
-        <div class="field">
-          <label for="assisted-sex">Sexe (facultatif)</label>
-          <select id="assisted-sex"><option value="">—</option><option value="female">Féminin</option><option value="male">Masculin</option><option value="other">Autre</option></select>
-        </div>
+
+        <details id="assisted-extra-id-details" class="assisted-details-box">
+          <summary>Coordonnées complémentaires &amp; biométrie</summary>
+          <div class="two-columns">
+            <div class="field"><label for="assisted-email">Courriel</label><input id="assisted-email" type="email" autocomplete="off" maxlength="254" placeholder="patient@exemple.com"></div>
+            <div class="field"><label for="assisted-postal">Code postal</label><input id="assisted-postal" autocomplete="off" maxlength="12" placeholder="H2X 1Y4"></div>
+          </div>
+          <div class="field assisted-address-field">
+            <label for="assisted-address">Adresse</label>
+            <input id="assisted-address" autocomplete="off" maxlength="300" placeholder="Rue, ville, Québec…">
+            <div id="assisted-places-suggestions" class="places-suggestions" role="listbox" hidden></div>
+          </div>
+          <div class="two-columns">
+            <div class="field"><label for="assisted-height">Taille (cm, pi/po ou po)</label><input id="assisted-height" type="text" inputmode="decimal" maxlength="32" placeholder="ex. 175 cm, 5'10&quot; ou 69 po"><div class="bio-unit-row" data-bio-for="assisted-height" data-bio-kind="height"><span class="bio-unit-pills"><button type="button" class="bio-unit-pill" data-bio-unit="cm" aria-pressed="false">cm</button><button type="button" class="bio-unit-pill" data-bio-unit="in" aria-pressed="false">pi/po</button></span><span class="bio-unit-live" id="assisted-height-live"></span></div></div>
+            <div class="field"><label for="assisted-weight">Poids (kg ou lb)</label><input id="assisted-weight" type="text" inputmode="decimal" maxlength="32" placeholder="ex. 72 kg ou 160 lb"><div class="bio-unit-row" data-bio-for="assisted-weight" data-bio-kind="weight"><span class="bio-unit-pills"><button type="button" class="bio-unit-pill" data-bio-unit="kg" aria-pressed="false">kg</button><button type="button" class="bio-unit-pill" data-bio-unit="lb" aria-pressed="false">lb</button></span><span class="bio-unit-live" id="assisted-weight-live"></span></div></div>
+          </div>
+        </details>
       </div>
 
-      <div id="assisted-fallback-identity" class="two-columns" hidden>
-        <div class="field"><label for="assisted-first-name">Prénom *</label><input id="assisted-first-name" autocomplete="off" maxlength="60"></div>
-        <div class="field"><label for="assisted-last-name">Nom *</label><input id="assisted-last-name" autocomplete="off" maxlength="60"></div>
-      </div>
+      <div class="assisted-step-card">
+        <h3 class="assisted-section-title"><span class="stage-step-num" aria-hidden="true">2</span> Motif &amp; questions ciblées</h3>
+        <div class="field">
+          <span class="field-label-inline" id="assisted-intent-label">Catégorie de consultation</span>
+          <div id="assisted-intent-pills" class="assisted-intent-wrap" role="radiogroup" aria-labelledby="assisted-intent-label">
+            <div class="category-cards assisted-category-grid">
+              <button type="button" class="category-card" data-assisted-intent="consultation" role="radio" aria-checked="true">
+                <span class="category-card-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12h6"/><path d="M12 9v6"/><rect x="3" y="3" width="18" height="18" rx="4"/></svg></span>
+                <strong class="category-card-title">Consultation</strong>
+                <span class="category-card-desc">Symptôme, condition mineure ou médicament</span>
+              </button>
+              <button type="button" class="category-card" data-assisted-intent="nouveau-dossier" role="radio" aria-checked="false">
+                <span class="category-card-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg></span>
+                <strong class="category-card-title">Nouveau dossier</strong>
+                <span class="category-card-desc">Transfert de pharmacie ou nouvelle ordonnance</span>
+              </button>
+              <button type="button" class="category-card" data-assisted-intent="voyage" role="radio" aria-checked="false">
+                <span class="category-card-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
+                <strong class="category-card-title">Santé voyage</strong>
+                <span class="category-card-desc">Vaccins, paludisme et prévention avant départ</span>
+              </button>
+              <button type="button" class="category-card" data-assisted-intent="cou" role="radio" aria-checked="false">
+                <span class="category-card-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></span>
+                <strong class="category-card-title">Contraception orale d’urgence</strong>
+                <span class="category-card-desc">Évaluation rapide et confidentielle (COU)</span>
+              </button>
+            </div>
+            <div class="assisted-intent-extra">
+              <button type="button" class="intent-pill-btn" data-assisted-intent="vaccination" role="radio" aria-checked="false">Vaccination</button>
+              <button type="button" class="intent-pill-btn" data-assisted-intent="chronic-followup" role="radio" aria-checked="false">Suivi</button>
+              <button type="button" class="intent-pill-btn" data-assisted-intent="other" role="radio" aria-checked="false">Autre</button>
+            </div>
+          </div>
+          <input type="hidden" id="assisted-intent" value="consultation">
+        </div>
 
-      <details id="assisted-extra-id-details" class="assisted-details-box">
-        <summary>Coordonnées complémentaires &amp; biométrie (facultatif)</summary>
+        <div class="field">
+          <div class="eval-label-row">
+            <label for="assisted-reason">Motif principal de la consultation *</label>
+            <div class="actions">
+              <button type="button" id="assisted-dictate-btn" class="secondary compact-btn" aria-pressed="false">
+                <svg class="assist-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+                <span>Dicter</span>
+              </button>
+            </div>
+          </div>
+          <textarea id="assisted-reason" rows="2" maxlength="1000" required placeholder="Symptôme, condition ou demande clinique…"></textarea>
+          <span id="assisted-dictate-status" class="small muted" role="status" aria-live="polite"></span>
+        </div>
+
+        <div id="assisted-ai-wrap" class="assisted-ai-wrap" hidden>
+          <div class="assisted-ai-head">
+            <strong>Questions ciblées IA</strong>
+            <button type="button" id="assisted-ai-refresh" class="secondary compact-btn">Actualiser</button>
+          </div>
+          <p id="assisted-ai-status" class="small muted"></p>
+          <div id="assisted-ai-list" class="assisted-ai-list"></div>
+        </div>
+
         <div class="two-columns">
-          <div class="field"><label for="assisted-email">Courriel</label><input id="assisted-email" type="email" autocomplete="off" maxlength="254" placeholder="patient@exemple.com"></div>
-          <div class="field"><label for="assisted-postal">Code postal</label><input id="assisted-postal" autocomplete="off" maxlength="12" placeholder="H2X 1Y4"></div>
+          <div class="field">
+            <label for="assisted-for-self">Cette demande est-elle pour le patient ?</label>
+            <select id="assisted-for-self">
+              <option value="">—</option>
+              <option value="self">Pour le patient</option>
+              <option value="other">Pour une autre personne</option>
+            </select>
+          </div>
+          <div class="field"><label for="assisted-onset">Depuis quand la situation dure-t-elle ?</label><input id="assisted-onset" maxlength="200" placeholder="ex. depuis 3 jours"></div>
+          <div class="field"><label for="assisted-product">Produit ou médicament concerné</label><input id="assisted-product" maxlength="300"></div>
+          <div class="field" id="assisted-product-rec-wrap" hidden><label for="assisted-product-rec">Qui a recommandé ce produit ?</label><input id="assisted-product-rec" maxlength="200"></div>
+          <div class="field">
+            <label for="assisted-course">Comment a-t-elle commencé ?</label>
+            <select id="assisted-course">
+              <option value="">—</option>
+              <option value="sudden">Soudain</option>
+              <option value="progressive">Progressif</option>
+              <option value="unknown">Ne sait pas</option>
+            </select>
+          </div>
         </div>
-        <div class="field assisted-address-field">
-          <label for="assisted-address">Adresse</label>
-          <input id="assisted-address" autocomplete="off" maxlength="300" placeholder="Rue, ville, Québec…">
-          <div id="assisted-places-suggestions" class="places-suggestions" hidden></div>
-        </div>
-        <div class="two-columns">
-          <div class="field"><label for="assisted-height">Taille (cm, pi/po ou po)</label><input id="assisted-height" type="text" inputmode="decimal" maxlength="32" placeholder="ex. 175 cm, 5'10&quot; ou 69 po"><div class="bio-unit-row" data-bio-for="assisted-height" data-bio-kind="height"><span class="bio-unit-pills"><button type="button" class="bio-unit-pill" data-bio-unit="cm" aria-pressed="false">cm</button><button type="button" class="bio-unit-pill" data-bio-unit="in" aria-pressed="false">pi/po</button></span><span class="bio-unit-live" id="assisted-height-live"></span></div></div>
-          <div class="field"><label for="assisted-weight">Poids (kg ou lb)</label><input id="assisted-weight" type="text" inputmode="decimal" maxlength="32" placeholder="ex. 72 kg ou 160 lb"><div class="bio-unit-row" data-bio-for="assisted-weight" data-bio-kind="weight"><span class="bio-unit-pills"><button type="button" class="bio-unit-pill" data-bio-unit="kg" aria-pressed="false">kg</button><button type="button" class="bio-unit-pill" data-bio-unit="lb" aria-pressed="false">lb</button></span><span class="bio-unit-live" id="assisted-weight-live"></span></div></div>
-        </div>
-      </details>
-
-      <h3 class="assisted-section-title">2. Type de consultation, motif et questions ciblées</h3>
-      <div class="field">
-        <span class="field-label-inline" id="assisted-intent-label">Type de consultation</span>
-        <div id="assisted-intent-pills" class="assisted-intent-pills" role="radiogroup" aria-labelledby="assisted-intent-label">
-          <button type="button" class="intent-pill-btn" data-assisted-intent="consultation" role="radio" aria-checked="true">Consultation générale</button>
-          <button type="button" class="intent-pill-btn" data-assisted-intent="vaccination" role="radio" aria-checked="false">Vaccination</button>
-          <button type="button" class="intent-pill-btn" data-assisted-intent="cou" role="radio" aria-checked="false">COU</button>
-          <button type="button" class="intent-pill-btn" data-assisted-intent="chronic-followup" role="radio" aria-checked="false">Suivi</button>
-          <button type="button" class="intent-pill-btn" data-assisted-intent="other" role="radio" aria-checked="false">Autre</button>
-        </div>
-        <input type="hidden" id="assisted-intent" value="consultation">
-      </div>
-      <div class="field"><label for="assisted-reason">Motif principal de la consultation *</label><textarea id="assisted-reason" rows="2" maxlength="1000" required placeholder="Symptôme, condition ou demande clinique…"></textarea></div>
-
-      <div id="assisted-ai-wrap" class="assisted-ai-wrap" hidden>
-        <div class="assisted-ai-head">
-          <strong>Questions ciblées IA</strong>
-          <button type="button" id="assisted-ai-refresh" class="secondary compact-btn">Actualiser</button>
-        </div>
-        <p id="assisted-ai-status" class="small muted"></p>
-        <div id="assisted-ai-list" class="assisted-ai-list"></div>
-      </div>
-
-      <div class="two-columns">
-        <div class="field">
-          <label for="assisted-for-self">Cette demande est-elle pour le patient ?</label>
-          <select id="assisted-for-self">
-            <option value="">—</option>
-            <option value="self">Pour le patient</option>
-            <option value="other">Pour une autre personne</option>
-          </select>
-        </div>
-        <div class="field"><label for="assisted-onset">Depuis quand la situation dure-t-elle ?</label><input id="assisted-onset" maxlength="200" placeholder="ex. depuis 3 jours"></div>
-        <div class="field"><label for="assisted-product">Produit ou médicament concerné</label><input id="assisted-product" maxlength="300"></div>
-        <div class="field" id="assisted-product-rec-wrap" hidden><label for="assisted-product-rec">Qui a recommandé ce produit ?</label><input id="assisted-product-rec" maxlength="200"></div>
-        <div class="field">
-          <label for="assisted-course">Comment a-t-elle commencé ?</label>
-          <select id="assisted-course">
-            <option value="">—</option>
-            <option value="sudden">Soudain</option>
-            <option value="progressive">Progressif</option>
-            <option value="unknown">Ne sait pas</option>
-          </select>
-        </div>
-      </div>
-      <details id="assisted-symptoms-details" class="assisted-details-box">
-        <summary>Description détaillée des symptômes et contexte (facultatif)</summary>
-        <div class="two-columns">
-          <div class="field"><label for="assisted-location">Où se situe le problème ?</label><input id="assisted-location" maxlength="200"></div>
-          <div class="field"><label for="assisted-quality">Comment décririez-vous ce que vous ressentez ?</label><input id="assisted-quality" maxlength="200"></div>
-          <div class="field"><label for="assisted-intensity">Intensité (0 à 10)</label><input id="assisted-intensity" type="number" min="0" max="10" step="1"></div>
-          <div class="field"><label for="assisted-onset-circumstances">Circonstances de début</label><input id="assisted-onset-circumstances" maxlength="300"></div>
-          <div class="field"><label for="assisted-aggravating">Qu’est-ce qui aggrave ?</label><input id="assisted-aggravating" maxlength="300"></div>
-          <div class="field"><label for="assisted-relieving">Qu’est-ce qui soulage ?</label><input id="assisted-relieving" maxlength="300"></div>
-          <div class="field"><label for="assisted-associated">Symptômes associés</label><input id="assisted-associated" maxlength="1000" placeholder="Fièvre, essoufflement, douleur…"></div>
-          <div class="field"><label for="assisted-labs">Valeurs ou résultats pertinents</label><input id="assisted-labs" maxlength="500" placeholder="Pression artérielle, glycémie…"></div>
-        </div>
-        <div class="field"><label for="assisted-tried">Traitements déjà essayés (dose, durée, effet)</label><textarea id="assisted-tried" rows="2" maxlength="1000"></textarea></div>
-        <div class="field"><label for="assisted-other">Autres renseignements pour le pharmacien</label><textarea id="assisted-other" rows="2" maxlength="1000"></textarea></div>
-      </details>
-
-      <div class="dashboard-topbar">
-        <h3 class="assisted-section-title">3. Sécurité, triage et habitudes de vie</h3>
-        <button type="button" id="assisted-none-all" class="secondary">Non à tout</button>
-      </div>
-      <div class="collecte-grid" id="assisted-triage-grid">
-        <div class="collecte-item" data-triage-key="allergies">
-          <span>Allergies connues</span>
-          <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
-          <div class="collecte-detail" hidden><input id="assisted-allergies-detail" maxlength="1000" placeholder="Précisez les allergies…"></div>
-        </div>
-        <div class="collecte-item" data-triage-key="intolerances">
-          <span>Intolérances</span>
-          <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
-          <div class="collecte-detail" hidden><input id="assisted-intolerances-detail" maxlength="1000" placeholder="Précisez les intolérances…"></div>
-        </div>
-        <div class="collecte-item" data-triage-key="pregnant">
-          <span>Enceinte</span>
-          <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
-          <div class="collecte-detail" hidden><input id="assisted-due-date" type="text" inputmode="numeric" maxlength="10" placeholder="DPA (AAAA-MM-JJ)" data-smart-date="1" autocomplete="off"></div>
-        </div>
-        <div class="collecte-item" data-triage-key="breastfeeding">
-          <span>Allaitement</span>
-          <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
-        </div>
-        <div class="collecte-item" data-triage-key="alreadyConsulted">
-          <span>Déjà consulté</span>
-          <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
-        </div>
-        <div class="collecte-item" data-triage-key="familyDoctorAware">
-          <span>Médecin informé</span>
-          <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
-        </div>
-      </div>
-      <div class="collecte-grid" id="assisted-lifestyle-grid">
-        <div class="collecte-item" data-triage-key="smoking">
-          <span>Tabac</span>
-          <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="former" aria-pressed="false">Ancien</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
-          <div class="collecte-detail" hidden><input id="assisted-smoking-amount" maxlength="100" placeholder="Combien par jour ou par semaine ?"></div>
-        </div>
-        <div class="collecte-item" data-triage-key="alcohol">
-          <span>Alcool</span>
-          <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
-          <div class="collecte-detail" hidden><input id="assisted-alcohol-per-week" maxlength="100" placeholder="Consommations par semaine"></div>
-        </div>
-        <div class="collecte-item" data-triage-key="otherPharmacy">
-          <span>Autre pharmacie</span>
-          <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
-          <div class="collecte-detail" hidden><input id="assisted-other-pharmacy-details" maxlength="500" placeholder="Lesquels ou à quelle pharmacie ?"></div>
-        </div>
-        <div class="collecte-item" data-triage-key="medsChanged">
-          <span>Rx cessés / modifiés</span>
-          <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
-          <div class="collecte-detail" hidden><input id="assisted-meds-changed-details" maxlength="500" placeholder="Précisez les médicaments"></div>
-        </div>
-        <div class="collecte-item" data-triage-key="otcNatural">
-          <span>MVL / naturels</span>
-          <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
-          <div class="collecte-detail" hidden><input id="assisted-otc-natural-details" maxlength="500" placeholder="Précisez les MVL ou produits naturels"></div>
-        </div>
+        <details id="assisted-symptoms-details" class="assisted-details-box">
+          <summary>Précisions complémentaires</summary>
+          <div class="two-columns">
+            <div class="field"><label for="assisted-location">Localisation</label><input id="assisted-location" maxlength="200"></div>
+            <div class="field"><label for="assisted-quality">Nature du symptôme</label><input id="assisted-quality" maxlength="200"></div>
+            <div class="field"><label for="assisted-intensity">Intensité (0 à 10)</label><input id="assisted-intensity" type="number" min="0" max="10" step="1"></div>
+            <div class="field"><label for="assisted-onset-circumstances">Circonstances de début</label><input id="assisted-onset-circumstances" maxlength="300"></div>
+            <div class="field"><label for="assisted-aggravating">Qu’est-ce qui aggrave ?</label><input id="assisted-aggravating" maxlength="300"></div>
+            <div class="field"><label for="assisted-relieving">Qu’est-ce qui soulage ?</label><input id="assisted-relieving" maxlength="300"></div>
+            <div class="field"><label for="assisted-associated">Symptômes associés</label><input id="assisted-associated" maxlength="1000" placeholder="Fièvre, essoufflement, douleur…"></div>
+            <div class="field"><label for="assisted-labs">Valeurs mesurées (TA, glycémie…)</label><input id="assisted-labs" maxlength="500" placeholder="Pression artérielle, glycémie…"></div>
+          </div>
+          <div class="field"><label for="assisted-tried">Traitements déjà essayés (dose, durée, effet)</label><textarea id="assisted-tried" rows="2" maxlength="1000"></textarea></div>
+          <div class="field"><label for="assisted-other">Autres renseignements pour le pharmacien</label><textarea id="assisted-other" rows="2" maxlength="1000"></textarea></div>
+        </details>
       </div>
 
-      <div class="assisted-priority-row">
-        <button type="button" id="assisted-urgent-toggle" class="urgent-toggle-btn" aria-pressed="false">Urgent</button>
-        <input type="hidden" id="assisted-urgency" value="non-urgent">
+      <div class="assisted-step-card">
+        <div class="dashboard-topbar">
+          <h3 class="assisted-section-title"><span class="stage-step-num" aria-hidden="true">3</span> Sécurité, habitudes &amp; validation</h3>
+          <button type="button" id="assisted-none-all" class="secondary compact-btn">Non à tout</button>
+        </div>
+        <div class="collecte-grid" id="assisted-triage-grid">
+          <div class="collecte-item" data-triage-key="allergies">
+            <span>Allergies connues</span>
+            <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
+            <div class="collecte-detail" hidden><input id="assisted-allergies-detail" maxlength="1000" placeholder="Précisez les allergies…" aria-label="Précisions sur les allergies connues"></div>
+          </div>
+          <div class="collecte-item" data-triage-key="intolerances">
+            <span>Intolérances</span>
+            <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
+            <div class="collecte-detail" hidden><input id="assisted-intolerances-detail" maxlength="1000" placeholder="Précisez les intolérances…" aria-label="Précisions sur les intolérances"></div>
+          </div>
+          <div class="collecte-item" data-triage-key="pregnant">
+            <span>Enceinte</span>
+            <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
+            <div class="collecte-detail" hidden><input id="assisted-due-date" type="text" inputmode="numeric" maxlength="10" placeholder="DPA (AAAA-MM-JJ)" data-smart-date="1" autocomplete="off" aria-label="Date prévue d’accouchement (AAAA-MM-JJ)"></div>
+          </div>
+          <div class="collecte-item" data-triage-key="breastfeeding">
+            <span>Allaitement</span>
+            <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
+          </div>
+          <div class="collecte-item" data-triage-key="alreadyConsulted">
+            <span>Déjà consulté</span>
+            <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
+          </div>
+          <div class="collecte-item" data-triage-key="familyDoctorAware">
+            <span>Médecin informé</span>
+            <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
+          </div>
+        </div>
+        <div class="collecte-grid" id="assisted-lifestyle-grid">
+          <div class="collecte-item" data-triage-key="smoking">
+            <span>Tabac</span>
+            <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="former" aria-pressed="false">Ancien</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
+            <div class="collecte-detail" hidden><input id="assisted-smoking-amount" maxlength="100" placeholder="Combien par jour ou par semaine ?" aria-label="Consommation de tabac par jour ou par semaine"></div>
+          </div>
+          <div class="collecte-item" data-triage-key="alcohol">
+            <span>Alcool</span>
+            <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
+            <div class="collecte-detail" hidden><input id="assisted-alcohol-per-week" maxlength="100" placeholder="Consommations par semaine" aria-label="Nombre de consommations d’alcool par semaine"></div>
+          </div>
+          <div class="collecte-item" data-triage-key="otherPharmacy">
+            <span>Autre pharmacie</span>
+            <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
+            <div class="collecte-detail" hidden><input id="assisted-other-pharmacy-details" maxlength="500" placeholder="Lesquels ou à quelle pharmacie ?" aria-label="Médicaments ou coordonnées de l’autre pharmacie"></div>
+          </div>
+          <div class="collecte-item" data-triage-key="medsChanged">
+            <span>Rx cessés / modifiés</span>
+            <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
+            <div class="collecte-detail" hidden><input id="assisted-meds-changed-details" maxlength="500" placeholder="Précisez les médicaments" aria-label="Médicaments cessés ou modifiés"></div>
+          </div>
+          <div class="collecte-item" data-triage-key="otcNatural">
+            <span>MVL / naturels</span>
+            <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
+            <div class="collecte-detail" hidden><input id="assisted-otc-natural-details" maxlength="500" placeholder="Précisez les MVL ou produits naturels" aria-label="Médicaments en vente libre ou produits naturels"></div>
+          </div>
+        </div>
+
+        <div class="assisted-priority-row">
+          <button type="button" id="assisted-urgent-toggle" class="urgent-toggle-btn" aria-pressed="false">Urgent</button>
+          <input type="hidden" id="assisted-urgency" value="non-urgent">
+        </div>
+        <div class="field"><label for="assisted-note">Note Tech / ATP</label><textarea id="assisted-note" rows="2" maxlength="1000"></textarea></div>
+        <label class="check-inline consent"><input type="checkbox" id="assisted-consent"> <span>Le patient consent verbalement à la collecte et au dossier.</span></label>
+        <div id="assisted-missing-alert" class="form-missing-alert" role="alert" hidden></div>
+        <div class="actions">
+          <button type="button" id="assisted-submit" class="primary">Créer la consultation</button>
+          <button type="button" id="assisted-cancel" class="secondary">Annuler</button>
+        </div>
+        <p class="status" id="assisted-message" role="status" aria-live="polite"></p>
       </div>
-      <div class="field"><label for="assisted-note">Note tech (facultatif)</label><textarea id="assisted-note" rows="2" maxlength="1000"></textarea></div>
-      <label class="check-inline consent"><input type="checkbox" id="assisted-consent"> <span>Le patient consent verbalement à la collecte et au dossier.</span></label>
-      <div id="assisted-missing-alert" class="form-missing-alert" role="alert" hidden></div>
-      <div class="actions">
-        <button type="button" id="assisted-submit" class="primary">Enregistrer dans les consultations</button>
-        <button type="button" id="assisted-cancel" class="secondary">Annuler</button>
-      </div>
-      <p class="status" id="assisted-message" role="status" aria-live="polite"></p>
     </form>
   </dialog>
 
   <section id="patient-qr-print-sheet" class="patient-qr-print-sheet" hidden aria-hidden="true"></section>
+  <section id="settings-qr-print-sheet" class="settings-qr-print-sheet" hidden aria-hidden="true"></section>
 
   <dialog id="toolbox-dialog" class="staff-modal toolbox-modal" aria-labelledby="toolbox-modal-title">
     <div class="dashboard-topbar">
@@ -1555,7 +2500,7 @@
     </details>
   </dialog>
 
-  <script type="module" src="/tableau.js?v=20261205-v11"></script>
-  <script type="module" src="/site-lang.js?v=20261206-ux1"></script>
+  <script type="module" src="/tableau.js?v=20261207-audit"></script>
+  <script type="module" src="/site-lang.js?v=20261207-audit"></script>
 </body>
 </html>

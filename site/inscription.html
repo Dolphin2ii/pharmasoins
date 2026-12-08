@@ -10,8 +10,8 @@
   <meta name="description" content="Inscrivez votre pharmacie à Pharmasoins : vérification du numéro et de l’adresse, création du compte et accès aux demandes de consultation.">
   <link rel="canonical" href="https://pharmasoins.ca/inscription">
   <title>Inscrire ma pharmacie — Pharmasoins</title>
-  <link rel="stylesheet" href="/intake.css?v=20261206-ux1">
-  <script src="/theme.js?v=20261201-overhaul"></script>
+  <link rel="stylesheet" href="/intake.css?v=20261207-audit">
+  <script src="/theme.js?v=20261207-audit"></script>
 </head>
 <body class="discovery">
   <a class="skip" href="#main">Aller au contenu</a>
@@ -29,20 +29,24 @@
     <p id="register-pending" class="banner" role="note" hidden>Une demande de consultation vous attend. Elle sera prête à ajouter à votre pharmacie dès la confirmation terminée.</p>
     <p id="register-closed" class="notice" role="note" hidden>L’inscription en ligne des pharmacies n’est pas encore ouverte.</p>
     <p id="register-verifying" class="note" role="status" aria-live="polite" hidden>Traitement en cours…</p>
+    <aside id="register-no-account-banner" class="signup-trust-banner" aria-label="Démarrage sans compte" hidden>
+      <h2>Aucun compte requis : ouvrez directement votre dossier local partagé</h2>
+      <p>Vous n’avez pas besoin de créer de compte ni d’entrer de courriel. Pointez simplement votre navigateur vers le dossier partagé de votre pharmacie.</p>
+      <p><a id="register-direct-tableau" class="button primary" href="/tableau">Ouvrir mon dossier local partagé (sans compte)</a></p>
+    </aside>
 
     <form id="register-form" novalidate hidden>
       <aside id="register-trust-banner" class="signup-trust-banner" aria-label="Engagement de confidentialité">
-        <h2>Pourquoi créer votre espace pharmacie ?</h2>
+        <h2>Comment fonctionne votre espace pharmacie ?</h2>
         <ul>
-          <li><strong>Coffre chiffré localement</strong> — vos dossiers patients restent chez vous (navigateur, dossier partagé ou serveur local).</li>
-          <li><strong>100 % gratuit</strong> — aucune carte de crédit, aucun abonnement ni frais par consultation.</li>
-          <li><strong>Aucune donnée collectée ni revendue</strong> — vos dossiers et vos clés demeurent sous votre contrôle.</li>
-          <li><strong>Projet à but non lucratif et open source</strong> — code transparent sous licence Apache 2.0.</li>
+          <li><strong>Dossier local partagé sur les postes de travail des techniciens et pharmaciens</strong> — vos consultations et suivis restent chez vous (sur cet ordinateur ou dans un dossier réseau / OneDrive partagé entre vos postes), chiffrés par votre mot de passe. Aucune donnée patient n’est stockée sur Pharmasoins.ca.</li>
+          <li><strong>Mise en route simple en 3 étapes</strong> — (1) créez l’accès ci-dessous avec votre courriel et votre mot de passe, (2) notez la clé de secours affichée à l’étape suivante (dernier recours seulement), (3) connectez-vous ensuite avec votre courriel ou téléphone et votre mot de passe, et reliez votre dossier local partagé dans <em>Paramètres</em> si vous travaillez à plusieurs postes.</li>
+          <li><strong>100 % gratuit et open source</strong> — aucune carte de crédit, aucun abonnement ni donnée collectée ou revendue (licence Apache 2.0).</li>
         </ul>
       </aside>
       <fieldset class="form-card">
-        <legend>Coffre chiffré de la pharmacie</legend>
-        <p id="register-fieldset-hint" class="hint">Inscription rapide : entrez votre courriel et créez votre phrase secrète. Vous pourrez compléter l’adresse, le téléphone et les heures d’ouverture dans Paramètres.</p>
+        <legend>Dossier local partagé de la pharmacie</legend>
+        <p id="register-fieldset-hint" class="hint">Les champs marqués <strong>*</strong> sont obligatoires. Vous pourrez compléter les coordonnées, les heures d’ouverture et relier un dossier local partagé entre vos postes dans Paramètres.</p>
         <div class="field">
           <label for="r-email">Courriel *</label>
           <input id="r-email" name="email" type="email" autocomplete="email" required maxlength="254">
@@ -59,21 +63,22 @@
           </div>
         </div>
         <div class="field">
-          <label for="r-name">Nom de la pharmacie (facultatif)</label>
-          <input id="r-name" name="name" autocomplete="organization" maxlength="160" placeholder="ex. Pharmacie du Quartier">
+          <label for="r-name">Nom de la pharmacie</label>
+          <input id="r-name" name="name" autocomplete="organization" maxlength="160" placeholder="ex. Pharmacie Jean Coutu, rue Masson…">
+          <ul id="r-name-suggestions" class="address-suggestions" role="listbox" hidden></ul>
         </div>
         <div class="field">
-          <label for="r-address">Adresse (facultatif)</label>
+          <label for="r-address">Adresse</label>
           <input id="r-address" name="address" type="text" autocomplete="street-address" maxlength="240" placeholder="Commencez à taper l’adresse ou le nom de la pharmacie…">
           <ul id="r-address-suggestions" class="address-suggestions" role="listbox" hidden></ul>
         </div>
         <div class="field-row">
           <div class="field">
-            <label for="r-phone">Téléphone (facultatif)</label>
+            <label for="r-phone">Téléphone</label>
             <input id="r-phone" name="phone" type="tel" autocomplete="tel" maxlength="32" placeholder="ex. 514 555-0199">
           </div>
           <div class="field">
-            <label for="r-fax">Télécopie (facultatif)</label>
+            <label for="r-fax">Télécopie</label>
             <input id="r-fax" name="fax" type="tel" maxlength="32" placeholder="ex. 514 555-0198">
           </div>
         </div>
@@ -108,7 +113,8 @@
       <h2 id="success-title" tabindex="-1">Votre pharmacie est inscrite.</h2>
       <p id="success-status"></p>
       <div id="register-recovery-box" class="recovery-card" hidden>
-        <p class="eyebrow">Clé de récupération du coffre chiffré (conservez-la en lieu sûr)</p>
+        <p class="eyebrow">Clé de secours de la pharmacie (à conserver en lieu sûr)</p>
+        <p class="hint">Cette clé unique permet à votre équipe de rouvrir les dossiers si le mot de passe est oublié.</p>
         <p id="register-recovery-key" class="recovery-code" tabindex="0"></p>
         <div class="actions">
           <button type="button" id="register-recovery-copy" class="secondary">Copier la clé</button>
@@ -121,7 +127,7 @@
       </div>
     </section>
   </main>
-  <script type="module" src="/register.js?v=20261206-v9"></script>
-  <script type="module" src="/site-lang.js?v=20261206-ux1"></script>
+  <script type="module" src="/register.js?v=20261207-audit"></script>
+  <script type="module" src="/site-lang.js?v=20261207-audit"></script>
 </body>
 </html>

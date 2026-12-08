@@ -13,7 +13,7 @@
 
 The bounded foundation cycle discovered 108 candidate URLs and fetched 18 pages/documents. Seven new INESSS document versions entered private WM, including adult/pediatric cellulitis and respiratory guidance. These are unreviewed source drafts, not current clinical recommendations.
 
-The curator extracted three proposed claims from one previously staged AQPP training page; another page produced zero candidates. One unsigned review package was prepared. No approved packages were ready and **zero promotions occurred**. All 31 coverage requirements remained unfilled by reviewed evidence.
+The curator extracted three proposed claims from one previously staged secondary training page; another page produced zero candidates. One unsigned review package was prepared. No approved packages were ready and **zero promotions occurred**. All 31 coverage requirements remained unfilled by reviewed evidence.
 
 The collector reported HTTP 403 from RAMQ indexes/manual and attempted LegisQuebec pages. Partial success is reported as a degraded cycle, not silently counted as full success. Legal acquisition and executed agreement/tariff verification remain open.
 

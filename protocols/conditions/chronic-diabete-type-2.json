@@ -1,0 +1,933 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "chronic-diabete-type-2",
+  "title": {
+    "fr": "Diabète de type 2 — Ajustement et sécurité pharmacothérapeutique",
+    "en": "Type 2 Diabetes — Pharmacotherapy Adjustment & Safety"
+  },
+  "framework": "chronic-adjustment",
+  "category": "chronic-care",
+  "clinicalDomains": ["endocrinologie", "cardiologie", "nephrologie", "maladies-chroniques"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche clinique pour ajuster la pharmacothérapie du diabète de type 2 chez l’adulte, repérer les urgences (acidocétose, SHH, hypoglycémie < 2,8 mmol/L), exclure < 18 ans et DFGe < 30, prioriser l’organoprotection (iSGLT2, AR-GLP1, finérénone), appliquer les seuils de DFGe, la pause préopératoire >= 3 j des iSGLT2 et la règle SADMANS.",
+    "en": "Clinical pathway for adult type 2 diabetes therapy adjustment, metabolic emergency triage (DKA/HHS, severe hypoglycemia < 2.8 mmol/L), exclusions (< 18y, eGFR < 30), cardiorenal protection (SGLT2i, GLP-1 RA, finerenone), eGFR dosing cutoffs, >= 3-day pre-op SGLT2i hold, and SADMANS sick-day holds."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer le 911 ou orienter immédiatement à l’urgence devant une suspicion d’acidocétose ou d’état hyperosmolaire (vomissements, douleur abdominale, dyspnée de Kussmaul, déshydratation ou confusion — même avec glycémie modérée sous iSGLT2) ou une hypoglycémie sévère (< 2,8 mmol/L ou besoin d’aide tierce).",
+      "en": "Call 911 or refer immediately to the ED for suspected DKA/HHS (vomiting, abdominal pain, Kussmaul breathing, dehydration, or confusion — including euglycemic DKA on SGLT2i) or severe hypoglycemia (< 2.8 mmol/L or requiring third-party assistance)."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 hors des heures d’ouverture en cas d’hyperglycémie soutenue sans signe d’acidocétose, d’hypoglycémie légère corrigée ou de question urgente sur la suspension SADMANS.",
+      "en": "Direct to Info-Santé 811 after hours for persistent non-ketotic hyperglycemia, resolved mild hypoglycemia, or urgent sick-day medication hold questions."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from Diabetes Canada Clinical Practice Guidelines (2024 glycemic and 2025 CKD updates), INESSS national protocol framework, and OPQ Bill 67 practice standards.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "chronic-adjustment",
+    "activeLawSummary": {
+      "fr": "Conformément à l’article 17 de la Loi sur la pharmacie, au PL 67 et aux normes de l’OPQ, le pharmacien peut ajuster la pharmacothérapie antidiabétique d’un adulte diagnostiqué à faible risque de détérioration aiguë vers la cible d’HbA1c documentée, corriger les hypoglycémies et prescrire les bilans de suivi (HbA1c, DFGe, RAC).",
+      "en": "Under Québec Pharmacy Act s. 17, Bill 67, and OPQ standards, pharmacists may adjust antihyperglycemic therapy in diagnosed adults at low short-term risk toward documented A1C targets, mitigate hypoglycemia, and order monitoring labs (A1C, eGFR, ACR)."
+    },
+    "prerequisites": [
+      {
+        "id": "confirmed-t2d-and-target",
+        "label": {
+          "fr": "Diagnostic confirmé de diabète de type 2, cible d’HbA1c individualisée documentée et profil médicamenteux validé au DSQ.",
+          "en": "Confirmed type 2 diabetes diagnosis, documented individualized A1C target, and Québec health record (DSQ) review."
+        },
+        "citationRef": "opq-pl67"
+      },
+      {
+        "id": "recent-a1c-renal-panel",
+        "label": {
+          "fr": "HbA1c (<= 3–6 mois), créatinine/DFGe et rapport albumine/créatinine urinaire (RAC) récents disponibles ou prescrits avant tout ajustement.",
+          "en": "Recent A1C (within 3–6 months), SCr/eGFR, and urine ACR verified or ordered prior to pharmacotherapy adjustment."
+        },
+        "citationRef": "diabetes-canada-cpg"
+      },
+      {
+        "id": "glycemic-profile-verified",
+        "label": {
+          "fr": "Journal d’autosurveillance glycémique ou données CGM examinés (glycémies à jeun, postprandiales, nocturnes et épisodes < 4,0 mmol/L).",
+          "en": "Structured SMBG log or CGM metrics reviewed (fasting, postprandial, nocturnal values, and episodes < 4.0 mmol/L)."
+        },
+        "citationRef": "diabetes-canada-cpg"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "t1d-or-catabolic-decompensation",
+        "label": {
+          "fr": "Diabète de type 1, LADA suspecté ou décompensation métabolique aiguë (acidocétose, hyperosmolarité, perte pondérale catabolique) exigeant une prise en charge médicale.",
+          "en": "Type 1 diabetes, suspected LADA, or acute metabolic decompensation (DKA, HHS, catabolic hyperglycemia) requiring physician management."
+        },
+        "citationRef": "diabetes-canada-cpg"
+      },
+      {
+        "id": "pregnancy-or-gestational-diabetes",
+        "label": {
+          "fr": "Grossesse, projet de conception imminent ou diabète gestationnel nécessitant une équipe spécialisée en obstétrique-endocrinologie.",
+          "en": "Pregnancy, active preconception, or gestational diabetes requiring specialized obstetric-endocrine supervision."
+        },
+        "citationRef": "diabetes-canada-cpg"
+      },
+      {
+        "id": "unexplained-severe-hypo",
+        "label": {
+          "fr": "Hypoglycémies sévères récurrentes (< 2,8 mmol/L) ou non-perception des hypoglycémies d’origine indéterminée nécessitant un bilan médical.",
+          "en": "Recurrent severe hypoglycemia (< 2.8 mmol/L) or unexplained hypoglycemia unawareness requiring medical investigation."
+        },
+        "citationRef": "diabetes-canada-cpg"
+      },
+      {
+        "id": "pediatric-age-exclusion",
+        "label": {
+          "fr": "Âge < 18 ans — le diabète de type 2 pédiatrique relève d’une prise en charge médicale et endocrinienne spécialisée.",
+          "en": "Age < 18 years — pediatric type 2 diabetes requires specialized physician and pediatric endocrinology care."
+        },
+        "citationRef": "opq-pl67"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner HbA1c, ASG/CGM, DFGe/RAC/K+, comorbidités MCV/IC/MRC, consignes SADMANS, arrêt iSGLT2 >= 3 jours préop, l’ajustement prescrit et le suivi.",
+        "en": "Record A1C, SMBG/CGM trends, eGFR/ACR/K+, ASCVD/HF/CKD status, SADMANS and >= 3-day pre-op SGLT2i hold counseling, changes, and follow-up."
+      },
+      {
+        "fr": "Transmettre l’avis de modification antidiabétique et toute requête de laboratoire au médecin traitant ou à l’IPS.",
+        "en": "Send the antihyperglycemic adjustment note and any ordered lab requisitions to the treating physician or NP."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Les décrets 1340-2026 et 1341-2026 entrent en vigueur le 2026-12-09 pour soutenir l’ajustement autonome vers les cibles thérapeutiques et la prescription d’analyses de suivi; vérifier les codes de médicaments d’exception RAMQ (iSGLT2, AR-GLP1).",
+      "en": "Decrees 1340-2026 and 1341-2026 take effect 2026-12-09 to support autonomous target-driven chronic adjustments and lab ordering; verify RAMQ exception-drug criteria (SGLT2i, GLP-1 RA)."
+    }
+  },
+  "citations": [
+    {
+      "id": "diabetes-canada-cpg",
+      "authority": "Diabetes Canada",
+      "title": "Clinical Practice Guidelines — Pharmacologic Glycemic Management of Type 2 Diabetes in Adults & CKD Updates",
+      "url": "https://guidelines.diabetes.ca",
+      "publishedDate": "2024-10-01"
+    },
+    {
+      "id": "inesss-pmn",
+      "authority": "INESSS",
+      "title": "Protocoles médicaux nationaux et ordonnances associées",
+      "url": "https://www.inesss.qc.ca/thematiques/medicaments/protocoles-medicaux-nationaux-et-ordonnances-associees.html",
+      "publishedDate": "2026-08-01"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Monographies antidiabétiques et finérénone",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "dka_or_hhs_signs",
+      "type": "boolean",
+      "label": {
+        "fr": "Signes d’acidocétose ou SHH (nausées/vomissements, douleur abdominale, respiration de Kussmaul, déshydratation marquée ou confusion) ?",
+        "en": "Signs of DKA or HHS (nausea/vomiting, abdominal pain, Kussmaul breathing, marked dehydration, or confusion)?"
+      }
+    },
+    {
+      "id": "severe_hypoglycemia",
+      "type": "boolean",
+      "label": {
+        "fr": "Hypoglycémie sévère (< 2,8 mmol/L, altération de conscience, convulsion ou incapacité de s’autotraiter) ?",
+        "en": "Severe hypoglycemia (< 2.8 mmol/L, altered mental status, seizure, or requiring third-party help)?"
+      }
+    },
+    {
+      "id": "pregnant_or_planning",
+      "type": "boolean",
+      "label": {
+        "fr": "Grossesse en cours ou projet de grossesse actif ?",
+        "en": "Current pregnancy or active pregnancy planning?"
+      }
+    },
+    {
+      "id": "acute_dehydrating_illness",
+      "type": "boolean",
+      "label": {
+        "fr": "Maladie aiguë avec déshydratation (vomissements, diarrhée, fièvre ou baisse marquée des apports oraux — règle SADMANS) ?",
+        "en": "Acute dehydrating illness (vomiting, diarrhea, fever, or poor oral intake — SADMANS sick-day rule)?"
+      }
+    },
+    {
+      "id": "upcoming_major_surgery",
+      "type": "boolean",
+      "label": {
+        "fr": "Chirurgie majeure prévue ou jeûne prolongé (exigeant arrêt de l’iSGLT2 >= 3 jours avant l’intervention) ?",
+        "en": "Scheduled major surgery or prolonged fasting procedure (requiring SGLT2i hold >= 3 days pre-operatively)?"
+      }
+    },
+    {
+      "id": "recurrent_nonsevere_hypoglycemia",
+      "type": "boolean",
+      "label": {
+        "fr": "Épisodes récurrents d’hypoglycémie (< 4,0 mmol/L) ou chutes nocturnes sous insuline ou sulfonylurée ?",
+        "en": "Recurrent non-severe hypoglycemia (< 4.0 mmol/L) or nocturnal lows on insulin or sulfonylurea?"
+      }
+    },
+    {
+      "id": "a1c_percent",
+      "type": "number",
+      "unit": "%",
+      "label": { "fr": "Dernière HbA1c mesurée (%)", "en": "Most recent measured HbA1c (%)" }
+    },
+    {
+      "id": "a1c_target_profile",
+      "type": "single-select",
+      "label": { "fr": "Cible d’HbA1c individualisée", "en": "Individualized A1C target" },
+      "options": [
+        { "value": "standard-lte-7", "label": { "fr": "Majorité des adultes : <= 7,0 % (à jeun 4,0–7,0; CGM TIR > 70 %)", "en": "Most adults: <= 7.0% (fasting 4.0–7.0 mmol/L; CGM TIR > 70%)" } },
+        { "value": "tight-lte-6-5", "label": { "fr": "Cible stricte <= 6,5 % (faible risque d’hypoglycémie, néphroprotection)", "en": "Tight <= 6.5% (low hypoglycemia risk, early microvascular protection)" } },
+        { "value": "relaxed-7-1-to-8-5", "label": { "fr": "Cible assouplie 7,1–8,5 % (fragilité, espérance de vie limitée, hypoglycémies)", "en": "Relaxed 7.1–8.5% (frailty, limited life expectancy, recurrent hypoglycemia)" } }
+      ]
+    },
+    {
+      "id": "egfr_ml_min",
+      "type": "number",
+      "unit": "mL/min",
+      "label": { "fr": "DFGe le plus récent (mL/min/1,73 m²)", "en": "Most recent eGFR (mL/min/1.73 m²)" }
+    },
+    {
+      "id": "potassium_mmol_l",
+      "type": "number",
+      "unit": "mmol/L",
+      "label": { "fr": "Kaliémie la plus récente K+ (mmol/L; requis si finérénone / IECA / ARA)", "en": "Most recent serum potassium K+ (mmol/L; required for finerenone / ACEi / ARB)" }
+    },
+    {
+      "id": "cardiorenal_comorbidity",
+      "type": "single-select",
+      "label": { "fr": "Comorbidité cardiorénale établie (indication prioritaire indépendante de l’HbA1c)", "en": "Established cardiorenal comorbidity (organ-protective priority regardless of A1C)" },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucune (pas de MCV, IC ni MRC)", "en": "None (no ASCVD, HF, or CKD)" } },
+        { "value": "ascvd", "label": { "fr": "Maladie cardiovasculaire athérosclérotique (MCV)", "en": "Established atherosclerotic cardiovascular disease (ASCVD)" } },
+        { "value": "heart-failure", "label": { "fr": "Insuffisance cardiaque (ICFEr ou ICFEp)", "en": "Heart failure (HFrEF or HFpEF)" } },
+        { "value": "ckd-or-albuminuria", "label": { "fr": "Maladie rénale chronique (DFGe < 60 ou RAC >= 3 mg/mmol)", "en": "Chronic kidney disease (eGFR < 60 or ACR >= 3 mg/mmol)" } },
+        { "value": "multiple-cardiorenal", "label": { "fr": "Atteintes cardiorénales multiples (MCV + IC et/ou MRC)", "en": "Multiple cardiorenal conditions (ASCVD + HF and/or CKD)" } }
+      ]
+    },
+    {
+      "id": "on_metformin",
+      "type": "boolean",
+      "label": { "fr": "Le patient reçoit-il actuellement de la metformine ?", "en": "Is the patient currently taking metformin?" }
+    },
+    {
+      "id": "on_sglt2_or_glp1",
+      "type": "single-select",
+      "label": { "fr": "Traitement cardiorénal protecteur en cours", "en": "Current cardiorenal-protective therapy" },
+      "options": [
+        { "value": "neither", "label": { "fr": "Aucun (ni iSGLT2 ni AR-GLP1)", "en": "Neither SGLT2i nor GLP-1 RA" } },
+        { "value": "sglt2i-only", "label": { "fr": "iSGLT2 en cours", "en": "Currently on SGLT2 inhibitor" } },
+        { "value": "glp1ra-only", "label": { "fr": "AR-GLP1 en cours", "en": "Currently on GLP-1 receptor agonist" } },
+        { "value": "both-sglt2i-and-glp1ra", "label": { "fr": "Association iSGLT2 + AR-GLP1", "en": "Both SGLT2i and GLP-1 RA" } }
+      ]
+    },
+    {
+      "id": "on_sulfonylurea_or_insulin",
+      "type": "boolean",
+      "label": { "fr": "Le patient reçoit-il une sulfonylurée ou de l’insuline ?", "en": "Is the patient taking a sulfonylurea or insulin?" }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "dka-hhs-emergency-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Tableau d’acidocétose diabétique (y compris euglycémique sous iSGLT2) ou SHH — urgence immédiate 911.",
+        "en": "Suspected DKA (including euglycemic DKA on SGLT2i) or HHS — immediate 911 emergency care."
+      },
+      "when": { "questionId": "dka_or_hhs_signs", "equals": true },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "code": "severe-hypoglycemia-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Hypoglycémie sévère (< 2,8 mmol/L ou neuroglycopénie nécessitant assistance) — administrer glucagon et appeler le 911.",
+        "en": "Severe hypoglycemia (< 2.8 mmol/L or requiring third-party assistance) — give glucagon and call 911."
+      },
+      "when": { "questionId": "severe_hypoglycemia", "equals": true },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "code": "pregnancy-t2d-transition",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Grossesse ou projet de conception — arrêt des agents oraux/injectables non insuliniques et référence obstétricale le jour même.",
+        "en": "Pregnancy or conception planning — stop non-insulin agents and refer same day for obstetric-endocrine insulin management."
+      },
+      "when": { "questionId": "pregnant_or_planning", "equals": true },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "code": "pediatric-age-exclusion",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Patient de moins de 18 ans — l’ajustement du diabète de type 2 pédiatrique relève d’une supervision médicale spécialisée.",
+        "en": "Patient under 18 years — pediatric type 2 diabetes management requires specialized physician oversight."
+      },
+      "when": { "questionId": "age_years", "lte": 17 },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "egfr-under-30-alert",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "DFGe < 30 mL/min/1,73 m² — metformine contre-indiquée (cesser immédiatement si prescrite) et coordination néphro-diabétique requise.",
+        "en": "eGFR < 30 mL/min/1.73 m² — metformin contraindicated (stop immediately if prescribed) and nephrology-endocrine review needed."
+      },
+      "when": { "questionId": "egfr_ml_min", "lte": 29 },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "code": "severe-hyperkalemia",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Hyperkaliémie >= 5,5 mmol/L — suspendre la finérénone / bloqueurs du SRAA et référer le jour même.",
+        "en": "Hyperkalemia >= 5.5 mmol/L — withhold finerenone / RAAS blockers and refer same day."
+      },
+      "when": { "questionId": "potassium_mmol_l", "gte": 5.5 },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "moderate-hyperkalemia-finerenone-hold",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Kaliémie > 5,0 mmol/L — ne pas amorcer la finérénone (seuil d’initiation <= 5,0 mmol/L) et réévaluer rapidement.",
+        "en": "Potassium > 5.0 mmol/L — do not initiate finerenone (initiation requires K+ <= 5.0 mmol/L) and reassess promptly."
+      },
+      "when": { "questionId": "potassium_mmol_l", "gte": 5.1 },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "preop-sglt2i-hold-3-days",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Chirurgie majeure prévue — suspendre l’iSGLT2 au moins 3 jours (>= 3 j) avant l’intervention (distinct de la règle SADMANS) pour prévenir l’acidocétose euglycémique.",
+        "en": "Upcoming major surgery — hold SGLT2i at least 3 days (>= 3 days) pre-operatively (distinct from sick-day SADMANS) to prevent euglycemic DKA."
+      },
+      "when": { "questionId": "upcoming_major_surgery", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "sadmans-sick-day-hold",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Maladie déshydratante aiguë — appliquer la règle SADMANS et suspendre temporairement metformine, iSGLT2, SU, IECA/ARA, diurétiques et AINS.",
+        "en": "Acute dehydrating illness — apply SADMANS rule and temporarily hold metformin, SGLT2i, SU, ACEi/ARB, diuretics, and NSAIDs."
+      },
+      "when": { "questionId": "acute_dehydrating_illness", "equals": true },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "code": "recurrent-hypoglycemia-72h",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Hypoglycémies récurrentes (< 4,0 mmol/L) — réduire l’insuline ou la sulfonylurée et réévaluer rapidement.",
+        "en": "Recurrent hypoglycemia (< 4.0 mmol/L) — step down insulin or sulfonylurea and arrange prompt follow-up."
+      },
+      "when": { "questionId": "recurrent_nonsevere_hypoglycemia", "equals": true },
+      "citationRef": "diabetes-canada-cpg"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "t2d-priority-index",
+      "name": {
+        "fr": "Indice de priorité métabolique et cardiorénale (DT2)",
+        "en": "T2D Metabolic & Cardiorenal Priority Index"
+      },
+      "description": {
+        "fr": "Évalue l’écart glycémique, l’indication d’organoprotection (MCV/IC/MRC), le seuil rénal et le risque d’hypoglycémie.",
+        "en": "Scores glycemic gap, unmet cardiorenal organ protection (ASCVD/HF/CKD), renal threshold, and hypoglycemia risk."
+      },
+      "citationRef": "diabetes-canada-cpg",
+      "items": [
+        {
+          "id": "dm-a1c-85",
+          "questionId": "a1c_percent",
+          "label": { "fr": "HbA1c >= 8,5 % (+2)", "en": "HbA1c >= 8.5% (+2)" },
+          "points": 2,
+          "when": { "questionId": "a1c_percent", "gte": 8.5 }
+        },
+        {
+          "id": "dm-a1c-71",
+          "questionId": "a1c_percent",
+          "label": { "fr": "HbA1c 7,1–8,4 % (+1; acceptable si cible assouplie 7,1–8,5 %)", "en": "HbA1c 7.1–8.4% (+1; at goal if relaxed 7.1–8.5% target)" },
+          "points": 1,
+          "when": { "questionId": "a1c_percent", "gte": 7.1, "lte": 8.4 }
+        },
+        {
+          "id": "dm-cardiorenal",
+          "questionId": "cardiorenal_comorbidity",
+          "label": { "fr": "MCV, insuffisance cardiaque ou MRC établie (+2)", "en": "Established ASCVD, HF, or CKD (+2)" },
+          "points": 2,
+          "when": { "questionId": "cardiorenal_comorbidity", "in": ["ascvd", "heart-failure", "ckd-or-albuminuria", "multiple-cardiorenal"] }
+        },
+        {
+          "id": "dm-egfr-44",
+          "questionId": "egfr_ml_min",
+          "label": { "fr": "DFGe <= 44 mL/min (+1)", "en": "eGFR <= 44 mL/min (+1)" },
+          "points": 1,
+          "when": { "questionId": "egfr_ml_min", "lte": 44 }
+        },
+        {
+          "id": "dm-hypo",
+          "questionId": "recurrent_nonsevere_hypoglycemia",
+          "label": { "fr": "Hypoglycémies récurrentes < 4,0 mmol/L (+1)", "en": "Recurrent hypoglycemia < 4.0 mmol/L (+1)" },
+          "points": 1,
+          "when": { "questionId": "recurrent_nonsevere_hypoglycemia", "equals": true }
+        }
+      ],
+      "bands": [
+        {
+          "id": "dm-stable",
+          "minScore": 0,
+          "maxScore": 1,
+          "label": { "fr": "Équilibre glycémique sans écart majeur (0 à 1)", "en": "Balanced profile without major gap (0 to 1)" },
+          "recommendation": {
+            "fr": "Poursuivre le traitement actuel, rappeler la règle SADMANS et assurer le dépistage annuel rénal et podiatrique.",
+            "en": "Continue current regimen, reinforce SADMANS sick-day education, and maintain annual renal/foot screening."
+          }
+        },
+        {
+          "id": "dm-moderate-priority",
+          "minScore": 2,
+          "maxScore": 3,
+          "label": { "fr": "Priorité d’ajustement modérée (2 à 3)", "en": "Moderate adjustment priority (2 to 3)" },
+          "recommendation": {
+            "fr": "Prioriser un agent cardiorénal (iSGLT2, AR-GLP1, finérénone si MRC) ou titrer seulement si l’HbA1c dépasse la cible (éviter d’escalader à 7,1–8,5 % si cible assouplie).",
+            "en": "Prioritize cardiorenal protection (SGLT2i, GLP-1 RA, finerenone in CKD) or titrate glycemia only if above individualized target (do not escalate 7.1–8.5% on relaxed goal)."
+          }
+        },
+        {
+          "id": "dm-high-priority",
+          "minScore": 4,
+          "maxScore": 6,
+          "label": { "fr": "Priorité élevée métabolique ou rénale (4 à 6)", "en": "High metabolic or renal priority (4 to 6)" },
+          "recommendation": {
+            "fr": "Intensifier l’organoprotection, ajuster les seuils rénaux et corriger prioritairement tout risque d’hypoglycémie.",
+            "en": "Prioritize organ protection, enforce renal dosing adjustments, and promptly mitigate hypoglycemia risk."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "dm-urgent-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Orientation immédiate au 911 / urgence", "en": "Immediate 911 / emergency transfer" },
+      "rationale": {
+        "fr": "Acidocétose (y compris euglycémique), état hyperosmolaire ou hypoglycémie sévère (< 2,8 mmol/L) mettant la vie en danger.",
+        "en": "Life-threatening DKA (including euglycemic DKA), HHS, or severe hypoglycemia (< 2.8 mmol/L)."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "dm-pregnancy-same-day",
+      "priority": 18,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence obstétricale-endocrinienne le jour même", "en": "Same-day obstetric-endocrine referral" },
+      "rationale": {
+        "fr": "Grossesse ou conception prévue : remplacer les antidiabétiques non insuliniques par un protocole insulinique spécialisé.",
+        "en": "Pregnancy or conception planning: discontinue non-insulin agents and transition under specialized insulin care."
+      },
+      "when": { "all": [{ "questionId": "pregnant_or_planning", "equals": true }] },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "dm-refer-same-day",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même (DFGe < 30, K+ >= 5,5, < 18 ans ou grossesse)", "en": "Same-day medical referral (eGFR < 30, K+ >= 5.5, age < 18, or pregnancy)" },
+      "rationale": {
+        "fr": "DFGe <= 29 mL/min (cesser metformine si prescrite; ne pas amorcer d’iSGLT2 de façon autonome), K+ >= 5,5 mmol/L, âge < 18 ans ou grossesse requiert une coordination médicale le jour même.",
+        "en": "eGFR <= 29 mL/min (stop metformin if prescribed; defer autonomous SGLT2i initiation), K+ >= 5.5 mmol/L, age < 18, or pregnancy requires same-day physician coordination."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "dm-sadmans-sick-day",
+      "priority": 25,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Suspension temporaire SADMANS durant la maladie aiguë", "en": "Apply SADMANS temporary medication holds" },
+      "rationale": {
+        "fr": "Risque d’IRA, d’acidose lactique et d’acidocétose euglycémique lors de déshydratation : suspendre SU, IECA/ARA, diurétiques, metformine, AINS et iSGLT2 jusqu’à reprise hydrique.",
+        "en": "Prevent AKI, lactic acidosis, and euglycemic DKA during dehydration: hold SUs, ACEi/ARBs, diuretics, metformin, NSAIDs, and SGLT2i until hydration normalizes."
+      },
+      "when": { "all": [{ "questionId": "acute_dehydrating_illness", "equals": true }] },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "dm-preop-sglt2i-hold",
+      "priority": 26,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Suspension préopératoire de l’iSGLT2 >= 3 jours avant chirurgie majeure", "en": "Hold SGLT2i >= 3 days pre-operatively before major surgery" },
+      "rationale": {
+        "fr": "Avant une chirurgie majeure ou un jeûne prolongé, suspendre l’iSGLT2 au moins 3 jours (>= 3 jours) avant l’intervention (indépendamment des règles SADMANS du jour même) et reprendre une fois l’alimentation normalisée.",
+        "en": "Prior to major surgery or prolonged fasting, stop SGLT2i at least 3 days (>= 3 days) pre-operatively (separate from day-of-illness SADMANS) and resume only after normal oral intake resumes."
+      },
+      "when": { "all": [{ "questionId": "upcoming_major_surgery", "equals": true }] },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "dm-stop-metformin-under-30",
+      "priority": 30,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Cesser la metformine (DFGe < 30 mL/min) et relayer", "en": "Discontinue metformin (eGFR < 30 mL/min) and adjust" },
+      "rationale": {
+        "fr": "DFGe < 30 mL/min/1,73 m² : la metformine est contre-indiquée (risque d’acidose lactique); arrêter immédiatement et coordonner un relais sécuritaire.",
+        "en": "eGFR < 30 mL/min/1.73 m²: metformin is contraindicated due to lactic acidosis risk; discontinue promptly and coordinate renal-safe alternatives."
+      },
+      "when": {
+        "all": [
+          { "questionId": "on_metformin", "equals": true },
+          { "questionId": "egfr_ml_min", "lte": 29 }
+        ]
+      },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "dm-reduce-metformin-30-44",
+      "priority": 35,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Réduire la metformine à max 1000 mg/jour (DFGe 30–44)", "en": "Cap metformin at 1000 mg/day (eGFR 30–44 mL/min)" },
+      "rationale": {
+        "fr": "Entre 30 et 44 mL/min/1,73 m², limiter la metformine à 500 mg PO BID (max 1000 mg/j) et surveiller la fonction rénale tous les 3 à 6 mois.",
+        "en": "With eGFR 30–44 mL/min/1.73 m², cap metformin at 500 mg PO BID (max 1000 mg/day) and monitor renal function every 3–6 months."
+      },
+      "when": {
+        "all": [
+          { "questionId": "on_metformin", "equals": true },
+          { "questionId": "egfr_ml_min", "gte": 30, "lte": 44 }
+        ]
+      },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "dm-deescalate-hypoglycemia",
+      "priority": 40,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Réduire la sulfonylurée ou l’insuline pour hypoglycémie", "en": "Step down sulfonylurea or insulin for hypoglycemia" },
+      "rationale": {
+        "fr": "Hypoglycémies < 4,0 mmol/L sous sulfonylurée ou insuline : diminuer l’insuline basale/prandiale de 10–20 % ou réduire/remplacer la sulfonylurée par une classe sans hypoglycémie.",
+        "en": "Recurrent lows < 4.0 mmol/L on SU or insulin: reduce basal/prandial insulin by 10–20% or step down/replace SU with a non-hypoglycemic agent."
+      },
+      "when": {
+        "all": [
+          { "questionId": "recurrent_nonsevere_hypoglycemia", "equals": true },
+          { "questionId": "on_sulfonylurea_or_insulin", "equals": true }
+        ]
+      },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "dm-hyperkalemia-hold",
+      "priority": 42,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Kaliémie > 5,0 mmol/L : surseoir à la finérénone et contrôler le K+", "en": "Potassium > 5.0 mmol/L: defer finerenone and recheck electrolytes" },
+      "rationale": {
+        "fr": "La finérénone est contre-indiquée à l’amorce si K+ > 5,0 mmol/L (viser <= 4,8 mmol/L) et doit être suspendue si K+ > 5,5 mmol/L; corriger le potassium avant toute introduction.",
+        "en": "Finerenone must not be started if baseline K+ > 5.0 mmol/L (ideal <= 4.8 mmol/L) and must be held if K+ > 5.5 mmol/L; recheck electrolytes before adding nsMRA."
+      },
+      "when": { "all": [{ "questionId": "potassium_mmol_l", "gte": 5.1 }] },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "dm-cardiorenal-priority",
+      "priority": 50,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Ajouter un iSGLT2 ou un AR-GLP1 pour protection cardiorénale", "en": "Prioritize SGLT2i or GLP-1 RA for cardiorenal protection" },
+      "rationale": {
+        "fr": "En présence de MCV, d’IC ou de MRC, ajouter un iSGLT2 (empagliflozine si DFGe >= 20, dapagliflozine >= 25, canagliflozine >= 30) et/ou un AR-GLP1 indépendamment de l’HbA1c.",
+        "en": "With ASCVD, HF, or CKD, initiate SGLT2i (empagliflozin eGFR >= 20, dapagliflozin >= 25, canagliflozin >= 30) and/or GLP-1 RA regardless of baseline A1C."
+      },
+      "when": {
+        "all": [{ "questionId": "on_sglt2_or_glp1", "equals": "neither" }],
+        "any": [
+          { "questionId": "cardiorenal_comorbidity", "equals": "heart-failure" },
+          { "questionId": "cardiorenal_comorbidity", "equals": "ckd-or-albuminuria" },
+          { "questionId": "cardiorenal_comorbidity", "equals": "ascvd" },
+          { "questionId": "cardiorenal_comorbidity", "equals": "multiple-cardiorenal" }
+        ]
+      },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "dm-ckd-finerenone-addon",
+      "priority": 55,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "MRC albuminurique (DFGe >= 25 et K+ normal) : évaluer l’ajout de finérénone", "en": "Albuminuric CKD (eGFR >= 25 and normal K+): consider finerenone add-on" },
+      "rationale": {
+        "fr": "Chez l’adulte DT2 avec MRC albuminurique (RAC >= 3 mg/mmol), DFGe >= 25 mL/min et K+ <= 4,8–5,0 mmol/L sous dose maximale tolérée d’IECA/ARA +/- iSGLT2, ajouter la finérénone (10 mg DIE si DFGe 25–59; 20 mg si >= 60) avec contrôle K+/DFGe à 4 semaines.",
+        "en": "In T2D with albuminuric CKD (ACR >= 3 mg/mmol), eGFR >= 25 mL/min, and normal K+ (<= 4.8–5.0 mmol/L) on maximally tolerated ACEi/ARB +/- SGLT2i, add finerenone (10 mg daily if eGFR 25–59; 20 mg if >= 60) with 4-week K+/eGFR check."
+      },
+      "when": {
+        "all": [{ "questionId": "egfr_ml_min", "gte": 25 }],
+        "any": [
+          { "questionId": "cardiorenal_comorbidity", "equals": "ckd-or-albuminuria" },
+          { "questionId": "cardiorenal_comorbidity", "equals": "multiple-cardiorenal" }
+        ]
+      },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "dm-intensify-standard-a1c",
+      "priority": 60,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Intensifier le traitement glycémique (HbA1c > 7,0 %)", "en": "Intensify glycemic regimen (A1C > 7.0%)" },
+      "rationale": {
+        "fr": "HbA1c au-dessus de la cible standard <= 7,0 % : titrer la metformine si DFGe le permet ou ajouter un iSGLT2, un AR-GLP1, un iDPP-4 (sans AR-GLP1) ou de l’insuline basale.",
+        "en": "A1C above standard <= 7.0% target: titrate metformin per eGFR or add SGLT2i, GLP-1 RA, DPP-4i (never with GLP-1 RA), or basal insulin."
+      },
+      "when": {
+        "all": [
+          { "questionId": "a1c_target_profile", "equals": "standard-lte-7" },
+          { "questionId": "a1c_percent", "gte": 7.1 }
+        ]
+      },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "dm-intensify-tight-a1c",
+      "priority": 65,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Optimiser vers la cible stricte <= 6,5 % sans hypoglycémie", "en": "Optimize toward tight A1C <= 6.5% without hypoglycemia" },
+      "rationale": {
+        "fr": "Cible stricte <= 6,5 % non atteinte : privilégier les classes à faible risque d’hypoglycémie et renforcer le suivi nutritionnel/physique.",
+        "en": "Tight target <= 6.5% not met: favor non-hypoglycemic classes and reinforce nutrition/exercise strategies."
+      },
+      "when": {
+        "all": [
+          { "questionId": "a1c_target_profile", "equals": "tight-lte-6-5" },
+          { "questionId": "a1c_percent", "gte": 6.6 }
+        ]
+      },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "dm-intensify-relaxed-a1c",
+      "priority": 70,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Ajuster prudemment si HbA1c > 8,5 % sur cible assouplie", "en": "Cautiously adjust if A1C > 8.5% on relaxed target" },
+      "rationale": {
+        "fr": "HbA1c > 8,5 % dépassant même une cible assouplie : ajuster graduellement en évitant les hypoglycémies et les chutes.",
+        "en": "A1C > 8.5% exceeding relaxed target: intensify cautiously while prioritizing hypoglycemia and fall prevention."
+      },
+      "when": {
+        "all": [
+          { "questionId": "a1c_target_profile", "equals": "relaxed-7-1-to-8-5" },
+          { "questionId": "a1c_percent", "gte": 8.6 }
+        ]
+      },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "dm-at-target-maintain",
+      "priority": 95,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Cible atteinte — maintenir et surveiller les complications", "en": "At target — maintain therapy and screen complications" },
+      "rationale": {
+        "fr": "Glycémie et protection cardiorénale optimales; poursuivre l’éducation SADMANS, l’examen des pieds et la surveillance annuelle du RAC/DFGe.",
+        "en": "Glycemia and cardiorenal protection optimized; maintain SADMANS education, foot checks, and annual ACR/eGFR screening."
+      },
+      "when": { "fallback": true },
+      "citationRef": "diabetes-canada-cpg"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "metformin-po",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Metformin",
+      "route": "PO",
+      "regimen": {
+        "fr": "Débuter 500 mg PO DIE–BID aux repas, augmenter progressivement jusqu’à 1000 mg PO BID (ou XR max 2000 mg/j).",
+        "en": "Start 500 mg PO daily–BID with meals, titrate slowly up to 1000 mg PO BID (or XR max 2000 mg/day)."
+      },
+      "duration": { "fr": "Traitement chronique", "en": "Chronic maintenance" },
+      "maxDose": { "fr": "Max 1000 mg/jour si DFGe 30–44; CONTRE-INDIQUÉE si DFGe < 30 mL/min ou insuffisance hépatique sévère", "en": "Max 1000 mg/day if eGFR 30–44; CONTRAINDICATED if eGFR < 30 mL/min or severe hepatic impairment" },
+      "cautions": {
+        "fr": "Contre-indiquée en insuffisance hépatique sévère, hypoxie ou alcoolisme (risque d’acidose lactique); surveiller la vitamine B12; suspendre selon SADMANS.",
+        "en": "Contraindicated in severe hepatic impairment, hypoxia, or heavy alcohol use (lactic acidosis risk); monitor vitamin B12; hold per SADMANS."
+      },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "empagliflozin-dapagliflozin-sglt2i",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Empagliflozin (or Dapagliflozin / Canagliflozin)",
+      "route": "PO",
+      "regimen": {
+        "fr": "Empagliflozine 10 à 25 mg PO DIE, dapagliflozine 10 mg PO DIE ou canagliflozine 100–300 mg DIE; agent de choix pour IC et MRC.",
+        "en": "Empagliflozin 10–25 mg PO daily, dapagliflozin 10 mg PO daily, or canagliflozin 100–300 mg daily; preferred in HF and CKD."
+      },
+      "duration": { "fr": "Traitement chronique", "en": "Chronic maintenance" },
+      "maxDose": {
+        "fr": "Seuils d’amorce : empagliflozine >= 20, dapagliflozine >= 25, canagliflozine >= 30 mL/min; poursuivable si toléré jusqu’à la dialyse",
+        "en": "Initiation thresholds: empagliflozin >= 20, dapagliflozin >= 25, canagliflozin >= 30 mL/min; may continue if tolerated until dialysis"
+      },
+      "cautions": {
+        "fr": "Effet glycémique atténué sous DFGe 45, mais protection cardiorénale maintenue jusqu’à la dialyse si tolérée. Suspendre >= 3 jours avant chirurgie majeure et selon SADMANS (acidocétose euglycémique).",
+        "en": "Glycemic effect wanes below eGFR 45, while cardiorenal benefit continues if tolerated until dialysis. Hold >= 3 days pre-op for major surgery and per SADMANS (euglycemic DKA risk)."
+      },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "finerenone-nsmra",
+      "line": "second-line",
+      "population": "renal-adjusted",
+      "medicationInn": "Finerenone",
+      "route": "PO",
+      "regimen": {
+        "fr": "10 mg PO DIE si DFGe 25–59 (ou 20 mg PO DIE si DFGe >= 60), titrer à 20 mg DIE à 4 sem. si K+ <= 4,8 mmol/L; indiqué en DT2 + MRC albuminurique.",
+        "en": "10 mg PO daily if eGFR 25–59 (or 20 mg PO daily if eGFR >= 60), titrate to 20 mg daily at 4 wk if K+ <= 4.8 mmol/L; for T2D with albuminuric CKD."
+      },
+      "duration": { "fr": "Traitement chronique néphro- et cardioprotecteur", "en": "Chronic cardiorenal protection" },
+      "maxDose": {
+        "fr": "Max 20 mg/jour; ne pas amorcer si DFGe < 25 mL/min ou K+ > 5,0 mmol/L",
+        "en": "Max 20 mg/day; do not initiate if eGFR < 25 mL/min or K+ > 5.0 mmol/L"
+      },
+      "cautions": {
+        "fr": "Doser K+ et DFGe à 4 semaines (suspendre si K+ > 5,5 mmol/L); éviter inhibiteurs puissants CYP3A4 et suppléments potassiques.",
+        "en": "Recheck K+ and eGFR at 4 weeks (withhold if K+ > 5.5 mmol/L); avoid strong CYP3A4 inhibitors and potassium supplements."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "semaglutide-dulaglutide-glp1ra",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Semaglutide (or Dulaglutide / Liraglutide)",
+      "route": "SC / PO",
+      "regimen": {
+        "fr": "Sémaglutide SC 0,25 mg/sem x 4 sem puis 0,5 à 1 mg (jusqu’à 2 mg) SC/sem (ou PO 3 -> 7–14 mg DIE), ou dulaglutide 0,75–1,5 mg SC/sem.",
+        "en": "Semaglutide SC 0.25 mg weekly x 4 wk then 0.5–1 mg (up to 2 mg) weekly (or oral 3 -> 7–14 mg daily), or dulaglutide 0.75–1.5 mg SC weekly."
+      },
+      "duration": { "fr": "Traitement chronique", "en": "Chronic maintenance" },
+      "cautions": {
+        "fr": "Titration lente pour tolérance digestive; éviter si antécédent de CMT/NEM2; surveiller rétinopathie si baisse rapide d’HbA1c; ne pas associer aux iDPP-4.",
+        "en": "Titrate slowly for GI tolerance; avoid with personal/family MTC/MEN2; monitor retinopathy with rapid A1C drops; never combine with DPP-4i."
+      },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "gliclazide-mr-sulfonylurea",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Gliclazide MR",
+      "route": "PO",
+      "regimen": {
+        "fr": "30 à 120 mg PO DIE au déjeuner (préférée au glyburide en raison d’un moindre risque d’hypoglycémie et d’accumulation rénale).",
+        "en": "30–120 mg PO once daily with breakfast (preferred over glyburide for lower hypoglycemia and renal accumulation risk)."
+      },
+      "duration": { "fr": "Traitement chronique", "en": "Chronic maintenance" },
+      "cautions": {
+        "fr": "Réduire ou cesser en cas d’hypoglycémie < 4,0 mmol/L, de fragilité gériatrique ou d’ajout d’un agent à cible atteinte; suspendre selon SADMANS.",
+        "en": "Reduce or stop if hypoglycemia < 4.0 mmol/L, geriatric frailty, or when adding agents near target; hold under SADMANS."
+      },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "linagliptin-sitagliptin-dpp4i",
+      "line": "second-line",
+      "population": "renal-adjusted",
+      "medicationInn": "Linagliptin (or Sitagliptin)",
+      "route": "PO",
+      "regimen": {
+        "fr": "Linagliptine 5 mg PO DIE (aucun ajustement rénal) ou sitagliptine 100 mg DIE (50 mg si DFGe 30–44; 25 mg si DFGe < 30).",
+        "en": "Linagliptin 5 mg PO daily (no renal adjustment) or sitagliptin 100 mg daily (50 mg if eGFR 30–44; 25 mg if eGFR < 30)."
+      },
+      "duration": { "fr": "Traitement chronique", "en": "Chronic maintenance" },
+      "cautions": {
+        "fr": "Neutre sur le plan cardiovasculaire (ne remplace pas iSGLT2/AR-GLP1 si MCV/IC/MRC); proscrire toute combinaison avec un AR-GLP1.",
+        "en": "Cardiovascularly neutral (does not replace SGLT2i/GLP-1 RA in ASCVD/HF/CKD); never combine with a GLP-1 RA."
+      },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "basal-insulin-glargine-degludec",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Insulin glargine (or Insulin degludec)",
+      "route": "SC",
+      "regimen": {
+        "fr": "Amorcer à 10 unités (ou 0,1–0,2 U/kg) SC DIE et titrer de 1–2 unités tous les 3–7 jours vers une glycémie à jeun de 4,0–7,0 mmol/L.",
+        "en": "Initiate 10 units (or 0.1–0.2 U/kg) SC daily and titrate by 1–2 units every 3–7 days to fasting target 4.0–7.0 mmol/L."
+      },
+      "duration": { "fr": "Traitement chronique avec titration guidée", "en": "Chronic therapy with structured titration" },
+      "cautions": {
+        "fr": "Réduire la dose de 10–20 % si glycémie à jeun < 4,0 mmol/L ou hypoglycémie nocturne; vérifier la technique d’injection et la disponibilité du glucagon.",
+        "en": "Decrease dose by 10–20% if fasting BG < 4.0 mmol/L or nocturnal lows occur; verify injection sites and glucagon access."
+      },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "glucose-glucagon-rescue",
+      "line": "supportive",
+      "population": "all",
+      "medicationInn": "Dextrose / Glucagon",
+      "route": "PO / Nasal / IM",
+      "regimen": {
+        "fr": "Hypo légère-modérée (< 4,0 mmol/L) : 15 g de glucides rapides PO puis recontrôle à 15 min; hypo sévère (< 2,8 mmol/L) : glucagon nasal 3 mg (ou 1 mg IM/SC) et 911.",
+        "en": "Mild-moderate hypo (< 4.0 mmol/L): 15 g fast-acting carbs PO and recheck at 15 min; severe hypo (< 2.8 mmol/L): nasal glucagon 3 mg (or 1 mg IM/SC) and 911."
+      },
+      "duration": { "fr": "Au besoin en situation d’hypoglycémie", "en": "As needed for hypoglycemia" },
+      "citationRef": "diabetes-canada-cpg"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "sadmans-sick-day-rule",
+      "label": {
+        "fr": "Remettre la liste SADMANS (Sulfonylurées, IECA/ARA, Diurétiques, Metformine, AINS, iSGLT2) à suspendre temporairement lors de vomissements, diarrhée, fièvre ou déshydratation.",
+        "en": "Educate on SADMANS sick-day holds (Sulfonylureas, ACEi/ARBs, Diuretics, Metformin, NSAIDs, SGLT2i) during vomiting, diarrhea, fever, or poor intake."
+      },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "sglt2i-preop-3-day-hold",
+      "label": {
+        "fr": "Consigne préopératoire distincte : suspendre tout iSGLT2 au moins 3 jours (>= 3 jours) avant une chirurgie majeure ou un jeûne prolongé pour éviter l’acidocétose euglycémique postopératoire.",
+        "en": "Separate pre-operative rule: hold any SGLT2i at least 3 days (>= 3 days) before major surgery or prolonged fasting to prevent post-operative euglycemic DKA."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "euglycemic-dka-and-foot-care",
+      "label": {
+        "fr": "Informer les utilisateurs d’iSGLT2 des signes d’acidocétose euglycémique (nausées, douleur abdominale, essoufflement même si glycémie < 14 mmol/L) et promouvoir l’examen quotidien des pieds.",
+        "en": "Counsel SGLT2i users on euglycemic DKA warning signs (nausea, abdominal pain, dyspnea even with modest BG < 14 mmol/L) and daily foot inspection."
+      },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "nutrition-exercise-lifestyle",
+      "label": {
+        "fr": "Soutenir l’alimentation équilibrée (fibres, index glycémique modéré) et viser >= 150 min/semaine d’exercice aérobique plus 2–3 séances hebdomadaires de résistance.",
+        "en": "Support balanced nutrition (dietary fiber, moderate glycemic load) and >= 150 min/week aerobic plus 2–3 weekly resistance sessions."
+      },
+      "citationRef": "diabetes-canada-cpg"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "dm-tolerance-2-4-weeks",
+      "timeframe": { "fr": "2 à 4 semaines après ajustement thérapeutique", "en": "2 to 4 weeks after therapy adjustment" },
+      "criteria": {
+        "fr": "Vérifier les tendances glycémiques (ASG/CGM), les hypoglycémies < 4,0 mmol/L, la tolérance digestive (metformine/AR-GLP1) et l’hydratation (iSGLT2).",
+        "en": "Review SMBG/CGM logs, hypoglycemia < 4.0 mmol/L, GI tolerance (metformin/GLP-1 RA), and volume tolerance (SGLT2i)."
+      },
+      "actionIfNotImproved": {
+        "fr": "Réduire l’insuline/SU en cas d’hypoglycémie ou ralentir la titration en cas d’intolérance gastro-intestinale.",
+        "en": "Step down insulin/SU if lows occur or slow titration schedule if GI intolerance limits adherence."
+      },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "dm-a1c-renal-3-months",
+      "timeframe": { "fr": "Aux 3 mois jusqu’à l’atteinte de la cible d’HbA1c (puis aux 6 mois)", "en": "Every 3 months until A1C at target (then every 6 months)" },
+      "criteria": {
+        "fr": "Contrôler l’HbA1c, le DFGe et les électrolytes afin de valider l’efficacité et l’innocuité rénale.",
+        "en": "Check A1C, eGFR, and electrolytes to verify glycemic efficacy and renal safety."
+      },
+      "actionIfNotImproved": {
+        "fr": "Escalader avec une classe complémentaire ou référer au médecin traitant si l’HbA1c demeure hors cible malgré la bithérapie/trithérapie.",
+        "en": "Add a complementary class or collaborate with treating physician if A1C remains above target despite multi-agent therapy."
+      },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "id": "dm-annual-screening",
+      "timeframe": { "fr": "Suivi annuel des atteintes microvasculaires et vasculaires", "en": "Annual complication screening" },
+      "criteria": {
+        "fr": "Vérifier la réalisation annuelle du RAC urinaire, du DFGe, de l’examen des pieds (monofilament), de l’examen rétinien, de la TA et du bilan lipidique.",
+        "en": "Confirm annual urine ACR, eGFR, monofilament foot exam, dilated eye exam, BP check, and lipid assessment."
+      },
+      "actionIfNotImproved": {
+        "fr": "Prescrire ou recommander les dépistages manquants et orienter vers les spécialistes requis si albuminurie ou neuropathie apparaît.",
+        "en": "Order or coordinate overdue screening and refer appropriately if albuminuria or neuropathy emerges."
+      },
+      "citationRef": "diabetes-canada-cpg"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "check-dka-hypo-911",
+      "label": { "fr": "Écarter toute urgence métabolique (acidocétose/euglycémique, SHH) et toute hypoglycémie sévère < 2,8 mmol/L.", "en": "Rule out DKA/euglycemic DKA, HHS, and severe hypoglycemia < 2.8 mmol/L." },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "check-cardiorenal-gap",
+      "label": { "fr": "Évaluer l’indication prioritaire d’un iSGLT2 ou d’un AR-GLP1 en cas de MCV, d’IC ou de MRC.", "en": "Screen for priority SGLT2i or GLP-1 RA indication in ASCVD, HF, or CKD." },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "check-egfr-thresholds",
+      "label": { "fr": "Appliquer les seuils DFGe/K+ (arrêt metformine < 30 et hépatopathie sévère; iSGLT2 >= 20/25/30; finérénone >= 25 si K+ <= 5,0; iDPP-4).", "en": "Verify eGFR/K+ limits (stop metformin < 30 or severe liver disease; SGLT2i >= 20/25/30; finerenone >= 25 if K+ <= 5.0; DPP-4i)." },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "check-sadmans-counseling",
+      "label": { "fr": "Valider la compréhension de SADMANS, de la pause iSGLT2 >= 3 jours préop et des signes d’acidocétose euglycémique.", "en": "Confirm patient understanding of SADMANS holds, >= 3-day pre-op SGLT2i hold, and euglycemic DKA warning." },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "actionTemplates": [
+    {
+      "id": "record-dm-chart",
+      "label": { "fr": "Consigner le bilan glycémique/rénal, l’ajustement et les consignes SADMANS au dossier local chiffré.", "en": "Document glycemic/renal data, adjustment, and SADMANS counseling in local encrypted chart." }
+    },
+    {
+      "id": "send-dm-prescriber-notice",
+      "label": { "fr": "Transmettre l’avis pharmaceutique et les requêtes (HbA1c, DFGe, RAC) au médecin traitant ou à l’IPS.", "en": "Transmit clinical note and lab requisitions (A1C, eGFR, ACR) to treating physician or NP." }
+    },
+    {
+      "id": "provide-sadmans-card",
+      "label": { "fr": "Remettre une fiche SADMANS personnalisée et rappeler le suivi annuel des pieds et des yeux.", "en": "Provide a personalized SADMANS sick-day card and remind on annual foot/eye screening." }
+    }
+  ],
+  "externalCatalogRefs": [
+    "appsq-boite-a-outils-dm",
+    "diabetes-canada-clinical-practice-guidelines"
+  ]
+}

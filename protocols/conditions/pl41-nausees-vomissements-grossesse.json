@@ -1,0 +1,768 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-nausees-vomissements-grossesse",
+  "title": {
+    "fr": "Nausées et vomissements de la grossesse (NVP) (PL 41 / PL 67)",
+    "en": "Nausea and Vomiting of Pregnancy (NVP) (Bill 41 / Bill 67)"
+  },
+  "framework": "PL41",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["gastroenterologie", "perinatalite", "sante-feminine"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Évaluation structurée des nausées et vomissements de la grossesse intégrant le score validé PUQE-24 (léger 3–6, modéré 7–12, sévère >= 13), le dépistage urgent de l’hyperémèse gravidique, le retrait temporaire du fer prénatal avec maintien de l’acide folique, la doxylamine/pyridoxine (10/10 mg LI ou 20/20 mg LP) en 1re ligne, les options de 2e ligne (dimenhydrinate, métoclopramide, ondansétron) et le suivi à 48–72 h et 1 semaine.",
+    "en": "Structured triage for nausea and vomiting of pregnancy integrating validated PUQE-24 scoring (mild 3–6, moderate 7–12, severe >= 13), urgent hyperemesis gravidarum screening, temporary prenatal iron substitution with folic acid, first-line doxylamine/pyridoxine (10/10 mg IR or 20/20 mg XR), second-line agents (dimenhydrinate, metoclopramide, ondansetron), and 48–72 h / 1-week follow-up."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer le 911 ou diriger immédiatement vers l’urgence obstétricale en cas d’incapacité à tolérer les liquides >= 24 h, d’urine très foncée/oligurie ou cétonurie, de perte de poids > 5 %, d’étourdissements orthostatiques, d’hématémèse, de douleur au QSD ou de fièvre.",
+      "en": "Call 911 or go immediately to emergency/obstetric triage for inability to retain fluids >= 24 h, dark urine/oliguria or ketonuria, > 5% weight loss, orthostasis, hematemesis, right-upper-quadrant pain, or fever."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 ou la ligne périnatale hors des heures d’ouverture si la patiente tolère de petites gorgées de liquide sans signe d’hyperémèse gravidique.",
+      "en": "Direct to Info-Santé 811 or obstetric triage after hours when oral sips are tolerated and hyperemesis alarm signs are absent."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from SOGC NVP Clinical Practice Guidelines (PUQE-24 and stepped therapy), Le CRAT teratogen/pregnancy monographs, CHU Sainte-Justine perinatal guidance, APES QT risk tool, and OPQ Bill 41 / Bill 67 practice standards.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "Sous la Loi 41 / Loi 31 et la transition vers le projet de loi 67, le pharmacien communautaire peut évaluer les nausées et vomissements reliés à la grossesse, calculer le score PUQE-24, prescrire un traitement périnatal de première ligne et coordonner rapidement les soins médicaux en cas d’hyperémèse.",
+      "en": "Under Québec Bill 41 / Bill 31 transitioning into Bill 67, community pharmacists may assess pregnancy-related NVP using PUQE-24, prescribe first-line perinatal therapy, and escalate promptly to obstetric care when hyperemesis signs arise."
+    },
+    "prerequisites": [
+      {
+        "id": "confirmed-pregnancy-and-early-onset",
+        "label": {
+          "fr": "Grossesse confirmée avec début typique des nausées/vomissements avant 9–10 semaines d’aménorrhée et sans autre cause aiguë.",
+          "en": "Confirmed pregnancy with typical NVP onset before 9–10 weeks gestation and absence of non-gestational acute pathology."
+        },
+        "citationRef": "sogc-nvp"
+      },
+      {
+        "id": "puqe24-and-hydration-assessed",
+        "label": {
+          "fr": "Calcul du score PUQE-24, évaluation de la tolérance liquidienne, du poids, des apports en acide folique/fer et du risque tératogène/QT si 2e ligne.",
+          "en": "Completion of PUQE-24 scoring, fluid tolerance, weight trajectory, folic acid/iron status, and teratogenic/QT review when considering second-line agents."
+        },
+        "citationRef": "chu-sainte-justine"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "hyperemesis-gravidarum-or-puqe-13",
+        "label": {
+          "fr": "Hyperémèse gravidique ou score PUQE-24 >= 13 (intolérance liquidienne 24 h, cétonurie, perte de poids > 5 %, orthostatisme, QSD/fièvre) : évaluation médicale/IV urgente requise.",
+          "en": "Hyperemesis gravidarum or PUQE-24 >= 13 (24 h fluid intolerance, ketonuria, > 5% weight loss, orthostasis, RUQ pain/fever): urgent medical/IV care required."
+        },
+        "citationRef": "sogc-nvp"
+      },
+      {
+        "id": "late-onset-after-9-10-weeks",
+        "label": {
+          "fr": "Apparition initiale des vomissements après 9–10 semaines de grossesse, fièvre, diarrhée sanglante ou douleur abdominale focale (exclure cholécystite, pyélonéphrite, appendicite, prééclampsie).",
+          "en": "Initial symptom onset after 9–10 weeks gestation, fever, bloody diarrhea, or focal abdominal pain (rule out cholecystitis, pyelonephritis, appendicitis, preeclampsia)."
+        },
+        "citationRef": "sogc-nvp"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner l’âge gestationnel, le score PUQE-24 détaillé (3 items), l’état d’hydratation/poids, la substitution temporaire du fer par l’acide folique, le schéma prescrit et le plan de suivi à 48–72 h et 1 semaine.",
+        "en": "Document gestational age, 3-item PUQE-24 score, hydration/weight status, temporary iron-to-folic-acid switch, prescribed regimen, and 48–72 h / 1-week follow-up."
+      },
+      {
+        "fr": "Transmettre un avis clinique au professionnel assurant le suivi de grossesse (médecin, IPS ou sage-femme) lors de l’initiation ou d’une référence urgente.",
+        "en": "Transmit clinical summary to the prenatal care provider (physician, NP, or midwife) upon therapy initiation or urgent referral."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Alignement PL 41 / PL 31 -> PL 67 (décrets 1340-2026 et 1341-2026 en vigueur le 2026-12-09) : la prise en charge des NVP suit les normes OPQ et règles RAMQ/AQPP (Règles 30/31 excluant le mal des transports, « excluant le mal des transports »; Règle 31 couvrant la supplémentation vitaminique en périnatalité, ex. acide folique / vitamines prénatales).",
+      "en": "Regulatory alignment PL 41 / PL 31 -> Bill 67 (Decrees 1340-2026 and 1341-2026 effective 2026-12-09): perinatal NVP care follows OPQ standards and AQPP-MSSS RAMQ Rules 30/31 (excluding motion sickness, « excluant le mal des transports », while Rule 31 covers perinatal vitamin supplementation such as folic acid / prenatal vitamins)."
+    }
+  },
+  "citations": [
+    {
+      "id": "sogc-nvp",
+      "authority": "SOGC",
+      "title": "Directive clinique no 339 — Prise en charge des nausées et vomissements durant la grossesse (Campbell K et al., J Obstet Gynaecol Can 2016;38(12):1127-1137; PMID 27986189)",
+      "url": "https://doi.org/10.1016/j.jogc.2016.08.009",
+      "publishedDate": "2016-12-01"
+    },
+    {
+      "id": "le-crat",
+      "authority": "Le CRAT",
+      "title": "Centre de référence sur les agents tératogènes — Nausées et vomissements gravidiques",
+      "url": "https://www.lecrat.fr/",
+      "publishedDate": "2026-01-01"
+    },
+    {
+      "id": "chu-sainte-justine",
+      "authority": "CHU Sainte-Justine",
+      "title": "Centre IMAGe / Périnatalité — Guide thérapeutique des nausées et vomissements de la grossesse",
+      "url": "https://www.chusj.org/",
+      "publishedDate": "2026-01-01"
+    },
+    {
+      "id": "apes-qt-tool",
+      "authority": "APES",
+      "title": "Outil d’évaluation du risque d’allongement de l’intervalle QT",
+      "url": "https://www.apesquebec.org/system/files/2024-12/20241205_RPECA_outil_QT.pdf",
+      "publishedDate": "2024-12-05"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "gestational_weeks",
+      "type": "number",
+      "unit": "weeks",
+      "label": {
+        "fr": "Âge gestationnel estimé en semaines (< 12 sem. = 1er trimestre; si début initial >= 10 sem., dépister cause non gravidique)",
+        "en": "Estimated gestational age in weeks (< 12 wk = 1st trimester; if initial onset >= 10 wk, screen non-NVP causes)"
+      }
+    },
+    {
+      "id": "hg_dehydration_or_weight_loss",
+      "type": "boolean",
+      "label": {
+        "fr": "Incapacité à garder les liquides >= 24 h, urine foncée/oligurie ou cétonurie, perte de poids > 5 % pré-grossesse ou étourdissements orthostatiques ?",
+        "en": "Unable to tolerate liquids >= 24 h, dark urine/oliguria or ketonuria, > 5% pre-pregnancy weight loss, or orthostatic dizziness?"
+      }
+    },
+    {
+      "id": "hg_bleeding_or_acute_abdomen",
+      "type": "boolean",
+      "label": {
+        "fr": "Hématémèse (sang rouge/marc de café), douleur au QSD ou épigastrique sévère, fièvre, ictère, céphalée/vision trouble ou saignement utérin ?",
+        "en": "Hematemesis (blood/coffee-ground), severe RUQ/epigastric pain, fever, jaundice, headache/visual change, or vaginal bleeding?"
+      }
+    },
+    {
+      "id": "onset_after_9_weeks_or_atypical",
+      "type": "boolean",
+      "label": {
+        "fr": "Début initial des symptômes après 9–10 semaines de grossesse, diarrhée fébrile ou suspicion de cause non gravidique (infection urinaire, thyroïde) ?",
+        "en": "Initial onset after 9–10 weeks gestation, febrile diarrhea, or suspected non-pregnancy cause (UTI, thyroid, biliary)?"
+      }
+    },
+    {
+      "id": "puqe_nausea_hours",
+      "type": "single-select",
+      "label": {
+        "fr": "PUQE-24 (1/3) — Au cours des dernières 24 h, combien d’heures avez-vous ressenti des nausées ou maux de cœur ?",
+        "en": "PUQE-24 (1/3) — In the last 24 hours, for how long have you felt nauseated or sick to your stomach?"
+      },
+      "options": [
+        { "value": "none", "label": { "fr": "Pas du tout / 0 heure (1 pt)", "en": "Not at all / 0 hours (1 pt)" } },
+        { "value": "le-1h", "label": { "fr": "1 heure ou moins (2 pts)", "en": "1 hour or less (2 pts)" } },
+        { "value": "2-3h", "label": { "fr": "2 à 3 heures (3 pts)", "en": "2 to 3 hours (3 pts)" } },
+        { "value": "4-6h", "label": { "fr": "4 à 6 heures (4 pts)", "en": "4 to 6 hours (4 pts)" } },
+        { "value": "gt-6h", "label": { "fr": "Plus de 6 heures (5 pts)", "en": "More than 6 hours (5 pts)" } }
+      ]
+    },
+    {
+      "id": "puqe_vomiting_episodes",
+      "type": "single-select",
+      "label": {
+        "fr": "PUQE-24 (2/3) — Au cours des dernières 24 h, combien de fois avez-vous vomi ?",
+        "en": "PUQE-24 (2/3) — In the last 24 hours, how many times have you vomited?"
+      },
+      "options": [
+        { "value": "0", "label": { "fr": "0 fois (1 pt)", "en": "0 times (1 pt)" } },
+        { "value": "1-2", "label": { "fr": "1 à 2 fois (2 pts)", "en": "1 to 2 times (2 pts)" } },
+        { "value": "3-4", "label": { "fr": "3 à 4 fois (3 pts)", "en": "3 to 4 times (3 pts)" } },
+        { "value": "5-6", "label": { "fr": "5 à 6 fois (4 pts)", "en": "5 to 6 times (4 pts)" } },
+        { "value": "ge-7", "label": { "fr": "7 fois ou plus (5 pts)", "en": "7 or more times (5 pts)" } }
+      ]
+    },
+    {
+      "id": "puqe_retching_episodes",
+      "type": "single-select",
+      "label": {
+        "fr": "PUQE-24 (3/3) — Au cours des dernières 24 h, combien d’épisodes de haut-le-cœur à vide (sans rien rejeter) avez-vous eus ?",
+        "en": "PUQE-24 (3/3) — In the last 24 hours, how many times have you had retching or dry heaves without bringing anything up?"
+      },
+      "options": [
+        { "value": "0", "label": { "fr": "0 fois (1 pt)", "en": "0 times (1 pt)" } },
+        { "value": "1-2", "label": { "fr": "1 à 2 fois (2 pts)", "en": "1 to 2 times (2 pts)" } },
+        { "value": "3-4", "label": { "fr": "3 à 4 fois (3 pts)", "en": "3 to 4 times (3 pts)" } },
+        { "value": "5-6", "label": { "fr": "5 à 6 fois (4 pts)", "en": "5 to 6 times (4 pts)" } },
+        { "value": "ge-7", "label": { "fr": "7 fois ou plus (5 pts)", "en": "7 or more times (5 pts)" } }
+      ]
+    },
+    {
+      "id": "taking_iron_prenatal_vitamin",
+      "type": "boolean",
+      "label": {
+        "fr": "Prise actuelle d’une multivitamine prénatale ou d’un supplément contenant du fer aggravant les nausées ?",
+        "en": "Currently taking an iron-containing prenatal multivitamin or iron supplement worsening nausea?"
+      }
+    },
+    {
+      "id": "doxylamine_pyridoxine_failure_or_sedation",
+      "type": "boolean",
+      "label": {
+        "fr": "NVP non maîtrisées malgré une posologie optimale de doxylamine/pyridoxine (40/40 mg/j) ou intolérance sédative marquée ?",
+        "en": "Persistent NVP despite optimal doxylamine/pyridoxine dosing (40/40 mg/day) or intolerable sedation?"
+      }
+    },
+    {
+      "id": "first_trimester_ondansetron_check",
+      "type": "boolean",
+      "label": {
+        "fr": "Grossesse < 12 semaines (1er trimestre) alors qu’un recours de 2e/3e intention à l’ondansétron est envisagé ?",
+        "en": "First trimester (< 12 weeks gestation) when second/third-line ondansetron is being considered?"
+      }
+    },
+    {
+      "id": "qt_or_serotonin_risk",
+      "type": "boolean",
+      "label": {
+        "fr": "Facteur de risque d’allongement du QT (outil APES, hypokaliémie/hypomagnésémie) ou médicament sérotoninergique actif (ISRS/IRSN) ?",
+        "en": "APES QT-prolongation risk factor (hypokalemia/hypomagnesemia, long QTc) or concomitant serotonergic drug (SSRI/SNRI)?"
+      }
+    },
+    {
+      "id": "maoi_or_metoclopramide_exclusion",
+      "type": "boolean",
+      "label": {
+        "fr": "Prise d’IMAO (contre-indique la doxylamine), épilepsie, antécédent de dyskinésie/dystonie, glaucome ou asthme sévère ?",
+        "en": "Concomitant MAOI (contraindicates doxylamine), epilepsy, prior tardive dyskinesia/dystonia, glaucoma, or severe asthma?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "hg-dehydration-ketonuria-weight-loss",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Hyperémèse gravidique grave (intolérance liquidienne >= 24 h, urine foncée/cétonurie, perte de poids > 5 % ou orthostatisme) — urgence 911 / hôpital.",
+        "en": "Severe hyperemesis gravidarum (>= 24 h fluid intolerance, dark urine/ketonuria, > 5% weight loss, or orthostasis) — immediate 911 / ER care."
+      },
+      "when": { "questionId": "hg_dehydration_or_weight_loss", "equals": true },
+      "citationRef": "sogc-nvp"
+    },
+    {
+      "code": "hg-hematemesis-ruq-fever",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Hématémèse, douleur au QSD/épigastrique, fièvre, ictère, céphalée/vision trouble ou saignement utérin — urgence obstétricale immédiate (911).",
+        "en": "Hematemesis, RUQ/epigastric pain, fever, jaundice, headache/vision change, or uterine bleeding — immediate obstetric emergency (911)."
+      },
+      "when": { "questionId": "hg_bleeding_or_acute_abdomen", "equals": true },
+      "citationRef": "sogc-nvp"
+    },
+    {
+      "code": "late-onset-or-non-nvp-differential",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Début > 9–10 semaines ou symptômes atypiques — évaluation médicale le jour même pour exclure une cause non gravidique.",
+        "en": "Onset > 9–10 weeks or atypical features — same-day physician evaluation to rule out non-NVP causes."
+      },
+      "when": { "questionId": "onset_after_9_weeks_or_atypical", "equals": true },
+      "citationRef": "sogc-nvp"
+    },
+    {
+      "code": "prenatal-iron-aggravation",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Fer prénatal aggravant les NVP — suspendre temporairement les suppléments contenant du fer et maintenir l’acide folique seul (0,4–1 mg/j ou 5 mg si haut risque) jusqu’à amélioration.",
+        "en": "Iron worsening NVP — temporarily hold iron-containing prenatal multivitamins and substitute folic acid alone (0.4–1 mg/day or 5 mg if high NTD risk) until NVP improves."
+      },
+      "when": { "questionId": "taking_iron_prenatal_vitamin", "equals": true },
+      "citationRef": "sogc-nvp"
+    },
+    {
+      "code": "first-trimester-ondansetron-cleft-counseling",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "1er trimestre (< 12 sem.) : réserver l’ondansétron aux échecs réfractaires (doxylamine/pyridoxine, dimenhydrinate, métoclopramide) après discussion du faible signal potentiel de fente labio-palatine.",
+        "en": "1st trimester (< 12 wks): reserve ondansetron for refractory NVP after first/second-line failure and counsel on the small potential oral-cleft risk signal."
+      },
+      "when": { "questionId": "first_trimester_ondansetron_check", "equals": true },
+      "citationRef": "le-crat"
+    },
+    {
+      "code": "ondansetron-qt-serotonin-constipation",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Risque QT (APES) ou sérotoninergique présent — éviter l’ondansétron (risque aggravé par l’hypokaliémie/hypomagnésémie des vomissements) et prévenir la constipation.",
+        "en": "APES QT or serotonin risk present — avoid ondansetron (heightened by emesis-induced hypokalemia/hypomagnesemia) and manage constipation."
+      },
+      "when": { "questionId": "qt_or_serotonin_risk", "equals": true },
+      "citationRef": "apes-qt-tool"
+    },
+    {
+      "code": "maoi-or-eps-contraindication",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "IMAO ou antécédent d’épilepsie/SEP — contre-indication à la doxylamine (si IMAO) ou au métoclopramide (si épilepsie/dyskinésie); adapter avec le médecin.",
+        "en": "MAOI or epilepsy/EPS history — contraindicates doxylamine (with MAOI) or metoclopramide (with epilepsy/dyskinesia); coordinate with physician."
+      },
+      "when": { "questionId": "maoi_or_metoclopramide_exclusion", "equals": true },
+      "citationRef": "chu-sainte-justine"
+    },
+    {
+      "code": "gestational-age-10wk-onset-check",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Âge gestationnel >= 10 semaines — confirmer que les NVP ont débuté avant 9–10 semaines; si début initial >= 10 sem., référer le jour même pour exclure une cause non gravidique.",
+        "en": "Gestational age >= 10 weeks — confirm NVP started before 9–10 weeks; if initial onset occurred >= 10 weeks, refer same day to rule out non-pregnancy pathology."
+      },
+      "when": { "questionId": "gestational_weeks", "gte": 10 },
+      "citationRef": "sogc-nvp"
+    },
+    {
+      "code": "first-trimester-gestational-age-lt-12wk",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Grossesse < 12 semaines (1er trimestre) — privilégier doxylamine/pyridoxine et éviter l’ondansétron sauf échec réfractaire après discussion éclairée (faible signal de fente labio-palatine).",
+        "en": "First trimester (< 12 weeks) — prioritize doxylamine/pyridoxine and reserve ondansetron for refractory cases after informed discussion of the small oral-cleft signal."
+      },
+      "when": { "questionId": "gestational_weeks", "lte": 11.9 },
+      "citationRef": "le-crat"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "puqe-24",
+      "name": {
+        "fr": "Score PUQE-24 (Quantification des nausées et vomissements de grossesse sur 24 h)",
+        "en": "PUQE-24 Score (24-Hour Pregnancy-Unique Quantification of Emesis)"
+      },
+      "description": {
+        "fr": "Additionne la durée des nausées, le nombre de vomissements et le nombre de haut-le-cœur à vide sur 24 h (score de 3 à 15 : léger 3–6, modéré 7–12, sévère >= 13).",
+        "en": "Sums 24-hour nausea duration, vomiting episodes, and dry retching episodes (total 3 to 15: mild 3–6, moderate 7–12, severe >= 13)."
+      },
+      "citationRef": "sogc-nvp",
+      "items": [
+        { "id": "nausea-none", "questionId": "puqe_nausea_hours", "label": { "fr": "Nausées 24 h : Aucune (+1)", "en": "24 h Nausea: None (+1)" }, "points": 1, "when": { "questionId": "puqe_nausea_hours", "equals": "none" } },
+        { "id": "nausea-le1h", "questionId": "puqe_nausea_hours", "label": { "fr": "Nausées 24 h : <= 1 h (+2)", "en": "24 h Nausea: <= 1 h (+2)" }, "points": 2, "when": { "questionId": "puqe_nausea_hours", "equals": "le-1h" } },
+        { "id": "nausea-2-3h", "questionId": "puqe_nausea_hours", "label": { "fr": "Nausées 24 h : 2–3 h (+3)", "en": "24 h Nausea: 2–3 h (+3)" }, "points": 3, "when": { "questionId": "puqe_nausea_hours", "equals": "2-3h" } },
+        { "id": "nausea-4-6h", "questionId": "puqe_nausea_hours", "label": { "fr": "Nausées 24 h : 4–6 h (+4)", "en": "24 h Nausea: 4–6 h (+4)" }, "points": 4, "when": { "questionId": "puqe_nausea_hours", "equals": "4-6h" } },
+        { "id": "nausea-gt6h", "questionId": "puqe_nausea_hours", "label": { "fr": "Nausées 24 h : > 6 h (+5)", "en": "24 h Nausea: > 6 h (+5)" }, "points": 5, "when": { "questionId": "puqe_nausea_hours", "equals": "gt-6h" } },
+        { "id": "vomit-0", "questionId": "puqe_vomiting_episodes", "label": { "fr": "Vomissements 24 h : 0 (+1)", "en": "24 h Vomiting: 0 (+1)" }, "points": 1, "when": { "questionId": "puqe_vomiting_episodes", "equals": "0" } },
+        { "id": "vomit-1-2", "questionId": "puqe_vomiting_episodes", "label": { "fr": "Vomissements 24 h : 1–2 (+2)", "en": "24 h Vomiting: 1–2 (+2)" }, "points": 2, "when": { "questionId": "puqe_vomiting_episodes", "equals": "1-2" } },
+        { "id": "vomit-3-4", "questionId": "puqe_vomiting_episodes", "label": { "fr": "Vomissements 24 h : 3–4 (+3)", "en": "24 h Vomiting: 3–4 (+3)" }, "points": 3, "when": { "questionId": "puqe_vomiting_episodes", "equals": "3-4" } },
+        { "id": "vomit-5-6", "questionId": "puqe_vomiting_episodes", "label": { "fr": "Vomissements 24 h : 5–6 (+4)", "en": "24 h Vomiting: 5–6 (+4)" }, "points": 4, "when": { "questionId": "puqe_vomiting_episodes", "equals": "5-6" } },
+        { "id": "vomit-ge7", "questionId": "puqe_vomiting_episodes", "label": { "fr": "Vomissements 24 h : >= 7 (+5)", "en": "24 h Vomiting: >= 7 (+5)" }, "points": 5, "when": { "questionId": "puqe_vomiting_episodes", "equals": "ge-7" } },
+        { "id": "retch-0", "questionId": "puqe_retching_episodes", "label": { "fr": "Haut-le-cœur 24 h : 0 (+1)", "en": "24 h Retching: 0 (+1)" }, "points": 1, "when": { "questionId": "puqe_retching_episodes", "equals": "0" } },
+        { "id": "retch-1-2", "questionId": "puqe_retching_episodes", "label": { "fr": "Haut-le-cœur 24 h : 1–2 (+2)", "en": "24 h Retching: 1–2 (+2)" }, "points": 2, "when": { "questionId": "puqe_retching_episodes", "equals": "1-2" } },
+        { "id": "retch-3-4", "questionId": "puqe_retching_episodes", "label": { "fr": "Haut-le-cœur 24 h : 3–4 (+3)", "en": "24 h Retching: 3–4 (+3)" }, "points": 3, "when": { "questionId": "puqe_retching_episodes", "equals": "3-4" } },
+        { "id": "retch-5-6", "questionId": "puqe_retching_episodes", "label": { "fr": "Haut-le-cœur 24 h : 5–6 (+4)", "en": "24 h Retching: 5–6 (+4)" }, "points": 4, "when": { "questionId": "puqe_retching_episodes", "equals": "5-6" } },
+        { "id": "retch-ge7", "questionId": "puqe_retching_episodes", "label": { "fr": "Haut-le-cœur 24 h : >= 7 (+5)", "en": "24 h Retching: >= 7 (+5)" }, "points": 5, "when": { "questionId": "puqe_retching_episodes", "equals": "ge-7" } }
+      ],
+      "bands": [
+        {
+          "id": "puqe-incomplete",
+          "minScore": 0,
+          "maxScore": 2,
+          "label": { "fr": "Score PUQE-24 incomplet (0–2)", "en": "Incomplete PUQE-24 score (0–2)" },
+          "recommendation": {
+            "fr": "Compléter les 3 questions PUQE-24 (nausées, vomissements, haut-le-cœur) avant de classer la sévérité.",
+            "en": "Complete all 3 PUQE-24 items (nausea, vomiting, retching) before classifying NVP severity."
+          }
+        },
+        {
+          "id": "puqe-mild",
+          "minScore": 3,
+          "maxScore": 6,
+          "label": { "fr": "NVP légères (PUQE-24 : 3 à 6)", "en": "Mild NVP (PUQE-24: 3 to 6)" },
+          "recommendation": {
+            "fr": "Mesures alimentaires (petits repas secs fréquents), pause temporaire du fer avec acide folique, gingembre ou pyridoxine (ou doxylamine/pyridoxine si gênant).",
+            "en": "Dietary measures (small frequent dry meals), temporary iron hold with folic acid, ginger or pyridoxine (or doxylamine/pyridoxine if bothersome)."
+          }
+        },
+        {
+          "id": "puqe-moderate",
+          "minScore": 7,
+          "maxScore": 12,
+          "label": { "fr": "NVP modérées (PUQE-24 : 7 à 12)", "en": "Moderate NVP (PUQE-24: 7 to 12)" },
+          "recommendation": {
+            "fr": "Amorcer doxylamine/pyridoxine (10/10 mg LI jusqu’à 4 co/j ou 20/20 mg LP jusqu’à 2 co/j), remplacer le fer par l’acide folique et réévaluer à 48–72 h (ajouter 2e ligne si insuffisant).",
+            "en": "Initiate doxylamine/pyridoxine (10/10 mg IR up to 4 tabs/d or 20/20 mg XR up to 2 tabs/d), substitute iron with folic acid, and review in 48–72 h."
+          }
+        },
+        {
+          "id": "puqe-severe",
+          "minScore": 13,
+          "maxScore": 15,
+          "label": { "fr": "NVP sévères / hyperémèse possible (PUQE-24 >= 13)", "en": "Severe NVP / potential hyperemesis (PUQE-24 >= 13)" },
+          "recommendation": {
+            "fr": "Orientation médicale/obstétricale urgente le jour même pour réhydratation IV, bilan électrolytique, thiamine et antiémétiques multimodaux de 2e/3e ligne.",
+            "en": "Urgent same-day medical/obstetric evaluation for IV fluids, electrolyte panel, thiamine supplementation, and multimodal second/third-line antiemetics."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-hyperemesis-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence obstétricale / 911 (hyperémèse gravidique sévère)", "en": "Obstetric emergency / 911 (severe hyperemesis gravidarum)" },
+      "rationale": {
+        "fr": "Intolérance liquidienne >= 24 h, cétonurie/oligurie, perte de poids > 5 %, orthostatisme, hématémèse, douleur QSD ou fièvre exigeant une réhydratation IV urgente.",
+        "en": "Fluid intolerance >= 24 h, ketonuria/oliguria, > 5% weight loss, orthostasis, hematemesis, RUQ pain, or fever requiring urgent IV care."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "sogc-nvp"
+    },
+    {
+      "id": "severe-puqe-or-atypical-referral",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même (PUQE-24 >= 13 ou début atypique)", "en": "Same-day medical referral (PUQE-24 >= 13 or atypical onset)" },
+      "rationale": {
+        "fr": "Score PUQE-24 >= 13 (NVP sévères) ou apparition après 9–10 semaines de grossesse nécessitant un bilan obstétrical et une prise en charge parentérale/multimodale.",
+        "en": "PUQE-24 score >= 13 (severe NVP) or symptom onset after 9–10 weeks gestation requiring obstetric assessment and multimodal care."
+      },
+      "when": {
+        "any": [
+          { "redFlagSeverity": "refer-md-same-day" },
+          { "calculatorId": "puqe-24", "gte": 13 }
+        ]
+      },
+      "citationRef": "sogc-nvp"
+    },
+    {
+      "id": "refractory-doxylamine-second-line",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": {
+        "fr": "Escalade de 2e ligne (dimenhydrinate, métoclopramide ou ondansétron) et coordination médicale",
+        "en": "Second-line antiemetic step-up (dimenhydrinate, metoclopramide, or ondansetron) with obstetric coordination"
+      },
+      "rationale": {
+        "fr": "Échec ou intolérance à la doxylamine/pyridoxine à dose optimale avec PUQE-24 >= 7 : envisager dimenhydrinate ou métoclopramide <= 5 j (réserver l’ondansétron aux échecs après dépistage 1er trimestre/QT/constipation) avec suivi médical.",
+        "en": "Inadequate control or sedation on optimal doxylamine/pyridoxine with PUQE-24 >= 7: escalate to dimenhydrinate or metoclopramide <= 5 d (reserve ondansetron after 1st-trimester/QT/constipation counseling) and coordinate MD follow-up."
+      },
+      "when": {
+        "all": [
+          { "questionId": "doxylamine_pyridoxine_failure_or_sedation", "equals": true },
+          { "questionId": "puqe_nausea_hours", "in": ["none", "le-1h", "2-3h", "4-6h", "gt-6h"] },
+          { "questionId": "puqe_vomiting_episodes", "in": ["0", "1-2", "3-4", "5-6", "ge-7"] },
+          { "questionId": "puqe_retching_episodes", "in": ["0", "1-2", "3-4", "5-6", "ge-7"] },
+          { "calculatorId": "puqe-24", "gte": 7 }
+        ]
+      },
+      "citationRef": "chu-sainte-justine"
+    },
+    {
+      "id": "moderate-nvp-first-line-doxylamine",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": {
+        "fr": "NVP modérées (PUQE-24 : 7–12) — amorcer doxylamine/pyridoxine (10/10 mg LI ou 20/20 mg LP)",
+        "en": "Moderate NVP (PUQE-24: 7–12) — initiate first-line doxylamine/pyridoxine (10/10 mg IR or 20/20 mg XR)"
+      },
+      "rationale": {
+        "fr": "Traitement de 1re intention sûr durant toute la grossesse (SOGC / Le CRAT / CHU Sainte-Justine); substituer temporairement le fer par l’acide folique si nécessaire et planifier un suivi à 48–72 h.",
+        "en": "First-line pregnancy-safe therapy (SOGC / Le CRAT / CHU Sainte-Justine); temporarily swap prenatal iron for folic acid if aggravating and review in 48–72 h."
+      },
+      "when": {
+        "all": [
+          { "questionId": "puqe_nausea_hours", "in": ["none", "le-1h", "2-3h", "4-6h", "gt-6h"] },
+          { "questionId": "puqe_vomiting_episodes", "in": ["0", "1-2", "3-4", "5-6", "ge-7"] },
+          { "questionId": "puqe_retching_episodes", "in": ["0", "1-2", "3-4", "5-6", "ge-7"] },
+          { "calculatorId": "puqe-24", "gte": 7 },
+          { "calculatorId": "puqe-24", "lte": 12 }
+        ]
+      },
+      "citationRef": "sogc-nvp"
+    },
+    {
+      "id": "mild-nvp-stepped-care",
+      "priority": 50,
+      "outcome": "initiate-therapy",
+      "label": {
+        "fr": "NVP légères (PUQE-24 : 3–6) — diète fractionnée + pyridoxine/gingembre (ou doxylamine/pyridoxine PRN)",
+        "en": "Mild NVP (PUQE-24: 3–6) — small dry meals + pyridoxine/ginger (or doxylamine/pyridoxine if persistent)"
+      },
+      "rationale": {
+        "fr": "Symptômes légers : optimiser les petits repas secs fréquents, retirer temporairement le fer si nauséabond (garder l’acide folique) et proposer pyridoxine 10–25 mg ou gingembre 250 mg QID.",
+        "en": "Mild NVP: optimize small dry meals, pause iron temporarily while maintaining folic acid, and offer pyridoxine 10–25 mg or standardized ginger 250 mg QID."
+      },
+      "when": {
+        "all": [
+          { "questionId": "puqe_nausea_hours", "in": ["none", "le-1h", "2-3h", "4-6h", "gt-6h"] },
+          { "questionId": "puqe_vomiting_episodes", "in": ["0", "1-2", "3-4", "5-6", "ge-7"] },
+          { "questionId": "puqe_retching_episodes", "in": ["0", "1-2", "3-4", "5-6", "ge-7"] },
+          { "calculatorId": "puqe-24", "gte": 3 },
+          { "calculatorId": "puqe-24", "lte": 6 }
+        ]
+      },
+      "citationRef": "sogc-nvp"
+    },
+    {
+      "id": "maoi-or-eps-contraindication-referral",
+      "priority": 25,
+      "outcome": "refer-md-72h",
+      "label": {
+        "fr": "Contre-indication IMAO / épilepsie / SEP / glaucome — ne pas amorcer doxylamine ni métoclopramide; coordination médicale",
+        "en": "MAOI / epilepsy / EPS / glaucoma contraindication — do not initiate doxylamine or metoclopramide; coordinate MD care"
+      },
+      "rationale": {
+        "fr": "La prise d’IMAO contre-indique formellement la doxylamine, et l’épilepsie ou un antécédent de dyskinésie/dystonie proscrit le métoclopramide; coordonner une alternative sécuritaire avec le médecin ou l’obstétricien.",
+        "en": "Concomitant MAOI strictly contraindicates doxylamine, and epilepsy or prior dyskinesia/dystonia precludes metoclopramide; coordinate a safe alternative with the physician or obstetric team."
+      },
+      "when": { "all": [{ "questionId": "maoi_or_metoclopramide_exclusion", "equals": true }] },
+      "citationRef": "chu-sainte-justine"
+    },
+    {
+      "id": "incomplete-puqe-supportive-fallback",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": {
+        "fr": "Compléter le score PUQE-24 et amorcer les mesures hygiéno-diététiques",
+        "en": "Complete PUQE-24 score and start dietary/hydration measures"
+      },
+      "rationale": {
+        "fr": "Score PUQE-24 incomplet : recueillir les trois paramètres sur 24 h et prodiguer les conseils nutritionnels et de suivi en attendant la stratification complète.",
+        "en": "Incomplete PUQE-24 scoring: obtain all three 24-hour items while counseling on small frequent dry meals and warning signs."
+      },
+      "when": { "fallback": true },
+      "citationRef": "sogc-nvp"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "doxylamine-pyridoxine-ir",
+      "line": "first-line",
+      "population": "pregnancy",
+      "medicationInn": "Doxylamine / Pyridoxine",
+      "route": "PO",
+      "regimen": {
+        "fr": "10 mg / 10 mg à libération retardée (LI) : 2 comprimés au coucher (HS); ajouter 1 co le matin et 1 co en mi-après-midi au besoin",
+        "en": "10 mg / 10 mg delayed-release (IR): 2 tablets at bedtime (HS); add 1 tablet in morning and 1 mid-afternoon if needed"
+      },
+      "duration": { "fr": "Selon l’évolution des NVP (souvent jusqu’à 14–16 semaines, sevrage graduel)", "en": "Through NVP resolution (typically weeks 14–16, taper gradually)" },
+      "maxDose": { "fr": "Maximum usuel 4 comprimés/jour (40 mg / 40 mg)", "en": "Standard maximum 4 tablets/day (40 mg / 40 mg)" },
+      "cautions": {
+        "fr": "Prendre à jeun avec un verre d’eau sans écraser. Somnolence fréquente (prudence conduite automobile); éviter IMAO et excès d’autres sédatifs.",
+        "en": "Take whole on an empty stomach with water. Common drowsiness (caution driving); avoid MAOIs and excess CNS depressants."
+      },
+      "citationRef": "sogc-nvp"
+    },
+    {
+      "id": "doxylamine-pyridoxine-xr",
+      "line": "first-line",
+      "population": "pregnancy",
+      "medicationInn": "Doxylamine / Pyridoxine",
+      "route": "PO",
+      "regimen": {
+        "fr": "20 mg / 20 mg à libération prolongée (LP) : 1 comprimé au coucher (HS); ajouter 1 co le matin si les symptômes persistent",
+        "en": "20 mg / 20 mg extended-release (XR): 1 tablet at bedtime (HS); add 1 tablet in the morning if symptoms persist"
+      },
+      "duration": { "fr": "Selon l’évolution des NVP, avec sevrage progressif", "en": "Through NVP resolution with gradual taper" },
+      "maxDose": { "fr": "Maximum 2 comprimés/jour (40 mg / 40 mg)", "en": "Maximum 2 tablets/day (40 mg / 40 mg)" },
+      "cautions": {
+        "fr": "Avaler entier sans couper ni croquer; privilégier si l’observance à 2 prises/jour est plus facile ou la tolérance matinale meilleure.",
+        "en": "Swallow whole without crushing or splitting; useful when twice-daily dosing improves adherence."
+      },
+      "citationRef": "chu-sainte-justine"
+    },
+    {
+      "id": "pyridoxine-monotherapy",
+      "line": "first-line",
+      "population": "pregnancy",
+      "medicationInn": "Pyridoxine (Vitamin B6)",
+      "route": "PO",
+      "regimen": { "fr": "10 à 25 mg PO TID–QID (toutes les 6–8 heures) en monothérapie pour NVP légères", "en": "10 to 25 mg PO TID–QID (every 6–8 hours) as monotherapy for mild NVP" },
+      "duration": { "fr": "Selon les symptômes (réévaluation à 1 semaine)", "en": "As needed for mild symptoms (review at 1 week)" },
+      "maxDose": { "fr": "Total <= 100 à 200 mg/jour toutes sources confondues (incluant multivitamines et doxylamine/pyridoxine)", "en": "Total <= 100 to 200 mg/day from all sources (including prenatal vitamins and doxylamine/pyridoxine)" },
+      "cautions": {
+        "fr": "Calculer l’apport total de vitamine B6 si associée à la doxylamine/pyridoxine ou aux vitamines prénatales afin de prévenir une neuropathie sensorielle.",
+        "en": "Sum total daily vitamin B6 across doxylamine/pyridoxine and prenatal supplements to avoid high-dose sensory neuropathy."
+      },
+      "citationRef": "sogc-nvp"
+    },
+    {
+      "id": "ginger-standardized",
+      "line": "first-line",
+      "population": "pregnancy",
+      "medicationInn": "Ginger (Zingiber officinale)",
+      "route": "PO",
+      "regimen": { "fr": "250 mg d’extrait standardisé de rhizome séché PO QID avant les repas", "en": "250 mg standardized dried ginger root extract PO QID before meals" },
+      "duration": { "fr": "1 à 4 semaines selon tolérance et soulagement", "en": "1 to 4 weeks as tolerated and effective" },
+      "maxDose": { "fr": "Maximum 1000 mg/jour d’extrait standardisé en grossesse", "en": "Maximum 1000 mg/day standardized extract during pregnancy" },
+      "cautions": {
+        "fr": "Utiliser des produits certifiés standardisés; prudence si anticoagulants/antiplaquettaires ou reflux gastrique (RGO).",
+        "en": "Select standardized quality-assured preparations; caution with anticoagulants/antiplatelets or gastroesophageal reflux."
+      },
+      "citationRef": "sogc-nvp"
+    },
+    {
+      "id": "folic-acid-iron-substitution",
+      "line": "supportive",
+      "population": "pregnancy",
+      "medicationInn": "Folic acid",
+      "route": "PO",
+      "regimen": {
+        "fr": "Suspendre temporairement la multivitamine contenant du fer si aggravante et substituer par acide folique 0,4 à 1 mg PO DIE (ou 5 mg/j si risque élevé d’anomalie du tube neural)",
+        "en": "Temporarily pause iron-containing prenatal vitamins if aggravating NVP and substitute folic acid 0.4 to 1 mg PO daily (or 5 mg/d if high NTD risk)"
+      },
+      "duration": { "fr": "Jusqu’à stabilisation des NVP (typiquement fin du 1er trimestre / 12–16 semaines)", "en": "Until NVP subsides (typically late 1st trimester / 12–16 weeks)" },
+      "cautions": {
+        "fr": "Réintroduire progressivement le fer (ou une forme mieux tolérée/un jour sur deux) dès l’amélioration des nausées pour prévenir l’anémie gravidique.",
+        "en": "Reintroduce iron (or gentler / alternate-day dosing) once nausea settles to prevent gestational iron-deficiency anemia."
+      },
+      "citationRef": "sogc-nvp"
+    },
+    {
+      "id": "dimenhydrinate-nvp",
+      "line": "second-line",
+      "population": "pregnancy",
+      "medicationInn": "Dimenhydrinate",
+      "route": "PO / PR",
+      "regimen": { "fr": "25 à 50 mg PO ou PR q4–6h PRN (éviter la prise proche du terme en raison d’un effet ocytocique potentiel à fortes doses)", "en": "25 to 50 mg PO or PR q4–6h PRN (avoid near term due to potential high-dose oxytocic effects)" },
+      "duration": { "fr": "Courte durée / traitement d’appoint", "en": "Short-term / adjunct breakthrough therapy" },
+      "maxDose": { "fr": "Maximum 200 mg/jour si associé à la doxylamine (ou 400 mg/j seul)", "en": "Maximum 200 mg/day when combined with doxylamine (or 400 mg/d alone)" },
+      "cautions": {
+        "fr": "Somnolence et effets anticholinergiques additifs avec la doxylamine; vérifier la compatibilité Le CRAT / CHU Sainte-Justine selon le trimestre.",
+        "en": "Additive drowsiness and anticholinergic burden when paired with doxylamine; verify trimester guidance per Le CRAT / CHU Sainte-Justine."
+      },
+      "citationRef": "chu-sainte-justine"
+    },
+    {
+      "id": "metoclopramide-nvp",
+      "line": "second-line",
+      "population": "pregnancy",
+      "medicationInn": "Metoclopramide",
+      "route": "PO",
+      "regimen": { "fr": "5 à 10 mg PO TID avant les repas", "en": "5 to 10 mg PO TID before meals" },
+      "duration": { "fr": "Courte durée (<= 5 jours recommandés par Santé Canada pour prévenir la dyskinésie tardive)", "en": "Short course (<= 5 days per Health Canada cap to minimize tardive dyskinesia)" },
+      "maxDose": { "fr": "Maximum 30 mg/jour", "en": "Maximum 30 mg/day" },
+      "cautions": {
+        "fr": "Données rassurantes pendant toute la grossesse (Le CRAT / SOGC), mais surveiller akathisie/dystonie aiguë et limiter la durée continue <= 5 jours.",
+        "en": "Reassuring pregnancy safety data across trimesters (Le CRAT / SOGC), but monitor for akathisia/dystonia and cap continuous use <= 5 days."
+      },
+      "citationRef": "le-crat"
+    },
+    {
+      "id": "ondansetron-nvp-refractory",
+      "line": "second-line",
+      "population": "pregnancy",
+      "medicationInn": "Ondansetron",
+      "route": "PO / ODT",
+      "regimen": { "fr": "4 à 8 mg PO ou ODT q8h PRN pour NVP réfractaires aux traitements antérieurs", "en": "4 to 8 mg PO or ODT q8h PRN for NVP refractory to earlier-line agents" },
+      "duration": { "fr": "Plus courte durée nécessaire avec réévaluation obstétricale", "en": "Shortest effective duration under obstetric follow-up" },
+      "maxDose": { "fr": "Typiquement <= 24 mg/jour", "en": "Typically <= 24 mg/day" },
+      "cautions": {
+        "fr": "1er trimestre (< 12 sem.) : informer du faible signal potentiel de fente labio-palatine avant décision partagée. Dépister QT (APES, K+/Mg2+ bas), sérotonine et prévenir la constipation.",
+        "en": "1st trimester (< 12 wks): counsel on the small potential oral-cleft signal via shared decision-making. Screen APES QT (low K+/Mg2+), serotonin drugs, and manage constipation."
+      },
+      "citationRef": "chu-sainte-justine"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "small-frequent-dry-meals",
+      "label": {
+        "fr": "Prendre de petits repas ou collations secs toutes les 1 à 2 heures avant d’avoir faim (biscottes au lever avant de sortir du lit), privilégier aliments froids/tièdes et éviter les déclencheurs gras, épicés ou odorants.",
+        "en": "Eat small dry meals or snacks every 1–2 hours before hunger sets in (crackers before getting out of bed), favor cool/bland foods, and avoid fatty, spicy, or strong-smelling triggers."
+      },
+      "citationRef": "sogc-nvp"
+    },
+    {
+      "id": "separate-solids-liquids-rest",
+      "label": {
+        "fr": "Séparer liquides et solides de 20 à 30 minutes, boire par petites gorgées fréquentes (eau fraîche, bouillon, SRO/électrolytes) et favoriser le repos sans s’allonger immédiatement après manger.",
+        "en": "Separate liquids from solid food by 20–30 minutes, sip chilled fluids or ORS/electrolytes frequently, and prioritize rest without lying flat right after eating."
+      },
+      "citationRef": "chu-sainte-justine"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "fu-48-72h-hydration-puqe",
+      "timeframe": { "fr": "48 à 72 heures", "en": "48 to 72 hours" },
+      "criteria": {
+        "fr": "Baisse du score PUQE-24, maintien des apports liquidiens avec urine claire régulière, tolérance de la doxylamine/pyridoxine (somnolence gérable) et arrêt temporaire du fer si nauséabond.",
+        "en": "Declining PUQE-24 score, sustained oral fluid intake with pale urine, tolerability of doxylamine/pyridoxine, and temporary iron hold if indicated."
+      },
+      "actionIfNotImproved": {
+        "fr": "Titrer jusqu’à la dose maximale de doxylamine/pyridoxine (40/40 mg/j), envisager une 2e ligne ou diriger vers l’urgence/obstétrique si PUQE-24 >= 13 ou déshydratation.",
+        "en": "Titrate doxylamine/pyridoxine up to 40/40 mg/day, step up to second-line care, or refer urgently to obstetrics/ER if PUQE-24 >= 13 or dehydration develops."
+      },
+      "citationRef": "sogc-nvp"
+    },
+    {
+      "id": "fu-1-week-weight-and-iron",
+      "timeframe": { "fr": "1 semaine", "en": "1 week" },
+      "criteria": {
+        "fr": "Stabilisation du poids corporel (perte < 5 %), contrôle durable des nausées au score PUQE-24 et poursuite de l’acide folique quotidien.",
+        "en": "Weight stability (< 5% loss), sustained PUQE-24 symptom control, and ongoing daily folic acid adherence."
+      },
+      "actionIfNotImproved": {
+        "fr": "Coordonner une consultation obstétricale/médicale pour bilan complet et thérapie multimodale; planifier la réintroduction du fer dès la fin des NVP.",
+        "en": "Coordinate physician/obstetric review for comprehensive workup and multimodal therapy; schedule iron reintroduction once NVP resolves."
+      },
+      "citationRef": "chu-sainte-justine"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "score-puqe24-and-hg-screen",
+      "label": {
+        "fr": "Calculer le score PUQE-24 (3–6 léger, 7–12 modéré, >= 13 sévère) et exclure tout signe d’hyperémèse gravidique (911/urgence).",
+        "en": "Calculate PUQE-24 score (3–6 mild, 7–12 moderate, >= 13 severe) and exclude hyperemesis gravidarum red flags (911/ER)."
+      },
+      "citationRef": "sogc-nvp"
+    },
+    {
+      "id": "check-iron-folate-and-first-line",
+      "label": {
+        "fr": "Substituer temporairement le fer prénatal par l’acide folique si aggravant, et amorcer doxylamine/pyridoxine (10/10 LI ou 20/20 LP) en 1re ligne.",
+        "en": "Temporarily substitute prenatal iron with folic acid if aggravating, and initiate first-line doxylamine/pyridoxine (10/10 IR or 20/20 XR)."
+      },
+      "citationRef": "chu-sainte-justine"
+    },
+    {
+      "id": "counsel-second-line-cleft-qt",
+      "label": {
+        "fr": "Si 2e ligne requise : documenter le conseil sur le dimenhydrinate, le métoclopramide (<= 5 j) et l’ondansétron (1er trimestre, QT APES, constipation).",
+        "en": "If second-line needed: document counseling on dimenhydrinate, metoclopramide (<= 5 d), and ondansetron (1st-trimester oral-cleft nuance, APES QT, constipation)."
+      },
+      "citationRef": "le-crat"
+    }
+  ],
+  "actionTemplates": [
+    {
+      "id": "record-nvp-puqe24",
+      "label": {
+        "fr": "Consigner l’âge gestationnel, le score PUQE-24, le retrait temporaire du fer et le suivi à 48–72 h / 1 sem. au dossier chiffré.",
+        "en": "Record gestational age, PUQE-24 score, temporary iron substitution, and 48–72 h / 1-week follow-up in encrypted local file."
+      }
+    },
+    {
+      "id": "notify-obstetric-provider",
+      "label": {
+        "fr": "Transmettre le résumé clinique et le score PUQE-24 au médecin traitant, à l’IPS ou à la sage-femme.",
+        "en": "Transmit clinical summary and PUQE-24 score to the treating physician, NP, or midwife."
+      }
+    }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-nausees-et-vomissements-relies-a-la-grossesse",
+    "le-crat-centre-de-reference-sur-les-agents-teratogenes",
+    "chu-sainte-justine-pediatrie-et-perinatalite"
+  ]
+}

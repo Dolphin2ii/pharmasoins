@@ -1,6 +1,6 @@
 # Connect Any AI Harness to the Pharmasoins Context Graph (`/mcp`)
 
-The **Pharmasoins context graph** (`aipharmagent`) is exposed as a **public, free, read-only, auditable Model Context Protocol (MCP)** endpoint over **Streamable HTTP**. Any pharmacy, developer, or researcher can connect it to their preferred AI client—or fork and self-host the entire stack—while keeping **all patient files strictly local on the pharmacy's work computer**.
+The **Pharmasoins context graph** (`pharmasoins`, with read-only legacy archive `aipharmagent`) is exposed as a **public, free, read-only, auditable Model Context Protocol (MCP)** endpoint over **Streamable HTTP**. Any pharmacy, developer, or researcher can connect it to their preferred AI client—or fork and self-host the entire stack—while keeping **all patient files strictly local on the pharmacy's work computer**.
 
 ---
 
@@ -9,12 +9,12 @@ The **Pharmasoins context graph** (`aipharmagent`) is exposed as a **public, fre
 - **Public endpoint:** `https://pharmasoins.ca/mcp` (or `http://127.0.0.1:27133/mcp` for a local/forked instance with `AIPHARM_MCP_HOST=127.0.0.1`)
 - **Transport:** Streamable HTTP (`HTTP`)
 - **Authentication:** No token required for public read-only access (public limits apply: **60 reads/min per client, 8 concurrent**). Optional `Authorization: Bearer` header for a dedicated reader token (`AIPHARM_READER_TOKEN`) or owner `stage_source` writes (`AIPHARM_OWNER_TOKEN`). **Not OAuth.** Never commit tokens to Git or paste them in public chats.
-- **Expected graph ID:** Always call `graph_info` first and verify `contextGraphId === "aipharmagent"`.
+- **Expected graph ID:** Always call `graph_info` first and verify `contextGraphId === "pharmasoins"` (with `pharmasoinsContextGraphId` resolving the full `0x.../pharmasoins` DKG context graph and `legacyArchiveContextGraphId: "aipharmagent"` exposing the read-only historical archive).
 - **Authoritative setup file:** [site/llms.txt](../site/llms.txt)
 
 ## Read-Only MCP Tools (`server.mjs`)
 
-1. `graph_info` — Confirm server connection and verify `contextGraphId === "aipharmagent"`.
+1. `graph_info` — Confirm server connection and verify `contextGraphId === "pharmasoins"` (plus `dkgContextGraphId` / `legacyArchiveContextGraphId`).
 2. `list_topics` — Discover indexed topics and collector freshness.
 3. `search_evidence` — Search source-backed clinical excerpts in Shared Working Memory (SWM).
 4. `get_evidence` — Retrieve one evidence entity with `sourceQuote`, `sourceDocument`, provenance, and verification status.
@@ -22,6 +22,9 @@ The **Pharmasoins context graph** (`aipharmagent`) is exposed as a **public, fre
 6. `get_document` — Retrieve full catalog metadata, official PDF/HTML URLs, and linked claims for a document URI.
 7. `search_products` — Look up Santé Canada DPD product records (DIN/DPD, Open Government Licence – Canada v2.0).
 8. `search_graph` — Bounded diagnostic triple lookup in SWM.
+9. `search_protocols` — Search curated Quebec clinical protocols (PL 67, PL 41, PL 31, chronic care) in the `pharmasoins` context graph.
+10. `get_protocol` — Retrieve one compiled clinical protocol by ID or URI with red flags, prerequisites, calculators, and provenance (`automatically curated; not human verified`).
+11. `semantic_clinical_search` — Semantic clinical search across `pharmasoins` protocols and catalog references (no patient PII; `automatically curated; not human verified`).
 
 ---
 

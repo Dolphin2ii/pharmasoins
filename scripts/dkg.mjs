@@ -1,9 +1,29 @@
 export const GRAPH_ID = "aipharmagent";
+export const LEGACY_GRAPH_ID = GRAPH_ID;
 if (process.env.AIPHARM_GRAPH_ID && process.env.AIPHARM_GRAPH_ID !== GRAPH_ID) {
   throw new Error("AIPHARM_GRAPH_ID cannot retarget this connector");
 }
 export const GRAPH_NAME = "AI PharmAgent";
 export const GRAPH_DESCRIPTION = "De-identified Quebec pharmacy knowledge: clinical acts, claim eligibility, guidelines, and follow-up. No patient data.";
+
+export const PHARMASOINS_GRAPH_ID_DEFAULT = "0x6c6ad1453153ea0dc5e0c86524e1756aa279C1Ad/pharmasoins";
+export const PRIMARY_GRAPH_SLUG = "pharmasoins";
+export const PRIMARY_GRAPH_ID = PHARMASOINS_GRAPH_ID_DEFAULT;
+export const PRIMARY_GRAPH_NAME = "Pharmasoins";
+export const PRIMARY_GRAPH_DESCRIPTION =
+  "De-identified Quebec pharmacy knowledge graph: clinical protocols (PL 67, chronic care, PL 41/31), bilingual reference catalog, and Health Canada DPD product metadata. No patient data.";
+const PHARMASOINS_GRAPH_RE = /^(?:0x[a-fA-F0-9]{40}\/)?pharmasoins$/;
+
+export function pharmasoinsGraphId(env = process.env) {
+  const raw = typeof env?.PHARMASOINS_DKG_GRAPH_ID === "string"
+    ? env.PHARMASOINS_DKG_GRAPH_ID.trim()
+    : "";
+  if (!raw || raw === "pharmasoins") return PHARMASOINS_GRAPH_ID_DEFAULT;
+  if (!PHARMASOINS_GRAPH_RE.test(raw)) {
+    throw new Error("PHARMASOINS_DKG_GRAPH_ID must target the pharmasoins context graph");
+  }
+  return raw;
+}
 
 export function daemonUrl() {
   return (process.env.DKG_API_URL || "http://127.0.0.1:9200").replace(/\/$/, "");

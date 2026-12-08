@@ -1,0 +1,870 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "chronic-dyslipidemie",
+  "title": {
+    "fr": "Dyslipidémie — Ajustement des hypolipémiants et risque cardiovasculaire",
+    "en": "Dyslipidemia — Lipid-Lowering Therapy & Cardiovascular Risk Adjustment"
+  },
+  "framework": "chronic-adjustment",
+  "category": "chronic-care",
+  "clinicalDomains": ["cardiologie", "metabolisme", "maladies-chroniques", "prevention"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche structurée pour évaluer le risque cardiovasculaire et les conditions justifiant une statine, dépister les urgences (rhabdomyolyse, pancréatite aiguë sur TG >= 10 mmol/L) et la grossesse, appliquer les seuils de C-LDL, C-non-HDL et ApoB (SCC 2021/2022), initier ou escalader statine, ézétimibe, icosapent éthyl ou anti-PCSK9 et gérer l’intolérance musculaire.",
+    "en": "Structured pathway to stratify CV risk and statin-indicated conditions, screen emergencies (rhabdomyolysis, acute pancreatitis with TG >= 10 mmol/L) and pregnancy, apply CCS LDL-C/non-HDL-C/ApoB thresholds, initiate or intensify statin, ezetimibe, icosapent ethyl, or PCSK9i therapy, and manage SAMS."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer le 911 ou orienter immédiatement à l’urgence devant une douleur musculaire intense avec urine foncée/oligurie (rhabdomyolyse), une douleur épigastrique aiguë irradiant au dos avec vomissements (pancréatite sur hypertriglycéridémie) ou un syndrome coronarien/AVC aigu.",
+      "en": "Call 911 or send immediately to the ED for severe diffuse myalgia with dark urine/oliguria (rhabdomyolysis), acute severe epigastric pain radiating to the back with vomiting (TG-induced pancreatitis), or acute chest pain/stroke symptoms."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 hors des heures d’ouverture pour un triage infirmier lors de douleurs musculaires légères à modérées sans signe de gravité ou d’intolérance digestive.",
+      "en": "Direct to Info-Santé 811 after hours for nurse triage of mild-to-moderate statin myalgia or GI discomfort without red-flag severity."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from CCS 2021/2022 Dyslipidemia Guidelines, INESSS PMN Hypolipémiants (April 2025), and OPQ Bill 67 practice standards.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "chronic-adjustment",
+    "activeLawSummary": {
+      "fr": "Selon l’article 17 de la Loi sur la pharmacie, le PL 67 et le protocole médical national de l’INESSS (sur diagnostic préalable ou ordonnance collective/individuelle), le pharmacien peut amorcer ou ajuster une statine et/ou l’ézétimibe chez l’adulte, gérer les symptômes musculaires et prescrire les bilans lipidiques et de sécurité (CK, ALT).",
+      "en": "Under Québec Pharmacy Act s. 17, Bill 67, and the INESSS national lipid protocol (with prior diagnosis or collective/individual order), pharmacists may initiate or adjust statin and/or ezetimibe therapy in adults, manage statin muscle symptoms, and order lipid, CK, and ALT labs."
+    },
+    "prerequisites": [
+      {
+        "id": "prior-md-diagnosis-or-collective-order",
+        "label": {
+          "fr": "Diagnostic médical préalable, ordonnance antérieure ou ordonnance collective/individuelle active encadrant l’évaluation du risque CV en prévention primaire ou secondaire chez l’adulte (>= 18 ans).",
+          "en": "Prior physician/NP diagnosis, previous prescription, or active INESSS collective/individual order authorizing adult (>= 18 yrs) lipid initiation or adjustment."
+        },
+        "citationRef": "inesss-pmn-hypolipemiants"
+      },
+      {
+        "id": "cv-risk-and-indication-verified",
+        "label": {
+          "fr": "Stratification du risque cardiovasculaire documentée (condition justifiant une statine ou score de Framingham) avec revue du DSQ.",
+          "en": "Documented cardiovascular risk stratification (statin-indicated condition or Framingham Risk Score) with DSQ medication review."
+        },
+        "citationRef": "ccs-2022-pocket-guide"
+      },
+      {
+        "id": "baseline-lipids-alt-renal",
+        "label": {
+          "fr": "Bilan lipidique de base (C-LDL, C-non-HDL et ApoB si TG > 1,5 mmol/L), ALT et fonction rénale vérifiés avant d’amorcer ou d’escalader le traitement.",
+          "en": "Baseline lipid panel (LDL-C, non-HDL-C, and ApoB if TG > 1.5 mmol/L), ALT, and renal function reviewed prior to starting or escalating."
+        },
+        "citationRef": "inesss-pmn-hypolipemiants"
+      },
+      {
+        "id": "target-intensity-initiation",
+        "label": {
+          "fr": "Amorcer directement la statine à la dose d’intensité visée (les faibles doses initiales sous-thérapeutiques sont évitées selon l’INESSS 2025).",
+          "en": "Initiate statin directly at target therapeutic intensity (avoiding sub-therapeutic low starting doses per INESSS 2025 guidance)."
+        },
+        "citationRef": "inesss-pmn-hypolipemiants"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "pediatric-under-18",
+        "label": {
+          "fr": "Patient de moins de 18 ans — prise en charge pédiatrique ou spécialisée des dyslipidémies requise.",
+          "en": "Patient under 18 years of age — pediatric or lipid-specialist management required."
+        },
+        "citationRef": "ccs-2022-pocket-guide"
+      },
+      {
+        "id": "pregnancy-or-lactation-contraindication",
+        "label": {
+          "fr": "Grossesse, désir de grossesse sans contraception ou allaitement — statines et ézétimibe contre-indiqués (cesser immédiatement).",
+          "en": "Pregnancy, active preconception, or lactation — statins and ezetimibe are strictly contraindicated (discontinue immediately)."
+        },
+        "citationRef": "inesss-pmn-hypolipemiants"
+      },
+      {
+        "id": "severe-hepatic-or-ck-elevation",
+        "label": {
+          "fr": "Hépatopathie évolutive, élévation inexpliquée des transaminases > 3x LSN ou myopathie sévère / CK > 10x LSN exigeant un avis médical.",
+          "en": "Active liver disease, unexplained ALT > 3x ULN, or severe myopathy / CK > 10x ULN requiring medical evaluation."
+        },
+        "citationRef": "inesss-pmn-hypolipemiants"
+      },
+      {
+        "id": "pcsk9i-or-severe-htg",
+        "label": {
+          "fr": "Hypertriglycéridémie sévère >= 10 mmol/L (risque de pancréatite), hypercholestérolémie familiale complexe ou instauration d’un anti-PCSK9 nécessitant coordination médicale.",
+          "en": "Severe hypertriglyceridemia >= 10 mmol/L (pancreatitis risk), complex familial hypercholesterolemia, or PCSK9 inhibitor initiation requiring physician coordination."
+        },
+        "citationRef": "ccs-2022-pocket-guide"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner la catégorie de risque CV, les valeurs lipidiques (C-LDL, C-non-HDL, ApoB, TG), l’évaluation SAMS/CK/ALT le cas échéant, le choix thérapeutique et le plan de suivi.",
+        "en": "Document CV risk category, lipid values (LDL-C, non-HDL-C, ApoB, TG), SAMS/CK/ALT assessment if applicable, chosen regimen, and follow-up schedule."
+      },
+      {
+        "fr": "Transmettre l’avis pharmaceutique et toute requête d’analyse au médecin traitant ou à l’IPS; vérifier les critères d’exception RAMQ pour l’icosapent éthyl ou les anti-PCSK9.",
+        "en": "Send clinical communication and lab orders to treating physician/NP; verify RAMQ exception criteria when escalating to icosapent ethyl or PCSK9i."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Les décrets 1340-2026 et 1341-2026 entrent en vigueur le 2026-12-09 pour l’ajustement vers les cibles et les analyses de suivi; noter que selon l’INESSS (avril 2025), le bilan lipidique systématique post-initiation n’est plus obligatoire en prévention primaire non compliquée.",
+      "en": "Decrees 1340-2026 and 1341-2026 take effect 2026-12-09 for autonomous target-driven adjustments and lab ordering; per INESSS April 2025, routine post-initiation repeat lipid testing is optional in uncomplicated primary prevention."
+    }
+  },
+  "citations": [
+    {
+      "id": "ccs-2022-pocket-guide",
+      "authority": "CCS",
+      "title": "2022 Canadian Cardiovascular Society Dyslipidemia Pocket Guide (2021 Guidelines Update)",
+      "url": "https://ccs.ca/wp-content/uploads/2022/07/2022-Lipids-Gui-PG-EN.pdf",
+      "publishedDate": "2022-07-01"
+    },
+    {
+      "id": "ccs-guidelines",
+      "authority": "CCS",
+      "title": "2021 Canadian Cardiovascular Society Guidelines for the Management of Dyslipidemia for the Prevention of Cardiovascular Disease in Adults",
+      "url": "https://ccs.ca/guidelines",
+      "publishedDate": "2021-03-01"
+    },
+    {
+      "id": "inesss-pmn-hypolipemiants",
+      "authority": "INESSS",
+      "title": "Protocole médical national — Ajustement des hypolipémiants (statines et ézétimibe) dans la prise en charge du risque cardiovasculaire",
+      "url": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Ordonnances_collectives/Hypolipemiants/INESSS_PMN_hypolipemiants.pdf",
+      "publishedDate": "2025-04-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "prior_md_diagnosis_or_collective_order",
+      "type": "boolean",
+      "label": {
+        "fr": "Diagnostic médical préalable de dyslipidémie/MCV ou ordonnance collective/individuelle active applicable ?",
+        "en": "Prior medical diagnosis of dyslipidemia/ASCVD or active applicable collective/individual order?"
+      }
+    },
+    {
+      "id": "rhabdomyolysis_signs",
+      "type": "boolean",
+      "label": {
+        "fr": "Myalgies sévères diffuses avec faiblesse musculaire, urines foncées, oligurie ou CK > 10x LSN ?",
+        "en": "Severe diffuse myalgia with muscle weakness, dark urine, oliguria, or CK > 10x ULN?"
+      }
+    },
+    {
+      "id": "acute_pancreatitis_signs",
+      "type": "boolean",
+      "label": {
+        "fr": "Douleur épigastrique aiguë sévère irradiant dans le dos avec vomissements (suspicion de pancréatite) ?",
+        "en": "Acute severe epigastric pain radiating to the back with vomiting (suspected pancreatitis)?"
+      }
+    },
+    {
+      "id": "pregnant_or_breastfeeding",
+      "type": "boolean",
+      "label": {
+        "fr": "Grossesse en cours, projet de grossesse sans contraception ou allaitement ?",
+        "en": "Current pregnancy, unprotected pregnancy planning, or active breastfeeding?"
+      }
+    },
+    {
+      "id": "active_liver_disease_or_high_alt",
+      "type": "boolean",
+      "label": {
+        "fr": "Hépatopathie évolutive connue ou transaminases ALT inexpliquées > 3x LSN ?",
+        "en": "Active liver disease or unexplained ALT > 3x ULN?"
+      }
+    },
+    {
+      "id": "triglycerides_mmol_l",
+      "type": "number",
+      "unit": "mmol/L",
+      "label": { "fr": "Triglycérides à jeun / bilan récent (mmol/L)", "en": "Most recent triglycerides (mmol/L)" }
+    },
+    {
+      "id": "ldl_mmol_l",
+      "type": "number",
+      "unit": "mmol/L",
+      "label": { "fr": "C-LDL le plus récent (mmol/L)", "en": "Most recent LDL-C (mmol/L)" }
+    },
+    {
+      "id": "non_hdl_mmol_l",
+      "type": "number",
+      "unit": "mmol/L",
+      "label": { "fr": "C-non-HDL le plus récent (mmol/L; privilégié si TG > 1,5 mmol/L)", "en": "Most recent non-HDL-C (mmol/L; preferred if TG > 1.5 mmol/L)" }
+    },
+    {
+      "id": "apob_g_l",
+      "type": "number",
+      "unit": "g/L",
+      "label": { "fr": "Apolipoprotéine B (ApoB) la plus récente (g/L)", "en": "Most recent Apolipoprotein B (ApoB) (g/L)" }
+    },
+    {
+      "id": "statin_indicated_condition",
+      "type": "single-select",
+      "label": { "fr": "Condition justifiant une statine ou stratification du risque CV (SCC)", "en": "CCS statin-indicated condition or CV risk stratum" },
+      "options": [
+        { "value": "ascvd-secondary", "label": { "fr": "Prévention secondaire : MCV établie (coronarienne, AVC/ICT, MAP, anévrisme)", "en": "Secondary prevention: established ASCVD (CAD, stroke/TIA, PAD, AAA)" } },
+        { "value": "diabetes-risk", "label": { "fr": "Diabète : >= 40 ans, OU durée >= 15 ans (>= 30 ans), OU atteinte microvasculaire", "en": "Diabetes: age >= 40y, OR duration >= 15y (age >= 30y), OR microvascular disease" } },
+        { "value": "ckd-ge50", "label": { "fr": "MRC sans dialyse : >= 50 ans avec DFGe < 60 mL/min ou RAC >= 3 mg/mmol", "en": "Non-dialysis CKD: age >= 50y with eGFR < 60 mL/min or ACR >= 3 mg/mmol" } },
+        { "value": "genetic-ldl-ge5", "label": { "fr": "Dyslipidémie génétique : C-LDL >= 5,0 mmol/L (ou ApoB >= 1,45 / non-HDL >= 5,8)", "en": "Genetic/FH screen: LDL-C >= 5.0 mmol/L (or ApoB >= 1.45 / non-HDL >= 5.8)" } },
+        { "value": "high-frs-ge20", "label": { "fr": "Prévention primaire à haut risque : score de Framingham (SRF) >= 20 %", "en": "High-risk primary prevention: Framingham Risk Score (FRS) >= 20%" } },
+        { "value": "intermediate-frs-10-19", "label": { "fr": "SRF intermédiaire 10–19,9 % avec LDL >= 3,5 (non-HDL >= 4,2 / ApoB >= 1,05) ou facteurs modificateurs", "en": "Intermediate FRS 10–19.9% with LDL >= 3.5 (non-HDL >= 4.2 / ApoB >= 1.05) or risk enhancers" } },
+        { "value": "low-frs-under-10", "label": { "fr": "Faible risque : SRF < 10 % sans condition justifiant une statine", "en": "Low risk: FRS < 10% without statin-indicated condition" } }
+      ]
+    },
+    {
+      "id": "current_lipid_regimen",
+      "type": "single-select",
+      "label": { "fr": "Traitement hypolipémiant actuel", "en": "Current lipid-lowering regimen" },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucun hypolipémiant actif", "en": "No active lipid-lowering therapy" } },
+        { "value": "moderate-statin", "label": { "fr": "Statine d’intensité modérée", "en": "Moderate-intensity statin" } },
+        { "value": "high-intensity-statin", "label": { "fr": "Statine de haute intensité", "en": "High-intensity statin" } },
+        { "value": "statin-plus-ezetimibe", "label": { "fr": "Statine tolérée maximale + ézétimibe 10 mg", "en": "Maximally tolerated statin + ezetimibe 10 mg" } },
+        { "value": "intolerant-or-sams", "label": { "fr": "Arrêt ou intolérance musculaire documentée (SAMS)", "en": "Discontinued or documented statin muscle intolerance (SAMS)" } }
+      ]
+    },
+    {
+      "id": "sams_mild_moderate",
+      "type": "boolean",
+      "label": {
+        "fr": "Symptômes musculaires symétriques légers à modérés sous statine (SAMS) sans signe de rhabdomyolyse ?",
+        "en": "Mild-to-moderate symmetric statin-associated muscle symptoms (SAMS) without rhabdomyolysis signs?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "pediatric-under-18-dyslipidemia",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Patient < 18 ans — référence pédiatrique/spécialisée requise avant toute thérapie hypolipémiante.",
+        "en": "Patient < 18 years — pediatric/specialist evaluation required prior to lipid-lowering therapy."
+      },
+      "when": { "questionId": "age_years", "lte": 17 },
+      "citationRef": "ccs-2022-pocket-guide"
+    },
+    {
+      "code": "rhabdomyolysis-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Suspicion de rhabdomyolyse (myalgie grave, urines foncées ou CK > 10x LSN) — cesser la statine et appeler le 911.",
+        "en": "Suspected rhabdomyolysis (severe myalgia, dark urine, or CK > 10x ULN) — stop statin and call 911."
+      },
+      "when": { "questionId": "rhabdomyolysis_signs", "equals": true },
+      "citationRef": "inesss-pmn-hypolipemiants"
+    },
+    {
+      "code": "acute-pancreatitis-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Suspicion de pancréatite aiguë (douleur abdominale sévère avec vomissements) — orientation immédiate au 911.",
+        "en": "Suspected acute pancreatitis (severe abdominal pain with vomiting) — immediate 911 referral."
+      },
+      "when": { "questionId": "acute_pancreatitis_signs", "equals": true },
+      "citationRef": "ccs-2022-pocket-guide"
+    },
+    {
+      "code": "severe-hypertriglyceridemia-ge10",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Triglycérides >= 10,0 mmol/L — risque élevé de pancréatite aiguë; avis médical le jour même pour fibrate et diète très pauvre en lipides.",
+        "en": "Triglycerides >= 10.0 mmol/L — high acute pancreatitis risk; same-day medical referral for fibrate and strict low-fat diet."
+      },
+      "when": { "questionId": "triglycerides_mmol_l", "gte": 10.0 },
+      "citationRef": "ccs-2022-pocket-guide"
+    },
+    {
+      "code": "pregnancy-lactation-stop-lipid",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Grossesse ou allaitement — cesser immédiatement la statine et l’ézétimibe et aviser le médecin traitant.",
+        "en": "Pregnancy or breastfeeding — discontinue statin and ezetimibe immediately and notify treating physician."
+      },
+      "when": { "questionId": "pregnant_or_breastfeeding", "equals": true },
+      "citationRef": "inesss-pmn-hypolipemiants"
+    },
+    {
+      "code": "hepatotoxicity-alt-3x",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Hépatopathie évolutive ou ALT > 3x LSN — suspendre la statine et obtenir une évaluation médicale dans les 72 heures.",
+        "en": "Active liver disease or ALT > 3x ULN — withhold statin and arrange medical review within 72 hours."
+      },
+      "when": { "questionId": "active_liver_disease_or_high_alt", "equals": true },
+      "citationRef": "inesss-pmn-hypolipemiants"
+    },
+    {
+      "code": "sams-management-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Symptômes musculaires légers à modérés (SAMS) — évaluer CK, TSH et interactions avant réintroduction ou ajustement.",
+        "en": "Mild-to-moderate statin myalgia (SAMS) — assess CK, TSH, and drug interactions before washout/rechallenge."
+      },
+      "when": { "questionId": "sams_mild_moderate", "equals": true },
+      "citationRef": "inesss-pmn-hypolipemiants"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "ccs-lipid-escalation-index",
+      "name": {
+        "fr": "Indice d’intensification lipidique (SCC 2021/2022)",
+        "en": "Lipid Intensification Priority Index (CCS 2021/2022)"
+      },
+      "description": {
+        "fr": "Intègre le risque cardiovasculaire et les seuils C-LDL, C-non-HDL, ApoB et TG pour guider l’ajout d’ézétimibe, d’icosapent éthyl ou d’anti-PCSK9.",
+        "en": "Combines CV risk stratum with LDL-C, non-HDL-C, ApoB, and TG thresholds to guide ezetimibe, icosapent ethyl, or PCSK9i escalation."
+      },
+      "citationRef": "ccs-2022-pocket-guide",
+      "items": [
+        {
+          "id": "dlp-ascvd",
+          "questionId": "statin_indicated_condition",
+          "label": { "fr": "MCV établie / prévention secondaire (+3)", "en": "Established ASCVD / secondary prevention (+3)" },
+          "points": 3,
+          "when": { "questionId": "statin_indicated_condition", "equals": "ascvd-secondary" }
+        },
+        {
+          "id": "dlp-high-primary",
+          "questionId": "statin_indicated_condition",
+          "label": { "fr": "Diabète, MRC >= 50 ans, LDL >= 5,0 ou SRF >= 20 % (+2)", "en": "Diabetes, CKD >= 50y, LDL >= 5.0, or FRS >= 20% (+2)" },
+          "points": 2,
+          "when": { "questionId": "statin_indicated_condition", "in": ["diabetes-risk", "ckd-ge50", "genetic-ldl-ge5", "high-frs-ge20"] }
+        },
+        {
+          "id": "dlp-intermediate",
+          "questionId": "statin_indicated_condition",
+          "label": { "fr": "SRF intermédiaire avec critères d’amorce (+1)", "en": "Intermediate FRS with treatment criteria (+1)" },
+          "points": 1,
+          "when": { "questionId": "statin_indicated_condition", "equals": "intermediate-frs-10-19" }
+        },
+        {
+          "id": "dlp-low-risk-offset",
+          "questionId": "statin_indicated_condition",
+          "label": { "fr": "Faible risque SRF < 10 % sans indication de statine (-3)", "en": "Low risk FRS < 10% without statin indication (-3)" },
+          "points": -3,
+          "when": { "questionId": "statin_indicated_condition", "equals": "low-frs-under-10" }
+        },
+        {
+          "id": "dlp-ldl-5",
+          "questionId": "ldl_mmol_l",
+          "label": { "fr": "C-LDL >= 5,0 mmol/L (+2)", "en": "LDL-C >= 5.0 mmol/L (+2)" },
+          "points": 2,
+          "when": { "questionId": "ldl_mmol_l", "gte": 5.0 }
+        },
+        {
+          "id": "dlp-ldl-18",
+          "questionId": "ldl_mmol_l",
+          "label": { "fr": "C-LDL 1,8 à 4,99 mmol/L (+1)", "en": "LDL-C 1.8 to 4.99 mmol/L (+1)" },
+          "points": 1,
+          "when": { "questionId": "ldl_mmol_l", "gte": 1.8, "lte": 4.99 }
+        },
+        {
+          "id": "dlp-nonhdl-24",
+          "questionId": "non_hdl_mmol_l",
+          "label": { "fr": "C-non-HDL >= 2,4 mmol/L (+1)", "en": "non-HDL-C >= 2.4 mmol/L (+1)" },
+          "points": 1,
+          "when": { "questionId": "non_hdl_mmol_l", "gte": 2.4 }
+        },
+        {
+          "id": "dlp-apob-07",
+          "questionId": "apob_g_l",
+          "label": { "fr": "ApoB >= 0,70 g/L (+1)", "en": "ApoB >= 0.70 g/L (+1)" },
+          "points": 1,
+          "when": { "questionId": "apob_g_l", "gte": 0.7 }
+        },
+        {
+          "id": "dlp-tg-15",
+          "questionId": "triglycerides_mmol_l",
+          "label": { "fr": "TG >= 1,5 mmol/L (privilégier C-non-HDL / ApoB) (+1)", "en": "TG >= 1.5 mmol/L (prefer non-HDL-C / ApoB) (+1)" },
+          "points": 1,
+          "when": { "questionId": "triglycerides_mmol_l", "gte": 1.5 }
+        }
+      ],
+      "bands": [
+        {
+          "id": "dlp-low",
+          "minScore": -3,
+          "maxScore": 2,
+          "label": { "fr": "Risque faible ou seuil maîtrisé (-3 à 2)", "en": "Low risk or at lipid threshold (-3 to 2)" },
+          "recommendation": {
+            "fr": "Maintenir les habitudes de vie cardioprotectrices et le traitement actuel s’il est déjà en place.",
+            "en": "Maintain heart-healthy lifestyle measures and continue existing therapy if indicated."
+          }
+        },
+        {
+          "id": "dlp-initiate-or-optimize",
+          "minScore": 3,
+          "maxScore": 5,
+          "label": { "fr": "Indication d’amorce ou d’optimisation statine (3 à 5)", "en": "Statin initiation or optimization indicated (3 to 5)" },
+          "recommendation": {
+            "fr": "Amorcer directement à la dose de statine visée et suivre C-non-HDL/ApoB si les triglycérides dépassent 1,5 mmol/L.",
+            "en": "Start directly at target statin intensity and track non-HDL-C/ApoB whenever triglycerides exceed 1.5 mmol/L."
+          }
+        },
+        {
+          "id": "dlp-escalate-nonstatin",
+          "minScore": 6,
+          "maxScore": 8,
+          "label": { "fr": "Escalader au-delà de la monothérapie statine (6 à 8)", "en": "Escalate beyond statin monotherapy (6 to 8)" },
+          "recommendation": {
+            "fr": "Viser une statine de haute intensité plus ézétimibe 10 mg; considérer icosapent éthyl (TG 1,5–5,6) ou anti-PCSK9 en MCV/HF.",
+            "en": "Ensure high-intensity statin plus ezetimibe 10 mg; evaluate icosapent ethyl (TG 1.5–5.6) or PCSK9i in ASCVD/FH."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "dlp-urgent-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Orientation immédiate au 911 / urgence", "en": "Immediate 911 / emergency transfer" },
+      "rationale": {
+        "fr": "Signes de rhabdomyolyse aiguë ou de pancréatite aiguë hypertriglycéridémique nécessitant une prise en charge hospitalière immédiate.",
+        "en": "Suspected rhabdomyolysis or acute hypertriglyceridemic pancreatitis requiring immediate emergency care."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "inesss-pmn-hypolipemiants"
+    },
+    {
+      "id": "dlp-refer-same-day",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Arrêt immédiat / référence médicale le jour même", "en": "Immediate hold / same-day medical referral" },
+      "rationale": {
+        "fr": "Grossesse/allaitement (cesser statine et ézétimibe sans délai) ou triglycérides >= 10,0 mmol/L exposant à la pancréatite aiguë.",
+        "en": "Pregnancy/lactation (stop statin/ezetimibe immediately) or triglycerides >= 10.0 mmol/L posing acute pancreatitis risk."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "ccs-2022-pocket-guide"
+    },
+    {
+      "id": "dlp-hold-alt-72h",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Suspendre la statine et réévaluer le bilan hépatique sous 72 h", "en": "Hold statin and refer within 72 h for liver evaluation" },
+      "rationale": {
+        "fr": "Hépatopathie évolutive ou ALT > 3x LSN inexpliquée contre-indiquant la poursuite immédiate des statines.",
+        "en": "Active liver disease or unexplained ALT > 3x ULN precluding immediate statin continuation."
+      },
+      "when": { "all": [{ "questionId": "active_liver_disease_or_high_alt", "equals": true }] },
+      "citationRef": "inesss-pmn-hypolipemiants"
+    },
+    {
+      "id": "dlp-manage-sams",
+      "priority": 40,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Prise en charge de l’intolérance musculaire aux statines (SAMS)", "en": "Manage statin-associated muscle symptoms (SAMS)" },
+      "rationale": {
+        "fr": "Vérifier CK, TSH et interactions (CYP3A4/OATP1B1); réaliser une pause de 2–4 semaines au besoin puis réintroduire à dose réduite, un jour sur deux ou avec une autre statine +/- ézétimibe.",
+        "en": "Assess CK, TSH, and CYP/OATP interactions; perform a 2–4 week washout if needed, then rechallenge with reduced dose, alternate-day dosing, or alternate statin +/- ezetimibe."
+      },
+      "when": {
+        "any": [
+          { "questionId": "sams_mild_moderate", "equals": true },
+          { "questionId": "current_lipid_regimen", "equals": "intolerant-or-sams" }
+        ]
+      },
+      "citationRef": "inesss-pmn-hypolipemiants"
+    },
+    {
+      "id": "dlp-ascvd-pcsk9i-or-ipe",
+      "priority": 50,
+      "outcome": "refer-specialist",
+      "label": { "fr": "Prévention secondaire au-dessus du seuil sous statine + ézétimibe : évaluer anti-PCSK9 / icosapent éthyl", "en": "Secondary prevention above threshold on statin + ezetimibe: evaluate PCSK9i / icosapent ethyl" },
+      "rationale": {
+        "fr": "Malgré une statine maximale tolérée + ézétimibe, persistance de C-LDL >= 1,8 mmol/L, C-non-HDL >= 2,4 ou ApoB >= 0,70 g/L : coordonner un anti-PCSK9 (ou icosapent éthyl si TG 1,5–5,6).",
+        "en": "Despite max-tolerated statin + ezetimibe, LDL-C >= 1.8 mmol/L, non-HDL-C >= 2.4, or ApoB >= 0.70 g/L persists: coordinate PCSK9i (or icosapent ethyl if TG 1.5–5.6)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "statin_indicated_condition", "equals": "ascvd-secondary" },
+          { "questionId": "current_lipid_regimen", "equals": "statin-plus-ezetimibe" }
+        ],
+        "any": [
+          { "questionId": "ldl_mmol_l", "gte": 1.8 },
+          { "questionId": "non_hdl_mmol_l", "gte": 2.4 },
+          { "questionId": "apob_g_l", "gte": 0.7 }
+        ]
+      },
+      "citationRef": "ccs-2022-pocket-guide"
+    },
+    {
+      "id": "dlp-ascvd-icosapent-ethyl-tg",
+      "priority": 52,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "MCV sous statine avec C-LDL < 1,8 mais TG 1,5–5,6 mmol/L : évaluer icosapent éthyl", "en": "Statin-treated ASCVD with LDL < 1.8 and TG 1.5–5.6 mmol/L: evaluate icosapent ethyl" },
+      "rationale": {
+        "fr": "En prévention secondaire avec C-LDL maîtrisé sous statine maximale tolérée et TG à jeun entre 1,5 et 5,6 mmol/L, ajouter ou coordonner l’icosapent éthyl 2 g BID (vérifier critères RAMQ).",
+        "en": "In secondary prevention with controlled LDL-C on max-tolerated statin and fasting TG 1.5–5.6 mmol/L, add or coordinate icosapent ethyl 2 g BID (verify RAMQ criteria)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "statin_indicated_condition", "equals": "ascvd-secondary" },
+          { "questionId": "triglycerides_mmol_l", "gte": 1.5, "lte": 5.6 },
+          { "questionId": "current_lipid_regimen", "in": ["high-intensity-statin", "statin-plus-ezetimibe"] }
+        ]
+      },
+      "citationRef": "ccs-2022-pocket-guide"
+    },
+    {
+      "id": "dlp-ascvd-escalate-statin-ezetimibe",
+      "priority": 55,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "MCV hors seuil (LDL >= 1,8 / non-HDL >= 2,4 / ApoB >= 0,70) : haute intensité + ézétimibe", "en": "ASCVD above threshold (LDL >= 1.8 / non-HDL >= 2.4 / ApoB >= 0.70): high-intensity + ezetimibe" },
+      "rationale": {
+        "fr": "Atteindre d’abord la statine de haute intensité puis ajouter l’ézétimibe 10 mg DIE si le seuil demeure dépassé; évaluer l’icosapent éthyl si TG 1,5–5,6 mmol/L.",
+        "en": "Optimize high-intensity statin and add ezetimibe 10 mg daily when threshold remains exceeded; assess icosapent ethyl if TG 1.5–5.6 mmol/L."
+      },
+      "when": {
+        "all": [{ "questionId": "statin_indicated_condition", "equals": "ascvd-secondary" }],
+        "any": [
+          { "questionId": "ldl_mmol_l", "gte": 1.8 },
+          { "questionId": "non_hdl_mmol_l", "gte": 2.4 },
+          { "questionId": "apob_g_l", "gte": 0.7 }
+        ]
+      },
+      "citationRef": "ccs-2022-pocket-guide"
+    },
+    {
+      "id": "dlp-initiate-statin",
+      "priority": 60,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer une statine à la dose cible selon le risque cardiovasculaire", "en": "Initiate statin directly at CV-risk target intensity" },
+      "rationale": {
+        "fr": "Condition justifiant une statine ou SRF intermédiaire avec diagnostic préalable ou ordonnance collective/individuelle active : débuter à l’intensité visée.",
+        "en": "Statin-indicated condition or eligible intermediate FRS with prior medical diagnosis or active collective/individual order: start directly at target intensity."
+      },
+      "when": {
+        "all": [
+          { "questionId": "current_lipid_regimen", "equals": "none" },
+          { "questionId": "prior_md_diagnosis_or_collective_order", "equals": true }
+        ],
+        "any": [
+          { "questionId": "statin_indicated_condition", "equals": "ascvd-secondary" },
+          { "questionId": "statin_indicated_condition", "equals": "diabetes-risk" },
+          { "questionId": "statin_indicated_condition", "equals": "ckd-ge50" },
+          { "questionId": "statin_indicated_condition", "equals": "genetic-ldl-ge5" },
+          { "questionId": "statin_indicated_condition", "equals": "high-frs-ge20" },
+          { "questionId": "statin_indicated_condition", "equals": "intermediate-frs-10-19" }
+        ]
+      },
+      "citationRef": "inesss-pmn-hypolipemiants"
+    },
+    {
+      "id": "dlp-primary-prevention-needs-order",
+      "priority": 62,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Évaluation médicale ou ordonnance collective requise avant amorce en prévention primaire", "en": "Medical assessment or active collective order required before primary-prevention initiation" },
+      "rationale": {
+        "fr": "Sans diagnostic préalable ni ordonnance collective INESSS active applicable, le pharmacien ne peut amorcer de novo un hypolipémiant en prévention primaire.",
+        "en": "Without a prior medical diagnosis or active INESSS collective/individual order, pharmacists cannot initiate de novo primary-prevention lipid therapy."
+      },
+      "when": {
+        "all": [
+          { "questionId": "current_lipid_regimen", "equals": "none" },
+          { "questionId": "prior_md_diagnosis_or_collective_order", "equals": false }
+        ],
+        "any": [
+          { "questionId": "statin_indicated_condition", "equals": "ascvd-secondary" },
+          { "questionId": "statin_indicated_condition", "equals": "diabetes-risk" },
+          { "questionId": "statin_indicated_condition", "equals": "ckd-ge50" },
+          { "questionId": "statin_indicated_condition", "equals": "genetic-ldl-ge5" },
+          { "questionId": "statin_indicated_condition", "equals": "high-frs-ge20" },
+          { "questionId": "statin_indicated_condition", "equals": "intermediate-frs-10-19" }
+        ]
+      },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "id": "dlp-fh-pcsk9i-referral",
+      "priority": 68,
+      "outcome": "refer-specialist",
+      "label": { "fr": "Hypercholestérolémie génétique (LDL >= 5,0 initial) hors cible sous statine + ézétimibe : évaluer anti-PCSK9", "en": "Genetic hypercholesterolemia above threshold on statin + ezetimibe: evaluate PCSK9i" },
+      "rationale": {
+        "fr": "En dyslipidémie génétique avec C-LDL >= 2,5 mmol/L (ou baisse < 50 %) malgré statine de haute intensité + ézétimibe, orienter pour évaluation spécialisée / anti-PCSK9.",
+        "en": "In genetic hypercholesterolemia with LDL-C >= 2.5 mmol/L (or < 50% drop) despite max statin + ezetimibe, refer for specialist / PCSK9i assessment."
+      },
+      "when": {
+        "all": [
+          { "questionId": "statin_indicated_condition", "equals": "genetic-ldl-ge5" },
+          { "questionId": "current_lipid_regimen", "equals": "statin-plus-ezetimibe" },
+          { "questionId": "ldl_mmol_l", "gte": 2.5 }
+        ]
+      },
+      "citationRef": "ccs-2022-pocket-guide"
+    },
+    {
+      "id": "dlp-primary-high-threshold-escalate",
+      "priority": 70,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Prévention primaire / haut risque au-dessus des seuils SCC (LDL >= 2,0 / non-HDL >= 2,6 / ApoB >= 0,80)", "en": "Primary / high-risk prevention above CCS thresholds (LDL >= 2.0 / non-HDL >= 2.6 / ApoB >= 0.80)" },
+      "rationale": {
+        "fr": "Chez un patient diabétique, MRC, HF ou à haut risque avec bilan résiduel élevé (ou baisse < 50 % si LDL >= 5,0), majorer vers haute intensité ou ajouter l’ézétimibe 10 mg DIE.",
+        "en": "In diabetes, CKD, FH, or high-risk primary prevention above threshold (or < 50% drop if baseline >= 5.0), maximize statin intensity or add ezetimibe 10 mg daily."
+      },
+      "when": {
+        "all": [{ "questionId": "current_lipid_regimen", "in": ["moderate-statin", "high-intensity-statin"] }],
+        "any": [
+          { "questionId": "ldl_mmol_l", "gte": 2.0 },
+          { "questionId": "non_hdl_mmol_l", "gte": 2.6 },
+          { "questionId": "apob_g_l", "gte": 0.8 }
+        ]
+      },
+      "citationRef": "ccs-2022-pocket-guide"
+    },
+    {
+      "id": "dlp-maintain-and-lifestyle",
+      "priority": 95,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Aux cibles lipidiques ou faible risque — habitudes de vie et maintien", "en": "At lipid target or low risk — lifestyle and maintenance" },
+      "rationale": {
+        "fr": "Seuils lipidiques respectés ou faible risque CV sans indication de statine; renforcer l’alimentation cardioprotectrice, l’exercice et l’abandon du tabac.",
+        "en": "Lipid thresholds achieved or low CV risk without statin indication; reinforce heart-healthy nutrition, exercise, and smoking cessation."
+      },
+      "when": { "fallback": true },
+      "citationRef": "inesss-pmn-hypolipemiants"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "rosuvastatin-po",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Rosuvastatin",
+      "route": "PO",
+      "regimen": {
+        "fr": "Haute intensité : 20 à 40 mg PO DIE (baisse >= 50 % C-LDL); intensité modérée : 5 à 10 mg PO DIE; réintroduction SAMS : 5 mg DIE ou 2–3 fois/semaine.",
+        "en": "High-intensity: 20–40 mg PO daily (>= 50% LDL-C drop); moderate-intensity: 5–10 mg daily; SAMS rechallenge: 5 mg daily or 2–3x/week."
+      },
+      "duration": { "fr": "Traitement chronique", "en": "Chronic maintenance" },
+      "maxDose": { "fr": "Max 20 mg/j si DFGe < 30 mL/min (non dialysé); amorcer à 5 mg chez les patients d’origine asiatique", "en": "Max 20 mg/day if non-dialysis eGFR < 30 mL/min; start 5 mg in patients of Asian ancestry" },
+      "cautions": {
+        "fr": "Contre-indiquée en grossesse/allaitement; vérifier les interactions (ciclosporine, gemfibrozil) et les signes de myopathie.",
+        "en": "Contraindicated in pregnancy/lactation; screen interactions (cyclosporine, gemfibrozil) and counsel on myopathy warning signs."
+      },
+      "citationRef": "ccs-2022-pocket-guide"
+    },
+    {
+      "id": "atorvastatin-po",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Atorvastatin",
+      "route": "PO",
+      "regimen": {
+        "fr": "Haute intensité : 40 à 80 mg PO DIE; intensité modérée : 10 à 20 mg PO DIE. Option privilégiée en insuffisance rénale avancée.",
+        "en": "High-intensity: 40–80 mg PO daily; moderate-intensity: 10–20 mg PO daily. Preferred statin in advanced chronic kidney disease."
+      },
+      "duration": { "fr": "Traitement chronique", "en": "Chronic maintenance" },
+      "cautions": {
+        "fr": "Métabolisme CYP3A4 : vérifier les inhibiteurs puissants (clarithromycine, azolés, diltiazem, jus de pamplemousse); contre-indiquée en grossesse.",
+        "en": "CYP3A4 substrate: screen strong inhibitors (clarithromycin, azoles, diltiazem, grapefruit juice); contraindicated in pregnancy."
+      },
+      "citationRef": "inesss-pmn-hypolipemiants"
+    },
+    {
+      "id": "ezetimibe-po",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Ezetimibe",
+      "route": "PO",
+      "regimen": {
+        "fr": "10 mg PO DIE en ajout à la statine maximale tolérée (ou en monothérapie lors d’intolérance confirmée aux statines).",
+        "en": "10 mg PO once daily added to maximally tolerated statin (or monotherapy in confirmed statin intolerance)."
+      },
+      "duration": { "fr": "Traitement chronique", "en": "Chronic maintenance" },
+      "cautions": {
+        "fr": "Contre-indiqué durant la grossesse/allaitement et en insuffisance hépatique modérée à sévère.",
+        "en": "Contraindicated in pregnancy/lactation and moderate-to-severe hepatic impairment."
+      },
+      "citationRef": "ccs-2022-pocket-guide"
+    },
+    {
+      "id": "icosapent-ethyl-po",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Icosapent ethyl",
+      "route": "PO",
+      "regimen": {
+        "fr": "2 g PO BID avec nourriture (total 4 g/jour) chez les patients avec MCV ou diabète + >= 1 facteur de risque CV sous statine et TG à jeun 1,5–5,6 mmol/L.",
+        "en": "2 g PO BID with food (4 g/day total) in statin-treated ASCVD or diabetes + >= 1 CV risk factor with fasting TG 1.5–5.6 mmol/L."
+      },
+      "duration": { "fr": "Traitement chronique", "en": "Chronic maintenance" },
+      "cautions": {
+        "fr": "Surveiller un léger surrisque de fibrillation auriculaire et de saignement; vérifier les critères d’exception RAMQ.",
+        "en": "Monitor small increased risk of atrial fibrillation and bleeding; verify RAMQ exception coverage criteria."
+      },
+      "citationRef": "ccs-2022-pocket-guide"
+    },
+    {
+      "id": "evolocumab-alirocumab-pcsk9i",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Evolocumab (or Alirocumab)",
+      "route": "SC",
+      "regimen": {
+        "fr": "Évolocumab 140 mg SC aux 2 semaines (ou 420 mg aux 4 semaines) ou alirocumab 75–150 mg SC aux 2 semaines en coordination médicale/RAMQ.",
+        "en": "Evolocumab 140 mg SC q2wk (or 420 mg q4wk) or alirocumab 75–150 mg SC q2wk coordinated with prescriber/RAMQ exception."
+      },
+      "duration": { "fr": "Traitement chronique", "en": "Chronic maintenance" },
+      "cautions": {
+        "fr": "Réservé aux cibles non atteintes malgré statine tolérée + ézétimibe en MCV établie ou hypercholestérolémie familiale.",
+        "en": "Reserved for ASCVD or familial hypercholesterolemia exceeding thresholds despite maximally tolerated statin plus ezetimibe."
+      },
+      "citationRef": "ccs-2022-pocket-guide"
+    },
+    {
+      "id": "fenofibrate-severe-tg",
+      "line": "special-population",
+      "population": "adult",
+      "medicationInn": "Fenofibrate",
+      "route": "PO",
+      "regimen": {
+        "fr": "145 à 160 mg PO DIE (dose réduite si DFGe 30–59; contre-indiqué si DFGe < 30) réservé à l’hypertriglycéridémie >= 10 mmol/L pour prévenir la pancréatite.",
+        "en": "145–160 mg PO daily (dose-reduced if eGFR 30–59; contraindicated if eGFR < 30) specifically for TG >= 10 mmol/L pancreatitis prevention."
+      },
+      "duration": { "fr": "Traitement chronique sous surveillance rénale/hépatique", "en": "Chronic therapy with renal/hepatic monitoring" },
+      "cautions": {
+        "fr": "Ne pas utiliser de gemfibrozil avec une statine (risque majeur de rhabdomyolyse); surveiller créatinine, ALT et lithiase biliaire.",
+        "en": "Never combine gemfibrozil with a statin (high rhabdomyolysis risk); monitor SCr, ALT, and cholelithiasis."
+      },
+      "citationRef": "ccs-2022-pocket-guide"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "mediterranean-portfolio-diet",
+      "label": {
+        "fr": "Adopter une alimentation méditerranéenne ou Portfolio (fibres solubles, phytostérols, noix, huile d’olive) en limitant gras saturés/trans, sucres libres et alcool si TG élevés.",
+        "en": "Adopt a Mediterranean or Portfolio diet (soluble fiber, plant sterols, nuts, olive oil) while limiting saturated/trans fats, refined sugars, and alcohol if TG elevated."
+      },
+      "citationRef": "ccs-2022-pocket-guide"
+    },
+    {
+      "id": "exercise-and-smoking-cessation",
+      "label": {
+        "fr": "Pratiquer >= 150 minutes/semaine d’activité aérobique et offrir un soutien actif à la cessation tabagique pour réduire le risque CV global.",
+        "en": "Engage in >= 150 minutes/week of aerobic physical activity and offer proactive smoking cessation support to lower global CV risk."
+      },
+      "citationRef": "inesss-pmn-hypolipemiants"
+    },
+    {
+      "id": "sams-reassurance-education",
+      "label": {
+        "fr": "Distinguer l’effet nocébo des myopathies vraies et expliquer les options sécuritaires (pause brève, rotation de statine, prise intermittente).",
+        "en": "Distinguish nocebo symptoms from true myopathy and review safe adjustment options (brief washout, statin switch, intermittent dosing)."
+      },
+      "citationRef": "inesss-pmn-hypolipemiants"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "dlp-lipids-safety-6-12-weeks",
+      "timeframe": { "fr": "6 à 12 semaines après amorce ou intensification (prévention secondaire/haut risque)", "en": "6 to 12 weeks after starting or escalating therapy (secondary/high-risk prevention)" },
+      "criteria": {
+        "fr": "Bilan lipidique (C-LDL, C-non-HDL, ApoB si TG > 1,5) et ALT/CK uniquement si symptômes; noter qu’en prévention primaire simple le recontrôle systématique est facultatif (INESSS 2025).",
+        "en": "Lipid panel (LDL-C, non-HDL-C, ApoB if TG > 1.5) and symptom-driven CK/ALT; note routine repeat lipids are optional in uncomplicated primary prevention (INESSS 2025)."
+      },
+      "actionIfNotImproved": {
+        "fr": "Vérifier l’observance, optimiser la puissance de statine ou ajouter l’ézétimibe 10 mg DIE si les seuils demeurent dépassés.",
+        "en": "Verify adherence, maximize statin potency, or add ezetimibe 10 mg daily if lipid thresholds remain exceeded."
+      },
+      "citationRef": "ccs-2022-pocket-guide"
+    },
+    {
+      "id": "dlp-sams-rechallenge-2-6-weeks",
+      "timeframe": { "fr": "2 à 6 semaines lors d’une gestion de SAMS", "en": "2 to 6 weeks during SAMS washout or rechallenge" },
+      "criteria": {
+        "fr": "Régression des symptômes musculaires durant la pause et tolérance de la nouvelle statine ou posologie intermittente.",
+        "en": "Resolution of muscle symptoms during washout and tolerability of switched or intermittent statin dosing."
+      },
+      "actionIfNotImproved": {
+        "fr": "Documenter l’intolérance vraie aux statines après essai d’au moins 2 statines et envisager l’ézétimibe +/- avis médical pour thérapie non statinique.",
+        "en": "Document true statin intolerance after trying >= 2 statins and transition to ezetimibe +/- prescriber coordination for non-statin options."
+      },
+      "citationRef": "inesss-pmn-hypolipemiants"
+    },
+    {
+      "id": "dlp-annual-maintenance",
+      "timeframe": { "fr": "Tous les 6 à 12 mois une fois le traitement stabilisé", "en": "Every 6 to 12 months once stabilized" },
+      "criteria": {
+        "fr": "Maintien de l’observance, revue des interactions médicamenteuses (macrolides, azolés, diltiazem) et réévaluation du risque CV global.",
+        "en": "Sustained adherence, CYP/OATP drug-interaction review (macrolides, azoles, diltiazem), and updated global CV risk assessment."
+      },
+      "actionIfNotImproved": {
+        "fr": "Réajuster la stratégie en cas de baisse d’observance ou de nouvel événement cardiovasculaire.",
+        "en": "Reassess regimen if adherence declines or new cardiovascular events arise."
+      },
+      "citationRef": "opq-pl67"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "check-rhabdo-pancreatitis",
+      "label": { "fr": "Exclure tout signe de rhabdomyolyse (CK > 10x, urines foncées) ou de pancréatite (TG >= 10 mmol/L).", "en": "Rule out rhabdomyolysis (CK > 10x, dark urine) and acute pancreatitis (TG >= 10 mmol/L)." },
+      "citationRef": "ccs-2022-pocket-guide"
+    },
+    {
+      "id": "check-pregnancy-liver",
+      "label": { "fr": "Exclure grossesse, allaitement et hépatopathie active / ALT > 3x LSN avant toute prescription.", "en": "Exclude pregnancy, breastfeeding, and active liver disease / ALT > 3x ULN before prescribing." },
+      "citationRef": "inesss-pmn-hypolipemiants"
+    },
+    {
+      "id": "check-ccs-lipid-thresholds",
+      "label": { "fr": "Évaluer les seuils C-LDL, C-non-HDL et ApoB (particulièrement si TG > 1,5 mmol/L).", "en": "Evaluate LDL-C, non-HDL-C, and ApoB thresholds (especially when TG > 1.5 mmol/L)." },
+      "citationRef": "ccs-2022-pocket-guide"
+    },
+    {
+      "id": "check-lab-and-sams-plan",
+      "label": { "fr": "Planifier le suivi lipidique à 6–12 semaines (si indiqué) et les critères de réévaluation SAMS.", "en": "Establish 6–12 week lipid follow-up (when indicated) and SAMS monitoring criteria." },
+      "citationRef": "inesss-pmn-hypolipemiants"
+    }
+  ],
+  "actionTemplates": [
+    {
+      "id": "record-dlp-chart",
+      "label": { "fr": "Consigner le risque CV, le bilan lipidique et l’ajustement au dossier local chiffré.", "en": "Record CV risk stratum, lipid panel, and adjustment in local encrypted chart." }
+    },
+    {
+      "id": "send-dlp-prescriber-notice",
+      "label": { "fr": "Transmettre l’avis d’amorce ou d’ajustement hypolipémiant et les requêtes de laboratoire au médecin/IPS.", "en": "Send lipid therapy initiation/adjustment notice and lab orders to treating physician/NP." }
+    },
+    {
+      "id": "provide-lifestyle-sams-info",
+      "label": { "fr": "Remettre les conseils d’alimentation cardioprotectrice et la conduite en cas de douleur musculaire.", "en": "Provide heart-healthy nutrition guidance and clear instructions on reporting muscle symptoms." }
+    }
+  ],
+  "externalCatalogRefs": [
+    "appsq-boite-a-outils-dlp",
+    "inesss-protocole-medical-national-hypolipemiants",
+    "ccs-dyslipidemie-2022-pocket-guide"
+  ]
+}

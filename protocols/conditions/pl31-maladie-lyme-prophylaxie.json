@@ -1,0 +1,587 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl31-maladie-lyme-prophylaxie",
+  "title": {
+    "fr": "Maladie de Lyme — Prophylaxie post-exposition (PL 31 / PL 67)",
+    "en": "Lyme Disease — Post-Exposure Prophylaxis (Bill 31 / Bill 67)"
+  },
+  "framework": "PL31",
+  "category": "prevention-prophylaxis",
+  "clinicalDomains": ["infectiologie", "prevention", "dermatologie", "pediatrie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche structurée pour évaluer une piqûre de tique à pattes noires (Ixodes scapularis), dépister les signes d’infection active ou disséminée (cardite, neuroborréliose, érythème migrant), vérifier les 5 critères INESSS/MSSS de prophylaxie post-exposition (PPE) et prescrire la doxycycline en dose unique ou assurer une surveillance de 30 jours.",
+    "en": "Structured pathway to evaluate a blacklegged tick (Ixodes scapularis) bite, screen for active or disseminated Lyme disease (carditis, neuroborreliosis, erythema migrans), verify all 5 INESSS/MSSS post-exposure prophylaxis (PEP) criteria, and prescribe single-dose doxycycline or initiate 30-day clinical monitoring."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers l’urgence en présence de syncope, étourdissements, palpitations ou douleur thoracique (cardite de Lyme / bloc AV), de paralysie faciale, raideur de nuque, céphalée sévère ou confusion (neuroborréliose / méningite).",
+      "en": "Call 911 or send immediately to the emergency department for syncope, presyncope, palpitations, or chest pain (Lyme carditis / AV block), or for facial palsy, neck stiffness, severe headache, or confusion (neuroborreliosis / meningitis)."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 hors des heures d’ouverture en l’absence de drapeau rouge vital ou pour un accompagnement sur le retrait de tique et la surveillance des symptômes sur 30 jours.",
+      "en": "Direct to Info-Santé 811 after hours when vital red flags are absent or for guidance on tick removal and 30-day symptom monitoring."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from INESSS Lyme PEP national medical protocol, MSSS post-tick-bite risk guidance, INSPQ Lyme surveillance resources, and OPQ Bill 67 practice guide (2026-10-14).",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-08"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL31",
+    "activeLawSummary": {
+      "fr": "Sous la loi 31 et le cadre élargi du projet de loi 67 (OPQ), le pharmacien peut évaluer un patient asymptomatique après une piqûre de tique et prescrire une dose unique de doxycycline en prophylaxie post-exposition lorsque les 5 critères de l’INESSS et du MSSS sont tous réunis.",
+      "en": "Under Québec Bill 31 and expanded Bill 67 authority (OPQ), pharmacists may assess asymptomatic patients following a tick bite and prescribe single-dose doxycycline PEP when all 5 INESSS/MSSS eligibility criteria are satisfied."
+    },
+    "prerequisites": [
+      {
+        "id": "five-inesss-msss-pep-criteria",
+        "label": {
+          "fr": "Les 5 critères INESSS/MSSS réunis : tique Ixodes scapularis identifiée, piqûre en zone endémique/visée par la PPE, attachement >= 24 heures, retrait depuis <= 72 heures et aucune contre-indication à la doxycycline.",
+          "en": "All 5 INESSS/MSSS criteria met: Ixodes scapularis tick identified, bite in an endemic/PEP-designated zone, attached >= 24 hours, <= 72 hours since removal, and no doxycycline contraindication."
+        },
+        "citationRef": "inesss-pmn-lyme"
+      },
+      {
+        "id": "asymptomatic-no-erythema-migrans",
+        "label": {
+          "fr": "Patient totalement asymptomatique (absence d’érythème migrant >= 5 cm ou de symptômes pseudo-grippaux/systémiques évoquant une infection déjà installée).",
+          "en": "Patient completely asymptomatic (no erythema migrans >= 5 cm or systemic flu-like symptoms suggestive of established Lyme infection)."
+        },
+        "citationRef": "msss-lyme-ppe"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "active-erythema-migrans-or-disseminated-lyme",
+        "label": {
+          "fr": "Présence d’un érythème migrant (>= 5 cm) ou de manifestations systémiques/disséminées (cardite, atteinte neurologique ou articulaire) : ne JAMAIS donner de dose unique PPE; référer pour traitement complet.",
+          "en": "Presence of erythema migrans (>= 5 cm) or systemic/disseminated manifestations (carditis, neurologic, or articular): NEVER give single-dose PEP; refer for full curative therapy."
+        },
+        "citationRef": "inesss-pmn-lyme"
+      },
+      {
+        "id": "pregnancy-or-tetracycline-allergy",
+        "label": {
+          "fr": "Grossesse ou allergie à la doxycycline/tétracyclines : ne pas prescrire de doxycycline ni d’antibiotique de remplacement en PPE; surveillance 30 jours. (L’allaitement est compatible avec la dose unique de doxycycline après discussion éclairée.)",
+          "en": "Pregnancy or doxycycline/tetracycline allergy: withhold doxycycline and do not substitute another PEP antibiotic; institute 30-day surveillance. (Single-dose doxycycline PEP IS compatible with breastfeeding after informed discussion.)"
+        },
+        "citationRef": "inesss-pmn-lyme"
+      },
+      {
+        "id": "missed-criteria-or-over-72h",
+        "label": {
+          "fr": "Tique non-Ixodes, secteur hors zone à risque, attachement < 24 heures ou délai > 72 heures après le retrait : la PPE n’est pas indiquée.",
+          "en": "Non-Ixodes tick, non-endemic exposure area, attachment < 24 hours, or > 72 hours elapsed since removal: PEP is not indicated."
+        },
+        "citationRef": "msss-lyme-ppe"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner l’espèce de tique, la municipalité/région d’acquisition, la durée d’attachement (>= 24 h), l’heure du retrait (<= 72 h), l’absence d’érythème migrant/drapeaux rouges, le dépistage grossesse/allaitement/allergie, la dose calculée et le suivi 30 jours.",
+        "en": "Document tick species, acquisition municipality/zone, attachment duration (>= 24 h), removal timing (<= 72 h), absence of erythema migrans/red flags, pregnancy/lactation/allergy check, weight-verified dose, and 30-day follow-up instructions."
+      },
+      {
+        "fr": "Transmettre l’avis de prescription ou de référence au médecin traitant / IPS selon les modalités professionnelles applicables.",
+        "en": "Send prescription notice or medical referral summary to the treating physician / NP as required."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Réconciliation PL 31 -> PL 67 (Décret 1340-2026 art. 2(3) et Règle 31 pour prescription préventive d’annexe I; Décret 1341-2026 en vigueur le 2026-12-09; Guide OPQ 2026-10-14) : vérifier la liste à jour des municipalités visées par la PPE publiée par le MSSS/INSPQ.",
+      "en": "Bill 31 -> Bill 67 reconciliation (Order 1340-2026 s. 2(3) and Rule 31 preventive Schedule I prescribing; Order 1341-2026 effective 2026-12-09; OPQ Guide 2026-10-14): verify current MSSS/INSPQ PEP-eligible municipalities and active RAMQ/AQPP rules."
+    }
+  },
+  "citations": [
+    {
+      "id": "inesss-pmn-lyme",
+      "authority": "INESSS",
+      "title": "Protocole médical national — Prophylaxie post-exposition (PPE) de la maladie de Lyme",
+      "url": "https://www.inesss.qc.ca/thematiques/medicaments/protocoles-medicaux-nationaux-et-ordonnances-associees/maladie-de-lyme-ppe.html",
+      "publishedDate": "2025-08-26"
+    },
+    {
+      "id": "msss-lyme-ppe",
+      "authority": "MSSS / Québec.ca",
+      "title": "Maladie de Lyme — Information aux professionnels et prophylaxie post-exposition",
+      "url": "https://www.quebec.ca/sante/problemes-de-sante/a-z/maladie-de-lyme/professionnels/a-propos",
+      "publishedDate": "2025-05-01"
+    },
+    {
+      "id": "inspq-lyme",
+      "authority": "INSPQ",
+      "title": "Maladie de Lyme — Surveillance, cartographie des zones à risque et prévention",
+      "url": "https://www.inspq.qc.ca/zoonoses/maladie-de-lyme",
+      "publishedDate": "2025-05-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "weight_kg",
+      "type": "number",
+      "unit": "kg",
+      "label": { "fr": "Poids du patient (kg, requis si < 45 kg ou pédiatrie)", "en": "Patient weight (kg, required if < 45 kg or pediatric)" },
+      "showWhen": { "ageMax": 17 }
+    },
+    {
+      "id": "carditis_or_neuroborreliosis_emergency",
+      "type": "boolean",
+      "label": {
+        "fr": "Signes de cardite ou d’atteinte neurologique grave : syncope, palpitations/étourdissements (bloc AV), douleur thoracique, paralysie faciale, raideur cervicale ou confusion ?",
+        "en": "Signs of Lyme carditis or acute neuroborreliosis: syncope, palpitations/presyncope (AV block), chest pain, facial palsy, neck stiffness, or confusion?"
+      }
+    },
+    {
+      "id": "erythema_migrans_or_systemic_lyme",
+      "type": "boolean",
+      "label": {
+        "fr": "Érythème migrant actif (plaque rouge s’étendant >= 5 cm) ou symptômes systémiques (fièvre, frissons, myalgies, arthrite) depuis la piqûre ?",
+        "en": "Active erythema migrans (expanding red rash >= 5 cm) or systemic symptoms (fever, chills, myalgia, arthritis) since the tick bite?"
+      }
+    },
+    {
+      "id": "tick_species_ixodes_scapularis",
+      "type": "boolean",
+      "label": {
+        "fr": "Critère 1 — S’agit-il d’une tique à pattes noires (Ixodes scapularis) identifiée visuellement (ou par photo/spécimen) ?",
+        "en": "Criterion 1 — Is the tick identified visually (or via photo/specimen) as a blacklegged tick (Ixodes scapularis)?"
+      }
+    },
+    {
+      "id": "bite_in_endemic_risk_zone",
+      "type": "boolean",
+      "label": {
+        "fr": "Critère 2 — La piqûre a-t-elle eu lieu dans une zone endémique ou une municipalité du Québec ciblée pour la PPE (MSSS/INSPQ) ?",
+        "en": "Criterion 2 — Did the bite occur in a Québec endemic sector or MSSS/INSPQ PEP-eligible risk zone (or known endemic region abroad)?"
+      }
+    },
+    {
+      "id": "attachment_duration_hours",
+      "type": "number",
+      "unit": "hours",
+      "label": {
+        "fr": "Critère 3 — Durée estimée d’attachement de la tique à la peau (heures; >= 24 h requis)",
+        "en": "Criterion 3 — Estimated duration tick remained attached to skin (hours; >= 24 h required)"
+      }
+    },
+    {
+      "id": "hours_since_tick_removal",
+      "type": "number",
+      "unit": "hours",
+      "label": {
+        "fr": "Critère 4 — Délai écoulé depuis le retrait complet de la tique (heures; <= 72 h requis)",
+        "en": "Criterion 4 — Hours elapsed since complete tick removal (hours; <= 72 h required)"
+      }
+    },
+    {
+      "id": "doxycycline_allergy_or_ci",
+      "type": "boolean",
+      "label": {
+        "fr": "Allergie connue à la doxycycline/tétracyclines ou contre-indication médicamenteuse majeure (ex. rétinoïde systémique) ?",
+        "en": "Known allergy to doxycycline/tetracyclines or major drug contraindication (e.g., systemic retinoid)?"
+      }
+    },
+    {
+      "id": "pregnant_or_lactating",
+      "type": "single-select",
+      "label": {
+        "fr": "Statut de grossesse ou d’allaitement",
+        "en": "Pregnancy or lactation status"
+      },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucune grossesse ni allaitement", "en": "Neither pregnant nor lactating" } },
+        { "value": "pregnant", "label": { "fr": "Grossesse en cours ou suspectée", "en": "Currently or possibly pregnant" } },
+        { "value": "lactating", "label": { "fr": "Allaitement en cours (compatible PPE)", "en": "Currently breastfeeding (PEP compatible)" } },
+        { "value": "not-applicable", "label": { "fr": "Non applicable", "en": "Not applicable" } }
+      ]
+    },
+    {
+      "id": "doxycycline_cation_or_warfarin_interaction",
+      "type": "boolean",
+      "label": {
+        "fr": "Prise de cations multivalents (fer, calcium, magnésium, antiacides, sucralfate) ou d’anticoagulant (warfarine) nécessitant espacement/vigilance ?",
+        "en": "Taking multivalent cations (iron, calcium, magnesium, antacids, sucralfate) or warfarin requiring dose spacing or monitoring?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "lyme-carditis-or-neuroborreliosis-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Signes de cardite de Lyme (bloc AV, syncope, palpitations), neuroborréliose ou méningite (paralysie faciale, raideur de nuque, confusion) — urgence 911 immédiate.",
+        "en": "Suspected Lyme carditis (AV block, syncope, palpitations), neuroborreliosis, or meningitis (facial palsy, neck stiffness, confusion) — immediate 911 emergency."
+      },
+      "when": { "questionId": "carditis_or_neuroborreliosis_emergency", "equals": true },
+      "citationRef": "inspq-lyme"
+    },
+    {
+      "code": "active-erythema-migrans-or-systemic",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Érythème migrant (>= 5 cm) ou syndrome fébrile/systémique actif : ne JAMAIS prescrire une dose unique PPE; référer le jour même pour antibiothérapie curative complète.",
+        "en": "Active erythema migrans (>= 5 cm) or febrile/systemic Lyme symptoms: NEVER prescribe single-dose PEP; refer same day for full curative antibiotic therapy."
+      },
+      "when": { "questionId": "erythema_migrans_or_systemic_lyme", "equals": true },
+      "citationRef": "inesss-pmn-lyme"
+    },
+    {
+      "code": "pregnancy-doxycycline-contraindicated",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Grossesse : doxycycline contre-indiquée en PPE; ne pas substituer par un autre antibiotique en dose unique. Surveillance active de 30 jours et consultation médicale rapide si symptômes.",
+        "en": "Pregnancy: doxycycline PEP is contraindicated; do not substitute another single-dose antibiotic. Institute 30-day active surveillance and prompt medical care if symptoms occur."
+      },
+      "when": { "questionId": "pregnant_or_lactating", "equals": "pregnant" },
+      "citationRef": "inesss-pmn-lyme"
+    },
+    {
+      "code": "lactation-doxycycline-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Allaitement : selon le PMN de l’INESSS, la doxycycline PPE en dose unique EST compatible avec l’allaitement après discussion éclairée (aucune interruption requise; surveiller le nourrisson).",
+        "en": "Breastfeeding: per INESSS Lyme PEP protocol, single-dose doxycycline IS compatible with breastfeeding after informed discussion (no need to pause nursing; monitor infant briefly)."
+      },
+      "when": { "questionId": "pregnant_or_lactating", "equals": "lactating" },
+      "citationRef": "inesss-pmn-lyme"
+    },
+    {
+      "code": "doxycycline-allergy-precaution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Allergie ou contre-indication à la doxycycline : aucune antibioprophylaxie de remplacement n’est validée en PPE; assurer une surveillance clinique sur 30 jours.",
+        "en": "Doxycycline allergy or contraindication: no alternative single-dose PEP antibiotic is validated; monitor clinically for 30 days."
+      },
+      "when": { "questionId": "doxycycline_allergy_or_ci", "equals": true },
+      "citationRef": "inesss-pmn-lyme"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "inesss-lyme-pep-5-criteria",
+      "name": {
+        "fr": "Grille des 5 critères INESSS / MSSS de prophylaxie post-exposition (Lyme)",
+        "en": "INESSS / MSSS 5-Criteria Lyme Post-Exposure Prophylaxis Checklist"
+      },
+      "description": {
+        "fr": "Vérifie les 5 critères cumulatifs obligatoires pour la PPE : (1) Ixodes scapularis, (2) zone à risque/endémique, (3) attachement >= 24 h, (4) retrait <= 72 h, (5) absence de contre-indication à la doxycycline.",
+        "en": "Verifies all 5 mandatory cumulative PEP criteria: (1) Ixodes scapularis, (2) endemic/PEP risk zone, (3) attached >= 24 h, (4) <= 72 h since removal, (5) no doxycycline contraindication."
+      },
+      "citationRef": "inesss-pmn-lyme",
+      "items": [
+        {
+          "id": "pep-1-ixodes",
+          "questionId": "tick_species_ixodes_scapularis",
+          "label": { "fr": "1. Tique Ixodes scapularis confirmée (+1)", "en": "1. Confirmed Ixodes scapularis tick (+1)" },
+          "points": 1,
+          "when": { "questionId": "tick_species_ixodes_scapularis", "equals": true }
+        },
+        {
+          "id": "pep-2-endemic",
+          "questionId": "bite_in_endemic_risk_zone",
+          "label": { "fr": "2. Piqûre en zone endémique ou secteur PPE MSSS/INSPQ (+1)", "en": "2. Bite in endemic or MSSS/INSPQ PEP-risk zone (+1)" },
+          "points": 1,
+          "when": { "questionId": "bite_in_endemic_risk_zone", "equals": true }
+        },
+        {
+          "id": "pep-3-attached-24h",
+          "questionId": "attachment_duration_hours",
+          "label": { "fr": "3. Durée d’attachement >= 24 heures (+1)", "en": "3. Attachment duration >= 24 hours (+1)" },
+          "points": 1,
+          "when": { "questionId": "attachment_duration_hours", "gte": 24 }
+        },
+        {
+          "id": "pep-4-removed-under-72h",
+          "questionId": "hours_since_tick_removal",
+          "label": { "fr": "4. Délai <= 72 heures depuis le retrait de la tique (+1)", "en": "4. <= 72 hours since tick removal (+1)" },
+          "points": 1,
+          "when": { "questionId": "hours_since_tick_removal", "lte": 72 }
+        },
+        {
+          "id": "pep-5-no-doxy-ci",
+          "questionId": "doxycycline_allergy_or_ci",
+          "label": { "fr": "5. Absence d’allergie/contre-indication à la doxycycline (+1)", "en": "5. Absence of doxycycline allergy or contraindication (+1)" },
+          "points": 1,
+          "when": { "questionId": "doxycycline_allergy_or_ci", "equals": false }
+        }
+      ],
+      "bands": [
+        {
+          "id": "pep-criteria-incomplete-or-unmet",
+          "minScore": 0,
+          "maxScore": 4,
+          "label": { "fr": "Critères PPE non remplis (score 0 à 4/5)", "en": "PEP criteria not met (score 0 to 4/5)" },
+          "recommendation": {
+            "fr": "Ne pas prescrire de doxycycline en PPE; expliquer le retrait sécuritaire et instaurer une surveillance clinique des symptômes sur 30 jours.",
+            "en": "Do not prescribe doxycycline PEP; reinforce safe tick removal and advise 30-day symptom monitoring."
+          }
+        },
+        {
+          "id": "pep-all-five-criteria-met",
+          "minScore": 5,
+          "maxScore": 5,
+          "label": { "fr": "Tous les 5 critères PPE remplis (score 5/5)", "en": "All 5 PEP criteria satisfied (score 5/5)" },
+          "recommendation": {
+            "fr": "Admissible à la dose unique de doxycycline PO si patient asymptomatique et non enceinte (compatible avec l’allaitement selon l’INESSS).",
+            "en": "Eligible for single-dose oral doxycycline PEP provided patient is asymptomatic and not pregnant (compatible with breastfeeding per INESSS)."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-911-carditis-neuroborreliosis",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence immédiate 911 — cardite ou neuroborréliose de Lyme suspectée", "en": "Immediate 911 emergency — suspected Lyme carditis or neuroborreliosis" },
+      "rationale": {
+        "fr": "Signes d’atteinte cardiaque (bloc auriculo-ventriculaire, syncope, palpitations) ou neurologique aiguë (paralysie faciale, méningite) exigeant une évaluation hospitalière immédiate.",
+        "en": "Signs of Lyme carditis (AV block, syncope, palpitations) or acute neurologic involvement (facial palsy, meningitis) requiring immediate hospital assessment."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "inspq-lyme"
+    },
+    {
+      "id": "refer-active-erythema-migrans-or-systemic",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même — maladie de Lyme active suspectée (JAMAIS de dose unique)", "en": "Same-day medical referral — suspected active Lyme disease (NEVER single-dose PEP)" },
+      "rationale": {
+        "fr": "L’érythème migrant (>= 5 cm) ou un tableau fébrile/articulaire post-piqûre requiert une antibiothérapie curative complète (10 à 28 jours); une dose unique de doxycycline est insuffisante et proscrite.",
+        "en": "Erythema migrans (>= 5 cm) or post-bite febrile/articular illness requires full curative antibiotic therapy (10–28 days); single-dose doxycycline is inadequate and contraindicated."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "inesss-pmn-lyme"
+    },
+    {
+      "id": "watchful-waiting-pregnancy-or-allergy",
+      "priority": 30,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Contre-indication à la doxycycline (grossesse ou allergie) — surveillance 30 jours", "en": "Doxycycline contraindicated (pregnancy or allergy) — 30-day watchful waiting" },
+      "rationale": {
+        "fr": "Aucun autre antibiotique ne doit remplacer la doxycycline en PPE; surveiller l’apparition de rougeur >= 5 cm ou de fièvre durant 30 jours. (L’allaitement demeure compatible avec la dose unique.)",
+        "en": "No alternative antibiotic should replace single-dose doxycycline for PEP; monitor for >= 5 cm expanding rash or flu-like illness over 30 days. (Breastfeeding remains compatible with single-dose PEP.)"
+      },
+      "when": {
+        "any": [
+          { "questionId": "pregnant_or_lactating", "in": ["pregnant"] },
+          { "questionId": "doxycycline_allergy_or_ci", "equals": true }
+        ]
+      },
+      "citationRef": "inesss-pmn-lyme"
+    },
+    {
+      "id": "pep-criteria-not-met-observation",
+      "priority": 40,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Critères de PPE non atteints — aucune prophylaxie, surveillance active 30 jours", "en": "PEP criteria not met — withhold antibiotic, institute 30-day surveillance" },
+      "rationale": {
+        "fr": "Tique non-Ixodes, exposition hors zone endémique, attachement < 24 h ou délai > 72 h après retrait : le risque de transmission est très faible ou la fenêtre d’efficacité est dépassée.",
+        "en": "Non-Ixodes tick, non-endemic sector, < 24 h attachment, or > 72 h post-removal: transmission risk is very low or prophylaxis window has elapsed."
+      },
+      "when": {
+        "any": [
+          { "questionId": "tick_species_ixodes_scapularis", "equals": false },
+          { "questionId": "bite_in_endemic_risk_zone", "equals": false },
+          { "questionId": "attachment_duration_hours", "lte": 23.9 },
+          { "questionId": "hours_since_tick_removal", "gte": 72.01 }
+        ]
+      },
+      "citationRef": "msss-lyme-ppe"
+    },
+    {
+      "id": "initiate-doxycycline-pep-single-dose",
+      "priority": 50,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Prescrire la doxycycline PPE en dose unique (200 mg adulte; compatible allaitement)", "en": "Initiate single-dose doxycycline PEP (200 mg adult; breastfeeding compatible)" },
+      "rationale": {
+        "fr": "Les 5 critères INESSS/MSSS sont validés (5/5) chez un adulte asymptomatique non enceinte (allaitement compatible après discussion éclairée); remettre les consignes d’administration et de suivi 30 jours.",
+        "en": "All 5 INESSS/MSSS criteria verified (5/5) in an asymptomatic, non-pregnant adult (breastfeeding compatible after informed discussion); counsel on administration and 30-day watch."
+      },
+      "when": {
+        "all": [
+          { "calculatorId": "inesss-lyme-pep-5-criteria", "equals": 5 },
+          { "questionId": "carditis_or_neuroborreliosis_emergency", "equals": false },
+          { "questionId": "erythema_migrans_or_systemic_lyme", "equals": false },
+          { "questionId": "pregnant_or_lactating", "in": ["none", "lactating", "not-applicable"] },
+          { "questionId": "age_years", "gte": 18 }
+        ]
+      },
+      "citationRef": "inesss-pmn-lyme"
+    },
+    {
+      "id": "initiate-doxycycline-pep-pediatric",
+      "priority": 52,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Prescrire la doxycycline PPE pédiatrique (4,4 mg/kg si < 45 kg; 200 mg si >= 45 kg)", "en": "Initiate pediatric single-dose doxycycline PEP (4.4 mg/kg if < 45 kg; 200 mg if >= 45 kg)" },
+      "rationale": {
+        "fr": "Les 5 critères INESSS/MSSS sont validés (5/5) chez un patient < 18 ans avec poids documenté (4,4 mg/kg si < 45 kg; 200 mg si >= 45 kg); remettre les consignes et le suivi 30 jours.",
+        "en": "All 5 INESSS/MSSS criteria verified (5/5) in a patient < 18 yr with documented weight (4.4 mg/kg if < 45 kg; 200 mg if >= 45 kg); counsel on administration and 30-day watch."
+      },
+      "when": {
+        "all": [
+          { "calculatorId": "inesss-lyme-pep-5-criteria", "equals": 5 },
+          { "questionId": "carditis_or_neuroborreliosis_emergency", "equals": false },
+          { "questionId": "erythema_migrans_or_systemic_lyme", "equals": false },
+          { "questionId": "pregnant_or_lactating", "in": ["none", "lactating", "not-applicable"] },
+          { "questionId": "age_years", "gte": 0 },
+          { "questionId": "age_years", "lte": 17.99 },
+          { "questionId": "weight_kg", "gte": 1 }
+        ]
+      },
+      "citationRef": "inesss-pmn-lyme"
+    },
+    {
+      "id": "complete-5-criteria-and-rash-screening",
+      "priority": 95,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Compléter l’évaluation des 5 critères INESSS/MSSS, l’âge/poids et exclure toute lésion active", "en": "Complete all 5 INESSS/MSSS PEP criteria, age/weight, and rule out active Lyme rash/red flags" },
+      "rationale": {
+        "fr": "Données insuffisantes pour décider de la PPE : confirmer l’espèce Ixodes, le secteur, les durées (>= 24 h attachée, <= 72 h post-retrait), l’absence d’érythème migrant, l’âge (et poids si < 18 ans) et la grossesse/allergie.",
+        "en": "Incomplete PEP intake: verify tick species, endemic zone, attachment (>= 24 h) and removal (<= 72 h) timelines, no erythema migrans, age (plus weight if < 18 yr), and pregnancy/allergy status first."
+      },
+      "when": { "fallback": true },
+      "citationRef": "inesss-pmn-lyme"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "doxycycline-pep-adult",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Doxycycline",
+      "route": "PO",
+      "regimen": {
+        "fr": "200 mg PO en dose unique (1 seule prise)",
+        "en": "200 mg PO as a single one-time dose"
+      },
+      "duration": { "fr": "Dose unique", "en": "Single dose" },
+      "maxDose": { "fr": "200 mg dose unique", "en": "200 mg single dose" },
+      "cautions": {
+        "fr": "Prendre avec aliments (ou compote) et un grand verre d’eau en demeurant assis/debout >= 30 min (œsophagite); espacer de 2 h fer/calcium/magnésium/antiacides; protection solaire. Compatible avec l’allaitement en dose unique (INESSS).",
+        "en": "Take with food and a full glass of water while upright >= 30 min (prevents esophagitis); separate >= 2 h from iron/calcium/magnesium/antacids; sun protection. Compatible with breastfeeding as single dose (INESSS)."
+      },
+      "citationRef": "inesss-pmn-lyme"
+    },
+    {
+      "id": "doxycycline-pep-pediatric",
+      "line": "first-line",
+      "population": "pediatric",
+      "medicationInn": "Doxycycline",
+      "route": "PO",
+      "regimen": {
+        "fr": "4,4 mg/kg PO en dose unique (ou 200 mg si poids >= 45 kg)",
+        "en": "4.4 mg/kg PO as a single dose (or 200 mg if weight >= 45 kg)"
+      },
+      "duration": { "fr": "Dose unique", "en": "Single dose" },
+      "maxDose": { "fr": "Max 200 mg par dose", "en": "Max 200 mg per dose" },
+      "cautions": {
+        "fr": "Selon l’INESSS et les guides pédiatriques, une dose unique de doxycycline est sécuritaire chez l’enfant quel que soit l’âge (sans risque de coloration dentaire permanente). Administrer avec aliment mou non laitier (ex. compote) et eau.",
+        "en": "Per INESSS and pediatric guidance, single-dose doxycycline is safe in children of any age without permanent tooth staining risk. Mix with non-dairy soft food (e.g., applesauce) and follow with water."
+      },
+      "citationRef": "inesss-pmn-lyme"
+    },
+    {
+      "id": "surveillance-pregnancy-or-allergy",
+      "line": "special-population",
+      "population": "pregnancy",
+      "medicationInn": "Clinical surveillance (no alternative antibiotic PEP)",
+      "route": "PO",
+      "regimen": {
+        "fr": "Aucune antibioprophylaxie en dose unique si grossesse ou allergie aux tétracyclines (amoxicilline/céfuroxime non validées en PPE); l’allaitement est compatible avec la doxycycline PPE",
+        "en": "No single-dose antibiotic prophylaxis in pregnancy or tetracycline allergy (amoxicillin/cefuroxime not validated for PEP); breastfeeding IS compatible with single-dose doxycycline PEP"
+      },
+      "duration": { "fr": "Surveillance active durant 30 jours", "en": "Active clinical monitoring for 30 days" },
+      "cautions": {
+        "fr": "Observer quotidiennement le site de piqûre et l’état général : consulter sans délai pour traitement curatif (ex. amoxicilline en grossesse) si érythème migrant >= 5 cm ou fièvre.",
+        "en": "Inspect bite site and monitor health daily: seek prompt medical review for full curative therapy (e.g., amoxicillin in pregnancy) if expanding rash >= 5 cm or fever develops."
+      },
+      "citationRef": "inesss-pmn-lyme"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "proper-tick-removal-and-disposal",
+      "label": {
+        "fr": "Retirer la tique dès que possible avec une pince fine au ras de la peau par traction douce perpendiculaire sans écraser l’abdomen ni appliquer d’huile/alcool, puis désinfecter la peau et noter la date/heure.",
+        "en": "Remove tick promptly using fine-tipped tweezers close to the skin with steady upward traction without squeezing the body or applying oils/alcohol; clean site with antiseptic and log date/time."
+      },
+      "citationRef": "msss-lyme-ppe"
+    },
+    {
+      "id": "30-day-rash-and-symptom-surveillance",
+      "label": {
+        "fr": "La PPE réduit fortement le risque mais n’offre pas une protection de 100 % : encercler ou photographier le site, et surveiller pendant 30 jours toute rougeur >= 5 cm, fièvre, fatigue, arthralgie ou signe neurologique.",
+        "en": "PEP substantially lowers risk but is not 100% protective: outline or photograph the bite site and monitor for 30 days for expanding rash >= 5 cm, fever, fatigue, joint pain, or neurologic symptoms."
+      },
+      "citationRef": "inspq-lyme"
+    },
+    {
+      "id": "bite-prevention-deet-icaridin",
+      "label": {
+        "fr": "Prévention des futures piqûres en zone boisée/herbeuse : vêtements longs pâles rentrés dans les chaussettes, chasse-moustiques homologué (DEET ou icaridine), douche et inspection corporelle complète dans les 2 h.",
+        "en": "Prevent future bites in wooded/brush areas: wear light-colored long clothing tucked into socks, apply Health Canada-approved repellent (DEET or icaridin), and shower/perform full-body tick checks within 2 h."
+      },
+      "citationRef": "inspq-lyme"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-30-day-lyme-watch",
+      "timeframe": { "fr": "Pendant 30 jours suivant la piqûre", "en": "For 30 days following the tick bite" },
+      "criteria": {
+        "fr": "Absence d’érythème migrant (>= 5 cm), de syndrome pseudo-grippal inexpliqué, de douleur/gonflement articulaire ou de symptôme cardiaque/neurologique.",
+        "en": "Absence of erythema migrans (>= 5 cm), unexplained flu-like illness, joint swelling/pain, or cardiac/neurologic warning signs."
+      },
+      "actionIfNotImproved": {
+        "fr": "Consulter un médecin le jour même si un érythème migrant ou une fièvre apparaît; composer le 911 en cas de syncope, palpitations, paralysie faciale ou raideur de nuque.",
+        "en": "Seek same-day medical evaluation if erythema migrans or fever emerges; call 911 immediately for syncope, palpitations, facial palsy, or neck stiffness."
+      },
+      "citationRef": "msss-lyme-ppe"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "verify-no-active-lyme-or-carditis",
+      "label": { "fr": "Exclure érythème migrant (>= 5 cm), cardite et neuroborréliose avant toute décision PPE.", "en": "Rule out erythema migrans (>= 5 cm), Lyme carditis, and neuroborreliosis before PEP." },
+      "citationRef": "inesss-pmn-lyme"
+    },
+    {
+      "id": "verify-all-5-inesss-msss-criteria",
+      "label": { "fr": "Valider les 5 critères INESSS/MSSS (Ixodes, zone visée, >= 24 h attachée, <= 72 h post-retrait, pas de CI).", "en": "Verify all 5 INESSS/MSSS criteria (Ixodes, risk zone, >= 24 h attached, <= 72 h post-removal, no CI)." },
+      "citationRef": "msss-lyme-ppe"
+    },
+    {
+      "id": "verify-pregnancy-lactation-weight-and-30d",
+      "label": { "fr": "Exclure la grossesse (allaitement compatible après discussion), calculer 4,4 mg/kg (max 200 mg) si < 45 kg et expliquer le suivi 30 jours.", "en": "Rule out pregnancy (breastfeeding compatible after discussion), calculate 4.4 mg/kg (max 200 mg) if < 45 kg, and teach 30-day surveillance." },
+      "citationRef": "inesss-pmn-lyme"
+    }
+  ],
+  "actionTemplates": [
+    { "id": "record-lyme-pep-eval", "label": { "fr": "Consigner les 5 critères INESSS/MSSS, le lieu/délai de piqûre et la posologie au dossier chiffré local.", "en": "Record all 5 INESSS/MSSS criteria, tick exposure timing/location, and regimen in local encrypted chart." } },
+    { "id": "notify-prescriber-and-counsel", "label": { "fr": "Transmettre l’avis de prescription/référence au médecin traitant et remettre la fiche de surveillance 30 jours.", "en": "Transmit prescription or referral notice to treating physician and provide 30-day symptom monitoring sheet." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-maladie-de-lyme"
+  ]
+}

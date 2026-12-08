@@ -1,0 +1,688 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-candidose-cutanee",
+  "title": {
+    "fr": "Candidose cutanée / intertrigo à Candida (PL 41 / PL 67)",
+    "en": "Cutaneous Candidiasis / Candidal Intertrigo (Bill 41 / Bill 67)"
+  },
+  "framework": "PL41",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["dermatologie", "infectiologie", "pediatrie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche clinique pour reconnaître la candidose des plis cutanés (érythème rouge vif avec papules satellites), écarter cellulite, abcès, sepsis, diabète non maîtrisé et immunosuppression, proscrire la monothérapie par stéroïde puissant et orienter vers les imidazolés topiques ou la nystatine avec assèchement des plis.",
+    "en": "Clinical pathway for flexural cutaneous candidiasis (beefy-red erythema with satellite papules): screen out cellulitis, abscess, sepsis, uncontrolled diabetes, and immunosuppression; avoid unopposed potent steroid monotherapy; and treat with topical imidazoles or nystatin plus skin-fold drying."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers l’urgence devant une fièvre élevée, frissons, hypotension, douleur disproportionnée, crépitement, abcès fluctuant ou cellulite nécrosante rapidement progressive.",
+      "en": "Call 911 or send immediately to emergency care for high fever, chills, hypotension, pain out of proportion, crepitus, fluctuant abscess, or rapidly progressive necrotizing cellulitis."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour triage infirmier hors des heures d’ouverture en présence d’intertrigo douloureux ou suintant sans fièvre ni signes systémiques.",
+      "en": "Direct to Info-Santé 811 for nurse triage after hours when painful or macerated intertrigo arises without fever or systemic compromise."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from Canadian Paediatric Society position statement on outpatient antifungal therapy (updated 2024), MedSask Minor Ailment superficial fungal/candidiasis guidance, and OPQ Bill 67 practice framework.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-08"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "À compter du 2026-12-09 (Décret 1340-2026, PL 67), le pharmacien évalue la candidose cutanée localisée et prescrit un antifongique topique sans l’ancien délai de 5 ans sur l’ordonnance préalable (requis avant le 2026-12-09 sous PL 41), tout en utilisant au besoin les options MVL/Règle 30.",
+      "en": "Effective 2026-12-09 (Decree 1340-2026, Bill 67), pharmacists assess localized cutaneous candidiasis and prescribe topical antifungals without the legacy 2018 Bill 41 5-year prior-Rx gate (still required pre-2026-12-09), alongside OTC and Rule 30 options."
+    },
+    "prerequisites": [
+      {
+        "id": "localized-flexural-candidiasis",
+        "label": {
+          "fr": "Atteinte cutanée superficielle localisée aux plis (inguinal, sous-mammaire, axillaire, abdominal ou siège) sans cellulite ni atteinte systémique.",
+          "en": "Localized superficial flexural or diaper-area rash (groin, inframammary, axilla, panniculus) without cellulitis or systemic spread."
+        },
+        "citationRef": "cps-antifungals-2024"
+      },
+      {
+        "id": "prior-diagnosis-and-5yr-rx",
+        "label": {
+          "fr": "Dès le 2026-12-09 (Décret 1340-2026), l’ordonnance préalable <= 5 ans n’est plus exigée pour prescrire (transition <= 5 ans avant cette date); clotrimazole, miconazole et nystatine cutanée demeurent accessibles hors ordonnance et via Règle 30.",
+          "en": "Effective 2026-12-09 (Decree 1340-2026), the <= 5-year prior-Rx gate is removed (applies pre-2026-12-09); topical clotrimazole, miconazole, and skin nystatin remain accessible non-Rx and under Rule 30."
+        },
+        "citationRef": "opq-pl67"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "cellulitis-abscess-sepsis",
+        "label": {
+          "fr": "Cellulite bactérienne secondaire, abcès, infection des tissus mous profonds ou signes de sepsis — orientation d’urgence.",
+          "en": "Secondary bacterial cellulitis, abscess, deep soft-tissue infection, or sepsis signs requiring urgent medical care."
+        },
+        "citationRef": "medsask-minor-ailments"
+      },
+      {
+        "id": "uncontrolled-diabetes-immunosuppression",
+        "label": {
+          "fr": "Diabète mal maîtrisé, immunosuppression (VIH, chimiothérapie, greffe, corticothérapie systémique), intertrigo étendu ou réfractaire.",
+          "en": "Uncontrolled diabetes mellitus, immunosuppression (HIV, chemotherapy, transplant, systemic steroids), or extensive refractory intertrigo."
+        },
+        "citationRef": "medsask-minor-ailments"
+      },
+      {
+        "id": "persistent-post-pharmacist-rx",
+        "label": {
+          "fr": "Symptômes persistants/récurrents après une première prescription du pharmacien, ou suspicion de pathologie chronique/systémique non diagnostiquée.",
+          "en": "Persistent or recurrent symptoms following an initial pharmacist prescription, or suspected undiagnosed systemic/chronic illness."
+        },
+        "citationRef": "opq-pl67"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner la localisation dans les plis, la présence de papules satellites, l’exclusion de cellulite/diabète non maîtrisé/immunosuppression, l’arrêt de tout stéroïde topique isolé, l’agent choisi et le suivi à 1–2 / 2–4 semaines.",
+        "en": "Document flexural location, satellite papules, screening against cellulitis/uncontrolled diabetes/immunosuppression, cessation of unopposed steroids, selected antifungal, and 1–2 / 2–4 wk follow-up."
+      },
+      {
+        "fr": "Transmettre l’avis de prescription ou de référence médicale au médecin traitant / IPS selon les standards de l’OPQ.",
+        "en": "Transmit prescription notice or referral summary to the treating physician or NP per OPQ standards."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Réconciliation PL 41 -> PL 67 (décrets 1340-2026 et 1341-2026 le 2026-12-09) : en PL 41, la candidose cutanée exigeait diagnostic/ordonnance <= 5 ans alors que la candidose orale visait initialement l’usage d’inhalateur CSI (5 ans; 2 ans hors CSI). Dès le 2026-12-09, ce délai préalable est levé; clotrimazole, miconazole et nystatine cutanée s’arriment aux options MVL/Règle 30.",
+      "en": "Bill 41 -> Bill 67 reconciliation (Decrees 1340-2026 & 1341-2026 on 2026-12-09): legacy Bill 41 required <= 5-yr prior Rx for cutaneous candidiasis whereas original Bill 41 oral candidiasis covered post-ICS inhaler thrush (5 yr; 2 yr non-ICS). Effective 2026-12-09, the prior-Rx gate is lifted; topical azoles/skin nystatin align with OTC/Rule 30."
+    }
+  },
+  "citations": [
+    {
+      "id": "cps-antifungals-2024",
+      "authority": "Société canadienne de pédiatrie",
+      "title": "Les antifongiques pour traiter des mycoses pédiatriques courantes dans un contexte ambulatoire",
+      "url": "https://cps.ca/fr/documents/position/antifongiques-traitement-infections-courantes",
+      "publishedDate": "2024-11-21"
+    },
+    {
+      "id": "medsask-minor-ailments",
+      "authority": "MedSask",
+      "title": "Minor Ailment and Self-Care Guidelines — Cutaneous Candidiasis and Superficial Fungal Infections",
+      "url": "https://medsask.usask.ca/professional-practice/minor-ailment-guidelines.php",
+      "publishedDate": "2024-07-29"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_months",
+      "type": "number",
+      "unit": "months",
+      "label": { "fr": "Âge du patient en mois (ex. 0,5 pour 2 semaines; 24+ si >= 2 ans)", "en": "Patient age in months (e.g., 0.5 for 2 weeks; 24+ if >= 2 years)" }
+    },
+    {
+      "id": "sepsis_abscess_or_cellulitis",
+      "type": "boolean",
+      "label": {
+        "fr": "Fièvre, frissons, masse fluctuante/abcès, douleur intense disproportionnée ou rougeur chaude expansive (cellulite/sepsis) ?",
+        "en": "Fever, chills, fluctuant abscess, severe pain out of proportion, or rapidly spreading warm induration (cellulitis/sepsis)?"
+      }
+    },
+    {
+      "id": "uncontrolled_dm_or_immune",
+      "type": "boolean",
+      "label": {
+        "fr": "Diabète non maîtrisé, infection au VIH, chimiothérapie, greffe ou autre immunosuppression sévère ?",
+        "en": "Uncontrolled diabetes mellitus, HIV infection, active chemotherapy, transplant, or severe immunosuppression?"
+      }
+    },
+    {
+      "id": "extensive_or_persistent_post_rx",
+      "type": "boolean",
+      "label": {
+        "fr": "Intertrigo étendu multipolaire ou échec/récidive après une ordonnance récente du pharmacien ?",
+        "en": "Extensive multi-site intertrigo or persistence/recurrence after a prior pharmacist prescription?"
+      }
+    },
+    {
+      "id": "beefy_red_with_satellites",
+      "type": "boolean",
+      "label": {
+        "fr": "Plaque rouge vif luisante macérée dans un pli avec collerette desquamative et papules/pustules satellites distinctes ?",
+        "en": "Classic glazed beefy-red flexural erythema with peripheral scale and discrete satellite papules or pustules?"
+      }
+    },
+    {
+      "id": "affected_location",
+      "type": "single-select",
+      "label": {
+        "fr": "Siège anatomique de l’éruption",
+        "en": "Anatomical location of rash"
+      },
+      "options": [
+        { "value": "skin-folds-intertrigo", "label": { "fr": "Plis cutanés (aines, sous-mammaire, aisselles, pli abdominal)", "en": "Flexural skin folds (groin, inframammary, axillae, abdominal fold)" } },
+        { "value": "diaper-area", "label": { "fr": "Zone de la couche (érythème fessier à Candida)", "en": "Diaper region (candidal diaper dermatitis)" } },
+        { "value": "interdigital-or-paronychia", "label": { "fr": "Périonyxis / ongles ou espaces interdigitaux chroniques", "en": "Chronic paronychia / nail plate or interdigital erosion" } },
+        { "value": "uncertain-nonflexural", "label": { "fr": "Localisation atypique hors plis (psoriasis/tinea possible)", "en": "Atypical non-flexural site (possible tinea/psoriasis)" } }
+      ]
+    },
+    {
+      "id": "prior_dx_and_rx_window",
+      "type": "single-select",
+      "label": {
+        "fr": "Antécédent diagnostique/ordonnance (requis uniquement avant le 2026-12-09; levé dès le 2026-12-09)",
+        "en": "Prior MD/NP diagnosis/Rx history (required only pre-2026-12-09; removed effective 2026-12-09)"
+      },
+      "options": [
+        { "value": "within-5yr", "label": { "fr": "Diagnostic établi et ordonnance <= 5 ans", "en": "Confirmed diagnosis and Rx <= 5 years" } },
+        { "value": "over-5yr-or-none", "label": { "fr": "Aucune ordonnance <= 5 ans (admissible dès 2026-12-09 sous PL 67 ou options MVL)", "en": "No prior Rx <= 5 yr (eligible effective 2026-12-09 under Bill 67 or OTC options)" } }
+      ]
+    },
+    {
+      "id": "pregnant_or_lactating",
+      "type": "boolean",
+      "label": {
+        "fr": "Grossesse en cours ou allaitement (ex. atteinte sous-mammaire/mammaire) ?",
+        "en": "Current pregnancy or breastfeeding (e.g., inframammary or breast fold involvement)?"
+      },
+      "showWhen": { "sex": ["female", "other", "undisclosed"] }
+    },
+    {
+      "id": "antifungal_allergy",
+      "type": "single-select",
+      "label": {
+        "fr": "Antécédent d’allergie aux antifongiques topiques (azolés ou nystatine)",
+        "en": "Baseline allergy screen for topical antifungals (azoles or nystatin)"
+      },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucune allergie connue aux azolés ni à la nystatine", "en": "No known allergy to azoles or nystatin" } },
+        { "value": "azole-allergy", "label": { "fr": "Allergie connue aux imidazolés/azolés (clotrimazole, miconazole, kétoconazole)", "en": "Known allergy to imidazoles/azoles (clotrimazole, miconazole, ketoconazole)" } },
+        { "value": "nystatin-allergy", "label": { "fr": "Allergie connue à la nystatine", "en": "Known allergy to nystatin" } },
+        { "value": "both-classes", "label": { "fr": "Allergie documentée aux deux classes (azolés et nystatine)", "en": "Documented allergy to both classes (azoles and nystatin)" } }
+      ]
+    },
+    {
+      "id": "current_high_potency_steroid",
+      "type": "boolean",
+      "label": {
+        "fr": "Le patient applique-t-il actuellement un corticostéroïde topique isolé (surtout moyen/puissant) sur les lésions ?",
+        "en": "Is the patient currently applying unopposed topical corticosteroid monotherapy (especially mid/high potency)?"
+      }
+    },
+    {
+      "id": "treatment_failure_2wk",
+      "type": "boolean",
+      "label": {
+        "fr": "Absence d’amélioration après 1 à 2 semaines de traitement antifongique topique bien appliqué et d’assèchement des plis ?",
+        "en": "Lack of improvement after 1 to 2 weeks of adherent topical antifungal therapy and fold-drying care?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "cellulitis-abscess-sepsis",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Suspicion de cellulite profonde, abcès ou sepsis systémique — composer le 911 / urgence immédiate.",
+        "en": "Suspected deep cellulitis, abscess, or systemic sepsis — call 911 / immediate emergency department care."
+      },
+      "when": { "questionId": "sepsis_abscess_or_cellulitis", "equals": true },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "code": "neonate-under-1-month",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Nouveau-né (< 1 mois) présentant une candidose étendue ou cutanée — évaluation pédiatrique le jour même.",
+        "en": "Neonate (< 1 month old) with cutaneous candidiasis — same-day pediatric medical evaluation."
+      },
+      "when": { "questionId": "age_months", "lte": 0.9 },
+      "citationRef": "cps-antifungals-2024"
+    },
+    {
+      "code": "uncontrolled-diabetes-immunosuppression",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Diabète non maîtrisé ou immunosuppression — référence médicale requise (risque d’extension et bilan/traitement oral possible).",
+        "en": "Uncontrolled diabetes or immunosuppression — medical referral required (dissemination risk and possible systemic therapy)."
+      },
+      "when": { "questionId": "uncontrolled_dm_or_immune", "equals": true },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "code": "extensive-or-post-rx-recurrence",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Intertrigo étendu ou récidive après traitement antérieur — évaluation médicale pour culture/KOH, bilan métabolique ou fluconazole oral.",
+        "en": "Extensive intertrigo or post-treatment recurrence — medical evaluation for KOH/culture, metabolic screen, or oral fluconazole."
+      },
+      "when": { "questionId": "extensive_or_persistent_post_rx", "equals": true },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "paronychia-or-nail-spread",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Atteinte chronique péri-unguéale ou interdigitale — orientation médicale pour diagnostic différentiel et traitement ciblé.",
+        "en": "Chronic paronychia or interdigital erosion — medical referral for diagnostic clarification and targeted therapy."
+      },
+      "when": { "questionId": "affected_location", "equals": "interdigital-or-paronychia" },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "code": "two-week-antifungal-failure",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Échec après 1 à 2 semaines de traitement antifongique adhérent — référer pour exclure psoriasis inversé, érythrasma, tinea ou résistance.",
+        "en": "Failure after 1 to 2 weeks of adherent topical antifungal — refer to rule out inverse psoriasis, erythrasma, tinea, or resistance."
+      },
+      "when": { "questionId": "treatment_failure_2wk", "equals": true },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "code": "dual-antifungal-allergy",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Allergie aux azolés et à la nystatine — orientation médicale pour ciclopirox ou alternative diagnostique.",
+        "en": "Allergy to both azoles and nystatin — medical referral for ciclopirox or alternative management."
+      },
+      "when": { "questionId": "antifungal_allergy", "equals": "both-classes" },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "code": "single-class-topical-allergy",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Allergie à une classe antifongique (azolé ou nystatine) : prescrire uniquement la classe non allergène.",
+        "en": "Single-class topical antifungal allergy (azole or nystatin): choose strictly the non-cross-reactive class."
+      },
+      "when": { "questionId": "antifungal_allergy", "in": ["azole-allergy", "nystatin-allergy"] },
+      "citationRef": "cps-antifungals-2024"
+    },
+    {
+      "code": "pregnancy-lactation-topical-preference",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Grossesse/allaitement : privilégier les antifongiques topiques (clotrimazole, miconazole, nystatine), éviter le fluconazole oral et essuyer le résidu avant la tétée si application mammaire.",
+        "en": "Pregnancy/lactation: favor topical clotrimazole, miconazole, or nystatin; avoid oral fluconazole; wipe residue before nursing if applied near breast."
+      },
+      "when": { "questionId": "pregnant_or_lactating", "equals": true },
+      "citationRef": "cps-antifungals-2024"
+    },
+    {
+      "code": "avoid-unopposed-potent-steroid",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Cesser immédiatement tout corticostéroïde puissant ou isolé : l’usage non opposé dans les plis aggrave la prolifération fongique et cause une atrophie cutanée rapide.",
+        "en": "Discontinue unopposed or potent topical steroids immediately: steroid monotherapy worsens fungal proliferation and rapidly thins occluded fold skin."
+      },
+      "when": { "questionId": "current_high_potency_steroid", "equals": true },
+      "citationRef": "cps-antifungals-2024"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "candidiasis-complexity-screen",
+      "name": {
+        "fr": "Dépistage de complexité et d’orientation médicale",
+        "en": "Cutaneous Candidiasis Complexity & Referral Screen"
+      },
+      "description": {
+        "fr": "Distingue l’intertrigo candidosique simple admissible aux topiques des formes compliquées ou incertaines exigeant une référence médicale.",
+        "en": "Distinguishes simple flexural candidiasis eligible for topical antifungals from complicated, immunocompromised, or atypical cases requiring MD care."
+      },
+      "citationRef": "medsask-minor-ailments",
+      "items": [
+        {
+          "id": "cand-neonate",
+          "questionId": "age_months",
+          "label": { "fr": "Nouveau-né < 1 mois (+4)", "en": "Neonate < 1 month (+4)" },
+          "points": 4,
+          "when": { "questionId": "age_months", "lte": 0.9 }
+        },
+        {
+          "id": "cand-dm-imm",
+          "questionId": "uncontrolled_dm_or_immune",
+          "label": { "fr": "Diabète non maîtrisé ou immunosuppression (+4)", "en": "Uncontrolled diabetes or immunosuppression (+4)" },
+          "points": 4,
+          "when": { "questionId": "uncontrolled_dm_or_immune", "equals": true }
+        },
+        {
+          "id": "cand-extensive",
+          "questionId": "extensive_or_persistent_post_rx",
+          "label": { "fr": "Intertrigo étendu ou récidive post-Rx (+4)", "en": "Extensive intertrigo or post-Rx recurrence (+4)" },
+          "points": 4,
+          "when": { "questionId": "extensive_or_persistent_post_rx", "equals": true }
+        },
+        {
+          "id": "cand-2wk-fail",
+          "questionId": "treatment_failure_2wk",
+          "label": { "fr": "Échec à 1–2 semaines (+3)", "en": "1–2 week treatment failure (+3)" },
+          "points": 3,
+          "when": { "questionId": "treatment_failure_2wk", "equals": true }
+        },
+        {
+          "id": "cand-paronychia",
+          "questionId": "affected_location",
+          "label": { "fr": "Périonyxis ou atteinte unguéale (+2)", "en": "Paronychia or nail involvement (+2)" },
+          "points": 2,
+          "when": { "questionId": "affected_location", "equals": "interdigital-or-paronychia" }
+        },
+        {
+          "id": "cand-atypical-site",
+          "questionId": "affected_location",
+          "label": { "fr": "Localisation atypique hors plis (+2)", "en": "Atypical non-flexural location (+2)" },
+          "points": 2,
+          "when": { "questionId": "affected_location", "equals": "uncertain-nonflexural" }
+        }
+      ],
+      "bands": [
+        {
+          "id": "uncomplicated-flexural",
+          "minScore": 0,
+          "maxScore": 1,
+          "label": { "fr": "Candidose cutanée localisée non compliquée (score 0–1)", "en": "Uncomplicated localized cutaneous candidiasis (score 0–1)" },
+          "recommendation": {
+            "fr": "Antifongique topique (clotrimazole, miconazole, kétoconazole ou nystatine) plus assèchement rigoureux des plis et pâte barrière si friction.",
+            "en": "Topical antifungal (clotrimazole, miconazole, ketoconazole, or nystatin) plus rigorous fold-drying hygiene and barrier paste."
+          }
+        },
+        {
+          "id": "complicated-refer-md",
+          "minScore": 2,
+          "maxScore": 19,
+          "label": { "fr": "Présentation compliquée ou atypique (score >= 2)", "en": "Complicated or atypical presentation (score >= 2)" },
+          "recommendation": {
+            "fr": "Référer vers un médecin pour confirmation mycologique, optimisation métabolique ou antifongique oral (ex. fluconazole).",
+            "en": "Refer to a physician for mycological confirmation, metabolic optimization, or oral antifungal therapy (e.g., fluconazole)."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-sepsis-cellulitis",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence immédiate / 911 — Cellulite sévère, abcès ou sepsis", "en": "Immediate emergency / 911 — Severe cellulitis, abscess, or sepsis" },
+      "rationale": {
+        "fr": "Signes de toxicité systémique, d’abcès profond ou de cellulite progressive nécessitant une prise en charge hospitalière.",
+        "en": "Systemic toxicity, fluctuant abscess, or progressive soft-tissue infection requiring urgent emergency care."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "refer-same-day-neonate-dm-immune",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même", "en": "Same-day medical referral" },
+      "rationale": {
+        "fr": "Nouveau-né < 1 mois, diabète non maîtrisé ou immunosuppression exposant à un risque accru de dissémination.",
+        "en": "Neonate < 1 month, uncontrolled diabetes, or immunosuppression carrying elevated dissemination risk."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "cps-antifungals-2024"
+    },
+    {
+      "id": "refer-72h-extensive-atypical-or-failure",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Référence médicale — forme étendue, atypique ou échec à 1–2 semaines", "en": "Medical referral — extensive, atypical, or 1–2 week failure" },
+      "rationale": {
+        "fr": "Récidive post-prescription, périonyxis, lésion atypique hors plis ou échec topique nécessitant bilan mycologique ou fluconazole oral.",
+        "en": "Post-prescription recurrence, paronychia, non-flexural mimic, or topical failure requiring KOH/culture or oral fluconazole."
+      },
+      "when": {
+        "any": [
+          { "redFlagSeverity": "refer-md-72h" },
+          { "calculatorId": "candidiasis-complexity-screen", "gte": 2 }
+        ]
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "initiate-prescribed-antifungal-pl41",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer ou prescrire un antifongique topique ciblé + hygiène des plis", "en": "Initiate or prescribe targeted topical antifungal + fold hygiene" },
+      "rationale": {
+        "fr": "Tableau classique (>= 1 mois) et admissibilité PL 41 / PL 67 (ordonnance <= 5 ans en transition ou évaluation autonome dès 2026-12-09) : prescrire imidazolé, nystatine, kétoconazole ou ciclopirox et cesser tout stéroïde isolé.",
+        "en": "Classic flexural rash (>= 1 mo) with Bill 41/67 eligibility (<= 5-yr Rx in transition or autonomous effective 2026-12-09): prescribe imidazole, nystatin, ketoconazole, or ciclopirox and stop unopposed steroids."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_months", "gte": 1 },
+          { "questionId": "beefy_red_with_satellites", "equals": true },
+          { "questionId": "prior_dx_and_rx_window", "equals": "within-5yr" },
+          { "calculatorId": "candidiasis-complexity-screen", "lte": 1 }
+        ]
+      },
+      "citationRef": "cps-antifungals-2024"
+    },
+    {
+      "id": "otc-imidazole-or-nystatin-pathway",
+      "priority": 50,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer un antifongique topique (PL 67 >= 2026-12-09 ou imidazolé/nystatine MVL) + assèchement", "en": "Initiate topical antifungal (Bill 67 effective 2026-12-09 or OTC imidazole/nystatin) + drying care" },
+      "rationale": {
+        "fr": "Tableau typique (>= 1 mois) sans exclusion majeure ni ordonnance <= 5 ans : amorcer clotrimazole 1 %, miconazole 2 % ou nystatine topique (ou prescription autonome dès 2026-12-09 sous Décret 1340-2026 / Règle 30) et réévaluer à 1–2 semaines.",
+        "en": "Classic uncomplicated candidiasis (>= 1 mo) without <= 5-yr prior Rx: initiate OTC clotrimazole 1%, miconazole 2%, or skin nystatin (or autonomous prescribing effective 2026-12-09 under Decree 1340-2026 / Rule 30) with 1–2 wk review."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_months", "gte": 1 },
+          { "questionId": "beefy_red_with_satellites", "equals": true },
+          { "calculatorId": "candidiasis-complexity-screen", "lte": 1 }
+        ]
+      },
+      "citationRef": "cps-antifungals-2024"
+    },
+    {
+      "id": "fallback-differential-observation",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Diagnostic à préciser — assèchement doux et évaluation médicale si persistance", "en": "Clarify diagnosis — gentle drying care and medical review if persistent" },
+      "rationale": {
+        "fr": "Absence de papules satellites typiques : exclure intertrigo irritatif, psoriasis inversé, érythrasma ou dermatophytose si les lésions persistent.",
+        "en": "Lacks classic satellite papules: keep folds clean/dry and refer for medical review to rule out irritant intertrigo, inverse psoriasis, erythrasma, or tinea."
+      },
+      "when": { "fallback": true },
+      "citationRef": "medsask-minor-ailments"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "clotrimazole-topical-1pct",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Clotrimazole",
+      "route": "Topical cream",
+      "regimen": {
+        "fr": "Clotrimazole 1 % crème en couche mince BID sur les plaques et 1–2 cm en périphérie",
+        "en": "Clotrimazole 1% cream thin layer BID onto rash and 1–2 cm beyond margins"
+      },
+      "duration": { "fr": "14 jours (poursuivre quelques jours après disparition)", "en": "14 days (continue several days past clinical clearing)" },
+      "cautions": {
+        "fr": "Couvre à la fois Candida et les dermatophytes (utile si doute tinea/Candida); peut endommager le latex si application périnéale/génitale.",
+        "en": "Active against both Candida and dermatophytes (helpful if mixed tinea suspected); oil-based vehicles can weaken latex barriers."
+      },
+      "citationRef": "cps-antifungals-2024"
+    },
+    {
+      "id": "miconazole-topical-2pct",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Miconazole",
+      "route": "Topical cream",
+      "regimen": {
+        "fr": "Miconazole 2 % crème en couche mince BID sur les plis atteints ou au siège",
+        "en": "Miconazole 2% cream thin layer BID to affected skin folds or diaper area"
+      },
+      "duration": { "fr": "14 jours", "en": "14 days" },
+      "cautions": {
+        "fr": "Très efficace dans la candidose cutanée et fessière; surveiller les interactions warfarine uniquement en cas d’application étendue sous occlusion.",
+        "en": "Highly effective for intertrigo and candidal diaper dermatitis; monitor warfarin INR only if applied extensively under occlusion."
+      },
+      "citationRef": "cps-antifungals-2024"
+    },
+    {
+      "id": "nystatin-topical-100ku",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Nystatin",
+      "route": "Topical cream, ointment, or powder",
+      "regimen": {
+        "fr": "Nystatine 100 000 UI/g crème, onguent ou poudre BID à TID (poudre utile dans les plis très humides)",
+        "en": "Nystatin 100,000 IU/g cream, ointment, or powder BID to TID (powder helpful in moist intertriginous folds)"
+      },
+      "duration": { "fr": "14 jours", "en": "14 days" },
+      "cautions": {
+        "fr": "Spectre limité strictement à Candida (inefficace contre les dermatophytes/tinea); préférer un imidazolé si l’origine dermatophytique est possible.",
+        "en": "Active strictly against Candida species (ineffective against tinea dermatophytes); switch to an imidazole if dermatophyte infection is possible."
+      },
+      "citationRef": "cps-antifungals-2024"
+    },
+    {
+      "id": "ketoconazole-or-ciclopirox-rx",
+      "line": "second-line",
+      "population": "all",
+      "medicationInn": "Ketoconazole / Ciclopirox",
+      "route": "Topical cream",
+      "regimen": {
+        "fr": "Kétoconazole 2 % crème DIE ou ciclopirox 1 % crème/lotion BID (option sur ordonnance si admissible)",
+        "en": "Ketoconazole 2% cream once daily or ciclopirox 1% cream/lotion BID (prescription option when eligible)"
+      },
+      "duration": { "fr": "14 jours (jusqu’à 2–4 semaines si résolution lente)", "en": "14 days (up to 2–4 weeks if slow clearing)" },
+      "cautions": {
+        "fr": "Éviter la terbinafine en 1re intention : les allylamines sont moins actives contre Candida que les azoles ou la nystatine.",
+        "en": "Avoid terbinafine first-line: allylamines are less effective against Candida than imidazoles or nystatin."
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "zinc-oxide-barrier-adjunct",
+      "line": "supportive",
+      "population": "all",
+      "medicationInn": "Zinc oxide / Dimethicone barrier paste",
+      "route": "Topical paste",
+      "regimen": {
+        "fr": "Appliquer une pâte barrière à l’oxyde de zinc par-dessus l’antifongique ou aux changements de couche",
+        "en": "Apply a protective zinc oxide barrier paste over the antifungal or at each diaper change"
+      },
+      "duration": { "fr": "Durant toute la phase humide/friction", "en": "Throughout active moisture or friction exposure" },
+      "cautions": {
+        "fr": "Proscrire tout corticostéroïde puissant ou monothérapie stéroïdienne; en inflammation aiguë sévère, seule l’hydrocortisone 0,5–1 % brève (<= 3–5 j) AVEC antifongique est tolérable.",
+        "en": "Never use potent or unopposed topical steroids; only if inflammation is severe may brief (<= 3–5 days) low-potency hydrocortisone 0.5–1% be paired with an antifungal."
+      },
+      "citationRef": "cps-antifungals-2024"
+    },
+    {
+      "id": "oral-fluconazole-referral",
+      "line": "special-population",
+      "population": "adult",
+      "medicationInn": "Fluconazole",
+      "route": "PO",
+      "regimen": {
+        "fr": "Référence médicale si atteinte étendue/réfractaire ou immunosuppression (ex. 150 mg/semaine x 2–4 sem. ou schéma quotidien)",
+        "en": "Medical referral for extensive, refractory, or immunocompromised cases (e.g., 150 mg weekly x 2–4 wks or daily MD regimen)"
+      },
+      "duration": { "fr": "2 à 4 semaines selon avis médical", "en": "2 to 4 weeks per physician evaluation" },
+      "cautions": {
+        "fr": "Vérifier les interactions CYP3A4/CYP2C9, l’intervalle QT et éviter en grossesse.",
+        "en": "Screen CYP3A4/CYP2C9 drug interactions, QT prolongation risk, and avoid during pregnancy."
+      },
+      "citationRef": "medsask-minor-ailments"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "keep-folds-clean-and-dry",
+      "label": {
+        "fr": "Garder les plis propres, frais et secs : nettoyer doucement à l’eau tiède avec savon doux, assécher en tamponnant (ou air frais), changer couches et sous-vêtements humides sans tarder et porter du coton ample.",
+        "en": "Keep skin folds clean, cool, and dry: wash gently with lukewarm water and mild cleanser, pat dry (or cool air dry), change damp clothing/diapers promptly, and wear loose cotton."
+      },
+      "citationRef": "cps-antifungals-2024"
+    },
+    {
+      "id": "reduce-friction-and-host-factors",
+      "label": {
+        "fr": "Éviter la fécule de maïs (peut favoriser Candida), ne pas partager serviettes ou vêtements, limiter l’occlusion plastique et optimiser l’équilibre glycémique chez le patient diabétique.",
+        "en": "Avoid cornstarch powders (may feed Candida), do not share towels or personal linens, avoid occlusive plastic garments, and optimize blood glucose control in diabetes."
+      },
+      "citationRef": "medsask-minor-ailments"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-1-2wk-clinical-check",
+      "timeframe": { "fr": "1 à 2 semaines", "en": "1 to 2 weeks" },
+      "criteria": {
+        "fr": "Pâlissement de l’érythème rouge vif, disparition des papules satellites et baisse de la macération/prurit.",
+        "en": "Fading of beefy-red erythema, clearance of satellite papules, and reduced maceration or soreness."
+      },
+      "actionIfNotImproved": {
+        "fr": "Vérifier l’assèchement des plis, l’arrêt complet de tout corticostéroïde isolé et l’observance BID; référer vers un médecin si stagnation ou aggravation.",
+        "en": "Verify fold-drying adherence, complete cessation of unopposed steroids, and BID application; refer to physician if stagnant or worsening."
+      },
+      "citationRef": "cps-antifungals-2024"
+    },
+    {
+      "id": "followup-2-4wk-resolution",
+      "timeframe": { "fr": "2 à 4 semaines", "en": "2 to 4 weeks" },
+      "criteria": {
+        "fr": "Guérison cutanée complète et maintien des mesures d’hygiène/barrière pour prévenir les récidives.",
+        "en": "Complete clinical skin resolution with sustained drying/barrier habits to prevent relapse."
+      },
+      "actionIfNotImproved": {
+        "fr": "Référer vers un médecin pour prélèvement KOH/culture, dépistage d’un diabète ou prescription antifongique orale si les lésions persistent au-delà de 2–4 semaines.",
+        "en": "Refer to a physician for KOH/culture, diabetes screening, or oral antifungal therapy if lesions persist beyond 2 to 4 weeks."
+      },
+      "citationRef": "medsask-minor-ailments"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "exclude-sepsis-dm-immune",
+      "label": { "fr": "Exclure cellulite/abcès/sepsis (911), diabète non maîtrisé, immunosuppression et intertrigo étendu.", "en": "Rule out cellulitis/abscess/sepsis (911), uncontrolled diabetes, immunosuppression, and extensive intertrigo." },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "confirm-satellite-candidal-pattern",
+      "label": { "fr": "Confirmer l’érythème des plis avec papules satellites et écarter l’utilisation d’un stéroïde puissant isolé.", "en": "Confirm flexural erythema with satellite papules and stop any unopposed potent topical steroid." },
+      "citationRef": "cps-antifungals-2024"
+    },
+    {
+      "id": "select-imidazole-or-nystatin",
+      "label": { "fr": "Choisir un imidazolé topique ou la nystatine (éviter terbinafine en 1re ligne) et enseigner le séchage des plis.", "en": "Select topical imidazole or nystatin (avoid terbinafine first-line) and counsel on fold-drying hygiene." },
+      "citationRef": "cps-antifungals-2024"
+    },
+    {
+      "id": "check-pl41-pl67-eligibility",
+      "label": { "fr": "Appliquer la levée du délai <= 5 ans dès 2026-12-09 (Décret 1340-2026) et l’arrimage MVL/Règle 30.", "en": "Apply 2026-12-09 removal of the <= 5-yr prior-Rx gate (Decree 1340-2026) and OTC/Rule 30 alignment." },
+      "citationRef": "opq-pl67"
+    }
+  ],
+  "actionTemplates": [
+    {
+      "id": "record-candidiasis-care",
+      "label": { "fr": "Consigner l’aspect des plis, l’arrêt des stéroïdes isolés, l’antifongique et le suivi à 1–2 / 2–4 sem. au dossier chiffré.", "en": "Document flexural exam, steroid cessation, antifungal regimen, and 1–2 / 2–4 wk follow-up in local encrypted record." }
+    },
+    {
+      "id": "notify-prescriber-candidiasis",
+      "label": { "fr": "Transmettre l’avis de prescription ou de référence (culture/fluconazole) au médecin traitant / IPS.", "en": "Transmit prescription notice or medical referral (culture/fluconazole) to treating physician / NP." }
+    }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-candidose-cutanee"
+  ]
+}

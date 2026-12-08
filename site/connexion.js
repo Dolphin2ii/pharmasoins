@@ -51,6 +51,7 @@ if (pendingRef) {
 }
 let fixtures = false;
 let vaultMode = false;
+let remoteMode = false;
 let activeResetToken = resetToken;
 
 function normalizePhoneDigits(value) {
@@ -64,14 +65,32 @@ async function submitVaultSignin(error) {
   if (!$('connexion-form').reportValidity()) return;
   $('login-submit').disabled = true;
   try {
-    const [{ detectVaultState, setVaultHandoffSession, stashPendingClaimRef }, { PharmacyVault }] = await Promise.all([
+    const [{ detectVaultState, SharedDirectoryAdapter, setVaultHandoffSession, setActiveVaultSession, stashPendingClaimRef }, { PharmacyVault }] = await Promise.all([
       import('/vault-adapters.js'),
       import('/pharmacy-vault.js'),
     ]);
     const state = await detectVaultState();
-    const meta = state.meta ?? (await state.adapter.readMeta().catch(() => null));
+    let targetAdapter = state.adapter;
+    let targetMode = state.mode;
+    let meta = state.meta ?? (await targetAdapter.readMeta().catch(() => null));
+
+    if (state.mode !== 'lan' && state.savedFolderHandle) {
+      try {
+        const folderAdapter = new SharedDirectoryAdapter(state.savedFolderHandle);
+        const granted = await folderAdapter.reconnect();
+        if (granted) {
+          const folderMeta = await folderAdapter.readMeta().catch(() => null);
+          if (folderMeta) {
+            targetAdapter = folderAdapter;
+            targetMode = 'folder';
+            meta = folderMeta;
+          }
+        }
+      } catch { /* fall back to detected adapter */ }
+    }
+
     if (!meta) {
-      error.textContent = 'Aucun coffre local trouvé dans ce navigateur. Inscrivez votre pharmacie ou ouvrez un dossier / restaurez une sauvegarde dans le tableau de bord.';
+      error.textContent = 'Aucun dossier local partagé n’est encore configuré sur ce poste. Inscrivez votre pharmacie ou ouvrez votre dossier local partagé dans le tableau de bord.';
       error.hidden = false;
       $('login-error').focus?.();
       return;
@@ -87,19 +106,96 @@ async function submitVaultSignin(error) {
       || (expectedPhone && typedPhone && typedPhone === expectedPhone)
       || (expectedEmail && typedEmail && typedEmail === expectedEmail);
     if (!matchesId) {
-      error.textContent = 'Numéro ou phrase secrète incorrecte.';
+      error.textContent = 'Identifiant ou mot de passe incorrect.';
       error.hidden = false;
       $('login-error').focus?.();
       return;
     }
     const secret = $('login-password').value;
-    const vault = await PharmacyVault.unlock({ adapter: state.adapter, secret });
+    const vault = await PharmacyVault.unlock({ adapter: targetAdapter, secret });
     vault.lock('handoff');
-    setVaultHandoffSession({ mode: state.mode, secret, pharmacyName: pharm.name ?? '' });
+    const sessionInfo = { mode: targetMode, secret, pharmacyName: pharm.name ?? '' };
+    setVaultHandoffSession(sessionInfo);
+    setActiveVaultSession(sessionInfo);
     if (pendingRef) stashPendingClaimRef(pendingRef);
     location.assign('/tableau' + pendingSuffix);
   } catch {
-    error.textContent = 'Numéro ou phrase secrète incorrecte.';
+    error.textContent = 'Identifiant ou mot de passe incorrect.';
+    error.hidden = false;
+    $('login-error').focus?.();
+  } finally {
+    $('login-submit').disabled = false;
+  }
+}
+
+async function submitRemoteSignin(error) {
+  $('login-password').required = true;
+  if (!$('connexion-form').reportValidity()) return;
+  $('login-submit').disabled = true;
+  try {
+    const [{ normalizeRemoteEmail, deriveRemoteAuthKey }, {
+      RemoteCloudAdapter, setVaultHandoffSession, setActiveVaultSession, stashPendingClaimRef, readIdlePrefs,
+    }, { PharmacyVault }] = await Promise.all([
+      import('/relay/v1/vault-crypto.js'),
+      import('/vault-adapters.js'),
+      import('/pharmacy-vault.js'),
+    ]);
+    let email = '';
+    try {
+      email = normalizeRemoteEmail($('login-phone').value);
+    } catch {
+      error.textContent = 'Indiquez une adresse courriel valide.';
+      error.hidden = false;
+      $('login-phone')?.focus?.();
+      return;
+    }
+    const secret = $('login-password').value;
+    const paramsRes = await fetch('/api/remote-vault/auth-params', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+    const paramsData = await paramsRes.json().catch(() => null);
+    if (!paramsRes.ok || !paramsData?.authSalt) {
+      error.textContent = 'Service de connexion à distance indisponible.';
+      error.hidden = false;
+      return;
+    }
+    const clientAuthKey = await deriveRemoteAuthKey({
+      email,
+      passphrase: secret,
+      authSalt: paramsData.authSalt,
+    });
+    const loginRes = await fetch('/api/remote-vault/login', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email, clientAuthKey }),
+    });
+    const loginData = await loginRes.json().catch(() => null);
+    if (!loginRes.ok || !loginData?.ok) {
+      error.textContent = loginData?.code === 'signin-locked'
+        ? 'Trop de tentatives. Attendez quelques minutes avant de réessayer.'
+        : 'Courriel ou mot de passe incorrect.';
+      error.hidden = false;
+      $('login-error').focus?.();
+      return;
+    }
+    const adapter = new RemoteCloudAdapter();
+    const vault = await PharmacyVault.unlock({ adapter, secret });
+    const idleTimeoutMs = readIdlePrefs(vault.meta?.vaultId).idleTimeoutMs ?? 0;
+    const pharmacyName = vault.meta?.pharmacy?.name ?? '';
+    vault.lock('handoff');
+    const sessionInfo = { mode: 'remote', secret, direct: false, pharmacyName, idleTimeoutMs };
+    setVaultHandoffSession(sessionInfo);
+    setActiveVaultSession(sessionInfo);
+    if (pendingRef) stashPendingClaimRef(pendingRef);
+    location.assign('/tableau' + pendingSuffix);
+  } catch {
+    error.textContent = 'Courriel ou mot de passe incorrect.';
     error.hidden = false;
     $('login-error').focus?.();
   } finally {
@@ -111,6 +207,10 @@ $('connexion-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const error = $('login-error');
   error.hidden = true;
+  if (remoteMode) {
+    await submitRemoteSignin(error);
+    return;
+  }
   if (vaultMode) {
     await submitVaultSignin(error);
     return;
@@ -142,13 +242,20 @@ function showSigninForm() {
 }
 
 function showResetRequest() {
+  const localOrRemote = vaultMode || remoteMode;
   if ($('connexion-form')) $('connexion-form').hidden = true;
   if ($('reset-confirm-form')) $('reset-confirm-form').hidden = true;
   if ($('reset-request-panel')) $('reset-request-panel').hidden = false;
-  if ($('reset-vault-note')) $('reset-vault-note').hidden = !vaultMode;
-  if ($('reset-request-form')) $('reset-request-form').hidden = vaultMode;
+  if ($('reset-vault-note')) $('reset-vault-note').hidden = !localOrRemote;
+  if ($('reset-request-form')) $('reset-request-form').hidden = localOrRemote;
+  if ($('reset-vault-tableau-link')) {
+    $('reset-vault-tableau-link').hidden = !localOrRemote;
+    $('reset-vault-tableau-link').href = '/tableau' + pendingSuffix;
+  }
   if ($('reset-request-status')) $('reset-request-status').textContent = '';
-  if (!vaultMode && $('reset-identifier')) {
+  if (localOrRemote) {
+    $('reset-vault-tableau-link')?.focus?.();
+  } else if ($('reset-identifier')) {
     if (!$('reset-identifier').value && $('login-phone')?.value) $('reset-identifier').value = $('login-phone').value.trim();
     $('reset-identifier').focus?.();
   }
@@ -262,22 +369,64 @@ async function init() {
     $('connexion-closed').hidden = false;
     return;
   }
+  for (const link of document.querySelectorAll('a[href^="/inscription"]')) link.hidden = true;
   try {
-    const { detectVaultState } = await import('/vault-adapters.js');
-    const state = await detectVaultState();
+    const { detectVaultState, RemoteCloudAdapter, stashPendingClaimRef } = await import('/vault-adapters.js');
+    const [remoteStatus, state] = await Promise.all([
+      RemoteCloudAdapter.status(),
+      detectVaultState(),
+    ]);
+    if (remoteStatus?.configured) {
+      if (state.hasMeta && state.meta?.accessMode === 'direct') {
+        if (pendingRef) stashPendingClaimRef(pendingRef);
+        location.replace('/tableau' + pendingSuffix);
+        return;
+      }
+      document.body.dataset.remoteAuth = '1';
+      remoteMode = true;
+      vaultMode = false;
+      const isEn = document.documentElement?.lang?.startsWith('en');
+      if ($('title')) $('title').textContent = isEn ? 'Remote access — Pharmacy' : 'Accès à distance — Pharmacie';
+      const phoneLabel = document.querySelector('label[for="login-phone"]');
+      if (phoneLabel) phoneLabel.textContent = isEn ? 'Remote access email' : 'Courriel de connexion à distance';
+      if ($('login-phone')) {
+        $('login-phone').type = 'email';
+        $('login-phone').inputMode = 'email';
+        $('login-phone').autocomplete = 'email';
+      }
+      if ($('connexion-vault-hint')) $('connexion-vault-hint').hidden = true;
+      if ($('connexion-remote-lab-hint')) {
+        const hint = $('connexion-remote-lab-hint');
+        hint.replaceChildren();
+        hint.append(isEn ? 'On a pharmacy workstation? ' : 'Sur un poste de la pharmacie ? ');
+        const link = document.createElement('a');
+        link.href = '/tableau' + pendingSuffix;
+        link.textContent = isEn ? 'Open shared local folder →' : 'Ouvrir le dossier local partagé →';
+        hint.append(link);
+        hint.hidden = false;
+      }
+      showSigninForm();
+      return;
+    }
     vaultMode = true;
+    if (!state.hasMeta || state.meta?.accessMode === 'direct') {
+      if (pendingRef) stashPendingClaimRef(pendingRef);
+      location.replace('/tableau' + pendingSuffix);
+      return;
+    }
     if ($('connexion-vault-hint')) {
       const hint = $('connexion-vault-hint');
       hint.replaceChildren();
-      if (state.hasMeta) {
-        hint.textContent = 'Connectez-vous avec le téléphone ou courriel et la phrase secrète de votre pharmacie.';
+      if (state.savedFolderHandle && state.mode !== 'lan') {
+        const folderLabel = state.savedFolderHandle.name || 'Pharmasoins';
+        hint.textContent = `Dossier local partagé (${folderLabel}) protégé par mot de passe. Entrez votre mot de passe ou `;
       } else {
-        hint.append('Aucun coffre local détecté dans ce navigateur. Cliquez sur « Inscrire ma pharmacie » ou ');
-        const link = document.createElement('a');
-        link.href = '/tableau';
-        link.textContent = 'ouvrez un dossier partagé / restaurez une sauvegarde →';
-        hint.append(link);
+        hint.textContent = 'Votre dossier local partagé est protégé par mot de passe. Entrez votre mot de passe ou ';
       }
+      const link = document.createElement('a');
+      link.href = '/tableau' + pendingSuffix;
+      link.textContent = 'ouvrez directement depuis le sélecteur de dossier →';
+      hint.append(link);
       hint.hidden = false;
     }
     showSigninForm();

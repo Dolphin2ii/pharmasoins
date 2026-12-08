@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
 import { sha256 } from '../cloudflare/worker/util.mjs';
+import { pharmacyCaseAction } from '../cloudflare/worker/consultation-cases.mjs';
 import { sendPasswordResetEmail } from '../cloudflare/worker/consultation-email.mjs';
 import { requestPasswordReset, confirmPasswordReset } from '../cloudflare/worker/consultation-phone.mjs';
 import { placesSearch, placesDetail, verifyPharmacyWithPlaces } from '../cloudflare/worker/consultation-places.mjs';
@@ -316,6 +317,7 @@ async function runPageScript(file, { hash = '', signedIn = false, configAvailabl
     documentElement: {},
     getElementById: elementFor,
     createElement: (tag) => pageElement(tag),
+    createTextNode: (text) => ({ nodeType: 3, textContent: String(text ?? '') }),
     querySelector: (selector) => (selector === '#signin-link a' ? links.signin : null),
     querySelectorAll: (selector) => {
       if (selector.includes('/inscription')) return [links.register];
@@ -377,6 +379,7 @@ async function runPageScript(file, { hash = '', signedIn = false, configAvailabl
     }),
     followupUrl: () => '', followupDate: () => '', preferredFollowupLocale: () => 'fr',
     statusLabel: () => '', renderAddenda() {}, renderAnswers() {}, drawHandoff() {},
+    attachPlacesAutocomplete() { return () => {}; },
     consultationStates: { received: 'Recue' }, needsIdentityConfirmation: () => false,
   });
   vm.runInContext(source, context, { filename: file });
@@ -1453,6 +1456,25 @@ test('Worker vaccination endpoints persist encrypted records, enforce concurrenc
   assert.equal((await returned.json()).interest.status, 'a_appeler');
 
   // Bulk pre-immunization review & encrypted backup export/restore.
+  const status = await (await send('pharmacy-vaccination-backup-status', null, staff)).json();
+  assert.equal(status.ok, true);
+  assert.equal(status.configured, true);
+  assert.equal(status.legacyImportSupported, false);
+
+  const legacyRejected = await send('pharmacy-vaccination-backup-restore', {
+    envelope: {
+      backupType: 'reclamacie-vaccination',
+      backupVersion: 1,
+      pharmacyId: 'default',
+      appointments: [],
+      interests: [],
+    },
+    preview: true,
+    replace: true,
+  }, staff);
+  assert.equal(legacyRejected.status, 400);
+  assert.equal((await legacyRejected.json()).code, 'backup-invalid');
+
   const bulk = await send('pharmacy-vaccination-bulk-review', {
     pharmacistName: 'Dre Claire Vaccin',
     licenseNumber: '98765',
@@ -1758,5 +1780,62 @@ test('live pharmacy mode disables fixture bypasses, fails closed on missing keys
     await runner.db.prepare("DELETE FROM consultation_staff_sessions WHERE pharmacy_id IN ('ph-legacy-210k') OR pharmacy_id IN (SELECT id FROM consultation_pharmacies WHERE lower(email) = 'live-kdf-100k@example.invalid')").run();
     await runner.db.prepare("DELETE FROM consultation_pharmacies WHERE id = 'ph-legacy-210k' OR lower(email) = 'live-kdf-100k@example.invalid'").run();
     await runner.set({ CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' });
+  }
+});
+
+test('Wave 3A: live mode refuses 127.0.0.1 origin on email-receipt and falls back to https://pharmasoins.ca on email-summary', async () => {
+  const reqLive = await (await send('requests', {
+    ...patientForm(),
+    identity: { ...patientForm().identity, email: 'live-origin@example.invalid' },
+  }, owner)).json();
+  assert.equal((await send('pharmacy-claim', { ref: reqLive.ref, confirm: true }, staff)).status, 200);
+
+  await runner.set({
+    CONSULTATION_MODE: 'live',
+    CONSULTATION_PHARMACY_MODE: 'live',
+    RESEND_API_KEY: '',
+  });
+  const origFetch = globalThis.fetch;
+  try {
+    const receiptRes = await send('email-receipt', {
+      caseId: reqLive.caseId,
+      origin: 'http://127.0.0.1:8795',
+      email: 'live-origin@example.invalid',
+    }, owner);
+    assert.equal(receiptRes.status, 400);
+    assert.equal((await receiptRes.json()).code, 'request-invalid');
+
+    let sentEmailBody = null;
+    globalThis.fetch = async (_url, init) => {
+      sentEmailBody = JSON.parse(init.body);
+      return new Response(JSON.stringify({ id: 'live-summary-msg-1' }), { status: 200 });
+    };
+    const now = Date.now();
+    const summaryRes = await pharmacyCaseAction(
+      'pharmacy-case-email-summary',
+      {
+        CONSULTATION_DB: runner.db,
+        CONSULTATION_MODE: 'live',
+        CONSULTATION_PHARMACY_MODE: 'live',
+        RESEND_API_KEY: 're_live_mock_key_12345',
+        RESEND_FROM: 'noreply@pharmasoins.ca',
+      },
+      new Request('https://pharmasoins.ca/relay/v1/handoff/pharmacy-case-email-summary', {
+        method: 'POST',
+        headers: { cookie: staff, origin: 'https://pharmasoins.ca' },
+      }),
+      { id: reqLive.caseId, origin: 'http://127.0.0.1:8795' },
+      now,
+      () => now + 86_400_000,
+      async () => ({ locale: 'fr', identity: { email: 'live-origin@example.invalid' } }),
+      async () => [],
+    );
+    assert.equal(summaryRes.status, 200);
+    assert.equal((await summaryRes.json()).simulated, false);
+    assert.match(sentEmailBody.text, new RegExp(`https://pharmasoins\\.ca/remise#case=${reqLive.caseId}`));
+    assert.doesNotMatch(sentEmailBody.text, /127\.0\.0\.1/);
+  } finally {
+    globalThis.fetch = origFetch;
+    await runner.set({ CONSULTATION_MODE: 'live', CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' });
   }
 });

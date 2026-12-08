@@ -10,8 +10,9 @@
   <meta name="description" content="Connexion à l’espace professionnel Pharmasoins : les pharmacies inscrites accèdent à leurs demandes de consultation et à leur tableau de bord.">
   <link rel="canonical" href="https://pharmasoins.ca/connexion">
   <title>Se connecter — Pharmasoins</title>
-  <link rel="stylesheet" href="/intake.css?v=20261206-ux1">
-  <script src="/theme.js?v=20261201-overhaul"></script>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/intake.css?v=20261207-audit">
+  <script src="/theme.js?v=20261207-audit"></script>
 </head>
 <body class="discovery">
   <a class="skip" href="#main">Aller au contenu</a>
@@ -44,12 +45,13 @@
       </div>
       <p id="login-status" class="status" role="status" aria-live="polite"></p>
       <p id="connexion-vault-hint" class="hint" hidden></p>
+      <p id="connexion-remote-lab-hint" class="hint" hidden></p>
       <p><button type="button" id="forgot-password-toggle" class="link-button">Mot de passe oublié?</button></p>
     </form>
 
     <section id="reset-request-panel" class="step-card" hidden aria-labelledby="reset-request-title">
       <h2 id="reset-request-title" tabindex="-1">Réinitialiser le mot de passe</h2>
-      <p id="reset-vault-note" class="note" hidden>En mode coffre chiffré local, déverrouillez avec votre clé de récupération (PS-…) depuis le tableau de bord si vous avez oublié votre phrase secrète.</p>
+      <p id="reset-vault-note" class="note" hidden>Si vos dossiers sont enregistrés sur ce poste ou dans un dossier local partagé entre les ordinateurs de la pharmacie, déverrouillez le tableau de bord avec votre clé de secours (PS-…) uniquement en dernier recours si votre mot de passe est oublié.</p>
       <form id="reset-request-form" novalidate>
         <p class="hint">Si une adresse courriel est associée à votre compte pharmacie, un lien de réinitialisation vous sera envoyé par <!--email_off--><strong>contact@pharmasoins.ca</strong><!--/email_off-->.</p>
         <div class="field">
@@ -58,10 +60,13 @@
         </div>
         <div class="actions">
           <button id="reset-request-submit" type="submit" class="primary">Envoyer le lien par courriel</button>
-          <button id="reset-request-cancel" type="button" class="secondary">Retour à la connexion</button>
         </div>
         <p id="reset-request-status" class="status" role="status" aria-live="polite"></p>
       </form>
+      <div class="actions">
+        <a id="reset-vault-tableau-link" class="button primary" href="/tableau" hidden>Ouvrir le tableau de bord (clé PS-…)</a>
+        <button id="reset-request-cancel" type="button" class="secondary">Retour à la connexion</button>
+      </div>
     </section>
 
     <form id="reset-confirm-form" class="step-card" novalidate hidden aria-labelledby="reset-confirm-title">
@@ -82,7 +87,7 @@
       <p id="reset-confirm-status" class="status" role="status" aria-live="polite"></p>
     </form>
   </main>
-  <script type="module" src="/connexion.js?v=20261204-v8"></script>
-  <script type="module" src="/site-lang.js?v=20261206-ux1"></script>
+  <script type="module" src="/connexion.js?v=20261207-audit"></script>
+  <script type="module" src="/site-lang.js?v=20261207-audit"></script>
 </body>
 </html>

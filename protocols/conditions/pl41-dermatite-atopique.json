@@ -1,0 +1,650 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-dermatite-atopique",
+  "title": {
+    "fr": "Dermatite atopique / eczéma léger à modéré (PL 41 / PL 67)",
+    "en": "Mild-to-Moderate Atopic Dermatitis / Eczema (Bill 41 / Bill 67)"
+  },
+  "framework": "PL41",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["dermatologie", "allergologie", "pediatrie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche clinique pour évaluer les poussées de dermatite atopique, écarter l’eczéma herpétique, la cellulite et les atteintes sévères ou chez les < 2 ans, stratifier la puissance des dermocorticoïdes par région anatomique, intégrer les inhibiteurs de calcineurine et maintenir la barrière cutanée aux céramides.",
+    "en": "Clinical pathway for atopic dermatitis flares: screen out eczema herpeticum, bacterial cellulitis, widespread severe flares, and infants < 2 years; stratify topical corticosteroid potency by anatomical site; integrate calcineurin inhibitors; and sustain daily ceramide emollient barrier therapy."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer le 911 ou diriger immédiatement vers l’urgence en cas d’eczéma herpétique suspecté (bouquets rapides de vésicules monomorphes perforées, fièvre, léthargie, atteinte péri-oculaire), d’érythrodermie diffuse ou de sepsis sur cellulite.",
+      "en": "Call 911 or refer immediately to emergency care for suspected eczema herpeticum (rapidly spreading punched-out monomorphic vesicles, fever, lethargy, periorbital lesions), exfoliative erythroderma, or sepsis."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour triage infirmier hors des heures d’ouverture lors d’une poussée prurigineuse aiguë sans fièvre ni atteinte oculaire ou herpétique.",
+      "en": "Direct to Info-Santé 811 for nurse triage after hours when acute pruritic flaring occurs without fever, ocular involvement, or herpetic vesicles."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from 2025 Canadian Consensus Guidelines for the Management of Atopic Dermatitis with Topical Therapies (Gooderham et al.), Health Canada DPD monographs, and OPQ Bill 67 framework.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-08"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "À compter du 2026-12-09 (Décret 1340-2026, PL 67), le pharmacien évalue et prescrit de façon autonome pour une poussée de dermatite atopique légère à modérée (>= 2 ans) avec dermocorticoïde faible à modéré sans l’ancien délai d’ordonnance <= 5 ans (requis avant le 2026-12-09). La dermatite atopique est une exception nommée à la Règle 30.",
+      "en": "Effective 2026-12-09 (Decree 1340-2026, Bill 67), pharmacists autonomously assess and prescribe low-to-moderate potency TCS for mild-to-moderate atopic dermatitis (>= 2 yr) without the legacy 2018 <= 5-year prior-Rx gate (still required pre-2026-12-09). Atopic dermatitis is a named Rule 30 OTC exception."
+    },
+    "prerequisites": [
+      {
+        "id": "mild-to-moderate-steroid-potency",
+        "label": {
+          "fr": "Atteinte cutanée maîtrisable par un corticostéroïde topique de puissance faible à modérée sans besoin de puissance élevée ni d’agent systémique.",
+          "en": "Atopic dermatitis flare controllable with low-to-moderate potency topical corticosteroids without requiring high-potency steroids or systemic agents."
+        },
+        "citationRef": "opq-pl67"
+      },
+      {
+        "id": "age-2-years-and-pl67-scope",
+        "label": {
+          "fr": "Patient âgé de 2 ans ou plus; dès le 2026-12-09 (Décret 1340-2026), l’exigence PL 41 d’ordonnance antérieure <= 5 ans est levée (maintenue avant le 2026-12-09).",
+          "en": "Patient aged 2 years or older; effective 2026-12-09 (Decree 1340-2026), the legacy Bill 41 <= 5-year prior-Rx requirement is removed (still applies pre-2026-12-09)."
+        },
+        "citationRef": "canadian-ad-2025"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "pediatric-under-2-years",
+        "label": {
+          "fr": "Nourrisson ou enfant de moins de 2 ans — évaluation médicale requise avant toute prescription de pharmacien.",
+          "en": "Infant or child under 2 years of age — medical evaluation required prior to pharmacist prescribing."
+        },
+        "citationRef": "health-canada-dpd"
+      },
+      {
+        "id": "high-potency-or-systemic-disease",
+        "label": {
+          "fr": "Poussée sévère étendue, plaques palmoplantaires épaisses exigeant une puissance élevée/très élevée ou besoin d’agent systémique/biologique/anti-JAK.",
+          "en": "Severe widespread flare, thick palmoplantar plaques requiring high/superpotent TCS, or candidates for systemic, biologic, or JAK-inhibitor therapy."
+        },
+        "citationRef": "canadian-ad-2025"
+      },
+      {
+        "id": "herpetic-or-bacterial-superinfection",
+        "label": {
+          "fr": "Eczéma herpétique, surinfection bactérienne (croûtes jaunâtres, pus, cellulite) ou doute diagnostique (psoriasis, gale, mycose).",
+          "en": "Eczema herpeticum, secondary bacterial infection (honey-crusting, pus, cellulitis), or uncertain diagnosis (psoriasis, scabies, tinea)."
+        },
+        "citationRef": "canadian-ad-2025"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner la localisation des lésions, l’absence d’eczéma herpétique ou de cellulite, la puissance et le véhicule choisis par site anatomique, la dose en unités de bout de doigt (FTU) et l’émollient quotidien.",
+        "en": "Document lesion sites, screening against eczema herpeticum/cellulitis, site-matched TCS potency and vehicle, fingertip-unit (FTU) instructions, and daily emollient plan."
+      },
+      {
+        "fr": "Transmettre l’avis de prescription ou de référence au médecin traitant / IPS selon les exigences de l’OPQ.",
+        "en": "Transmit prescription notice or referral summary to the treating physician or NP per OPQ standards."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Décrets 1340-2026 et 1341-2026 (2026-12-09, Guide OPQ 2026-10-14) : la limite PL 41 de 5 ans sur l’ordonnance préalable est supprimée dès le 2026-12-09 (applicable en transition avant cette date). La dermatite atopique est une exception nommée à la Règle 30 (AQPP-MSSS), incluant hydrocortisone 0,5 % MVL et émollients; vérifier les balises pour TCI.",
+      "en": "Decrees 1340-2026 & 1341-2026 (2026-12-09, OPQ Guide 2026-10-14): the 2018 Bill 41 5-year prior-Rx gate is removed effective 2026-12-09 (applies in pre-Dec 9 transition). Atopic dermatitis (dermatite atopique) is a named AQPP-MSSS Rule 30 OTC exception covering OTC hydrocortisone 0.5% and emollients; confirm TCI authority."
+    }
+  },
+  "citations": [
+    {
+      "id": "canadian-ad-2025",
+      "authority": "Dermatology and Therapy (Consensus canadien)",
+      "title": "Canadian Consensus Guidelines for the Management of Atopic Dermatitis with Topical Therapies (Gooderham MJ et al., Dermatol Ther 2025;15(6):1467-1485)",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12092898/",
+      "publishedDate": "2025-04-25"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Corticostéroïdes topiques et inhibiteurs de calcineurine",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années; ex. 1,5 pour 18 mois; référer si < 2 ans)", "en": "Patient age (years; e.g., 1.5 for 18 months; refer if < 2 years)" }
+    },
+    {
+      "id": "eczema_herpeticum_signs",
+      "type": "boolean",
+      "label": {
+        "fr": "Éruption rapide de vésicules groupées uniformes perforées, douleur aiguë, fièvre ou atteinte péri-oculaire (eczéma herpétique) ?",
+        "en": "Rapidly spreading monomorphic punched-out vesicles, acute pain, fever, or periorbital lesions (eczema herpeticum)?"
+      }
+    },
+    {
+      "id": "secondary_bacterial_or_cellulitis",
+      "type": "boolean",
+      "label": {
+        "fr": "Suintement purulent, croûtes jaune-miel étendues, chaleur marquée ou rougeur expansive (cellulite / impétigo secondaire) ?",
+        "en": "Purulent exudate, spreading honey-colored crusts, marked warmth, or expanding induration (cellulitis / secondary impetigo)?"
+      }
+    },
+    {
+      "id": "severe_widespread_or_erythroderma",
+      "type": "boolean",
+      "label": {
+        "fr": "Poussée sévère étendue (> 20 % surface corporelle), érythrodermie exfoliative ou insomnie majeure réfractaire ?",
+        "en": "Severe widespread flare (> 20% BSA), exfoliative erythroderma, or refractory severe sleep disturbance?"
+      }
+    },
+    {
+      "id": "prior_dx_and_rx_window",
+      "type": "single-select",
+      "label": {
+        "fr": "Historique diagnostique/ordonnance (requis uniquement avant le 2026-12-09; levé dès le 2026-12-09)",
+        "en": "Prior atopic dermatitis diagnosis/Rx history (required only pre-2026-12-09; removed effective 2026-12-09)"
+      },
+      "options": [
+        { "value": "within-5yr", "label": { "fr": "Diagnostic établi et ordonnance <= 5 ans", "en": "Established diagnosis and Rx <= 5 years" } },
+        { "value": "over-5yr-or-none", "label": { "fr": "Aucun diagnostic/ordonnance <= 5 ans (admissible dès 2026-12-09 sous PL 67 / Règle 30)", "en": "No prior Rx/diagnosis <= 5 yr (eligible effective 2026-12-09 under Bill 67 / Rule 30)" } }
+      ]
+    },
+    {
+      "id": "primary_body_site",
+      "type": "single-select",
+      "label": {
+        "fr": "Région anatomique principalement touchée",
+        "en": "Primary anatomical site involved"
+      },
+      "options": [
+        { "value": "face-eyelids-folds", "label": { "fr": "Visage, paupières, cou ou plis (aisselles, aines)", "en": "Face, eyelids, neck, or flexural folds (axillae, groin)" } },
+        { "value": "trunk-limbs-scalp", "label": { "fr": "Tronc, membres (bras/jambes) ou cuir chevelu", "en": "Trunk, limbs (arms/legs), or scalp" } },
+        { "value": "thick-palms-soles", "label": { "fr": "Paumes des mains ou plantes des pieds hyperkératosiques", "en": "Thick hyperkeratotic palms or soles" } }
+      ]
+    },
+    {
+      "id": "lesion_morphology",
+      "type": "single-select",
+      "label": {
+        "fr": "Aspect dominant des plaques d’eczéma (pour choix du véhicule)",
+        "en": "Dominant plaque morphology (for vehicle selection)"
+      },
+      "options": [
+        { "value": "acute-oozing-erythema", "label": { "fr": "Lésions aiguës rouges ou légèrement suintantes (crème)", "en": "Acute erythematous or mildly weeping lesions (cream)" } },
+        { "value": "subacute-dry-plaques", "label": { "fr": "Plaques sèches, squameuses ou lichénifiées (onguent/crème)", "en": "Dry, scaly, or lichenified plaques (ointment/cream)" } },
+        { "value": "hairy-or-scalp", "label": { "fr": "Zones pileuses ou cuir chevelu (lotion/solution/mousse)", "en": "Hair-bearing skin or scalp (lotion/solution/foam)" } }
+      ]
+    },
+    {
+      "id": "steroid_intolerance_or_sparing_need",
+      "type": "boolean",
+      "label": {
+        "fr": "Atteinte chronique du visage/plis ou crainte/atrophie aux stéroïdes justifiant un inhibiteur de calcineurine ?",
+        "en": "Chronic face/fold involvement or steroid atrophy/phobia favoring a topical calcineurin inhibitor?"
+      }
+    },
+    {
+      "id": "pregnant_or_lactating",
+      "type": "boolean",
+      "label": {
+        "fr": "Grossesse en cours ou allaitement (si applicable) ?",
+        "en": "Current pregnancy or breastfeeding (if applicable)?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "eczema-herpeticum-emergency",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Suspicion d’eczéma herpétique (vésicules monomorphes rapides, fièvre, atteinte oculaire) — urgence médicale 911 / antiviral systémique immédiat.",
+        "en": "Suspected eczema herpeticum (rapid monomorphic vesicles, fever, ocular risk) — immediate 911 / emergency antiviral evaluation."
+      },
+      "when": { "questionId": "eczema_herpeticum_signs", "equals": true },
+      "citationRef": "canadian-ad-2025"
+    },
+    {
+      "code": "secondary-bacterial-cellulitis",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Surinfection bactérienne ou cellulite secondaire suspectée — référence médicale le jour même.",
+        "en": "Suspected secondary bacterial infection or cellulitis — same-day medical referral."
+      },
+      "when": { "questionId": "secondary_bacterial_or_cellulitis", "equals": true },
+      "citationRef": "canadian-ad-2025"
+    },
+    {
+      "code": "severe-widespread-flare",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Poussée sévère étendue ou érythrodermie — évaluation médicale pour stéroïde puissant, photothérapie ou traitement systémique.",
+        "en": "Severe widespread flare or erythroderma — physician evaluation for high-potency TCS, phototherapy, or systemic therapy."
+      },
+      "when": { "questionId": "severe_widespread_or_erythroderma", "equals": true },
+      "citationRef": "canadian-ad-2025"
+    },
+    {
+      "code": "pediatric-under-2-referral",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Enfant âgé de moins de 2 ans — évaluation médicale pédiatrique recommandée pour confirmer le diagnostic et la posologie.",
+        "en": "Child under 2 years of age — pediatric medical assessment required for diagnostic confirmation and dosing."
+      },
+      "when": { "questionId": "age_years", "lte": 1.9 },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "palmoplantar-high-potency-need",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Plaques palmoplantaires épaisses : nécessitent souvent un dermocorticoïde de puissance élevée hors plafond PL 41 — avis médical.",
+        "en": "Thick palmoplantar plaques often require high-potency TCS beyond Bill 41 pharmacist limits — physician referral."
+      },
+      "when": { "questionId": "primary_body_site", "equals": "thick-palms-soles" },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "pregnancy-lactation-tcs-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Grossesse/allaitement : émollient quotidien en base; si TCS faible à modéré requis, appliquer en couche mince sans occlusion et nettoyer le mamelon après la tétée s’il est traité.",
+        "en": "Pregnancy/lactation: prioritize daily emollients; if low-to-moderate TCS is required, apply thinly without occlusion and apply to nipple only after breastfeeding (cleanse before next feed)."
+      },
+      "when": { "questionId": "pregnant_or_lactating", "equals": true },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "ad-site-potency-triage",
+      "name": {
+        "fr": "Stratification par site anatomique et sévérité",
+        "en": "Anatomical Site Potency & Severity Stratification"
+      },
+      "description": {
+        "fr": "Sépare les zones minces (visage/plis -> puissance faible ou TCI) du tronc/membres (puissance modérée) et des exclusions exigeant une orientation médicale.",
+        "en": "Separates thin-skin sites (face/folds -> low potency or TCI) from trunk/limbs (mid-potency) and medical-referral exclusions."
+      },
+      "citationRef": "canadian-ad-2025",
+      "items": [
+        {
+          "id": "ad-face-folds",
+          "questionId": "primary_body_site",
+          "label": { "fr": "Peau mince : visage, paupières ou plis (+1 -> puissance faible/TCI)", "en": "Thin skin: face, eyelids, or folds (+1 -> low potency/TCI)" },
+          "points": 1,
+          "when": { "questionId": "primary_body_site", "equals": "face-eyelids-folds" }
+        },
+        {
+          "id": "ad-trunk-limbs",
+          "questionId": "primary_body_site",
+          "label": { "fr": "Tronc, membres ou cuir chevelu (+2 -> puissance modérée)", "en": "Trunk, limbs, or scalp (+2 -> mid-potency)" },
+          "points": 2,
+          "when": { "questionId": "primary_body_site", "equals": "trunk-limbs-scalp" }
+        },
+        {
+          "id": "ad-palms-soles",
+          "questionId": "primary_body_site",
+          "label": { "fr": "Paumes/plantes épaisses (+5 -> puissance élevée MD)", "en": "Thick palms/soles (+5 -> MD high-potency)" },
+          "points": 5,
+          "when": { "questionId": "primary_body_site", "equals": "thick-palms-soles" }
+        },
+        {
+          "id": "ad-severe-flare",
+          "questionId": "severe_widespread_or_erythroderma",
+          "label": { "fr": "Poussée sévère étendue (+5)", "en": "Severe widespread flare (+5)" },
+          "points": 5,
+          "when": { "questionId": "severe_widespread_or_erythroderma", "equals": true }
+        },
+        {
+          "id": "ad-under-2",
+          "questionId": "age_years",
+          "label": { "fr": "Âge < 2 ans (+5)", "en": "Age < 2 years (+5)" },
+          "points": 5,
+          "when": { "questionId": "age_years", "lte": 1.9 }
+        }
+      ],
+      "bands": [
+        {
+          "id": "low-potency-sensitive-site",
+          "minScore": 0,
+          "maxScore": 1,
+          "label": { "fr": "Zone sensible / peau mince (score 0–1)", "en": "Sensitive thin-skin area (score 0–1)" },
+          "recommendation": {
+            "fr": "Limiter aux corticostéroïdes de faible puissance (hydrocortisone 0,5–1 %, désonide 0,05 %) ou inhibiteur de calcineurine (tacrolimus/pimécrolimus) + émollient aux céramides.",
+            "en": "Restrict to low-potency TCS (hydrocortisone 0.5–1%, desonide 0.05%) or topical calcineurin inhibitor (tacrolimus/pimecrolimus) plus ceramide emollient."
+          }
+        },
+        {
+          "id": "mid-potency-trunk-limbs",
+          "minScore": 2,
+          "maxScore": 4,
+          "label": { "fr": "Tronc ou membres (score 2–4)", "en": "Trunk or limbs (score 2–4)" },
+          "recommendation": {
+            "fr": "Corticostéroïde topique de puissance modérée (valérate de bétaméthasone 0,05–0,1 %, mométasone 0,1 % crème, triamcinolone 0,1 %) avec émollient continu.",
+            "en": "Mid-potency TCS (betamethasone valerate 0.05–0.1%, mometasone 0.1% cream, triamcinolone 0.1%) alongside daily ceramide barrier care."
+          }
+        },
+        {
+          "id": "md-referral-ad",
+          "minScore": 5,
+          "maxScore": 20,
+          "label": { "fr": "Référence médicale requise (score >= 5)", "en": "Medical referral indicated (score >= 5)" },
+          "recommendation": {
+            "fr": "Orienter vers le médecin pour prise en charge pédiatrique (< 2 ans), puissance élevée ou traitement systémique.",
+            "en": "Refer to physician for pediatric care (< 2 years), high-potency steroid, or systemic therapy."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-eczema-herpeticum",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence immédiate / 911 — Eczéma herpétique ou sepsis", "en": "Immediate emergency / 911 — Eczema herpeticum or sepsis" },
+      "rationale": {
+        "fr": "Risque viral disséminé ou atteinte oculaire menaçant la vision exigeant un traitement antiviral IV/oral urgent.",
+        "en": "Risk of disseminated HSV or sight-threatening ocular involvement requiring urgent antiviral care."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "canadian-ad-2025"
+    },
+    {
+      "id": "refer-same-day-cellulitis",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même — Infection secondaire", "en": "Same-day medical referral — Secondary infection" },
+      "rationale": {
+        "fr": "Présence de signes de cellulite ou d’impétiginisation secondaire nécessitant une antibiothérapie appropriée.",
+        "en": "Signs of secondary cellulitis or extensive impetiginization requiring antibiotic assessment."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "canadian-ad-2025"
+    },
+    {
+      "id": "refer-md-exclusion-or-severe",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Référence médicale (< 2 ans, atteinte sévère ou palmoplantaire)", "en": "Medical referral (< 2 years, severe flare, or palmoplantar)" },
+      "rationale": {
+        "fr": "Enfant < 2 ans, poussée étendue ou plaques palmoplantaires nécessitant une puissance élevée ou une évaluation diagnostique.",
+        "en": "Child < 2 years, extensive flare, or thick palmoplantar plaques requiring high-potency or systemic management."
+      },
+      "when": {
+        "any": [
+          { "redFlagSeverity": "refer-md-72h" },
+          { "calculatorId": "ad-site-potency-triage", "gte": 5 }
+        ]
+      },
+      "citationRef": "canadian-ad-2025"
+    },
+    {
+      "id": "adjust-to-steroid-sparing-tci",
+      "priority": 35,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Ajuster vers un inhibiteur de calcineurine (TCI) sans atrophie + véhicule adapté", "en": "Adjust to steroid-sparing calcineurin inhibitor (TCI) + morphology-matched vehicle" },
+      "rationale": {
+        "fr": "Intolérance aux stéroïdes ou atteinte chronique visage/plis (>= 2 ans) : privilégier tacrolimus/pimécrolimus (ou relai proactif) avec véhicule adapté à la morphologie (crème si suintant, onguent si sec, lotion si cuir chevelu) et émollient aux céramides.",
+        "en": "Steroid intolerance/phobia or chronic face/fold disease (>= 2 yr): adjust to tacrolimus/pimecrolimus (or proactive taper) matching vehicle to morphology (cream if oozing, ointment if dry, lotion if scalp) plus ceramide emollient."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 2 },
+          { "questionId": "steroid_intolerance_or_sparing_need", "equals": true },
+          { "questionId": "primary_body_site", "in": ["face-eyelids-folds", "trunk-limbs-scalp"] },
+          { "calculatorId": "ad-site-potency-triage", "lte": 4 }
+        ]
+      },
+      "citationRef": "canadian-ad-2025"
+    },
+    {
+      "id": "initiate-vehicle-matched-ad-therapy",
+      "priority": 38,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer corticothérapie topique adaptée au site et à la morphologie + émollient", "en": "Initiate site- and morphology-matched TCS + daily ceramide emollient" },
+      "rationale": {
+        "fr": "Dès le 2026-12-09 (Décret 1340-2026), prise en charge autonome >= 2 ans sans délai de 5 ans : puissance faible (visage/plis) ou modérée (tronc/membres/cuir chevelu), véhicule adapté (crème suintante, onguent sec, lotion pileuse); Règle 30 couvre hydrocortisone 0,5 % MVL.",
+        "en": "Effective 2026-12-09 (Decree 1340-2026), autonomous care >= 2 yr removes the 5-yr gate: low-potency (face/folds) or mid-potency (trunk/limbs/scalp) matched to morphology (cream oozing, ointment dry, lotion scalp); Rule 30 covers OTC hydrocortisone 0.5%."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 2 },
+          { "questionId": "primary_body_site", "in": ["face-eyelids-folds", "trunk-limbs-scalp"] },
+          { "questionId": "lesion_morphology", "in": ["acute-oozing-erythema", "subacute-dry-plaques", "hairy-or-scalp"] },
+          { "calculatorId": "ad-site-potency-triage", "lte": 4 }
+        ]
+      },
+      "citationRef": "canadian-ad-2025"
+    },
+    {
+      "id": "initiate-site-stratified-ad-therapy",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer corticothérapie topique adaptée au site + émollient quotidien (PL 67)", "en": "Initiate site-appropriate topical therapy + daily emollient (Bill 67)" },
+      "rationale": {
+        "fr": "Patient >= 2 ans : dès le 2026-12-09 (Décret 1340-2026), l’exigence PL 41 <= 5 ans est levée (avant le 2026-12-09 sans Rx <= 5 ans, limiter à hydrocortisone 0,5 % MVL Règle 30 + émollients); choisir puissance faible (visage/plis) ou modérée (tronc/membres).",
+        "en": "Patient >= 2 yr: effective 2026-12-09 (Decree 1340-2026), the 5-yr prior-Rx gate is removed (pre-Dec 9 without <= 5 yr Rx, limit to Rule 30 OTC hydrocortisone 0.5% + emollients); match low (face/folds) or mid potency (trunk/limbs)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 2 },
+          { "questionId": "primary_body_site", "in": ["face-eyelids-folds", "trunk-limbs-scalp"] },
+          { "calculatorId": "ad-site-potency-triage", "lte": 4 }
+        ]
+      },
+      "citationRef": "canadian-ad-2025"
+    },
+    {
+      "id": "supportive-emollient-and-pl67-check",
+      "priority": 50,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Réparation de barrière aux céramides, Règle 30 (hydrocortisone 0,5 % MVL) et transition", "en": "Ceramide barrier repair, Rule 30 OTC hydrocortisone 0.5%, and transition check" },
+      "rationale": {
+        "fr": "En transition pré-2026-12-09 sans Rx <= 5 ans ou sans site précisé, amorcer l’émollient sans parfum et l’hydrocortisone 0,5 % MVL (exception nommée Règle 30 pour dermatite atopique) et confirmer l’admissibilité clinique.",
+        "en": "In pre-2026-12-09 transition without <= 5 yr Rx or unspecified site, start fragrance-free emollients and OTC hydrocortisone 0.5% (named Rule 30 atopic dermatitis exception) and verify clinical eligibility."
+      },
+      "when": { "all": [{ "questionId": "prior_dx_and_rx_window", "equals": "over-5yr-or-none" }] },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "id": "fallback-emollient-care",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Maintien quotidien par émollients sans parfum et suivi", "en": "Daily fragrance-free emollient maintenance and review" },
+      "rationale": {
+        "fr": "Renforcer l’hydratation de la barrière cutanée et réévaluer l’évolution à 2–4 semaines.",
+        "en": "Maintain barrier hydration and reassess symptom control at 2–4 weeks."
+      },
+      "when": { "fallback": true },
+      "citationRef": "canadian-ad-2025"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "low-potency-tcs-face-folds",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Hydrocortisone / Desonide",
+      "route": "Topical cream or ointment",
+      "regimen": {
+        "fr": "Hydrocortisone 0,5 % ou 1 % crème/onguent (ou désonide 0,05 %) en couche mince BID sur le visage ou les plis",
+        "en": "Hydrocortisone 0.5% or 1% cream/ointment (or desonide 0.05%) thin layer BID on face or intertriginous folds"
+      },
+      "duration": { "fr": "7 à 14 jours puis espacement à l’amélioration", "en": "7 to 14 days then taper once flare clears" },
+      "cautions": {
+        "fr": "Privilégier la crème dans les plis et au visage. Éviter toute application chronique sur les paupières (risque de glaucome et cataracte).",
+        "en": "Prefer cream vehicles on face and folds. Avoid prolonged periorbital or eyelid application due to glaucoma and cataract risks."
+      },
+      "citationRef": "canadian-ad-2025"
+    },
+    {
+      "id": "mid-potency-tcs-trunk-limbs",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Betamethasone valerate / Mometasone / Triamcinolone",
+      "route": "Topical cream, ointment, or lotion",
+      "regimen": {
+        "fr": "Bétaméthasone valérate 0,05–0,1 % crème, mométasone 0,1 % crème DIE ou triamcinolone 0,1 % BID sur le tronc et les membres",
+        "en": "Betamethasone valerate 0.05–0.1% cream, mometasone 0.1% cream once daily, or triamcinolone 0.1% BID on trunk and limbs"
+      },
+      "duration": { "fr": "2 à 4 semaines pour la poussée aiguë", "en": "2 to 4 weeks for acute flare control" },
+      "cautions": {
+        "fr": "Choisir onguent pour plaques sèches épaissies, crème pour suintement aigu, lotion au cuir chevelu. Limiter à une puissance modérée sous la loi 41 (note : mométasone onguent = puissance élevée).",
+        "en": "Match vehicle: ointment for dry lichenified skin, cream for acute oozing, lotion for scalp. Stay within mid-potency under Bill 41 (note: mometasone ointment is high potency)."
+      },
+      "citationRef": "canadian-ad-2025"
+    },
+    {
+      "id": "topical-calcineurin-inhibitors",
+      "line": "second-line",
+      "population": "all",
+      "medicationInn": "Tacrolimus / Pimecrolimus",
+      "route": "Topical ointment or cream",
+      "regimen": {
+        "fr": "Tacrolimus 0,03 % (2–15 ans) ou 0,1 % (>= 16 ans) onguent BID, ou pimécrolimus 1 % crème (>= 3 mois) BID sur zones sensibles",
+        "en": "Tacrolimus 0.03% (2–15 yrs) or 0.1% (>= 16 yrs) ointment BID, or pimecrolimus 1% cream (>= 3 months) BID on sensitive sites"
+      },
+      "duration": { "fr": "Jusqu’à résolution, puis maintien proactif 2–3 fois/semaine au besoin", "en": "Until clearance, then proactive maintenance 2–3x/week as needed" },
+      "cautions": {
+        "fr": "Option sans stéroïde idéale au visage, paupières et plis (zéro atrophie). Sensation transitoire de chaleur les premiers jours. Contre-indiqué sur infection active.",
+        "en": "Steroid-sparing choice ideal for face, eyelids, and folds (no skin atrophy). Expect transient warmth/stinging initially. Avoid on actively infected skin."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "ceramide-barrier-emollient",
+      "line": "supportive",
+      "population": "all",
+      "medicationInn": "Ceramide / Petrolatum emollient",
+      "route": "Topical cream or ointment",
+      "regimen": {
+        "fr": "Application généreuse d’émollient sans parfum riche en céramides >= BID sur tout le corps (maintien continu)",
+        "en": "Apply generous fragrance-free ceramide-rich emollient >= BID over body (continuous daily maintenance)"
+      },
+      "duration": { "fr": "Quotidien à long terme", "en": "Ongoing daily baseline care" },
+      "cautions": {
+        "fr": "Appliquer dans les 3 minutes suivant le bain tiède; espacer de 15–30 minutes de l’application du dermocorticoïde.",
+        "en": "Apply within 3 minutes after lukewarm bathing; separate by 15–30 minutes from topical corticosteroid application."
+      },
+      "citationRef": "canadian-ad-2025"
+    },
+    {
+      "id": "sedating-antihistamine-night-caveat",
+      "line": "supportive",
+      "population": "all",
+      "medicationInn": "Hydroxyzine / Diphenhydramine",
+      "route": "PO",
+      "regimen": {
+        "fr": "Adjuvant ponctuel au coucher uniquement en cas d’insomnie liée au prurit (non systématique)",
+        "en": "Occasional bedtime adjunct only for itch-driven insomnia (not routine anti-pruritic therapy)"
+      },
+      "duration": { "fr": "Court terme au coucher si nécessaire", "en": "Short-term bedtime use only" },
+      "maxDose": {
+        "fr": "Hydroxyzine (Santé Canada QT) : max 100 mg/j (> 40 kg), max 50 mg/j si >= 65 ans (à éviter), <= 40 kg : max 2 mg/kg/j (plafond 80 mg/j); éviter < 2 ans.",
+        "en": "Hydroxyzine (Health Canada QT cap): max 100 mg/d (> 40 kg), max 50 mg/d if >= 65 yr (avoid in elderly), <= 40 kg: max 2 mg/kg/d (cap 80 mg/d); avoid < 2 yr."
+      },
+      "cautions": {
+        "fr": "Le prurit atopique est peu histaminergique : les antihistaminiques non sédatifs sont inefficaces. Alerte Santé Canada (QT/torsades) pour l’hydroxyzine : éviter si QT long, bradycardie ou hypokaliémie; plafonds 100 mg/j (50 mg/j si >= 65 ans; 2 mg/kg/j max 80 mg/j si <= 40 kg; éviter < 2 ans). Prudence sédation/effets anticholinergiques.",
+        "en": "AD itch is largely non-histaminergic: non-sedating antihistamines are ineffective. Health Canada QT/torsades alert for hydroxyzine: avoid with QT prolongation, bradycardia, low K+/Mg2+, or QT drugs; caps 100 mg/d (50 mg/d if >= 65 yr; 2 mg/kg/d max 80 mg/d if <= 40 kg; avoid < 2 yr). Warn on sedation/anticholinergic risk."
+      },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "soak-and-seal-barrier-routine",
+      "label": {
+        "fr": "Bains/douches tièdes courts (5–10 min) avec nettoyant doux sans savon ni parfum, assèchement en tamponnant et application d’émollient aux céramides dans les 3 minutes (« soak and seal »).",
+        "en": "Short lukewarm baths/showers (5–10 min) using a gentle fragrance-free soapless cleanser, patting dry and sealing skin with a ceramide emollient within 3 minutes."
+      },
+      "citationRef": "canadian-ad-2025"
+    },
+    {
+      "id": "trigger-reduction-and-ftu-counsel",
+      "label": {
+        "fr": "Porter des vêtements amples en coton, éviter la laine, les parfums et la surchauffe/sudation, garder les ongles courts et enseigner la mesure par unité de bout de doigt (FTU) pour vaincre la corticophobie.",
+        "en": "Wear loose cotton clothing, avoid wool, fragrances, and overheating, keep fingernails short, and teach fingertip-unit (FTU) dosing to address steroid phobia."
+      },
+      "citationRef": "canadian-ad-2025"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-7d-tolerability",
+      "timeframe": { "fr": "7 jours", "en": "7 days" },
+      "criteria": {
+        "fr": "Vérification précoce de l’atténuation du prurit/érythème, de la tolérance locale aux excipients et de l’absence de signe infectieux.",
+        "en": "Early check of itch/erythema improvement, excipient tolerability, and absence of bacterial or herpetic superinfection."
+      },
+      "actionIfNotImproved": {
+        "fr": "Ajuster la formulation (excipient différent) si brûlure sans aggravation, vérifier l’observance et référer au médecin si aggravation ou infection.",
+        "en": "Switch vehicle if excipient stinging occurs without worsening rash; verify adherence and refer to physician if worsening or infection emerges."
+      },
+      "citationRef": "canadian-ad-2025"
+    },
+    {
+      "id": "followup-2-4wk-stepdown",
+      "timeframe": { "fr": "2 à 4 semaines", "en": "2 to 4 weeks" },
+      "criteria": {
+        "fr": "Résolution de la poussée permettant l’arrêt ou l’espacement du dermocorticoïde tout en poursuivant l’émollient quotidien (ou maintien proactif TCI).",
+        "en": "Flare clearance allowing TCS taper or cessation while continuing daily ceramide emollient (or proactive TCI maintenance)."
+      },
+      "actionIfNotImproved": {
+        "fr": "Référer vers un médecin ou dermatologue en cas de persistance après 2–4 semaines, de rechutes fréquentes ou de besoin d’inhibiteur de PDE4/JAK ou de traitement systémique.",
+        "en": "Refer to physician or dermatologist if active lesions persist at 2–4 weeks, flares recur frequently, or topical PDE4/JAK/systemic escalation is needed."
+      },
+      "citationRef": "canadian-ad-2025"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "screen-herpeticum-cellulitis",
+      "label": { "fr": "Exclure eczéma herpétique (911), cellulite bactérienne et âge < 2 ans.", "en": "Screen out eczema herpeticum (911), bacterial cellulitis, and age < 2 years." },
+      "citationRef": "canadian-ad-2025"
+    },
+    {
+      "id": "stratify-potency-by-site",
+      "label": { "fr": "Adapter la puissance (faible visage/plis vs modérée tronc/membres) et le véhicule à la peau.", "en": "Match TCS potency (low face/folds vs mid trunk/limbs) and vehicle to lesion site." },
+      "citationRef": "canadian-ad-2025"
+    },
+    {
+      "id": "reinforce-ceramide-emollient",
+      "label": { "fr": "Prescrire/recommander l’émollient quotidien aux céramides sans parfum en traitement de fond.", "en": "Establish daily fragrance-free ceramide emollient therapy for ongoing barrier maintenance." },
+      "citationRef": "canadian-ad-2025"
+    },
+    {
+      "id": "confirm-pl41-pl67-eligibility",
+      "label": { "fr": "Appliquer la levée du délai de 5 ans (Décret 1340-2026 dès 2026-12-09), l’âge >= 2 ans et l’exception Règle 30 (dermatite atopique).", "en": "Apply Decree 1340-2026 5-yr prior-Rx removal (effective 2026-12-09), >= 2 yr threshold, and Rule 30 atopic dermatitis exception." },
+      "citationRef": "opq-pl67"
+    }
+  ],
+  "actionTemplates": [
+    {
+      "id": "record-ad-care-plan",
+      "label": { "fr": "Consigner le triage cutané, le schéma par site et le plan d’émollient au dossier chiffré local.", "en": "Record skin assessment, site-specific potency plan, and emollient schedule in local encrypted file." }
+    },
+    {
+      "id": "notify-prescriber-ad",
+      "label": { "fr": "Transmettre l’avis de prescription ou de référence au médecin traitant / IPS.", "en": "Transmit prescription notice or referral summary to treating physician / NP." }
+    }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-dermatite-atopique"
+  ]
+}

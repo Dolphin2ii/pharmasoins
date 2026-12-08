@@ -1,15 +1,11 @@
 // Cloudflare Pages Function: proxies /mcp to the private MCP host when the owner configures
 // MCP_ORIGIN. Without it (or while that host is offline) the endpoint answers 503 instead of
 // looking like a working source service.
+import { API_SECURITY_HEADERS } from '../cloudflare/worker/pages-guard.mjs';
+
 const FORWARDED = ['authorization', 'content-type', 'accept', 'mcp-session-id', 'mcp-protocol-version'];
 // Matches Pages `_headers` and the relay Worker's SECURITY_HEADERS.
-const SECURITY_HEADERS = {
-  'cache-control': 'no-store',
-  'x-content-type-options': 'nosniff',
-  'x-frame-options': 'DENY',
-  'referrer-policy': 'no-referrer',
-  'strict-transport-security': 'max-age=31536000',
-};
+const SECURITY_HEADERS = API_SECURITY_HEADERS;
 const MAX_JSON_BODY_BYTES = 64 * 1024;
 const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
 

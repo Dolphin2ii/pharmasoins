@@ -187,7 +187,7 @@ export class SharedDirectoryAdapter {
     if (!handle) throw new Error('directory-handle-required');
     this.kind = 'directory';
     this.handle = handle;
-    this.label = `Dossier partagé · ${handle.name || 'Pharmasoins'}`;
+    this.label = `Dossier local partagé · ${handle.name || 'Pharmasoins'}`;
   }
 
   async reconnect() {
@@ -367,10 +367,11 @@ export class SharedInboxAdapter {
  * over same-origin `/api/vault/*` endpoints + Server-Sent Events for sub-second sync across workstations and iPads.
  */
 export class LanVaultAdapter {
-  constructor({ baseUrl = '', label = 'Serveur local LAN' } = {}) {
+  constructor({ baseUrl = '', label = 'Serveur local LAN', workstationToken = '' } = {}) {
     this.kind = 'lan';
     this.baseUrl = String(baseUrl || '').replace(/\/+$/, '');
     this.label = label;
+    this.workstationToken = typeof workstationToken === 'string' ? workstationToken.trim() : '';
   }
 
   static async detect(baseUrl = '') {
@@ -399,9 +400,11 @@ export class LanVaultAdapter {
 
   async requestJson(path, options = {}) {
     const res = await fetch(`${this.baseUrl}/api/vault${path}`, {
+      credentials: 'same-origin',
       cache: 'no-store',
       ...options,
       headers: {
+        ...(this.workstationToken ? { 'x-ps-vault-workstation': this.workstationToken } : {}),
         ...(options.body ? { 'content-type': 'application/json' } : {}),
         ...(options.headers ?? {}),
       },
@@ -481,7 +484,9 @@ export class LanVaultAdapter {
     const clean = assertFileName(name);
     await fetch(`${this.baseUrl}/api/vault/inbox/${encodeURIComponent(clean)}`, {
       method: 'DELETE',
+      credentials: 'same-origin',
       cache: 'no-store',
+      ...(this.workstationToken ? { headers: { 'x-ps-vault-workstation': this.workstationToken } } : {}),
     });
   }
 
@@ -713,14 +718,74 @@ export class MemoryVaultAdapter {
 }
 
 export const VAULT_HANDOFF_SESSION_KEY = 'ps_vault_handoff_v1';
+export const VAULT_ACTIVE_SESSION_KEY = 'ps_vault_active_v1';
+export const VAULT_ACTIVE_SESSION_TTL_MS = 0;
 export const PENDING_CLAIM_SESSION_KEY = 'ps_pending_claim_ref';
+export const IDLE_PREFS_PREFIX = 'ps_vault_idle_v1:';
+export const IDLE_TIMEOUT_OPTIONS = [0, 30 * 60_000, 60 * 60_000, 4 * 60 * 60_000, 12 * 60 * 60_000];
 
-export function setVaultHandoffSession({ mode, secret, pharmacyName = '' }) {
+export function readIdlePrefs(vaultId) {
+  if (!vaultId || typeof globalThis.localStorage?.getItem !== 'function') return { idleTimeoutMs: 0 };
+  try {
+    const raw = globalThis.localStorage.getItem(`${IDLE_PREFS_PREFIX}${vaultId}`);
+    if (!raw) return { idleTimeoutMs: 0 };
+    const parsed = JSON.parse(raw);
+    const ms = Number(parsed?.idleTimeoutMs ?? 0);
+    return { idleTimeoutMs: IDLE_TIMEOUT_OPTIONS.includes(ms) ? ms : 0 };
+  } catch {
+    return { idleTimeoutMs: 0 };
+  }
+}
+
+export function writeIdlePrefs(vaultId, patch = {}) {
+  const ms = Number(patch?.idleTimeoutMs ?? 0);
+  const next = { idleTimeoutMs: IDLE_TIMEOUT_OPTIONS.includes(ms) ? ms : 0 };
+  if (vaultId && typeof globalThis.localStorage?.setItem === 'function') {
+    try { globalThis.localStorage.setItem(`${IDLE_PREFS_PREFIX}${vaultId}`, JSON.stringify(next)); } catch { /* ignore */ }
+  }
+  return next;
+}
+
+export async function saveDirectoryMeta(info = {}, slot = 'vault') {
+  const clean = {
+    folderName: String(info.folderName ?? '').slice(0, 160),
+    pharmacyName: String(info.pharmacyName ?? '').slice(0, 160),
+    accessMode: info.accessMode === 'passphrase' ? 'passphrase' : 'direct',
+    remoteEnabled: Boolean(info.remoteEnabled),
+    remoteEmail: String(info.remoteEmail ?? '').slice(0, 254),
+    vaultId: String(info.vaultId ?? '').slice(0, 64),
+    updatedAt: Date.now(),
+  };
+  return idbSet(HANDLE_DB, 'handles', `${slot}:meta`, clean);
+}
+
+export async function loadSavedDirectoryMeta(slot = 'vault') {
+  return idbGet(HANDLE_DB, 'handles', `${slot}:meta`);
+}
+
+export async function clearSavedDirectoryMeta(slot = 'vault') {
+  return idbDelete(HANDLE_DB, 'handles', `${slot}:meta`);
+}
+
+export function detectCloudSyncedFolderName(name) {
+  return /onedrive|sharepoint|google\s*drive|dropbox|icloud/i.test(String(name ?? ''));
+}
+
+export function isRecoveryKeyLike(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return false;
+  if (/^PS(?:-[A-Z2-7]{4}){4,8}$/i.test(raw)) return true;
+  const normalized = raw.replace(/[\s-]+/g, '').toUpperCase();
+  return /^PS[A-Z2-7]{16,32}$/.test(normalized);
+}
+
+export function setVaultHandoffSession({ mode, secret, pharmacyName = '', idleTimeoutMs = 0 }) {
   try {
     sessionStorage.setItem(VAULT_HANDOFF_SESSION_KEY, JSON.stringify({
       mode: mode || 'lan',
       secret: String(secret ?? ''),
       pharmacyName: String(pharmacyName ?? ''),
+      idleTimeoutMs: Number.isFinite(idleTimeoutMs) && idleTimeoutMs > 0 ? Math.round(idleTimeoutMs) : 0,
       createdAt: Date.now(),
     }));
   } catch { /* sessionStorage unavailable */ }
@@ -738,6 +803,47 @@ export function takeVaultHandoffSession() {
   } catch {
     return null;
   }
+}
+
+export function setActiveVaultSession({ mode, secret = '', direct = false, pharmacyName = '', idleTimeoutMs = 0 }) {
+  const isDirect = Boolean(direct);
+  const cleanSecret = isDirect ? '' : String(secret ?? '');
+  if (!isDirect && (!cleanSecret || isRecoveryKeyLike(cleanSecret))) return;
+  const cleanIdle = Number.isFinite(idleTimeoutMs) && idleTimeoutMs > 0 ? Math.round(idleTimeoutMs) : 0;
+  try {
+    sessionStorage.setItem(VAULT_ACTIVE_SESSION_KEY, JSON.stringify({
+      mode: mode || 'browser',
+      secret: cleanSecret,
+      direct: isDirect,
+      pharmacyName: String(pharmacyName ?? ''),
+      idleTimeoutMs: cleanIdle,
+      updatedAt: Date.now(),
+    }));
+  } catch { /* sessionStorage unavailable */ }
+}
+
+export function peekActiveVaultSession() {
+  try {
+    const raw = sessionStorage.getItem(VAULT_ACTIVE_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || (!parsed.direct && (typeof parsed.secret !== 'string' || !parsed.secret))) return null;
+    const ttl = Number.isFinite(parsed.idleTimeoutMs) && parsed.idleTimeoutMs > 0 ? parsed.idleTimeoutMs : 0;
+    const age = Date.now() - Number(parsed.updatedAt ?? 0);
+    if (!Number.isFinite(age) || age < 0 || (ttl > 0 && age > ttl)) {
+      sessionStorage.removeItem(VAULT_ACTIVE_SESSION_KEY);
+      return null;
+    }
+    parsed.updatedAt = Date.now();
+    try { sessionStorage.setItem(VAULT_ACTIVE_SESSION_KEY, JSON.stringify(parsed)); } catch { /* ignore */ }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function clearActiveVaultSession() {
+  try { sessionStorage.removeItem(VAULT_ACTIVE_SESSION_KEY); } catch { /* ignore */ }
 }
 
 export function stashPendingClaimRef(value) {
@@ -962,33 +1068,435 @@ export class LocalCheckpointStore {
 }
 
 /**
- * Probe zero-install vault backends (LAN server, granted shared folder, or browser IndexedDB)
- * and return the active adapter plus whether an initialized vault already exists.
+ * Option 3 adapter: zero-knowledge HTTPS cloud mirror (`/api/remote-vault/*`) enabled opt-in inside
+ * Paramètres -> Stockage so pharmacists can unlock off-site with email + passphrase, or lab
+ * workstations can mirror encrypted events/snapshots bidirectionally via HybridMirrorAdapter.
  */
-export async function detectVaultState() {
+export class RemoteCloudAdapter {
+  constructor({ baseUrl = '', syncToken = '', label = 'Accès à distance chiffré', fetchImpl = globalThis.fetch } = {}) {
+    this.kind = 'remote';
+    this.baseUrl = String(baseUrl || '').replace(/\/+$/, '');
+    this.syncToken = typeof syncToken === 'string' ? syncToken.trim() : '';
+    this.label = label;
+    this.fetchImpl = fetchImpl;
+  }
+
+  static async status(baseUrl = '', fetchImpl = globalThis.fetch) {
+    const base = String(baseUrl || '').replace(/\/+$/, '');
+    try {
+      const res = await fetchImpl(`${base}/api/remote-vault/status`, {
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
+      if (!res.ok) return { ok: false, configured: false, authenticated: false };
+      const data = await res.json().catch(() => null);
+      return data && typeof data === 'object' ? data : { ok: false, configured: false, authenticated: false };
+    } catch {
+      return { ok: false, configured: false, authenticated: false };
+    }
+  }
+
+  async requestJson(subPath, options = {}) {
+    const fetcher = this.fetchImpl || globalThis.fetch;
+    const res = await fetcher(`${this.baseUrl}/api/remote-vault${subPath}`, {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      ...options,
+      headers: {
+        ...(this.syncToken ? { 'x-ps-remote-sync': this.syncToken } : {}),
+        ...(options.body ? { 'content-type': 'application/json' } : {}),
+        ...(options.headers ?? {}),
+      },
+    });
+    if (res.status === 404) return null;
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new Error(data?.code || `http-${res.status}`);
+    }
+    return data;
+  }
+
+  async reconnect() {
+    if (this.syncToken) {
+      const man = await this.readManifest().catch(() => null);
+      return Boolean(man?.ok);
+    }
+    const st = await RemoteCloudAdapter.status(this.baseUrl, this.fetchImpl);
+    return Boolean(st.configured && st.authenticated);
+  }
+
+  async readManifest() {
+    return this.requestJson('/manifest');
+  }
+
+  async readMeta() {
+    const data = await this.requestJson('/meta');
+    return data?.meta ?? null;
+  }
+
+  async writeMeta(meta) {
+    if (!meta || meta.accessMode !== 'passphrase' || 'directKey' in meta || meta.directWrap) {
+      throw new Error('direct-mode-forbidden');
+    }
+    await this.requestJson('/meta', { method: 'PUT', body: JSON.stringify({ meta }) });
+  }
+
+  async listEventFiles(months = null) {
+    const query = Array.isArray(months) && months.length
+      ? `?months=${encodeURIComponent(months.join(','))}`
+      : '';
+    const data = await this.requestJson(`/events${query}`);
+    return Array.isArray(data?.files) ? data.files : [];
+  }
+
+  async readEventFile(relPath) {
+    const [month, file] = assertRelEventPath(relPath);
+    const data = await this.requestJson(`/events/${month}/${encodeURIComponent(file)}`);
+    return data?.sealed ?? null;
+  }
+
+  async writeEventFile(relPath, obj) {
+    const [month, file] = assertRelEventPath(relPath);
+    await this.requestJson(`/events/${month}/${encodeURIComponent(file)}`, {
+      method: 'PUT',
+      body: JSON.stringify(obj),
+    });
+  }
+
+  async readLatestSnapshot() {
+    const data = await this.requestJson('/snapshot');
+    return data?.snapshot ?? null;
+  }
+
+  async writeLatestSnapshot(obj) {
+    await this.requestJson('/snapshot', { method: 'PUT', body: JSON.stringify(obj) });
+  }
+
+  async listInboxFiles() {
+    const data = await this.requestJson('/inbox');
+    return Array.isArray(data?.files) ? data.files : [];
+  }
+
+  async readInboxFile(name) {
+    const clean = assertFileName(name);
+    const data = await this.requestJson(`/inbox/${encodeURIComponent(clean)}`);
+    return data?.envelope ?? null;
+  }
+
+  async writeInboxFile(name, obj) {
+    const clean = assertFileName(name);
+    await this.requestJson(`/inbox/${encodeURIComponent(clean)}`, {
+      method: 'PUT',
+      body: JSON.stringify(obj),
+    });
+  }
+
+  async deleteInboxFile(name) {
+    const clean = assertFileName(name);
+    const fetcher = this.fetchImpl || globalThis.fetch;
+    await fetcher(`${this.baseUrl}/api/remote-vault/inbox/${encodeURIComponent(clean)}`, {
+      method: 'DELETE',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: {
+        ...(this.syncToken ? { 'x-ps-remote-sync': this.syncToken } : {}),
+      },
+    });
+  }
+}
+
+/**
+ * Offline-first hybrid adapter: writes to the local pharmacy adapter immediately and mirrors
+ * encrypted blobs to/from a RemoteCloudAdapter so off-site sessions stay synchronized.
+ */
+export class HybridMirrorAdapter {
+  constructor({ localAdapter, remoteAdapter, onRemoteStatus = null } = {}) {
+    if (!localAdapter || !remoteAdapter) throw new Error('hybrid-adapters-required');
+    this.kind = 'hybrid';
+    this.localAdapter = localAdapter;
+    this.remoteAdapter = remoteAdapter;
+    this.onRemoteStatus = onRemoteStatus;
+    this.remoteState = 'synced';
+    this.label = `${localAdapter.label || 'Dossier local'} + Accès à distance`;
+  }
+
+  setRemoteState(next) {
+    this.remoteState = next;
+    try { this.onRemoteStatus?.(next); } catch { /* ignore */ }
+  }
+
+  _classifyRemoteError(err) {
+    const msg = String(err?.message ?? '');
+    if (msg === 'unauthorized' || msg === 'http-401' || msg === 'http-403') {
+      this.setRemoteState('unauthorized');
+    } else {
+      this.setRemoteState('offline');
+    }
+  }
+
+  async reconnect() {
+    return this.localAdapter.reconnect();
+  }
+
+  async readMeta() {
+    const localMeta = await this.localAdapter.readMeta().catch(() => null);
+    if (localMeta) return localMeta;
+    try {
+      const remoteMeta = await this.remoteAdapter.readMeta();
+      if (remoteMeta) this.setRemoteState('synced');
+      return remoteMeta;
+    } catch (err) {
+      this._classifyRemoteError(err);
+      return null;
+    }
+  }
+
+  async writeMeta(meta) {
+    await this.localAdapter.writeMeta(meta);
+    if (meta?.accessMode === 'passphrase' && !('directKey' in meta) && !meta?.directWrap) {
+      try {
+        await this.remoteAdapter.writeMeta(meta);
+        this.setRemoteState('synced');
+      } catch (err) {
+        this._classifyRemoteError(err);
+      }
+    }
+  }
+
+  async listEventFiles(months = null) {
+    const localFiles = await this.localAdapter.listEventFiles(months);
+    let remoteFiles = [];
+    try {
+      remoteFiles = await this.remoteAdapter.listEventFiles(months);
+      this.setRemoteState('synced');
+    } catch (err) {
+      this._classifyRemoteError(err);
+    }
+    return [...new Set([...localFiles, ...remoteFiles])].sort();
+  }
+
+  async readEventFile(relPath) {
+    const localEv = await this.localAdapter.readEventFile(relPath);
+    if (localEv) return localEv;
+    try {
+      const remoteEv = await this.remoteAdapter.readEventFile(relPath);
+      if (remoteEv) {
+        await this.localAdapter.writeEventFile(relPath, remoteEv).catch(() => null);
+      }
+      this.setRemoteState('synced');
+      return remoteEv;
+    } catch (err) {
+      this._classifyRemoteError(err);
+      return null;
+    }
+  }
+
+  async writeEventFile(relPath, obj) {
+    await this.localAdapter.writeEventFile(relPath, obj);
+    try {
+      await this.remoteAdapter.writeEventFile(relPath, obj);
+      this.setRemoteState('synced');
+    } catch (err) {
+      this._classifyRemoteError(err);
+    }
+  }
+
+  async readLatestSnapshot() {
+    const localSnap = await this.localAdapter.readLatestSnapshot().catch(() => null);
+    let remoteSnap = null;
+    try {
+      remoteSnap = await this.remoteAdapter.readLatestSnapshot();
+      this.setRemoteState('synced');
+    } catch (err) {
+      this._classifyRemoteError(err);
+    }
+    if (remoteSnap && (!localSnap || Number(remoteSnap.revision ?? 0) > Number(localSnap.revision ?? 0))) {
+      await this.localAdapter.writeLatestSnapshot(remoteSnap).catch(() => null);
+      return remoteSnap;
+    }
+    return localSnap ?? remoteSnap ?? null;
+  }
+
+  async writeLatestSnapshot(obj) {
+    await this.localAdapter.writeLatestSnapshot(obj);
+    try {
+      await this.remoteAdapter.writeLatestSnapshot(obj);
+      this.setRemoteState('synced');
+    } catch (err) {
+      this._classifyRemoteError(err);
+    }
+  }
+
+  async listInboxFiles() {
+    const localList = await this.localAdapter.listInboxFiles();
+    let remoteList = [];
+    try {
+      remoteList = await this.remoteAdapter.listInboxFiles();
+      this.setRemoteState('synced');
+    } catch (err) {
+      this._classifyRemoteError(err);
+    }
+    return [...new Set([...localList, ...remoteList])].sort();
+  }
+
+  async readInboxFile(name) {
+    const localItem = await this.localAdapter.readInboxFile(name);
+    if (localItem) return localItem;
+    try {
+      const remoteItem = await this.remoteAdapter.readInboxFile(name);
+      this.setRemoteState('synced');
+      return remoteItem;
+    } catch (err) {
+      this._classifyRemoteError(err);
+      return null;
+    }
+  }
+
+  async writeInboxFile(name, obj) {
+    await this.localAdapter.writeInboxFile(name, obj);
+  }
+
+  async deleteInboxFile(name) {
+    await this.localAdapter.deleteInboxFile(name);
+    try {
+      await this.remoteAdapter.deleteInboxFile(name);
+      this.setRemoteState('synced');
+    } catch (err) {
+      this._classifyRemoteError(err);
+    }
+  }
+
+  subscribe(onChange) {
+    return typeof this.localAdapter.subscribe === 'function' ? this.localAdapter.subscribe(onChange) : () => {};
+  }
+
+  /**
+   * Synchronize missed events and snapshots bidirectionally between localAdapter and remoteAdapter.
+   */
+  async syncMirror() {
+    let pushedEvents = 0;
+    let pulledEvents = 0;
+    try {
+      const [localFiles, remoteFiles] = await Promise.all([
+        this.localAdapter.listEventFiles(),
+        this.remoteAdapter.listEventFiles(),
+      ]);
+      const localSet = new Set(localFiles);
+      const remoteSet = new Set(remoteFiles);
+      for (const relPath of localFiles) {
+        if (remoteSet.has(relPath)) continue;
+        const sealed = await this.localAdapter.readEventFile(relPath);
+        if (sealed) {
+          await this.remoteAdapter.writeEventFile(relPath, sealed);
+          pushedEvents += 1;
+        }
+      }
+      for (const relPath of remoteFiles) {
+        if (localSet.has(relPath)) continue;
+        const sealed = await this.remoteAdapter.readEventFile(relPath);
+        if (sealed) {
+          await this.localAdapter.writeEventFile(relPath, sealed);
+          pulledEvents += 1;
+        }
+      }
+      const [localSnap, remoteSnap] = await Promise.all([
+        this.localAdapter.readLatestSnapshot().catch(() => null),
+        this.remoteAdapter.readLatestSnapshot().catch(() => null),
+      ]);
+      if (localSnap && (!remoteSnap || Number(localSnap.revision ?? 0) > Number(remoteSnap.revision ?? 0))) {
+        await this.remoteAdapter.writeLatestSnapshot(localSnap);
+      } else if (remoteSnap && (!localSnap || Number(remoteSnap.revision ?? 0) > Number(localSnap.revision ?? 0))) {
+        await this.localAdapter.writeLatestSnapshot(remoteSnap);
+      }
+      const [localMeta, remoteMeta] = await Promise.all([
+        this.localAdapter.readMeta().catch(() => null),
+        this.remoteAdapter.readMeta().catch(() => null),
+      ]);
+      if (localMeta && localMeta.accessMode === 'passphrase' && !remoteMeta) {
+        await this.remoteAdapter.writeMeta(localMeta);
+      }
+      this.setRemoteState('synced');
+      return { ok: true, pushedEvents, pulledEvents };
+    } catch (err) {
+      this._classifyRemoteError(err);
+      return { ok: false, pushedEvents, pulledEvents, error: err };
+    }
+  }
+}
+
+/**
+ * Probe zero-install vault backends (LAN server, remembered shared folder) and return the active
+ * adapter/handle state without offering browser-only IndexedDB vault creation.
+ */
+export async function detectVaultState({ includeMeta = true } = {}) {
+  const [savedFolderHandle, savedFolderMeta] = await Promise.all([
+    loadSavedDirectoryHandle('vault').catch(() => null),
+    loadSavedDirectoryMeta('vault').catch(() => null),
+  ]);
+  let savedFolderPermission = null;
+  if (savedFolderHandle && typeof savedFolderHandle.queryPermission === 'function') {
+    savedFolderPermission = await savedFolderHandle.queryPermission({ mode: 'readwrite' }).catch(() => 'prompt');
+  }
   const lan = await LanVaultAdapter.detect();
   if (lan.available) {
     const adapter = new LanVaultAdapter({ label: 'Serveur local LAN' });
-    const meta = lan.hasMeta ? await adapter.readMeta().catch(() => null) : null;
-    return { mode: 'lan', available: true, lan, adapter, meta, hasMeta: Boolean(meta || lan.hasMeta) };
+    const meta = includeMeta && lan.hasMeta ? await adapter.readMeta().catch(() => null) : null;
+    return {
+      mode: 'lan',
+      available: true,
+      lan,
+      adapter,
+      meta,
+      hasMeta: Boolean(meta || lan.hasMeta),
+      savedFolderHandle,
+      savedFolderPermission,
+      savedFolderMeta,
+      legacyBrowserMeta: null,
+    };
   }
-  const handle = await loadSavedDirectoryHandle().catch(() => null);
-  if (handle && typeof handle.queryPermission === 'function') {
-    const perm = await handle.queryPermission({ mode: 'readwrite' }).catch(() => 'prompt');
-    if (perm === 'granted') {
-      const adapter = new SharedDirectoryAdapter(handle);
-      const meta = await adapter.readMeta().catch(() => null);
-      if (meta) return { mode: 'folder', available: true, lan: { available: false }, adapter, meta, hasMeta: true };
+  if (savedFolderHandle) {
+    if (savedFolderPermission === 'granted') {
+      const adapter = new SharedDirectoryAdapter(savedFolderHandle);
+      const meta = includeMeta ? await adapter.readMeta().catch(() => null) : null;
+      if (meta || !includeMeta) {
+        return {
+          mode: 'folder',
+          available: true,
+          lan: { available: false },
+          adapter,
+          meta,
+          hasMeta: Boolean(meta),
+          savedFolderHandle,
+          savedFolderPermission,
+          savedFolderMeta,
+          legacyBrowserMeta: null,
+        };
+      }
     }
+    return {
+      mode: 'folder',
+      available: true,
+      lan: { available: false },
+      adapter: null,
+      meta: null,
+      hasMeta: false,
+      savedFolderHandle,
+      savedFolderPermission,
+      savedFolderMeta,
+      legacyBrowserMeta: null,
+    };
   }
-  const browserAdapter = new BrowserOnlyAdapter();
-  const browserMeta = await browserAdapter.readMeta().catch(() => null);
+  const legacyBrowserMeta = includeMeta ? await new BrowserOnlyAdapter().readMeta().catch(() => null) : null;
   return {
-    mode: 'browser',
+    mode: 'none',
     available: true,
     lan: { available: false },
-    adapter: browserAdapter,
-    meta: browserMeta,
-    hasMeta: Boolean(browserMeta),
+    adapter: null,
+    meta: null,
+    hasMeta: false,
+    savedFolderHandle: null,
+    savedFolderPermission: null,
+    savedFolderMeta: savedFolderMeta ?? null,
+    legacyBrowserMeta,
   };
 }

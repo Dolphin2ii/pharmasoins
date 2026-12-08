@@ -1,13 +1,9 @@
 // Cloudflare Pages Function: creates a Stripe Hosted Checkout Session (or falls back to configured
 // static Stripe Payment Links) for voluntary, non-commercial contributions to pharmasoins.ca.
 // Keeps client CSP strict (zero Stripe JS loaded in the browser; server-side secret key only).
-const SECURITY_HEADERS = {
-  'cache-control': 'no-store',
-  'x-content-type-options': 'nosniff',
-  'x-frame-options': 'DENY',
-  'referrer-policy': 'no-referrer',
-  'strict-transport-security': 'max-age=31536000',
-};
+import { API_SECURITY_HEADERS } from '../../../cloudflare/worker/pages-guard.mjs';
+
+const SECURITY_HEADERS = API_SECURITY_HEADERS;
 
 const DEFAULT_PUBLIC_ORIGIN = 'https://pharmasoins.ca';
 const STRIPE_API_ENDPOINT = 'https://api.stripe.com/v1/checkout/sessions';

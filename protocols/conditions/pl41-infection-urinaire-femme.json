@@ -1,0 +1,679 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-infection-urinaire-femme",
+  "title": {
+    "fr": "Infection urinaire non compliquée chez la femme (PL 41 / PL 67)",
+    "en": "Uncomplicated Urinary Tract Infection in Women (Bill 41 / Bill 67)"
+  },
+  "framework": "PL41",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["infectiologie", "urologie", "sante-feminine"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche structurée pour trier les symptômes urinaires aigus chez la femme de 14 ans et plus, repérer d’emblée la pyélonéphrite ou l’urosepsis (911), écarter grossesse, sexe masculin, sonde/anomalie urologique, récidives fréquentes et vaginite/ITSS, et guider le choix entre nitrofurantoïne, TMP-SMX et fosfomycine selon la ClCr et les allergies.",
+    "en": "Structured pathway to triage acute urinary symptoms in females aged 14 years and older, rapidly identify pyelonephritis or urosepsis (911), exclude pregnancy, male sex, catheter/urologic abnormality, frequent recurrences, and vaginitis/STI, and guide nitrofurantoin, TMP-SMX, or fosfomycin selection by CrCl and allergy status."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers l’urgence en présence de fièvre élevée (> 38 °C), frissons intenses, douleur lombaire ou à l’angle costo-vertébral (pyélonéphrite), nausées/vomissements empêchant l’hydratation orale, confusion ou hypotension (urosepsis).",
+      "en": "Call 911 or send immediately to the emergency department for high fever (> 38 °C), rigors, flank or costovertebral angle pain (pyelonephritis), nausea/vomiting preventing oral intake, confusion, or hypotension (urosepsis)."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour triage infirmier hors des heures d’ouverture devant des symptômes urinaires aigus sans fièvre, douleur lombaire ni vomissements.",
+      "en": "Direct to Info-Santé 811 for after-hours nursing triage when acute urinary symptoms arise without fever, flank pain, or vomiting."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from INESSS Guide d'usage optimal — Infection urinaire chez les personnes de 14 ans et plus, INESSS urinary antibiotic portal, Health Canada DPD monographs, and OPQ Bill 67 practice guide (2026-10-14).",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "Sous la loi 41 (2015/2018), le pharmacien peut prescrire un traitement pour une cystite aiguë non compliquée chez la femme ayant reçu un diagnostic médical et une ordonnance dans les 5 dernières années, avec au plus 1 épisode traité en 6 mois et 2 en 12 mois. Sous le PL 67 (2026-12-09), l’évaluation autonome s’étend aux cas simples sans ordonnance antérieure requise.",
+      "en": "Under Bill 41 (2015/2018), pharmacists may prescribe for uncomplicated female cystitis with a prior MD/NP diagnosis and prescription within 5 years, up to 1 treated episode in 6 months and 2 in 12 months. Under Bill 67 (2026-12-09), autonomous pharmacist management expands to eligible uncomplicated cases without prior prescription."
+    },
+    "prerequisites": [
+      {
+        "id": "female-14-plus-uncomplicated",
+        "label": {
+          "fr": "Personne de sexe féminin à la naissance âgée de 14 ans ou plus présentant des symptômes typiques de cystite basse aiguë (dysurie, pollakiurie, impériosité) sans atteinte haute.",
+          "en": "Female assigned at birth aged 14 years or older presenting classic lower cystitis symptoms (dysuria, urinary frequency, urgency) without upper-tract features."
+        },
+        "citationRef": "inesss-guo-iu"
+      },
+      {
+        "id": "frequency-threshold-met",
+        "label": {
+          "fr": "Fréquence admissible : moins de 2 épisodes traités au cours des 6 derniers mois ET moins de 3 épisodes au cours des 12 derniers mois (sinon investigation médicale requise).",
+          "en": "Eligible recurrence threshold: fewer than 2 treated episodes in the past 6 months AND fewer than 3 episodes in the past 12 months (otherwise medical workup required)."
+        },
+        "citationRef": "opq-pl67"
+      },
+      {
+        "id": "prior-dx-under-pl41-transition",
+        "label": {
+          "fr": "Sous le cadre PL 41 antérieur au 2026-12-09, diagnostic et ordonnance antérieure <= 5 ans exigés; dès l’entrée en vigueur du PL 67, l’amorce autonome s’applique selon le jugement clinique.",
+          "en": "Under pre-2026-12-09 Bill 41 rules, prior diagnosis and Rx <= 5 years required; upon Bill 67 coming into force, autonomous initiation applies per clinical criteria."
+        },
+        "citationRef": "opq-pl67"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "male-or-under-14",
+        "label": {
+          "fr": "Sexe masculin (considéré comme infection urinaire compliquée / prostatite potentielle) ou âge < 14 ans : référence médicale obligatoire pour culture d’urine et bilan.",
+          "en": "Male sex (managed as complicated UTI / potential prostatitis) or age < 14 years: mandatory medical referral for urine culture and evaluation."
+        },
+        "citationRef": "inesss-guo-iu"
+      },
+      {
+        "id": "pregnancy-catheter-or-urologic",
+        "label": {
+          "fr": "Grossesse connue ou soupçonnée, sonde urinaire, anomalie anatomique/fonctionnelle des voies urinaires, geste urologique récent ou immunosuppression : culture et suivi médical requis.",
+          "en": "Known or suspected pregnancy, indwelling catheter, structural/functional urologic abnormality, recent urologic procedure, or immunosuppression: urine culture and physician care required."
+        },
+        "citationRef": "inesss-guo-iu"
+      },
+      {
+        "id": "recurrent-uti-or-vaginitis-sti",
+        "label": {
+          "fr": ">= 2 infections en 6 mois ou >= 3 en 12 mois, rechute < 2–4 semaines post-traitement, ou présence d’écoulement vaginal/urétral évoquant vaginite ou ITSS : évaluation médicale requise.",
+          "en": ">= 2 UTIs in 6 months or >= 3 in 12 months, relapse < 2–4 weeks post-therapy, or vaginal/urethral discharge suggesting vaginitis or STI: medical evaluation required."
+        },
+        "citationRef": "inesss-urinary-portal"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner les symptômes urinaires, l’exclusion de pyélonéphrite, de grossesse, de sonde/immunosuppression, de récidives fréquentes et de vaginite/ITSS, la ClCr estimée, les allergies et l’antibiotique retenu.",
+        "en": "Document urinary symptoms, exclusion of pyelonephritis, pregnancy, catheter/immunosuppression, frequent recurrence, and vaginitis/STI, estimated CrCl, allergies, and selected antibiotic."
+      },
+      {
+        "fr": "Transmettre l’avis de prescription ou de référence au médecin traitant / IPS et planifier la réévaluation à 48–72 heures.",
+        "en": "Transmit prescription notice or referral summary to the treating physician/NP and schedule 48–72 hour reassessment."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Réconciliation PL 41 -> PL 67 (décrets 1340-2026 et 1341-2026 du 2026-12-09) : avant le 2026-12-09, le PL 41 exigeait une ordonnance <= 5 ans chez la femme. Dès le 2026-12-09 (PL 67), la prescription autonome s’applique sans ordonnance préalable tout en maintenant les exclusions (homme, < 14 ans, grossesse, récidives, pyélonéphrite).",
+      "en": "Bill 41 -> Bill 67 reconciliation (Decrees 1340-2026 and 1341-2026, 2026-12-09): before 2026-12-09, Bill 41 required a <= 5-year prior Rx. From 2026-12-09 (Bill 67), autonomous prescribing applies without prior Rx while preserving clinical exclusions (male, < 14 yr, pregnancy, recurrences, pyelonephritis)."
+    }
+  },
+  "citations": [
+    {
+      "id": "inesss-guo-iu",
+      "authority": "INESSS",
+      "title": "Guide d’usage optimal — Infection urinaire chez les personnes de 14 ans et plus",
+      "url": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Guides_usage_optimal/Med_antibiotiques/Infection_urinaire/GUO_Infection_urinaire_14ans_et_plus_VF.pdf",
+      "publishedDate": "2023-12-01"
+    },
+    {
+      "id": "inesss-urinary-portal",
+      "authority": "INESSS",
+      "title": "Usage optimal des traitements d’une infection urinaire chez les personnes de 14 ans et plus",
+      "url": "https://www.inesss.qc.ca/fr/publications/publications/publication/usage-optimal-des-traitements-dune-infection-urinaire-chez-les-personnes-de-14-ans-et-plus.html",
+      "publishedDate": "2023-12-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Nitrofurantoïne, TMP-SMX, Fosfomycine",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "patient_sex",
+      "type": "single-select",
+      "label": { "fr": "Sexe biologique à la naissance", "en": "Biological sex assigned at birth" },
+      "options": [
+        { "value": "female", "label": { "fr": "Féminin", "en": "Female" } },
+        { "value": "male", "label": { "fr": "Masculin", "en": "Male" } }
+      ]
+    },
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "pyelonephritis_or_urosepsis_signs",
+      "type": "boolean",
+      "label": {
+        "fr": "Fièvre (> 38 °C), frissons, douleur lombaire/au flanc (CVA), nausées/vomissements ou malaise systémique ?",
+        "en": "Fever (> 38 °C), rigors, flank/CVA pain, nausea/vomiting, or systemic toxicity?"
+      }
+    },
+    {
+      "id": "pregnant_or_possible",
+      "type": "boolean",
+      "label": {
+        "fr": "Grossesse confirmée ou soupçonnée ?",
+        "en": "Confirmed or suspected pregnancy?"
+      },
+      "showWhen": { "sex": ["female", "other", "undisclosed"] }
+    },
+    {
+      "id": "catheter_urologic_or_immune",
+      "type": "boolean",
+      "label": {
+        "fr": "Sonde urinaire, anomalie anatomique/urologique, calcul, chirurgie urinaire récente ou immunosuppression ?",
+        "en": "Indwelling catheter, urologic/anatomic abnormality, stones, recent urologic procedure, or immunosuppression?"
+      }
+    },
+    {
+      "id": "recurrent_uti_episodes",
+      "type": "boolean",
+      "label": {
+        "fr": "2 épisodes ou plus en 6 mois, 3 épisodes ou plus en 12 mois, ou rechute < 2–4 semaines post-antibiotique ?",
+        "en": "2 or more UTIs in 6 months, 3 or more in 12 months, or relapse < 2–4 weeks after antibiotics?"
+      }
+    },
+    {
+      "id": "vaginitis_or_sti_symptoms",
+      "type": "boolean",
+      "label": {
+        "fr": "Pertes vaginales inhabituelles, prurit vulvaire, saignement vaginal, douleur pelvienne ou risque d’ITSS ?",
+        "en": "Abnormal vaginal discharge, vulvar itching, vaginal bleeding, pelvic pain, or STI risk?"
+      }
+    },
+    {
+      "id": "classic_cystitis_symptoms",
+      "type": "boolean",
+      "label": {
+        "fr": "Symptômes typiques de cystite (brûlure mictionnelle, pollakiurie, urgence mictionnelle, gêne sus-pubienne) ?",
+        "en": "Classic cystitis symptoms (dysuria, urinary frequency, urgency, suprapubic discomfort)?"
+      }
+    },
+    {
+      "id": "prior_uti_dx_rx_5yr",
+      "type": "single-select",
+      "label": {
+        "fr": "Diagnostic et ordonnance antérieure pour infection urinaire (critère PL 41 avant le 2026-12-09)",
+        "en": "Prior UTI diagnosis and prescription (pre-2026-12-09 Bill 41 criterion)"
+      },
+      "options": [
+        { "value": "within-5yr", "label": { "fr": "Oui, dans les 5 dernières années (ou cadre PL 67 actif)", "en": "Yes, within past 5 years (or active Bill 67 scope)" } },
+        { "value": "none-or-over-5yr", "label": { "fr": "Non ou > 5 ans (vérifier date d’application PL 67 / référer si PL 41)", "en": "No or > 5 years (check Bill 67 effective date / refer under Bill 41)" } }
+      ]
+    },
+    {
+      "id": "renal_function_crcl",
+      "type": "single-select",
+      "label": {
+        "fr": "Clairance de la créatinine / DFGe estimé (mL/min)",
+        "en": "Estimated creatinine clearance / eGFR (mL/min)"
+      },
+      "options": [
+        { "value": "gte-30", "label": { "fr": "ClCr >= 30 mL/min (ou patiente jeune sans néphropathie connue)", "en": "CrCl >= 30 mL/min (or young healthy adult without CKD history)" } },
+        { "value": "lt-30-or-ckd", "label": { "fr": "ClCr < 30 mL/min ou insuffisance rénale sévère connue", "en": "CrCl < 30 mL/min or known severe renal impairment" } },
+        { "value": "unknown", "label": { "fr": "ClCr inconnue / à estimer avant de choisir l’antibiotique", "en": "CrCl unknown / needs estimation before antibiotic selection" } }
+      ]
+    },
+    {
+      "id": "antibiotic_allergy_or_resistance",
+      "type": "single-select",
+      "label": {
+        "fr": "Allergie ou facteur limitant le choix antibiotique",
+        "en": "Allergy or factor limiting antibiotic choice"
+      },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucune contre-indication aux agents de 1re ligne", "en": "No contraindication to first-line agents" } },
+        { "value": "sulfa-allergy-or-tmpsmx-risk", "label": { "fr": "Allergie aux sulfamidés ou exposition récente au TMP-SMX (< 3 mois)", "en": "Sulfonamide allergy or recent TMP-SMX exposure (< 3 months)" } },
+        { "value": "nitrofurantoin-avoid-or-g6pd", "label": { "fr": "Allergie/intolérance à la nitrofurantoïne ou déficit G6PD", "en": "Nitrofurantoin allergy/intolerance or G6PD deficiency" } }
+      ]
+    },
+    {
+      "id": "warfarin_or_hyperkalemia_meds",
+      "type": "boolean",
+      "label": {
+        "fr": "Prise de warfarine, IECA/ARA ou diurétique épargneur de potassium (interaction TMP-SMX) ?",
+        "en": "Concomitant warfarin, ACEi/ARB, or potassium-sparing diuretic (TMP-SMX interaction)?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "pyelonephritis-or-urosepsis",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Suspicion de pyélonéphrite ou d’urosepsis (fièvre, douleur au flanc/CVA, frissons, nausées/vomissements) — urgence 911 / hôpital.",
+        "en": "Suspected pyelonephritis or urosepsis (fever, flank/CVA pain, rigors, nausea/vomiting) — call 911 / emergency department."
+      },
+      "when": { "questionId": "pyelonephritis_or_urosepsis_signs", "equals": true },
+      "citationRef": "inesss-guo-iu"
+    },
+    {
+      "code": "male-sex-complicated-uti",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Sexe masculin — toute infection urinaire chez l’homme est gérée comme compliquée (culture d’urine et bilan prostatique requis).",
+        "en": "Male sex — UTI in males is managed as complicated (urine culture and prostatic assessment required)."
+      },
+      "when": { "questionId": "patient_sex", "equals": "male" },
+      "citationRef": "inesss-guo-iu"
+    },
+    {
+      "code": "pediatric-under-14",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Âge < 14 ans — hors du champ du guide adulte INESSS; évaluation pédiatrique et culture requises.",
+        "en": "Age < 14 years — outside INESSS >= 14 yr adult guide; pediatric medical assessment and culture required."
+      },
+      "when": { "questionId": "age_years", "lte": 13.99 },
+      "citationRef": "inesss-guo-iu"
+    },
+    {
+      "code": "pregnancy-urine-culture-needed",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Grossesse — culture d’urine et suivi médical le jour même obligatoires (risque de pyélonéphrite et d’accouchement prématuré).",
+        "en": "Pregnancy — same-day medical evaluation and urine culture mandatory (pyelonephritis and preterm labor risk)."
+      },
+      "when": { "questionId": "pregnant_or_possible", "equals": true },
+      "citationRef": "inesss-guo-iu"
+    },
+    {
+      "code": "catheter-urologic-or-immunosuppression",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Sonde urinaire, anomalie urologique ou immunosuppression — infection compliquée exigeant culture et prise en charge médicale.",
+        "en": "Indwelling catheter, urologic abnormality, or immunosuppression — complicated UTI requiring culture and physician management."
+      },
+      "when": { "questionId": "catheter_urologic_or_immune", "equals": true },
+      "citationRef": "inesss-guo-iu"
+    },
+    {
+      "code": "recurrent-uti-threshold",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Infections récidivantes (>= 2 en 6 mois ou >= 3 en 12 mois) ou échec récent — culture d’urine et bilan médical requis.",
+        "en": "Recurrent UTI (>= 2 in 6 mo or >= 3 in 12 mo) or recent relapse — urine culture and medical investigation required."
+      },
+      "when": { "questionId": "recurrent_uti_episodes", "equals": true },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "vaginitis-or-sti-differential",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Écoulement vaginal ou risque d’ITSS — exclure cervicite/chlamydia/gonorrhée/vaginite avant toute antibiothérapie urinaire.",
+        "en": "Vaginal discharge or STI risk — evaluate for cervicitis/chlamydia/gonorrhea/vaginitis before treating for cystitis."
+      },
+      "when": { "questionId": "vaginitis_or_sti_symptoms", "equals": true },
+      "citationRef": "inesss-guo-iu"
+    },
+    {
+      "code": "crcl-under-30-avoid-nitrofurantoin",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "ClCr < 30 mL/min — éviter la nitrofurantoïne (et TMP-SMX si ClCr < 15–30); coordonner avec médecin/IPS l’évaluation bénéfice-risque de la fosfomycine 3 g (prudence si ClCr < 30/dialyse) ou autre option.",
+        "en": "CrCl < 30 mL/min — avoid nitrofurantoin (and TMP-SMX if CrCl < 15–30); coordinate MD/NP benefit-risk review for fosfomycin 3 g (caution in CrCl < 30/dialysis) or alternative."
+      },
+      "when": { "questionId": "renal_function_crcl", "equals": "lt-30-or-ckd" },
+      "citationRef": "inesss-guo-iu"
+    },
+    {
+      "code": "tmpsmx-warfarin-or-hyperkalemia",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Interaction majeure avec TMP-SMX (augmentation marquée du RNI sous warfarine, hyperkaliémie avec IECA/ARA) : privilégier nitrofurantoïne ou fosfomycine.",
+        "en": "Major TMP-SMX interaction (marked INR elevation with warfarin, hyperkalemia with ACEi/ARB): prefer nitrofurantoin or fosfomycin."
+      },
+      "when": { "questionId": "warfarin_or_hyperkalemia_meds", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "prior-rx-pl41-transition-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Absence d’ordonnance <= 5 ans : prescription autonome admissible dès l’entrée en vigueur du PL 67 (2026-12-09); avant cette date, orientation médicale requise sous le PL 41.",
+        "en": "No prior Rx <= 5 yr: autonomous prescribing applies upon Bill 67 effective date (2026-12-09); prior to that date, medical referral applies under legacy Bill 41."
+      },
+      "when": { "questionId": "prior_uti_dx_rx_5yr", "equals": "none-or-over-5yr" },
+      "citationRef": "opq-pl67"
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-pyelonephritis-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence 911 / Hôpital — Pyélonéphrite ou urosepsis suspecté", "en": "Emergency 911 / ED — Suspected pyelonephritis or urosepsis" },
+      "rationale": {
+        "fr": "Fièvre, frissons, douleur au flanc/CVA ou vomissements évoquent une infection urinaire haute ou invasive nécessitant une évaluation médicale immédiate.",
+        "en": "Fever, rigors, flank/CVA pain, or vomiting signal upper urinary tract infection or urosepsis requiring immediate emergency care."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "inesss-guo-iu"
+    },
+    {
+      "id": "same-day-excluded-populations",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même (homme, < 14 ans, grossesse, sonde/immunosuppression)", "en": "Same-day medical referral (male, < 14 yr, pregnancy, catheter/immunosuppression)" },
+      "rationale": {
+        "fr": "Ces contextes exigent une culture d’urine et un choix antibiotique encadré par un médecin ou une IPS.",
+        "en": "These clinical presentations require formal urine culture and physician/NP-guided antibiotic therapy."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "inesss-guo-iu"
+    },
+    {
+      "id": "refer-recurrent-or-sti-differential",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Référence médicale (récidives fréquentes ou diagnostic différentiel vaginite/ITSS)", "en": "Medical referral (recurrent UTI or vaginitis/STI differential)" },
+      "rationale": {
+        "fr": ">= 2 épisodes en 6 mois, >= 3 en 12 mois, rechute récente ou écoulement vaginal/risque d’ITSS nécessitent un bilan microbiologique.",
+        "en": ">= 2 episodes in 6 months, >= 3 in 12 months, recent relapse, or vaginal discharge/STI risk require diagnostic microbiology."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-72h" }] },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "id": "unknown-crcl-assess-before-prescribing",
+      "priority": 35,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Estimer la fonction rénale (ClCr) avant de sélectionner l’antibiotique", "en": "Estimate renal function (CrCl) before antibiotic selection" },
+      "rationale": {
+        "fr": "La clairance de la créatinine est inconnue : vérifier/estimer la ClCr (>= 30 vs < 30 mL/min) afin de confirmer la sécurité de la nitrofurantoïne ou du TMP-SMX.",
+        "en": "Creatinine clearance is unknown: assess/estimate CrCl (>= 30 vs < 30 mL/min) to confirm safety of nitrofurantoin or TMP-SMX."
+      },
+      "when": {
+        "all": [
+          { "questionId": "patient_sex", "equals": "female" },
+          { "questionId": "age_years", "gte": 14 },
+          { "questionId": "pyelonephritis_or_urosepsis_signs", "equals": false },
+          { "questionId": "pregnant_or_possible", "equals": false },
+          { "questionId": "catheter_urologic_or_immune", "equals": false },
+          { "questionId": "recurrent_uti_episodes", "equals": false },
+          { "questionId": "vaginitis_or_sti_symptoms", "equals": false },
+          { "questionId": "classic_cystitis_symptoms", "equals": true },
+          { "questionId": "renal_function_crcl", "equals": "unknown" }
+        ]
+      },
+      "citationRef": "inesss-guo-iu"
+    },
+    {
+      "id": "renal-ckd-lt-30-md-coordination",
+      "priority": 40,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "ClCr < 30 mL/min : éviter nitrofurantoïne et coordonner avis MD/IPS (bénéfice-risque fosfomycine)", "en": "CrCl < 30 mL/min: avoid nitrofurantoin and coordinate MD/NP benefit-risk review (fosfomycin caveat)" },
+      "rationale": {
+        "fr": "À ClCr < 30 mL/min, proscrire la nitrofurantoïne (et TMP-SMX si < 15–30) : coordonner avec le médecin/IPS l’analyse bénéfice-risque de la fosfomycine 3 g x 1 (prudence si ClCr < 30 ou dialyse) ou culture.",
+        "en": "At CrCl < 30 mL/min, avoid nitrofurantoin (and TMP-SMX if < 15–30): coordinate MD/NP benefit-risk review for single-dose fosfomycin 3 g (caution in CrCl < 30/dialysis) or culture-guided therapy."
+      },
+      "when": {
+        "all": [
+          { "questionId": "patient_sex", "equals": "female" },
+          { "questionId": "age_years", "gte": 14 },
+          { "questionId": "pyelonephritis_or_urosepsis_signs", "equals": false },
+          { "questionId": "pregnant_or_possible", "equals": false },
+          { "questionId": "catheter_urologic_or_immune", "equals": false },
+          { "questionId": "recurrent_uti_episodes", "equals": false },
+          { "questionId": "vaginitis_or_sti_symptoms", "equals": false },
+          { "questionId": "classic_cystitis_symptoms", "equals": true },
+          { "questionId": "renal_function_crcl", "equals": "lt-30-or-ckd" },
+          { "questionId": "prior_uti_dx_rx_5yr", "in": ["within-5yr", "none-or-over-5yr"] }
+        ]
+      },
+      "citationRef": "inesss-guo-iu"
+    },
+    {
+      "id": "initiate-fosfomycin-nitro-and-tmpsmx-avoid",
+      "priority": 43,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer fosfomycine 3 g PO x 1 (nitrofurantoïne et TMP-SMX tous deux contre-indiqués)", "en": "Initiate fosfomycin 3 g PO x 1 (both nitrofurantoin and TMP-SMX avoided)" },
+      "rationale": {
+        "fr": "Cystite non compliquée admissible (ClCr >= 30) avec contre-indication à la nitrofurantoïne/G6PD ET interaction warfarine/hyperkaliémie au TMP-SMX : prescrire fosfomycine 3 g PO x 1 dose (vérifier date PL 67 2026-12-09 si pas d’ordonnance <= 5 ans).",
+        "en": "Eligible uncomplicated cystitis (CrCl >= 30) with nitrofurantoin/G6PD avoidance AND warfarin/hyperkalemia TMP-SMX interaction: prescribe fosfomycin 3 g PO x 1 dose (verify 2026-12-09 Bill 67 effective date if no <= 5 yr Rx)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "patient_sex", "equals": "female" },
+          { "questionId": "age_years", "gte": 14 },
+          { "questionId": "pyelonephritis_or_urosepsis_signs", "equals": false },
+          { "questionId": "pregnant_or_possible", "equals": false },
+          { "questionId": "catheter_urologic_or_immune", "equals": false },
+          { "questionId": "recurrent_uti_episodes", "equals": false },
+          { "questionId": "vaginitis_or_sti_symptoms", "equals": false },
+          { "questionId": "classic_cystitis_symptoms", "equals": true },
+          { "questionId": "renal_function_crcl", "equals": "gte-30" },
+          { "questionId": "antibiotic_allergy_or_resistance", "in": ["nitrofurantoin-avoid-or-g6pd", "nitrofurantoin-avoid"] },
+          { "questionId": "warfarin_or_hyperkalemia_meds", "equals": true },
+          { "questionId": "prior_uti_dx_rx_5yr", "in": ["within-5yr", "none-or-over-5yr"] }
+        ]
+      },
+      "citationRef": "inesss-guo-iu"
+    },
+    {
+      "id": "initiate-tmpsmx-or-fosfomycin-nitro-avoid",
+      "priority": 45,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer TMP-SMX DS BID x 3 j ou fosfomycine 3 g PO x 1 (éviter nitrofurantoïne / G6PD)", "en": "Initiate TMP-SMX DS BID x 3 d or fosfomycin 3 g PO x 1 (avoid nitrofurantoin / G6PD)" },
+      "rationale": {
+        "fr": "Cystite non compliquée admissible (ClCr >= 30, sans interaction warfarine/K+) avec allergie nitrofurantoïne ou déficit G6PD : prescrire TMP-SMX DS BID x 3 j ou fosfomycine 3 g PO x 1 (applicable sous PL 67 dès le 2026-12-09 si pas d’ordonnance <= 5 ans).",
+        "en": "Eligible uncomplicated cystitis (CrCl >= 30, no warfarin/K+ interaction) with nitrofurantoin allergy or G6PD deficiency: prescribe TMP-SMX DS BID x 3 d or fosfomycin 3 g PO x 1 (autonomous from 2026-12-09 under Bill 67 if no <= 5 yr Rx)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "patient_sex", "equals": "female" },
+          { "questionId": "age_years", "gte": 14 },
+          { "questionId": "pyelonephritis_or_urosepsis_signs", "equals": false },
+          { "questionId": "pregnant_or_possible", "equals": false },
+          { "questionId": "catheter_urologic_or_immune", "equals": false },
+          { "questionId": "recurrent_uti_episodes", "equals": false },
+          { "questionId": "vaginitis_or_sti_symptoms", "equals": false },
+          { "questionId": "classic_cystitis_symptoms", "equals": true },
+          { "questionId": "renal_function_crcl", "equals": "gte-30" },
+          { "questionId": "antibiotic_allergy_or_resistance", "in": ["nitrofurantoin-avoid-or-g6pd", "nitrofurantoin-avoid"] },
+          { "questionId": "warfarin_or_hyperkalemia_meds", "equals": false },
+          { "questionId": "prior_uti_dx_rx_5yr", "in": ["within-5yr", "none-or-over-5yr"] }
+        ]
+      },
+      "citationRef": "inesss-guo-iu"
+    },
+    {
+      "id": "initiate-nitrofurantoin-or-fosfomycin-avoid-tmpsmx",
+      "priority": 48,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer nitrofurantoïne 100 mg BID x 5 j ou fosfomycine 3 g PO x 1 (éviter TMP-SMX)", "en": "Initiate nitrofurantoin 100 mg BID x 5 d or fosfomycin 3 g PO x 1 (avoid TMP-SMX)" },
+      "rationale": {
+        "fr": "Allergie aux sulfamidés, exposition récente au TMP-SMX ou prise de warfarine/IECA/ARA/épargneur de K+ (ClCr >= 30) : prescrire nitrofurantoïne 100 mg BID x 5 j ou fosfomycine 3 g x 1 en évitant TMP-SMX (vérifier date PL 67 2026-12-09 si pas d’ordonnance <= 5 ans).",
+        "en": "Sulfa allergy, recent TMP-SMX exposure, or warfarin/ACEi/ARB/K+-sparing therapy (CrCl >= 30): prescribe nitrofurantoin 100 mg BID x 5 d or fosfomycin 3 g x 1 avoiding TMP-SMX (verify 2026-12-09 Bill 67 date if no <= 5 yr Rx)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "patient_sex", "equals": "female" },
+          { "questionId": "age_years", "gte": 14 },
+          { "questionId": "pyelonephritis_or_urosepsis_signs", "equals": false },
+          { "questionId": "pregnant_or_possible", "equals": false },
+          { "questionId": "catheter_urologic_or_immune", "equals": false },
+          { "questionId": "recurrent_uti_episodes", "equals": false },
+          { "questionId": "vaginitis_or_sti_symptoms", "equals": false },
+          { "questionId": "classic_cystitis_symptoms", "equals": true },
+          { "questionId": "renal_function_crcl", "equals": "gte-30" },
+          { "questionId": "antibiotic_allergy_or_resistance", "in": ["none", "sulfa-allergy-or-tmpsmx-risk"] },
+          { "questionId": "prior_uti_dx_rx_5yr", "in": ["within-5yr", "none-or-over-5yr"] }
+        ],
+        "any": [
+          { "questionId": "antibiotic_allergy_or_resistance", "equals": "sulfa-allergy-or-tmpsmx-risk" },
+          { "questionId": "warfarin_or_hyperkalemia_meds", "equals": true }
+        ]
+      },
+      "citationRef": "inesss-guo-iu"
+    },
+    {
+      "id": "initiate-uncomplicated-cystitis-first-line",
+      "priority": 50,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer le traitement de 1re intention (nitrofurantoïne 5 j, TMP-SMX 3 j ou fosfomycine 1 dose)", "en": "Initiate first-line cystitis therapy (nitrofurantoin 5 d, TMP-SMX 3 d, or fosfomycin 1 dose)" },
+      "rationale": {
+        "fr": "Femme >= 14 ans admissible (ClCr >= 30, sans allergie ni interaction warfarine/K+) : nitrofurantoïne 100 mg BID x 5 j privilégiée (TMP-SMX DS BID x 3 j ou fosfomycine 3 g x 1 en alternative). Autonome dès le 2026-12-09 (PL 67) même sans ordonnance <= 5 ans.",
+        "en": "Eligible female >= 14 yr (CrCl >= 30, no allergy or warfarin/K+ interaction): nitrofurantoin 100 mg BID x 5 d preferred (TMP-SMX DS BID x 3 d or fosfomycin 3 g x 1 alternatives). Autonomous from 2026-12-09 (Bill 67) even without prior <= 5 yr Rx."
+      },
+      "when": {
+        "all": [
+          { "questionId": "patient_sex", "equals": "female" },
+          { "questionId": "age_years", "gte": 14 },
+          { "questionId": "pyelonephritis_or_urosepsis_signs", "equals": false },
+          { "questionId": "pregnant_or_possible", "equals": false },
+          { "questionId": "catheter_urologic_or_immune", "equals": false },
+          { "questionId": "recurrent_uti_episodes", "equals": false },
+          { "questionId": "vaginitis_or_sti_symptoms", "equals": false },
+          { "questionId": "classic_cystitis_symptoms", "equals": true },
+          { "questionId": "renal_function_crcl", "equals": "gte-30" },
+          { "questionId": "antibiotic_allergy_or_resistance", "equals": "none" },
+          { "questionId": "warfarin_or_hyperkalemia_meds", "equals": false },
+          { "questionId": "prior_uti_dx_rx_5yr", "in": ["within-5yr", "none-or-over-5yr"] }
+        ]
+      },
+      "citationRef": "inesss-guo-iu"
+    },
+    {
+      "id": "complete-uti-screening-fallback",
+      "priority": 90,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Compléter l’évaluation clinique et exclure toute complication avant de prescrire", "en": "Complete clinical triage and complication screening before prescribing" },
+      "rationale": {
+        "fr": "Confirmer le sexe, l’âge (>= 14 ans), les symptômes typiques, la ClCr et l’absence de fièvre, grossesse, sonde, récidives fréquentes ou vaginite/ITSS avant toute prescription.",
+        "en": "Confirm sex, age (>= 14 yr), typical cystitis symptoms, CrCl, and absence of fever, pregnancy, catheter, frequent recurrences, or vaginitis/STI prior to prescribing."
+      },
+      "when": { "fallback": true },
+      "citationRef": "inesss-guo-iu"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "nitrofurantoin-monohydrate-macrocrystals",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Nitrofurantoin (monohydrate/macrocrystals)",
+      "route": "PO",
+      "regimen": { "fr": "100 mg PO BID avec aliments", "en": "100 mg PO BID with food" },
+      "duration": { "fr": "5 jours", "en": "5 days" },
+      "cautions": {
+        "fr": "Éviter si ClCr < 30 mL/min (inefficace dans l’urine et risque de toxicité pulmonaire/neuropathie); éviter à terme en grossesse (>= 38 sem.) et en déficit G6PD; colore l’urine en brun.",
+        "en": "Avoid if CrCl < 30 mL/min (inadequate urinary levels and pulmonary/neuropathy toxicity risk); avoid near term in pregnancy (>= 38 wks) and G6PD deficiency; harmlessly darkens urine."
+      },
+      "citationRef": "inesss-guo-iu"
+    },
+    {
+      "id": "tmpsmx-ds-cystitis",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Trimethoprim / Sulfamethoxazole (TMP-SMX)",
+      "route": "PO",
+      "regimen": { "fr": "160 mg / 800 mg (DS) : 1 comprimé PO BID", "en": "160 mg / 800 mg (DS): 1 tablet PO BID" },
+      "duration": { "fr": "3 jours", "en": "3 days" },
+      "cautions": {
+        "fr": "Éviter si allergie aux sulfamidés, résistance locale d’E. coli >= 20 %, usage récent (< 3 mois), ClCr < 15–30 mL/min ou 1er trimestre/terme de grossesse. Interaction majeure avec warfarine (RNI), IECA/ARA (hyperkaliémie) et méthotrexate.",
+        "en": "Avoid in sulfonamide allergy, local E. coli resistance >= 20%, recent use (< 3 mo), CrCl < 15–30 mL/min, or 1st-trimester/term pregnancy. Major interactions with warfarin (INR), ACEi/ARB (hyperkalemia), and methotrexate."
+      },
+      "citationRef": "inesss-guo-iu"
+    },
+    {
+      "id": "fosfomycin-tromethamine-single-dose",
+      "line": "first-line",
+      "population": "renal-adjusted",
+      "medicationInn": "Fosfomycin tromethamine",
+      "route": "PO",
+      "regimen": { "fr": "3 g (1 sachet) dissous dans un demi-verre d’eau froide PO en dose unique", "en": "3 g (1 sachet) dissolved in half glass of cold water PO as a single dose" },
+      "duration": { "fr": "1 dose unique", "en": "Single dose" },
+      "cautions": {
+        "fr": "Option si allergies multiples, évitement nitrofurantoïne/TMP-SMX ou ClCr >= 30; si ClCr < 30 mL/min ou dialyse, coordonner avis MD/IPS (bénéfice-risque, élimination réduite). Éradication légèrement moindre que nitrofurantoïne 5 j; éviter le métoclopramide.",
+        "en": "Option for multiple allergies, nitrofurantoin/TMP-SMX avoidance, or CrCl >= 30; if CrCl < 30 mL/min or dialysis, coordinate MD/NP benefit-risk review (reduced clearance). Slightly lower cure rate than 5-day nitrofurantoin; avoid metoclopramide."
+      },
+      "citationRef": "inesss-guo-iu"
+    },
+    {
+      "id": "phenazopyridine-or-acetaminophen-adjunct",
+      "line": "supportive",
+      "population": "adult",
+      "medicationInn": "Acetaminophen (or Phenazopyridine short-term)",
+      "route": "PO",
+      "regimen": { "fr": "Acétaminophène 500–1000 mg PO q6h PRN (max 4 g/j) pour inconfort sus-pubien; phénazopyridine max 48 h si dysurie sévère", "en": "Acetaminophen 500–1000 mg PO q6h PRN (max 4 g/d) for suprapubic pain; phenazopyridine max 48 h if severe dysuria" },
+      "duration": { "fr": "1 à 2 jours (phénazopyridine max 48 h)", "en": "1 to 2 days (phenazopyridine max 48 h)" },
+      "cautions": {
+        "fr": "Éviter la phénazopyridine si ClCr < 50 mL/min ou déficit G6PD (colore l’urine en orange vif et tache les lentilles cornéennes); ne jamais masquer une absence de réponse à l’antibiotique.",
+        "en": "Avoid phenazopyridine if CrCl < 50 mL/min or G6PD deficiency (turns urine bright orange and stains contact lenses); never mask antibiotic non-response."
+      },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "hydration-and-voiding-habits",
+      "label": {
+        "fr": "Assurer une bonne hydratation orale, ne pas retenir les mictions, uriner après les relations sexuelles et essuyer d’avant en arrière.",
+        "en": "Maintain adequate oral hydration, avoid delaying voiding, void after sexual intercourse, and wipe front-to-back."
+      },
+      "citationRef": "inesss-urinary-portal"
+    },
+    {
+      "id": "complete-full-antibiotic-course",
+      "label": {
+        "fr": "Compléter toute la durée prescrite (5 j nitrofurantoïne ou 3 j TMP-SMX) même si la brûlure disparaît dès 24–48 heures, et éviter les spermicides ou douches vaginales irritantes.",
+        "en": "Complete the full prescribed antibiotic course (5 d nitrofurantoin or 3 d TMP-SMX) even if burning resolves in 24–48 h, and avoid spermicides or vaginal douching."
+      },
+      "citationRef": "inesss-guo-iu"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "fu-48-72h-symptom-response",
+      "timeframe": { "fr": "48 à 72 heures", "en": "48 to 72 hours" },
+      "criteria": {
+        "fr": "Amélioration franche de la dysurie, de la pollakiurie et de l’urgence mictionnelle, sans apparition de fièvre ni de douleur lombaire.",
+        "en": "Clear improvement in dysuria, frequency, and urgency without fever or flank pain."
+      },
+      "actionIfNotImproved": {
+        "fr": "Orienter vers le médecin ou l’IPS pour culture d’urine et ajustement selon antibiogramme; diriger d’urgence (911/hôpital) si fièvre, frissons, douleur au flanc ou vomissements.",
+        "en": "Refer to physician or NP for urine culture and susceptibility-guided therapy; direct urgently (911/ED) if fever, rigors, flank pain, or vomiting emerges."
+      },
+      "citationRef": "inesss-guo-iu"
+    },
+    {
+      "id": "fu-recurrence-monitoring",
+      "timeframe": { "fr": "Fin de traitement et prévention des récidives", "en": "End of therapy and recurrence watch" },
+      "criteria": {
+        "fr": "Disparition complète des symptômes urinaires et absence de candidose vulvovaginale secondaire post-antibiotique.",
+        "en": "Complete resolution of urinary symptoms and absence of secondary post-antibiotic vaginal candidiasis."
+      },
+      "actionIfNotImproved": {
+        "fr": "En cas de rechute rapide (< 2–4 sem.) ou d’atteinte du seuil >= 2 en 6 mois / >= 3 en 12 mois, référer au médecin pour culture et bilan urologique/prophylactique.",
+        "en": "If early relapse (< 2–4 wks) or threshold >= 2 in 6 mo / >= 3 in 12 mo is reached, refer to MD for urine culture and recurrent-UTI evaluation."
+      },
+      "citationRef": "inesss-urinary-portal"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "screen-pyelonephritis-911", "label": { "fr": "Exclure fièvre, douleur au flanc/CVA, frissons et vomissements (pyélonéphrite / urosepsis -> 911).", "en": "Rule out fever, flank/CVA pain, rigors, and vomiting (pyelonephritis / urosepsis -> 911)." }, "citationRef": "inesss-guo-iu" },
+    { "id": "verify-female-14-and-exclusions", "label": { "fr": "Confirmer sexe féminin, âge >= 14 ans, absence de grossesse, sonde, anomalie urologique, récidives fréquentes et vaginite/ITSS.", "en": "Confirm female sex, age >= 14 yr, and absence of pregnancy, catheter, urologic anomaly, frequent recurrence, and vaginitis/STI." }, "citationRef": "opq-pl67" },
+    { "id": "check-crcl-allergies-interactions", "label": { "fr": "Vérifier ClCr (éviter nitrofurantoïne si < 30 mL/min), allergies, interactions TMP-SMX et planifier suivi à 48–72 h.", "en": "Check CrCl (avoid nitrofurantoin if < 30 mL/min), allergies, TMP-SMX interactions, and set 48–72 h follow-up." }, "citationRef": "inesss-guo-iu" }
+  ],
+  "actionTemplates": [
+    { "id": "record-uti-assessment", "label": { "fr": "Consigner le triage pyélonéphrite/exclusions, la ClCr, l’antibiotique et le suivi 48–72 h au dossier local chiffré.", "en": "Document pyelonephritis/exclusion screen, CrCl, antibiotic choice, and 48–72 h follow-up in local encrypted file." } },
+    { "id": "notify-prescriber-uti", "label": { "fr": "Transmettre l’avis de prescription ou de référence médicale au médecin traitant / IPS.", "en": "Transmit prescription notice or medical referral summary to treating physician / NP." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-infection-urinaire-chez-la-femme"
+  ]
+}

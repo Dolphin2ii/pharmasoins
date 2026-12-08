@@ -3,9 +3,29 @@
 // Strictly strips all identifying fields before any outbound AI request and verifies
 // every clinical citation against protocols/references-catalog.json.
 
+import {
+  OPENCODE_GO_DEFAULT_BASE_URL,
+  OPENCODE_GO_DEFAULT_MODEL,
+  AI_PROVIDERS,
+  modelDisplayLabel,
+  modelReasoningKind,
+  sanitizeUserAiConfig,
+  extractUserAiFromHeaders,
+  computeClinicalReasoningEffort,
+  invokeClinicalAi,
+  testAiConnection,
+  exchangeOpenRouterPkce,
+  getPublicAiStatus,
+  resetPoolState,
+} from './ai-provider.mjs';
 import { REFERENCES_CATALOG } from './references-catalog-data.mjs';
 import { searchReferences } from './references-catalog.mjs';
-import { AQPP_DISCLAIMER, matchAqppClaimabilityRules } from './aqpp-claimability-data.mjs';
+import {
+  AQPP_DISCLAIMER,
+  buildCompactDecisionTreeGuidance,
+  matchAqppClaimabilityRules,
+} from './aqpp-claimability-data.mjs';
+import { fetchClinicalKnowledgeContext, isSafePublicHttpsUrl } from './dkg-rag.mjs';
 import {
   SUPPORTED_LOCALES,
   LOCALE_LANGUAGE_NAMES,
@@ -31,20 +51,88 @@ export {
   ingestClinicalData,
   formatStructuredClinicalNote,
 } from './ai-workflow-assist.mjs';
+export {
+  OPENCODE_GO_DEFAULT_BASE_URL,
+  OPENCODE_GO_DEFAULT_MODEL,
+  AI_PROVIDERS,
+  modelDisplayLabel,
+  modelReasoningKind,
+  sanitizeUserAiConfig,
+  extractUserAiFromHeaders,
+  computeClinicalReasoningEffort,
+  invokeClinicalAi,
+  testAiConnection,
+  exchangeOpenRouterPkce,
+  getPublicAiStatus,
+  resetPoolState,
+  fetchClinicalKnowledgeContext,
+};
 
 export const AI_PRIVACY_NOTICE = 'Jamais envoyé à l’IA : nom, RAMQ, téléphone, courriel, adresse et photos.';
-export const OPENCODE_GO_DEFAULT_BASE_URL = 'https://opencode.ai/zen/go/v1';
-export const OPENCODE_GO_DEFAULT_MODEL = 'deepseek-v4.1-flash';
+
+export function localAiMeta(effortRes = null, fallbackMeta = null) {
+  return {
+    provider: 'local',
+    providerLabel: 'Protocoles locaux QC',
+    model: 'protocol-qc-v1',
+    modelDisplay: 'Protocoles locaux QC',
+    tier: 'local',
+    reasoningEffort: effortRes?.effort === 'high' ? 'high' : 'low',
+    reasoningReasons: Array.isArray(effortRes?.reasons) ? effortRes.reasons : [],
+    noTraining: true,
+    zdrGuaranteed: true,
+    zdrEnforced: true,
+    privacySummaryFr: 'Traitement 100 % local sans appel réseau externe.',
+    ...(fallbackMeta?.byokError ? { byokError: fallbackMeta.byokError, fallbackUsed: true } : {}),
+    ...(fallbackMeta?.zdrFallbackBlocked ? { zdrFallbackBlocked: true } : {}),
+  };
+}
 
 const CATEGORIES = new Set(['consultation', 'voyage', 'cou', 'vaccination', 'nouveau-dossier']);
 const QUESTION_GROUPS = new Set(['red_flags', 'clinical', 'context', 'tried']);
 const QUESTION_TYPES = new Set(['yesno', 'single', 'multi', 'text', 'scale']);
 const TRIAGE_LEVELS = new Set(['pharmacy-treatable', 'further-assessment', 'medical-referral', 'emergency-911']);
 
-const RAMQ_TEXT_RE = /\b[A-Z]{4}\s?\d{4}\s?\d{4}\b/gi;
+const RAMQ_TEXT_RE = /(?<![\p{L}\p{N}])[A-Z]{4}[\s-]?\d{4}[\s-]?\d{4}(?![\p{L}\p{N}])/giu;
 const EMAIL_TEXT_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
-const PHONE_TEXT_RE = /\b(?:\+?1[-.\s]?)?(?:\(?\d{3}\)?[-.\s]?)\d{3}[-.\s]\d{4}\b/g;
-const POSTAL_TEXT_RE = /\b[ABCEGHJKLMNPRSTVXY]\d[ABCEGHJKLMNPRSTVWXYZ]\s?\d[ABCEGHJKLMNPRSTVWXYZ]\d\b/gi;
+const PHONE_TEXT_RE = /(?<![\p{N}])(?:\+?1[-.\s]?)?(?:\(\d{3}\)|\d{3})[-.\s]?\d{3}[-.\s]?\d{4}(?![\p{N}])/gu;
+const POSTAL_TEXT_RE = /(?<![\p{L}\p{N}])[ABCEGHJKLMNPRSTVXY]\d[ABCEGHJKLMNPRSTVWXYZ][\s-]?\d[ABCEGHJKLMNPRSTVWXYZ]\d(?![\p{L}\p{N}])/giu;
+const DOB_TEXT_RE = /(?<![\p{N}])(?:(?:19\d{2}|20[0-2]\d)[-/.](?:0[1-9]|1[0-2])[-/.](?:0[1-9]|[12]\d|3[01])|(?:0[1-9]|[12]\d|3[01])[-/.](?:0[1-9]|1[0-2])[-/.](?:19\d{2}|20[0-2]\d))(?![\p{N}])/gu;
+const STREET_ADDRESS_RE = /(?<![\p{L}\p{N}])\d{1,5}(?:\s*-\s*\d{1,5})?\s+(?:rue|avenue|ave\.?|boul\.?|boulevard|chemin|ch\.?|rang|route|place|allée|allee|côte|cote|montée|montee|street|st\.?|road|rd\.?|drive|dr\.?)\s+[\p{L}\p{N}'’.-]+(?:\s+[\p{L}\p{N}'’.-]+){0,3}(?![\p{L}\p{N}])/giu;
+
+const ACCENT_FOLD_MAP = {
+  a: '[aàâäáãå]',
+  c: '[cç]',
+  e: '[eéèêë]',
+  i: '[iîïíì]',
+  n: '[nñ]',
+  o: '[oôöóòõ]',
+  u: '[uûüúù]',
+  y: '[yÿý]',
+};
+
+function strictFiniteNum(val, { positive = false, min = -Infinity, max = Infinity } = {}) {
+  if (val === null || val === undefined || typeof val === 'boolean') return null;
+  if (typeof val === 'string' && !val.trim()) return null;
+  const n = Number(typeof val === 'string' ? val.replace(',', '.') : val);
+  if (!Number.isFinite(n)) return null;
+  if (positive && n <= 0) return null;
+  if (n < min || n > max) return null;
+  return n;
+}
+
+function buildAccentInsensitiveTokenRegex(token) {
+  const folded = String(token ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+  if (folded.length < 3) return null;
+  const pattern = Array.from(folded)
+    .map((ch) => ACCENT_FOLD_MAP[ch] ?? ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('');
+  return new RegExp(`(?<![\\p{L}\\p{N}])${pattern}(?![\\p{L}\\p{N}])`, 'giu');
+}
 
 function isObj(v) {
   return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -132,7 +220,9 @@ function computeAgeYearsFromDob(dob) {
   const year = Number(m[1]);
   const month = Number(m[2]);
   const day = Number(m[3]);
-  if (year < 1900 || year > now.getUTCFullYear()) return null;
+  if (year < 1900 || year > now.getUTCFullYear() || month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  if (dt.getUTCFullYear() !== year || dt.getUTCMonth() !== month - 1 || dt.getUTCDate() !== day) return null;
   let age = now.getUTCFullYear() - year;
   const curMonth = now.getUTCMonth() + 1;
   if (curMonth < month || (curMonth === month && now.getUTCDate() < day)) age -= 1;
@@ -146,11 +236,13 @@ export function scrubTextForAi(value, max = 1200, bannedTokens = []) {
     .replace(RAMQ_TEXT_RE, '[masqué]')
     .replace(EMAIL_TEXT_RE, '[masqué]')
     .replace(PHONE_TEXT_RE, '[masqué]')
-    .replace(POSTAL_TEXT_RE, '[masqué]');
+    .replace(POSTAL_TEXT_RE, '[masqué]')
+    .replace(DOB_TEXT_RE, '[masqué]')
+    .replace(STREET_ADDRESS_RE, '[masqué]');
   for (const token of bannedTokens) {
-    if (typeof token !== 'string' || token.length < 3) continue;
-    const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    out = out.replace(new RegExp(`\\b${escaped}\\b`, 'gi'), '[masqué]');
+    if (typeof token !== 'string' || token.trim().length < 3) continue;
+    const rx = buildAccentInsensitiveTokenRegex(token);
+    if (rx) out = out.replace(rx, '[masqué]');
   }
   return out;
 }
@@ -192,18 +284,18 @@ function sanitizeVitals(vitals) {
   return vitals.slice(0, 12).filter(isObj).map((v) => ({
     kind: cleanStr(v.kind || '', 40),
     measuredOn: cleanStr(v.measuredOn || '', 20),
-    sbp: Number.isFinite(Number(v.sbp)) ? Number(v.sbp) : null,
-    dbp: Number.isFinite(Number(v.dbp)) ? Number(v.dbp) : null,
-    glucose: Number.isFinite(Number(v.glucose)) ? Number(v.glucose) : null,
+    sbp: strictFiniteNum(v.sbp, { positive: true, min: 40, max: 300 }),
+    dbp: strictFiniteNum(v.dbp, { positive: true, min: 20, max: 200 }),
+    glucose: strictFiniteNum(v.glucose, { positive: true, min: 0.5, max: 60 }),
     unit: cleanStr(v.unit || '', 16),
   }));
 }
 
-function sanitizeLabs(labs) {
+function sanitizeLabs(labs, bannedTokens = []) {
   if (!Array.isArray(labs)) return [];
   return labs.slice(0, 24).filter(isObj).map((l) => ({
-    name: scrubTextForAi(l.name || l.analyte || '', 80),
-    value: l.value !== undefined && l.value !== null ? scrubTextForAi(String(l.value), 32) : '',
+    name: scrubTextForAi(l.name || l.analyte || '', 80, bannedTokens),
+    value: l.value !== undefined && l.value !== null ? scrubTextForAi(String(l.value), 32, bannedTokens) : '',
     unit: cleanStr(l.unit || '', 24),
     date: cleanStr(l.date || '', 20),
   })).filter((l) => l.name && l.value);
@@ -496,6 +588,42 @@ export function parseClinicalTextOffline(text, measuredDate) {
   };
 }
 
+const ADDRESS_STOP_WORDS = new Set([
+  'rue', 'avenue', 'ave', 'boulevard', 'boul', 'chemin', 'rang', 'route', 'place',
+  'allee', 'allée', 'cote', 'côte', 'montee', 'montée', 'street', 'road', 'drive',
+  'apt', 'app', 'appartement', 'suite', 'bureau', 'montreal', 'montréal', 'quebec',
+  'québec', 'laval', 'longueuil', 'gatineau', 'sherbrooke', 'canada', 'saint', 'sainte',
+]);
+
+export function extractBannedTokens(input = {}) {
+  const src = isObj(input) ? input : {};
+  const form = isObj(src.form) ? src.form : {};
+  const identity = isObj(src.identity) ? src.identity : (isObj(form.identity) ? form.identity : {});
+  const nameTokens = [identity.firstName, identity.lastName, identity.fullName, src.firstName, src.lastName]
+    .flatMap((v) => {
+      const s = String(v ?? '').trim();
+      return s ? [s, ...s.split(/[\s'-]+/)] : [];
+    })
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 3);
+  const directTokens = [
+    identity.ramq,
+    identity.phone,
+    identity.email,
+    identity.dateOfBirth,
+    identity.address,
+    identity.street,
+    identity.postalCode,
+  ]
+    .map((v) => String(v ?? '').trim())
+    .filter((s) => s.length >= 4);
+  const addrWordTokens = [identity.address, identity.street]
+    .flatMap((v) => String(v ?? '').split(/[\s,]+/))
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 4 && !/^\d+$/.test(s) && !ADDRESS_STOP_WORDS.has(s.toLowerCase()));
+  return [...new Set([...nameTokens, ...directTokens, ...addrWordTokens])];
+}
+
 /**
  * Strictly allowlist and scrub clinical fields for outbound AI processing.
  * Explicitly excludes names, RAMQ, DOB, phone, email, address, postal code, and photos.
@@ -510,19 +638,14 @@ export function scrubClinicalPayloadForAi(input = {}) {
   const rawLocale = src.locale ?? form.locale;
   const locale = SUPPORTED_LOCALES.includes(rawLocale) ? rawLocale : 'fr';
   const category = normalizeCategory(src.category ?? answers.category ?? form.intent);
-  const bannedTokens = [...new Set(
-    [identity.firstName, identity.lastName, identity.fullName, src.firstName, src.lastName]
-      .flatMap((v) => String(v ?? '').split(/\s+/))
-      .map((s) => s.trim())
-      .filter((s) => s.length >= 3),
-  )];
+  const bannedTokens = extractBannedTokens(src);
   const motif = scrubTextForAi(
     src.motif ?? answers.reason ?? '',
     1000,
     bannedTokens,
   );
-  const rawAge = Number(src.ageYears);
-  const ageYears = Number.isInteger(rawAge) && rawAge >= 0 && rawAge <= 120
+  const rawAge = strictFiniteNum(src.ageYears, { min: 0, max: 120 });
+  const ageYears = rawAge !== null && Number.isInteger(rawAge)
     ? rawAge
     : computeAgeYearsFromDob(identity.dateOfBirth);
 
@@ -540,10 +663,8 @@ export function scrubClinicalPayloadForAi(input = {}) {
     motif,
     ageYears,
     sex,
-    weightKg: Number.isFinite(Number(src.weightKg ?? identity.weightKg ?? clinical.weightKg))
-      ? Number(src.weightKg ?? identity.weightKg ?? clinical.weightKg) : null,
-    heightCm: Number.isFinite(Number(src.heightCm ?? identity.heightCm ?? clinical.heightCm))
-      ? Number(src.heightCm ?? identity.heightCm ?? clinical.heightCm) : null,
+    weightKg: strictFiniteNum(src.weightKg ?? identity.weightKg ?? clinical.weightKg, { positive: true, min: 1, max: 400 }),
+    heightCm: strictFiniteNum(src.heightCm ?? identity.heightCm ?? clinical.heightCm, { positive: true, min: 30, max: 260 }),
     pregnant: pickClean(src.pregnant ?? identity.pregnant, 40),
     breastfeeding: pickClean(src.breastfeeding ?? identity.breastfeeding, 40),
     allergies: pickClean(src.allergies ?? identity.allergies ?? answers.allergies, 400),
@@ -555,7 +676,7 @@ export function scrubClinicalPayloadForAi(input = {}) {
     otcNatural: pickClean(src.otcNatural ?? answers.otcNaturalDetails ?? answers.otcNatural, 300),
     onset: pickClean(answers.onset, 120),
     course: pickClean(answers.course, 80),
-    intensity: Number.isFinite(Number(answers.intensity)) ? Number(answers.intensity) : null,
+    intensity: strictFiniteNum(answers.intensity, { min: 0, max: 10 }),
     location: pickClean(answers.location, 120),
     tried: pickClean(answers.tried, 400),
     associated: pickClean(answers.associated, 400),
@@ -564,7 +685,7 @@ export function scrubClinicalPayloadForAi(input = {}) {
       ? clinical.conditions.slice(0, 12).map((c) => scrubTextForAi(String(c?.label ?? c ?? ''), 120, bannedTokens)).filter(Boolean)
       : [],
     vitals: sanitizeVitals(clinical.vitals ?? src.vitals),
-    labs: sanitizeLabs(clinical.labs ?? src.labs),
+    labs: sanitizeLabs(clinical.labs ?? src.labs, bannedTokens),
     pharmacistClarification: scrubTextForAi(
       src.pharmacistClarification ?? clinical.pharmacistClarification ?? '',
       1500,
@@ -580,57 +701,32 @@ function stripJsonFences(text) {
 }
 
 /**
- * Call OpenCode Go chat completions endpoint using DeepSeek V4.1 Flash (reasoning_effort: 'low').
+ * Call clinical AI adapter across BYOK / OpenCode Go default / free zero-training fallback pool.
  * Returns parsed JSON object or null when unconfigured / unreachable / invalid.
  */
-export async function callOpenCodeGo({ env, messages, maxTokens = 4000, timeoutMs = 35_000, fetchImpl = fetch } = {}) {
-  const apiKey = typeof env?.OPENCODE_GO_API_KEY === 'string' ? env.OPENCODE_GO_API_KEY.trim() : '';
-  if (apiKey.length < 8) return null;
-  const boundedTimeout = Math.max(100, Number(timeoutMs) || 35_000);
-  const baseUrl = String(env?.OPENCODE_GO_BASE_URL || OPENCODE_GO_DEFAULT_BASE_URL).trim().replace(/\/+$/, '');
-  const model = String(env?.OPENCODE_GO_MODEL || OPENCODE_GO_DEFAULT_MODEL).trim() || OPENCODE_GO_DEFAULT_MODEL;
-  const sessionId = typeof globalThis.crypto?.randomUUID === 'function'
-    ? `ses_${globalThis.crypto.randomUUID().replace(/-/g, '')}`
-    : `ses_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
-  const controller = typeof AbortController === 'function' ? new AbortController() : null;
-  const timer = controller
-    ? globalThis.setTimeout(() => {
-        try {
-          controller.abort(new DOMException('Timeout', 'TimeoutError'));
-        } catch {
-          controller.abort();
-        }
-      }, boundedTimeout)
-    : null;
-  try {
-    const res = await fetchImpl(`${baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${apiKey}`,
-        'content-type': 'application/json',
-        'x-opencode-session': sessionId,
-      },
-      body: JSON.stringify({
-        model,
-        reasoning_effort: 'low',
-        temperature: 0.2,
-        max_tokens: maxTokens,
-        response_format: { type: 'json_object' },
-        messages,
-      }),
-      ...(controller ? { signal: controller.signal } : {}),
-    });
-    if (!res?.ok) return null;
-    const payload = await res.json().catch(() => null);
-    const content = payload?.choices?.[0]?.message?.content;
-    if (typeof content !== 'string' || !content.trim()) return null;
-    const parsed = JSON.parse(stripJsonFences(content));
-    return isObj(parsed) ? parsed : null;
-  } catch {
-    return null;
-  } finally {
-    if (timer !== null) globalThis.clearTimeout(timer);
-  }
+export async function callOpenCodeGo({
+  env,
+  userAi = null,
+  task = 'analyze',
+  messages,
+  reasoningEffort = 'low',
+  reasoningReasons = [],
+  maxTokens = 4000,
+  timeoutMs = 35_000,
+  fetchImpl = fetch,
+} = {}) {
+  const res = await invokeClinicalAi({
+    env,
+    userAi,
+    task,
+    messages,
+    reasoningEffort,
+    reasoningReasons,
+    maxTokens,
+    timeoutMs,
+    fetchImpl,
+  });
+  return res?.data ?? null;
 }
 
 function fold(str) {
@@ -999,7 +1095,7 @@ export function questionsMatchLocale(questions, locale) {
  * Uses OpenCode Go DeepSeek V4.1 Flash (reasoning_effort: 'low') when OPENCODE_GO_API_KEY
  * is set, falling back deterministically to structured Quebec pharmacy protocols.
  */
-export async function generateAdaptiveQuestions(input = {}, { env = null, fetchImpl = fetch, timeoutMs = 15_000 } = {}) {
+export async function generateAdaptiveQuestions(input = {}, { env = null, userAi = null, fetchImpl = fetch, timeoutMs = 15_000 } = {}) {
   const scrubbed = scrubClinicalPayloadForAi(input);
   const { locale, category, motif } = scrubbed;
   const topic = detectConsultationTopic(motif, category);
@@ -1012,6 +1108,7 @@ export async function generateAdaptiveQuestions(input = {}, { env = null, fetchI
       ok: true,
       source: 'protocol-local',
       model: 'protocol-qc-v1',
+      aiMeta: localAiMeta(),
       category,
       topicLabel: fallback.topicLabel,
       questions: fallback.questions,
@@ -1037,8 +1134,17 @@ export async function generateAdaptiveQuestions(input = {}, { env = null, fetchI
     languageName,
   });
 
-  const aiReply = await callOpenCodeGo({
+  const effortRes = computeClinicalReasoningEffort({
+    task: 'questions',
+    scrubbed,
+    userPreference: userAi?.reasoningMode,
+  });
+  const aiRes = await invokeClinicalAi({
     env,
+    userAi,
+    task: 'questions',
+    reasoningEffort: effortRes.effort,
+    reasoningReasons: effortRes.reasons,
     fetchImpl,
     maxTokens: 4000,
     timeoutMs,
@@ -1047,6 +1153,7 @@ export async function generateAdaptiveQuestions(input = {}, { env = null, fetchI
       { role: 'user', content: userPrompt },
     ],
   });
+  const aiReply = aiRes?.data ?? null;
 
   const aiQuestions = sanitizeAiQuestions(aiReply?.questions, locale, topic);
   if (aiQuestions && questionsMatchLocale(aiQuestions, locale)) {
@@ -1063,8 +1170,9 @@ export async function generateAdaptiveQuestions(input = {}, { env = null, fetchI
         : fallback.topicLabel;
       return {
         ok: true,
-        source: 'opencode-go',
-        model: String(env?.OPENCODE_GO_MODEL || OPENCODE_GO_DEFAULT_MODEL),
+        source: aiRes.source,
+        model: aiRes.model,
+        aiMeta: aiRes.aiMeta,
         category,
         topicLabel: safeTopicLabel,
         questions,
@@ -1078,6 +1186,7 @@ export async function generateAdaptiveQuestions(input = {}, { env = null, fetchI
     ok: true,
     source: 'protocol-local',
     model: 'protocol-qc-v1',
+    aiMeta: localAiMeta(effortRes, aiRes?.aiMeta),
     category,
     topicLabel: fallback.topicLabel,
     questions: fallback.questions,
@@ -1178,34 +1287,41 @@ function computeClinicalSignals(scrubbed, topic) {
 
   const scores = [];
   if (topic === 'pharyngitis') {
-    let centor = 0;
-    const qaMap = new Map(scrubbed.dynamicQa.map((q) => [q.id, fold(q.answer)]));
-    const hasYes = (id) => ['oui', 'yes'].includes(qaMap.get(id) ?? '');
-    if (hasYes('throat_fever')) centor += 1;
-    if (qaMap.get('throat_cough') === 'non' || qaMap.get('throat_cough') === 'no') centor += 1;
-    if (hasYes('throat_nodes')) centor += 1;
-    if (hasYes('throat_exudate')) centor += 1;
-    let ageAdj = 0;
-    if (scrubbed.ageYears !== null) {
-      if (scrubbed.ageYears >= 3 && scrubbed.ageYears <= 14) ageAdj = 1;
-      else if (scrubbed.ageYears >= 45) ageAdj = -1;
+    const isPediatricUnder3 = scrubbed.ageYears !== null && scrubbed.ageYears < 3;
+    if (isPediatricUnder3) {
+      redFlagsPresent.push(
+        scrubbed.locale === 'en'
+          ? 'Child under 3 years — excluded from pharmacy strep protocol (INESSS / PL 67); medical assessment required.'
+          : 'Enfant de moins de 3 ans — exclu du protocole pharyngite en pharmacie (INESSS / PL 67) ; évaluation médicale requise.',
+      );
+    } else {
+      let centor = 0;
+      const qaMap = new Map(scrubbed.dynamicQa.map((q) => [q.id, fold(q.answer)]));
+      const hasYes = (id) => ['oui', 'yes'].includes(qaMap.get(id) ?? '');
+      if (hasYes('throat_fever')) centor += 1;
+      if (qaMap.get('throat_cough') === 'non' || qaMap.get('throat_cough') === 'no') centor += 1;
+      if (hasYes('throat_nodes')) centor += 1;
+      if (hasYes('throat_exudate')) centor += 1;
+      let ageAdj = 0;
+      if (scrubbed.ageYears !== null) {
+        if (scrubbed.ageYears >= 3 && scrubbed.ageYears <= 14) ageAdj = 1;
+        else if (scrubbed.ageYears >= 45) ageAdj = -1;
+      }
+      const mcisaac = centor + ageAdj;
+      const finalScore = scrubbed.ageYears !== null ? mcisaac : centor;
+      const scoreName = scrubbed.ageYears !== null ? 'Score de McIsaac (Centor ajusté âge)' : 'Score de Centor (critères cliniques)';
+      scores.push({
+        id: 'centor_mcisaac',
+        name: scoreName,
+        label: scoreName,
+        score: finalScore,
+        max: scrubbed.ageYears !== null ? 5 : 4,
+        value: String(finalScore),
+        interpretation: finalScore <= 2
+          ? 'Risque faible (≤ 2) — test rapide (RADT) habituellement non indiqué sauf exposition symptomatique étroite à un cas SGA confirmé.'
+          : 'Score modéré à élevé (≥ 3) — test rapide antigénique (RADT) indiqué avant toute antibiothérapie selon le protocole INESSS.',
+      });
     }
-    const mcisaac = centor + ageAdj;
-    const finalScore = scrubbed.ageYears !== null ? mcisaac : centor;
-    const scoreName = scrubbed.ageYears !== null ? 'Score de McIsaac (Centor ajusté âge)' : 'Score de Centor (critères cliniques)';
-    scores.push({
-      id: 'centor_mcisaac',
-      name: scoreName,
-      label: scoreName,
-      score: finalScore,
-      max: scrubbed.ageYears !== null ? 5 : 4,
-      value: String(finalScore),
-      interpretation: finalScore <= 1
-        ? 'Risque très faible (< 10 %) d’infection à streptocoque du groupe A.'
-        : finalScore <= 3
-          ? 'Risque intermédiaire — test rapide antigénique (RADT) indiqué avant toute antibiothérapie.'
-          : 'Risque élevé — test rapide streptococcique indiqué selon protocole québécois.',
-    });
   }
 
   const attentionPoints = [...redFlagsPresent];
@@ -1239,43 +1355,122 @@ function computeClinicalSignals(scrubbed, topic) {
   return { redFlagsPresent, scores, attentionPoints: [...new Set(attentionPoints)].slice(0, 6) };
 }
 
-function verifyCatalogReferences(rawRefs, fallbackCandidates, motif) {
+function normalizeRefUrlKey(url) {
+  return String(url ?? '').trim().replace(/\/+$/, '');
+}
+
+function verifyCatalogReferences(rawRefs, fallbackCandidates, motif, dkgCitations = []) {
   const byId = new Map((REFERENCES_CATALOG.references ?? []).map((r) => [r.id, r]));
   const byUrl = new Map((REFERENCES_CATALOG.references ?? []).map((r) => [r.url, r]));
-  const verified = [];
-  const seen = new Set();
+  const verifiedDkg = [];
+  const dkgById = new Map();
+  const dkgByUrl = new Map();
+  const seenDkgUrls = new Set();
 
-  if (Array.isArray(rawRefs)) {
-    for (const entry of rawRefs.slice(0, 6)) {
-      const refObj = (isObj(entry) && (byId.get(entry.id) || byUrl.get(entry.url)))
-        || (typeof entry === 'string' && (byId.get(entry) || byUrl.get(entry)));
-      if (!refObj || seen.has(refObj.id)) continue;
-      seen.add(refObj.id);
-      verified.push({
-        id: refObj.id,
-        title: refObj.title,
-        authority: refObj.authority,
-        url: refObj.url,
-        accessType: refObj.accessType,
-        whyRelevant: cleanStr(isObj(entry) ? entry.whyRelevant || '' : '', 240)
-          || `Référence officielle ${refObj.authority} pertinente pour : ${motif || refObj.category}.`,
-      });
+  if (Array.isArray(dkgCitations)) {
+    for (const cite of dkgCitations) {
+      if (!isObj(cite)) continue;
+      const cleanUrl = typeof cite.url === 'string' ? cite.url.trim() : '';
+      if (!isSafePublicHttpsUrl(cleanUrl)) continue;
+      const urlKey = normalizeRefUrlKey(cleanUrl);
+      if (seenDkgUrls.has(urlKey)) continue;
+      seenDkgUrls.add(urlKey);
+      const id = cleanStr(String(cite.id || `dkg-${verifiedDkg.length + 1}`), 120) || `dkg-${verifiedDkg.length + 1}`;
+      const authority = cleanStr(String(cite.authority || 'Pharmasoins DKG'), 80) || 'Pharmasoins DKG';
+      const entry = {
+        id,
+        title: cleanStr(String(cite.title || authority || cleanUrl), 180) || cleanUrl,
+        authority,
+        url: cleanUrl,
+        accessType: cleanStr(String(cite.accessType || 'open'), 32) || 'open',
+        whyRelevant: cleanStr(String(cite.whyRelevant || ''), 240)
+          || `Référence clinique DKG (${authority}) pertinente pour : ${motif || 'consultation'}.`,
+        source: 'dkg-pharmasoins',
+      };
+      verifiedDkg.push(entry);
+      if (!dkgById.has(entry.id)) dkgById.set(entry.id, entry);
+      if (!dkgByUrl.has(urlKey)) dkgByUrl.set(urlKey, entry);
     }
   }
 
-  for (const refObj of fallbackCandidates) {
-    if (verified.length >= 4) break;
-    if (seen.has(refObj.id)) continue;
-    seen.add(refObj.id);
-    verified.push({
+  const verified = [];
+  const seenIds = new Set();
+  const seenUrls = new Set();
+  let catalogCount = 0;
+
+  const pushVerified = (item, isCatalog) => {
+    if (verified.length >= 6) return false;
+    const urlKey = normalizeRefUrlKey(item.url);
+    if (!item.id || !urlKey) return false;
+    if (seenIds.has(item.id) || seenUrls.has(urlKey)) return false;
+    seenIds.add(item.id);
+    seenUrls.add(urlKey);
+    verified.push(item);
+    if (isCatalog) catalogCount += 1;
+    return true;
+  };
+
+  // Reserve room for verified DKG citations when present while keeping catalog-verified refs.
+  const rawCatalogCap = verifiedDkg.length ? Math.max(4, 6 - Math.min(2, verifiedDkg.length)) : 6;
+  if (Array.isArray(rawRefs)) {
+    for (const entry of rawRefs.slice(0, 6)) {
+      if (verified.length >= 6) break;
+      const entryId = isObj(entry) ? entry.id : (typeof entry === 'string' ? entry : '');
+      const entryUrl = isObj(entry) ? entry.url : (typeof entry === 'string' ? entry : '');
+      const catObj = (entryId && byId.get(entryId)) || (entryUrl && byUrl.get(entryUrl));
+      if (catObj) {
+        if (catalogCount >= rawCatalogCap) continue;
+        pushVerified({
+          id: catObj.id,
+          title: catObj.title,
+          authority: catObj.authority,
+          url: catObj.url,
+          accessType: catObj.accessType,
+          whyRelevant: cleanStr(isObj(entry) ? entry.whyRelevant || '' : '', 240)
+            || `Référence officielle ${catObj.authority} pertinente pour : ${motif || catObj.category}.`,
+        }, true);
+        continue;
+      }
+      const dkgObj = (entryId && dkgById.get(entryId))
+        || (entryUrl && dkgByUrl.get(normalizeRefUrlKey(entryUrl)));
+      if (dkgObj) {
+        const customWhy = cleanStr(isObj(entry) ? entry.whyRelevant || '' : '', 240);
+        pushVerified(customWhy ? { ...dkgObj, whyRelevant: customWhy } : dkgObj, false);
+      }
+    }
+  }
+
+  const safeFallbacks = Array.isArray(fallbackCandidates) ? fallbackCandidates : [];
+  const minCatalogTarget = verifiedDkg.length ? Math.min(2, safeFallbacks.length) : Math.min(4, safeFallbacks.length);
+  for (const refObj of safeFallbacks) {
+    if (catalogCount >= minCatalogTarget || verified.length >= 6) break;
+    pushVerified({
       id: refObj.id,
       title: refObj.title,
       authority: refObj.authority,
       url: refObj.url,
       accessType: refObj.accessType,
       whyRelevant: `Référence officielle (${refObj.authority}) issue du catalogue Boîte à outils Pharmasoins.`,
-    });
+    }, true);
   }
+
+  for (const dkgObj of verifiedDkg) {
+    if (verified.length >= 6) break;
+    pushVerified(dkgObj, false);
+  }
+
+  for (const refObj of safeFallbacks) {
+    if (verified.length >= 4) break;
+    pushVerified({
+      id: refObj.id,
+      title: refObj.title,
+      authority: refObj.authority,
+      url: refObj.url,
+      accessType: refObj.accessType,
+      whyRelevant: `Référence officielle (${refObj.authority}) issue du catalogue Boîte à outils Pharmasoins.`,
+    }, true);
+  }
+
   return verified;
 }
 
@@ -1345,10 +1540,57 @@ function isTechLogisticsPlanItem(item) {
   return TECH_LOGISTICS_RE.test(fold([item.category, item.label, item.detail].map((v) => String(v ?? '')).join(' ')));
 }
 
-function deterministicAnalysis(scrubbed, topic, signals, candidateRefs, aqppCandidates = []) {
+const AI_CALCULATOR_IDS = ['bmi', 'clcr', 'egfr', 'frs'];
+const AI_CALCULATOR_SET = new Set(AI_CALCULATOR_IDS);
+
+function inferAiRelevantCalculators(scrubbed, topic, routineNewFile = false) {
+  if (routineNewFile) return [];
+  const relevant = new Set();
+  const labs = Array.isArray(scrubbed?.labs) ? scrubbed.labs : [];
+  const vitals = Array.isArray(scrubbed?.vitals) ? scrubbed.vitals : [];
+  const qaText = Array.isArray(scrubbed?.dynamicQa)
+    ? scrubbed.dynamicQa.map((q) => `${q.question ?? ''} ${q.answer ?? ''}`).join(' ')
+    : '';
+  const textBlob = fold([
+    scrubbed?.motif,
+    scrubbed?.tried,
+    scrubbed?.associated,
+    scrubbed?.pharmacistClarification,
+    ...(Array.isArray(scrubbed?.conditions) ? scrubbed.conditions : []),
+    qaText,
+    labs.map((l) => l?.name || '').join(' '),
+  ].filter(Boolean).join(' '));
+
+  const hasBp = vitals.some((v) => v?.kind === 'blood-pressure');
+  const hasCreat = labs.some((l) => /\b(creatinin|dfg|egfr)\b/.test(fold(l?.name)));
+  const hasLipidsOrA1c = labs.some((l) => /\b(chol|hdl|ldl|hba1c)\b/.test(fold(l?.name)));
+
+  if (topic === 'cou' || /\b(poids|obesit|surpoids|imc|bmi|contracept|levonorgestrel|ulipristal|glp1|semaglutide|ozempic|wegovy|pediatr|enfant)\b/.test(textBlob)) {
+    relevant.add('bmi');
+  }
+  if (
+    topic === 'uti' || topic === 'anticoag' || hasCreat
+    || /\b(rein|renal|nephr|irc|ckd|dfg|dfge|clcr|creatinin|urinaire|cystite|pyelo|nitrofurantoin|macrobid|bactrim|cipro|levoflox|valacyclovir|valtrex|famciclovir|acyclovir|aod|doac|apixaban|rivaroxaban|dabigatran|edoxaban|metform|gabapentin|pregabalin|allopurinol|digoxin|lithium|ajustement|insuffisance renale)\b/.test(textBlob)
+  ) {
+    relevant.add('clcr');
+    relevant.add('egfr');
+  }
+  if (
+    topic === 'hypertension' || topic === 'diabetes' || topic === 'dyslipidemia' || hasBp || hasLipidsOrA1c
+    || /\b(hta|hypertens|tension arterielle|pression arterielle|dyslipid|cholesterol|statine|atorvastatin|rosuvastatin|diabet|hba1c|cardiovasc|risque cv|framingham|frs|cessation tabag|angine|coronarien|insuffisance cardiaque)\b/.test(textBlob)
+  ) {
+    relevant.add('frs');
+    relevant.add('bmi');
+    relevant.add('egfr');
+  }
+  return AI_CALCULATOR_IDS.filter((id) => relevant.has(id));
+}
+
+function deterministicAnalysis(scrubbed, topic, signals, candidateRefs, aqppCandidates = [], dkgCitations = []) {
   const isEn = scrubbed.locale === 'en';
   const hasRedFlag = signals.redFlagsPresent.length > 0;
   const routineNewFile = isRoutineNewFileWithoutClinicalMotif(scrubbed, signals);
+  const relevantCalculators = inferAiRelevantCalculators(scrubbed, topic, routineNewFile);
   let triage = hasRedFlag ? 'medical-referral' : 'further-assessment';
   let headline = isEn ? 'Pharmacist clinical verification recommended' : 'Validation clinique en pharmacie requise';
   let rationale = '';
@@ -1365,7 +1607,7 @@ function deterministicAnalysis(scrubbed, topic, signals, candidateRefs, aqppCand
       : `${signals.redFlagsPresent.length} signal(aux) d’alarme signalé(s). Confirmer la sévérité avant toute prise en charge.`;
   } else if (topic === 'pharyngitis') {
     const scoreVal = Number(signals.scores[0]?.value ?? 0);
-    if (scoreVal <= 1) {
+    if (scoreVal <= 2) {
       triage = 'pharmacy-treatable';
       headline = isEn ? 'Likely viral pharyngitis (low Centor score)' : 'Pharyngite aiguë probablement virale';
       rationale = isEn
@@ -1449,7 +1691,7 @@ function deterministicAnalysis(scrubbed, topic, signals, candidateRefs, aqppCand
         ]
       : [
           { id: 'plan_1', category: 'Évaluation', label: 'Valider profil DSQ complet, allergies et intolérances', detail: '', selected: true },
-          { id: 'plan_2', category: 'Décision', label: topic === 'pharyngitis' && Number(signals.scores[0]?.value ?? 0) > 1 ? 'Réaliser le test rapide streptococcique (RADT) selon protocole INESSS' : (topic === 'cou' ? 'Choisir l’option COU (lévonorgestrel, ulipristal ou stérilet) selon délai, poids/IMC et interactions' : 'Confirmer options non pharm. et pharm. (MVL ou PL 31 / PL 67)'), detail: '', selected: true },
+          { id: 'plan_2', category: 'Décision', label: topic === 'pharyngitis' && Number(signals.scores[0]?.value ?? 0) >= 3 ? 'Réaliser le test rapide streptococcique (RADT) selon protocole INESSS' : (topic === 'cou' ? 'Choisir l’option COU (lévonorgestrel, ulipristal ou stérilet) selon délai, poids/IMC et interactions' : 'Confirmer options non pharm. et pharm. (MVL ou PL 31 / PL 67)'), detail: '', selected: true },
           { id: 'plan_3', category: 'Conseils', label: 'Remettre consignes, signaux d’alarme (48-72 h) et suivi requis', detail: '', selected: true },
         ]).filter((item) => !isTechLogisticsPlanItem(item));
 
@@ -1465,11 +1707,11 @@ function deterministicAnalysis(scrubbed, topic, signals, candidateRefs, aqppCand
     defaultStatus: 'verify-criteria',
     conditionsToVerify: ['Vérifier l’admissibilité RGAM et l’inscription au dossier selon l’acte posé.'],
     exclusions: [],
-    sourceRef: 'AQPP–MSSS',
+    sourceRef: 'PL 67 / RAMQ',
   };
   const claimStatus = topAqpp.defaultStatus || 'verify-criteria';
   const CLAIM_LABELS = {
-    'potentially-claimable': isEn ? 'Potentially claimable (AQPP/RAMQ)' : 'Potentiellement réclamable (AQPP/RAMQ)',
+    'potentially-claimable': isEn ? 'Potentially claimable (Bill 67 / RAMQ)' : 'Potentiellement réclamable (PL 67 / RAMQ)',
     'verify-criteria': isEn ? 'Criteria to verify at counter' : 'Critères à vérifier au comptoir',
     'non-claimable': isEn ? 'Generally non-claimable RGAM' : 'Généralement non réclamable RGAM',
   };
@@ -1489,10 +1731,12 @@ function deterministicAnalysis(scrubbed, topic, signals, candidateRefs, aqppCand
       rule: topAqpp.rule,
       title: topAqpp.title,
       rationale: cleanStr(topAqpp.matchReason || `${topAqpp.rule} — ${topAqpp.title}`, 220),
+      ...(topAqpp.coverageRegime ? { coverageRegime: topAqpp.coverageRegime } : {}),
+      ...(topAqpp.decisionTreeId ? { decisionTreeId: topAqpp.decisionTreeId } : {}),
       combinableHint: topAqpp.combinableHint || '',
       conditionsToVerify: (topAqpp.conditionsToVerify ?? []).slice(0, 4),
       exclusions: (topAqpp.exclusions ?? []).slice(0, 3),
-      sourceRef: topAqpp.sourceRef || 'AQPP–MSSS',
+      sourceRef: topAqpp.sourceRef || 'PL 67 / RAMQ',
       disclaimer: AQPP_DISCLAIMER,
     },
     patientSummary: patientSummaryLines.join('\n'),
@@ -1509,7 +1753,8 @@ function deterministicAnalysis(scrubbed, topic, signals, candidateRefs, aqppCand
         ? 'Clinical decision support for Quebec pharmacists only. Never replaces professional judgment.'
         : 'Outil d’aide à la décision — le pharmacien vérifie l’applicabilité clinique au dossier complet.',
     },
-    references: routineNewFile ? [] : verifyCatalogReferences([], candidateRefs, scrubbed.motif),
+    references: routineNewFile ? [] : verifyCatalogReferences([], candidateRefs, scrubbed.motif, dkgCitations),
+    relevantCalculators,
   };
 }
 
@@ -1523,10 +1768,10 @@ function normalizeExtractedVitals(list) {
     if (!kind) continue;
     out.push({
       kind,
-      sbp: Number.isFinite(Number(v.sbp)) ? Number(v.sbp) : null,
-      dbp: Number.isFinite(Number(v.dbp)) ? Number(v.dbp) : null,
-      pulse: Number.isFinite(Number(v.pulse)) ? Number(v.pulse) : null,
-      glucose: Number.isFinite(Number(v.glucose)) ? Number(v.glucose) : null,
+      sbp: strictFiniteNum(v.sbp, { positive: true, min: 40, max: 300 }),
+      dbp: strictFiniteNum(v.dbp, { positive: true, min: 20, max: 200 }),
+      pulse: strictFiniteNum(v.pulse, { positive: true, min: 20, max: 250 }),
+      glucose: strictFiniteNum(v.glucose, { positive: true, min: 0.5, max: 60 }),
       measuredOn: normalizeIsoDate(v.measuredOn),
       note: cleanStr(v.note || '', 120),
     });
@@ -1569,14 +1814,14 @@ function mergeClinicalExtraction(offline, aiReply) {
     if (!duplicate) labs.push(l);
   }
 
-  const aiWeight = Number(aiReply?.extractedBiometrics?.weightKg);
-  const aiHeight = Number(aiReply?.extractedBiometrics?.heightCm);
+  const aiWeight = strictFiniteNum(aiReply?.extractedBiometrics?.weightKg, { positive: true, min: 1, max: 400 });
+  const aiHeight = strictFiniteNum(aiReply?.extractedBiometrics?.heightCm, { positive: true, min: 30, max: 260 });
   const weightKg = offline.extractedBiometrics.weightKg !== null
     ? offline.extractedBiometrics.weightKg
-    : (Number.isFinite(aiWeight) ? aiWeight : null);
+    : aiWeight;
   const heightCm = offline.extractedBiometrics.heightCm !== null
     ? offline.extractedBiometrics.heightCm
-    : (Number.isFinite(aiHeight) ? aiHeight : null);
+    : aiHeight;
 
   const aiConditions = Array.isArray(aiReply?.extractedConditions)
     ? aiReply.extractedConditions.map((c) => cleanStr(String(c), 120)).filter(Boolean)
@@ -1595,10 +1840,11 @@ function mergeClinicalExtraction(offline, aiReply) {
 }
 
 /**
- * Generate Décision rapide, Plan rapide, AQPP/RAMQ claimability RAG, verified official references
+ * Generate Décision rapide, Plan rapide, Bill 67 / RAMQ claimability RAG, verified official references
  * and transparent explainer for a pharmacist dossier. Scrubs ALL PII locally before any AI call.
  */
-export async function analyzeConsultation(input = {}, { env = null, fetchImpl = fetch } = {}) {
+export async function analyzeConsultation(input = {}, { env = null, userAi = null, fetchImpl = fetch } = {}) {
+  const bannedTokens = extractBannedTokens(input);
   const scrubbed = scrubClinicalPayloadForAi(input);
   const images = sanitizeImages(input?.images);
   const topic = detectConsultationTopic(scrubbed.motif, scrubbed.category);
@@ -1606,7 +1852,9 @@ export async function analyzeConsultation(input = {}, { env = null, fetchImpl = 
   const routineNewFile = isRoutineNewFileWithoutClinicalMotif(scrubbed, signals);
   const candidateRefs = gatherCandidateCatalogReferences(scrubbed, topic);
   const aqppCandidates = matchAqppClaimabilityRules(scrubbed, topic);
-  const fallback = deterministicAnalysis(scrubbed, topic, signals, candidateRefs, aqppCandidates);
+  const pl67DecisionTrees = routineNewFile
+    ? []
+    : buildCompactDecisionTreeGuidance(aqppCandidates.map((r) => r.decisionTreeId || r.code || r.rule));
   const extractionText = [
     scrubbed.pharmacistClarification,
     scrubbed.motif,
@@ -1620,6 +1868,30 @@ export async function analyzeConsultation(input = {}, { env = null, fetchImpl = 
     ].filter(Boolean).join(' ')),
   ].filter(Boolean).join(' ');
   const offlineExtraction = parseClinicalTextOffline(extractionText, todayIsoDate());
+  const medsText = scrubTextForAi(input?.clinical?.evaluation?.meds ?? '', 600, bannedTokens);
+  const dkgContext = await fetchClinicalKnowledgeContext({
+    env,
+    scrubbed: {
+      ...scrubbed,
+      extractedMeds: offlineExtraction.extractedMeds,
+      extractedConditions: offlineExtraction.extractedConditions,
+    },
+    extra: {
+      conditionsText: offlineExtraction.extractedConditions.join(', '),
+      medsText,
+    },
+    task: 'analyze',
+    routineNewFile,
+    fetchImpl,
+  });
+  const fallback = deterministicAnalysis(
+    scrubbed,
+    topic,
+    signals,
+    candidateRefs,
+    aqppCandidates,
+    dkgContext?.citations ?? [],
+  );
 
   const catalogOptions = candidateRefs.map((r) => ({
     id: r.id,
@@ -1630,8 +1902,8 @@ export async function analyzeConsultation(input = {}, { env = null, fetchImpl = 
   }));
 
   let systemPrompt = scrubbed.locale === 'en'
-    ? 'You assist a Quebec community pharmacist. From de-identified clinical facts, optional images, closed `catalogCandidates` and `aqppCandidates`, output STRICT JSON ONLY: patientSummary (concise string), decisionRapide ({ triage: "pharmacy-treatable"|"further-assessment"|"medical-referral"|"emergency-911", headline (<=85 chars), rationale (1-2 crisp sentences, <=160 chars), attentionPoints (max 3 short strings) }), claimability ({ status: "potentially-claimable"|"verify-criteria"|"non-claimable", rule, title, rationale (<=200 chars), conditionsToVerify (max 3 strings), combinableHint (optional short string) }), planRapide (3-4 short items { id, category, label (<=105 chars), detail (<=95 chars) }), explainer ({ factsUsed, reasoningSteps, missingInfo }), extractedVitals ([{ kind: "blood-pressure"|"glycemia"|"heart-rate"|"temperature", sbp, dbp, pulse, glucose, measuredOn, note }]), extractedLabs ([{ key, name, value, unit, date }]), extractedBiometrics ({ weightKg, heightCm }), references ([{ id, whyRelevant }] choosing ONLY ids from catalogCandidates).'
-    : 'Tu assistes un pharmacien communautaire au Québec (INESSS / OPQ / AQPP-MSSS / PL 67). Tu reçois UNIQUEMENT des faits dépersonnalisés, des images optionnelles, `catalogCandidates` (Boîte à outils) et `aqppCandidates` (règles AQPP/RAMQ). Sois TRÈS CONCIS dans Décision rapide. Réponds UNIQUEMENT en JSON valide : patientSummary (court résumé), decisionRapide ({ triage: "pharmacy-treatable"|"further-assessment"|"medical-referral"|"emergency-911", headline (max 85 car.), rationale (1-2 phrases courtes max 160 car.), attentionPoints (max 3 points brefs) }), claimability ({ status: "potentially-claimable"|"verify-criteria"|"non-claimable", rule (ex. "Règle 30"), title, rationale (max 200 car.), conditionsToVerify (max 3 conditions brèves), combinableHint (facultatif, court) }), planRapide (3 à 4 actions { id, category, label (max 105 car.), detail (max 95 car.) }), explainer ({ factsUsed, reasoningSteps, missingInfo }), extractedVitals ([{ kind: "blood-pressure"|"glycemia"|"heart-rate"|"temperature", sbp, dbp, pulse, glucose, measuredOn, note }]), extractedLabs ([{ key, name, value, unit, date }]), extractedBiometrics ({ weightKg, heightCm }), references ([{ id, whyRelevant }] en choisissant UNIQUEMENT des `id` de catalogCandidates).';
+    ? 'You assist a Quebec community pharmacist. From de-identified clinical facts, optional images, closed `catalogCandidates` and `aqppCandidates`, output STRICT JSON ONLY: patientSummary (concise string), decisionRapide ({ triage: "pharmacy-treatable"|"further-assessment"|"medical-referral"|"emergency-911", headline (<=85 chars), rationale (1-2 crisp sentences, <=160 chars), attentionPoints (max 3 short strings) }), claimability ({ status: "potentially-claimable"|"verify-criteria"|"non-claimable", rule, title, rationale (<=200 chars), conditionsToVerify (max 3 strings), combinableHint (optional short string) }), planRapide (3-4 short items { id, category, label (<=105 chars), detail (<=95 chars) }), explainer ({ factsUsed, reasoningSteps, missingInfo }), relevantCalculators (array selecting ONLY warranted clinical calculators from ["bmi","clcr","egfr","frs"] — return [] for simple acute minor ailments like sore throat, cold, mild allergy, mild rash or routine new file with no chronic/renal/CV indication), extractedVitals ([{ kind: "blood-pressure"|"glycemia"|"heart-rate"|"temperature", sbp, dbp, pulse, glucose, measuredOn, note }]), extractedLabs ([{ key, name, value, unit, date }]), extractedBiometrics ({ weightKg, heightCm }), references ([{ id, whyRelevant }] choosing ONLY ids from catalogCandidates).'
+    : 'Tu assistes un pharmacien communautaire au Québec (INESSS / OPQ / PL 67 / RAMQ). Tu reçois UNIQUEMENT des faits dépersonnalisés, des images optionnelles, `catalogCandidates` (Boîte à outils) et `aqppCandidates` (règles PL 67 / RAMQ). Sois TRÈS CONCIS dans Décision rapide. Réponds UNIQUEMENT en JSON valide : patientSummary (court résumé), decisionRapide ({ triage: "pharmacy-treatable"|"further-assessment"|"medical-referral"|"emergency-911", headline (max 85 car.), rationale (1-2 phrases courtes max 160 car.), attentionPoints (max 3 points brefs) }), claimability ({ status: "potentially-claimable"|"verify-criteria"|"non-claimable", rule (ex. "Règle 30"), title, rationale (max 200 car.), conditionsToVerify (max 3 conditions brèves), combinableHint (facultatif, court) }), planRapide (3 à 4 actions { id, category, label (max 105 car.), detail (max 95 car.) }), explainer ({ factsUsed, reasoningSteps, missingInfo }), relevantCalculators (liste contenant UNIQUEMENT les calculateurs cliniquement pertinents parmi ["bmi","clcr","egfr","frs"] — retourne [] pour une condition mineure aiguë simple comme mal de gorge, rhume, allergie bénigne ou nouveau dossier de routine sans contexte rénal/cardio/poids), extractedVitals ([{ kind: "blood-pressure"|"glycemia"|"heart-rate"|"temperature", sbp, dbp, pulse, glucose, measuredOn, note }]), extractedLabs ([{ key, name, value, unit, date }]), extractedBiometrics ({ weightKg, heightCm }), references ([{ id, whyRelevant }] en choisissant UNIQUEMENT des `id` de catalogCandidates).';
 
   if (scrubbed.category === 'nouveau-dossier') {
     systemPrompt += scrubbed.locale === 'en'
@@ -1644,6 +1916,18 @@ export async function analyzeConsultation(input = {}, { env = null, fetchImpl = 
     }
   }
 
+  if (dkgContext?.promptBlock) {
+    systemPrompt += scrubbed.locale === 'en'
+      ? ' When `dkgKnowledgeContext` is present, ground triage, red flags, therapeutic options, follow-up and citations in those Pharmasoins DKG protocols without inventing external URLs.'
+      : ' Lorsque `dkgKnowledgeContext` est présent, appuie le triage, les drapeaux rouges, les options thérapeutiques, le suivi et les citations sur ces protocoles DKG Pharmasoins sans inventer d’URL externe.';
+  }
+
+  if (pl67DecisionTrees.length) {
+    systemPrompt += scrubbed.locale === 'en'
+      ? ' Follow `pl67DecisionTrees` step by step for `claimability`: separate PL 67 prescribing scope from billing eligibility, apply Article 6.2.4.1 exclusions, check Schedule II/III/unscheduled appropriateness vs Schedule I + named exception lists, route vaccination to Règle 42, respect concomitant R32+R38/R10 and R38 cessation gates, and note insured service at $0 when billing criteria are not met.'
+      : ' Suis `pl67DecisionTrees` étape par étape pour `claimability` : distingue champ de pratique PL 67 et admissibilité à la facturation, applique les exclusions de l’article 6.2.4.1, vérifie traitement annexe II/III/hors annexe vs annexe I + listes d’exceptions nommées, oriente toute vaccination vers Règle 42, applique les règles concomitantes R32+R38/R10 et les portes R38 cessation, et précise service assuré tarifé à 0 $ si non admissible.';
+  }
+
   const userPayload = JSON.stringify({
     clinicalFacts: scrubbed,
     computedSignals: signals,
@@ -1654,10 +1938,14 @@ export async function analyzeConsultation(input = {}, { env = null, fetchImpl = 
       title: r.title,
       category: r.category,
       defaultStatus: r.defaultStatus,
+      coverageRegime: r.coverageRegime || '',
+      decisionTreeId: r.decisionTreeId || '',
       conditionsToVerify: r.conditionsToVerify,
       exclusions: r.exclusions,
       combinableHint: r.combinableHint || '',
     })),
+    ...(pl67DecisionTrees.length ? { pl67DecisionTrees } : {}),
+    ...(dkgContext?.promptBlock ? { dkgKnowledgeContext: dkgContext.promptBlock } : {}),
   });
   const userContent = images.length
     ? [
@@ -1666,8 +1954,39 @@ export async function analyzeConsultation(input = {}, { env = null, fetchImpl = 
       ]
     : userPayload;
 
-  const aiReply = await callOpenCodeGo({
+  const effortRes = routineNewFile && userAi?.reasoningMode !== 'high'
+    ? { effort: 'low', reasons: [] }
+    : computeClinicalReasoningEffort({
+        task: 'analyze',
+        scrubbed: { ...scrubbed, extractedMeds: offlineExtraction.extractedMeds },
+        signals,
+        extra: {
+          metrics: isObj(input?.metrics) ? input.metrics : {},
+          conditionsText: offlineExtraction.extractedConditions.join(', '),
+          medsText,
+        },
+        aqppCandidates,
+        userPreference: userAi?.reasoningMode,
+      });
+
+  const forcedLowReasoning = String(userAi?.reasoningMode ?? '').trim().toLowerCase() === 'low';
+  if (
+    !routineNewFile
+    && (dkgContext?.knowledgeMeta?.matchedProtocols?.length ?? 0) >= 2
+    && !forcedLowReasoning
+  ) {
+    effortRes.effort = 'high';
+    if (!effortRes.reasons.includes('Multiples protocoles DKG à concilier')) {
+      effortRes.reasons = [...effortRes.reasons, 'Multiples protocoles DKG à concilier'];
+    }
+  }
+
+  const aiRes = await invokeClinicalAi({
     env,
+    userAi,
+    task: 'analyze',
+    reasoningEffort: effortRes.effort,
+    reasoningReasons: effortRes.reasons,
     fetchImpl,
     maxTokens: 3200,
     messages: [
@@ -1675,6 +1994,7 @@ export async function analyzeConsultation(input = {}, { env = null, fetchImpl = 
       { role: 'user', content: userContent },
     ],
   });
+  const aiReply = aiRes?.data ?? null;
 
   const extraction = mergeClinicalExtraction(offlineExtraction, aiReply);
   const VALID_CLAIM_STATUS = new Set(['potentially-claimable', 'verify-criteria', 'non-claimable']);
@@ -1708,20 +2028,21 @@ export async function analyzeConsultation(input = {}, { env = null, fetchImpl = 
       : (matchedAqpp?.defaultStatus || fallbackClaim?.status || 'verify-criteria');
     const CLAIM_LABELS_MAP = scrubbed.locale === 'en'
       ? {
-          'potentially-claimable': 'Potentially claimable (AQPP/RAMQ)',
+          'potentially-claimable': 'Potentially claimable (Bill 67 / RAMQ)',
           'verify-criteria': 'Criteria to verify at counter',
           'non-claimable': 'Generally non-claimable RGAM',
         }
       : {
-          'potentially-claimable': 'Potentiellement réclamable (AQPP/RAMQ)',
+          'potentially-claimable': 'Potentiellement réclamable (PL 67 / RAMQ)',
           'verify-criteria': 'Critères à vérifier au comptoir',
           'non-claimable': 'Généralement non réclamable RGAM',
         };
 
     return {
       ok: true,
-      source: 'opencode-go',
-      model: String(env?.OPENCODE_GO_MODEL || OPENCODE_GO_DEFAULT_MODEL),
+      source: aiRes.source,
+      model: aiRes.model,
+      aiMeta: aiRes.aiMeta,
       privacyNotice: AI_PRIVACY_NOTICE,
       patientSummary: cleanStr(String(aiReply.patientSummary || fallback.patientSummary), 1200) || fallback.patientSummary,
       decisionRapide: routineNewFile
@@ -1742,12 +2063,18 @@ export async function analyzeConsultation(input = {}, { env = null, fetchImpl = 
         rule: cleanStr(String(rawClaim?.rule || matchedAqpp?.rule || fallbackClaim?.rule || ''), 60),
         title: cleanStr(String(rawClaim?.title || matchedAqpp?.title || fallbackClaim?.title || ''), 140),
         rationale: cleanStr(String(rawClaim?.rationale || fallbackClaim?.rationale || ''), 240),
+        ...(matchedAqpp?.coverageRegime || fallbackClaim?.coverageRegime
+          ? { coverageRegime: matchedAqpp?.coverageRegime || fallbackClaim?.coverageRegime }
+          : {}),
+        ...(matchedAqpp?.decisionTreeId || fallbackClaim?.decisionTreeId
+          ? { decisionTreeId: matchedAqpp?.decisionTreeId || fallbackClaim?.decisionTreeId }
+          : {}),
         combinableHint: cleanStr(String(rawClaim?.combinableHint || matchedAqpp?.combinableHint || fallbackClaim?.combinableHint || ''), 220),
         conditionsToVerify: Array.isArray(rawClaim?.conditionsToVerify) && rawClaim.conditionsToVerify.length
           ? rawClaim.conditionsToVerify.map((x) => cleanStr(String(x), 140)).filter(Boolean).slice(0, 4)
           : (fallbackClaim?.conditionsToVerify ?? []),
         exclusions: matchedAqpp?.exclusions ?? fallbackClaim?.exclusions ?? [],
-        sourceRef: matchedAqpp?.sourceRef || fallbackClaim?.sourceRef || 'AQPP–MSSS',
+        sourceRef: matchedAqpp?.sourceRef || fallbackClaim?.sourceRef || 'PL 67 / RAMQ',
         disclaimer: AQPP_DISCLAIMER,
       },
       planRapide: routineNewFile ? [] : (planItems.length ? planItems : fallback.planRapide),
@@ -1763,8 +2090,14 @@ export async function analyzeConsultation(input = {}, { env = null, fetchImpl = 
           : fallback.explainer.missingInfo,
         disclaimer: fallback.explainer.disclaimer,
       },
-      references: routineNewFile ? [] : verifyCatalogReferences(aiReply.references, candidateRefs, scrubbed.motif),
+      references: routineNewFile ? [] : verifyCatalogReferences(aiReply.references, candidateRefs, scrubbed.motif, dkgContext?.citations ?? []),
+      relevantCalculators: routineNewFile
+        ? []
+        : (Array.isArray(aiReply.relevantCalculators)
+            ? AI_CALCULATOR_IDS.filter((id) => aiReply.relevantCalculators.map((v) => String(v ?? '').trim().toLowerCase()).filter((v) => AI_CALCULATOR_SET.has(v)).includes(id))
+            : fallback.relevantCalculators),
       ...extraction,
+      ...(dkgContext?.knowledgeMeta ? { knowledgeMeta: dkgContext.knowledgeMeta } : {}),
     };
   }
 
@@ -1772,8 +2105,10 @@ export async function analyzeConsultation(input = {}, { env = null, fetchImpl = 
     ok: true,
     source: 'protocol-local',
     model: 'protocol-qc-v1',
+    aiMeta: localAiMeta(effortRes, aiRes?.aiMeta),
     privacyNotice: AI_PRIVACY_NOTICE,
     ...fallback,
     ...extraction,
+    ...(dkgContext?.knowledgeMeta ? { knowledgeMeta: dkgContext.knowledgeMeta } : {}),
   };
 }
