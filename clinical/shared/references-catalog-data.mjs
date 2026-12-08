@@ -1,7 +1,7 @@
 // Auto-generated static JS wrapper around protocols/references-catalog.json for Worker/Pages compatibility.
 export const REFERENCES_CATALOG = {
   "schemaVersion": "pharmasoins-references-v1",
-  "updatedAt": "2026-12-04",
+  "updatedAt": "2026-12-08",
   "categories": [
     {
       "id": "algorithmes",
@@ -1863,6 +1863,76 @@ export const REFERENCES_CATALOG = {
       ],
       "language": "fr",
       "id": "211-quebec-repertoire-de-ressources-communautaires-et-sociales"
+    },
+    {
+      "title": "INESSS — Outils cliniques et guides d’usage optimal",
+      "category": "outils-cliniques",
+      "authority": "INESSS",
+      "url": "https://www.inesss.qc.ca/formations-et-outils/outils-cliniques.html",
+      "isPdf": false,
+      "accessType": "public",
+      "tags": [
+        "INESSS",
+        "outils cliniques",
+        "guides",
+        "usage optimal",
+        "clinique"
+      ],
+      "language": "fr",
+      "id": "inesss-outils-cliniques"
+    },
+    {
+      "title": "MSSS — Protocole d’immunisation du Québec (PIQ)",
+      "category": "pratique-qc",
+      "authority": "MSSS",
+      "url": "https://www.msss.gouv.qc.ca/professionnels/vaccination/protocole-d-immunisation-du-quebec-piq/",
+      "isPdf": false,
+      "accessType": "public",
+      "tags": [
+        "PIQ",
+        "MSSS",
+        "vaccination",
+        "immunisation",
+        "Québec"
+      ],
+      "language": "fr",
+      "id": "msss-protocole-d-immunisation-du-quebec-piq"
+    },
+    {
+      "title": "OPQ — Pratique professionnelle et guide d’exercice",
+      "category": "pratique-qc",
+      "authority": "OPQ",
+      "url": "https://www.opq.org/pratique-professionnelle/",
+      "isPdf": false,
+      "accessType": "public",
+      "tags": [
+        "OPQ",
+        "pratique professionnelle",
+        "guide d'exercice",
+        "PL 31",
+        "PL 41",
+        "PL 67",
+        "actes professionnels"
+      ],
+      "language": "fr",
+      "id": "opq-pratique-professionnelle"
+    },
+    {
+      "title": "PharmD.ca — Références cliniques pour pharmaciens (Québec)",
+      "category": "references-rapides",
+      "authority": "PharmD.ca",
+      "url": "https://pharmd.ca/",
+      "isPdf": false,
+      "accessType": "public",
+      "tags": [
+        "PharmD",
+        "références",
+        "pharmacie",
+        "Québec",
+        "outils"
+      ],
+      "language": "fr",
+      "id": "pharmd-ca-references-pharmacie-quebec"
     }
   ]
 };

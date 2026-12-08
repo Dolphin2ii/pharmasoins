@@ -197,7 +197,7 @@ try {
   await register.waitForFunction(() => (document.getElementById('r-address')?.value ?? '').includes('1234 Rue Sainte-Catherine Ouest'));
   assert.match(await register.locator('#r-address').inputValue(), /1234 Rue Sainte-Catherine Ouest, Montréal, QC H3G 1P1/);
   assert.equal(await register.locator('#r-name').inputValue(), 'Pharmacie Fictive Stub');
-  assert.match(await register.locator('#r-phone').inputValue(), /514.?555.?0199/);
+  assert.match(await register.locator('#r-phone').inputValue(), /514\D*555\D*0199/);
   await register.locator('#r-fax').fill('5145550198');
   await register.locator('#r-terms').check();
   await register.locator('#register-submit').click();

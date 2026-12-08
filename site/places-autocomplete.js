@@ -34,6 +34,28 @@ export function formatQuebecAddress(address) {
   return `${street}, ${city}, ${province}${postalCode ? ` ${postalCode}` : ''}`.replace(/\s+/g, ' ').trim();
 }
 
+export function formatPlacePhone(place) {
+  if (!place || typeof place !== 'object') return '';
+  const candidates = [place.phone, place.formattedPhone];
+  for (const raw of candidates) {
+    let digits = String(raw ?? '').replace(/\D/g, '');
+    if (digits.length === 11 && digits.startsWith('1')) digits = digits.slice(1);
+    if (digits.length === 10) {
+      return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
+    }
+  }
+  return '';
+}
+
+export function isPharmacyPlace(place, address = null) {
+  if (!place || typeof place !== 'object') return false;
+  if (typeof place.isPharmacy === 'boolean') return place.isPharmacy;
+  const name = String(place.name ?? '').trim();
+  if (!name) return false;
+  const street = String(address?.street ?? '').trim();
+  return Boolean(!street || name.toLowerCase() !== street.toLowerCase());
+}
+
 export async function searchPlaces({ query, mode = 'pharmacy', lang = 'fr', handoffFetch = null } = {}) {
   const clean = String(query ?? '').trim();
   if (clean.length < 3) return { ok: true, suggestions: [] };

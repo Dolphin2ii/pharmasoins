@@ -316,11 +316,22 @@ export function downloadQrPng(canvas, fileName = 'pharmasoins-qr.png', meta = {}
   } catch {
     // Keep the card usable if the context lacks gradient support.
   }
+  const headerName = String(meta?.pharmacyName || meta?.headerTitle || '').trim();
+  const displayHeader = headerName || 'Pharmasoins.ca';
+  const headerFontSize = displayHeader.length > 26 ? 22 : displayHeader.length > 18 ? 26 : 30;
   pen.textAlign = 'left';
   pen.textBaseline = 'alphabetic';
   pen.fillStyle = '#192f40';
-  pen.font = `700 30px ${FONT}`;
-  pen.fillText('Pharmasoins.ca', 112, 66);
+  pen.font = `700 ${headerFontSize}px ${FONT}`;
+  const maxHeaderWidth = width - 140;
+  let clippedHeader = displayHeader;
+  if (typeof pen.measureText === 'function' && pen.measureText(clippedHeader).width > maxHeaderWidth) {
+    while (clippedHeader.length > 3 && pen.measureText(`${clippedHeader}…`).width > maxHeaderWidth) {
+      clippedHeader = clippedHeader.slice(0, -1);
+    }
+    clippedHeader = `${clippedHeader.trimEnd()}…`;
+  }
+  pen.fillText(clippedHeader, 112, 66);
   pen.fillStyle = '#526575';
   pen.font = `500 17px ${FONT}`;
   pen.fillText(copy.qrCardSub, 112, 92);

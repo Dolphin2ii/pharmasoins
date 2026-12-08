@@ -3,8 +3,10 @@ import test from 'node:test';
 import {
   attachPlacesAutocomplete,
   fetchPlaceDetail,
+  formatPlacePhone,
   formatQuebecAddress,
   getPlacesStatus,
+  isPharmacyPlace,
   resetPlacesStatusCache,
   searchPlaces,
 } from '../site/places-autocomplete.js';
@@ -274,4 +276,16 @@ test('attachPlacesAutocomplete wires combobox/listbox ARIA, keyboard navigation,
     globalThis.fetch = prevFetch;
     globalThis.document = prevDoc;
   }
+});
+
+test('formatPlacePhone and isPharmacyPlace normalize QC phones and reject malformed or bare-street matches', () => {
+  assert.equal(formatPlacePhone({ phone: '5143743611', formattedPhone: '(514) 374-3611' }), '(514) 374-3611');
+  assert.equal(formatPlacePhone({ phone: '+1 418-842-3627' }), '(418) 842-3627');
+  assert.equal(formatPlacePhone({ formattedPhone: '(043) 741441' }), '');
+  assert.equal(formatPlacePhone(null), '');
+
+  assert.equal(isPharmacyPlace({ isPharmacy: true, name: 'PJC Jean Coutu' }, { street: '3245 Rue Masson' }), true);
+  assert.equal(isPharmacyPlace({ isPharmacy: false, name: '3000 R. Saint-Denis' }, { street: '3000 Rue Saint-Denis' }), false);
+  assert.equal(isPharmacyPlace({ name: 'Uniprix Masson' }, { street: '3245 Rue Masson' }), true);
+  assert.equal(isPharmacyPlace({ name: '3245 Rue Masson' }, { street: '3245 Rue Masson' }), false);
 });

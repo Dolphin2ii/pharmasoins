@@ -780,3 +780,26 @@ test('20261208 a11y refresh: patient workspace vocabulary, signup/pro trust bann
   assert.ok(kioskEnd > kioskStart, 'startKioskMode body bounded');
   assert.match(intakeJs.slice(kioskStart, kioskEnd), /getPlacesStatus\(/);
 });
+
+test('20261208 pre-public: Autres outils suite, Places autofill hints, and editable poster pharmacy name', () => {
+  const readSite = (name) => fs.readFileSync(new URL(`../site/${name}`, import.meta.url), 'utf8');
+  const tableauHtml = readSite('tableau.html');
+  const tableauJs = readSite('tableau.js');
+  const extraToolsJs = readSite('extra-tools-view.js');
+
+  assert.match(tableauHtml, /data-panel="tools"[^>]*>\s*Autres outils/);
+  assert.match(tableauHtml, /id="tools-panel"/);
+  assert.match(tableauHtml, /id="tools-print-sheet"/);
+  assert.match(tableauHtml, /id="vault-create-places-hint"/);
+  assert.match(tableauHtml, /id="patient-qr-custom-name"/);
+  assert.match(tableauHtml, /id="settings-qr-custom-name"/);
+  assert.match(tableauHtml, /id="poster-pharmacy-name"/);
+  assert.doesNotMatch(tableauHtml, /class="qr-sheet-brand"/);
+  assert.doesNotMatch(tableauJs, /settings-qr-print-brand/);
+
+  assert.equal(extraToolsJs.includes('innerHTML'), false, 'extra-tools-view.js must never use innerHTML');
+  assert.doesNotMatch(extraToolsJs, /reclamacie|\bcoffre\b|encrypted vault/i);
+  for (const subTab of ['transfer', 'calculator', 'dispill', 'timesheet']) {
+    assert.match(extraToolsJs, new RegExp(`tools-tab-${subTab}`), `missing ${subTab} sub-tab`);
+  }
+});

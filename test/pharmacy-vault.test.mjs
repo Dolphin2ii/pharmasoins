@@ -1315,3 +1315,75 @@ test('Wave 3A: direct-mode unwrap refuses explicit wrong secret and LAN Vault om
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('PharmacyVault persists transferRequester, timesheet, and posterLabel across sync, reopen, and backup', async () => {
+  const store = createSharedMemoryStore();
+  const modules = { crypto: vaultCrypto, metrics: clinicalMetrics, definitions: { fr: standaloneDefinition('fr') } };
+  const pass = 'tools-vault-sync-2026';
+  const FAST_KDF = 10_000;
+  const adapterA = new MemoryVaultAdapter(store, 'Poste A');
+  const adapterB = new MemoryVaultAdapter(store, 'Poste B');
+
+  const { vault: vaultA } = await PharmacyVault.create({
+    adapter: adapterA,
+    pharmacy: { name: 'Pharmacie Outils', phone: '514-555-0144' },
+    passphrase: pass,
+    iterations: FAST_KDF,
+    modules,
+    deviceId: 'ws-a',
+    idleTimeoutMs: 0,
+  });
+  const vaultB = await PharmacyVault.unlock({
+    adapter: adapterB,
+    secret: pass,
+    modules,
+    deviceId: 'ws-b',
+    idleTimeoutMs: 0,
+  });
+
+  const saved = await vaultA.dispatch('pharmacy-tools-save', {
+    transferRequester: {
+      pharmacyName: 'Pharmacie Outils Requérante',
+      address: '100 Rue Principale, Québec QC G1R 1A1',
+      phone: '418-555-0101',
+      fax: '418-555-0102',
+      pharmacistName: 'Marc Tremblay',
+      licenseNumber: '123456',
+    },
+    timesheet: {
+      pharmacyName: 'Horaire Pharmacie Outils',
+      employees: ['Alice', 'Bob'],
+    },
+    posterLabel: 'Pharmacie Personnalisée',
+  });
+  assert.equal(saved.ok, true);
+
+  await vaultB.syncNow();
+  const gotB = await vaultB.dispatch('pharmacy-tools-get');
+  assert.equal(gotB.ok, true);
+  assert.equal(gotB.tools.transferRequester.pharmacyName, 'Pharmacie Outils Requérante');
+  assert.equal(gotB.tools.transferRequester.licenseNumber, '123456');
+  assert.deepEqual(gotB.tools.timesheet.employees, ['Alice', 'Bob']);
+  assert.equal(gotB.tools.posterLabel, 'Pharmacie Personnalisée');
+
+  const backupText = await vaultB.exportBackup(pass);
+  vaultA.lock('done');
+  vaultB.lock('done');
+
+  const freshStore = createSharedMemoryStore();
+  const freshAdapter = new MemoryVaultAdapter(freshStore, 'Poste Neuf');
+  const { vault: restoredVault } = await PharmacyVault.create({
+    adapter: freshAdapter,
+    pharmacy: { name: 'Vide' },
+    passphrase: pass,
+    iterations: FAST_KDF,
+    modules,
+    idleTimeoutMs: 0,
+  });
+  await restoredVault.restoreBackup(backupText, pass, { mode: 'replace' });
+  const gotRestored = await restoredVault.dispatch('pharmacy-tools-get');
+  assert.equal(gotRestored.tools.transferRequester.pharmacyName, 'Pharmacie Outils Requérante');
+  assert.equal(gotRestored.tools.posterLabel, 'Pharmacie Personnalisée');
+  assert.deepEqual(gotRestored.tools.timesheet.employees, ['Alice', 'Bob']);
+  restoredVault.lock('done');
+});

@@ -4,7 +4,7 @@ import { deriveRamq } from '/relay/v1/ramq.js';
 import { formatLiveRamq, formatLivePhone, attachLiveFormatter } from '/relay/v1/input-format.js';
 import { consultationStates, needsIdentityConfirmation, renderAddenda, renderAnswers, renderPharmacistSummary, formatCompactDateTime } from '/consultation-display.js';
 import { enhanceDateInput, enhanceAllDateInputs } from '/date-input.js';
-import { attachPlacesAutocomplete } from '/places-autocomplete.js';
+import { attachPlacesAutocomplete, formatPlacePhone, isPharmacyPlace } from '/places-autocomplete.js';
 import { BrowserOnlyAdapter, detectBrowserFileAccessInfo } from '/vault-adapters.js';
 
 const $ = (id) => document.getElementById(id);
@@ -545,6 +545,7 @@ const MAX_CAPTURE_IMAGES = 4;
 let techImages = [];
 let pharmImages = [];
 let qrStudioTemplate = 'poster-full';
+let customPosterLabel = '';
 let patientDossierKey = '';
 let directLinkChannel = 'sms';
 let directLinkCapabilities = null;
@@ -552,7 +553,42 @@ let directLinkBusy = false;
 
 let vaccModulePromise = null;
 let vaccController = null;
+let extraToolsModulePromise = null;
+let extraToolsController = null;
 const api = (action, payload) => (activeVault ? activeVault.dispatch(action, payload) : handoffFetch(action, payload));
+
+function getPosterPharmacyName() {
+  return (customPosterLabel || currentPharmacy?.name || activeVault?.meta?.pharmacy?.name || 'Votre pharmacie').trim();
+}
+
+function syncCustomPosterInputs() {
+  const placeholder = currentPharmacy?.name || activeVault?.meta?.pharmacy?.name || 'Nom de votre pharmacie';
+  for (const id of ['patient-qr-custom-name', 'settings-qr-custom-name']) {
+    const inp = $(id);
+    if (!inp) continue;
+    inp.placeholder = placeholder;
+    if (inp.value !== customPosterLabel) inp.value = customPosterLabel;
+  }
+}
+
+async function ensureExtraToolsMounted() {
+  if (extraToolsController) return extraToolsController;
+  const host = $('tools-panel');
+  if (!host || typeof globalThis.location?.protocol !== 'string' || !globalThis.location.protocol.startsWith('http')) {
+    return null;
+  }
+  if (!extraToolsModulePromise) extraToolsModulePromise = import('/extra-tools-view.js');
+  const mod = await extraToolsModulePromise;
+  if (!extraToolsController && mod?.mountExtraToolsView) {
+    extraToolsController = mod.mountExtraToolsView(host, {
+      api,
+      getPharmacy: () => currentPharmacy ?? activeVault?.meta?.pharmacy ?? null,
+      openToolbox: () => { void openToolboxDialog(); },
+      onStatus: (msg) => result(msg),
+    });
+  }
+  return extraToolsController;
+}
 
 async function ensureVaccinationMounted() {
   if (vaccController) return vaccController;
@@ -741,7 +777,7 @@ function result(msg, focus = false) {
 }
 
 function panel(name) {
-  for (const id of ['schedule', 'cases', 'vaccination', 'history', 'settings', 'patients']) {
+  for (const id of ['schedule', 'cases', 'vaccination', 'history', 'tools', 'settings', 'patients']) {
     const node = $(`${id}-panel`);
     if (node) node.hidden = id !== name;
   }
@@ -758,6 +794,11 @@ function panel(name) {
   }
   if (name === 'patients') {
     renderPatientsPanel();
+  }
+  if (name === 'tools') {
+    void ensureExtraToolsMounted().then((ctrl) => {
+      if ($('tools-panel') && !$('tools-panel').hidden) ctrl?.activate?.();
+    });
   }
   if (name === 'vaccination') {
     void ensureVaccinationMounted().then((ctrl) => {
@@ -5362,6 +5403,7 @@ function renderWaitingRoomPoster() {
   const card = $('poster-card');
   if (!card || !activeVault || !vaultModules?.qrMatrixAuto) return;
   const url = activeVault.buildWaitingRoomUrl({ origin: location.origin });
+  text('poster-pharmacy-name', getPosterPharmacyName());
   const canvas = $('poster-qr');
   if (canvas) drawHandoff(canvas, vaultModules.qrMatrixAuto(url).rows, { withLogo: false });
   const link = $('poster-link');
@@ -5411,17 +5453,20 @@ function patientQrUrl() {
 
 function patientQrPharmacyMeta() {
   const fullUrl = patientQrUrl();
-  const pharmacyName = currentPharmacy?.name || activeVault?.meta?.pharmacy?.name || 'Votre pharmacie';
+  const pharmacyName = getPosterPharmacyName();
   const rawPhone = currentPharmacy?.phone || activeVault?.meta?.pharmacy?.phone || '';
   const phone = rawPhone && rawPhone !== '—' ? rawPhone : '';
   const hostPath = location.host ? `${location.host}/formulaire` : '/formulaire';
-  return { pharmacyName, phone, hostPath, fullUrl };
+  const footerBrand = !location.host || location.host.includes('pharmasoins.ca')
+    ? (hostPath.startsWith('pharmasoins.ca') ? hostPath : 'pharmasoins.ca')
+    : `${hostPath} · pharmasoins.ca`;
+  return { pharmacyName, phone, hostPath, footerBrand, fullUrl };
 }
 
 function syncPatientQrPrintSheet() {
   const printHost = $('patient-qr-print-sheet');
   if (!printHost) return;
-  const { pharmacyName, phone, hostPath } = patientQrPharmacyMeta();
+  const { pharmacyName, phone, footerBrand } = patientQrPharmacyMeta();
   const canvas = $('patient-qr-canvas');
   const dataUrl = typeof canvas?.toDataURL === 'function' ? canvas.toDataURL('image/png') : '';
   const img = document.createElement('img');
@@ -5431,7 +5476,6 @@ function syncPatientQrPrintSheet() {
 
   if (patientQrFormat === 'letter') {
     const header = el('div', 'qr-print-text');
-    header.append(el('p', 'qr-sheet-brand', 'Pharmasoins'));
     header.append(el('p', 'qr-sheet-pharmacy', pharmacyName));
     if (phone) header.append(el('p', 'qr-sheet-phone', phone));
     header.append(el('h2', 'qr-sheet-heading', 'Scannez pour remplir le formulaire de consultation'));
@@ -5446,7 +5490,7 @@ function syncPatientQrPrintSheet() {
     const footer = el('div', 'qr-print-text');
     footer.append(
       steps,
-      el('p', 'qr-sheet-url', hostPath),
+      el('p', 'qr-sheet-url', footerBrand),
       el('p', 'qr-sheet-emergency', 'Urgence : 911 · Info-Santé : 811, option 1'),
     );
     printHost.replaceChildren(header, img, footer);
@@ -5454,12 +5498,11 @@ function syncPatientQrPrintSheet() {
   }
 
   const copy = el('div', 'qr-print-text');
-  if (patientQrFormat === 'receipt') copy.append(el('p', 'qr-sheet-brand', 'Pharmasoins'));
   copy.append(el('p', 'qr-sheet-pharmacy', pharmacyName));
   if (phone) copy.append(el('p', 'qr-sheet-phone', phone));
   copy.append(
     el('p', 'qr-sheet-compact-note', 'Scannez avec votre téléphone pour accéder au formulaire patient.'),
-    el('p', 'qr-sheet-url', hostPath),
+    el('p', 'qr-sheet-url', footerBrand),
     el('p', 'qr-sheet-emergency', 'Urgence : 911 · Info-Santé : 811'),
   );
   printHost.replaceChildren(img, copy);
@@ -5651,10 +5694,11 @@ async function sendDirectLink() {
 }
 
 async function openPatientQrDialog({ focusDirectLink = false } = {}) {
-  const { pharmacyName, phone, hostPath, fullUrl } = patientQrPharmacyMeta();
+  syncCustomPosterInputs();
+  const { pharmacyName, phone, footerBrand, fullUrl } = patientQrPharmacyMeta();
   text('patient-qr-pharmacy-name', pharmacyName);
   text('patient-qr-pharmacy-phone', phone);
-  text('patient-qr-url-caption', hostPath);
+  text('patient-qr-url-caption', footerBrand);
   const link = $('patient-qr-link');
   if (link) {
     link.href = fullUrl;
@@ -5686,11 +5730,11 @@ const QR_STUDIO_TEMPLATES = [
 
 function qrStudioCopy(template) {
   const en = dashLang() === 'en';
-  const { pharmacyName, phone, hostPath } = patientQrPharmacyMeta();
+  const { pharmacyName, phone, footerBrand } = patientQrPharmacyMeta();
   const common = {
     pharmacyName,
     phone,
-    url: hostPath,
+    url: footerBrand,
     emergency: en ? 'Emergency: 911 · Info-Santé: 811, option 1' : 'Urgence : 911 · Info-Santé : 811, option 1',
   };
   if (template === 'counter-stand') {
@@ -5856,7 +5900,10 @@ async function renderSettingsQrStudio() {
   if ($('settings-qr-download') && !$('settings-qr-download').dataset.qrStudioBound) {
     $('settings-qr-download').dataset.qrStudioBound = '1';
     $('settings-qr-download').addEventListener('click', () => {
-      downloadQrPng($('settings-qr-canvas') || $('settings-qr-preview'), `pharmasoins-qr-${qrStudioTemplate}.png`);
+      downloadQrPng($('settings-qr-canvas') || $('settings-qr-preview'), `pharmasoins-qr-${qrStudioTemplate}.png`, {
+        pharmacyName: getPosterPharmacyName(),
+        locale: dashLang(),
+      });
       text(qrMsgId, en ? 'QR code downloaded.' : 'Code QR téléchargé.');
     });
   }
@@ -5867,6 +5914,8 @@ async function renderSettingsQrStudio() {
     });
   }
   const copy = qrStudioCopy(qrStudioTemplate);
+  syncCustomPosterInputs();
+  if ($('settings-qr-pharmacy')) $('settings-qr-pharmacy').textContent = copy.pharmacyName;
   if ($('settings-qr-sheet')) $('settings-qr-sheet').dataset.qrTemplate = qrStudioTemplate;
   if ($('settings-qr-headline')) $('settings-qr-headline').textContent = copy.title;
   if ($('settings-qr-steps')) {
@@ -5913,14 +5962,13 @@ function printSettingsQrStudio() {
   }
   clearSettingsQrPrint();
   const copy = qrStudioCopy(qrStudioTemplate);
-  const brand = el('p', 'settings-qr-print-brand', 'Pharmasoins');
   const pharmacy = el('p', 'settings-qr-print-pharmacy', copy.pharmacyName);
   const title = el('h1', 'settings-qr-print-title', copy.title);
   const img = document.createElement('img');
   img.className = 'settings-qr-print-img';
   img.src = dataUrl;
   img.alt = en ? 'Patient form QR code' : 'Code QR du formulaire patient';
-  const nodes = [brand, pharmacy, title, img];
+  const nodes = [pharmacy, title, img];
   for (const line of copy.lines) {
     nodes.push(el('p', 'settings-qr-print-line', line));
   }
@@ -6283,7 +6331,10 @@ async function handleVaultLock(reason = 'manual') {
   currentAiPlanItems = [];
   currentAiCaseId = '';
   currentAiRequestSeq += 1;
+  customPosterLabel = '';
+  syncCustomPosterInputs();
   vaccController?.reset?.();
+  extraToolsController?.reset?.();
   const prevAdapter = underlyingLocalAdapter(activeVault?.adapter ?? selectedAdapter);
   stopBackupSubsystem();
   activeVault = null;
@@ -6385,13 +6436,23 @@ async function initVaultGate() {
       if ($('vault-create-address')) {
         $('vault-create-address').value = formatted || [address.street, address.city, 'QC', address.postalCode].filter(Boolean).join(', ');
       }
+      const pharmMatch = isPharmacyPlace(place, address);
       const pName = String(place?.name ?? '').trim();
-      if ($('vault-create-name') && pName && (source === 'name' || !$('vault-create-name').value.trim())) {
+      if ($('vault-create-name') && (pharmMatch || source === 'name') && pName && (pharmMatch || pName !== address.street)) {
         $('vault-create-name').value = pName;
       }
-      const pPhone = String(place?.formattedPhone ?? place?.phone ?? '').trim();
-      if ($('vault-create-phone') && pPhone && (source === 'name' || !$('vault-create-phone').value.trim())) {
+      const pPhone = formatPlacePhone(place);
+      if ($('vault-create-phone') && (pharmMatch || source === 'name') && pPhone) {
         $('vault-create-phone').value = pPhone;
+      }
+      const hintEl = $('vault-create-places-hint');
+      if (hintEl) {
+        hintEl.textContent = pharmMatch && pPhone
+          ? 'Nom, téléphone et adresse préremplis — modifiez librement si une information est inexacte.'
+          : pharmMatch
+            ? 'Nom et adresse préremplis — vérifiez ou ajoutez le téléphone au besoin.'
+            : 'Adresse préremplie — complétez le nom et le téléphone de la pharmacie.';
+        hintEl.hidden = false;
       }
     };
     attachPlacesAutocomplete({
@@ -7082,9 +7143,39 @@ function bindDashboardOnce() {
     });
   }
   $('patient-qr-download')?.addEventListener('click', () => {
-    downloadQrPng($('patient-qr-canvas'), `pharmasoins-qr-patient-${patientQrFormat}.png`);
+    downloadQrPng($('patient-qr-canvas'), `pharmasoins-qr-patient-${patientQrFormat}.png`, {
+      pharmacyName: getPosterPharmacyName(),
+      locale: dashLang(),
+    });
     text('patient-qr-message', 'Code QR téléchargé.');
   });
+  for (const inputId of ['patient-qr-custom-name', 'settings-qr-custom-name']) {
+    $(inputId)?.addEventListener('input', (event) => {
+      customPosterLabel = String(event.target?.value ?? '');
+      for (const otherId of ['patient-qr-custom-name', 'settings-qr-custom-name']) {
+        if (otherId !== inputId && $(otherId) && $(otherId).value !== customPosterLabel) {
+          $(otherId).value = customPosterLabel;
+        }
+      }
+      const labelName = getPosterPharmacyName();
+      text('patient-qr-pharmacy-name', labelName);
+      text('poster-pharmacy-name', labelName);
+      if ($('settings-qr-pharmacy')) $('settings-qr-pharmacy').textContent = labelName;
+      syncPatientQrPrintSheet();
+    });
+    $(inputId)?.addEventListener('blur', async () => {
+      customPosterLabel = customPosterLabel.trim();
+      syncCustomPosterInputs();
+      const labelName = getPosterPharmacyName();
+      text('patient-qr-pharmacy-name', labelName);
+      text('poster-pharmacy-name', labelName);
+      if ($('settings-qr-pharmacy')) $('settings-qr-pharmacy').textContent = labelName;
+      syncPatientQrPrintSheet();
+      if (activeVault && !activeVault.locked) {
+        await api('pharmacy-tools-save', { posterLabel: customPosterLabel }).catch(() => null);
+      }
+    });
+  }
   $('patient-qr-copy')?.addEventListener('click', () => {
     void copyText($('patient-qr-link')?.href ?? patientQrUrl(), 'patient-qr-message', 'Lien patient copié.');
   });
@@ -7916,12 +8007,13 @@ function bindDashboardOnce() {
     if ($('profile-city') && address.city) $('profile-city').value = address.city;
     if ($('profile-province') && address.province) $('profile-province').value = address.province;
     if ($('profile-postal') && address.postalCode) $('profile-postal').value = address.postalCode;
+    const pharmMatch = isPharmacyPlace(place, address);
     const pName = String(place?.name ?? '').trim();
-    if ($('profile-name') && pName && (source === 'name' || !$('profile-name').value.trim())) {
+    if ($('profile-name') && (pharmMatch || source === 'name') && pName && (pharmMatch || pName !== address.street)) {
       $('profile-name').value = pName;
     }
-    const pPhone = String(place?.formattedPhone ?? place?.phone ?? '').trim();
-    if ($('profile-phone-input') && pPhone && (source === 'name' || !$('profile-phone-input').value.trim())) {
+    const pPhone = formatPlacePhone(place);
+    if ($('profile-phone-input') && (pharmMatch || source === 'name') && pPhone) {
       $('profile-phone-input').value = pPhone;
     }
   };
@@ -7965,6 +8057,8 @@ function bindDashboardOnce() {
       return text('profile-message', errMap[reply?.code] ?? 'Impossible d’enregistrer les informations.');
     }
     populatePharmacyProfile(reply.pharmacy);
+    syncCustomPosterInputs();
+    extraToolsController?.refresh?.();
     text('profile-message', 'Informations de la pharmacie enregistrées.');
     result('Informations de la pharmacie enregistrées.', true);
   });
@@ -8530,7 +8624,10 @@ function bindDashboardOnce() {
     void copyText($('kiosk-pairing-link')?.href ?? '', 'kiosk-message', 'Lien tablette copié.');
   });
   $('poster-download')?.addEventListener('click', () => {
-    downloadQrPng($('poster-qr'), 'pharmasoins-affiche-qr.png');
+    downloadQrPng($('poster-qr'), 'pharmasoins-affiche-qr.png', {
+      pharmacyName: getPosterPharmacyName(),
+      locale: dashLang(),
+    });
     text('poster-message', 'Code QR téléchargé.');
   });
   $('poster-copy')?.addEventListener('click', () => {
@@ -9113,7 +9210,10 @@ function bindDashboardOnce() {
 
   onClick('signout', async () => {
     stopIncomingPoll();
+    customPosterLabel = '';
+    syncCustomPosterInputs();
     vaccController?.reset?.();
+    extraToolsController?.reset?.();
     if (activeVault) {
       if (activeVault.adapter?.kind === 'remote') {
         activeVault.stopSyncLoop();
@@ -9168,6 +9268,8 @@ async function launchDashboard(pharmacy) {
   renderHistory();
   listCases();
   if (isVault) {
+    customPosterLabel = String(activeVault.tools?.posterLabel ?? '').trim();
+    syncCustomPosterInputs();
     updateVaultSyncUi({
       state: activeVault.syncState,
       lastSyncedAt: activeVault.lastSyncedAt,

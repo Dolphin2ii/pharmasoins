@@ -162,6 +162,7 @@ const FILES = [
   'clinical/shared/vaccination-domain.mjs',
   'cloudflare/worker/consultation-vaccination.mjs',
   'site/vaccination-view.js',
+  'site/extra-tools-view.js',
   'clinical/shared/references-catalog-data.mjs',
   'clinical/shared/references-catalog.mjs',
   'clinical/shared/protocols.mjs',

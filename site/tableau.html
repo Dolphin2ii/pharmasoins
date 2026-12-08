@@ -7,7 +7,7 @@
   <title>Tableau de la pharmacie — Pharmasoins</title>
   <link rel="icon" href="/favicon.svg?v=20261204-logo" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="stylesheet" href="/intake.css?v=20261207-ux2">
+  <link rel="stylesheet" href="/intake.css?v=20261208-tools">
   <link rel="stylesheet" href="/vaccination.css?v=20261204-v1">
   <script src="/theme.js?v=20261207-audit"></script>
 </head>
@@ -111,18 +111,20 @@
       <div id="vault-auth-panel" class="vault-auth-panel" hidden>
         <form id="vault-create-form" class="vault-subform-card" novalidate hidden>
           <h3>Créer l’espace de la pharmacie</h3>
+          <p class="hint small">Tapez le nom ou l’adresse de votre pharmacie pour préremplir le nom, le téléphone et l’adresse (tous les champs restent modifiables).</p>
           <div class="two-columns">
             <div class="field">
               <label for="vault-create-name">Nom de la pharmacie *</label>
               <input id="vault-create-name" maxlength="120" required autocomplete="organization" placeholder="ex. Pharmacie Jean Coutu, rue Masson…">
               <ul id="vault-create-name-suggestions" class="address-suggestions" role="listbox" hidden></ul>
             </div>
-            <div class="field"><label for="vault-create-phone">Téléphone</label><input id="vault-create-phone" type="tel" maxlength="40" autocomplete="tel"></div>
+            <div class="field"><label for="vault-create-phone">Téléphone</label><input id="vault-create-phone" type="tel" maxlength="40" autocomplete="tel" placeholder="ex. (514) 555-0100"></div>
           </div>
           <div class="field">
             <label for="vault-create-address">Adresse</label>
             <input id="vault-create-address" maxlength="240" autocomplete="street-address" placeholder="Commencez à taper l’adresse ou le nom de la pharmacie…">
             <ul id="vault-create-address-suggestions" class="address-suggestions" role="listbox" hidden></ul>
+            <p id="vault-create-places-hint" class="hint small" role="status" aria-live="polite" hidden></p>
           </div>
           <div class="field vault-optional-pw-box">
             <label class="inline-check"><input type="checkbox" id="vault-create-use-password"> Protéger ce dossier avec un mot de passe d’équipe (facultatif)</label>
@@ -178,6 +180,7 @@
           <button type="button" class="tab" data-panel="vaccination" aria-pressed="false">Vaccination</button>
           <button type="button" class="tab" data-panel="patients" aria-pressed="false">Patients</button>
           <button type="button" class="tab" data-panel="history" aria-pressed="false">Historique</button>
+          <button type="button" class="tab" data-panel="tools" aria-pressed="false">Autres outils</button>
           <button type="button" class="tab" data-panel="settings" aria-pressed="false">Paramètres</button>
         </nav>
         <div class="topbar-utilities">
@@ -1466,6 +1469,8 @@
         <p class="muted" id="history-empty" hidden></p>
       </section>
 
+      <section id="tools-panel" hidden></section>
+
       <section id="settings-panel" class="dashboard-card settings-workspace" hidden>
         <div class="settings-chrome">
           <header class="settings-header">
@@ -1634,8 +1639,10 @@
               <div id="poster-card" class="poster-card" hidden>
                 <h4>Affiche salle d’attente (sans NIP)</h4>
                 <p class="muted small">Les patients balaient ce code QR avec leur téléphone : la demande est chiffrée pour votre pharmacie sans NIP.</p>
+                <p id="poster-pharmacy-name" class="poster-pharmacy-name"></p>
                 <canvas id="poster-qr" class="handoff-qr" role="img" aria-label="Code QR salle d’attente pour les patients"></canvas>
                 <p><a id="poster-link" class="handoff-link" target="_blank" rel="noopener noreferrer"></a></p>
+                <p class="poster-footer-brand">pharmasoins.ca</p>
                 <div class="actions">
                   <button type="button" id="poster-download" class="secondary">Télécharger l’affiche QR</button>
                   <button type="button" id="poster-copy" class="secondary">Copier le lien patient</button>
@@ -2067,9 +2074,13 @@
           <span>80 mm</span>
         </button>
       </div>
+      <div class="field qr-custom-name-field">
+        <label for="settings-qr-custom-name">Nom affiché sur l’affiche (modifiable)</label>
+        <input id="settings-qr-custom-name" type="text" maxlength="140" placeholder="Nom de votre pharmacie">
+      </div>
       <div class="settings-qr-preview-stage">
         <div id="settings-qr-sheet" class="settings-qr-sheet" data-qr-template="poster-full">
-          <p class="settings-qr-brand">Pharmasoins</p>
+          <p id="settings-qr-pharmacy" class="settings-qr-brand"></p>
           <canvas id="settings-qr-canvas" class="settings-qr-canvas" role="img" aria-label="Aperçu du code QR de la salle d’attente"></canvas>
           <h4 id="settings-qr-headline" class="settings-qr-headline">Scannez pour remplir votre demande de consultation</h4>
           <ol id="settings-qr-steps" class="settings-qr-steps">
@@ -2136,10 +2147,13 @@
       </button>
     </div>
     <p class="hint" id="patient-qr-format-hint"></p>
+    <div class="field qr-custom-name-field">
+      <label for="patient-qr-custom-name">Nom affiché sur l’affiche (modifiable)</label>
+      <input id="patient-qr-custom-name" type="text" maxlength="140" placeholder="Nom de votre pharmacie">
+    </div>
     <div class="qr-preview-stage">
       <div id="patient-qr-sheet" class="patient-qr-sheet" data-print-format="letter">
         <div class="qr-sheet-head">
-          <p class="qr-sheet-brand">Pharmasoins</p>
           <p class="qr-sheet-pharmacy" id="patient-qr-pharmacy-name"></p>
           <p class="qr-sheet-phone" id="patient-qr-pharmacy-phone"></p>
         </div>
@@ -2433,6 +2447,7 @@
 
   <section id="patient-qr-print-sheet" class="patient-qr-print-sheet" hidden aria-hidden="true"></section>
   <section id="settings-qr-print-sheet" class="settings-qr-print-sheet" hidden aria-hidden="true"></section>
+  <section id="tools-print-sheet" class="tools-print-sheet" hidden aria-hidden="true"></section>
 
   <dialog id="toolbox-dialog" class="staff-modal toolbox-modal" aria-labelledby="toolbox-modal-title">
     <div class="dashboard-topbar">
@@ -2484,7 +2499,7 @@
     </details>
   </dialog>
 
-  <script type="module" src="/tableau.js?v=20261207-ux2"></script>
+  <script type="module" src="/tableau.js?v=20261208-tools"></script>
   <script type="module" src="/site-lang.js?v=20261207-audit"></script>
 </body>
 </html>

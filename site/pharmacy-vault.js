@@ -211,6 +211,65 @@ function createDefaultVaccinationState() {
   };
 }
 
+function createDefaultToolsState() {
+  return {
+    transferRequester: {
+      pharmacyName: '',
+      address: '',
+      phone: '',
+      fax: '',
+      pharmacistName: '',
+      licenseNumber: '',
+    },
+    timesheet: {
+      pharmacyName: '',
+      employees: [],
+    },
+    posterLabel: '',
+    updatedAt: '',
+  };
+}
+
+function normalizeToolsState(raw) {
+  const def = createDefaultToolsState();
+  if (!isObj(raw)) return def;
+  const tr = isObj(raw.transferRequester) ? raw.transferRequester : {};
+  const ts = isObj(raw.timesheet) ? raw.timesheet : {};
+  const rawEmps = Array.isArray(ts.employees) ? ts.employees : [];
+  const employees = rawEmps
+    .map((entry) => cleanStr(entry, 80))
+    .filter(Boolean)
+    .slice(0, 60);
+  return {
+    transferRequester: {
+      pharmacyName: cleanStr(tr.pharmacyName, 160),
+      address: cleanStr(tr.address, 300),
+      phone: cleanStr(tr.phone, 40),
+      fax: cleanStr(tr.fax, 40),
+      pharmacistName: cleanStr(tr.pharmacistName, 120),
+      licenseNumber: cleanStr(tr.licenseNumber, 40),
+    },
+    timesheet: {
+      pharmacyName: cleanStr(ts.pharmacyName, 160),
+      employees,
+    },
+    posterLabel: cleanStr(raw.posterLabel, 140),
+    updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt.slice(0, 40) : '',
+  };
+}
+
+function mergeToolsState(target, incoming) {
+  if (!isObj(incoming)) return target;
+  const next = normalizeToolsState(incoming);
+  if (!target.updatedAt || (next.updatedAt && next.updatedAt >= target.updatedAt)) {
+    target.transferRequester = clone(next.transferRequester);
+    target.timesheet = clone(next.timesheet);
+    target.posterLabel = next.posterLabel;
+    target.updatedAt = next.updatedAt || target.updatedAt;
+  }
+  return target;
+}
+
 function parseVaccRevision(value) {
   if (typeof value === 'number') return Number.isSafeInteger(value) && value >= 0 ? value : null;
   if (typeof value === 'string' && /^(0|[1-9]\d*)$/.test(value)) {
@@ -367,6 +426,7 @@ export class PharmacyVault {
     };
     this.settings = { acceptedTermsHash: TERMS_HASH, callbacks: false };
     this.vaccination = createDefaultVaccinationState();
+    this.tools = createDefaultToolsState();
     this.kiosk = clone(meta.kiosk ?? { enabled: false, mode: 'qr', pairingTokenHash: null, lanUrl: '', updatedAt: null });
     this.seenEventIds = new Set();
     this.ingestedSubmissions = new Set();
@@ -567,6 +627,7 @@ export class PharmacyVault {
     this.inboxPrivateJwk = null;
     this.cases.clear();
     this.followUps.clear();
+    this.tools = createDefaultToolsState();
     this.setStatus('locked');
     this.onLock?.(reason);
   }
@@ -585,6 +646,7 @@ export class PharmacyVault {
       settings: clone(this.settings),
       kiosk: clone(this.kiosk),
       vaccination: clone(this.vaccination),
+      tools: clone(this.tools),
       cases: [...this.cases.values()].map(clone),
       followUps: [...this.followUps.values()].map(clone),
       auditLog: clone(this.auditLog.slice(-500)),
@@ -605,6 +667,7 @@ export class PharmacyVault {
     this.vaccination = isObj(snap.vaccination)
       ? normalizeVaccSnapshot(snap.vaccination)
       : createDefaultVaccinationState();
+    this.tools = normalizeToolsState(snap.tools);
     this.seenEventIds = new Set(Array.isArray(snap.seenEventIds) ? snap.seenEventIds : []);
     this.ingestedSubmissions = new Set(Array.isArray(snap.ingestedSubmissions) ? snap.ingestedSubmissions : []);
     this.auditLog = Array.isArray(snap.auditLog) ? clone(snap.auditLog) : [];
@@ -755,6 +818,22 @@ export class PharmacyVault {
           break;
         }
         mergeVaccSnapshot(this.vaccination, p);
+        break;
+      }
+      case 'tools.set': {
+        if (isObj(p.tools)) {
+          this.tools = normalizeToolsState({
+            ...this.tools,
+            ...clone(p.tools),
+            transferRequester: isObj(p.tools.transferRequester)
+              ? { ...this.tools.transferRequester, ...clone(p.tools.transferRequester) }
+              : this.tools.transferRequester,
+            timesheet: isObj(p.tools.timesheet)
+              ? { ...this.tools.timesheet, ...clone(p.tools.timesheet) }
+              : this.tools.timesheet,
+            posterLabel: typeof p.tools.posterLabel === 'string' ? p.tools.posterLabel : this.tools.posterLabel,
+          });
+        }
         break;
       }
       default:
@@ -1038,6 +1117,7 @@ export class PharmacyVault {
         this.ingestedSubmissions.add(sid);
       }
       if (isObj(state.vaccination)) mergeVaccSnapshot(this.vaccination, state.vaccination);
+      if (isObj(state.tools)) mergeToolsState(this.tools, state.tools);
     } else {
       this.cases = new Map((state.cases ?? []).map((c) => [c.id, clone(c)]));
       this.followUps = new Map((state.followUps ?? []).map((f) => [f.id, clone(f)]));
@@ -1051,6 +1131,7 @@ export class PharmacyVault {
       this.vaccination = isObj(state.vaccination)
         ? normalizeVaccSnapshot(state.vaccination)
         : createDefaultVaccinationState();
+      this.tools = normalizeToolsState(state.tools);
       this.ingestedSubmissions = new Set(Array.isArray(state.ingestedSubmissions) ? state.ingestedSubmissions : []);
     }
     this.revision = nextRevision;
@@ -1852,6 +1933,41 @@ export class PharmacyVault {
         id: f.id, status: body.status, dueOn: body.dueOn, appointmentAt: body.appointmentAt,
       });
       return { ok: true };
+    }
+
+    if (action === 'pharmacy-tools-get') {
+      return {
+        ok: true,
+        tools: clone(this.tools),
+        profile: clone(this.profile),
+        vaccSettings: clone(this.vaccination?.settings ?? { pharmacistName: '', licenseNumber: '' }),
+      };
+    }
+
+    if (action === 'pharmacy-tools-save') {
+      const updatedAt = new Date().toISOString();
+      const delta = { updatedAt };
+      const mergedInput = {
+        transferRequester: this.tools.transferRequester,
+        timesheet: this.tools.timesheet,
+        posterLabel: this.tools.posterLabel,
+        updatedAt,
+      };
+      if (isObj(body.transferRequester)) {
+        mergedInput.transferRequester = { ...this.tools.transferRequester, ...clone(body.transferRequester) };
+      }
+      if (isObj(body.timesheet)) {
+        mergedInput.timesheet = { ...this.tools.timesheet, ...clone(body.timesheet) };
+      }
+      if (typeof body.posterLabel === 'string') {
+        mergedInput.posterLabel = body.posterLabel;
+      }
+      const normalized = normalizeToolsState(mergedInput);
+      if (isObj(body.transferRequester)) delta.transferRequester = normalized.transferRequester;
+      if (isObj(body.timesheet)) delta.timesheet = normalized.timesheet;
+      if (typeof body.posterLabel === 'string') delta.posterLabel = normalized.posterLabel;
+      await this.appendEvent('tools.set', null, { tools: delta });
+      return { ok: true, tools: clone(this.tools) };
     }
 
     if (typeof action === 'string' && action.startsWith('pharmacy-vaccination-')) {

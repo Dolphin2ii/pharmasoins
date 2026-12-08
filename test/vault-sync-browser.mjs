@@ -1272,6 +1272,80 @@ try {
   } finally {
     allowExpected401 = false;
   }
+
+  // 13. Autres outils suite (transfer form persisted in local vault across browser storage wipes,
+  //     calculators, dispill, single-copy schedule) + editable QR poster pharmacy header.
+  await ws1.locator('button[data-panel="tools"]').click();
+  await ws1.locator('#tools-panel').waitFor({ state: 'visible' });
+  await ws1.locator('#tools-transfer-pharm-name').fill('Pharmacie Transfert Local');
+  await ws1.locator('#tools-transfer-license').fill('99887');
+  await ws1.locator('#tools-transfer-save-requester').click();
+  await ws1.waitForFunction(() => /enregistr/i.test(document.getElementById('tools-transfer-status')?.textContent ?? ''));
+
+  await ws1.locator('#tools-tab-calculator').click();
+  await ws1.locator('#tools-calc-type').selectOption('pyrantel');
+  await ws1.locator('#tools-calc-poidsKg').fill('100');
+  await ws1.locator('#tools-calc-submit').click();
+  assert.match(await ws1.locator('#tools-calc-result').innerText(), /8 comprimé\(s\)[\s\S]*1000 mg/);
+  await ws1.locator('#tools-calc-type').selectOption('warfarin');
+  await ws1.locator('#tools-calc-inr').fill('4.8');
+  await ws1.locator('#tools-calc-weekly').fill('35');
+  await ws1.locator('#tools-calc-submit').click();
+  assert.equal(await ws1.locator('#tools-calc-copy-preview').isVisible(), true);
+  assert.match(await ws1.locator('#tools-calc-copy-preview').innerText(), /INR = 4,8/);
+
+  await ws1.locator('#tools-tab-dispill').click();
+  await ws1.locator('#tools-dispill-generate').click();
+  assert.equal(await ws1.locator('#tools-dispill-output tbody tr').count(), 35);
+
+  await ws1.locator('#tools-tab-timesheet').click();
+  if (await ws1.locator('#tools-timesheet-config').isHidden()) {
+    await ws1.locator('#tools-timesheet-edit-config').click();
+  }
+  await ws1.locator('#tools-timesheet-pharmacy').fill('Pharmacie Horaire Test');
+  await ws1.locator('#tools-timesheet-employees').fill('Alice\nBob');
+  await ws1.locator('#tools-timesheet-save').click();
+  await ws1.locator('#tools-timesheet-start').fill('2026-12-07');
+  await ws1.locator('#tools-timesheet-generate').click();
+  assert.equal(await ws1.locator('#tools-timesheet-weeks table').count(), 2);
+
+  await ws1.locator('button[data-panel="schedule"]').click();
+  await ws1.locator('#qr-print-open').click();
+  await ws1.locator('#patient-qr-dialog[open]').waitFor();
+  await ws1.locator('#patient-qr-custom-name').fill('Clinique Pharmacie Éditée');
+  await ws1.locator('#patient-qr-custom-name').blur();
+  assert.equal((await ws1.locator('#patient-qr-pharmacy-name').textContent()).trim(), 'Clinique Pharmacie Éditée');
+  assert.match(await ws1.locator('#patient-qr-url-caption').textContent(), /pharmasoins\.ca/);
+  assert.equal(await ws1.locator('#patient-qr-dialog .qr-sheet-brand').count(), 0);
+  await ws1.locator('#patient-qr-close').click();
+  await ws1.locator('#patient-qr-dialog[open]').waitFor({ state: 'detached' });
+
+  await ws1.locator('button[data-panel="settings"]').click();
+  await ws1.locator('button[data-settings-tab="accueil"]').click();
+  await ws1.locator('#settings-qr-open').click();
+  await ws1.locator('#settings-qr-dialog[open]').waitFor();
+  assert.equal((await ws1.locator('#settings-qr-pharmacy').textContent()).trim(), 'Clinique Pharmacie Éditée');
+  assert.match(await ws1.locator('#settings-qr-url').textContent(), /pharmasoins\.ca/);
+  await ws1.locator('#settings-qr-close').click();
+  await ws1.locator('#settings-qr-dialog[open]').waitFor({ state: 'detached' });
+
+  // Simulate wiping browser storage on Workstation 2: requester credentials still reload from the vault.
+  await ws2.evaluate(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+  await ws2.goto(`${srv.origin}/tableau`, { waitUntil: 'domcontentloaded' });
+  await ws2.locator('#vault-unlock-secret').fill(PASS);
+  await ws2.locator('#vault-unlock-submit').click();
+  await ws2.locator('#dashboard').waitFor({ state: 'visible' });
+  await ws2.waitForFunction(() => document.getElementById('vault-sync-text')?.textContent === 'Synchronisé');
+  await ws2.locator('button[data-panel="tools"]').click();
+  await ws2.locator('#tools-panel').waitFor({ state: 'visible' });
+  await ws2.waitForFunction(() => document.getElementById('tools-transfer-pharm-name')?.value === 'Pharmacie Transfert Local');
+  assert.equal(await ws2.locator('#tools-transfer-license').inputValue(), '99887');
+  const toolsOverflow = await ws2.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  assert.ok(toolsOverflow <= 0, `Autres outils overflows at 390px by ${toolsOverflow}px`);
+
   await remoteCtx.close();
   await ws1Ctx.close();
   await ws2Ctx.close();

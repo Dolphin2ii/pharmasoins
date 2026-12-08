@@ -177,3 +177,18 @@ test('hypertension search stays on hypertension sources and excludes Warfarine/I
   assert.doesNotMatch(haystack, /\binr\b/i, 'INR references leaked into HTA results');
   assert.doesNotMatch(haystack, /hypolip[ée]miants?|hypolipemiants?/i, 'Hypolipémiants references leaked into HTA results');
 });
+
+test('20261208 Boîte à outils additions from reference portal are present and searchable', () => {
+  const byId = new Map(CATALOG.references.map((ref) => [ref.id, ref]));
+  for (const id of [
+    'inesss-outils-cliniques',
+    'msss-protocole-d-immunisation-du-quebec-piq',
+    'opq-pratique-professionnelle',
+    'pharmd-ca-references-pharmacie-quebec',
+  ]) {
+    assert.ok(byId.has(id), `missing added reference ${id}`);
+    assert.equal(byId.get(id).accessType, 'public');
+  }
+  assert.ok(searchReferences(CATALOG, { query: 'PharmD' }).some((r) => r.id === 'pharmd-ca-references-pharmacie-quebec'));
+  assert.ok(searchReferences(CATALOG, { query: 'PIQ' }).some((r) => r.id === 'msss-protocole-d-immunisation-du-quebec-piq'));
+});

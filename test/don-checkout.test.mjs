@@ -35,7 +35,7 @@ test('donation config, Stripe-only monthly-default copy, Apache 2.0, contact ema
   assert.match(html, /<html lang="fr-CA">/);
   assert.match(html, /styles\.css\?v=20261206-ux1/);
   assert.match(html, /theme\.js\?v=20261207-audit/);
-  assert.match(html, /don\.js\?v=20261203-v4/);
+  assert.match(html, /don\.js\?v=20261208-don/);
   assert.match(html, /id="site-lang-toggle"/);
   assert.doesNotMatch(html, /don-lang-fr|don-lang-en/);
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)/i);
@@ -49,15 +49,18 @@ test('donation config, Stripe-only monthly-default copy, Apache 2.0, contact ema
   const unprotected = html.replace(/<!--email_off-->[\s\S]*?<!--\/email_off-->/g, '');
   assert.doesNotMatch(unprotected, /@pharmasoins\.ca/, 'every @pharmasoins.ca address must stay inside email_off');
 
-  // Interac is gone from the page, the config and every copy string.
+  // Interac panel is gone from the page, the config and every copy string, while dons@pharmasoins.ca
+  // remains inline inside "Pourquoi soutenir le projet?".
   for (const [pattern, label] of [
     [/Interac/i, 'Interac'],
-    [/dons@pharmasoins\.ca/, 'dons@pharmasoins.ca'],
     [/Danny Ho/, 'Danny Ho'],
     [/interacEmail|don-interac-email|don-interac-note|don-copy-email|don-copy-status/, 'Interac ids'],
   ]) {
     assert.doesNotMatch(html, pattern, `don.html still contains ${label}`);
   }
+  const missionCard = html.match(/<section class="don-card don-mission-card"[\s\S]*?<\/section>/);
+  assert.ok(missionCard, 'don.html missing mission card');
+  assert.match(missionCard[0], /<!--email_off-->[\s\S]*?dons@pharmasoins\.ca[\s\S]*?<!--\/email_off-->/, 'mission card must include protected dons@pharmasoins.ca');
 
   // One full-width Stripe card only, monthly-first and active by default, plain "Donner" button.
   assert.match(html, /<section class="don-checkout-wrap"/);

@@ -2865,6 +2865,7 @@ button.link-button:hover { color: var(--ps-ink); background: transparent; }
   body.print-poster #claim-panel,
   body.print-poster #history-panel,
   body.print-poster #vaccination-panel,
+  body.print-poster #tools-panel,
   body.print-poster #vault-storage-section,
   body.print-poster #pharmacy-profile-section,
   body.print-poster #opening-hours-section,
@@ -2896,8 +2897,26 @@ button.link-button:hover { color: var(--ps-ink); background: transparent; }
     box-shadow: none !important;
   }
   body.print-poster #poster-card .actions,
-  body.print-poster #poster-message {
+  body.print-poster #poster-message,
+  body.print-poster #poster-card h4,
+  body.print-poster #poster-card p.muted {
     display: none !important;
+  }
+  body.print-poster #poster-pharmacy-name,
+  body.print-poster .poster-footer-brand {
+    display: block !important;
+    text-align: center;
+    color: #000000 !important;
+  }
+  body.print-poster #poster-pharmacy-name {
+    font-size: 1.4rem;
+    font-weight: 800;
+    margin: 0 0 0.5rem;
+  }
+  body.print-poster .poster-footer-brand {
+    font-size: 0.85rem;
+    color: #475569 !important;
+    margin-top: 0.35rem;
   }
   body.print-patient-qr > *:not(#patient-qr-print-sheet) {
     display: none !important;
@@ -5084,7 +5103,7 @@ button.btn-assisted-standout:focus-visible {
 .settings-qr-sheet[data-qr-template="label"] .settings-qr-canvas,
 #settings-qr-templates:has([data-qr-template="label"][aria-checked="true"]) + .settings-qr-preview-stage .settings-qr-canvas { width: 120px; height: 120px; }
 .settings-qr-sheet[data-qr-template="label"] .settings-qr-brand,
-#settings-qr-templates:has([data-qr-template="label"][aria-checked="true"]) + .settings-qr-preview-stage .settings-qr-brand { display: none; }
+#settings-qr-templates:has([data-qr-template="label"][aria-checked="true"]) + .settings-qr-preview-stage .settings-qr-brand { font-size: 0.78rem; }
 .settings-qr-sheet[data-qr-template="label"] .settings-qr-headline,
 #settings-qr-templates:has([data-qr-template="label"][aria-checked="true"]) + .settings-qr-preview-stage .settings-qr-headline { font-size: 0.82rem; }
 .settings-qr-sheet[data-qr-template="label"] .settings-qr-steps,
@@ -7869,5 +7888,396 @@ button.a11y-text-toggle[aria-pressed="true"] {
   }
   :root[data-text-scale="large"] body.patient-intake .top .lang {
     flex-wrap: wrap;
+  }
+}
+
+/* 2026-12-08 Poster editable pharmacy title + Autres outils workspace & print sheets */
+.qr-custom-name-field {
+  margin: 0.35rem 0 0.65rem;
+}
+.poster-pharmacy-name {
+  margin: 0.25rem 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ps-ink);
+}
+.poster-footer-brand {
+  margin: 0.25rem 0 0;
+  font-size: 0.8rem;
+  color: var(--ps-muted);
+}
+.tools-workspace {
+  display: grid;
+  gap: 1rem;
+}
+.tools-header-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+.tools-header-bar h2 {
+  margin: 0 0 0.2rem;
+}
+.tools-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--ps-line);
+}
+.tools-subtab-btn {
+  min-height: 40px;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--ps-border-ui);
+  background: var(--ps-surface);
+  color: var(--ps-ink);
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.tools-subtab-btn:hover {
+  background: var(--ps-blue-050);
+  border-color: var(--ps-blue-600);
+}
+.tools-subtab-btn.is-active,
+.tools-subtab-btn[aria-selected="true"] {
+  background: var(--ps-blue-600);
+  border-color: var(--ps-blue-600);
+  color: #ffffff;
+}
+:root[data-theme="dark"] .tools-subtab-btn.is-active,
+:root[data-theme="dark"] .tools-subtab-btn[aria-selected="true"] {
+  background: #93c5fd;
+  border-color: #93c5fd;
+  color: #08121d;
+}
+.tools-card {
+  display: grid;
+  gap: 0.9rem;
+}
+.tools-card h3,
+.tools-card h4 {
+  margin: 0;
+}
+.tools-section-head {
+  display: grid;
+  gap: 0.25rem;
+}
+.tools-requester-box {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--ps-line);
+  background: var(--ps-blue-050);
+}
+:root[data-theme="dark"] .tools-requester-box {
+  background: rgba(30, 58, 95, 0.26);
+}
+.tools-inline-actions {
+  align-items: center;
+}
+.tools-transfer-row3 {
+  display: grid;
+  grid-template-columns: minmax(140px, 0.85fr) minmax(0, 1.6fr) minmax(135px, 0.85fr);
+  gap: 0.75rem;
+}
+.tools-consent-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+.tools-tiny-field {
+  min-width: 110px;
+  max-width: 150px;
+}
+.tools-fieldset {
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--ps-line);
+  border-radius: 10px;
+  display: grid;
+  gap: 0.55rem;
+}
+.tools-fieldset legend {
+  padding: 0 0.35rem;
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: var(--ps-ink);
+}
+.tools-radio-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1.25rem;
+}
+.tools-duration-line {
+  flex-wrap: wrap;
+}
+.tools-duration-input {
+  width: 72px;
+  min-width: 72px;
+  flex: 0 0 auto;
+  text-align: center;
+}
+.tools-duration-unit {
+  width: 96px;
+  min-width: 96px;
+  flex: 0 0 auto;
+}
+.tools-calc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+.tools-field-label {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ps-ink);
+}
+.tools-pair-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.5rem;
+}
+.tools-calc-result:empty {
+  display: none;
+}
+.tools-calc-result {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  border: 1px solid var(--ps-blue-600);
+  background: var(--ps-blue-050);
+  color: var(--ps-ink);
+}
+:root[data-theme="dark"] .tools-calc-result {
+  background: rgba(30, 58, 95, 0.34);
+}
+.tools-calc-note {
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.tools-calc-note.is-warn {
+  background: #fef3c7;
+  color: #78350f;
+  border: 1px solid #f59e0b;
+}
+.tools-calc-note.is-ok {
+  background: #dcfce7;
+  color: #14532d;
+  border: 1px solid #22c55e;
+}
+.tools-copy-preview {
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px dashed var(--ps-blue-600);
+  border-radius: 10px;
+  background: var(--ps-surface);
+  color: var(--ps-ink);
+  white-space: pre-wrap;
+  font-size: 0.88rem;
+}
+.tools-ref-card {
+  margin-top: 0.5rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--ps-line);
+  border-radius: 12px;
+  background: var(--ps-surface);
+}
+.tools-ref-card h4 {
+  margin: 0 0 0.65rem;
+}
+.tools-table-wrap,
+.tools-dispill-output,
+.tools-timesheet-weeks {
+  overflow-x: auto;
+  display: grid;
+  gap: 1rem;
+}
+.tools-ref-table,
+.tools-dispill-table,
+.tools-timesheet-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+.tools-ref-table th,
+.tools-ref-table td,
+.tools-dispill-table th,
+.tools-dispill-table td,
+.tools-timesheet-table th,
+.tools-timesheet-table td {
+  border: 1px solid var(--ps-line);
+  padding: 0.45rem 0.55rem;
+  text-align: left;
+  vertical-align: middle;
+}
+.tools-ref-table th,
+.tools-dispill-table th,
+.tools-timesheet-table th {
+  background: var(--ps-blue-050);
+  color: var(--ps-ink);
+  font-weight: 700;
+}
+:root[data-theme="dark"] .tools-ref-table th,
+:root[data-theme="dark"] .tools-dispill-table th,
+:root[data-theme="dark"] .tools-timesheet-table th {
+  background: rgba(30, 58, 95, 0.34);
+}
+.tools-dispill-patient-title {
+  margin: 0 0 0.45rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.tools-dispill-table td.is-date {
+  width: 74px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.tools-timesheet-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+.tools-timesheet-table th,
+.tools-timesheet-table td {
+  text-align: center;
+}
+.tools-timesheet-table input {
+  width: 100%;
+  min-width: 74px;
+  min-height: 36px;
+  padding: 0.25rem 0.4rem;
+  font-size: 0.86rem;
+  text-align: center;
+}
+.tools-timesheet-table .ts-emp-input {
+  font-weight: 700;
+}
+@media (max-width: 720px) {
+  .tools-transfer-row3,
+  .tools-calc-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.tools-print-sheet[hidden] { display: none; }
+@media screen {
+  .tools-print-sheet { display: none !important; }
+}
+@media print {
+  body.print-tools-sheet {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  body.print-tools-sheet > *:not(#tools-print-sheet) {
+    display: none !important;
+  }
+  body.print-tools-sheet #tools-print-sheet {
+    display: block !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding: 6mm 8mm;
+  }
+  .tools-print-page {
+    display: grid;
+    gap: 6px;
+    color: #000000;
+    font-family: system-ui, sans-serif;
+    font-size: 12pt;
+  }
+  .tools-print-header {
+    border-bottom: 1.5pt solid #1d4ed8;
+    padding-bottom: 4px;
+    margin-bottom: 4px;
+  }
+  .tools-print-title {
+    margin: 0;
+    font-size: 14pt;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .tools-print-block {
+    display: grid;
+    gap: 2px;
+  }
+  .tools-print-label {
+    font-size: 8.5pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #334155;
+  }
+  .tools-print-plain.is-strong {
+    font-weight: 700;
+  }
+  .tools-print-field {
+    border-bottom: 0.75pt solid #64748b;
+    min-height: 18px;
+    padding: 1px 0;
+  }
+  .tools-print-note {
+    border: 0.75pt solid #94a3b8;
+    border-radius: 4px;
+    padding: 4px 6px;
+    min-height: 36px;
+    white-space: pre-wrap;
+  }
+  .tools-print-note.is-tall {
+    min-height: 52px;
+  }
+  .tools-print-cols2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .tools-print-cols3 {
+    display: grid;
+    grid-template-columns: 0.9fr 1.6fr 0.9fr;
+    gap: 8px;
+  }
+  .tools-print-ts-title {
+    text-align: center;
+    margin-bottom: 6px;
+  }
+  .tools-print-ts-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 8px;
+    page-break-inside: avoid;
+    font-size: 9.5pt;
+  }
+  .tools-print-ts-table th,
+  .tools-print-ts-table td {
+    border: 0.75pt solid #000000;
+    padding: 4px 3px;
+    text-align: center;
+  }
+  .tools-print-ts-table th {
+    background: #dbeafe !important;
+  }
+  .tools-print-ts-table td:first-child {
+    font-weight: 700;
+    width: 18%;
+  }
+  body.print-tools-sheet[data-tools-print="dispill"] .tools-dispill-table th,
+  body.print-tools-sheet[data-tools-print="dispill"] .tools-dispill-table td {
+    border: 0.75pt solid #000000;
+    padding: 3px 4px;
+    color: #000000;
   }
 }

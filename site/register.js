@@ -1,5 +1,5 @@
 import { handoffFetch } from '/consultation-handoff.js';
-import { attachPlacesAutocomplete } from '/places-autocomplete.js';
+import { attachPlacesAutocomplete, formatPlacePhone, isPharmacyPlace } from '/places-autocomplete.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -51,13 +51,14 @@ function applySelectedPharmacyPlace({ address, place, formatted, item, source })
   if (addressInput) addressInput.value = resolved;
   selectedAddressValue = resolved;
   selectedAddress = { street, city, postalCode, placeId: item?.placeId };
+  const pharmMatch = isPharmacyPlace(place, address);
   const placeName = String(place?.name ?? '').trim();
-  if (nameInput && placeName && (source === 'name' || !nameInput.value.trim())) {
+  if (nameInput && (pharmMatch || source === 'name') && placeName && (pharmMatch || placeName !== street)) {
     nameInput.value = placeName;
   }
   const phoneField = $('r-phone');
-  const placePhone = String(place?.formattedPhone ?? place?.phone ?? '').trim();
-  if (phoneField && placePhone && (source === 'name' || !phoneField.value.trim())) {
+  const placePhone = formatPlacePhone(place);
+  if (phoneField && (pharmMatch || source === 'name') && placePhone) {
     phoneField.value = placePhone;
   }
 }
