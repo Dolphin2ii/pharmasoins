@@ -2428,7 +2428,8 @@ details.faq-item summary:hover {
 
 /* Greenish pharmacy trust banner on /professionnel (mirrors the signup reassurance card). */
 .pro-trust-banner {
-  margin: 18px 0 4px;
+  max-width: 780px;
+  margin: 24px 0 0;
   padding: 18px 20px;
   border: 1px solid color-mix(in srgb, #0E7C6B 38%, var(--ps-line));
   border-left: 4px solid #0E7C6B;
