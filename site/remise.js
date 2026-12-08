@@ -884,7 +884,8 @@ async function openLocalReceipt(localId) {
     const stamp = whenText(entry.createdAt);
     $('local-meta').textContent = [entry.reason, stamp, entry.pharmacyName].filter(Boolean).join(' · ');
     const qrTarget = entry.url || entry.payload;
-    drawHandoff($('local-qr'), qrMatrixAuto(qrTarget).rows);
+    const localQr = qrMatrixAuto(qrTarget);
+    drawHandoff($('local-qr'), localQr.rows, { withLogo: false });
     $('local-qr').setAttribute('aria-label', copy.qrLabel);
     if (entry.kind === 'pin-qr' && entry.pin) {
       $('local-pin-box').hidden = false;
@@ -954,7 +955,12 @@ async function openLocalReceipt(localId) {
     }
     $('local-download').onclick = () => {
       const fileName = entry.kind === 'vault-qr' ? 'pharmasoins-comptoir-qr.png' : 'pharmasoins-demande-qr.png';
-      downloadQrPng($('local-qr'), fileName);
+      downloadQrPng($('local-qr'), fileName, {
+        matrix: localQr.rows,
+        withLogo: false,
+        locale,
+        pin: entry.kind === 'pin-qr' ? entry.pin : '',
+      });
     };
     $('local-copy').onclick = async () => {
       try {

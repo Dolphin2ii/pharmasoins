@@ -77,6 +77,21 @@ test('qrMatrixAuto selects compact valid versions for small, medium and large pa
       assert.equal(decodeMatrixWithJsQr(qr.rows), payload, `jsQR round-trip for ${size} bytes`);
     }
   }
+  for (const [version, byteLen] of [
+    [10, 270], [11, 272], [12, 322], [13, 368], [14, 426], [15, 459], [16, 521], [17, 587],
+    [18, 645], [19, 719], [20, 793], [21, 859], [22, 930], [23, 1004], [24, 1092], [25, 1172],
+    [26, 1274], [27, 1368], [28, 1466], [29, 1529], [30, 1629], [31, 1733], [32, 1841], [33, 1953],
+    [34, 2069], [35, 2189], [36, 2304], [37, 2432], [38, 2564], [39, 2700], [40, 2810],
+  ]) {
+    const payload = 'A'.repeat(byteLen);
+    const qr = qrMatrixAuto(payload);
+    assert.equal(qr.version, version, `expected V${version} for ${byteLen} bytes`);
+    assert.equal(qr.ecl, 'L');
+    assert.equal(qr.rows.length, qr.size);
+    if (jsQR) {
+      assert.equal(decodeMatrixWithJsQr(qr.rows), payload, `jsQR round-trip for V${version}`);
+    }
+  }
   assert.throws(() => qrMatrixAuto('X'.repeat(3000)));
 });
 
@@ -144,10 +159,46 @@ test('vault-crypto handles key derivation, sealing, backups, ECDH inbox and offl
 
   const vaultQr = await vaultCrypto.encodeVaultQr(SAMPLE_FORM, decodedPub, created.meta.vaultId);
   assert.equal(vaultCrypto.parseQrPayloadKind(vaultQr), 'vault-qr');
+  assert.ok(vaultQr.length < 800, `expected compact binary PSV1 payload < 800 chars, got ${vaultQr.length}`);
   const vaultDecoded = await vaultCrypto.decodeVaultQr(vaultQr, created.inboxPrivateJwk, created.meta.vaultId);
   assert.equal(vaultDecoded.form.identity.lastName, 'Fictive');
   const otherVault = await vaultCrypto.createVaultMeta({ pharmacy: { name: 'Autre' }, passphrase: 'other-passphrase-2026', iterations: FAST_KDF });
   await assert.rejects(() => vaultCrypto.decodeVaultQr(vaultQr, otherVault.inboxPrivateJwk, created.meta.vaultId), /vault-qr-wrong-pharmacy/);
+
+  // Legacy JSON v1 PSV1 payloads remain readable for backwards compatibility.
+  const ephPair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const ephPrivJwk = await crypto.subtle.exportKey('jwk', ephPair.privateKey);
+  const ephPubJwk = vaultCrypto.publicJwk(await crypto.subtle.exportKey('jwk', ephPair.publicKey));
+  const legacySid = '0123456789abcdef0123456789abcdef';
+  const legacyKid = await vaultCrypto.keyIdFor(decodedPub);
+  const privKey = await crypto.subtle.importKey('jwk', ephPrivJwk, { name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
+  const pubKey = await crypto.subtle.importKey('jwk', decodedPub, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: pubKey }, privKey, 256);
+  const enc = new TextEncoder();
+  const salt = await crypto.subtle.digest('SHA-256', enc.encode(`${legacySid}|${created.meta.vaultId}|${ephPubJwk.x}|${decodedPub.x}`));
+  const hkdfBase = await crypto.subtle.importKey('raw', shared, { name: 'HKDF' }, false, ['deriveKey']);
+  const aesKey = await crypto.subtle.deriveKey(
+    { name: 'HKDF', hash: 'SHA-256', salt, info: enc.encode('pharmasoins-vault-inbox-v1') },
+    hkdfBase,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt'],
+  );
+  const legacyIv = crypto.getRandomValues(new Uint8Array(12));
+  const legacyPlain = await vaultCrypto.compressBytes(enc.encode(vaultCrypto.canonicalJson({ v: 1, createdAt: '2026-12-07T00:00:00.000Z', form: SAMPLE_FORM })));
+  const legacyCt = new Uint8Array(await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv: legacyIv, additionalData: enc.encode(`PSV1|${created.meta.vaultId}|${legacySid}|${legacyKid}`) },
+    aesKey,
+    legacyPlain,
+  ));
+  const legacyEnv = {
+    v: 1, sid: legacySid, kid: legacyKid, e: [ephPubJwk.x, ephPubJwk.y],
+    iv: vaultCrypto.toBase64Url(legacyIv), ct: vaultCrypto.toBase64Url(legacyCt),
+  };
+  const legacyVaultQr = `PSV1:${vaultCrypto.toBase64Url(enc.encode(JSON.stringify(legacyEnv)))}`;
+  const legacyDecoded = await vaultCrypto.decodeVaultQr(legacyVaultQr, created.inboxPrivateJwk, created.meta.vaultId);
+  assert.equal(legacyDecoded.submissionId, legacySid);
+  assert.equal(legacyDecoded.form.identity.firstName, 'Camille');
 });
 
 test('PharmacyVault merges concurrent sections, deduplicates kiosk inbox drops and restores snapshots cleanly', async () => {
@@ -447,6 +498,17 @@ test('extractQrPayload, waiting-room PSV1 URLs, URL-wrapped claims and extended 
   assert.equal(vaultCrypto.extractQrPayload(fullPinQrUrl), pinQr.payload);
   assert.equal(vaultCrypto.extractQrPayload(`#q=${pinQr.payload}`), pinQr.payload);
   assert.equal(vaultCrypto.extractQrPayload(fullRelayUrl), relayHex);
+  // Quebec French Canadian (fr-CA) keyboard-wedge mangling (`://` -> `:ÉÉ`, `/remise#` -> `Éremise/`), `%3A`, and Caps Lock inversion.
+  const swapCase = (s) => s.replace(/[A-Za-z]/g, (c) => (c <= 'Z' ? c.toLowerCase() : c.toUpperCase()));
+  assert.equal(vaultCrypto.extractQrPayload(`https:ÉÉpharmasoins.caÉremise/q=${pinQr.payload}`), pinQr.payload);
+  assert.equal(vaultCrypto.extractQrPayload(`https:éépharmasoins.caéremise/v=${rawVaultQr}`), rawVaultQr);
+  assert.equal(vaultCrypto.extractQrPayload(`https:ÉÉpharmasoins.caÉremise/r=${relayHex}`), relayHex);
+  assert.equal(vaultCrypto.extractQrPayload(`https://pharmasoins.ca/remise#q=${pinQr.payload.replace(':', '%3A')}`), pinQr.payload);
+  assert.equal(vaultCrypto.extractQrPayload(`https:ÉÉpharmasoins.caÉremise/v=${rawVaultQr.replace(':', '%3A')}`), rawVaultQr);
+  assert.equal(vaultCrypto.extractQrPayload(swapCase(fullPinQrUrl)), pinQr.payload);
+  assert.equal(vaultCrypto.extractQrPayload(swapCase(rawVaultQr)), rawVaultQr);
+  assert.equal(vaultCrypto.extractQrPayload('PSQ1:bad:colon'), '');
+  assert.equal(vaultCrypto.extractQrPayload('#q=PSQ1:bad:colon'), '');
   assert.equal(vaultCrypto.extractQrPayload('not-a-qr'), '');
 
   assert.equal(vaultCrypto.parseQrPayloadKind(fullPinQrUrl), 'pin-qr');

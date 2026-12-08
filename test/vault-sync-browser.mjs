@@ -173,6 +173,27 @@ try {
   assert.match(pinCode2, /^\d{6}$/);
   const decodedUrl2 = decodePngQr(await walkin.locator('#handoff-qr').screenshot());
   assert.ok(decodedUrl2 && decodedUrl2.startsWith(`${srv.origin}/remise#q=PSQ1:`));
+
+  // Offline PIN-QRs for Quebec fr-CA USB barcode scanner tests below.
+  await submitPatientOfflineForm(walkin, {
+    url: `${srv.origin}/formulaire`,
+    firstName: 'Luc', lastName: 'Troisieme', phone: '5145550171', ramq: 'TROL88041000', sex: 'male',
+    reason: 'Brûlures d’estomac',
+    expectPin: true,
+  });
+  const pinCode3 = (await walkin.locator('#handoff-pin-code').innerText()).replace(/\s+/g, '');
+  const decodedUrl3 = decodePngQr(await walkin.locator('#handoff-qr').screenshot());
+  assert.ok(decodedUrl3 && decodedUrl3.startsWith(`${srv.origin}/remise#q=PSQ1:`));
+
+  await submitPatientOfflineForm(walkin, {
+    url: `${srv.origin}/formulaire`,
+    firstName: 'Anne', lastName: 'Quatrieme', phone: '5145550172', ramq: 'QUAA91072200', sex: 'female',
+    reason: 'Mal de gorge',
+    expectPin: true,
+  });
+  const pinCode4 = (await walkin.locator('#handoff-pin-code').innerText()).replace(/\s+/g, '');
+  const decodedUrl4 = decodePngQr(await walkin.locator('#handoff-qr').screenshot());
+  assert.ok(decodedUrl4 && decodedUrl4.startsWith(`${srv.origin}/remise#q=PSQ1:`));
   await walkinCtx.close();
 
   // 2. Brand-new pharmacy scans patient URL QR -> routed to /inscription -> recovery key -> auto-unlock /tableau -> Claim.
@@ -785,6 +806,35 @@ try {
   assert.match(recoveredList, /Camille Synchronisée/);
   assert.match(recoveredList, /Sophie SalleAttente/);
   await ws3Ctx.close();
+
+  // DS9208 USB barcode-wedge recovery for Quebec fr-CA mangled URLs (`https:ÉÉ...Éremise/q=PSQ1:...`).
+  const mangleFrCa = (url) => url.replace('://', ':ÉÉ').replace('/remise#', 'Éremise/');
+  await ws1.locator('button[data-panel="cases"]').click();
+  await ws1.locator('#cases-claim-open').click();
+  await ws1.locator('#claim-dialog[open]').waitFor();
+  await ws1.locator('#claim-ref').fill(mangleFrCa(decodedUrl3));
+  await ws1.locator('#claim-ref').press('Enter');
+  assert.ok((await ws1.locator('#claim-ref').inputValue()).startsWith('PSQ1:'), 'Enter normalizes fr-CA mangled QR into PSQ1:');
+  await ws1.locator('#claim-pin-field').waitFor({ state: 'visible' });
+  assert.equal(await ws1.evaluate(() => document.activeElement?.id), 'claim-pin');
+  await ws1.locator('#claim-pin').fill(pinCode3);
+  await ws1.locator('#claim-pin').press('Enter');
+  await ws1.locator('#claim-dialog[open]').waitFor({ state: 'detached' });
+  await ws1.locator('#case-detail').waitFor({ state: 'visible' });
+  await ws1.waitForFunction(() => /Luc Troisieme/.test(document.getElementById('case-answers')?.innerText ?? ''));
+
+  // Global USB barcode-wedge capture on /tableau while #claim-dialog is closed and no input is focused.
+  await ws1.evaluate(() => document.activeElement?.blur?.());
+  await ws1.keyboard.type(mangleFrCa(decodedUrl4), { delay: 0 });
+  await ws1.keyboard.press('Enter');
+  await ws1.locator('#claim-dialog[open]').waitFor();
+  assert.ok((await ws1.locator('#claim-ref').inputValue()).startsWith('PSQ1:'), 'Global wedge opens claim modal with extracted PSQ1:');
+  await ws1.locator('#claim-pin-field').waitFor({ state: 'visible' });
+  assert.equal(await ws1.evaluate(() => document.activeElement?.id), 'claim-pin');
+  await ws1.locator('#claim-pin').fill(pinCode4);
+  await ws1.locator('#claim-pin').press('Enter');
+  await ws1.locator('#claim-dialog[open]').waitFor({ state: 'detached' });
+  await ws1.waitForFunction(() => /Anne Quatrieme/.test(document.getElementById('case-answers')?.innerText ?? ''));
 
   await ws1Ctx.close();
   await ws2Ctx.close();

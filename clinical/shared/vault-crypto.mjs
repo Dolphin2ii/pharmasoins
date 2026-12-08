@@ -689,71 +689,140 @@ export async function decodePinQr(text, pin) {
   return JSON.parse(dec.decode(decompressed));
 }
 
+function padP256Coordinate(bytes) {
+  if (bytes.length > 32) throw new Error('vault-key-invalid');
+  if (bytes.length === 32) return bytes;
+  const out = new Uint8Array(32);
+  out.set(bytes, 32 - bytes.length);
+  return out;
+}
+
+function swapAsciiCase(value) {
+  return String(value).replace(/[A-Za-z]/g, (ch) => (ch <= 'Z' ? ch.toLowerCase() : ch.toUpperCase()));
+}
+
 /**
  * Self-contained compressed + ECDH-encrypted QR payload (`PSV1:...`) addressed to a specific pharmacy vault.
- * Used when an iPad/tablet is paired in serverless QR mode (no PIN required at the counter).
+ * Uses compact binary v2 framing (109-byte header + ciphertext) to avoid double base64url overhead.
  */
 export async function encodeVaultQr(form, recipientPublicJwk, vaultId) {
   if (!TOKEN_32.test(vaultId ?? '')) throw new Error('vault-qr-invalid');
   const compressed = await compressBytes(enc.encode(canonicalJson({ v: 1, createdAt: new Date().toISOString(), form })));
   const recipient = publicJwk(recipientPublicJwk);
   const kid = await keyIdFor(recipient);
-  const sid = hex(randomBytes(16));
+  const sidBytes = randomBytes(16);
+  const sid = hex(sidBytes);
+  const kidBytes = unhex(kid);
   const ephPair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
   const ephPriv = await crypto.subtle.exportKey('jwk', ephPair.privateKey);
   const ephPub = publicJwk(await crypto.subtle.exportKey('jwk', ephPair.publicKey));
+  const ephX = padP256Coordinate(fromBase64Url(ephPub.x));
+  const ephY = padP256Coordinate(fromBase64Url(ephPub.y));
   const key = await deriveInboxKey(ephPriv, recipient, {
     submissionId: sid, vaultId, ephemeralPublic: ephPub, staticPublic: recipient,
   });
-  const sealed = await encryptAesGcm(key, `PSV1|${vaultId}|${sid}|${kid}`, compressed);
-  const envObj = { v: 1, sid, kid, e: [ephPub.x, ephPub.y], iv: sealed.iv, ct: sealed.ct };
-  return `PSV1:${toBase64Url(enc.encode(JSON.stringify(envObj)))}`;
+  const iv = randomBytes(12);
+  const ct = new Uint8Array(await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv, additionalData: enc.encode(`PSV1|${vaultId}|${sid}|${kid}`) },
+    key,
+    compressed,
+  ));
+  const packed = new Uint8Array(109 + ct.length);
+  packed[0] = 2;
+  packed.set(sidBytes, 1);
+  packed.set(kidBytes, 17);
+  packed.set(ephX, 33);
+  packed.set(ephY, 65);
+  packed.set(iv, 97);
+  packed.set(ct, 109);
+  return `PSV1:${toBase64Url(packed)}`;
 }
 
 export async function decodeVaultQr(text, privateJwk, vaultId) {
   if (typeof text !== 'string' || !text.trim().startsWith('PSV1:') || !TOKEN_32.test(vaultId ?? '')) {
     throw new Error('vault-qr-invalid');
   }
-  let envObj;
+  let raw;
   try {
-    envObj = JSON.parse(dec.decode(fromBase64Url(text.trim().slice(5))));
+    raw = fromBase64Url(text.trim().slice(5));
   } catch {
     throw new Error('vault-qr-invalid');
   }
-  if (!envObj || envObj.v !== 1 || typeof envObj.sid !== 'string' || !Array.isArray(envObj.e) || envObj.e.length !== 2) {
+  let sid;
+  let kid;
+  let ephPub;
+  let ivBytes;
+  let ctBytes;
+  if (raw[0] === 2) {
+    if (raw.length < 109 + 16) throw new Error('vault-qr-invalid');
+    sid = hex(raw.subarray(1, 17));
+    kid = hex(raw.subarray(17, 33));
+    ephPub = {
+      kty: 'EC',
+      crv: 'P-256',
+      x: toBase64Url(raw.subarray(33, 65)),
+      y: toBase64Url(raw.subarray(65, 97)),
+    };
+    ivBytes = raw.subarray(97, 109);
+    ctBytes = raw.subarray(109);
+  } else if (raw[0] === 0x7b) {
+    let envObj;
+    try {
+      envObj = JSON.parse(dec.decode(raw));
+    } catch {
+      throw new Error('vault-qr-invalid');
+    }
+    if (!envObj || envObj.v !== 1 || typeof envObj.sid !== 'string'
+        || !Array.isArray(envObj.e) || envObj.e.length !== 2
+        || typeof envObj.iv !== 'string' || typeof envObj.ct !== 'string') {
+      throw new Error('vault-qr-invalid');
+    }
+    sid = envObj.sid;
+    kid = envObj.kid;
+    ephPub = { kty: 'EC', crv: 'P-256', x: envObj.e[0], y: envObj.e[1] };
+    try {
+      ivBytes = fromBase64Url(envObj.iv);
+      ctBytes = fromBase64Url(envObj.ct);
+    } catch {
+      throw new Error('vault-qr-invalid');
+    }
+  } else {
     throw new Error('vault-qr-invalid');
   }
   const recipient = publicJwk(privateJwk);
-  const kid = await keyIdFor(recipient);
-  if (envObj.kid !== kid) throw new Error('vault-qr-wrong-pharmacy');
-  const ephPub = { kty: 'EC', crv: 'P-256', x: envObj.e[0], y: envObj.e[1] };
+  const expectedKid = await keyIdFor(recipient);
+  if (kid !== expectedKid) throw new Error('vault-qr-wrong-pharmacy');
   const key = await deriveInboxKey(privateJwk, ephPub, {
-    submissionId: envObj.sid, vaultId, ephemeralPublic: ephPub, staticPublic: recipient,
+    submissionId: sid, vaultId, ephemeralPublic: ephPub, staticPublic: recipient,
   });
   let decompressed;
   try {
-    const plain = await decryptAesGcm(key, `PSV1|${vaultId}|${envObj.sid}|${kid}`, envObj.iv, envObj.ct);
-    decompressed = await decompressBytes(plain);
+    const plain = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: ivBytes, additionalData: enc.encode(`PSV1|${vaultId}|${sid}|${kid}`) },
+      key,
+      ctBytes,
+    );
+    decompressed = await decompressBytes(new Uint8Array(plain));
   } catch {
     throw new Error('vault-qr-decrypt-failed');
   }
   const parsed = JSON.parse(dec.decode(decompressed));
-  return { submissionId: envObj.sid, ...parsed };
+  return { submissionId: sid, ...parsed };
 }
 
 export function extractQrPayload(text) {
   const value = String(text ?? '').trim();
   if (!value) return '';
-  if (value.startsWith('PSQ1:') || value.startsWith('PSV1:')) return value;
+  if (/^PS(?:Q1|V1):[A-Za-z0-9_-]+$/.test(value)) return value;
   if (TOKEN_64.test(value)) return value;
   const fromParams = (rawQuery) => {
     const clean = String(rawQuery ?? '').replace(/^[?#]/, '');
     if (!clean) return '';
     const params = new URLSearchParams(clean);
     const q = (params.get('q') ?? '').trim();
-    if (q.startsWith('PSQ1:')) return q;
+    if (/^PSQ1:[A-Za-z0-9_-]+$/.test(q)) return q;
     const v = (params.get('v') ?? '').trim();
-    if (v.startsWith('PSV1:')) return v;
+    if (/^PSV1:[A-Za-z0-9_-]+$/.test(v)) return v;
     const r = (params.get('r') ?? '').trim();
     if (TOKEN_64.test(r)) return r;
     return '';
@@ -767,6 +836,14 @@ export function extractQrPayload(text) {
     const found = fromParams(parsed.hash) || fromParams(parsed.search);
     if (found) return found;
   } catch { /* ignore non-URL */ }
+  // Recover payloads from USB HID barcode wedges with mismatched keyboard layouts (e.g. Windows fr-CA `É`/`é`) or Caps Lock.
+  const directToken = value.match(/(?:^|[^A-Za-z0-9_-])(PS(?:Q1|V1))(?::|%3[Aa])([A-Za-z0-9_-]{16,})(?=$|[\s&#])/);
+  if (directToken) return `${directToken[1]}:${directToken[2]}`;
+  const capsToken = value.match(/(?:^|[^A-Za-z0-9_-])(ps(?:q1|v1))(?::|%3[Aa])([A-Za-z0-9_-]{16,})(?=$|[\s&#])/);
+  if (capsToken) return `${capsToken[1].toUpperCase()}:${swapAsciiCase(capsToken[2])}`;
+  const relayMatch = value.match(/(?:^|[^A-Za-z0-9_-])(?:r|case|R|CASE)=([a-fA-F0-9]{64})(?=$|[\s&#])/);
+  if (relayMatch) return relayMatch[1].toLowerCase();
+  if (/^[A-F0-9]{64}$/.test(value)) return value.toLowerCase();
   return '';
 }
 

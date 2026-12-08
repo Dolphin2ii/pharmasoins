@@ -225,7 +225,7 @@ export function drawPharmasoinsMark(pen, x, y, size) {
 }
 
 // A white quiet zone makes the QR scannable on both page themes.
-export function drawHandoff(canvas, rows, { withLogo = true, targetPx = 300 } = {}) {
+export function drawHandoff(canvas, rows, { withLogo = true, targetPx = 340 } = {}) {
   if (!canvas || !Array.isArray(rows) || rows.length === 0) return;
   const size = rows.length;
   const scale = Math.max(2, Math.floor(targetPx / (size + 8)));
@@ -547,7 +547,7 @@ export function bindHandoff({
         if ($('handoff-link-label')) $('handoff-link-label').textContent = copy.linkLabel;
         $('handoff-qr').setAttribute('aria-label', copy.qrLabel);
         $('handoff-copy').textContent = receipt.url ? copy.copyLink : extra.copyEncrypted;
-        drawHandoff($('handoff-qr'), receipt.matrix);
+        drawHandoff($('handoff-qr'), receipt.matrix, { withLogo: false });
       } else {
         const callback = receipt.callback;
         $('handoff-updated').textContent = currentEdit() ? copy.updated : '';

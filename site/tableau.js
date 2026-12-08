@@ -4246,16 +4246,55 @@ function isEditingInsideCaseDetail() {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 }
 
-function isPinQrInput(value) {
-  const val = String(value ?? '').trim();
-  if (!val) return false;
-  if (val.startsWith('PSQ1:')) return true;
-  try {
-    const parsed = new URL(val);
-    return (new URLSearchParams(parsed.hash.slice(1)).get('q') ?? '').trim().startsWith('PSQ1:');
-  } catch {
-    return val.includes('#q=PSQ1:') || val.startsWith('q=PSQ1:');
+function swapClaimCase(value) {
+  return String(value).replace(/[A-Za-z]/g, (ch) => (ch <= 'Z' ? ch.toLowerCase() : ch.toUpperCase()));
+}
+
+function extractClaimRefInput(raw) {
+  const value = String(raw ?? '').trim();
+  if (!value) return '';
+  if (typeof vaultModules?.extractQrPayload === 'function') {
+    const extracted = vaultModules.extractQrPayload(value);
+    if (extracted) return extracted;
   }
+  if (/^PS(?:Q1|V1):[A-Za-z0-9_-]+$/.test(value)) return value;
+  if (/^[a-f0-9]{64}$/.test(value)) return value;
+  const fromParams = (rawQuery) => {
+    const clean = String(rawQuery ?? '').replace(/^[?#]/, '');
+    if (!clean) return '';
+    const params = new URLSearchParams(clean);
+    const q = (params.get('q') ?? '').trim();
+    if (/^PSQ1:[A-Za-z0-9_-]+$/.test(q)) return q;
+    const v = (params.get('v') ?? '').trim();
+    if (/^PSV1:[A-Za-z0-9_-]+$/.test(v)) return v;
+    const r = (params.get('r') ?? '').trim();
+    if (/^[a-f0-9]{64}$/.test(r)) return r;
+    return '';
+  };
+  if (value.startsWith('#') || value.startsWith('q=') || value.startsWith('v=') || value.startsWith('r=')) {
+    const found = fromParams(value);
+    if (found) return found;
+  }
+  try {
+    const parsed = new URL(value);
+    const found = fromParams(parsed.hash) || fromParams(parsed.search);
+    if (found) return found;
+  } catch { /* ignore non-URL */ }
+  const directToken = value.match(/(?:^|[^A-Za-z0-9_-])(PS(?:Q1|V1))(?::|%3[Aa])([A-Za-z0-9_-]{16,})(?=$|[\s&#])/);
+  if (directToken) return `${directToken[1]}:${directToken[2]}`;
+  const capsToken = value.match(/(?:^|[^A-Za-z0-9_-])(ps(?:q1|v1))(?::|%3[Aa])([A-Za-z0-9_-]{16,})(?=$|[\s&#])/);
+  if (capsToken) return `${capsToken[1].toUpperCase()}:${swapClaimCase(capsToken[2])}`;
+  const relayMatch = value.match(/(?:^|[^A-Za-z0-9_-])(?:r|case|R|CASE)=([a-fA-F0-9]{64})(?=$|[\s&#])/);
+  if (relayMatch) return relayMatch[1].toLowerCase();
+  if (/^[A-F0-9]{64}$/.test(value)) return value.toLowerCase();
+  return '';
+}
+
+function isPinQrInput(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return false;
+  if (/^PSQ1:/.test(raw)) return true;
+  return extractClaimRefInput(raw).startsWith('PSQ1:');
 }
 
 function updateClaimPinVisibility() {
@@ -4630,7 +4669,7 @@ async function renderKioskPairing() {
   const canvas = $('kiosk-pairing-qr');
   if (canvas) {
     const matrix = vaultModules.qrMatrixAuto(url).rows;
-    drawHandoff(canvas, matrix);
+    drawHandoff(canvas, matrix, { withLogo: false });
   }
   const link = $('kiosk-pairing-link');
   if (link) {
@@ -4650,7 +4689,7 @@ function renderWaitingRoomPoster() {
   if (!card || !activeVault || !vaultModules?.qrMatrixAuto) return;
   const url = activeVault.buildWaitingRoomUrl({ origin: location.origin });
   const canvas = $('poster-qr');
-  if (canvas) drawHandoff(canvas, vaultModules.qrMatrixAuto(url).rows);
+  if (canvas) drawHandoff(canvas, vaultModules.qrMatrixAuto(url).rows, { withLogo: false });
   const link = $('poster-link');
   if (link) {
     link.href = url;
@@ -4927,7 +4966,8 @@ async function openPatientQrDialog({ focusDirectLink = false } = {}) {
   const matrixFn = await loadQrMatrixH();
   const canvas = $('patient-qr-canvas');
   if (matrixFn && canvas && typeof drawHandoff === 'function') {
-    drawHandoff(canvas, matrixFn(fullUrl).rows, { withLogo: true });
+    const qr = matrixFn(fullUrl);
+    drawHandoff(canvas, qr.rows, { withLogo: qr.ecl !== 'L' });
   }
   applyPatientQrFormat(patientQrFormat);
   text('patient-qr-message', '');
@@ -5144,7 +5184,8 @@ async function renderSettingsQrStudio() {
   if ($('settings-qr-url')) $('settings-qr-url').textContent = copy.url;
   const matrixFn = await loadQrMatrixH();
   if (matrixFn && canvas && typeof drawHandoff === 'function') {
-    drawHandoff(canvas, matrixFn(patientQrUrl()).rows, { withLogo: true });
+    const qr = matrixFn(patientQrUrl());
+    drawHandoff(canvas, qr.rows, { withLogo: qr.ecl !== 'L' });
   }
   const label = $('settings-qr-studio-template-label');
   if (label) {
@@ -6456,8 +6497,87 @@ function bindDashboardOnce() {
     text('quick-message', 'Suivi(s) planifié(s).');
   });
 
-  // Claim panel (relay ref + offline PIN QR + vault QR + camera scanner)
+  // Claim panel (relay ref + offline PIN QR + vault QR + USB barcode wedge + camera scanner)
+  const handleClaimRefEnter = (rawValue) => {
+    const clean = extractClaimRefInput(rawValue);
+    if (!clean) {
+      if (String(rawValue ?? '').trim()) text('claim-status', 'Format de code QR invalide.');
+      return;
+    }
+    if ($('claim-ref')) $('claim-ref').value = clean;
+    updateClaimPinVisibility();
+    if (clean.startsWith('PSQ1:')) {
+      if ($('claim-pin')?.value.trim()) {
+        if ($('claim-terms')?.checked) {
+          $('claim-confirm')?.click?.();
+        } else {
+          $('claim-terms')?.focus?.({ preventScroll: true });
+          text('claim-status', 'Code QR reconnu. Cochez les conditions puis confirmez.');
+        }
+      } else {
+        $('claim-pin')?.focus?.({ preventScroll: true });
+        text('claim-status', 'Code QR reconnu. Entrez le NIP à 6 chiffres du patient puis appuyez sur Entrée.');
+      }
+      return;
+    }
+    if ($('claim-terms')?.checked) {
+      $('claim-confirm')?.click?.();
+    } else {
+      $('claim-terms')?.focus?.({ preventScroll: true });
+      text('claim-status', 'Code QR reconnu. Cochez les conditions puis confirmez.');
+    }
+  };
   $('claim-ref')?.addEventListener('input', updateClaimPinVisibility);
+  $('claim-ref')?.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault?.();
+    handleClaimRefEnter($('claim-ref')?.value ?? '');
+  });
+  $('claim-pin')?.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault?.();
+    $('claim-confirm')?.click?.();
+  });
+  let wedgeBuffer = '';
+  let wedgeLastAt = 0;
+  const isWedgeTargetBlocked = (target) => {
+    const active = target || document.activeElement;
+    const tag = String(active?.tagName ?? '').toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || active?.isContentEditable) return true;
+    for (const dlg of document.querySelectorAll?.('dialog[open]') ?? []) {
+      if (dlg.id !== 'claim-dialog') return true;
+    }
+    return false;
+  };
+  document.addEventListener?.('keydown', (event) => {
+    const dash = $('dashboard');
+    if (!dash || dash.hidden) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (isWedgeTargetBlocked(event.target)) {
+      wedgeBuffer = '';
+      return;
+    }
+    const now = Date.now();
+    if (now - wedgeLastAt > 250) wedgeBuffer = '';
+    wedgeLastAt = now;
+    if (event.key === 'Enter' || event.key === 'Tab') {
+      const captured = wedgeBuffer.trim();
+      wedgeBuffer = '';
+      if (captured.length < 24) return;
+      const extracted = extractClaimRefInput(captured);
+      if (!extracted) return;
+      event.preventDefault?.();
+      openClaimView({ focus: extracted.startsWith('PSQ1:') ? 'pin' : 'confirm' });
+      if ($('claim-ref')) $('claim-ref').value = extracted;
+      updateClaimPinVisibility();
+      if (extracted.startsWith('PSQ1:') && $('claim-pin')) $('claim-pin').value = '';
+      handleClaimRefEnter(extracted);
+      return;
+    }
+    if (typeof event.key === 'string' && event.key.length === 1) {
+      if (wedgeBuffer.length < 4096) wedgeBuffer += event.key;
+    }
+  });
   $('claim-close')?.addEventListener('click', () => {
     showModal($('claim-dialog'), false);
     stopClaimScanner();
@@ -6505,7 +6625,8 @@ function bindDashboardOnce() {
     if (!terms?.ok) return result('Conditions indisponibles.');
     if (!$('claim-terms')?.checked) return result('Acceptez les conditions de participation.');
     if (!terms.accepted && !await saveSettings(true, terms.callbacks)) return result('Conditions indisponibles.');
-    const ref = $('claim-ref')?.value.trim() ?? '';
+    const rawRef = $('claim-ref')?.value.trim() ?? '';
+    const ref = extractClaimRefInput(rawRef) || rawRef;
     const pin = $('claim-pin')?.value.trim() ?? '';
     const reply = await api('pharmacy-claim', { ref, ...(pin ? { pin } : {}), confirm: true });
     if (reply?.ok !== true) {

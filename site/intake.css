@@ -877,7 +877,7 @@ button.ghost, button.link, .inline-tools button, .edit-answer, .cards button { m
 
 .button.secondary, button.secondary { border-color: #6f7f95; }
 
-.handoff-qr { display: block; max-width: 100%; height: auto; }
+.handoff-qr { display: block; max-width: 100%; height: auto; box-sizing: border-box; image-rendering: pixelated; image-rendering: crisp-edges; }
 .handoff-link { overflow-wrap: anywhere; }
 #handoff-choices, #qr-choice { margin-block: 1rem; }
 
@@ -5009,6 +5009,8 @@ button.btn-assisted-standout:focus-visible {
   height: 220px;
   max-width: 100%;
   background: #ffffff;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 .settings-qr-headline {
   margin: 0;
