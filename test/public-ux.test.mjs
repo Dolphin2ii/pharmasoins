@@ -84,7 +84,7 @@ test('llms.txt is valid UTF-8 and describes the current accountless plus central
   const text = bytes.toString('utf8');
   assert.equal(Buffer.byteLength(text, 'utf8'), bytes.length);
   assert.doesNotMatch(text, /\uFFFD|\u00C3\u00A9/);
-  assert.match(text, /equipe/);
+  assert.match(text, /professionnel/);
   assert.match(text, /demande de consultation sans compte/);
   assert.doesNotMatch(text, /\/writer|Dépôt propriétaire|Réclamacie/);
 });

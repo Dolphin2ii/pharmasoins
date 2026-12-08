@@ -65,7 +65,7 @@
 - **Prérequis (`age-1-year-or-older-for-otc-rx`):** Enfant âgé de 1 an ou plus (ou confirmation d’indication pédiatrique sécuritaire; tout nourrisson < 1 mois ou < 1 an avec tableau atypique nécessite évaluation médicale). *(réf: `cdc-conjunctivitis`)*
 - **Prérequis (`no-alarm-ocular-signs`):** Absence de baisse d’acuité visuelle, photophobie, douleur orbitaire, écoulement hyperpurulent rapide ou antécédent de maladie oculaire sévère. *(réf: `aafp-conjunctivitis-2024`)*
 - **Exclusion légale (`neonate-under-1-month`):** Nourrisson de moins d’un mois (risque d’ophtalmie néonatale exigeant une prise en charge médicale immédiate). *(réf: `cdc-conjunctivitis`)*
-- **Exclusion légale (`under-1-year`):** Enfant âgé de moins de 1 an — évaluation médicale requise. *(réf: `ecbc-conjunctivitis`)*
+- **Exclusion légale (`under-1-year`):** Enfant âgé de moins de 1 an — évaluation médicale requise. *(réf: `aao-conjunctivitis-2024`)*
 - **Exclusion légale (`ocular-comorbidity-history`):** Antécédent d’iritis, sclérite, kératite, uvéite, glaucome à angle fermé ou chirurgie oculaire récente. *(réf: `aafp-conjunctivitis-2024`)*
 
 #### Red Flags (6)
@@ -73,7 +73,7 @@
 | Code | Severity | Clinical Criterion (FR) | Citation |
 |---|---|---|---|
 | `vision-or-trauma-emergency` | `urgent-911` | Baisse de vision, photophobie, douleur orbitaire intense ou traumatisme oculaire — consultation ophtalmologique d’urgence immédiate. | `aafp-conjunctivitis-2024` |
-| `deep-pain-or-foreign-body` | `urgent-911` | Douleur oculaire profonde ou corps étranger — urgence ophtalmique requise. | `ecbc-conjunctivitis` |
+| `deep-pain-or-foreign-body` | `urgent-911` | Douleur oculaire profonde ou corps étranger — urgence ophtalmique requise. | `aao-conjunctivitis-2024` |
 | `hyperpurulent-or-zoster` | `urgent-911` | Écoulement hyperpurulent rapide ou éruption vésiculaire périoculaire (zona/cellulite) — référence médicale urgente. | `cdc-conjunctivitis` |
 | `infant-under-1-year` | `refer-md-same-day` | Nourrisson < 12 mois (et urgence absolue si < 1 mois) — évaluation médicale immédiate requise. | `cdc-conjunctivitis` |
 | `prior-ocular-disease` | `refer-md-same-day` | Antécédent de maladie oculaire structurelle ou inflammatoire — exclure une récidive par un optométriste ou médecin. | `aafp-conjunctivitis-2024` |
@@ -93,9 +93,9 @@
 
 | Line | Population | Medication INN | Route | Regimen (FR) | Duration (FR) | Cautions (FR) | Citation |
 |---|---|---|---|---|---|---|---|
-| `first-line` | pediatric | `Erythromycin` | Ophthalmic ointment | Onguent ophtalmique 0,5 % (5 mg/g), ruban d’environ 1 cm QID dans l’œil atteint | 5 à 7 jours | Formulation en onguent privilégiée en pédiatrie; brouille temporairement la vision après l’application. | `ecbc-conjunctivitis` |
+| `first-line` | pediatric | `Erythromycin` | Ophthalmic ointment | Onguent ophtalmique 0,5 % (5 mg/g), ruban d’environ 1 cm QID dans l’œil atteint | 5 à 7 jours | Formulation en onguent privilégiée en pédiatrie; brouille temporairement la vision après l’application. | `aao-conjunctivitis-2024` |
 | `first-line` | all | `Polymyxin B / Gramicidin` | Ophthalmic | 1 à 2 gouttes QID (adulte) ou onguent polymyxine B / bacitracine QID | 5 à 7 jours | — | `aafp-conjunctivitis-2024` |
-| `first-line` | all | `Fusidic acid` | Ophthalmic gel drops | Solution visqueuse 1 %, 1 goutte BID (2 ans et plus) | 5 à 7 jours | Posologie BID pratique favorisant l’adhésion. | `ecbc-conjunctivitis` |
+| `first-line` | all | `Fusidic acid` | Ophthalmic gel drops | Solution visqueuse 1 %, 1 goutte BID (2 ans et plus) | 5 à 7 jours | Posologie BID pratique favorisant l’adhésion. | `aao-conjunctivitis-2024` |
 | `special-population` | contact-lens | `Ciprofloxacin` | Ophthalmic drops | Réservé aux porteurs de lentilles cornéennes en 1re intention (ou alternative à spectre ciblé) : ciprofloxacine 0,3 % QID ou moxifloxacine 0,5 % TID (1 an et plus) | 5 à 7 jours (avec contrôle obligatoire à 12–24 h) | Ne pas utiliser les fluoroquinolones de routine chez les non-porteurs de lentilles. | `cdc-conjunctivitis` |
 | `second-line` | all | `Tobramycin` | Ophthalmic | Solution 0,3 % 1 goutte QID ou onguent BID à TID (2 mois et plus si option requise après avis) | 5 à 7 jours | Option de 2e intention en raison de la sensibilité conjonctivale potentielle. | `aafp-conjunctivitis-2024` |
 
@@ -111,7 +111,7 @@
 |---|---|---|---|
 | `cdc-conjunctivitis` | `CDC` | `2024-04-15` | [Conjunctivitis (Pink Eye) — Clinical Guidance and Treatment](https://www.cdc.gov/conjunctivitis/treatment/index.html) |
 | `aafp-conjunctivitis-2024` | `AAFP` | `2024-08-15` | [Conjunctivitis: Diagnosis and Management (Am Fam Physician 2024;110(2):134-144)](https://www.aafp.org/pubs/afp/issues/2024/0800/conjunctivitis.html) |
-| `ecbc-conjunctivitis` | `Emergency Care BC` | `2023-01-02` | [Conjunctivitis — Diagnosis and Treatment Clinical Summary](https://emergencycarebc.ca/clinical_resource/clinical-summary/conjunctivitis-diagnosis-and-treatment/) |
+| `aao-conjunctivitis-2024` | `AAO` | `2024-02-12` | [Conjunctivitis Preferred Practice Pattern (2024)](https://pubmed.ncbi.nlm.nih.gov/38349295/) |
 | `qc-milieu-garde` | `Gouvernement du Québec` | `2019-01-01` | [Les infections en milieu de garde — Conjonctivite bactérienne](https://cdn-contenu.quebec.ca/cdn-contenu/adm/min/famille/publications-adm/Service_de_garde/sante-securite/affiche_infection_infection-milieu-garde.pdf) |
 | `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
 
@@ -947,8 +947,8 @@ node scripts/signoff-protocol.mjs --id pl67-prophylaxie-pre-exposition-vih --rev
 
 | Citation ID | Authority | Published | Source Document Title & URL |
 |---|---|---|---|
-| `inesss-rhinosinusite-adulte` | `INESSS` | `2016-11-01` | [Guide d’usage optimal — Rhinosinusite aiguë chez l’adulte](https://www.inesss.qc.ca/fileadmin/doc/CDM/UsageOptimal/Guides-serie1/Guide-Rhinosinusite-Adulte.pdf) |
-| `inesss-rhinosinusite-enfant` | `INESSS` | `2017-09-01` | [Guide d’usage optimal — Rhinosinusite aiguë chez l’enfant](https://www.inesss.qc.ca/fileadmin/doc/CDM/UsageOptimal/Guides-serie1/Guide-Rhinosinusite-Enfant.pdf) |
+| `inesss-rhinosinusite-adulte` | `INESSS` | `2016-11-01` | [Guide d’usage optimal — Rhinosinusite aiguë chez l’adulte](https://www.inesss.qc.ca/fileadmin/doc/CDM/UsageOptimal/Guides-serieI/Guide-Rhinosinusite-Adulte.pdf) |
+| `inesss-rhinosinusite-enfant` | `INESSS` | `2017-09-01` | [Guide d’usage optimal — Rhinosinusite aiguë chez l’enfant](https://www.inesss.qc.ca/fileadmin/doc/CDM/UsageOptimal/Guides-serieI/Guide-Rhinosinusite-Enfant.pdf) |
 | `inesss-pen-allergy` | `INESSS` | `2025-11-01` | [Allergie présumée aux pénicillines — Évaluer les risques et optimiser l’usage des bêta-lactamines](https://www.inesss.qc.ca/fileadmin/doc/INESSS/Rapports/Medicaments/Outil_allergies_penicillines_vfinale.pdf) |
 | `cfp-abrs-2014` | `Canadian Family Physician` | `2014-03-01` | [Canadian guidelines for acute bacterial rhinosinusitis (Kaplan A, Can Fam Physician 2014;60(3):227-234)](https://www.cfp.ca/content/cfp/60/3/227.full.pdf) |
 | `qc-milieu-garde` | `Gouvernement du Québec` | `2019-01-01` | [Les infections en milieu de garde — Guide de prévention et contrôle](https://cdn-contenu.quebec.ca/cdn-contenu/adm/min/famille/publications-adm/Service_de_garde/sante-securite/affiche_infection_infection-milieu-garde.pdf) |
@@ -1051,7 +1051,7 @@ node scripts/signoff-protocol.mjs --id pl67-sinusite-bacterienne-aigue --reviewe
 
 | Citation ID | Authority | Published | Source Document Title & URL |
 |---|---|---|---|
-| `inesss-pertes-vaginales-2024` | `INESSS` | `2025-01-01` | [Protocole médical national — Pertes vaginales inhabituelles : mesures diagnostiques et traitement pharmacologique](https://www.inesss.qc.ca/fileadmin/doc/INESSS/Rapports/ITSS/INESSS_PMN_Pertes_vaginales.pdf) |
+| `inesss-pertes-vaginales-2024` | `INESSS` | `2025-01-01` | [Protocole médical national — Pertes vaginales inhabituelles : mesures diagnostiques et traitement pharmacologique](https://www.inesss.qc.ca/fileadmin/doc/INESSS/Ordonnances_collectives/Vaginite/INESSS_Protocole_medical_national_pertes-vaginales-inhabituelles_Final.pdf) |
 | `cdc-bv-2021` | `CDC` | `2021-07-23` | [Sexually Transmitted Infections Treatment Guidelines — Bacterial Vaginosis](https://www.cdc.gov/std/treatment-guidelines/bv.htm) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Monographies canadiennes](https://health-products.canada.ca/dpd-bdpp) |
 | `opq-pl67` | `OPQ` | `2026-10-14` | [Ordre des pharmaciens du Québec — Guide d’exercice : Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |

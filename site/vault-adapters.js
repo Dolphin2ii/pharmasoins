@@ -124,6 +124,22 @@ export function hasDirectoryPickerSupport() {
   return typeof globalThis.showDirectoryPicker === 'function';
 }
 
+/**
+ * Report whether the File System Access API is available and whether the current browser is
+ * Brave (which disables the directory picker behind a flag by default).
+ */
+export async function detectBrowserFileAccessInfo() {
+  const supported = hasDirectoryPickerSupport();
+  let isBrave = false;
+  try {
+    const brave = globalThis.navigator?.brave;
+    isBrave = typeof brave?.isBrave === 'function' ? Boolean(await brave.isBrave()) : false;
+  } catch {
+    isBrave = false;
+  }
+  return { supported, isBrave };
+}
+
 export async function loadSavedDirectoryHandle(slot = 'vault') {
   return idbGet(HANDLE_DB, 'handles', slot);
 }

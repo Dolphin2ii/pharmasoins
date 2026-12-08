@@ -71,7 +71,7 @@
           "fr": "Enfant âgé de moins de 1 an — évaluation médicale requise.",
           "en": "Child under 1 year of age — medical evaluation required."
         },
-        "citationRef": "ecbc-conjunctivitis"
+        "citationRef": "aao-conjunctivitis-2024"
       },
       {
         "id": "ocular-comorbidity-history",
@@ -110,11 +110,11 @@
       "publishedDate": "2024-08-15"
     },
     {
-      "id": "ecbc-conjunctivitis",
-      "authority": "Emergency Care BC",
-      "title": "Conjunctivitis — Diagnosis and Treatment Clinical Summary",
-      "url": "https://emergencycarebc.ca/clinical_resource/clinical-summary/conjunctivitis-diagnosis-and-treatment/",
-      "publishedDate": "2023-01-02"
+      "id": "aao-conjunctivitis-2024",
+      "authority": "AAO",
+      "title": "Conjunctivitis Preferred Practice Pattern (2024)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/38349295/",
+      "publishedDate": "2024-02-12"
     },
     {
       "id": "qc-milieu-garde",
@@ -194,7 +194,7 @@
         "en": "Deep ocular pain or foreign body — emergency ophthalmic assessment required."
       },
       "when": { "questionId": "deep_eye_pain_or_trauma", "equals": true },
-      "citationRef": "ecbc-conjunctivitis"
+      "citationRef": "aao-conjunctivitis-2024"
     },
     {
       "code": "hyperpurulent-or-zoster",
@@ -309,7 +309,7 @@
       "regimen": { "fr": "Onguent ophtalmique 0,5 % (5 mg/g), ruban d’environ 1 cm QID dans l’œil atteint", "en": "0.5% ophthalmic ointment, ~1 cm ribbon QID into affected eye" },
       "duration": { "fr": "5 à 7 jours", "en": "5 to 7 days" },
       "cautions": { "fr": "Formulation en onguent privilégiée en pédiatrie; brouille temporairement la vision après l’application.", "en": "Ointment preferred in pediatrics; causes transient blurred vision after instillation." },
-      "citationRef": "ecbc-conjunctivitis"
+      "citationRef": "aao-conjunctivitis-2024"
     },
     {
       "id": "polymyxin-b-gramicidin-or-bacitracin",
@@ -330,7 +330,7 @@
       "regimen": { "fr": "Solution visqueuse 1 %, 1 goutte BID (2 ans et plus)", "en": "1% viscous drops, 1 drop BID (aged 2 years and older)" },
       "duration": { "fr": "5 à 7 jours", "en": "5 to 7 days" },
       "cautions": { "fr": "Posologie BID pratique favorisant l’adhésion.", "en": "Convenient BID dosing supporting adherence." },
-      "citationRef": "ecbc-conjunctivitis"
+      "citationRef": "aao-conjunctivitis-2024"
     },
     {
       "id": "ciprofloxacin-or-moxifloxacin-lens",

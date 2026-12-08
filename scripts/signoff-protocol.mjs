@@ -148,11 +148,48 @@ export function applyProtocolSignoff({
   };
 }
 
-function loadWaveProtocols(root, wave) {
+function loadV2Protocols(root) {
   const condDir = path.join(root, 'protocols', 'conditions');
+  if (!fs.existsSync(condDir)) return [];
   const files = fs.readdirSync(condDir).filter((f) => f.endsWith('.json')).sort();
   const loaded = files.map((file) => JSON.parse(fs.readFileSync(path.join(condDir, file), 'utf8')));
-  const v2 = loaded.filter((p) => p?.schemaVersion === 'pharmasoins-protocol-v2');
+  return loaded.filter((p) => p?.schemaVersion === 'pharmasoins-protocol-v2');
+}
+
+function summarizeWaveBucket(protocols, packet) {
+  const total = protocols.length;
+  const verified = protocols.filter((p) => p.verificationStatus === 'pharmacist-verified').length;
+  return {
+    total,
+    verified,
+    pending: total - verified,
+    packet,
+  };
+}
+
+/**
+ * Summarize human pharmacist sign-off status across all v2 protocol JSON files and waves.
+ */
+export function summarizeSignoffStatus({ root = ROOT } = {}) {
+  const v2 = loadV2Protocols(root);
+  const total = v2.length;
+  const verified = v2.filter((p) => p.verificationStatus === 'pharmacist-verified').length;
+  return {
+    ok: true,
+    total,
+    verified,
+    pending: total - verified,
+    waves: {
+      wave1: summarizeWaveBucket(v2.filter((p) => p.framework === 'PL67'), 'docs/signoff-wave1-pl67.md'),
+      wave2: summarizeWaveBucket(v2.filter((p) => p.framework === 'chronic-adjustment'), 'docs/signoff-wave2-chronic.md'),
+      'wave3-pl31': summarizeWaveBucket(v2.filter((p) => p.framework === 'PL31'), 'docs/signoff-wave3-pl31.md'),
+      'wave3-pl41': summarizeWaveBucket(v2.filter((p) => p.framework === 'PL41'), 'docs/signoff-wave3-pl41.md'),
+    },
+  };
+}
+
+function loadWaveProtocols(root, wave) {
+  const v2 = loadV2Protocols(root);
 
   let filtered;
   let waveLabel;
@@ -162,6 +199,12 @@ function loadWaveProtocols(root, wave) {
   } else if (wave === 'wave2') {
     filtered = v2.filter((p) => p.framework === 'chronic-adjustment');
     waveLabel = 'Wave 2 — Chronic-Care Adjustment (`chronic-adjustment`)';
+  } else if (wave === 'wave3-pl31') {
+    filtered = v2.filter((p) => p.framework === 'PL31');
+    waveLabel = 'Wave 3A — Legacy `PL 31` Reconciled to 2026 `PL 67` (9 Conditions)';
+  } else if (wave === 'wave3-pl41') {
+    filtered = v2.filter((p) => p.framework === 'PL41');
+    waveLabel = 'Wave 3B — Legacy `PL 41` Reconciled to 2026 `PL 67` (27 Conditions)';
   } else if (wave === 'wave3') {
     filtered = v2.filter((p) => p.framework === 'PL31' || p.framework === 'PL41');
     waveLabel = 'Wave 3 — Legacy `PL 41` / `PL 31` Reconciled to 2026 `PL 67`';
@@ -169,7 +212,7 @@ function loadWaveProtocols(root, wave) {
     filtered = v2;
     waveLabel = 'All 55 Clean-Room Clinical Protocols (Waves 1–3)';
   } else {
-    throw new Error(`Unknown sign-off packet wave "${String(wave)}" (expected wave1, wave2, wave3, or all)`);
+    throw new Error(`Unknown sign-off packet wave "${String(wave)}" (expected wave1, wave2, wave3, wave3-pl31, wave3-pl41, or all)`);
   }
 
   filtered.sort((a, b) => a.id.localeCompare(b.id));
@@ -362,6 +405,7 @@ export function generateSignoffPacket({ root = ROOT, wave = 'wave1' } = {}) {
 
 function parseCliArgs(argv) {
   const opts = {
+    status: false,
     generatePacket: null,
     out: null,
     id: null,
@@ -377,6 +421,7 @@ function parseCliArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--help' || arg === '-h') opts.help = true;
+    else if (arg === '--status') opts.status = true;
     else if (arg === '--generate-packet' && argv[i + 1]) opts.generatePacket = argv[++i];
     else if (arg === '--out' && argv[i + 1]) opts.out = argv[++i];
     else if (arg === '--id' && argv[i + 1]) opts.id = argv[++i];
@@ -394,12 +439,18 @@ function parseCliArgs(argv) {
 
 async function runCli() {
   const opts = parseCliArgs(process.argv.slice(2));
-  if (opts.help || (!opts.generatePacket && !opts.id)) {
+  if (opts.help || (!opts.status && !opts.generatePacket && !opts.id)) {
     console.log([
       'Usage:',
-      '  node scripts/signoff-protocol.mjs --generate-packet <wave1|wave2|wave3|all> [--out docs/signoff-wave1-pl67.md]',
+      '  node scripts/signoff-protocol.mjs --status',
+      '  node scripts/signoff-protocol.mjs --generate-packet <wave1|wave2|wave3|wave3-pl31|wave3-pl41|all> [--out docs/signoff-wave1-pl67.md]',
       '  node scripts/signoff-protocol.mjs --id <protocol-id> [--reviewer "Name OPQ #..."] [--date YYYY-MM-DD] [--notes "..."] [--apply --confirm-human-pharmacist-review] [--push-ssh miniclaw]',
     ].join('\n'));
+    return;
+  }
+
+  if (opts.status) {
+    console.log(JSON.stringify(summarizeSignoffStatus({ root: ROOT }), null, 2));
     return;
   }
 

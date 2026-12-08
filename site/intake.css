@@ -7568,3 +7568,157 @@ button.settings-tab:focus-visible {
 .vault-legacy-notice[hidden] {
   display: none;
 }
+
+/* Vault UX 2026-12-07: browser guide, test-mode disclosure and test-mode banner.
+   Light and dark (explicit + system-preference) variants for readable contrast;
+   touch targets stay at least 44px tall. */
+.vault-browser-guide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 0.9rem;
+  margin-top: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--ps-blue-600) 32%, var(--ps-line));
+  border-left: 4px solid var(--ps-blue-600);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ps-blue-050) 70%, var(--ps-surface));
+  color: var(--ps-ink);
+}
+.vault-browser-guide[hidden] {
+  display: none;
+}
+.vault-browser-guide p {
+  flex: 1 1 240px;
+  margin: 0;
+  color: var(--ps-body);
+}
+#vault-copy-brave-flag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.5rem 0.9rem;
+  white-space: normal;
+  text-align: center;
+}
+#vault-copy-brave-flag[hidden] {
+  display: none;
+}
+:root[data-theme="dark"] .vault-browser-guide {
+  border-color: color-mix(in srgb, var(--ps-blue-600) 45%, var(--ps-line));
+  background: color-mix(in srgb, var(--ps-blue-050) 65%, var(--ps-surface));
+}
+:root[data-theme="dark"] .vault-browser-guide p {
+  color: var(--ps-body);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .vault-browser-guide {
+    border-color: color-mix(in srgb, var(--ps-blue-600) 45%, var(--ps-line));
+    background: color-mix(in srgb, var(--ps-blue-050) 65%, var(--ps-surface));
+  }
+  :root[data-theme="system"] .vault-browser-guide p {
+    color: var(--ps-body);
+  }
+}
+
+.vault-test-mode {
+  margin-top: 0.85rem;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--ps-line);
+  border-radius: 10px;
+  background: var(--ps-surface);
+  color: var(--ps-ink);
+}
+.vault-test-mode > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ps-ink);
+}
+.vault-test-mode[open] > summary {
+  margin-bottom: 0.55rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--ps-line);
+}
+.vault-test-mode p {
+  margin: 0 0 0.6rem;
+  color: var(--ps-body);
+}
+.vault-test-mode .small-button {
+  min-height: 44px;
+}
+:root[data-theme="dark"] .vault-test-mode {
+  border-color: var(--ps-line);
+  background: var(--ps-surface);
+}
+:root[data-theme="dark"] .vault-test-mode > summary {
+  color: var(--ps-ink);
+}
+:root[data-theme="dark"] .vault-test-mode p {
+  color: var(--ps-body);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .vault-test-mode {
+    border-color: var(--ps-line);
+    background: var(--ps-surface);
+  }
+  :root[data-theme="system"] .vault-test-mode > summary {
+    color: var(--ps-ink);
+  }
+  :root[data-theme="system"] .vault-test-mode p {
+    color: var(--ps-body);
+  }
+}
+
+.vault-test-mode-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 0.85rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid color-mix(in srgb, #b45309 45%, var(--ps-line));
+  border-left: 5px solid var(--ps-warn);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ps-warn-bg) 80%, var(--ps-surface));
+  color: var(--ps-ink);
+}
+.vault-test-mode-banner[hidden] {
+  display: none;
+}
+.vault-test-mode-banner p {
+  flex: 1 1 260px;
+  margin: 0;
+  color: var(--ps-ink);
+}
+#vault-test-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  white-space: normal;
+  text-align: center;
+}
+:root[data-theme="dark"] .vault-test-mode-banner {
+  border-color: color-mix(in srgb, var(--ps-warn) 45%, var(--ps-line));
+  background: color-mix(in srgb, var(--ps-warn-bg) 75%, var(--ps-surface));
+  color: var(--ps-ink);
+}
+:root[data-theme="dark"] .vault-test-mode-banner p {
+  color: var(--ps-ink);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .vault-test-mode-banner {
+    border-color: color-mix(in srgb, var(--ps-warn) 45%, var(--ps-line));
+    background: color-mix(in srgb, var(--ps-warn-bg) 75%, var(--ps-surface));
+    color: var(--ps-ink);
+  }
+  :root[data-theme="system"] .vault-test-mode-banner p {
+    color: var(--ps-ink);
+  }
+}

@@ -24,9 +24,12 @@ import {
   analyzeConsultation,
   generateDocumentationDraft,
   generateEvaluationDraft,
+  generateFollowUpSuggestion,
+  getPublicAiStatus,
 } from '../clinical/shared/ai-clinical.mjs';
 import {
   DEFAULT_PHARMASOINS_DKG_GRAPH_ID,
+  clearMcpTransportCache,
   fetchClinicalKnowledgeContext,
 } from '../clinical/shared/dkg-rag.mjs';
 import {
@@ -996,11 +999,209 @@ test('fetchClinicalKnowledgeContext récupère ps:BillingDecisionTree en SWM dir
       assert.equal(ragOverMcp.knowledgeMeta.transport, 'mcp-api');
       assert.equal(ragOverMcp.knowledgeMeta.matchedDecisionTrees[0].id, 'regle-38-cessation');
       assert.equal(ragOverMcp.promptBlock.matchedDecisionTrees[0].coverageRegime, 'rgam');
+
+      const rpcListRes = await origFetch(`${origin}/mcp`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 70, method: 'tools/call', params: { name: 'list_decision_trees', arguments: {} } }),
+      });
+      assert.equal(rpcListRes.status, 200);
+      const rpcListText = await rpcListRes.text();
+      assert.match(rpcListText, /regle-38-cessation/);
+
+      const rpcOneRes = await origFetch(`${origin}/mcp`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 71, method: 'tools/call', params: { name: 'get_decision_tree', arguments: { id: 'regle-38-cessation' } } }),
+      });
+      assert.equal(rpcOneRes.status, 200);
+      const rpcOneText = await rpcOneRes.text();
+      assert.match(rpcOneText, /pharmacistInitiative/);
     } finally {
       global.fetch = origFetch;
       await new Promise((resolve, reject) => srv.close((e) => (e ? reject(e) : resolve())));
     }
   } finally {
     clearPharmasoinsGraphCache();
+  }
+});
+
+test('fetchClinicalKnowledgeContext bascule automatiquement sur 404 vers POST /mcp (SSE & JSON) et accepte un endpoint /mcp direct', async () => {
+  clearMcpTransportCache();
+  const sampleResult = {
+    contextGraphId: PHARMASOINS_GRAPH_ID_DEFAULT,
+    matchedProtocols: [{
+      id: 'pl67-pharyngite-streptocoque',
+      title: 'Pharyngite aiguë (PL 67)',
+      framework: 'PL67',
+      citations: [{ id: 'ines', authority: 'INESSS', title: 'Guide pharyngite', url: 'https://www.inesss.qc.ca/pharyngite' }],
+    }],
+    matchedDecisionTrees: [{
+      id: 'regle-30',
+      title: 'Règle 30 — Condition courante',
+      framework: 'PL67',
+      coverageRegime: 'couverture-universelle',
+      compactSteps: ['1. Bon professionnel'],
+      citations: [{ id: 'ramq', authority: 'RAMQ', title: 'Manuel pharmaciens', url: 'https://www.ramq.gouv.qc.ca/fr/professionnels/pharmaciens' }],
+    }],
+    catalogReferences: [],
+  };
+
+  // 1. 404 sur /api/clinical-search -> repli automatique vers POST /mcp (réponse SSE text/event-stream)
+  const sseCalls = [];
+  const sseFallbackRes = await fetchClinicalKnowledgeContext({
+    env: { MCP_ORIGIN: 'https://mcp.pharmasoins.example' },
+    scrubbed: { locale: 'fr', category: 'consultation', motif: 'Pharyngite fièvre Règle 30' },
+    fetchImpl: async (url, init) => {
+      sseCalls.push({ url, body: JSON.parse(init.body) });
+      if (String(url).endsWith('/api/clinical-search')) {
+        return new Response('Not Found', { status: 404 });
+      }
+      assert.equal(String(url), 'https://mcp.pharmasoins.example/mcp');
+      assert.equal(sseCalls[1].body.method, 'tools/call');
+      assert.equal(sseCalls[1].body.params.name, 'semantic_clinical_search');
+      const rpcPayload = { jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: JSON.stringify(sampleResult) }] } };
+      return new Response(`event: message\ndata: ${JSON.stringify(rpcPayload)}\n\n`, {
+        status: 200,
+        headers: { 'content-type': 'text/event-stream' },
+      });
+    },
+  });
+  assert.ok(sseFallbackRes);
+  assert.equal(sseCalls.length, 2);
+  assert.equal(sseFallbackRes.knowledgeMeta.transport, 'mcp-rpc');
+  assert.equal(sseFallbackRes.knowledgeMeta.matchedProtocols[0].id, 'pl67-pharyngite-streptocoque');
+  assert.equal(sseFallbackRes.knowledgeMeta.matchedDecisionTrees[0].id, 'regle-30');
+  assert.equal(sseFallbackRes.citations.length, 2);
+
+  // 2. Endpoint /mcp direct (ex. https://pharmasoins.ca/mcp) en 1 seul appel JSON
+  const directCalls = [];
+  const directJsonRes = await fetchClinicalKnowledgeContext({
+    env: { PHARMASOINS_MCP_ORIGIN: 'https://pharmasoins.example/mcp' },
+    scrubbed: { locale: 'fr', category: 'consultation', motif: 'Pharyngite Règle 30' },
+    fetchImpl: async (url, init) => {
+      directCalls.push(url);
+      assert.equal(String(url), 'https://pharmasoins.example/mcp');
+      const rpc = { jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: JSON.stringify(sampleResult) }] } };
+      return new Response(JSON.stringify(rpc), { status: 200, headers: { 'content-type': 'application/json' } });
+    },
+  });
+  assert.ok(directJsonRes);
+  assert.equal(directCalls.length, 1);
+  assert.equal(directJsonRes.knowledgeMeta.transport, 'mcp-rpc');
+});
+
+test('generateDocumentationDraft, generateFollowUpSuggestion et getPublicAiStatus gèrent dkgRag sans fuite et hors-ligne par défaut', async () => {
+  assert.equal(getPublicAiStatus({}).dkgRagConfigured, false);
+  const statusWithMcp = getPublicAiStatus({ MCP_ORIGIN: 'https://secret-internal.example/mcp' });
+  assert.equal(statusWithMcp.dkgRagConfigured, true);
+  assert.equal(JSON.stringify(statusWithMcp).includes('secret-internal.example'), false);
+
+  const sampleInput = {
+    template: 'soap',
+    evalNotes: 'Évaluation pharyngite SGA complétée.',
+    interventionNotes: 'Test RADT effectué.',
+    form: {
+      locale: 'fr',
+      identity: { firstName: 'JeanSecret', lastName: 'NomPrivé', ramq: 'NOMJ90010100' },
+      answers: { category: 'consultation', reason: 'Mal de gorge pharyngite' },
+    },
+  };
+
+  // Hors ligne par défaut : 0 appel réseau si aucun MCP/AI configuré
+  let networkCount = 0;
+  const offlineDoc = await generateDocumentationDraft(sampleInput, {
+    env: {},
+    fetchImpl: async () => {
+      networkCount += 1;
+      throw new Error('should not fetch');
+    },
+  });
+  const offlineFu = await generateFollowUpSuggestion(sampleInput, {
+    env: {},
+    fetchImpl: async () => {
+      networkCount += 1;
+      throw new Error('should not fetch');
+    },
+  });
+  assert.equal(networkCount, 0);
+  assert.equal('knowledgeMeta' in offlineDoc, false);
+  assert.equal('knowledgeMeta' in offlineFu, false);
+
+  // Avec MCP + OpenCode Go : injection de dkgKnowledgeContext et retour de knowledgeMeta
+  const aiBodies = [];
+  const ragEnv = {
+    OPENCODE_GO_API_KEY: 'sk-test-key-1234',
+    PHARMASOINS_MCP_ORIGIN: 'https://pharmasoins.example/mcp',
+  };
+  const ragMockFetch = async (url, init) => {
+    const u = String(url);
+    if (u.endsWith('/mcp')) {
+      const mcpResult = {
+        contextGraphId: PHARMASOINS_GRAPH_ID_DEFAULT,
+        matchedProtocols: [{
+          id: 'pl67-pharyngite-streptocoque',
+          title: 'Pharyngite streptocoque',
+          framework: 'PL67',
+          followUpPlan: [{ timeframe: '48 à 72 h', criteria: 'Fièvre persistante', actionIfNotImproved: 'Consulter un médecin' }],
+          citations: [{ id: 'c1', authority: 'INESSS', title: 'Guide SGA', url: 'https://www.inesss.qc.ca/sga' }],
+        }],
+        matchedDecisionTrees: [{
+          id: 'regle-30',
+          title: 'Règle 30 — Condition courante',
+          framework: 'PL67',
+          coverageRegime: 'couverture-universelle',
+          compactSteps: ['1. Bon professionnel'],
+        }],
+        catalogReferences: [],
+      };
+      return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: JSON.stringify(mcpResult) }] } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    const body = JSON.parse(init.body);
+    aiBodies.push(body);
+    const sys = body.messages.find((m) => m.role === 'system').content;
+    if (sys.includes('note clinique finale')) {
+      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ finalNote: 'NOTE AVEC DKG RAG' }) } }] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    return new Response(JSON.stringify({
+      choices: [{
+        message: {
+          content: JSON.stringify({
+            recommended: true,
+            actType: 'suivi-clinique',
+            firstDueInDays: 3,
+            intervalDays: 3,
+            plannedCount: 1,
+            note: 'Vérifier amélioration à 48-72 h',
+            rationale: 'Protocole DKG SGA',
+          }),
+        },
+      }],
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+
+  const docRes = await generateDocumentationDraft(sampleInput, { env: ragEnv, fetchImpl: ragMockFetch });
+  assert.equal(docRes.knowledgeMeta?.transport, 'mcp-rpc');
+  assert.equal(docRes.knowledgeMeta?.matchedDecisionTrees?.[0]?.id, 'regle-30');
+  const docUser = JSON.parse(aiBodies[0].messages.find((m) => m.role === 'user').content);
+  assert.equal(docUser.dkgKnowledgeContext.matchedProtocols[0].id, 'pl67-pharyngite-streptocoque');
+
+  const fuRes = await generateFollowUpSuggestion(sampleInput, { env: ragEnv, fetchImpl: ragMockFetch });
+  assert.equal(fuRes.knowledgeMeta?.transport, 'mcp-rpc');
+  assert.equal(fuRes.knowledgeMeta?.matchedProtocols?.[0]?.id, 'pl67-pharyngite-streptocoque');
+  const fuUser = JSON.parse(aiBodies[1].messages.find((m) => m.role === 'user').content);
+  assert.equal(fuUser.dkgKnowledgeContext.matchedProtocols[0].followUpPlan[0].timeframe, '48 à 72 h');
+
+  for (const body of aiBodies) {
+    const wire = JSON.stringify(body);
+    for (const secret of ['JeanSecret', 'NomPrivé', 'NOMJ90010100']) {
+      assert.equal(wire.includes(secret), false, `AI payload leaked ${secret}`);
+    }
   }
 });

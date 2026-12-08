@@ -26,6 +26,52 @@ database, no pharmacy key and no DKG data is on Cloudflare.
   `"websocket"` explicitly; there is no silent fallback.
 - A bearer-only operator admin API and `relay/cloudflare-cli.mjs`. No public unauthenticated admin.
 
+## Option A — Zero-knowledge remote access (/api/remote-vault/*)
+
+Option A is the opt-in, zero-knowledge remote vault mirror served by
+`functions/api/remote-vault/[[path]].js` on the Git-linked Pages project `pharmasoins-git`. It stores
+only opaque salted auth verifiers, SHA-256 email hashes and client-encrypted AES-GCM blobs; the server
+never sees the vault passphrase, keys or plaintext. Until `REMOTE_VAULT_DB` is bound,
+`GET /api/remote-vault/status` fails closed with `{"ok":true,"configured":false,"authenticated":false}`.
+
+To turn Option A live:
+
+1. **Merge and deploy the code.** Merge the branch that contains
+   `functions/api/remote-vault/[[path]].js`, `cloudflare/worker/remote-vault-core.mjs` and
+   `cloudflare/remote-vault-migrations/0001_remote_vault.sql` to `main`. The Git-linked build
+   `npm run build:pages` runs on `main` and ships the Function with the static site.
+2. **Create the D1 database and apply the migration:**
+   ```sh
+   npx wrangler@4 d1 create pharmasoins-remote-vault
+   npx wrangler@4 d1 execute pharmasoins-remote-vault --remote \
+     --file cloudflare/remote-vault-migrations/0001_remote_vault.sql
+   ```
+3. **Optionally create the R2 bucket** for large encrypted snapshot blobs:
+   ```sh
+   npx wrangler@4 r2 bucket create pharmasoins-remote-vault
+   ```
+4. **Generate a random pepper** and configure **Production** bindings on the Cloudflare Pages project
+   `pharmasoins-git` (Settings → Functions / Environment variables):
+   ```sh
+   node scripts/setup-remote-vault-cloudflare.mjs --generate-pepper
+   ```
+   - D1 binding `REMOTE_VAULT_DB` → `pharmasoins-remote-vault`
+   - Encrypted environment secret `REMOTE_VAULT_PEPPER` (the generated value; never commit it)
+   - Optional R2 binding `REMOTE_VAULT_BUCKET` → `pharmasoins-remote-vault`
+   - Optional `RESEND_API_KEY` for zero-PHI email alerts on activation/recovery key rotation
+5. **Trigger a fresh Pages deployment** (or run
+   `node scripts/setup-remote-vault-cloudflare.mjs --check`) and verify:
+   ```sh
+   curl -s https://pharmasoins.ca/api/remote-vault/status
+   # {"ok":true,"configured":true,"authenticated":false}
+   ```
+
+`scripts/setup-remote-vault-cloudflare.mjs` is a safe operator helper: `--check` (default) probes the
+status endpoint, checks Wrangler auth and the local migration and prints the next commands;
+`--generate-pepper` prints a fresh 32-byte base64url value for `REMOTE_VAULT_PEPPER`; and
+`--apply [--db <name>] [--with-r2]` creates the D1 database, applies the migration (and optionally the
+R2 bucket) after confirming `wrangler whoami`.
+
 ## Authority split
 
 | State | Canonical place | Notes |

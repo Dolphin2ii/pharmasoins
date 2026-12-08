@@ -7,7 +7,7 @@
   <title>Tableau de la pharmacie — Pharmasoins</title>
   <link rel="icon" href="/favicon.svg?v=20261204-logo" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="stylesheet" href="/intake.css?v=20261207-audit">
+  <link rel="stylesheet" href="/intake.css?v=20261207-ux2">
   <link rel="stylesheet" href="/vaccination.css?v=20261204-v1">
   <script src="/theme.js?v=20261207-audit"></script>
 </head>
@@ -32,43 +32,19 @@
     <p id="signin-link" hidden><a href="/connexion">Se connecter</a></p>
 
     <section id="vault-gate" class="dashboard-card vault-gate" aria-labelledby="vault-gate-title" hidden>
-      <header class="vault-gate-header">
-        <p class="eyebrow">100 % web · Sans installation · Dossier local partagé</p>
-        <h2 id="vault-gate-title">Dossier local partagé de la pharmacie</h2>
-        <p class="vault-gate-lead">Aucune donnée patient n’est hébergée sur Pharmasoins.ca. Vos consultations et suivis restent dans votre dossier local partagé sur les postes de travail de la pharmacie.</p>
+      <header id="vault-gate-header" class="vault-gate-header">
+        <p class="eyebrow">Espace pharmacie · Sans compte web</p>
+        <h2 id="vault-gate-title">Ouvrir le dossier de votre pharmacie</h2>
+        <p class="vault-gate-lead">Sélectionnez le dossier partagé sur le serveur de votre pharmacie pour accéder à vos consultations et suivis.</p>
       </header>
-
-      <ol class="vault-onboarding-steps" aria-label="Fonctionnement en trois étapes">
-        <li class="vault-step-card">
-          <span class="vault-step-num" aria-hidden="true">1</span>
-          <div class="vault-step-body">
-            <strong>Choisissez un dossier local partagé</strong>
-            <p>Créez ou sélectionnez un dossier partagé entre les postes de travail des techniciens et pharmaciens (généralement sur le serveur principal de la pharmacie, ex. <code>S:\Pharmasoins</code>, ou OneDrive d’équipe) pour que chaque poste voie et synchronise les consultations et suivis en temps réel. Pharmasoins reçoit uniquement un accès lecture/écriture à ce dossier précis.</p>
-          </div>
-        </li>
-        <li class="vault-step-card">
-          <span class="vault-step-num" aria-hidden="true">2</span>
-          <div class="vault-step-body">
-            <strong>Vos données restent chez vous</strong>
-            <p>Toutes les fiches patients, consultations et suivis restent stockés dans votre dossier, les sauvegardes <code>.psbackup.enc</code> sont chiffrées localement, et aucune donnée n’est utilisée pour entraîner l’IA.</p>
-          </div>
-        </li>
-        <li class="vault-step-card">
-          <span class="vault-step-num" aria-hidden="true">3</span>
-          <div class="vault-step-body">
-            <strong>Démarrage direct sans compte</strong>
-            <p>Aucun courriel ni mot de passe obligatoire au comptoir : ouvrez votre dossier en un clic. Vous pourrez activer un mot de passe d’équipe ou l’accès à distance chiffré en tout temps dans Paramètres.</p>
-          </div>
-        </li>
-      </ol>
 
       <div class="vault-mode-grid">
         <div class="vault-mode-card vault-mode-card-primary">
           <div class="vault-mode-card-head">
             <span class="vault-mode-badge">Recommandé</span>
-            <strong>Poste de la pharmacie (multi-postes)</strong>
+            <strong>Postes de la pharmacie</strong>
           </div>
-          <p class="vault-mode-desc">Partagez et synchronisez les dossiers en temps réel entre techniciens et pharmaciens depuis votre dossier local partagé.</p>
+          <p class="vault-mode-desc">Partagez et synchronisez les dossiers en temps réel entre vos postes de travail sans installation.</p>
           <div class="vault-mode-actions">
             <form id="vault-reconnect-form" class="vault-reconnect-form" novalidate hidden>
               <p id="vault-reconnect-label" class="vault-reconnect-label small"></p>
@@ -77,20 +53,21 @@
                 <input id="vault-reconnect-secret" type="password" autocomplete="current-password" placeholder="Mot de passe configuré pour ce dossier">
               </div>
               <button type="submit" id="vault-reconnect-dir" class="primary">Rouvrir mon dossier local partagé</button>
-              <p id="vault-reconnect-tip" class="hint small">Astuce Chrome / Edge : choisissez « Autoriser à chaque visite » lors de la demande d’autorisation pour rouvrir ce poste directement.</p>
+              <p id="vault-reconnect-tip" class="hint small">Astuce Chrome / Edge / Brave : choisissez « Autoriser à chaque visite » lors de la demande d’autorisation pour rouvrir ce poste directement.</p>
             </form>
-            <button type="button" id="vault-pick-dir" class="primary">Ouvrir un dossier local partagé (plusieurs postes)</button>
+            <button type="button" id="vault-pick-dir" class="primary">Ouvrir le dossier de ma pharmacie</button>
+            <div id="vault-browser-guide" class="note vault-browser-guide" hidden><p id="vault-browser-guide-text" class="small"></p><button type="button" id="vault-copy-brave-flag" class="secondary small-button" hidden>Copier brave://flags/#file-system-access-api</button></div>
           </div>
         </div>
         <div class="vault-mode-card vault-mode-card-secondary">
           <div class="vault-mode-card-head">
-            <strong>Autres modes d’accès et de reprise</strong>
+            <strong>Accès à distance et reprise</strong>
           </div>
-          <p class="vault-mode-desc">Connectez un serveur interne, restaurez une sauvegarde chiffrée ou connectez-vous à distance.</p>
+          <p class="vault-mode-desc">Connectez-vous à distance si votre pharmacie l’a activé, ou restaurez une sauvegarde.</p>
           <div class="vault-mode-actions">
+            <a id="vault-gate-remote-link" class="button secondary" href="/connexion" hidden>Se connecter à distance</a>
+            <button type="button" id="vault-gate-restore-open" class="secondary">Restaurer une sauvegarde (.psbackup.enc)</button>
             <button type="button" id="vault-use-lan" class="secondary" hidden>Serveur local de la pharmacie (réseau interne)</button>
-            <button type="button" id="vault-gate-restore-open" class="secondary">Restaurer depuis une sauvegarde (.psbackup.enc)</button>
-            <a id="vault-gate-remote-link" class="button secondary" href="/connexion" hidden>Connexion à distance (courriel + mot de passe)</a>
           </div>
           <div id="vault-legacy-browser-notice" class="note vault-legacy-notice" hidden>
             <p class="small">Des données enregistrées précédemment dans ce navigateur ont été détectées. Choisissez votre dossier local partagé pour les y transférer.</p>
@@ -114,7 +91,7 @@
           <div class="field">
             <label for="vault-gate-restore-target">Destination des dossiers restaurés</label>
             <select id="vault-gate-restore-target">
-              <option value="folder" selected>Dossier local partagé (Chrome / Edge)</option>
+              <option value="folder" selected>Dossier partagé de la pharmacie (Chrome / Edge / Brave)</option>
               <option value="lan" hidden>Serveur local de la pharmacie (réseau interne)</option>
             </select>
           </div>
@@ -185,6 +162,11 @@
           <div class="actions"><button type="submit" id="vault-unlock-submit" class="primary">Ouvrir le tableau de bord</button></div>
         </form>
       </div>
+      <details id="vault-test-mode-details" class="vault-test-mode">
+        <summary>Mode test seulement (aucune donnée enregistrée sur le serveur de la pharmacie)</summary>
+        <p class="small">Pour découvrir l’interface seulement — <strong>n’utilisez pas ce mode pour de vrais dossiers patients</strong>. Les données de test restent temporairement dans ce navigateur et ne sont PAS enregistrées sur le serveur de votre pharmacie.</p>
+        <button type="button" id="vault-try-test-mode" class="secondary small-button">Ouvrir en mode test (ce navigateur seulement)</button>
+      </details>
       <p id="vault-gate-message" class="status" role="status" aria-live="polite"></p>
     </section>
 
@@ -204,6 +186,8 @@
           <button id="signout" type="button" class="secondary compact-btn">Se déconnecter</button>
         </div>
       </div>
+
+      <div id="vault-test-mode-banner" class="vault-test-mode-banner" role="alert" hidden><p class="small"><strong>Mode test seulement</strong> — Les données restent temporairement dans ce navigateur et ne sont <strong>PAS</strong> enregistrées sur le serveur de votre pharmacie.</p><button type="button" id="vault-test-mode-switch" class="secondary small-button">Connecter le dossier de ma pharmacie</button></div>
 
       <div id="vault-backup-reminder" class="vault-backup-reminder" role="status" aria-live="polite" hidden>
         <p id="vault-backup-reminder-text" class="small"></p>
@@ -2500,7 +2484,7 @@
     </details>
   </dialog>
 
-  <script type="module" src="/tableau.js?v=20261207-audit"></script>
+  <script type="module" src="/tableau.js?v=20261207-ux2"></script>
   <script type="module" src="/site-lang.js?v=20261207-audit"></script>
 </body>
 </html>

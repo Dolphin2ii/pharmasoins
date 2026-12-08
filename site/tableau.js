@@ -5,6 +5,7 @@ import { formatLiveRamq, formatLivePhone, attachLiveFormatter } from '/relay/v1/
 import { consultationStates, needsIdentityConfirmation, renderAddenda, renderAnswers, renderPharmacistSummary, formatCompactDateTime } from '/consultation-display.js';
 import { enhanceDateInput, enhanceAllDateInputs } from '/date-input.js';
 import { attachPlacesAutocomplete } from '/places-autocomplete.js';
+import { BrowserOnlyAdapter, detectBrowserFileAccessInfo } from '/vault-adapters.js';
 
 const $ = (id) => document.getElementById(id);
 function parsePendingClaim() {
@@ -6303,6 +6304,7 @@ async function handleVaultLock(reason = 'manual') {
   if ($('vault-sync-pill')) $('vault-sync-pill').hidden = true;
   if ($('vault-lock')) $('vault-lock').hidden = true;
   if ($('vault-gate')) $('vault-gate').hidden = false;
+  if ($('vault-test-mode-banner')) $('vault-test-mode-banner').hidden = true;
   if (prevAdapter && prevAdapter.kind !== 'remote') {
     try { await prepareAdapter(prevAdapter, { autoOpenDirect: false }); } catch { /* stay on gate */ }
   }
@@ -6315,6 +6317,9 @@ async function initVaultGate() {
   if ($('closed')) $('closed').hidden = true;
   if ($('signin-link')) $('signin-link').hidden = true;
   if ($('vault-gate')) $('vault-gate').hidden = false;
+
+  const url = new URL(location.href);
+  const pickedFromEntry = url.searchParams.get('picked') === '1';
 
   const mods = await loadVaultModules();
   const {
@@ -6353,6 +6358,26 @@ async function initVaultGate() {
     }
   };
 
+  let browserAccessInfo = null;
+  const browserFileAccessSupported = hasDirectoryPickerSupport();
+  const renderBrowserFileAccessGuide = () => {
+    if (browserFileAccessSupported) return;
+    const guide = $('vault-browser-guide');
+    const guideText = $('vault-browser-guide-text');
+    const copyBtn = $('vault-copy-brave-flag');
+    if (!guide || !guideText) return;
+    const isBrave = Boolean(browserAccessInfo?.isBrave);
+    let message = isBrave
+      ? 'Vous utilisez Brave : le sélecteur de dossier est désactivé par défaut dans Brave. Ouvrez brave://flags/#file-system-access-api, sélectionnez « Enabled » puis redémarrez Brave — ou ouvrez Pharmasoins dans Chrome, Edge ou Brave (File System Access activé).'
+      : 'Pour ouvrir le dossier partagé sur le serveur de votre pharmacie, utilisez Chrome, Edge ou Brave (avec l’option File System Access activée).';
+    if (remoteVaultConfigured) {
+      message += ' Si votre pharmacie a activé l’accès à distance, cliquez sur « Se connecter à distance ».';
+    }
+    guideText.textContent = message;
+    if (copyBtn) copyBtn.hidden = !isBrave;
+    guide.hidden = false;
+  };
+
   if (!vaultGateBound) {
     vaultGateBound = true;
     const applyVaultCreatePlace = ({ address, place, formatted, source }) => {
@@ -6384,12 +6409,34 @@ async function initVaultGate() {
       onSelect: (pick) => applyVaultCreatePlace({ ...pick, source: 'address' }),
     });
 
-    if (!hasDirectoryPickerSupport() && $('vault-pick-dir')) {
-      $('vault-pick-dir').disabled = true;
-      text('vault-gate-message', 'Pour connecter un dossier local partagé directement sans serveur, utilisez Chrome ou Edge (ou activez l’accès à distance / serveur LAN).');
+    if (!browserFileAccessSupported) {
+      if ($('vault-pick-dir')) $('vault-pick-dir').disabled = true;
+      const folderTargetOpt = $('vault-gate-restore-target')?.querySelector('option[value="folder"]');
+      if (folderTargetOpt) folderTargetOpt.disabled = true;
+      void (async () => {
+        try {
+          browserAccessInfo = await detectBrowserFileAccessInfo();
+        } catch {
+          browserAccessInfo = null;
+        }
+        renderBrowserFileAccessGuide();
+      })();
     }
-    const folderTargetOpt = $('vault-gate-restore-target')?.querySelector('option[value="folder"]');
-    if (folderTargetOpt && !hasDirectoryPickerSupport()) folderTargetOpt.disabled = true;
+    $('vault-copy-brave-flag')?.addEventListener('click', async () => {
+      try {
+        await globalThis.navigator?.clipboard?.writeText?.('brave://flags/#file-system-access-api');
+        text('vault-gate-message', 'Lien brave://flags copié.');
+      } catch {
+        text('vault-gate-message', 'Recopiez manuellement brave://flags/#file-system-access-api.');
+      }
+    });
+    $('vault-try-test-mode')?.addEventListener('click', async () => {
+      try {
+        await prepareAdapter(new BrowserOnlyAdapter('test-sandbox'));
+      } catch {
+        text('vault-gate-message', 'Impossible d’ouvrir le mode test dans ce navigateur.');
+      }
+    });
 
     $('vault-gate-restore-open')?.addEventListener('click', () => {
       pendingGateRestore = null;
@@ -6523,6 +6570,13 @@ async function initVaultGate() {
     });
     $('vault-use-lan')?.addEventListener('click', () => {
       void prepareAdapter(new LanVaultAdapter());
+    });
+    $('vault-test-mode-switch')?.addEventListener('click', () => {
+      if (!activeVault) return;
+      void (async () => {
+        await handleVaultLock('switch-storage');
+        $('vault-pick-dir')?.focus?.();
+      })();
     });
     $('vault-recovery-copy')?.addEventListener('click', () => {
       void copyText($('vault-recovery-key')?.textContent ?? '', 'vault-gate-message', 'Clé de récupération copiée.');
@@ -6710,6 +6764,7 @@ async function initVaultGate() {
       $('vault-gate-remote-link').hidden = !remoteVaultConfigured;
       if (pending) $('vault-gate-remote-link').href = '/connexion' + claimHashSuffix(pending);
     }
+    renderBrowserFileAccessGuide();
   } catch { /* remote check optional */ }
 
   let preparedInitial = false;
@@ -6725,7 +6780,11 @@ async function initVaultGate() {
       if (perm === 'granted') {
         const adapter = new SharedDirectoryAdapter(savedHandle);
         const meta = await adapter.readMeta().catch(() => null);
-        if (meta) {
+        if (meta || pickedFromEntry) {
+          if (pickedFromEntry) {
+            url.searchParams.delete('picked');
+            history.replaceState(null, '', url.pathname + url.search + url.hash);
+          }
           await prepareAdapter(adapter);
           preparedInitial = true;
         }
@@ -7960,11 +8019,11 @@ function bindDashboardOnce() {
   onClick('vault-migrate-folder', async () => {
     if (!activeVault) return;
     if (underlyingLocalAdapter(activeVault.adapter)?.kind === 'remote') {
-      return text('vault-settings-message', 'Cette action s’effectue depuis un poste de la pharmacie (Chrome ou Edge).');
+      return text('vault-settings-message', 'Cette action s’effectue depuis un poste de la pharmacie : Chrome, Edge ou Brave (File System Access activé).');
     }
     const mods = await loadVaultModules();
     if (!mods.hasDirectoryPickerSupport?.()) {
-      return text('vault-settings-message', 'Utilisez Chrome ou Edge pour relier un dossier partagé.');
+      return text('vault-settings-message', 'Utilisez Chrome, Edge ou Brave (File System Access activé) pour relier un dossier partagé.');
     }
     try {
       const handle = await globalThis.showDirectoryPicker({ id: 'pharmasoins-vault', mode: 'readwrite' });
@@ -8000,7 +8059,7 @@ function bindDashboardOnce() {
     if (!activeVault) return;
     const mods = await loadVaultModules();
     if (!mods.hasDirectoryPickerSupport?.()) {
-      return text('vault-settings-message', 'Utilisez Chrome ou Edge pour choisir un dossier automatique.');
+      return text('vault-settings-message', 'Utilisez Chrome, Edge ou Brave (File System Access activé) pour choisir un dossier automatique.');
     }
     try {
       const handle = await globalThis.showDirectoryPicker({ id: 'pharmasoins-backup', mode: 'readwrite' });
@@ -9089,6 +9148,7 @@ async function launchDashboard(pharmacy) {
   const isRemoteVault = isVault && activeVault.adapter?.kind === 'remote';
   if ($('vault-sync-pill')) $('vault-sync-pill').hidden = !isVault;
   if ($('vault-lock')) $('vault-lock').hidden = !isVault || isRemoteVault;
+  if ($('vault-test-mode-banner')) $('vault-test-mode-banner').hidden = activeVault?.adapter?.kind !== 'browser';
   if ($('settings-tab-storage')) $('settings-tab-storage').hidden = !isVault;
   if ($('vault-storage-section')) $('vault-storage-section').hidden = !isVault;
   if ($('vault-kiosk-section')) $('vault-kiosk-section').hidden = !isVault;

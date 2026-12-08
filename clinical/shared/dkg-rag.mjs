@@ -1,6 +1,7 @@
 // Web-standard zero-PII Semantic Clinical Knowledge Retrieval (DKG RAG) for Pharmasoins AI.
-// Queries either the Pharmasoins MCP HTTP API (/api/clinical-search) or direct DKG v10 SWM (/api/query)
-// over the read-only `pharmasoins` clinical protocol context graph. Fail-open on timeouts/errors.
+// Queries the Pharmasoins MCP endpoint (/api/clinical-search with automatic Streamable HTTP /mcp
+// fallback on 404/405, or direct .../mcp JSON-RPC) or direct DKG v10 SWM (/api/query) over
+// the read-only `pharmasoins` clinical protocol context graph. Fail-open on timeouts/errors.
 
 export const DEFAULT_PHARMASOINS_DKG_GRAPH_ID = '0x6c6ad1453153ea0dc5e0c86524e1756aa279C1Ad/pharmasoins';
 
@@ -11,7 +12,7 @@ const DCTERMS_DESC = 'http://purl.org/dc/terms/description';
 const DCTERMS_ID = 'http://purl.org/dc/terms/identifier';
 const PROV_PRIMARY = 'http://www.w3.org/ns/prov#hadPrimarySource';
 
-const VALID_TASKS = new Set(['analyze', 'evaluation', 'intervention', 'followup']);
+const VALID_TASKS = new Set(['analyze', 'evaluation', 'intervention', 'documentation', 'followup']);
 
 const RAMQ_RE = /\b[A-Z]{4}\s?\d{4}\s?\d{4}\b/gi;
 const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
@@ -85,12 +86,18 @@ const CLINICAL_SYNONYMS = [
   ['mal aigu des montagnes', 'altitude', 'acetazolamide', 'paludisme', 'malaria', 'atovaquone', 'diarrhee voyageur', 'turista'],
   ['prophylaxie valve', 'endocardite', 'prophylaxie dentaire', 'cytoprotectrice', 'ains', 'perinatalite', 'acide folique'],
   ['pl67', 'loi 67', 'bill 67', 'ramq', 'inesss', 'opq', 'abcpq', 'appsq', 'prescrire', 'evaluation', 'aide-memoire'],
-  ['facturation', 'reclamable', 'remuneration', 'regle 30', 'regle 31', 'regle 32', 'regle 38', 'regle 10', 'prise en charge', 'pec', 'cessation', 'couverture universelle', 'rgam', 'annexe i', 'mvl', '6.2.4.1'],
+  ['facturation', 'reclamable', 'remuneration', 'tarif', 'honoraires', 'couverture universelle', 'rgam', '6.2.4.1'],
+  ['regle 30', 'condition courante', 'conditions courantes', 'annexe i', 'mvl'],
+  ['regle 31', 'prescrire en prevention', 'mal des transports', 'regle 42'],
+  ['regle 32', 'prise en charge', 'pec', 'maladie chronique'],
+  ['regle 38', 'cessation', 'arret de traitement', 'tenue de dossier'],
+  ['regle 10', 'opinion pharmaceutique', 'amorce'],
 ];
 
 const STOPWORDS = new Set([
   'avec', 'dans', 'pour', 'sans', 'plus', 'chez', 'sous', 'entre', 'vers', 'mais', 'donc',
-  'les', 'des', 'une', 'the', 'and', 'for', 'with', 'from', 'patient', 'patiente', 'symptome',
+  'les', 'des', 'une', 'de', 'du', 'en', 'et', 'la', 'le', 'ou', 'au',
+  'the', 'and', 'for', 'with', 'from', 'patient', 'patiente', 'symptome',
   'symptomes', 'jours', 'jour', 'depuis', 'tout', 'tous', 'tres', 'bien', 'avoir', 'etre',
 ]);
 
@@ -495,11 +502,101 @@ function finalizeKnowledgeResult(data, { transport, graphId, language }) {
   return { promptBlock, citations, knowledgeMeta };
 }
 
-async function queryViaMcpApi(mcpOrigin, readerToken, payload, fetchImpl, timeoutMs) {
-  const cleanOrigin = String(mcpOrigin || '').trim().replace(/\/$/, '');
-  if (!SAFE_HTTP_RE.test(cleanOrigin)) return null;
+const preferMcpRpcOrigins = new Map();
+
+export function clearMcpTransportCache() {
+  preferMcpRpcOrigins.clear();
+}
+
+async function parseMcpToolResponse(res) {
+  const raw = await res.text();
+  if (!raw || !raw.trim()) return null;
+  const candidates = [];
+  if (raw.trimStart().startsWith('{')) {
+    candidates.push(raw.trim());
+  } else {
+    for (const line of raw.split(/\r?\n/u)) {
+      if (line.startsWith('data:')) {
+        const jsonPart = line.slice(5).trim();
+        if (jsonPart) candidates.push(jsonPart);
+      }
+    }
+  }
+  for (let i = candidates.length - 1; i >= 0; i -= 1) {
+    try {
+      const rpc = JSON.parse(candidates[i]);
+      if (rpc?.error || rpc?.result?.isError === true) continue;
+      const textItem = Array.isArray(rpc?.result?.content)
+        ? rpc.result.content.find((c) => c?.type === 'text' && typeof c.text === 'string')
+        : null;
+      if (!textItem) continue;
+      const parsed = JSON.parse(textItem.text);
+      if (parsed && typeof parsed === 'object') return parsed;
+    } catch {
+      // Ignore malformed SSE/JSON candidate frames.
+    }
+  }
+  return null;
+}
+
+async function queryViaMcpRpc(mcpUrl, readerToken, payload, fetchImpl, timeoutMs) {
+  if (!SAFE_HTTP_RE.test(mcpUrl)) return null;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetchImpl(mcpUrl, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        ...(readerToken ? { authorization: `Bearer ${readerToken}` } : {}),
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'semantic_clinical_search',
+          arguments: {
+            query: payload.query || '',
+            motifs: Array.isArray(payload.motifs) ? payload.motifs : [],
+            category: payload.category || '',
+            medications: Array.isArray(payload.medications) ? payload.medications : [],
+            allergies: Array.isArray(payload.allergies) ? payload.allergies : [],
+            limit: payload.limit ?? 4,
+            includeCatalog: payload.includeCatalog !== false,
+            language: payload.language === 'en' ? 'en' : 'fr',
+          },
+        },
+      }),
+      signal: ctrl.signal,
+    });
+    if (!res.ok) return null;
+    return await parseMcpToolResponse(res);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function queryViaMcpApi(mcpOrigin, readerToken, payload, fetchImpl, timeoutMs) {
+  const cleanOrigin = String(mcpOrigin || '').trim().replace(/\/+$/, '');
+  if (!SAFE_HTTP_RE.test(cleanOrigin)) return null;
+  if (cleanOrigin.endsWith('/mcp')) {
+    const rpcData = await queryViaMcpRpc(cleanOrigin, readerToken, payload, fetchImpl, timeoutMs);
+    return rpcData ? { data: rpcData, transport: 'mcp-rpc' } : null;
+  }
+  if (fetchImpl === fetch && (preferMcpRpcOrigins.get(cleanOrigin) || 0) > Date.now()) {
+    const rpcData = await queryViaMcpRpc(`${cleanOrigin}/mcp`, readerToken, payload, fetchImpl, timeoutMs);
+    if (rpcData) return { data: rpcData, transport: 'mcp-rpc' };
+    preferMcpRpcOrigins.delete(cleanOrigin);
+    return null;
+  }
+  const startedAt = Date.now();
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  let fallbackToRpc = false;
   try {
     const res = await fetchImpl(`${cleanOrigin}/api/clinical-search`, {
       method: 'POST',
@@ -510,13 +607,29 @@ async function queryViaMcpApi(mcpOrigin, readerToken, payload, fetchImpl, timeou
       body: JSON.stringify(payload),
       signal: ctrl.signal,
     });
-    if (!res.ok) return null;
-    return await res.json();
+    if (res.ok) {
+      return { data: await res.json(), transport: 'mcp-api' };
+    }
+    if (res.status === 404 || res.status === 405) {
+      try { await res.body?.cancel?.(); } catch { /* ignore */ }
+      fallbackToRpc = true;
+    } else {
+      return null;
+    }
   } catch {
     return null;
   } finally {
     clearTimeout(timer);
   }
+  if (fallbackToRpc) {
+    if (fetchImpl === fetch) {
+      preferMcpRpcOrigins.set(cleanOrigin, Date.now() + 600_000);
+    }
+    const remainingMs = Math.max(250, timeoutMs - (Date.now() - startedAt));
+    const rpcData = await queryViaMcpRpc(`${cleanOrigin}/mcp`, readerToken, payload, fetchImpl, remainingMs);
+    return rpcData ? { data: rpcData, transport: 'mcp-rpc' } : null;
+  }
+  return null;
 }
 
 async function dkgSwmSparql(dkgUrl, graphId, token, sparql, fetchImpl, signal) {
@@ -989,16 +1102,16 @@ export async function fetchClinicalKnowledgeContext({
 
   if (mcpOrigin) {
     const readerToken = String(env?.AIPHARM_READER_TOKEN || '').trim();
-    const mcpData = await queryViaMcpApi(
+    const mcpRes = await queryViaMcpApi(
       mcpOrigin,
       readerToken,
       { ...queryPayload, limit: 4, includeCatalog: true },
       fetchImpl,
       timeoutMs,
     );
-    const finalized = mcpData ? finalizeKnowledgeResult(mcpData, {
-      transport: 'mcp-api',
-      graphId: mcpData.contextGraphId || graphId,
+    const finalized = mcpRes?.data ? finalizeKnowledgeResult(mcpRes.data, {
+      transport: mcpRes.transport,
+      graphId: mcpRes.data.contextGraphId || graphId,
       language: queryPayload.language,
     }) : null;
     if (finalized) return finalized;

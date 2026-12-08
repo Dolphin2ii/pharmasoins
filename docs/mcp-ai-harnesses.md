@@ -24,7 +24,9 @@ The **Pharmasoins context graph** (`pharmasoins`, with read-only legacy archive 
 8. `search_graph` — Bounded diagnostic triple lookup in SWM.
 9. `search_protocols` — Search curated Quebec clinical protocols (PL 67, PL 41, PL 31, chronic care) in the `pharmasoins` context graph.
 10. `get_protocol` — Retrieve one compiled clinical protocol by ID or URI with red flags, prerequisites, calculators, and provenance (`automatically curated; not human verified`).
-11. `semantic_clinical_search` — Semantic clinical search across `pharmasoins` protocols and catalog references (no patient PII; `automatically curated; not human verified`).
+11. `list_decision_trees` — List structured Bill 67 / RAMQ billing decision trees in `pharmasoins`.
+12. `get_decision_tree` — Retrieve one full Bill 67 / RAMQ billing decision tree (`regle-30`, `regle-31`, `chronique-38-32-10`, `regle-38-cessation`) with nodes, outcomes, non-cumulation rules, and citations.
+13. `semantic_clinical_search` — Semantic clinical search across `pharmasoins` protocols, Bill 67 / RAMQ decision trees (`matchedDecisionTrees`), and catalog references (no patient PII; `automatically curated; not human verified`).
 
 ---
 

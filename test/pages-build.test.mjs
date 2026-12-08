@@ -16,17 +16,20 @@ test.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
 test('the static build produces every public page and generated module', () => {
   for (const file of [
-    'index.html', 'formulaire.html', 'intake.js', 'intake.css', 'date-input.js', 'connexion.html', 'equipe.html', 'staff-discovery.js',
-    'inscription.html', 'register.js', 'invitation.html', 'invite-central.js', 'documents.html', 'llms.txt', 'manifest.webmanifest',
+    'index.html', 'formulaire.html', 'intake.js', 'intake.css', 'date-input.js', 'connexion.html', 'staff-discovery.js',
+    'inscription.html', 'register.js', 'invitation.html', 'invite-central.js', 'documents.html', 'llms.txt', 'manifest.webmanifest', 'pro-lightbox.js',
     'demo-origin.html', 'demo-origin.css', 'remise.html', 'remise.js', 'consultation-handoff.js', 'don.html', 'don.js', 'site-lang.js', '_redirects',
     'robots.txt', 'sitemap.xml', '404.html', '_headers',
   ]) assert.ok(exists(file), file);
   const redirects = read('_redirects');
   assert.ok(redirects.includes('/soutenir /don 308'), redirects);
   assert.ok(redirects.includes('/soutenir.html /don 308'), redirects);
-  for (const rule of ['/comment /documents 308', '/comment.html /documents 308', '/agent / 302', '/agent.html / 302']) assert.ok(redirects.includes(rule), rule);
+  for (const rule of ['/comment /documents 308', '/comment.html /documents 308', '/agent / 302', '/agent.html / 302',
+    '/equipe /professionnel 308', '/equipe.html /professionnel 308']) assert.ok(redirects.includes(rule), rule);
   assert.equal(exists('comment.html'), false);
   assert.equal(exists('agent.html'), false);
+  // equipe.html is retired from the CDN: the staff-discovery page redirects to /professionnel.
+  assert.equal(exists('equipe.html'), false);
   // The nginx include is deployment configuration, not a public asset.
   assert.equal(exists('nginx-mcp.conf'), false);
   for (const file of [
@@ -68,7 +71,7 @@ test('_headers carries the strict policy and never caches a page', () => {
   for (const line of ['X-Frame-Options: DENY', 'X-Content-Type-Options: nosniff', 'Referrer-Policy: no-referrer', 'Strict-Transport-Security: max-age=31536000']) {
     assert.ok(headers.includes(line), line);
   }
-  for (const page of ['/formulaire.html', '/connexion.html', '/equipe.html', '/inscription.html', '/invitation.html', '/remise', '/remise.html', '/', '/formulaire']) {
+  for (const page of ['/formulaire.html', '/connexion.html', '/professionnel.html', '/inscription.html', '/invitation.html', '/remise', '/remise.html', '/', '/formulaire']) {
     const block = headers.slice(headers.indexOf(`\n${page}\n`));
     assert.match(block.split('\n\n')[0], /Cache-Control: no-store/, page);
   }
@@ -123,7 +126,6 @@ test('public pages canonicalize to clean URLs and carry complete metadata', () =
     'formulaire.html': 'https://pharmasoins.ca/formulaire',
     'inscription.html': 'https://pharmasoins.ca/inscription',
     'connexion.html': 'https://pharmasoins.ca/connexion',
-    'equipe.html': 'https://pharmasoins.ca/equipe',
   };
   for (const [file, expected] of Object.entries(canonicals)) {
     const html = read(file);
@@ -132,7 +134,7 @@ test('public pages canonicalize to clean URLs and carry complete metadata', () =
     const ogUrl = html.match(/<meta property="og:url" content="([^"]+)">/)?.[1];
     if (ogUrl) assert.equal(ogUrl, expected, `${file} og:url`);
   }
-  for (const file of ['conditions.html', 'formulaire.html', 'connexion.html', 'inscription.html', 'equipe.html']) {
+  for (const file of ['conditions.html', 'formulaire.html', 'connexion.html', 'inscription.html']) {
     const description = read(file).match(/<meta name="description" content="([^"]+)">/)?.[1];
     assert.ok(description, `${file} description`);
     assert.ok(description.length >= 120 && description.length <= 160, `${file} description length ${description.length}`);
@@ -288,7 +290,7 @@ test('the CI workflow is least-privilege and runs the documented checks without 
 test('the public pages are copied byte-for-byte into the static build', () => {
   for (const file of [
     'formulaire.html', 'intake.js', 'patient.html', 'inscription.html', 'register.js',
-    'documents.html', 'faq.html', 'equipe.html', 'invitation.html', 'index.html', 'don.html', 'conditions.html',
+    'documents.html', 'faq.html', 'invitation.html', 'index.html', 'don.html', 'conditions.html',
   ]) {
     assert.equal(read(file), fs.readFileSync(new URL(`../site/${file}`, import.meta.url), 'utf8'), file);
   }

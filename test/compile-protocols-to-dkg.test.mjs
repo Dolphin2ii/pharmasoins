@@ -12,6 +12,8 @@ import {
   pushCompiledAssetsOverSsh,
 } from '../scripts/compile-protocols-to-dkg.mjs';
 import { auditAllProtocols } from '../scripts/audit-protocols.mjs';
+import { summarizeSignoffStatus, generateSignoffPacket } from '../scripts/signoff-protocol.mjs';
+import { collectCitationUrls, auditCitationUrls } from '../scripts/verify-citation-urls.mjs';
 import { PROTOCOL_V2_SCHEMA_VERSION } from '../clinical/shared/protocols.mjs';
 import { PL67_DECISION_TREES } from '../clinical/shared/pl67-decision-trees.mjs';
 
@@ -328,4 +330,107 @@ test('compileDecisionTreeToTriples and compileBillingReferenceListsToTriples emi
   assert.equal(refsA.filter((line) => line.includes('#CoverageRegime>')).length, 4);
   assert.equal(refsA.filter((line) => line.includes('#ScopeCriterion>')).length, 3);
   assert.equal(/aqpp/i.test(refsJoined), false);
+});
+
+test('summarizeSignoffStatus returns exact wave counts and generateSignoffPacket renders waves 2, 3A, and 3B without AQPP', () => {
+  const status = summarizeSignoffStatus();
+  assert.equal(status.ok, true);
+  assert.equal(status.total, 55);
+  assert.equal(status.verified, 0);
+  assert.equal(status.pending, 55);
+  assert.equal(status.waves.wave1.total, 10);
+  assert.equal(status.waves.wave1.verified, 0);
+  assert.equal(status.waves.wave1.pending, 10);
+  assert.equal(status.waves.wave1.packet, 'docs/signoff-wave1-pl67.md');
+  assert.equal(status.waves.wave2.total, 9);
+  assert.equal(status.waves.wave2.packet, 'docs/signoff-wave2-chronic.md');
+  assert.equal(status.waves['wave3-pl31'].total, 9);
+  assert.equal(status.waves['wave3-pl31'].packet, 'docs/signoff-wave3-pl31.md');
+  assert.equal(status.waves['wave3-pl41'].total, 27);
+  assert.equal(status.waves['wave3-pl41'].packet, 'docs/signoff-wave3-pl41.md');
+
+  const waveChecks = [
+    { wave: 'wave2', ids: ['chronic-anticoagulotherapie', 'chronic-tdah'], expectedHeading: 'Review Index (9 Conditions)' },
+    { wave: 'wave3-pl31', ids: ['pl31-gonorrhee-chlamydia', 'pl31-zona'], expectedHeading: 'Wave 3A' },
+    { wave: 'wave3-pl41', ids: ['pl41-infection-urinaire-femme', 'pl41-vaginite-levure'], expectedHeading: 'Wave 3B' },
+  ];
+
+  for (const check of waveChecks) {
+    const packet = generateSignoffPacket({ wave: check.wave });
+    assert.ok(packet.includes(check.expectedHeading), `${check.wave} missing heading "${check.expectedHeading}"`);
+    for (const id of check.ids) {
+      assert.ok(packet.includes(id), `${check.wave} packet missing ${id}`);
+    }
+    assert.ok(packet.includes('911'), `${check.wave} missing 911`);
+    assert.ok(packet.includes('811'), `${check.wave} missing 811`);
+    assert.ok(packet.includes('community-proposed'), `${check.wave} missing community-proposed`);
+    assert.equal(/aqpp/i.test(packet), false, `${check.wave} packet must contain zero AQPP matches`);
+  }
+});
+
+test('auditCitationUrls treats 200/403 as passing (with HEAD->GET fallback) and fails on 404', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ps-url-audit-'));
+  try {
+    const condDir = path.join(tmp, 'protocols', 'conditions');
+    fs.mkdirSync(condDir, { recursive: true });
+
+    const proto = makeMinimalV2();
+    proto.citations = [
+      { id: 'c-ok', authority: 'OPQ', title: 'OK Ref', url: 'https://ok.example.invalid/doc', publishedDate: '2026-12-07' },
+      { id: 'c-waf', authority: 'INESSS', title: 'WAF Ref', url: 'https://waf.example.invalid/doc', publishedDate: '2026-12-07' },
+    ];
+    fs.writeFileSync(path.join(condDir, `${proto.id}.json`), JSON.stringify(proto, null, 2), 'utf8');
+
+    const calls = [];
+    const mockFetch = async (url, init = {}) => {
+      calls.push({ url, method: init.method || 'GET', hasSignal: Boolean(init.signal) });
+      if (url === 'https://ok.example.invalid/doc') return { status: 200, url };
+      if (url === 'https://waf.example.invalid/doc') return { status: 403, url };
+      if (url === 'https://missing.example.invalid/doc') return { status: 404, url };
+      return { status: 500, url };
+    };
+
+    const passReport = await auditCitationUrls({ root: tmp, includeCatalog: false, concurrency: 2, fetchImpl: mockFetch });
+    assert.equal(passReport.ok, true);
+    assert.equal(passReport.total, 2);
+    assert.equal(passReport.okCount, 1);
+    assert.equal(passReport.brokenCount, 0);
+    assert.equal(passReport.wafOrNetworkCount, 1);
+    assert.equal(passReport.wafOrNetwork[0].url, 'https://waf.example.invalid/doc');
+    assert.equal(passReport.wafOrNetwork[0].status, 403);
+    assert.deepEqual(
+      calls.filter((c) => c.url === 'https://waf.example.invalid/doc').map((c) => c.method),
+      ['HEAD', 'GET'],
+    );
+    assert.ok(calls.every((c) => c.hasSignal));
+
+    fs.writeFileSync(
+      path.join(tmp, 'protocols', 'references-catalog.json'),
+      JSON.stringify({
+        references: [
+          { id: 'ref-ok-dup', url: 'https://ok.example.invalid/doc' },
+          { id: 'ref-broken', url: 'https://missing.example.invalid/doc' },
+        ],
+      }, null, 2),
+      'utf8',
+    );
+
+    const collected = collectCitationUrls({ root: tmp, includeCatalog: true });
+    assert.equal(collected.length, 3);
+    assert.deepEqual(
+      collected.find((item) => item.url === 'https://ok.example.invalid/doc')?.sources,
+      ['catalog:ref-ok-dup', 'protocol:test-compile-protocol#c-ok'],
+    );
+
+    const failReport = await auditCitationUrls({ root: tmp, includeCatalog: true, concurrency: 2, fetchImpl: mockFetch });
+    assert.equal(failReport.ok, false);
+    assert.equal(failReport.total, 3);
+    assert.equal(failReport.okCount, 1);
+    assert.equal(failReport.brokenCount, 1);
+    assert.equal(failReport.wafOrNetworkCount, 1);
+    assert.equal(failReport.broken[0].url, 'https://missing.example.invalid/doc');
+    assert.equal(failReport.broken[0].status, 404);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });

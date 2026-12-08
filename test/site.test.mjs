@@ -266,9 +266,9 @@ test('home offers patient and pharmacist choices on the same lane and keeps the 
   assert.doesNotMatch(demoHtml, /<(?:form|input)\b|contenteditable/i);
   assert.doesNotMatch(demoJs, /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|localStorage|sessionStorage|indexedDB|sendBeacon)\b/);
   // The professional entry point opens the local-first pharmacy vault workspace without an account.
-  assert.match(professionnel, /class="button" id="open-workspace-link" href="\/tableau">Ouvrir mon dossier local partagé</);
-  assert.match(professionnel, /href="\/equipe">Espace équipe</);
-  assert.match(professionnel, /Créez l’espace sécurisé de votre pharmacie/);
+  assert.match(professionnel, /id="open-workspace-link" href="\/tableau">Ouvrir le dossier de ma pharmacie</);
+  assert.doesNotMatch(professionnel, /href="\/equipe"/);
+  assert.match(professionnel, /Démarrez en 10 secondes/);
   assert.doesNotMatch(professionnel, /L’inscription en ligne n’est pas disponible/);
   assert.doesNotMatch(professionnel, /J’ai déjà un lien d’accès/);
   assert.doesNotMatch(professionnel, /class="button[^"]*" href="\/equipe"/);
@@ -284,15 +284,21 @@ test('home offers patient and pharmacist choices on the same lane and keeps the 
   assert.doesNotMatch(professionnel, /Groupes de travail/);
   assert.doesNotMatch(professionnel, /id="references"/);
   assert.doesNotMatch(professionnel, /href="\/collecte\/"/);
-  assert.match(professionnel, /Démarrez sans compte ni inscription/);
-  assert.match(professionnel, /Recevez des demandes déjà complètes en français/);
-  assert.match(professionnel, /Documentez, suivez et gardez vos données chez vous/);
+  assert.match(professionnel, /Démarrez en 10 secondes/);
+  assert.match(professionnel, /Recevez vos demandes dans le tableau de bord/);
+  assert.match(professionnel, /déjà structuré en français/);
+  assert.match(professionnel, /Documentez et planifiez vos suivis sans tracas/);
   assert.match(professionnel, /id="espace-ramq-note"/);
   assert.match(professionnel, /id="apercu-tableau"/);
   assert.match(professionnel, /id="avantages-pharmacie"/);
   for (const shot of ['/img/dashboard-queue.png', '/img/dashboard-dossier.png', '/img/dashboard-vaccination.png']) {
     assert.ok(professionnel.includes(`src="${shot}"`), `professionnel missing ${shot}`);
   }
+  // Dashboard screenshots open in a lightbox driven by site/pro-lightbox.js.
+  assert.match(professionnel, /class="pro-shot-trigger"/);
+  assert.match(professionnel, /id="pro-shot-lightbox"/);
+  assert.match(professionnel, /src="\/pro-lightbox\.js\?v=/);
+  await fs.access(new URL('../site/pro-lightbox.js', import.meta.url));
   assert.match(patient, /id="exemples-patient"/);
   assert.match(professionnel, /id="communaute-github"/);
   assert.match(professionnel, /href="https:\/\/github\.com\/pharmasoins\/pharmasoins"/);
@@ -305,17 +311,20 @@ test('home offers patient and pharmacist choices on the same lane and keeps the 
   }
 });
 
-test('audience pages share one asset version and no page repeats an element id', async () => {
+test('audience pages carry the current stylesheet and site script versions', async () => {
   const read = (name) => fs.readFile(new URL(`../site/${name}.html`, import.meta.url), 'utf8');
   const pages = await Promise.all(['index', 'patient', 'professionnel', 'agent'].map(async (name) => [name, await read(name)]));
-  const styles = new Set();
+  // professionnel.html loads the ux2 revision that ships the lightbox styles; the other audience
+  // pages remain on ux1 until they need that stylesheet revision.
+  const expectedStyles = {
+    index: '20261206-ux1', patient: '20261206-ux1', professionnel: '20261207-ux2', agent: '20261206-ux1',
+  };
   const scripts = new Set();
   for (const [name, html] of pages) {
-    styles.add(html.match(/href="\/styles\.css\?v=([^"]+)"/)[1]);
+    assert.equal(html.match(/href="\/styles\.css\?v=([^"]+)"/)[1], expectedStyles[name], `${name} styles version`);
     const script = html.match(/src="\/site\.js\?v=([^"]+)"/);
     if (script) scripts.add(script[1]);
   }
-  assert.deepEqual([...styles], ['20261206-ux1']);
   assert.deepEqual([...scripts], ['20261128-public-ux']);
 });
 

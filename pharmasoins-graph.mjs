@@ -100,12 +100,18 @@ const CLINICAL_SYNONYMS = [
   ["mal aigu des montagnes", "altitude", "mountain sickness", "acetazolamide", "paludisme", "malaria", "atovaquone", "diarrhee voyageur", "travelers diarrhea", "turista"],
   ["prophylaxie valve", "endocardite", "prophylaxie dentaire", "cytoprotectrice", "ains", "perinatalite", "acide folique"],
   ["pl67", "loi 67", "bill 67", "ramq", "inesss", "opq", "abcpq", "appsq", "prescrire", "evaluation", "aide-memoire"],
-  ["facturation", "reclamable", "remuneration", "regle 30", "regle 31", "regle 32", "regle 38", "regle 10", "prise en charge", "pec", "cessation", "couverture universelle", "rgam", "annexe i", "mvl", "6.2.4.1"],
+  ["facturation", "reclamable", "remuneration", "tarif", "honoraires", "couverture universelle", "rgam", "6.2.4.1"],
+  ["regle 30", "condition courante", "conditions courantes", "annexe i", "mvl"],
+  ["regle 31", "prescrire en prevention", "mal des transports", "regle 42"],
+  ["regle 32", "prise en charge", "pec", "maladie chronique"],
+  ["regle 38", "cessation", "arret de traitement", "tenue de dossier"],
+  ["regle 10", "opinion pharmaceutique", "amorce"],
 ];
 
 const STOPWORDS = new Set([
   "avec", "dans", "pour", "sans", "plus", "chez", "sous", "entre", "vers", "mais", "donc",
   "elle", "elles", "nous", "vous", "leurs", "cette", "cet", "ces", "les", "des", "une",
+  "de", "du", "en", "et", "la", "le", "ou", "au",
   "the", "and", "for", "with", "from", "that", "this", "patient", "patiente", "symptome",
   "symptomes", "jours", "jour", "depuis", "tout", "tous", "tres", "bien", "avoir", "etre",
 ]);
@@ -790,6 +796,7 @@ export async function searchProtocols({
   framework = "",
   category = "",
   limit = 10,
+  offset = 0,
   language = "fr",
   graphId,
   request = dkgRequest,
@@ -798,7 +805,8 @@ export async function searchProtocols({
   const cleanTopic = assertNoPhi(topic, "topic");
   const cleanFramework = assertNoPhi(framework, "framework");
   const cleanCategory = assertNoPhi(category, "category");
-  const safeLimit = Math.max(1, Math.min(Number(limit) || 10, 50));
+  const safeLimit = Math.max(1, Math.min(Number(limit) || 10, 100));
+  const safeOffset = Math.max(0, Math.min(Number(offset) || 0, 500));
 
   const index = await fetchProtocolIndex({ graphId, language, request });
   const terms = expandClinicalTerms([cleanQuery, cleanTopic]);
@@ -832,8 +840,10 @@ export async function searchProtocols({
     contextGraphId: graphId || pharmasoinsGraphId(),
     view: "shared-working-memory",
     total: scored.length,
+    offset: safeOffset,
+    limit: safeLimit,
     queryTerms: terms.expandedTerms.slice(0, 20),
-    protocols: scored.slice(0, safeLimit),
+    protocols: scored.slice(safeOffset, safeOffset + safeLimit),
     warning: PHARMASOINS_CURATION_WARNING,
   };
 }

@@ -21,9 +21,9 @@
   <meta property="og:image:alt" content="Pharmasoins : la pharmacie, adaptée à vos besoins">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="alternate" type="text/plain" href="/llms.txt" title="Instructions pour les agents">
-  <link rel="stylesheet" href="/styles.css?v=20261206-ux1">
+  <link rel="stylesheet" href="/styles.css?v=20261207-ux2">
   <script src="/theme.js?v=20261207-audit"></script>
-  <script type="module" src="/site-lang.js?v=20261207-audit"></script>
+  <script type="module" src="/site-lang.js?v=20261207-ux2"></script>
 </head>
 <body class="home">
   <a class="skip" href="#main">Aller au contenu</a>
@@ -37,34 +37,44 @@
         <div>
           <p class="eyebrow">Pharmacien</p>
           <h1 id="title">Espace pharmacie</h1>
-          <p class="home-lede">Recevez les demandes structurées, documentez vos interventions et gérez vos suivis en local.</p>
-          <p class="cta-row"><a class="button" id="open-workspace-link" href="/tableau">Ouvrir mon dossier local partagé</a></p>
-          <p class="fine"><span id="pharmacy-access-summary">Aucun compte, aucun témoin de connexion et aucune donnée patient sur nos serveurs — créez l’espace sécurisé de votre pharmacie directement dans votre dossier local partagé (ou cet ordinateur) et commencez en 2 minutes.</span> <a href="/equipe">Espace équipe</a></p>
+          <p class="home-lede">Démarrez en 10 secondes : ouvrez le dossier de votre pharmacie, recevez les demandes de vos patients et planifiez vos suivis.</p>
+          <p class="cta-row"><a class="button" id="open-workspace-link" href="/tableau">Ouvrir le dossier de ma pharmacie</a><a class="button secondary" id="pro-remote-signin-link" href="/connexion" hidden>Se connecter à distance</a></p>
+          <div id="pro-browser-note" class="pro-browser-note" role="status" hidden><p id="pro-browser-note-text"></p><button type="button" id="pro-copy-brave-flag" class="button secondary small-button" hidden>Copier brave://flags/#file-system-access-api</button></div>
+          <p class="fine"><span id="pharmacy-access-summary">Sans compte web, sans installation et sans aucune donnée patient sur nos serveurs.</span></p>
         </div>
       </div>
     </section>
     <section class="page-body" aria-label="Comment démarrer à la pharmacie" id="espace">
       <div class="flow-steps">
-        <article class="flow-step"><span class="step-badge">1</span><h2>Démarrez sans compte ni inscription</h2><p>Créez l’espace sécurisé de votre pharmacie en pointant simplement votre navigateur vers un dossier local partagé entre vos postes de travail (serveur interne ou OneDrive) — aucun courriel ni mot de passe requis.</p></article>
-        <article class="flow-step"><span class="step-badge">2</span><h2>Recevez des demandes déjà complètes en français</h2><p>Avant d’arriver au comptoir, le patient répond en 2 minutes dans sa langue (8 langues offertes) sur ses symptômes, allergies et antécédents. Scannez son code QR : tout s’ouvre déjà structuré pour l’ATP et le pharmacien.</p></article>
-        <article class="flow-step"><span class="step-badge">3</span><h2>Documentez, suivez et gardez vos données chez vous</h2><p>Triez les urgences, parcourez le dossier en 6 étapes avec aide à la rédaction S/O/A/P, planifiez vos rappels et cliniques de vaccination, et conservez votre historique chiffré avec sauvegardes automatiques (<a href="/documents.html#confidentialite">confidentialité</a>).</p></article>
+        <article class="flow-step"><span class="step-badge">1</span><h2>Démarrez en 10 secondes</h2><p>Créez un dossier dans le serveur de votre pharmacie sans aucune inscription web ni logiciel à installer.</p></article>
+        <article class="flow-step"><span class="step-badge">2</span><h2>Recevez vos demandes dans le tableau de bord</h2><p>Le patient remplit ses symptômes et allergies dans sa langue (8 langues). Scannez son code QR : tout s’affiche déjà structuré en français.</p></article>
+        <article class="flow-step"><span class="step-badge">3</span><h2>Documentez et planifiez vos suivis sans tracas</h2><p>Notes cliniques S/O/A/P, rappels et vaccination au même endroit — vos dossiers restent chez vous (<a href="/documents.html#confidentialite">confidentialité</a>).</p></article>
       </div>
       <p id="espace-ramq-note" class="fine">Le pharmacien consigne séparément son jugement clinique, l’activité professionnelle à vérifier, les critères de couverture et le suivi administratif. Pharmasoins ne calcule aucun montant et ne transmet aucune demande à la Régie de l’assurance maladie du Québec (RAMQ).</p>
     </section>
     <section class="page-body" aria-labelledby="apercu-heading" id="apercu-tableau">
       <h2 id="apercu-heading">Aperçu du tableau de bord pharmacie</h2>
-      <p class="pro-section-lede">Une interface claire pour trier les demandes, guider chaque étape clinique et gérer la vaccination au comptoir.</p>
+      <p class="pro-section-lede">Cliquez sur un écran pour l’agrandir en pleine taille.</p>
       <div class="pro-shot-grid">
         <figure class="pro-shot">
-          <div class="pro-shot-frame"><img src="/img/dashboard-queue.png" alt="File active des consultations classée par urgence dans le tableau de bord pharmacie" width="1200" height="760" loading="lazy"></div>
+          <button type="button" class="pro-shot-trigger" data-shot-index="0" aria-label="Agrandir : File active et triage">
+            <div class="pro-shot-frame"><img src="/img/dashboard-queue.png" alt="File active des consultations classée par urgence dans le tableau de bord pharmacie" width="1200" height="760" loading="lazy"></div>
+            <span class="pro-shot-zoom" aria-hidden="true">Agrandir ⤢</span>
+          </button>
           <figcaption><strong>File active et triage</strong> — Voyez les demandes reçues, priorisez les cas urgents et filtrez par statut ou rendez-vous.</figcaption>
         </figure>
         <figure class="pro-shot">
-          <div class="pro-shot-frame"><img src="/img/dashboard-dossier.png" alt="Dossier patient structuré avec réponses ciblées et barre de progression en six étapes" width="1200" height="760" loading="lazy"></div>
+          <button type="button" class="pro-shot-trigger" data-shot-index="1" aria-label="Agrandir : Dossier clinique en 6 étapes">
+            <div class="pro-shot-frame"><img src="/img/dashboard-dossier.png" alt="Dossier patient structuré avec réponses ciblées et barre de progression en six étapes" width="1200" height="760" loading="lazy"></div>
+            <span class="pro-shot-zoom" aria-hidden="true">Agrandir ⤢</span>
+          </button>
           <figcaption><strong>Dossier clinique en 6 étapes</strong> — Retrouvez les réponses du patient et suivez l’avancement de l’accueil jusqu’à la clôture.</figcaption>
         </figure>
         <figure class="pro-shot">
-          <div class="pro-shot-frame"><img src="/img/dashboard-vaccination.png" alt="Clinique de vaccination avec calendrier, lots enregistrés et liste des rendez-vous" width="1200" height="760" loading="lazy"></div>
+          <button type="button" class="pro-shot-trigger" data-shot-index="2" aria-label="Agrandir : Vaccination et listes d’attente">
+            <div class="pro-shot-frame"><img src="/img/dashboard-vaccination.png" alt="Clinique de vaccination avec calendrier, lots enregistrés et liste des rendez-vous" width="1200" height="760" loading="lazy"></div>
+            <span class="pro-shot-zoom" aria-hidden="true">Agrandir ⤢</span>
+          </button>
           <figcaption><strong>Vaccination et listes d’attente</strong> — Gérez les rendez-vous du jour, les lots de vaccins et l’évaluation pré-immunisation à partir d’un seul écran.</figcaption>
         </figure>
       </div>
@@ -73,20 +83,20 @@
       <h2 id="avantages-heading">Pourquoi utiliser Pharmasoins à votre pharmacie ?</h2>
       <div class="pro-benefit-grid">
         <article class="pro-benefit-card">
-          <h3>Collecte complète avant l’appel</h3>
-          <p>Le patient répond dans sa langue (8 langues offertes) sur le début des symptômes, leur intensité, les mesures déjà tentées et ses allergies avant même votre intervention.</p>
+          <h3>Tout est prêt avant de parler au patient</h3>
+          <p>Symptômes, début, allergies et antécédents sont déjà recueillis et traduits en français avant votre intervention.</p>
         </article>
         <article class="pro-benefit-card">
-          <h3>Travail d’équipe clair entre ATP et pharmacien</h3>
-          <p>Le personnel technique vérifie les coordonnées, allergies et signes vitaux; le pharmacien garde la main sur l’évaluation clinique, la décision et la note au dossier.</p>
+          <h3>Travail simple entre ATP et pharmacien</h3>
+          <p>L’ATP prépare le dossier au comptoir; le pharmacien évalue, décide et rédige sa note dans le même tableau partagé.</p>
         </article>
         <article class="pro-benefit-card">
-          <h3>Base locale chiffrée et sauvegardes automatiques</h3>
-          <p>Tout votre historique (consultations, suivis et vaccination) reste chiffré sur vos appareils avec sauvegardes automatiques ou manuelles et restauration facile en quelques clics.</p>
+          <h3>Vos dossiers restent sur le serveur de votre pharmacie</h3>
+          <p>Consultations, suivis et vaccination restent dans votre dossier local avec sauvegardes automatiques et restauration facile.</p>
         </article>
         <article class="pro-benefit-card">
-          <h3>Aucun compte · Aucun témoin · Aucun suivi</h3>
-          <p>Gratuit, sans abonnement, sans témoin de connexion et sans rien installer : ouvrez directement votre dossier local partagé pour travailler à plusieurs postes.</p>
+          <h3>Gratuit, sans compte et sans installation</h3>
+          <p>Aucun abonnement, aucun témoin de suivi et rien à installer : ouvrez simplement le dossier partagé depuis vos postes de travail.</p>
         </article>
       </div>
       <section id="communaute-github" class="pro-community-section" aria-labelledby="communaute-heading">
@@ -115,16 +125,35 @@
       </section>
       <div class="pro-cta-band" aria-labelledby="pro-cta-heading">
         <div>
-          <h3 id="pro-cta-heading">Prêt à ouvrir votre espace pharmacie ?</h3>
-          <p>Aucun compte, aucun mot de passe obligatoire et aucun témoin — pointez simplement votre navigateur vers le dossier local partagé de votre pharmacie.</p>
+          <h3 id="pro-cta-heading">Prêt à démarrer en 10 secondes ?</h3>
+          <p>Aucun compte web ni mot de passe obligatoire — choisissez simplement le dossier de votre pharmacie.</p>
         </div>
         <div class="pro-cta-actions">
-          <a class="button" href="/tableau">Ouvrir mon dossier local partagé</a>
+          <a class="button" id="pro-cta-open-link" href="/tableau">Ouvrir le dossier de ma pharmacie</a>
+          <a class="button secondary" id="pro-cta-remote-link" href="/connexion" hidden>Se connecter à distance</a>
         </div>
       </div>
     </section>
+    <dialog id="pro-shot-lightbox" class="pro-lightbox" aria-labelledby="pro-lightbox-title">
+      <div class="pro-lightbox-head">
+        <span id="pro-lightbox-counter" class="pro-lightbox-counter"></span>
+        <h3 id="pro-lightbox-title" class="pro-lightbox-title"></h3>
+        <button type="button" id="pro-lightbox-close" class="pro-lightbox-close" aria-label="Fermer l’aperçu">Fermer ×</button>
+      </div>
+      <div class="pro-lightbox-stage">
+        <img id="pro-lightbox-img" src="" alt="" width="1200" height="760">
+      </div>
+      <div class="pro-lightbox-foot">
+        <p id="pro-lightbox-caption" class="pro-lightbox-caption"></p>
+        <div class="pro-lightbox-nav">
+          <button type="button" id="pro-lightbox-prev" class="button secondary">← Précédent</button>
+          <button type="button" id="pro-lightbox-next" class="button secondary">Suivant →</button>
+        </div>
+      </div>
+    </dialog>
     <footer class="footer"><span class="footer-brand">Pharmasoins <span>· Québec</span></span><a href="/">Accueil</a><a href="/#a-propos">À propos</a><a href="/documents.html">Documents</a><a href="/faq.html">FAQ</a><a href="/documents.html#confidentialite">Confidentialité</a><a href="/conditions.html">Conditions</a><a href="https://github.com/pharmasoins/pharmasoins" target="_blank" rel="noopener noreferrer">GitHub</a></footer>
   </main>
-  <script type="module" src="/pharmacy-access.js"></script>
+  <script type="module" src="/pro-lightbox.js?v=20261207-ux2"></script>
+  <script type="module" src="/pharmacy-access.js?v=20261207-ux2"></script>
 </body>
 </html>

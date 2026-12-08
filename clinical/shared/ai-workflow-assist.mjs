@@ -698,6 +698,7 @@ export async function generateDocumentationDraft(input = {}, { env = null, userA
   const topic = detectConsultationTopic(scrubbed.motif, scrubbed.category);
   const extra = sanitizeExtraContext(input, scrubbed, bannedTokens);
   const aqppTop = matchAqppClaimabilityRules(scrubbed, topic)[0] ?? null;
+  const dkgContext = await fetchClinicalKnowledgeContext({ env, scrubbed, extra, task: 'documentation', fetchImpl });
 
   const headerBits = ['[Patient]'];
   if (scrubbed.ageYears !== null) headerBits.push(`${scrubbed.ageYears} ans`);
@@ -733,7 +734,10 @@ export async function generateDocumentationDraft(input = {}, { env = null, userA
     `SUIVI : ${followUpLine}`,
   ].join('\n\n');
 
-  const systemPrompt = 'Tu génères une note clinique finale prête à copier-coller dans le logiciel de pharmacie (ERP québécois). Utilise STRICTEMENT `[Patient]` en en-tête sans JAMAIS inclure de nom, RAMQ, DDN, téléphone, courriel ou adresse. Structure claire : MOTIF, PROFIL/SÉCURITÉ, ÉVALUATION, INTERVENTION, RÉCLAMABILITÉ PL 67 / RAMQ À VALIDER, SUIVI. Réponds en JSON STRICT : { "finalNote": string }.';
+  const baseDocPrompt = 'Tu génères une note clinique finale prête à copier-coller dans le logiciel de pharmacie (ERP québécois). Utilise STRICTEMENT `[Patient]` en en-tête sans JAMAIS inclure de nom, RAMQ, DDN, téléphone, courriel ou adresse. Structure claire : MOTIF, PROFIL/SÉCURITÉ, ÉVALUATION, INTERVENTION, RÉCLAMABILITÉ PL 67 / RAMQ À VALIDER, SUIVI. Réponds en JSON STRICT : { "finalNote": string }.';
+  const systemPrompt = dkgContext?.promptBlock
+    ? `${baseDocPrompt} Lorsque \`dkgKnowledgeContext\` est fourni, appuie la documentation requise et les critères de suivi ou de réclamabilité PL 67 sur les protocoles et arbres fournis.`
+    : baseDocPrompt;
 
   const aiRes = await invokeClinicalAi({
     env,
@@ -753,6 +757,7 @@ export async function generateDocumentationDraft(input = {}, { env = null, userA
           intervention: { actLabel, notes: intBlock, patientSummary: extra.interventionPatientSummary },
           aqppTop: aqppTop ? { rule: aqppTop.rule, title: aqppTop.title, defaultStatus: aqppTop.defaultStatus } : null,
           ...(pl67DecisionGuidance ? { pl67DecisionGuidance } : {}),
+          ...(dkgContext?.promptBlock ? { dkgKnowledgeContext: dkgContext.promptBlock } : {}),
           followUpsCount: extra.followUpsCount,
         }),
       },
@@ -767,6 +772,7 @@ export async function generateDocumentationDraft(input = {}, { env = null, userA
       model: aiRes.model,
       aiMeta: aiRes.aiMeta,
       privacyNotice: AI_PRIVACY_NOTICE,
+      ...(dkgContext?.knowledgeMeta ? { knowledgeMeta: dkgContext.knowledgeMeta } : {}),
       finalNote: cleanMultiline(scrubTextForAi(aiReply.finalNote, 6000, bannedTokens), 6000) || fallbackNote,
     };
   }
@@ -777,6 +783,7 @@ export async function generateDocumentationDraft(input = {}, { env = null, userA
     model: 'protocol-qc-v1',
     aiMeta: localAiMeta(null, aiRes?.aiMeta),
     privacyNotice: AI_PRIVACY_NOTICE,
+    ...(dkgContext?.knowledgeMeta ? { knowledgeMeta: dkgContext.knowledgeMeta } : {}),
     finalNote: cleanMultiline(scrubTextForAi(fallbackNote, 6000, bannedTokens), 6000),
   };
 }
@@ -1121,10 +1128,14 @@ export async function generateFollowUpSuggestion(input = {}, { env = null, userA
     };
   }
   const fallback = naturalHandled ? parsedNatural : buildFallbackFollowUp(scrubbed, topic, extra);
+  const dkgContext = await fetchClinicalKnowledgeContext({ env, scrubbed, extra, task: 'followup', fetchImpl });
 
   let systemPrompt = 'Tu assistes un pharmacien du Québec pour planifier le suivi clinique. À partir de la note SOAP finalisée, de l’intervention, des laboratoires et des signes vitaux dépersonnalisés, déduis le type d’acte de suivi, le délai et la fréquence. Réponds en JSON STRICT : { "recommended": boolean, "actType": "suivi-clinique"|"vaccination"|"labo"|"autre", "firstDueInDays": number (1..180), "intervalDays": number (1..180), "plannedCount": number (1..6), "note": string (max 300 car.), "rationale": string (max 240 car.), "items": [{ "label": string, "note": string, "actType": "suivi-clinique"|"vaccination"|"labo"|"autre", "firstDueInDays": number (1..180), "intervalDays": number (1..180), "plannedCount": number (1..6) }] }.';
   if (naturalRequest) {
     systemPrompt += ' Respecte la demande naturelle du pharmacien (`naturalRequest`) : chaque cadence distincte devient un élément de `items` (max 4), sans fusionner deux suivis différents. Une négation explicite (aucun suivi / pas de suivi / no follow-up) doit donner recommended: false et items: [].';
+  }
+  if (dkgContext?.promptBlock) {
+    systemPrompt += ' Lorsque `dkgKnowledgeContext` est présent, appuie les délais et critères de suivi sur `followUpPlan` et les drapeaux rouges des protocoles fournis.';
   }
 
   const aiRes = await invokeClinicalAi({
@@ -1146,6 +1157,7 @@ export async function generateFollowUpSuggestion(input = {}, { env = null, userA
           labs: scrubbed.labs,
           vitals: scrubbed.vitals,
           ...(naturalRequest ? { naturalRequest } : {}),
+          ...(dkgContext?.promptBlock ? { dkgKnowledgeContext: dkgContext.promptBlock } : {}),
         }),
       },
     ],
@@ -1171,6 +1183,7 @@ export async function generateFollowUpSuggestion(input = {}, { env = null, userA
       model: aiRes.model,
       aiMeta: aiRes.aiMeta,
       privacyNotice: AI_PRIVACY_NOTICE,
+      ...(dkgContext?.knowledgeMeta ? { knowledgeMeta: dkgContext.knowledgeMeta } : {}),
       recommended,
       actType,
       firstDueInDays: first?.firstDueInDays ?? clampInt(aiReply.firstDueInDays, fallback.firstDueInDays, 1, 365),
@@ -1189,6 +1202,7 @@ export async function generateFollowUpSuggestion(input = {}, { env = null, userA
       model: 'protocol-qc-v1',
       aiMeta: localAiMeta(null, aiRes?.aiMeta),
       privacyNotice: AI_PRIVACY_NOTICE,
+      ...(dkgContext?.knowledgeMeta ? { knowledgeMeta: dkgContext.knowledgeMeta } : {}),
       ...scrubAllStrings(parsedNatural, bannedTokens),
     };
   }
@@ -1200,6 +1214,7 @@ export async function generateFollowUpSuggestion(input = {}, { env = null, userA
     model: 'protocol-qc-v1',
     aiMeta: localAiMeta(null, aiRes?.aiMeta),
     privacyNotice: AI_PRIVACY_NOTICE,
+    ...(dkgContext?.knowledgeMeta ? { knowledgeMeta: dkgContext.knowledgeMeta } : {}),
     ...local,
     items: fallbackFollowUpItem(local),
   };

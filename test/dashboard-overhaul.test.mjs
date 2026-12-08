@@ -697,7 +697,7 @@ test('Wave 3B hygiene: copy, print CSS, ARIA controls, language fallbacks and UR
   assert.match(themeJs, /\.doc-cards a\[href="\/tableau"\]/);
   assert.match(themeJs, /footer a\[href="\/professionnel\.html"\]/);
   assert.match(themeJs, /header nav a\[href="\/don\.html"\]/);
-  assert.match(siteLangJs, /b2Title:\s*'Clear teamwork between pharmacy technicians and pharmacists'/);
+  assert.match(siteLangJs, /b2Title:\s*'Simple teamwork between technicians and pharmacists'/);
   assert.match(registerJs, /if \(\$\('register-manual'\)\) \$\('register-manual'\)\.hidden = false;/);
   for (const [name, src] of [['register.js', registerJs], ['consultation-handoff.js', handoffJs], ['remise.js', remiseJs]]) {
     assert.match(src, /function safeHref\(/, `${name} defines safeHref`);
@@ -714,4 +714,40 @@ test('Wave 3B hygiene: copy, print CSS, ARIA controls, language fallbacks and UR
   assert.doesNotMatch(tableauHtml, /id="vault-create-use-password"[^>]*\bchecked\b/);
   assert.match(tableauHtml, /<select id="vault-idle-timeout">[\s\S]*?<option value="0" selected>/);
   assert.match(tableauHtml, /<details id="vault-remote-details"/);
+});
+
+test('UX2: professional lightbox, vault test-mode guidance and remote-vault setup stay wired', () => {
+  const readSite = (name) => fs.readFileSync(new URL(`../site/${name}`, import.meta.url), 'utf8');
+  const professionnelHtml = readSite('professionnel.html');
+  assert.match(professionnelHtml, /id="pro-shot-lightbox"/);
+  assert.match(professionnelHtml, /class="pro-shot-trigger"/);
+  assert.match(professionnelHtml, /id="pro-remote-signin-link"/);
+  assert.match(professionnelHtml, /src="\/pro-lightbox\.js\?v=/);
+  // The retired central /equipe page no longer appears in the professional page.
+  assert.doesNotMatch(professionnelHtml, /href="\/equipe"/);
+
+  const tableauHtml = readSite('tableau.html');
+  const tableauJs = readSite('tableau.js');
+  for (const id of [
+    'vault-browser-guide', 'vault-copy-brave-flag', 'vault-test-mode-details',
+    'vault-try-test-mode', 'vault-test-mode-banner',
+  ]) {
+    assert.match(tableauHtml, new RegExp(`id="${id}"`), `tableau.html missing #${id}`);
+  }
+  // The script wires every interactive control except the static <details> wrapper.
+  for (const id of ['vault-browser-guide', 'vault-copy-brave-flag', 'vault-try-test-mode', 'vault-test-mode-banner']) {
+    assert.match(tableauJs, new RegExp(`['"]${id}['"]`), `tableau.js missing #${id}`);
+  }
+
+  // The local-folder vocabulary keeps "coffre" out of the professional and dashboard copy.
+  for (const [name, text] of Object.entries({
+    'professionnel.html': professionnelHtml, 'tableau.html': tableauHtml, 'tableau.js': tableauJs,
+  })) {
+    assert.doesNotMatch(text, /\bcoffre\b|encrypted vault/i, `${name} must not expose coffre/encrypted vault wording`);
+  }
+
+  // The one-time Cloudflare remote-vault setup script stays documented and callable.
+  const setupScript = fs.readFileSync(new URL('../scripts/setup-remote-vault-cloudflare.mjs', import.meta.url), 'utf8');
+  assert.match(setupScript, /REMOTE_VAULT_DB/);
+  assert.match(setupScript, /--generate-pepper/);
 });

@@ -1144,6 +1144,7 @@ export function getPublicAiStatus(env = null) {
     ? 'pool-first'
     : 'opencode-first';
   const defaultModel = managed?.model || OPENCODE_GO_DEFAULT_MODEL;
+  const dkgRagConfigured = Boolean(String(env?.PHARMASOINS_MCP_ORIGIN || env?.MCP_ORIGIN || env?.DKG_API_URL || '').trim());
   return {
     ok: true,
     defaultProvider: 'opencode-go',
@@ -1151,6 +1152,7 @@ export function getPublicAiStatus(env = null) {
     defaultModel,
     defaultModelDisplay: modelDisplayLabel('opencode-go', defaultModel),
     defaultConfigured: Boolean(managed),
+    dkgRagConfigured,
     routingMode,
     fallbackPoolCount: pool.length,
     fallbackProviders: pool.map((p) => ({

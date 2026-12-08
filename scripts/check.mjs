@@ -170,6 +170,7 @@ const FILES = [
   'scripts/compile-protocols-to-dkg.mjs',
   'scripts/build-dpd-for-protocols.mjs',
   'scripts/signoff-protocol.mjs',
+  'scripts/verify-citation-urls.mjs',
   'clinical/shared/ai-clinical.mjs',
   'functions/api/ai/questions.js',
   'functions/api/ai/analyze.js',
@@ -200,12 +201,14 @@ const FILES = [
   'site/handoff-copy.js',
   'site/pharmacy-access.js',
   'site/places-autocomplete.js',
+  'site/pro-lightbox.js',
   'cloudflare/worker/consultation-cases.mjs',
   'cloudflare/worker/consultation-phone-source.mjs',
   'cloudflare/worker/consultation-phone.mjs',
   'cloudflare/worker/pages-guard.mjs',
   'cloudflare/worker/remote-vault-core.mjs',
   'functions/api/remote-vault/[[path]].js',
+  'scripts/setup-remote-vault-cloudflare.mjs',
   'scripts/check.mjs',
 ];
 

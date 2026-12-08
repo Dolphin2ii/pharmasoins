@@ -143,6 +143,8 @@ const READ_TOOLS = [
   "search_products",
   "search_protocols",
   "get_protocol",
+  "list_decision_trees",
+  "get_decision_tree",
   "semantic_clinical_search",
   "search_graph",
 ];
@@ -245,7 +247,8 @@ function mountTools(server, { owner = false, access = owner ? "owner-staging" : 
       topic: z.string().max(120).optional(),
       framework: z.string().max(60).optional(),
       category: z.string().max(80).optional(),
-      limit: z.number().int().min(1).max(50).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+      offset: z.number().int().min(0).max(500).optional(),
       language: z.enum(["fr", "en"]).optional(),
     },
   }, async (input) => readCatalog(() => searchProtocols(input)));
@@ -258,8 +261,25 @@ function mountTools(server, { owner = false, access = owner ? "owner-staging" : 
     },
   }, async (input) => readCatalog(async () => (await getProtocol(input.id, input)) || { error: "Protocol not found", id: input.id }));
 
+  server.registerTool("list_decision_trees", {
+    description: "List structured Bill 67 / RAMQ clinical billing decision trees in the pharmasoins DKG context graph (Règles 30, 31, 32, 38, 10 and cessation pathways). Decision-tree data is automatically curated; not human verified and requires pharmacist verification at use time. Zero patient data.",
+    inputSchema: {
+      limit: z.number().int().min(1).max(50).optional(),
+      offset: z.number().int().min(0).max(5000).optional(),
+      language: z.enum(["fr", "en"]).optional(),
+    },
+  }, async (input) => readCatalog(() => listDecisionTrees(input)));
+
+  server.registerTool("get_decision_tree", {
+    description: "Retrieve one complete Bill 67 / RAMQ billing decision tree by identifier (regle-30, regle-31, chronique-38-32-10, regle-38-cessation) from the pharmasoins DKG context graph (decision nodes, outcomes, compact steps, non-cumulation rules, official citations). Automatically curated; not human verified.",
+    inputSchema: {
+      id: z.string().min(2).max(200),
+      language: z.enum(["fr", "en"]).optional(),
+    },
+  }, async (input) => readCatalog(async () => (await getDecisionTree(input.id, input)) || { error: "Decision tree not found", id: input.id }));
+
   server.registerTool("semantic_clinical_search", {
-    description: "Perform bilingual French/English clinical semantic search across Pharmasoins DKG protocols (symptoms, motifs, medications, PL-67 eligibility, red flags, therapeutic options) and reference catalog. Material is automatically curated; not human verified and requires pharmacist verification at use time. Never accepts patient-identifying information.",
+    description: "Perform bilingual French/English clinical semantic search across Pharmasoins DKG protocols (symptoms, motifs, medications, PL-67 eligibility, red flags, therapeutic options), Bill 67 / RAMQ billing decision trees (matchedDecisionTrees), and reference catalog. Material is automatically curated; not human verified and requires pharmacist verification at use time. Never accepts patient-identifying information.",
     inputSchema: {
       query: z.string().max(600).optional(),
       motifs: z.array(z.string().max(120)).max(20).optional(),
@@ -455,7 +475,15 @@ function createApp() {
           const framework = input.framework ?? "";
           const category = input.category ?? "";
           if (q || topic || framework || category) {
-            return await searchProtocols({ query: q, topic, framework, category, limit: Math.min(input.limit ?? 10, 50), language });
+            return await searchProtocols({
+              query: q,
+              topic,
+              framework,
+              category,
+              limit: Math.min(input.limit ?? 10, 100),
+              offset: input.offset ?? 0,
+              language,
+            });
           }
           return await listPharmasoinsProtocols({ limit: input.limit, offset: input.offset, language });
         } finally {

@@ -222,11 +222,11 @@ test("owner and reader tool surfaces, get_evidence, 401 and capacity over Stream
     });
     assert.equal(pubListRes.status, 200);
     const pubTools = JSON.parse(await toolText(pubListRes)).result.tools.map((tool) => tool.name).sort();
-    assert.deepEqual(pubTools, ["get_document", "get_evidence", "get_protocol", "graph_info", "list_topics", "search_catalog", "search_evidence", "search_graph", "search_products", "search_protocols", "semantic_clinical_search"]);
+    assert.deepEqual(pubTools, ["get_decision_tree", "get_document", "get_evidence", "get_protocol", "graph_info", "list_decision_trees", "list_topics", "search_catalog", "search_evidence", "search_graph", "search_products", "search_protocols", "semantic_clinical_search"]);
 
     const list = (token) => rpc(base, token, { jsonrpc: "2.0", id: 10, method: "tools/list", params: {} });
     const readerTools = JSON.parse((await list("e2e-reader-token")).text).result.tools.map((tool) => tool.name).sort();
-    for (const name of ["get_document", "get_evidence", "get_protocol", "graph_info", "list_topics", "search_catalog", "search_evidence", "search_graph", "search_products", "search_protocols", "semantic_clinical_search"]) assert.ok(readerTools.includes(name), name);
+    for (const name of ["get_decision_tree", "get_document", "get_evidence", "get_protocol", "graph_info", "list_decision_trees", "list_topics", "search_catalog", "search_evidence", "search_graph", "search_products", "search_protocols", "semantic_clinical_search"]) assert.ok(readerTools.includes(name), name);
     assert.equal(readerTools.includes("stage_source"), false, "a reader can never stage a source");
 
     const ownerTools = JSON.parse((await list("e2e-owner-token")).text).result.tools.map((tool) => tool.name);
@@ -346,6 +346,16 @@ test("/api/clinical-search and /api/protocols enforce Zod bounds, JSON errors, a
     assert.equal(okProtos.status, 200);
     const okJson = await okProtos.json();
     assert.match(okJson.warning, /automatically curated; not human verified/);
+
+    const okProtos100 = await fetch(`${base}/api/protocols?limit=100`, {
+      headers: { authorization: "Bearer test-reader-token" },
+    });
+    assert.equal(okProtos100.status, 200);
+
+    const okProtosSearch = await fetch(`${base}/api/protocols?q=clinique&limit=100&offset=50`, {
+      headers: { authorization: "Bearer test-reader-token" },
+    });
+    assert.equal(okProtosSearch.status, 200);
   } finally {
     global.fetch = originalFetch;
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
@@ -556,4 +566,117 @@ test("searchPharmasoinsProducts and listPharmasoinsTopics enforce PHI guards and
   assert.equal(topicsResult.frameworks.PL67, 1);
   assert.ok(calls.every((c) => c.view === "shared-working-memory"));
   resetCache();
+});
+
+test("searchProtocols, search_protocols MCP tool, and GET /api/protocols paginate cleanly up to limit=100 with offset", async () => {
+  const { searchProtocols, clearPharmasoinsGraphCache } = await import("../pharmasoins-graph.mjs");
+  clearPharmasoinsGraphCache();
+
+  const indexRows = Array.from({ length: 60 }, (_, idx) => {
+    const num = String(idx + 1).padStart(2, "0");
+    const id = `pl41-proto-${num}`;
+    return {
+      protocol: { value: `https://pharmasoins.ca/ka/protocol/${id}` },
+      id: { value: id },
+      title: { value: `Protocole clinique ${num}`, "xml:lang": "fr" },
+      description: { value: `Description clinique ${num}`, "xml:lang": "fr" },
+      framework: { value: "PL41" },
+      category: { value: "minor-ailment-pl41-pl31" },
+      verificationStatus: { value: "community-proposed" },
+      curationLabel: { value: "automatically curated; not human verified" },
+      humanVerification: { value: "unverified" },
+    };
+  });
+  const mockSparql = (sparql) => (String(sparql).includes("SELECT ?protocol ?id ?title") ? indexRows : []);
+  const mockRequest = async (_method, _path, body) => ({ result: { bindings: mockSparql(body?.sparql) } });
+
+  const all100 = await searchProtocols({ query: "clinique", limit: 100, request: mockRequest });
+  assert.equal(all100.total, 60);
+  assert.equal(all100.limit, 100);
+  assert.equal(all100.offset, 0);
+  assert.equal(all100.protocols.length, 60, "limit=100 must not truncate at 50");
+
+  const page2 = await searchProtocols({ query: "clinique", limit: 15, offset: 50, request: mockRequest });
+  assert.equal(page2.total, 60);
+  assert.equal(page2.limit, 15);
+  assert.equal(page2.offset, 50);
+  assert.deepEqual(
+    page2.protocols.map((p) => p.id),
+    all100.protocols.slice(50, 60).map((p) => p.id),
+  );
+
+  const clamped = await searchProtocols({ query: "clinique", limit: 250, offset: -10, request: mockRequest });
+  assert.equal(clamped.limit, 100);
+  assert.equal(clamped.offset, 0);
+
+  const highOffset = await searchProtocols({ query: "clinique", limit: 10, offset: 999, request: mockRequest });
+  assert.equal(highOffset.offset, 500);
+  assert.equal(highOffset.protocols.length, 0);
+
+  const originalFetch = global.fetch;
+  global.fetch = async (url, opts) => {
+    if (!String(url).includes("/api/query")) return originalFetch(url, opts);
+    const body = JSON.parse(opts?.body || "{}");
+    return new Response(JSON.stringify({ result: { bindings: mockSparql(body.sparql) } }), { status: 200 });
+  };
+  const server = await appServer();
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const list100 = await fetch(`${base}/api/protocols?limit=100`, {
+      headers: { authorization: "Bearer test-reader-token" },
+    });
+    assert.equal(list100.status, 200);
+    const list100Json = await list100.json();
+    assert.equal(list100Json.total, 60);
+    assert.equal(list100Json.protocols.length, 60);
+
+    const search100 = await fetch(`${base}/api/protocols?q=clinique&limit=100`, {
+      headers: { authorization: "Bearer test-reader-token" },
+    });
+    assert.equal(search100.status, 200);
+    const search100Json = await search100.json();
+    assert.equal(search100Json.total, 60);
+    assert.equal(search100Json.limit, 100);
+    assert.equal(search100Json.offset, 0);
+    assert.equal(search100Json.protocols.length, 60);
+
+    const searchPaged = await fetch(`${base}/api/protocols?q=clinique&limit=100&offset=50`, {
+      headers: { authorization: "Bearer test-reader-token" },
+    });
+    assert.equal(searchPaged.status, 200);
+    const searchPagedJson = await searchPaged.json();
+    assert.equal(searchPagedJson.total, 60);
+    assert.equal(searchPagedJson.limit, 100);
+    assert.equal(searchPagedJson.offset, 50);
+    assert.equal(searchPagedJson.protocols.length, 10);
+    assert.deepEqual(
+      searchPagedJson.protocols.map((p) => p.id),
+      search100Json.protocols.slice(50, 60).map((p) => p.id),
+    );
+
+    const mcpRes = await fetch(`${base}/mcp`, {
+      method: "POST",
+      headers: {
+        authorization: "Bearer test-reader-token",
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 77,
+        method: "tools/call",
+        params: { name: "search_protocols", arguments: { query: "clinique", limit: 100, offset: 50 } },
+      }),
+    });
+    assert.equal(mcpRes.status, 200);
+    const mcpJson = JSON.parse(await toolText(mcpRes));
+    assert.equal(mcpJson.total, 60);
+    assert.equal(mcpJson.limit, 100);
+    assert.equal(mcpJson.offset, 50);
+    assert.equal(mcpJson.protocols.length, 10);
+  } finally {
+    clearPharmasoinsGraphCache();
+    global.fetch = originalFetch;
+    await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+  }
 });

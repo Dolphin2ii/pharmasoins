@@ -1,0 +1,256 @@
+#!/usr/bin/env node
+/**
+ * Pharmasoins citation & primary reference URL auditor.
+ *
+ * Collects unique citation URLs from v2 clinical protocol JSON files and
+ * `protocols/references-catalog.json`, then executes bounded HEAD probes with
+ * GET fallback to detect dead links (404/410) vs. WAF/network blocks.
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
+const HEAD_FALLBACK_STATUSES = new Set([400, 403, 405]);
+
+function addCitationSource(byUrl, rawUrl, source) {
+  if (typeof rawUrl !== 'string') return;
+  const url = rawUrl.trim();
+  if (!url) return;
+  if (!byUrl.has(url)) {
+    byUrl.set(url, new Set());
+  }
+  byUrl.get(url).add(source);
+}
+
+/**
+ * Collect sorted unique citation URLs and their source identifiers across
+ * v2 clinical protocol files and optionally `protocols/references-catalog.json`.
+ */
+export function collectCitationUrls({ root = ROOT, includeCatalog = true } = {}) {
+  const byUrl = new Map();
+  const condDir = path.join(root, 'protocols', 'conditions');
+
+  if (fs.existsSync(condDir)) {
+    const files = fs.readdirSync(condDir).filter((f) => f.endsWith('.json')).sort();
+    for (const file of files) {
+      const proto = JSON.parse(fs.readFileSync(path.join(condDir, file), 'utf8'));
+      if (proto?.schemaVersion !== 'pharmasoins-protocol-v2') continue;
+      const protoId = typeof proto.id === 'string' && proto.id.trim() ? proto.id.trim() : file;
+      for (const cit of proto.citations ?? []) {
+        const citId = typeof cit?.id === 'string' && cit.id.trim() ? cit.id.trim() : 'citation';
+        addCitationSource(byUrl, cit?.url, `protocol:${protoId}#${citId}`);
+      }
+    }
+  }
+
+  if (includeCatalog) {
+    const catalogPath = path.join(root, 'protocols', 'references-catalog.json');
+    if (fs.existsSync(catalogPath)) {
+      const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
+      for (const ref of catalog?.references ?? []) {
+        const refId = typeof ref?.id === 'string' && ref.id.trim() ? ref.id.trim() : 'reference';
+        addCitationSource(byUrl, ref?.url, `catalog:${refId}`);
+      }
+    }
+  }
+
+  return Array.from(byUrl.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([url, sources]) => ({
+      url,
+      sources: Array.from(sources).sort((a, b) => a.localeCompare(b)),
+    }));
+}
+
+function shouldFallbackToGet(status) {
+  return HEAD_FALLBACK_STATUSES.has(status) || status >= 500;
+}
+
+async function probeMethod(url, method, timeoutMs, fetchImpl) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error(`Timeout after ${timeoutMs}ms`)), timeoutMs);
+  let res = null;
+  try {
+    res = await fetchImpl(url, {
+      method,
+      redirect: 'follow',
+      signal: controller.signal,
+      headers: {
+        'user-agent': 'PharmasoinsCitationAuditor/1.0 (+https://pharmasoins.ca)',
+        accept: 'text/html,application/pdf,application/xhtml+xml,*/*;q=0.8',
+      },
+    });
+    const status = Number(res?.status ?? 0);
+    const finalUrl = typeof res?.url === 'string' && res.url ? res.url : url;
+    return { status, finalUrl, method, error: null };
+  } catch (err) {
+    return {
+      status: 0,
+      finalUrl: url,
+      method,
+      error: err?.name === 'AbortError' ? `Timeout after ${timeoutMs}ms` : (err?.message || String(err)),
+    };
+  } finally {
+    clearTimeout(timer);
+    try {
+      await res?.body?.cancel?.();
+    } catch {
+      // Ignore stream cancellation failures on closed or mocked responses.
+    }
+  }
+}
+
+async function probeCitationEntry(entry, { timeoutMs, fetchImpl }) {
+  let probe = await probeMethod(entry.url, 'HEAD', timeoutMs, fetchImpl);
+  if (shouldFallbackToGet(probe.status)) {
+    probe = await probeMethod(entry.url, 'GET', timeoutMs, fetchImpl);
+  }
+  return {
+    url: entry.url,
+    status: probe.status,
+    method: probe.method,
+    finalUrl: probe.finalUrl,
+    ...(probe.error ? { error: probe.error } : {}),
+    sources: entry.sources,
+  };
+}
+
+/**
+ * Probe collected citation URLs using bounded concurrency (HEAD with GET fallback).
+ * Returns categorized results where only 404/410 fail `ok`.
+ */
+export async function auditCitationUrls({
+  root = ROOT,
+  includeCatalog = true,
+  concurrency = 10,
+  timeoutMs = 10000,
+  fetchImpl = fetch,
+} = {}) {
+  const entries = collectCitationUrls({ root, includeCatalog });
+  const safeTimeoutMs = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 10000;
+  const safeConcurrency = Math.max(1, Math.min(entries.length || 1, Math.floor(Number(concurrency) || 10)));
+
+  const probed = new Array(entries.length);
+  let nextIndex = 0;
+
+  async function worker() {
+    while (nextIndex < entries.length) {
+      const idx = nextIndex++;
+      probed[idx] = await probeCitationEntry(entries[idx], { timeoutMs: safeTimeoutMs, fetchImpl });
+    }
+  }
+
+  if (entries.length > 0) {
+    await Promise.all(Array.from({ length: safeConcurrency }, () => worker()));
+  }
+
+  let okCount = 0;
+  const broken = [];
+  const wafOrNetwork = [];
+
+  for (const item of probed) {
+    if (item.status >= 200 && item.status < 400) {
+      okCount += 1;
+    } else if (item.status === 404 || item.status === 410) {
+      broken.push(item);
+    } else {
+      wafOrNetwork.push(item);
+    }
+  }
+
+  return {
+    ok: broken.length === 0,
+    total: entries.length,
+    okCount,
+    brokenCount: broken.length,
+    wafOrNetworkCount: wafOrNetwork.length,
+    broken,
+    wafOrNetwork,
+  };
+}
+
+function parseCliArgs(argv) {
+  const opts = {
+    json: false,
+    includeCatalog: true,
+    timeoutMs: 10000,
+    concurrency: 10,
+    help: false,
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--help' || arg === '-h') opts.help = true;
+    else if (arg === '--json') opts.json = true;
+    else if (arg === '--no-catalog') opts.includeCatalog = false;
+    else if (arg === '--timeout' && argv[i + 1]) {
+      const parsed = Number(argv[++i]);
+      if (!Number.isFinite(parsed) || parsed <= 0) {
+        throw new Error(`Invalid --timeout value: "${argv[i]}"`);
+      }
+      opts.timeoutMs = parsed;
+    } else if (arg === '--concurrency' && argv[i + 1]) {
+      const parsed = Number(argv[++i]);
+      if (!Number.isInteger(parsed) || parsed <= 0) {
+        throw new Error(`Invalid --concurrency value: "${argv[i]}"`);
+      }
+      opts.concurrency = parsed;
+    } else {
+      throw new Error(`Unknown or incomplete CLI argument: "${arg}"`);
+    }
+  }
+  return opts;
+}
+
+function formatSummary(report) {
+  const lines = [
+    `Citation URL audit: ${report.ok ? 'PASS' : 'FAIL'} (total=${report.total}, ok=${report.okCount}, broken=${report.brokenCount}, wafOrNetwork=${report.wafOrNetworkCount})`,
+  ];
+  if (report.broken.length > 0) {
+    lines.push('Broken URLs (404/410):');
+    for (const item of report.broken) {
+      lines.push(`  - [${item.status}] ${item.url} (${item.sources.join(', ')})`);
+    }
+  }
+  if (report.wafOrNetwork.length > 0) {
+    lines.push('WAF / Network / Non-404 Issues:');
+    for (const item of report.wafOrNetwork) {
+      const detail = item.error ? `${item.status} ${item.error}` : String(item.status);
+      lines.push(`  - [${detail}] ${item.url} (${item.sources.join(', ')})`);
+    }
+  }
+  return lines.join('\n');
+}
+
+async function runCli() {
+  const opts = parseCliArgs(process.argv.slice(2));
+  if (opts.help) {
+    console.log([
+      'Usage:',
+      '  node scripts/verify-citation-urls.mjs [--json] [--no-catalog] [--timeout <ms>] [--concurrency <n>]',
+    ].join('\n'));
+    return;
+  }
+
+  const report = await auditCitationUrls({
+    root: ROOT,
+    includeCatalog: opts.includeCatalog,
+    timeoutMs: opts.timeoutMs,
+    concurrency: opts.concurrency,
+  });
+
+  if (opts.json) {
+    console.log(JSON.stringify(report, null, 2));
+  } else {
+    console.log(formatSummary(report));
+  }
+  process.exitCode = report.ok ? 0 : 1;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  runCli().catch((err) => {
+    console.error(err.message);
+    process.exitCode = 1;
+  });
+}

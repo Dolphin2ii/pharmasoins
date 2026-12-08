@@ -278,6 +278,101 @@ try {
   assert.ok(regOverflow <= 0, `/inscription overflows at 390px by ${regOverflow}px`);
   await proCtx.close();
 
+  // 3b. /tableau without File System Access in Brave: the gate explains the brave://flags workaround,
+  // offers the copy button and disables the folder picker. A fresh context keeps the deleted picker local.
+  {
+    const noPickerCtx = await openContext({ width: 1440, height: 900 });
+    try {
+      await noPickerCtx.addInitScript(() => {
+        try { delete window.showDirectoryPicker; } catch { /* ignore */ }
+        if (typeof window.showDirectoryPicker === 'function') {
+          try {
+            Object.defineProperty(window, 'showDirectoryPicker', { value: undefined, configurable: true });
+          } catch { /* ignore */ }
+        }
+        Object.defineProperty(navigator, 'brave', {
+          configurable: true,
+          get: () => ({ isBrave: () => Promise.resolve(true) }),
+        });
+      });
+      const guidePage = await noPickerCtx.newPage();
+      await guidePage.goto(`${srv.origin}/tableau`);
+      await guidePage.locator('#vault-browser-guide').waitFor({ state: 'visible' });
+      const guide = await guidePage.evaluate(() => ({
+        visible: !document.getElementById('vault-browser-guide')?.hidden,
+        text: document.getElementById('vault-browser-guide-text')?.textContent ?? '',
+        copyText: document.getElementById('vault-copy-brave-flag')?.textContent ?? '',
+        copyHidden: document.getElementById('vault-copy-brave-flag')?.hidden ?? true,
+        pickDisabled: document.getElementById('vault-pick-dir')?.disabled ?? false,
+      }));
+      assert.equal(guide.visible, true, 'Brave File System Access guide is shown without showDirectoryPicker');
+      assert.match(guide.text, /brave:\/\/flags\/#file-system-access-api/,
+        'guide points to the Brave File System Access flag');
+      assert.match(guide.copyText, /brave:\/\/flags\/#file-system-access-api/,
+        'copy button names the Brave flag');
+      assert.equal(guide.copyHidden, false, 'Brave copy button is offered');
+      assert.equal(guide.pickDisabled, true, 'folder picker stays disabled without File System Access');
+    } finally {
+      await noPickerCtx.close();
+    }
+  }
+
+  // 3c. Test-only browser sandbox: the details disclosure opens into the local sandbox and the
+  // dashboard banner spells out that nothing is stored on the pharmacy server.
+  {
+    const testModeCtx = await openContext({ width: 390, height: 844 });
+    try {
+      const testPage = await testModeCtx.newPage();
+      await testPage.goto(`${srv.origin}/tableau`);
+      await testPage.locator('#vault-test-mode-details summary').click();
+      assert.equal(await testPage.locator('#vault-test-mode-details').evaluate((el) => el.open), true);
+      await testPage.locator('#vault-try-test-mode').click();
+      await testPage.waitForFunction(() => {
+        const badge = document.getElementById('vault-backend-badge');
+        return Boolean(badge && !badge.hidden && /navigateur|IndexedDB/i.test(badge.textContent ?? ''));
+      });
+      // The test adapter may open the dashboard directly or ask for the one-time sandbox name.
+      await testPage.waitForFunction(() => document.getElementById('dashboard')?.hidden === false
+        || document.getElementById('vault-create-form')?.hidden === false);
+      if (await testPage.locator('#dashboard').isHidden()) {
+        await testPage.locator('#vault-create-name').fill('Pharmacie Mode Test');
+        await testPage.locator('#vault-create-submit').click();
+      }
+      await testPage.locator('#dashboard').waitFor({ state: 'visible' });
+      await testPage.locator('#vault-test-mode-banner').waitFor({ state: 'visible' });
+      const banner = await testPage.locator('#vault-test-mode-banner').innerText();
+      assert.match(banner, /Mode test seulement/);
+      assert.match(banner, /ne sont PAS enregistrées/,
+        `test-mode banner must say data is not stored on the pharmacy server: ${banner}`);
+      const bannerOverflow = await testPage.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      assert.ok(bannerOverflow <= 0, `/tableau test mode overflows at 390px by ${bannerOverflow}px`);
+    } finally {
+      await testModeCtx.close();
+    }
+  }
+
+  // 3d. /professionnel.html served by this test server: screenshot trigger opens the lightbox with a
+  // real loaded image, and Escape closes it.
+  {
+    const lightboxCtx = await openContext({ width: 1440, height: 900 });
+    try {
+      const proPage = await lightboxCtx.newPage();
+      await proPage.goto(`${srv.origin}/professionnel.html`);
+      await proPage.locator('#apercu-tableau').scrollIntoViewIfNeeded();
+      await proPage.locator('.pro-shot-trigger').first().click();
+      await proPage.waitForFunction(() => document.getElementById('pro-shot-lightbox')?.open === true);
+      assert.equal((await proPage.locator('#pro-lightbox-counter').innerText()).trim(), '1 / 3');
+      await proPage.waitForFunction(() => {
+        const img = document.getElementById('pro-lightbox-img');
+        return Boolean(img && img.complete && img.naturalWidth > 0);
+      });
+      await proPage.keyboard.press('Escape');
+      await proPage.waitForFunction(() => document.getElementById('pro-shot-lightbox')?.open === false);
+    } finally {
+      await lightboxCtx.close();
+    }
+  }
+
   const scanCtx = await openContext({ width: 1440, height: 900 });
   const scanPage = await scanCtx.newPage();
   await scanPage.goto(decodedUrl2);

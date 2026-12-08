@@ -659,7 +659,7 @@ export function createPharmacyMcpServer(options = {}) {
       },
     }, async (input) => json(await evidence.call('get_protocol', input)));
     server.registerTool('semantic_clinical_search', {
-      description: 'Semantic bilingual French/English search over Pharmasoins DKG clinical protocols and reference catalog. Never accepts patient-identifying data.',
+      description: 'Semantic bilingual French/English search over Pharmasoins DKG clinical protocols, Bill 67 / RAMQ billing decision trees, and reference catalog. Never accepts patient-identifying data.',
       inputSchema: {
         query: z.string().max(600).optional(),
         motifs: z.array(z.string().max(120)).max(20).optional(),
@@ -674,6 +674,27 @@ export function createPharmacyMcpServer(options = {}) {
     }, async (input) => {
       assertNoOutboundPiiText(input, 'semantic_clinical_search');
       return json(await evidence.call('semantic_clinical_search', input));
+    });
+    server.registerTool('list_decision_trees', {
+      description: 'List Bill 67 / RAMQ billing decision trees in the pharmasoins DKG context graph. Zero patient data.',
+      inputSchema: {
+        limit: z.number().int().min(1).max(50).optional(),
+        offset: z.number().int().min(0).max(5000).optional(),
+        language: z.enum(['fr', 'en']).optional(),
+      },
+    }, async (input) => {
+      assertNoOutboundPiiText(input, 'list_decision_trees');
+      return json(await evidence.call('list_decision_trees', input));
+    });
+    server.registerTool('get_decision_tree', {
+      description: 'Retrieve one Bill 67 / RAMQ billing decision tree by identifier from the pharmasoins DKG context graph.',
+      inputSchema: {
+        id: z.string().min(2).max(200),
+        language: z.enum(['fr', 'en']).optional(),
+      },
+    }, async (input) => {
+      assertNoOutboundPiiText(input, 'get_decision_tree');
+      return json(await evidence.call('get_decision_tree', input));
     });
   }
 
