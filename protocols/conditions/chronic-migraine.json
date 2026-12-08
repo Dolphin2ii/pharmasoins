@@ -1,0 +1,560 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "chronic-migraine",
+  "title": {
+    "fr": "Suivi et ajustement de la migraine chronique et épisodique",
+    "en": "Chronic and Episodic Migraine Monitoring and Therapy Adjustment"
+  },
+  "framework": "chronic-adjustment",
+  "category": "chronic-care",
+  "clinicalDomains": ["neurologie", "soins-chroniques", "douleur", "sante-feminine"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche clinique structurée pour évaluer la migraine : dépistage SNOOP10 des céphalées secondaires urgentes, contre-indications des triptans et des œstrogènes combinés (migraine avec aura), repérage de la céphalée par abus médicamenteux (CAM), traitement aigu et critères de prophylaxie.",
+    "en": "Structured migraine assessment workflow covering SNOOP10 red-flag screening, triptan and combined-estrogen contraindications (migraine with aura), medication-overuse headache (MOH) detection, acute rescue regimens, preventive thresholds, and 8–12 week diary review."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer le 911 ou diriger immédiatement vers l’urgence en présence de céphalée en coup de tonnerre (pic < 1 min), déficit neurologique focal, fièvre avec raideur cervicale ou purpura, œdème papillaire/baisse visuelle, convulsions ou confusion.",
+      "en": "Call 911 or send immediately to emergency care for thunderclap headache (peak < 1 min), focal neurologic deficit, fever with neck stiffness or rash, papilledema/vision loss, seizures, or altered consciousness."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour un triage infirmier hors des heures d’ouverture en l’absence de signe d’alarme SNOOP10 critique.",
+      "en": "Direct to Info-Santé 811 for after-hours nurse triage when critical SNOOP10 red flags are absent."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from Canadian Headache Society clinical guidelines, CMAJ migraine management guidelines, and OPQ Bill 67 pharmacy practice framework.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "chronic-adjustment",
+    "activeLawSummary": {
+      "fr": "En vertu de la Loi sur la pharmacie du Québec (PL 31 et PL 67), le pharmacien peut ajuster la thérapie aiguë ou prophylactique de la migraine diagnostiquée (dose, molécule selon interactions/tolérance), prévenir l’abus médicamenteux et coordonner la prise en charge médicale.",
+      "en": "Under the Québec Pharmacy Act (Bill 31 and Bill 67), pharmacists may adjust acute or preventive pharmacotherapy for diagnosed migraine, prevent medication-overuse headache, resolve contraindications, and coordinate physician care."
+    },
+    "prerequisites": [
+      {
+        "id": "confirmed-migraine-diagnosis",
+        "label": {
+          "fr": "Diagnostic préalable de migraine établi par un médecin ou une IPS sans signe secondaire SNOOP10 nouveau ou atypique.",
+          "en": "Prior physician or NP diagnosis of migraine without new or atypical SNOOP10 secondary headache features."
+        },
+        "citationRef": "chs-portal"
+      },
+      {
+        "id": "headache-diary-and-frequency",
+        "label": {
+          "fr": "Évaluation de la fréquence mensuelle des céphalées, de la présence d’aura, des jours de prise d’analgésiques/triptans et des comorbidités cardiovasculaires.",
+          "en": "Assessment of monthly headache days, aura history, monthly acute analgesic/triptan days, and cardiovascular comorbidities."
+        },
+        "citationRef": "chs-2024-guideline"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "snoop10-secondary-headache",
+        "label": {
+          "fr": "Tout drapeau rouge SNOOP10 (début brutal < 1 min, nouveau > 50 ans, fièvre/raideur, déficit focal, cancer, immunosuppression, grossesse/HTA post-partum) requiert une exclusion diagnostique médicale.",
+          "en": "Any SNOOP10 red flag (thunderclap < 1 min, new onset > 50 yrs, fever/stiff neck, focal deficit, cancer, immunosuppression, pregnancy/postpartum HTN) requires medical evaluation."
+        },
+        "citationRef": "chs-portal"
+      },
+      {
+        "id": "hemiplegic-or-brainstem-aura-triptan",
+        "label": {
+          "fr": "Migraine hémiplégique ou avec aura du tronc cérébral (basilaire) : les triptans et dérivés de l’ergot sont contre-indiqués; suivi neurologique spécialisé recommandé.",
+          "en": "Hemiplegic or brainstem-aura (basilar) migraine: triptans and ergots are contraindicated; specialist neurology oversight recommended."
+        },
+        "citationRef": "chs-portal"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner le dépistage SNOOP10, le statut d’aura et de contraception œstroprogestative, le nombre de jours de céphalée/mois et de médication aiguë/mois, le schéma ajusté et la tenue d’un journal de céphalées.",
+        "en": "Document SNOOP10 screening, aura and combined estrogen status, monthly headache and acute-medication days, adjusted regimen, and headache diary plan."
+      },
+      {
+        "fr": "Transmettre un avis écrit au médecin ou à l’IPS traitant lors de tout ajustement prophylactique/aigu, arrêt d’œstrogène combiné, gestion de CAM ou référence clinique.",
+        "en": "Notify the treating physician or NP in writing for any acute/preventive adjustment, combined-estrogen discontinuation, MOH plan, or medical referral."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Les activités élargies des décrets 1340-2026 et 1341-2026 entrent en vigueur le 2026-12-09; les ajustements thérapeutiques et critères de couverture des gépants ou anti-CGRP suivent les normes OPQ et règles RAMQ/AQPP en vigueur.",
+      "en": "Expanded activities under Orders in Council 1340-2026 and 1341-2026 take effect 2026-12-09; therapy adjustments and gepant/anti-CGRP coverage follow OPQ standards and active RAMQ/AQPP rules."
+    }
+  },
+  "citations": [
+    {
+      "id": "chs-portal",
+      "authority": "Canadian Headache Society",
+      "title": "Canadian Headache Society Guidelines for Acute and Preventive Migraine Management",
+      "url": "https://www.headachesociety.ca",
+      "publishedDate": "2025-01-01"
+    },
+    {
+      "id": "chs-2024-guideline",
+      "authority": "Canadian Headache Society",
+      "title": "Canadian Headache Society Guideline for Migraine Prevention (Medrea et al., Can J Neurol Sci 2024)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/39511674/",
+      "publishedDate": "2024-11-08"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "snoop10_emergency_signs",
+      "type": "boolean",
+      "label": {
+        "fr": "SNOOP10 urgence : céphalée en coup de tonnerre (pic < 1 min), déficit neurologique focal, fièvre/raideur cervicale/éruption, œdème papillaire ou convulsions ?",
+        "en": "SNOOP10 emergency: thunderclap onset (peak < 1 min), focal neurologic deficit, fever/neck stiffness/rash, papilledema, or seizures?"
+      }
+    },
+    {
+      "id": "snoop10_secondary_md_signs",
+      "type": "boolean",
+      "label": {
+        "fr": "SNOOP10 alerte : nouveau début > 50 ans, cancer/immunosuppression, grossesse ou post-partum avec HTA/céphalée nouvelle, aggravation positionnelle/Valsalva ou changement net de profil ?",
+        "en": "SNOOP10 warning: new onset > 50 yrs, cancer/immunosuppression, pregnancy or postpartum with HTN/new headache, positional/Valsalva worsening, or abrupt pattern shift?"
+      }
+    },
+    {
+      "id": "migraine_with_aura",
+      "type": "boolean",
+      "label": {
+        "fr": "Antécédent ou présence d’aura migraineuse (symptômes visuels ou sensitifs réversibles durant 5–60 min) ?",
+        "en": "History or presence of migraine aura (reversible visual or sensory symptoms lasting 5–60 min)?"
+      }
+    },
+    {
+      "id": "taking_combined_estrogen_with_aura",
+      "type": "boolean",
+      "label": {
+        "fr": "Présence de migraine AVEC AURA accompagnée d’une prise actuelle d’œstrogène combiné ?",
+        "en": "Migraine WITH AURA accompanied by current combined estrogen-progestin or systemic estrogen use?"
+      },
+      "showWhen": { "sex": ["female", "other", "undisclosed"] }
+    },
+    {
+      "id": "triptan_contraindications",
+      "type": "boolean",
+      "label": {
+        "fr": "Contre-indication absolue aux triptans (coronaropathie, AVC/AIT, HTA non contrôlée, maladie vasculaire, migraine hémiplégique/basilaire, IMAO ou ergot/triptan < 24 h) ?",
+        "en": "Absolute triptan contraindication (CAD, stroke/TIA, uncontrolled HTN, vascular disease, hemiplegic/basilar migraine, recent MAOI, or ergot/other triptan < 24 h)?"
+      }
+    },
+    {
+      "id": "headache_days_per_month",
+      "type": "number",
+      "unit": "days/month",
+      "label": { "fr": "Nombre moyen de jours de céphalée/migraine par mois", "en": "Average headache/migraine days per month" }
+    },
+    {
+      "id": "triptan_combo_opioid_days_mo",
+      "type": "number",
+      "unit": "days/month",
+      "label": {
+        "fr": "Jours par mois avec prise de triptan, analgésique combiné (caféine/codéine), ergot ou opioïde",
+        "en": "Days per month taking triptans, combination analgesics (caffeine/codeine), ergots, or opioids"
+      }
+    },
+    {
+      "id": "simple_analgesic_days_mo",
+      "type": "number",
+      "unit": "days/month",
+      "label": {
+        "fr": "Jours par mois avec prise d’analgésique simple seul (AINS ou acétaminophène)",
+        "en": "Days per month taking simple analgesics alone (NSAIDs or acetaminophen)"
+      }
+    },
+    {
+      "id": "disabling_or_uncontrolled_attacks",
+      "type": "boolean",
+      "label": {
+        "fr": "Crises sévères invalidantes (>= 3 jours/mois) ou échec/intolérance des traitements aigus ou prophylactiques en cours ?",
+        "en": "Disabling attacks (>= 3 days/month) or failure/intolerance of current acute or preventive therapy?"
+      }
+    },
+    {
+      "id": "prophylaxis_current_trial_adequate",
+      "type": "boolean",
+      "label": {
+        "fr": "Essai prophylactique adéquat déjà mené à dose cible pendant >= 8–12 semaines ?",
+        "en": "Adequate preventive trial already completed at target dose for >= 8–12 weeks?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "snoop10-critical-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Drapeau rouge SNOOP10 critique (coup de tonnerre < 1 min, déficit focal, fièvre/raideur/éruption, œdème papillaire, convulsions) — urgence 911 immédiate.",
+        "en": "Critical SNOOP10 red flag (thunderclap < 1 min, focal deficit, fever/stiff neck/rash, papilledema, seizures) — immediate 911 emergency."
+      },
+      "when": { "questionId": "snoop10_emergency_signs", "equals": true },
+      "citationRef": "chs-portal"
+    },
+    {
+      "code": "snoop10-secondary-same-day",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Signe SNOOP10 d’alarme (début > 50 ans, cancer/immunosuppression, grossesse/HTA post-partum, céphalée positionnelle ou changement net de profil) — référence médicale urgente.",
+        "en": "SNOOP10 secondary warning (new onset > 50 yrs, cancer/immunosuppression, pregnancy/postpartum HTN, positional, or pattern change) — same-day medical referral."
+      },
+      "when": { "questionId": "snoop10_secondary_md_signs", "equals": true },
+      "citationRef": "chs-portal"
+    },
+    {
+      "code": "pediatric-under-12-migraine",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Enfant < 12 ans avec céphalée évolutive — évaluation pédiatrique médicale requise.",
+        "en": "Child < 12 years with recurrent headache — pediatric medical evaluation required."
+      },
+      "when": { "questionId": "age_years", "lte": 11 },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "aura-estrogen-stroke-risk",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Migraine avec aura + œstrogène combiné : contre-indication absolue (risque accru d’AVC ischémique). Cesser/substituer pour progestatif seul ou méthode non hormonale.",
+        "en": "Migraine with aura + combined estrogen: absolute contraindication (multiplied ischemic stroke risk). Stop/switch to progestin-only or non-hormonal method."
+      },
+      "when": { "questionId": "taking_combined_estrogen_with_aura", "equals": true },
+      "citationRef": "chs-portal"
+    },
+    {
+      "code": "triptan-contraindicated-alert",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Contre-indication cardiovasculaire ou neurologique aux triptans — interrompre tout triptan/ergot et recourir aux AINS/antiémétiques ou gépants.",
+        "en": "Cardiovascular or neurologic triptan contraindication — stop any triptan/ergot and transition acute care to NSAID/antiemetic or gepant."
+      },
+      "when": { "questionId": "triptan_contraindications", "equals": true },
+      "citationRef": "chs-portal"
+    },
+    {
+      "code": "moh-triptan-combo-risk",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Céphalée par abus médicamenteux (CAM) suspectée : >= 10 jours/mois de triptans, analgésiques combinés ou opioïdes.",
+        "en": "Suspected medication-overuse headache (MOH): >= 10 days/month of triptans, combination analgesics, or opioids."
+      },
+      "when": { "questionId": "triptan_combo_opioid_days_mo", "gte": 10 },
+      "citationRef": "chs-portal"
+    },
+    {
+      "code": "moh-simple-analgesic-risk",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Céphalée par abus médicamenteux (CAM) suspectée : >= 15 jours/mois d’analgésiques simples (acétaminophène ou AINS seuls).",
+        "en": "Suspected medication-overuse headache (MOH): >= 15 days/month of simple analgesics (acetaminophen or NSAIDs alone)."
+      },
+      "when": { "questionId": "simple_analgesic_days_mo", "gte": 15 },
+      "citationRef": "chs-portal"
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "snoop10-emergency-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence 911 — suspicion d’hémorragie sous-arachnoïdienne, méningite ou AVC", "en": "Immediate 911 — suspected subarachnoid hemorrhage, meningitis, or stroke" },
+      "rationale": {
+        "fr": "Céphalée en coup de tonnerre (< 1 min), fièvre/raideur cervicale/purpura, œdème papillaire ou déficit neurologique focal : neuro-imagerie urgente requise.",
+        "en": "Thunderclap onset (< 1 min), fever/stiff neck/rash, papilledema, or focal neurologic deficit requires immediate emergency neuroimaging and care."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "chs-portal"
+    },
+    {
+      "id": "snoop10-secondary-referral",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale rapide — exclusion secondaire (SNOOP10) ou âge < 12 ans", "en": "Same-day medical referral — exclude secondary headache (SNOOP10) or age < 12 yrs" },
+      "rationale": {
+        "fr": "Enfant < 12 ans, début > 50 ans, néoplasie/immunosuppression, grossesse/post-partum avec HTA ou changement marqué du profil migraineux exigeant une évaluation médicale.",
+        "en": "Child < 12 yrs, new onset > 50 yrs, malignancy/immunosuppression, pregnancy/postpartum HTN, or abrupt pattern shift requires prompt medical evaluation."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "chs-portal"
+    },
+    {
+      "id": "stop-estrogen-in-migraine-with-aura",
+      "priority": 25,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Migraine avec aura : cesser l’œstrogène combiné et basculer vers option progestative/non hormonale", "en": "Migraine with aura: discontinue combined estrogen and transition to progestin-only/non-hormonal method" },
+      "rationale": {
+        "fr": "L’association migraine avec aura + œstrogène combiné multiplie le risque d’AVC ischémique; interrompre l’œstroprogestatif et aviser le médecin pour alternative sécuritaire.",
+        "en": "Migraine with aura plus combined estrogen markedly elevates ischemic stroke risk; stop estrogen-containing contraceptive and coordinate safe alternative."
+      },
+      "when": {
+        "any": [
+          { "questionId": "taking_combined_estrogen_with_aura", "equals": true }
+        ]
+      },
+      "citationRef": "chs-portal"
+    },
+    {
+      "id": "triptan-contraindicated-gepant-or-nsaid",
+      "priority": 28,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Contre-indication aux triptans — arrêt immédiat et passage vers AINS/antiémétique ou gépant", "en": "Triptan contraindicated — immediate stop and transition to NSAID/antiemetic or gepant" },
+      "rationale": {
+        "fr": "Éviter tout triptan et ergot devant MCAS, AVC/AIT, HTA non maîtrisée ou aura hémiplégique/basilaire; basculer vers AINS + métoclopramide ou gépant oral (>= 18 ans).",
+        "en": "Stop any triptan or ergot in CAD, stroke/TIA, uncontrolled HTN, or hemiplegic/basilar aura; transition acute care to NSAID + metoclopramide or oral gepant (>= 18 yrs)."
+      },
+      "when": { "all": [{ "questionId": "triptan_contraindications", "equals": true }] },
+      "citationRef": "chs-portal"
+    },
+    {
+      "id": "moh-withdrawal-and-prophylaxis",
+      "priority": 30,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Céphalée par abus médicamenteux (CAM) : sevrage structuré + instauration/ajustement prophylactique", "en": "Medication-overuse headache (MOH): structured withdrawal plus initiate/adjust preventive therapy" },
+      "rationale": {
+        "fr": "Prise >= 10 j/mois (triptans/combinés/opioïdes) ou >= 15 j/mois (analgésiques simples) : planifier le retrait de l’agent surutilisé, limiter les crises à <= 2 j/sem., amorcer une prophylaxie et tenir un journal.",
+        "en": "Use >= 10 d/mo (triptans/combos/opioids) or >= 15 d/mo (simple analgesics): withdraw overused acute agent, cap acute rescue, start/optimize preventive therapy, and keep a diary."
+      },
+      "when": {
+        "any": [
+          { "questionId": "triptan_combo_opioid_days_mo", "gte": 10 },
+          { "questionId": "simple_analgesic_days_mo", "gte": 15 }
+        ]
+      },
+      "citationRef": "chs-2024-guideline"
+    },
+    {
+      "id": "switch-or-escalate-prophylaxis",
+      "priority": 35,
+      "outcome": "refer-specialist",
+      "label": { "fr": "Échec après essai prophylactique adéquat (>= 8–12 sem.) — changer de classe ou évaluer anti-CGRP", "en": "Inadequate response after adequate >= 8–12 wk preventive trial — switch class or evaluate anti-CGRP" },
+      "rationale": {
+        "fr": "Malgré un essai complet >= 8–12 semaines à dose cible, persistance de >= 4 j/mois ou crises invalidantes : changer de classe orale ou documenter l’admissibilité anti-CGRP/atogépant (>= 2 échecs).",
+        "en": "Despite completing >= 8–12 wks at target preventive dose, persistent >= 4 days/mo or disabling attacks warrant switching oral class or evaluating anti-CGRP/atogepant (>= 2 prior failures)."
+      },
+      "when": {
+        "all": [{ "questionId": "prophylaxis_current_trial_adequate", "equals": true }],
+        "any": [
+          { "questionId": "headache_days_per_month", "gte": 4 },
+          { "questionId": "disabling_or_uncontrolled_attacks", "equals": true }
+        ]
+      },
+      "citationRef": "chs-2024-guideline"
+    },
+    {
+      "id": "initiate-or-adjust-prophylaxis",
+      "priority": 40,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Prophylaxie migraineuse indiquée (>= 4 j/mois ou crises invalidantes) — amorcer ou compléter l’essai", "en": "Preventive therapy indicated (>= 4 days/mo or disabling attacks) — initiate or complete titration" },
+      "rationale": {
+        "fr": "Sans essai complet préalable de 8–12 sem., amorcer ou titrer propranolol, amitriptyline, candésartan ou topiramate jusqu’à la dose cible avec journal des céphalées.",
+        "en": "Without prior >= 8–12 wk trial completion, initiate or titrate propranolol, amitriptyline, candesartan, or topiramate to target dose alongside a headache diary."
+      },
+      "when": {
+        "any": [
+          { "questionId": "headache_days_per_month", "gte": 4 },
+          { "questionId": "disabling_or_uncontrolled_attacks", "equals": true }
+        ]
+      },
+      "citationRef": "chs-2024-guideline"
+    },
+    {
+      "id": "episodic-acute-optimization-diary",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Migraine épisodique contrôlée (< 4 j/mois) — traitement aigu précoce et journal", "en": "Controlled episodic migraine (< 4 days/mo) — early acute therapy and diary" },
+      "rationale": {
+        "fr": "Poursuivre le traitement aigu dès le début de la phase douloureuse (< 10 j/mois), maintenir le journal des céphalées, maîtriser les déclencheurs et réévaluer dans 8–12 semaines.",
+        "en": "Continue early-onset acute rescue (< 10 days/mo), maintain a headache diary, manage triggers, and reassess in 8–12 weeks."
+      },
+      "when": { "fallback": true },
+      "citationRef": "chs-portal"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "nsaid-acute-rescue",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Naproxen sodium / Ibuprofen",
+      "route": "PO",
+      "regimen": {
+        "fr": "Naproxène sodique 550 mg PO (ou ibuprofène 400–600 mg PO ou diclofénac K 50 mg PO) dès le début de la céphalée; répéter PRN après 2–4 h si requis",
+        "en": "Naproxen sodium 550 mg PO (or ibuprofen 400–600 mg PO or diclofenac K 50 mg PO) at headache onset; may repeat after 2–4 h PRN"
+      },
+      "duration": { "fr": "Usage ponctuel en crise; limiter à < 15 jours/mois (< 10 j/mois si combiné)", "en": "Acute attack only; cap at < 15 days/month (< 10 days/month if combined)" },
+      "cautions": {
+        "fr": "Vérifier contre-indications GI, rénales (ClCr < 30), cardiovasculaires et grossesse >= 20 semaines.",
+        "en": "Screen GI ulcer, renal (CrCl < 30), CV contraindications, and pregnancy >= 20 weeks."
+      },
+      "citationRef": "chs-portal"
+    },
+    {
+      "id": "triptan-acute-rescue",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Sumatriptan / Rizatriptan",
+      "route": "PO",
+      "regimen": {
+        "fr": "Sumatriptan 50–100 mg PO (ou 6 mg SC / 20 mg IN) ou rizatriptan 10 mg PO (5 mg si propranolol) dès le début de la douleur; max 2 doses/24 h",
+        "en": "Sumatriptan 50–100 mg PO (or 6 mg SC / 20 mg nasal) or rizatriptan 10 mg PO (5 mg if on propranolol) at headache onset; max 2 doses/24 h"
+      },
+      "duration": { "fr": "Crise aiguë seulement; limiter strictement à < 10 jours/mois pour prévenir la CAM", "en": "Acute attack only; strictly limit to < 10 days/month to prevent MOH" },
+      "cautions": {
+        "fr": "CONTRE-INDIQUÉ si MCAS, AVC/AIT, HTA non maîtrisée, migraine hémiplégique/basilaire ou ergot/triptan < 24 h. Administrer après la fin de l’aura.",
+        "en": "CONTRAINDICATED in CAD, stroke/TIA, uncontrolled HTN, hemiplegic/basilar migraine, or ergot/other triptan < 24 h. Take at headache onset after aura."
+      },
+      "citationRef": "chs-portal"
+    },
+    {
+      "id": "metoclopramide-acute-adjunct",
+      "line": "supportive",
+      "population": "adult",
+      "medicationInn": "Metoclopramide",
+      "route": "PO",
+      "regimen": {
+        "fr": "10 mg PO en appoint avec l’AINS ou le triptan pour nausées et gastroparésie migraineuse (max 30 mg/jour)",
+        "en": "10 mg PO adjunct with NSAID or triptan for migraine nausea and gastric stasis (max 30 mg/day)"
+      },
+      "duration": { "fr": "Ponctuel lors des crises nauséeuses (<= 5 jours consécutifs)", "en": "Acute nauseous attacks only (<= 5 consecutive days)" },
+      "cautions": { "fr": "Surveiller somnolence, akathisie/dystonie extrapyramidale et interactions dopaminergiques.", "en": "Monitor drowsiness, akathisia/extrapyramidal effects, and dopaminergic interactions." },
+      "citationRef": "chs-portal"
+    },
+    {
+      "id": "gepant-acute-alternative",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Rimegepant / Ubrogepant",
+      "route": "PO",
+      "regimen": {
+        "fr": "Adultes (>= 18 ans) : rimégépant 75 mg ODT DIE (max 1/24 h) ou ubrogépant 50–100 mg PO PRN (2e dose >= 2 h après, max 200 mg/24 h)",
+        "en": "Adults (>= 18 yrs): rimegepant 75 mg ODT once daily (max 1/24 h) or ubrogepant 50–100 mg PO PRN (optional 2nd dose >= 2 h later, max 200 mg/24 h)"
+      },
+      "duration": { "fr": "Crise aiguë lorsque triptans contre-indiqués, inefficaces ou mal tolérés (faible risque de CAM)", "en": "Acute rescue when triptans are contraindicated, ineffective, or not tolerated (low MOH risk)" },
+      "cautions": {
+        "fr": "Approuvé >= 18 ans seulement; vérifier inhibiteurs/inducteurs puissants CYP3A4/P-gp, insuffisance hépatique/rénale sévère et couverture RAMQ.",
+        "en": "Approved for adults >= 18 yrs only; check strong CYP3A4/P-gp inhibitors/inducers, severe hepatic/renal impairment, and RAMQ coverage."
+      },
+      "citationRef": "chs-2024-guideline"
+    },
+    {
+      "id": "propranolol-candesartan-amitriptyline-prophylaxis",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Propranolol / Candesartan / Amitriptyline",
+      "route": "PO",
+      "regimen": {
+        "fr": "Propranolol 40–160 mg/j (divisé ou LA); ou candésartan 8–16 mg PO DIE (utile si HTA); ou amitriptyline 10–50 mg PO HS (utile si insomnie/céphalée de tension)",
+        "en": "Propranolol 40–160 mg/day (divided or LA); or candesartan 8–16 mg PO daily (preferred if HTN); or amitriptyline 10–50 mg PO QHS (helpful if insomnia/tension headache)"
+      },
+      "duration": { "fr": "Titration lente; essai minimal de 8 à 12 semaines à dose cible avant de juger l’efficacité", "en": "Slow titration; >= 8–12 week trial at target dose to assess efficacy" },
+      "cautions": {
+        "fr": "Propranolol : éviter si asthme/bradycardie et limiter le rizatriptan à 5 mg. Candésartan : contre-indiqué en grossesse. Amitriptyline : effets anticholinergiques.",
+        "en": "Propranolol: avoid in asthma/bradycardia and cap rizatriptan at 5 mg. Candesartan: contraindicated in pregnancy. Amitriptyline: anticholinergic/sedation cautions."
+      },
+      "citationRef": "chs-portal"
+    },
+    {
+      "id": "topiramate-prophylaxis",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Topiramate",
+      "route": "PO",
+      "regimen": {
+        "fr": "Débuter à 25 mg PO HS et augmenter de 25 mg/semaine jusqu’à 50–100 mg/jour (divisé BID)",
+        "en": "Start 25 mg PO QHS and titrate by 25 mg/week to target 50–100 mg/day (divided BID)"
+      },
+      "duration": { "fr": "Essai de 8 à 12 semaines à dose cible", "en": "8 to 12 week trial at target dose" },
+      "cautions": {
+        "fr": "Réduire la dose de 50 % si ClCr < 70 mL/min; surveiller paresthésies, ralentissement cognitif et lithiase rénale; tératogène (contraception requise) et baisse l’éthinylestradiol à >= 200 mg/j.",
+        "en": "Reduce dose by 50% if CrCl < 70 mL/min; monitor paresthesias, cognitive slowing, and nephrolithiasis; teratogenic (contraception required) and lowers ethinylestradiol at >= 200 mg/day."
+      },
+      "citationRef": "chs-2024-guideline"
+    },
+    {
+      "id": "anti-cgrp-monoclonal-or-atogepant",
+      "line": "special-population",
+      "population": "adult",
+      "medicationInn": "Erenumab / Fremanezumab / Galcanezumab / Atogepant",
+      "route": "SC / PO",
+      "regimen": {
+        "fr": "Adultes (>= 18 ans) : anticorps anti-CGRP mensuel/trimestriel (SC/IV) ou atogépant 10–60 mg PO DIE après échec/intolérance à >= 2 prophylaxies orales",
+        "en": "Adults (>= 18 yrs): monthly/quarterly anti-CGRP monoclonal antibody (SC/IV) or oral atogepant 10–60 mg daily after failure/intolerance of >= 2 oral preventives"
+      },
+      "duration": { "fr": "Évaluer la réponse après 12 semaines (réduction >= 50 % des jours de migraine)", "en": "Assess clinical response at 12 weeks (>= 50% drop in monthly migraine days)" },
+      "cautions": {
+        "fr": "Indiqué >= 18 ans seulement; érénumab : surveiller constipation sévère et HTA nouvelle; éviter en grossesse/allaitement; vérifier autorisation RAMQ.",
+        "en": "Indicated for >= 18 yrs only; erenumab: monitor severe constipation and new hypertension; avoid in pregnancy/lactation; verify RAMQ exception."
+      },
+      "citationRef": "chs-2024-guideline"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "headache-diary-and-lifestyle-triggers",
+      "label": {
+        "fr": "Tenir un journal structuré des céphalées (fréquence, intensité, aura, jours de prise aiguë, cycle menstruel, sommeil, repas, hydratation et stress) et stabiliser les horaires de sommeil/repas et l’activité aérobie régulière.",
+        "en": "Keep a structured headache diary (frequency, severity, aura, acute rescue days, menses, sleep, meals, hydration, stress) and maintain regular sleep, meals, hydration, and aerobic exercise."
+      },
+      "citationRef": "chs-portal"
+    },
+    {
+      "id": "nutraceutical-preventive-adjuncts",
+      "label": {
+        "fr": "Discuter des options préventives non pharmacologiques appuyées (citrate/glycinate de magnésium 400–600 mg/j, riboflavine B2 400 mg/j, coenzyme Q10 300 mg/j) avec essai de 8–12 semaines et gestion du stress / biofeedback.",
+        "en": "Consider evidence-supported preventive nutraceuticals (magnesium citrate/glycinate 400–600 mg/day, riboflavin 400 mg/day, coenzyme Q10 300 mg/day) for 8–12 weeks alongside behavioral stress/biofeedback strategies."
+      },
+      "citationRef": "chs-portal"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-2-4wk-tolerability",
+      "timeframe": { "fr": "2 à 4 semaines après ajustement ou retrait de CAM", "en": "2 to 4 weeks after adjustment or MOH withdrawal" },
+      "criteria": { "fr": "Tolérance de la titration prophylactique, adhésion au sevrage de l’agent surutilisé et tenue du journal.", "en": "Preventive titration tolerability, adherence to overused-agent withdrawal, and headache diary use." },
+      "actionIfNotImproved": { "fr": "Ralentir le palier de titration, traiter les nausées ou réviser le plan de pont thérapeutique avec le médecin.", "en": "Slow titration step, optimize antiemetic support, or coordinate bridge strategy with physician." },
+      "citationRef": "chs-portal"
+    },
+    {
+      "id": "followup-8-12wk-efficacy",
+      "timeframe": { "fr": "8 à 12 semaines à dose cible", "en": "8 to 12 weeks at target preventive dose" },
+      "criteria": { "fr": "Réduction >= 50 % des jours de migraine/mois, baisse d’intensité des crises et prise aiguë < 10 jours/mois.", "en": ">= 50% reduction in monthly migraine days, lower attack disability, and acute rescue use < 10 days/month." },
+      "actionIfNotImproved": { "fr": "Changer de classe prophylactique ou référer/documenter l’admissibilité à un anti-CGRP et exclure toute cause secondaire.", "en": "Switch preventive class or refer/document eligibility for anti-CGRP therapy while re-excluding secondary triggers." },
+      "citationRef": "chs-portal"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "screen-snoop10-red-flags", "label": { "fr": "Appliquer le dépistage complet SNOOP10 avant tout ajustement.", "en": "Complete full SNOOP10 red-flag screening prior to adjustment." }, "citationRef": "chs-portal" },
+    { "id": "check-aura-estrogen-and-triptans", "label": { "fr": "Vérifier aura + œstrogène combiné et contre-indications des triptans.", "en": "Check migraine aura + combined estrogen and triptan contraindications." }, "citationRef": "chs-portal" },
+    { "id": "audit-moh-10-15-days", "label": { "fr": "Compter les jours d’utilisation aiguë (seuils CAM >= 10 j et >= 15 j/mois).", "en": "Quantify acute medication days (MOH thresholds >= 10 d and >= 15 d/month)." }, "citationRef": "chs-portal" },
+    { "id": "plan-diary-and-8-12wk-review", "label": { "fr": "Instaurer le journal des céphalées, le suivi à 8–12 sem. et aviser le médecin.", "en": "Initiate headache diary, schedule 8–12 wk follow-up, and notify prescriber." }, "citationRef": "opq-pl67" }
+  ],
+  "actionTemplates": [
+    { "id": "record-migraine-plan", "label": { "fr": "Consigner SNOOP10, jours mensuels de céphalées/CAM et schéma aigu/prophylactique au dossier local.", "en": "Record SNOOP10, monthly headache/MOH days, and acute/preventive plan in local chart." } },
+    { "id": "notify-prescriber-migraine", "label": { "fr": "Transmettre l’avis d’ajustement, d’arrêt d’œstrogène ou de référence anti-CGRP au médecin / IPS.", "en": "Send therapy adjustment, estrogen cessation, or anti-CGRP referral summary to physician / NP." } }
+  ],
+  "externalCatalogRefs": [
+    "appsq-boite-a-outils-migraine"
+  ]
+}

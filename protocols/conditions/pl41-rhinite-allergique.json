@@ -1,0 +1,621 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-rhinite-allergique",
+  "title": {
+    "fr": "Rhinite allergique saisonnière ou apériodique (PL 41 / PL 67)",
+    "en": "Seasonal or Perennial Allergic Rhinitis (Bill 41 / Bill 67)"
+  },
+  "framework": "PL41",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["allergologie", "orl", "pediatrie", "geriatrie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche clinique pour trier la rhinite allergique, détecter l’anaphylaxie/crise d’asthme (911) et les signes d’alarme unilatéraux ou de rhinorrhée cérébrospinale, privilégier les corticostéroïdes intranasaux (vaporisation latérale) et antihistaminiques non sédatifs, éviter les agents sédatifs de 1re génération en gériatrie et limiter les décongestionnants topiques à <= 3–5 jours.",
+    "en": "Clinical pathway for allergic rhinitis triage: screen anaphylaxis/asthma flares (911) and unilateral/epistaxis/CSF leak alarms, prioritize intranasal corticosteroids (lateral nozzle aim) and 2nd-generation non-sedating oral antihistamines or INAH/INCS combos, avoid 1st-gen sedating agents in older adults/drivers, and cap topical decongestants at <= 3–5 days."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers l’urgence en présence d’angio-œdème des lèvres/langue/gorge, de stridor, d’urticaire généralisée avec dyspnée, de respiration sifflante aiguë ou de crise d’asthme sévère.",
+      "en": "Call 911 or send immediately to emergency care for angioedema of lips/tongue/throat, stridor, generalized urticaria with dyspnea, acute wheezing, or severe asthma exacerbation."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 hors des heures d’ouverture pour un triage infirmier si la rhinite s’accompagne de symptômes atypiques sans signe d’anaphylaxie ni détresse respiratoire.",
+      "en": "Direct to Info-Santé 811 after hours for nurse triage when atypical nasal symptoms occur without anaphylaxis or respiratory distress."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from the 2024 Focused Allergic Rhinitis Practice Parameter for Canada (Ellis et al., Allergy Asthma Clin Immunol, PMC11311964), Health Canada DPD respiratory monographs, and the OPQ Bill 67 practice framework.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "Sous la loi 41 (2018), le pharmacien pouvait prescrire en rhinite allergique avec diagnostic et ordonnance antérieure <= 5 ans. Sous les décrets PL 67 (en vigueur le 2026-12-09), la rhinite allergique devient un problème courant admissible à l’évaluation et à la prescription autonome selon les critères cliniques.",
+      "en": "Under legacy Bill 41 (2018), pharmacists could prescribe for allergic rhinitis with prior diagnosis and Rx <= 5 years. Under Bill 67 decrees (effective 2026-12-09), allergic rhinitis qualifies for autonomous common-ailment assessment and prescribing when clinical criteria are met."
+    },
+    "prerequisites": [
+      {
+        "id": "typical-bilateral-allergic-symptoms",
+        "label": {
+          "fr": "Symptômes bilatéraux typiques (prurit nasal, éternuements en salves, rhinorrhée aqueuse claire, congestion nasale) sans signe d’alarme structurel ou infectieux.",
+          "en": "Typical bilateral allergic symptoms (nasal itching, paroxysmal sneezing, clear watery rhinorrhea, nasal congestion) without structural or infectious red flags."
+        },
+        "citationRef": "canadian-ar-2024"
+      },
+      {
+        "id": "age-2-years-and-molecule-fit",
+        "label": {
+          "fr": "Patient âgé de 2 ans ou plus avec vérification de l’âge pédiatrique minimal propre à chaque molécule intranasale ou orale selon la monographie canadienne.",
+          "en": "Patient aged 2 years or older with product-specific Canadian pediatric age verification for the chosen intranasal or oral agent."
+        },
+        "citationRef": "health-canada-dpd"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "infant-under-2-years",
+        "label": {
+          "fr": "Enfant âgé de moins de 2 ans — évaluation médicale requise avant toute pharmacothérapie antiallergique.",
+          "en": "Child under 2 years of age — medical evaluation required prior to allergic rhinitis pharmacotherapy."
+        },
+        "citationRef": "health-canada-dpd"
+      },
+      {
+        "id": "unilateral-epistaxis-csf-or-severe-pain",
+        "label": {
+          "fr": "Obstruction nasale unilatérale fixe, polypose suspectée, épistaxis récurrente, écoulement unilatéral clair post-traumatique (fuite de LCR), anosmie ou douleur faciale sévère.",
+          "en": "Fixed unilateral nasal blockage, suspected mass/polyp, recurrent epistaxis, clear unilateral post-trauma/surgery fluid (CSF rhinorrhea), anosmia, or severe facial pain."
+        },
+        "citationRef": "canadian-ar-2024"
+      },
+      {
+        "id": "anaphylaxis-or-acute-asthma",
+        "label": {
+          "fr": "Signes d’anaphylaxie, angio-œdème ou bronchospasme asthmatique aigu -> urgence 911 immédiate.",
+          "en": "Signs of anaphylaxis, angioedema, or acute asthmatic bronchospasm -> immediate 911 emergency response."
+        },
+        "citationRef": "opq-pl67"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner l’absence de drapeaux rouges unilatéraux/systémiques, la sévérité et la durée des symptômes, l’agent choisi (CSI nasal, AH2 oral ou combo INAH/CSI), l’enseignement de la vaporisation latérale et l’arrêt éventuel d’un décongestionnant topique.",
+        "en": "Document screening of unilateral/systemic alarms, symptom severity/pattern, chosen therapy (INCS, 2nd-gen OAH, or INAH/INCS combo), lateral spray technique, and topical decongestant discontinuation if overused."
+      },
+      {
+        "fr": "Transmettre l’avis de prescription ou de référence au médecin traitant / IPS selon les normes de l’OPQ.",
+        "en": "Transmit prescription notice or referral summary to the treating physician or NP per OPQ standards."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Réconciliation PL 41 -> PL 67 (décrets 1340-2026 et 1341-2026 en vigueur le 2026-12-09, Guide OPQ 2026-10-14) : la rhinite allergique figure parmi les exceptions nommées à la Règle 30 de l’entente AQPP-MSSS même lorsqu’un traitement MVL/annexe II–III (ex. cétirizine, mométasone nasale MVL) est privilégié.",
+      "en": "Bill 41 -> Bill 67 reconciliation (Decrees 1340-2026 & 1341-2026 effective 2026-12-09, OPQ Guide 2026-10-14): allergic rhinitis is a named Rule 30 exception under the AQPP-MSSS agreement even when an OTC/Schedule II–III agent is selected."
+    }
+  },
+  "citations": [
+    {
+      "id": "canadian-ar-2024",
+      "authority": "CSACI / Allergy, Asthma & Clinical Immunology",
+      "title": "Focused allergic rhinitis practice parameter for Canada (Ellis AK et al., Allergy Asthma Clin Immunol 2024;20:45)",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11311964/",
+      "publishedDate": "2024-08-08"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Corticostéroïdes intranasaux et antihistaminiques",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "weight_kg",
+      "type": "number",
+      "unit": "kg",
+      "label": { "fr": "Poids du patient (kg)", "en": "Patient weight (kg)" },
+      "showWhen": { "ageMax": 17 }
+    },
+    {
+      "id": "anaphylaxis_angioedema_asthma_flare",
+      "type": "boolean",
+      "label": {
+        "fr": "Angio-œdème facial/laryngé, stridor, urticaire avec dyspnée ou crise d’asthme aiguë ?",
+        "en": "Facial/laryngeal angioedema, stridor, urticaria with dyspnea, or acute asthma flare?"
+      }
+    },
+    {
+      "id": "unilateral_epistaxis_csf_facial_pain",
+      "type": "boolean",
+      "label": {
+        "fr": "Obstruction unilatérale fixe, épistaxis répétée, rhinorrhée claire unilatérale post-trauma/chirurgie (LCR) ou douleur sinusale sévère ?",
+        "en": "Fixed unilateral blockage, recurrent epistaxis, clear unilateral fluid after trauma/surgery (CSF leak), or severe facial pain?"
+      }
+    },
+    {
+      "id": "prior_dx_and_rx_window",
+      "type": "single-select",
+      "label": {
+        "fr": "Diagnostic antérieur de rhinite allergique et ordonnance de référence",
+        "en": "Prior allergic rhinitis diagnosis and reference prescription window"
+      },
+      "options": [
+        { "value": "within-5yr", "label": { "fr": "Diagnostic établi et ordonnance <= 5 ans", "en": "Established diagnosis and Rx <= 5 years" } },
+        { "value": "first-or-over-5yr", "label": { "fr": "Première présentation typique ou ordonnance > 5 ans", "en": "First typical presentation or Rx > 5 years" } }
+      ]
+    },
+    {
+      "id": "symptom_severity_pattern",
+      "type": "single-select",
+      "label": {
+        "fr": "Intensité et fréquence des symptômes nasaux",
+        "en": "Nasal symptom severity and persistence"
+      },
+      "options": [
+        { "value": "mild-intermittent", "label": { "fr": "Légers et intermittents (< 4 j/semaine ou < 4 semaines)", "en": "Mild and intermittent (< 4 days/week or < 4 weeks)" } },
+        { "value": "moderate-severe-persistent", "label": { "fr": "Modérés à sévères, persistants ou congestion prédominante", "en": "Moderate-to-severe, persistent, or congestion-predominant" } },
+        { "value": "refractory-to-monotherapy", "label": { "fr": "Réfractaires à un corticostéroïde intranasal seul bien utilisé", "en": "Refractory to properly used intranasal corticosteroid monotherapy" } }
+      ]
+    },
+    {
+      "id": "topical_decongestant_overuse",
+      "type": "boolean",
+      "label": {
+        "fr": "Utilisation d’oxymétazoline ou xylométazoline intranasale depuis > 3 à 5 jours consécutifs (rhinite médicamenteuse) ?",
+        "en": "Using intranasal oxymetazoline or xylometazoline for > 3 to 5 consecutive days (rhinitis medicamentosa)?"
+      }
+    },
+    {
+      "id": "elderly_driving_or_fall_risk",
+      "type": "boolean",
+      "label": {
+        "fr": "Âge >= 65 ans, conduite automobile/machines ou vulnérabilité anticholinergique/chute ?",
+        "en": "Age >= 65 years, driving/machinery operation, or anticholinergic/fall vulnerability?"
+      }
+    },
+    {
+      "id": "uncontrolled_htn_or_cvd",
+      "type": "boolean",
+      "label": {
+        "fr": "Hypertension non maîtrisée, coronaropathie, glaucome ou hyperthyroïdie (contre-indication aux décongestionnants oraux) ?",
+        "en": "Uncontrolled hypertension, coronary disease, glaucoma, or hyperthyroidism (oral decongestant precaution)?"
+      }
+    },
+    {
+      "id": "pregnant_or_lactating",
+      "type": "boolean",
+      "label": {
+        "fr": "Grossesse en cours ou allaitement ?",
+        "en": "Current pregnancy or breastfeeding?"
+      },
+      "showWhen": { "sex": ["female"] }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "anaphylaxis-asthma-emergency",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Anaphylaxie, angio-œdème ou crise d’asthme aiguë — composer immédiatement le 911.",
+        "en": "Anaphylaxis, angioedema, or acute asthma flare — call 911 immediately."
+      },
+      "when": { "questionId": "anaphylaxis_angioedema_asthma_flare", "equals": true },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "unilateral-epistaxis-csf-referral",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Obstruction unilatérale, épistaxis récurrente, fuite suspectée de LCR ou douleur faciale sévère — évaluation médicale/ORL rapide.",
+        "en": "Unilateral obstruction, recurrent epistaxis, suspected CSF leak, or severe facial pain — prompt medical/ENT assessment."
+      },
+      "when": { "questionId": "unilateral_epistaxis_csf_facial_pain", "equals": true },
+      "citationRef": "canadian-ar-2024"
+    },
+    {
+      "code": "pediatric-under-2-referral",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Enfant de moins de 2 ans — évaluation médicale requise.",
+        "en": "Child under 2 years of age — medical evaluation required."
+      },
+      "when": { "questionId": "age_years", "lte": 1.99 },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "pl41-to-pl67-prior-rx-check",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Première présentation ou ordonnance > 5 ans : sous le PL 41 antérieur au 2026-12-09, une ordonnance <= 5 ans était requise; dès le 2026-12-09 (PL 67), la prescription autonome s’applique (Règle 30).",
+        "en": "First presentation or Rx > 5 yr: pre-2026-12-09 Bill 41 required Rx <= 5 yr; from 2026-12-09 (Bill 67), autonomous prescribing applies (Rule 30) once alarm signs are ruled out."
+      },
+      "when": { "questionId": "prior_dx_and_rx_window", "equals": "first-or-over-5yr" },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "rhinitis-medicamentosa-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Risque de rhinite médicamenteuse : cesser oxymétazoline/xylométazoline (limite stricte <= 3–5 j) et relayer par CSI intranasal + irrigation saline.",
+        "en": "Rhinitis medicamentosa risk: stop oxymetazoline/xylometazoline (strict <= 3–5 d cap) and bridge with INCS + saline irrigation."
+      },
+      "when": { "questionId": "topical_decongestant_overuse", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "avoid-first-gen-sedating-ah",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Éviter tout antihistaminique sédatif de 1re génération (diphenhydramine, chlorphéniramine, hydroxyzine) — critères de Beers, somnolence et risque de chute/accident.",
+        "en": "Strictly avoid 1st-gen sedating antihistamines (diphenhydramine, chlorpheniramine, hydroxyzine) — Beers criteria, sedation, and fall/driving risk."
+      },
+      "when": { "questionId": "elderly_driving_or_fall_risk", "equals": true },
+      "citationRef": "canadian-ar-2024"
+    },
+    {
+      "code": "avoid-oral-decongestant-htn",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Éviter la pseudoéphédrine et la phényléphrine orales en HTA non maîtrisée, coronaropathie ou grossesse.",
+        "en": "Avoid oral pseudoephedrine and phenylephrine in uncontrolled hypertension, cardiovascular disease, or pregnancy."
+      },
+      "when": { "questionId": "uncontrolled_htn_or_cvd", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "pregnancy-lactation-ar-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Grossesse/allaitement : privilégier l’irrigation saline; si besoin, budésonide intranasal ou cétirizine/loratadine (éviter décongestionnants au 1er trimestre).",
+        "en": "Pregnancy/lactation: prioritize nasal saline; if needed, budesonide nasal spray or cetirizine/loratadine (avoid oral decongestants in 1st trimester)."
+      },
+      "when": { "questionId": "pregnant_or_lactating", "equals": true },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "ar-therapy-tier-score",
+      "name": {
+        "fr": "Stratification thérapeutique de la rhinite allergique",
+        "en": "Allergic Rhinitis Stepwise Therapy Stratification"
+      },
+      "description": {
+        "fr": "Oriente entre monothérapie orale/nasale (légère intermittente), corticostéroïde intranasal de 1re intention (modérée/persistante) et association INAH/CSI (réfractaire).",
+        "en": "Guides selection among 2nd-gen OAH or INCS (mild intermittent), first-line INCS (moderate-severe/persistent), and INAH/INCS combination (refractory)."
+      },
+      "citationRef": "canadian-ar-2024",
+      "items": [
+        {
+          "id": "ar-mild",
+          "questionId": "symptom_severity_pattern",
+          "label": { "fr": "Symptômes légers et intermittents (+1)", "en": "Mild intermittent symptoms (+1)" },
+          "points": 1,
+          "when": { "questionId": "symptom_severity_pattern", "equals": "mild-intermittent" }
+        },
+        {
+          "id": "ar-mod-severe",
+          "questionId": "symptom_severity_pattern",
+          "label": { "fr": "Symptômes modérés à sévères ou persistants (+3)", "en": "Moderate-to-severe or persistent symptoms (+3)" },
+          "points": 3,
+          "when": { "questionId": "symptom_severity_pattern", "equals": "moderate-severe-persistent" }
+        },
+        {
+          "id": "ar-refractory",
+          "questionId": "symptom_severity_pattern",
+          "label": { "fr": "Échec d’un CSI intranasal bien utilisé (+5)", "en": "Refractory to properly used INCS monotherapy (+5)" },
+          "points": 5,
+          "when": { "questionId": "symptom_severity_pattern", "equals": "refractory-to-monotherapy" }
+        },
+        {
+          "id": "ar-rebound-congestion",
+          "questionId": "topical_decongestant_overuse",
+          "label": { "fr": "Surutilisation de décongestionnant topique nécessitant un relais CSI (+1)", "en": "Topical decongestant overuse requiring INCS bridge (+1)" },
+          "points": 1,
+          "when": { "questionId": "topical_decongestant_overuse", "equals": true }
+        }
+      ],
+      "bands": [
+        {
+          "id": "ar-step-incomplete",
+          "minScore": 0,
+          "maxScore": 0,
+          "label": { "fr": "Évaluation incomplète (0)", "en": "Incomplete assessment (0)" },
+          "recommendation": {
+            "fr": "Compléter l’évaluation de la sévérité et de la persistance des symptômes nasaux avant de choisir le palier thérapeutique.",
+            "en": "Complete nasal symptom severity and persistence screening before selecting a therapy tier."
+          }
+        },
+        {
+          "id": "ar-step-mild",
+          "minScore": 1,
+          "maxScore": 2,
+          "label": { "fr": "Palier 1 — Rhinite légère intermittente (1–2)", "en": "Step 1 — Mild intermittent AR (1–2)" },
+          "recommendation": {
+            "fr": "Antihistaminique oral non sédatif de 2e génération ou corticostéroïde intranasal (selon préférence) + irrigation saline.",
+            "en": "Second-generation non-sedating oral antihistamine or intranasal corticosteroid (guided by patient preference) plus saline irrigation."
+          }
+        },
+        {
+          "id": "ar-step-mod-severe",
+          "minScore": 3,
+          "maxScore": 4,
+          "label": { "fr": "Palier 2 — Rhinite modérée/persistante (3–4)", "en": "Step 2 — Moderate/persistent AR (3–4)" },
+          "recommendation": {
+            "fr": "Corticostéroïde intranasal en 1re intention (vaporiser latéralement hors de la cloison nasale) + arrêt de tout décongestionnant topique.",
+            "en": "First-line intranasal corticosteroid (aim spray laterally away from nasal septum) and stop any overused topical decongestant."
+          }
+        },
+        {
+          "id": "ar-step-combo",
+          "minScore": 5,
+          "maxScore": 10,
+          "label": { "fr": "Palier 3 — Rhinite réfractaire (5+)", "en": "Step 3 — Refractory AR (5+)" },
+          "recommendation": {
+            "fr": "Vaporisateur combiné antihistaminique/corticostéroïde intranasal (azélastine-fluticasone ou olopatadine-mométasone), supérieur à CSI + AH2 oral.",
+            "en": "Single-device combination INAH/INCS spray (azelastine-fluticasone or olopatadine-mometasone), superior to INCS plus oral antihistamine."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-anaphylaxis-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence immédiate / 911 — Anaphylaxie ou crise d’asthme", "en": "Immediate emergency / 911 — Anaphylaxis or asthma flare" },
+      "rationale": {
+        "fr": "Signes d’atteinte respiratoire ou d’angio-œdème menaçant les voies aériennes.",
+        "en": "Signs of airway compromise, angioedema, or acute severe bronchospasm."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "id": "refer-md-alarm-or-infant",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale — Signe d’alarme ORL ou âge < 2 ans", "en": "Medical referral — ENT alarm sign or age < 2 years" },
+      "rationale": {
+        "fr": "Exclusion d’une masse, sinusite compliquée, fuite de LCR, épistaxis récurrente ou évaluation pédiatrique < 2 ans.",
+        "en": "Rule out structural lesion, complicated sinusitis, CSF leak, recurrent epistaxis, or evaluate child < 2 years."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "canadian-ar-2024"
+    },
+    {
+      "id": "initiate-combo-in-refractory",
+      "priority": 30,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer vaporisateur combiné INAH/CSI (>= 6 ans) ou optimiser technique", "en": "Initiate combination INAH/INCS nasal spray (>= 6 yr) or verify technique" },
+      "rationale": {
+        "fr": "Chez les patients >= 6 ans réfractaires au CSI seul (avec technique vérifiée et sans signe d’alarme), le combo INAH/CSI offre un soulagement supérieur et rapide (15–30 min).",
+        "en": "When >= 6 yr and refractory to verified INCS monotherapy (without alarm signs), single-device INAH/INCS provides rapid onset (15–30 min) and superior relief."
+      },
+      "when": {
+        "all": [
+          { "calculatorId": "ar-therapy-tier-score", "gte": 5 },
+          { "questionId": "age_years", "gte": 6 },
+          { "questionId": "anaphylaxis_angioedema_asthma_flare", "equals": false },
+          { "questionId": "unilateral_epistaxis_csf_facial_pain", "equals": false },
+          { "questionId": "symptom_severity_pattern", "equals": "refractory-to-monotherapy" }
+        ]
+      },
+      "citationRef": "canadian-ar-2024"
+    },
+    {
+      "id": "initiate-incs-or-oah",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer CSI intranasal (ou AH2 non sédatif) + hygiène nasale", "en": "Initiate INCS (or 2nd-gen non-sedating OAH) + nasal saline" },
+      "rationale": {
+        "fr": "Tableau allergique typique (>= 2 ans) sans exclusion : CSI en 1re intention si congestion ou persistance; AH2 non sédatif si symptômes légers/intermittents ou préférence patient (vérifier date PL 67 2026-12-09 si pas d’ordonnance <= 5 ans).",
+        "en": "Classic allergic rhinitis (>= 2 yr) without exclusions: first-line INCS for congestion/persistent symptoms, or 2nd-gen non-sedating OAH for mild intermittent disease (verify 2026-12-09 Bill 67 effective date if no <= 5 yr Rx)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 2 },
+          { "questionId": "anaphylaxis_angioedema_asthma_flare", "equals": false },
+          { "questionId": "unilateral_epistaxis_csf_facial_pain", "equals": false },
+          { "questionId": "symptom_severity_pattern", "in": ["mild-intermittent", "moderate-severe-persistent", "refractory-to-monotherapy"] }
+        ]
+      },
+      "citationRef": "canadian-ar-2024"
+    },
+    {
+      "id": "fallback-saline-and-avoidance",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Irrigation saline isotonique et contrôle environnemental", "en": "Isotonic saline irrigation and allergen avoidance" },
+      "rationale": {
+        "fr": "Mesures de base sûres à tout âge et réévaluation si les symptômes persistent ou s’aggravent.",
+        "en": "Safe baseline care while clarifying triggers and arranging medical follow-up if symptoms persist."
+      },
+      "when": { "fallback": true },
+      "citationRef": "canadian-ar-2024"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "intranasal-corticosteroids",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Mometasone / Fluticasone / Budesonide / Ciclesonide",
+      "route": "Intranasal spray",
+      "regimen": {
+        "fr": "Mométasone 50 mcg (2 vap/narine DIE >= 12 ans; 1 vap 3–11 ans), fluticasone furoate (>= 2 ans) ou propionate (>= 4 ans), budésonide (>= 6 ans), ciclésonide (>= 6 ans RAS, >= 12 ans RAP; >= 12 ans au Canada)",
+        "en": "Mometasone 50 mcg (2 sprays/nostril daily >= 12 y; 1 spray 3–11 y), fluticasone furoate (>= 2 y) or propionate (>= 4 y), budesonide (>= 6 y), ciclesonide (>= 6 y SAR, >= 12 y PAR; >= 12 y Canadian label)"
+      },
+      "duration": { "fr": "Quotidien durant la saison ou en continu si apériodique", "en": "Daily throughout allergy season or continuously if perennial" },
+      "cautions": {
+        "fr": "Diriger l’embout latéralement vers le coin externe de l’œil (loin de la cloison nasale; main droite -> narine gauche) pour éviter épistaxis et perforation septale. Effet maximal en 1–2 semaines.",
+        "en": "Aim nozzle laterally toward outer eye corner (away from nasal septum; opposite hand to nostril) to prevent epistaxis and septal injury. Full effect takes 1–2 weeks."
+      },
+      "citationRef": "canadian-ar-2024"
+    },
+    {
+      "id": "second-gen-oral-antihistamines",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Cetirizine / Loratadine / Fexofenadine / Bilastine / Rupatadine",
+      "route": "PO",
+      "regimen": {
+        "fr": "Bilastine 10 mg DIE (4–11 ans et >= 16 kg), 20 mg DIE (>= 12 ans); rupatadine liq. 2,5 mg (10–25 kg) ou 5 mg (>= 25 kg) DIE (2–11 ans), 10 mg DIE (>= 12 ans); cétirizine 2,5–5 mg/j (2–5 ans), 5–10 mg DIE (>= 6 ans); loratadine 5 mg (2–9 ans / <= 30 kg), 10 mg (>= 10 ans / > 30 kg); fexofénadine 30 mg BID (6–11 ans), 60 mg BID ou 180 mg DIE (>= 12 ans)",
+        "en": "Bilastine 10 mg daily (4–11 y & >= 16 kg), 20 mg daily (>= 12 y); rupatadine liquid 2.5 mg (10–25 kg) or 5 mg (>= 25 kg) daily (2–11 y), 10 mg daily (>= 12 y); cetirizine 2.5–5 mg/d (2–5 y), 5–10 mg daily (>= 6 y); loratadine 5 mg (2–9 y / <= 30 kg), 10 mg (>= 10 y / > 30 kg); fexofenadine 30 mg BID (6–11 y), 60 mg BID or 180 mg daily (>= 12 y)"
+      },
+      "duration": { "fr": "Au besoin ou quotidien durant l’exposition", "en": "As needed or daily during allergen exposure" },
+      "cautions": {
+        "fr": "Agents peu/non sédatifs privilégiés (fexofénadine/bilastine sans somnolence; bilastine à jeun sans jus de fruit; rupatadine à éviter avec inhibiteurs CYP3A4). Proscrire les antihistaminiques de 1re génération en gériatrie/conduite.",
+        "en": "Prefer non-sedating 2nd-gen agents (fexofenadine/bilastine least sedating; take bilastine fasting without juice; avoid CYP3A4 inhibitors with rupatadine). Avoid 1st-gen sedating antihistamines in older adults/drivers."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "combo-intranasal-inah-incs",
+      "line": "second-line",
+      "population": "all",
+      "medicationInn": "Azelastine-Fluticasone / Olopatadine-Mometasone",
+      "route": "Intranasal spray",
+      "regimen": {
+        "fr": "Azélastine/fluticasone 137/50 mcg : 1 vap/narine BID (>= 6 ans), ou olopatadine/mométasone : 1 vap/narine BID (6–11 ans) ou 2 vap/narine BID (>= 12 ans)",
+        "en": "Azelastine/fluticasone 137/50 mcg: 1 spray/nostril BID (>= 6 y), or olopatadine/mometasone: 1 spray/nostril BID (6–11 y) or 2 sprays/nostril BID (>= 12 y)"
+      },
+      "duration": { "fr": "Traitement continu durant les poussées modérées à sévères", "en": "Daily use during moderate-to-severe or refractory flares" },
+      "cautions": {
+        "fr": "Association en dispositif unique plus efficace que CSI + AH oral selon les lignes directrices canadiennes 2024; début d’action en 15–30 min. Incliner la tête légèrement vers l’avant pour limiter l’arrière-goût amer.",
+        "en": "Single-device combination outperforms INCS + oral antihistamine per 2024 Canadian guidelines; 15–30 min onset. Tilt head slightly forward to minimize bitter aftertaste."
+      },
+      "citationRef": "canadian-ar-2024"
+    },
+    {
+      "id": "topical-decongestant-short-bridge",
+      "line": "supportive",
+      "population": "adult",
+      "medicationInn": "Oxymetazoline / Xylometazoline",
+      "route": "Intranasal spray",
+      "regimen": {
+        "fr": "Oxymétazoline 0,05 % ou xylométazoline 0,1 % : 1–2 vap/narine BID–TID en pont court terme si congestion extrême",
+        "en": "Oxymetazoline 0.05% or xylometazoline 0.1%: 1–2 sprays/nostril BID–TID as brief bridge for severe acute congestion"
+      },
+      "duration": { "fr": "STRICTEMENT <= 3 à 5 jours consécutifs", "en": "STRICTLY <= 3 to 5 consecutive days" },
+      "cautions": {
+        "fr": "Dépasser 3–5 jours provoque une rhinite médicamenteuse (congestion rebond). Éviter chez < 6–12 ans selon la concentration, en grossesse et en HTA non maîtrisée.",
+        "en": "Use beyond 3–5 days induces rhinitis medicamentosa (rebound congestion). Avoid in children < 6–12 y per label, pregnancy, and uncontrolled hypertension."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "pregnancy-ar-options",
+      "line": "special-population",
+      "population": "pregnancy",
+      "medicationInn": "Budesonide intranasal / Cetirizine / Loratadine",
+      "route": "Intranasal / PO",
+      "regimen": {
+        "fr": "Irrigation saline d’abord; si insuffisant, budésonide intranasal 64 mcg 1–2 vap/narine DIE, ou cétirizine 10 mg / loratadine 10 mg PO DIE",
+        "en": "Saline irrigation first; if inadequate, intranasal budesonide 64 mcg 1–2 sprays/nostril daily, or cetirizine 10 mg / loratadine 10 mg PO daily"
+      },
+      "duration": { "fr": "Dose minimale efficace pendant la période symptomatique", "en": "Lowest effective dose during symptomatic period" },
+      "cautions": {
+        "fr": "Éviter les décongestionnants oraux (pseudoéphédrine, phényléphrine) durant la grossesse, particulièrement au 1er trimestre.",
+        "en": "Avoid oral decongestants (pseudoephedrine, phenylephrine) during pregnancy, particularly in the first trimester."
+      },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "saline-nasal-irrigation",
+      "label": {
+        "fr": "Irrigation nasale isotonique quotidienne (eau distillée, stérile ou bouillie 3–5 min et refroidie — jamais l’eau du robinet non bouillie) avant la vaporisation du CSI pour dégager les sécrétions.",
+        "en": "Daily isotonic nasal saline irrigation (distilled, sterile, or boiled 3–5 min and cooled water — never unboiled tap water) prior to INCS spray to clear allergens and mucus."
+      },
+      "citationRef": "canadian-ar-2024"
+    },
+    {
+      "id": "allergen-environmental-control",
+      "label": {
+        "fr": "Mesures d’évitement : housses anti-acariens, lavage hebdomadaire à l’eau chaude, fenêtres fermées lors des pics de pollen, douche/changement de vêtements au retour et filtration HEPA.",
+        "en": "Allergen control: dust-mite mattress/pillow covers, hot-water bedding wash, keeping windows shut during high pollen counts, showering after outdoor exposure, and HEPA filtration."
+      },
+      "citationRef": "canadian-ar-2024"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-1-2wk-incs-technique",
+      "timeframe": { "fr": "1 à 2 semaines", "en": "1 to 2 weeks" },
+      "criteria": {
+        "fr": "Évaluation de l’efficacité du CSI (pic à 1–2 sem.), vérification de la technique latérale (absence d’épistaxis) et sevrage réussi d’un éventuel décongestionnant topique.",
+        "en": "Evaluate INCS symptom response (1–2 wk peak), confirm lateral spray technique (no epistaxis), and confirm successful topical decongestant discontinuation."
+      },
+      "actionIfNotImproved": {
+        "fr": "Corriger la technique d’application/irrigation saline ou passer vers l’association intranasale INAH/CSI si observance adéquate.",
+        "en": "Correct spray/saline technique or escalate to combination INAH/INCS nasal spray if adherence is confirmed."
+      },
+      "citationRef": "canadian-ar-2024"
+    },
+    {
+      "id": "followup-4wk-allergist-referral",
+      "timeframe": { "fr": "4 semaines", "en": "4 weeks" },
+      "criteria": {
+        "fr": "Maîtrise globale nasale/oculaire et vérification de l’absence de symptômes asthmatiques associés.",
+        "en": "Overall nasal/ocular symptom control and screening for comorbid lower-airway asthma symptoms."
+      },
+      "actionIfNotImproved": {
+        "fr": "Référer au médecin ou allergologue pour tests cutanés/IgE spécifiques et considération d’immunothérapie allergénique (sublinguale ou sous-cutanée).",
+        "en": "Refer to physician or allergist for skin-prick/specific-IgE testing and consideration of allergen immunotherapy (SLIT or SCIT)."
+      },
+      "citationRef": "canadian-ar-2024"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "screen-anaphylaxis-and-unilateral",
+      "label": { "fr": "Exclure anaphylaxie/asthme aigu (911) et signes d’alarme unilatéraux, épistaxis ou fuite de LCR.", "en": "Rule out anaphylaxis/acute asthma (911) and unilateral obstruction, epistaxis, or CSF leak." },
+      "citationRef": "canadian-ar-2024"
+    },
+    {
+      "id": "teach-lateral-spray-and-saline",
+      "label": { "fr": "Enseigner la vaporisation latérale hors cloison nasale et l’irrigation saline avec eau sûre.", "en": "Demonstrate lateral nasal spray aim away from septum and safe-water saline irrigation." },
+      "citationRef": "canadian-ar-2024"
+    },
+    {
+      "id": "prevent-sedating-and-rebound",
+      "label": { "fr": "Éviter les antihistaminiques sédatifs (Beers/conduite) et limiter oxymétazoline/xylométazoline à <= 3–5 j.", "en": "Avoid 1st-gen sedating antihistamines (Beers/driving) and cap oxymetazoline/xylometazoline at <= 3–5 d." },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "actionTemplates": [
+    {
+      "id": "record-ar-care-plan",
+      "label": { "fr": "Consigner l’évaluation, l’option choisie et l’enseignement technique au dossier chiffré local.", "en": "Record assessment, selected therapy, and spray technique counseling in local encrypted file." }
+    },
+    {
+      "id": "notify-prescriber-ar",
+      "label": { "fr": "Transmettre l’avis de prescription ou de référence au médecin traitant / IPS.", "en": "Transmit prescription notice or referral summary to treating physician / NP." }
+    }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-rhinite-allergique"
+  ]
+}

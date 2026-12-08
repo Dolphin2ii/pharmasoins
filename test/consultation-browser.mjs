@@ -755,20 +755,18 @@ try {
 
   // ---- 10. grouped pharmacist workspace ----
   const publicProfessional = fs.readFileSync(new URL('../site/professionnel.html', import.meta.url), 'utf8');
-  const professionalCta = publicProfessional.match(/<a class="button" href="(\/connexion)">Se connecter<\/a>/);
+  const professionalCta = publicProfessional.match(/<a class="button" id="open-workspace-link" href="(\/tableau)">Ouvrir le dossier de ma pharmacie<\/a>/);
   const connexionPage = fs.readFileSync(new URL('../site/connexion.html', import.meta.url), 'utf8');
-  const existingLink = publicProfessional.match(/<a href="(\/equipe)">/);
   const connexionClosed = connexionPage.match(/<p id="connexion-closed"[^>]*>([\s\S]*?)<\/p>/);
-  check('the public professional page opens the real pharmacy sign-in, not the directory',
-    Boolean(professionalCta) && professionalCta?.[1] === '/connexion', professionalCta?.[1] ?? '');
-  check('phone sign-in fails closed until configured and keeps the existing-access link',
+  check('the public professional page opens the shared folder workspace, not the retired equipe route',
+    Boolean(professionalCta) && professionalCta?.[1] === '/tableau' && !publicProfessional.includes('href="/equipe"'),
+    professionalCta?.[1] ?? '');
+  check('phone sign-in fails closed until configured',
     /<form id="connexion-form"[^>]*\bhidden\b/.test(connexionPage)
       && connexionPage.includes('id="login-phone"')
       && connexionPage.includes('id="login-password"')
       && connexionPage.includes('href="/inscription"')
-      && /La connexion pharmacie en ligne n[’']est pas encore ouverte/.test(connexionClosed?.[1] ?? '')
-      && Boolean(existingLink),
-    existingLink?.[1] ?? '');
+      && /La connexion pharmacie en ligne n[’']est pas encore ouverte/.test(connexionClosed?.[1] ?? ''));
   // The central page must not advertise a route only the pharmacy's own connector serves.
   check('the central professional page does not link the pharmacy-local staff route', !/href="\/consultation\/(?:staff|equipe)"/.test(publicProfessional));
   const professionalEntry = await newPage({ width: 1440, height: 900 });

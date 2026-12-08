@@ -17,10 +17,16 @@ import { onRequest as pagesStatus } from '../functions/status.js';
 import { onRequest as pagesMcp } from '../functions/mcp.js';
 import { onRequest as pagesDonateCheckout } from '../functions/api/donate/checkout.js';
 import { onRequest as pagesEmailReceipt } from '../functions/api/email-receipt.js';
+import { onRequest as pagesDirectLink } from '../functions/api/direct-link.js';
 import { onRequest as pagesAiQuestions } from '../functions/api/ai/questions.js';
 import { onRequest as pagesAiAnalyze } from '../functions/api/ai/analyze.js';
 import { onRequest as pagesAiAssist } from '../functions/api/ai/assist.js';
 import { onRequest as pagesAiTranslate } from '../functions/api/ai/translate.js';
+import { onRequest as pagesAiStatus } from '../functions/api/ai/status.js';
+import { onRequest as pagesAiTest } from '../functions/api/ai/test.js';
+import { onRequest as pagesAiOpenRouterExchange } from '../functions/api/ai/openrouter-exchange.js';
+import { onRequest as pagesPlacesSearch } from '../functions/api/places/search.js';
+import { onRequest as pagesPlacesDetail } from '../functions/api/places/detail.js';
 import { onRequest as pagesShortLink } from '../functions/p/[id].js';
 import { decodeTelnyxPublicKey, onRequest as pagesTelnyxFaxWebhook } from '../functions/api/telnyx/fax-webhook.js';
 import { qrMatrix } from '../clinical/qr.mjs';
@@ -150,12 +156,20 @@ async function start({ replace = false } = {}) {
   throw new Error('Preview did not start. See data/loopback-preview.log.');
 }
 
-async function bodyOf(request) {
+function maxBodyBytesForPath(pathname) {
+  if (pathname === '/api/ai/analyze' || pathname === '/api/ai/assist'
+    || pathname === '/relay/v1/handoff/pharmacy-ai-analyze' || pathname === '/relay/v1/handoff/pharmacy-ai-assist') {
+    return 4 * 1024 * 1024;
+  }
+  return 512 * 1024;
+}
+
+async function bodyOf(request, maxBytes = 512 * 1024) {
   const chunks = [];
   let size = 0;
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > 512 * 1024) throw new Error('request-too-large');
+    if (size > maxBytes) throw new Error('request-too-large');
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);
@@ -199,6 +213,9 @@ const RECEIPT_PATH = /^\/relay\/v1\/handoff\/(requests|replace|edit|renew|follow
 
 async function send(response, result, method, rewriteReceipt = false, receiptOrigin = ORIGIN) {
   const headers = Object.fromEntries(result.headers);
+  if (!headers['content-security-policy']) {
+    headers['content-security-policy'] = "default-src 'none'; frame-ancestors 'none'";
+  }
   delete headers['content-length'];
   const cookies = result.headers.getSetCookie();
   if (cookies.length) headers['set-cookie'] = cookies;
@@ -300,9 +317,14 @@ async function serveLan(host) {
       for (const name of ['content-type', 'cookie', 'sec-fetch-site']) {
         if (request.headers[name]) headers.set(name, request.headers[name]);
       }
+      if (pathname.startsWith('/api/ai/') || /^\/relay\/v1\/handoff\/pharmacy-ai-/.test(pathname)) {
+        for (const aiHdr of ['x-ps-ai-provider', 'x-ps-ai-key', 'x-ps-ai-model', 'x-ps-ai-zdr', 'x-ps-ai-reasoning']) {
+          if (request.headers[aiHdr]) headers.set(aiHdr, request.headers[aiHdr]);
+        }
+      }
       if (write) headers.set('origin', ORIGIN);
       const result = await fetch(ORIGIN + url.pathname + url.search, {
-        method: request.method, headers, body: write ? await bodyOf(request) : undefined, redirect: 'manual',
+        method: request.method, headers, body: write ? await bodyOf(request, maxBodyBytesForPath(pathname)) : undefined, redirect: 'manual',
       });
       const receipt = RECEIPT_PATH.test(pathname);
       await send(response, result, request.method, receipt, lan.origin);
@@ -350,10 +372,30 @@ async function serve({ replace = false } = {}) {
   const openCodeGoKey = process.env.OPENCODE_GO_API_KEY || '';
   const openCodeGoBaseUrl = process.env.OPENCODE_GO_BASE_URL || '';
   const openCodeGoModel = process.env.OPENCODE_GO_MODEL || '';
+  const placesEnv = {
+    GOOGLE_PLACES_API_KEY: placesKey,
+    PLACES_STUB: placesStub ? '1' : '',
+  };
   const aiEnv = {
     OPENCODE_GO_API_KEY: openCodeGoKey,
     OPENCODE_GO_BASE_URL: openCodeGoBaseUrl,
     OPENCODE_GO_MODEL: openCodeGoModel,
+    AI_ROUTING_MODE: process.env.AI_ROUTING_MODE || '',
+    GROQ_API_KEY: process.env.GROQ_API_KEY || '',
+    GROQ_BASE_URL: process.env.GROQ_BASE_URL || '',
+    GROQ_MODEL: process.env.GROQ_MODEL || '',
+    GROQ_ZDR_ENABLED: process.env.GROQ_ZDR_ENABLED || '',
+    ZAI_API_KEY: process.env.ZAI_API_KEY || '',
+    ZAI_BASE_URL: process.env.ZAI_BASE_URL || '',
+    ZAI_MODEL: process.env.ZAI_MODEL || '',
+    OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY || '',
+    OPENROUTER_MODEL: process.env.OPENROUTER_MODEL || '',
+    MCP_ORIGIN: process.env.MCP_ORIGIN || '',
+    PHARMASOINS_MCP_ORIGIN: process.env.PHARMASOINS_MCP_ORIGIN || '',
+    AIPHARM_READER_TOKEN: process.env.AIPHARM_READER_TOKEN || '',
+    DKG_API_URL: process.env.DKG_API_URL || '',
+    DKG_API_TOKEN: process.env.DKG_API_TOKEN || '',
+    PHARMASOINS_DKG_GRAPH_ID: process.env.PHARMASOINS_DKG_GRAPH_ID || '',
   };
   const donateEnv = {
     PUBLIC_ORIGIN: ORIGIN,
@@ -384,6 +426,16 @@ async function serve({ replace = false } = {}) {
     OPENCODE_GO_API_KEY: openCodeGoKey,
     OPENCODE_GO_BASE_URL: openCodeGoBaseUrl,
     OPENCODE_GO_MODEL: openCodeGoModel,
+    AI_ROUTING_MODE: aiEnv.AI_ROUTING_MODE,
+    GROQ_API_KEY: aiEnv.GROQ_API_KEY,
+    GROQ_BASE_URL: aiEnv.GROQ_BASE_URL,
+    GROQ_MODEL: aiEnv.GROQ_MODEL,
+    GROQ_ZDR_ENABLED: aiEnv.GROQ_ZDR_ENABLED,
+    ZAI_API_KEY: aiEnv.ZAI_API_KEY,
+    ZAI_BASE_URL: aiEnv.ZAI_BASE_URL,
+    ZAI_MODEL: aiEnv.ZAI_MODEL,
+    OPENROUTER_API_KEY: aiEnv.OPENROUTER_API_KEY,
+    OPENROUTER_MODEL: aiEnv.OPENROUTER_MODEL,
   });
   console.log(placesStub ? 'Places: local stub (set GOOGLE_PLACES_API_KEY to test live lookup)' : 'Places: live (Google Places key loaded)');
   console.log(resendKey.trim().length >= 10 ? 'Email: live (Resend key loaded)' : 'Email: simulated (set RESEND_API_KEY and optional RESEND_FROM for live mail)');
@@ -506,8 +558,36 @@ async function serve({ replace = false } = {}) {
         };
         return await send(response, await pagesEmailReceipt({ request: emailRequest, env: emailEnv }), request.method);
       }
+      if (pathname === '/api/direct-link') {
+        const directHeaders = new Headers();
+        for (const [name, value] of Object.entries(request.headers)) {
+          if (value !== undefined && name !== 'host') {
+            directHeaders.set(name, Array.isArray(value) ? value.join(', ') : value);
+          }
+        }
+        const directRequest = new Request(ORIGIN + url.pathname + url.search, {
+          method: request.method,
+          headers: directHeaders,
+          body: write ? await bodyOf(request) : undefined,
+        });
+        const directEnv = {
+          RESEND_API_KEY: resendKey,
+          RESEND_FROM: resendFrom,
+          RESEND_RECEIPT_FROM: process.env.RESEND_RECEIPT_FROM || '',
+          TELNYX_API_KEY: telnyxKey,
+          TELNYX_FROM: telnyxFrom,
+          TELNYX_MESSAGING_PROFILE_ID: telnyxProfileId,
+          CONSULTATION_PHARMACY_MODE: 'isolated-fixtures',
+        };
+        const result = await pagesDirectLink({ request: directRequest, env: directEnv });
+        if (request.method === 'POST' && result.ok) {
+          await logSimulatedEmail(result.clone(), pathname);
+        }
+        return await send(response, result, request.method);
+      }
       if (pathname === '/api/ai/questions' || pathname === '/api/ai/analyze' || pathname === '/api/ai/assist'
-        || pathname === '/api/ai/translate') {
+        || pathname === '/api/ai/translate' || pathname === '/api/ai/status'
+        || pathname === '/api/ai/test' || pathname === '/api/ai/openrouter-exchange') {
         const aiHeaders = new Headers();
         for (const [name, value] of Object.entries(request.headers)) {
           if (value !== undefined && name !== 'host') aiHeaders.set(name, value);
@@ -515,14 +595,35 @@ async function serve({ replace = false } = {}) {
         const aiRequest = new Request(ORIGIN + url.pathname + url.search, {
           method: request.method,
           headers: aiHeaders,
-          body: write ? await bodyOf(request) : undefined,
+          body: write ? await bodyOf(request, maxBodyBytesForPath(pathname)) : undefined,
         });
         const aiHandler = pathname === '/api/ai/questions'
           ? pagesAiQuestions
-          : (pathname === '/api/ai/assist'
+          : pathname === '/api/ai/assist'
             ? pagesAiAssist
-            : (pathname === '/api/ai/translate' ? pagesAiTranslate : pagesAiAnalyze));
+            : pathname === '/api/ai/translate'
+              ? pagesAiTranslate
+              : pathname === '/api/ai/status'
+                ? pagesAiStatus
+                : pathname === '/api/ai/test'
+                  ? pagesAiTest
+                  : pathname === '/api/ai/openrouter-exchange'
+                    ? pagesAiOpenRouterExchange
+                    : pagesAiAnalyze;
         return await send(response, await aiHandler({ request: aiRequest, env: aiEnv }), request.method);
+      }
+      if (pathname === '/api/places/search' || pathname === '/api/places/detail') {
+        const placesHeaders = new Headers();
+        for (const [name, value] of Object.entries(request.headers)) {
+          if (value !== undefined && name !== 'host') placesHeaders.set(name, value);
+        }
+        const placesRequest = new Request(ORIGIN + url.pathname + url.search, {
+          method: request.method,
+          headers: placesHeaders,
+          body: write ? await bodyOf(request) : undefined,
+        });
+        const placesHandler = pathname === '/api/places/detail' ? pagesPlacesDetail : pagesPlacesSearch;
+        return await send(response, await placesHandler({ request: placesRequest, env: placesEnv }), request.method);
       }
       const headers = new Headers();
       for (const [name, value] of Object.entries(request.headers)) {
@@ -530,7 +631,7 @@ async function serve({ replace = false } = {}) {
       }
       if (headers.get('origin') === ORIGIN) headers.set('origin', apex);
       const upstreamRequest = new Request(apex + url.pathname + url.search, {
-        method: request.method, headers, body: write ? await bodyOf(request) : undefined,
+        method: request.method, headers, body: write ? await bodyOf(request, maxBodyBytesForPath(pathname)) : undefined,
       });
       if (pathname.startsWith('/relay/v1/')) {
         const result = await pagesProxy({ request: upstreamRequest, env });

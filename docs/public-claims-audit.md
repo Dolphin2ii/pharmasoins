@@ -87,7 +87,7 @@ URL: https://reclamacie.com/
 
 - Retrieval: public homepage found through web search and directly extracted successfully using Defuddle.
 - Source publication/update date: not established from extracted content. Dates embedded in linked filenames are not proof of current review.
-- Public search rendering identifies “Référence rapide pour pharmacie communautaire”; direct extraction shows activities, prescribing summaries, consultation/deprescribing billing fields, templates and links to documents labelled RAMQ/AQPP.
+- Public search rendering identifies “Référence rapide pour pharmacie communautaire”; direct extraction shows activities, prescribing summaries, consultation/deprescribing billing fields, templates and links to documents labelled RAMQ / Entente MSSS–pharmaciens.
 - Supports describing it as a **practical community-pharmacy reference with clinical/administrative aids and billing summaries**, not solely a billing site.
 - No official-government, OPQ, INESSS or RAMQ authorship/endorsement was established. No inference about the owner's identity, completeness, correctness, update schedule or authority is warranted.
 - Its hosted copies and summaries are leads for locating original sources. A RAMQ-labelled PDF hosted on `reclamacie.com` remains a third-party copy until its provenance/version and applicability are checked against the original. No linked PDF or displayed billing code was verified here.

@@ -1,0 +1,613 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-aphtes-buccaux",
+  "title": {
+    "fr": "Aphtes buccaux (stomatite aphteuse mineure) — PL 41 / PL 67",
+    "en": "Oral Aphthous Ulcers (Minor Canker Sores) — Bill 41 / Bill 67"
+  },
+  "framework": "PL41",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["stomatologie", "orl", "soins-primaires"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Évaluation clinique des ulcérations buccales bénignes (aphtes mineurs < 1 cm) afin d’exclure tout ulcère persistant > 14 jours (carcinome épidermoïde), les formes majeures/herpétiformes ou les maladies systémiques (Behçet, MII), et d’encadrer les soins topiques sécuritaires (triamcinolone, benzydamine, prudence stricte avec la lidocaïne visqueuse) selon la transition PL 41 vers PL 67.",
+    "en": "Clinical assessment of benign minor oral aphthous ulcers (< 1 cm) to rule out non-healing lesions > 14 days (oral squamous cell carcinoma), major/herpetiform variants, and systemic disease (Behçet, IBD), while guiding safe topical therapy (triamcinolone paste, benzydamine rinse, cautious viscous lidocaine) under Québec Bill 41 / Bill 67 alignment."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou orienter vers l’urgence en cas d’œdème des voies aériennes, stridor, incapacité d’avaler la salive/liquides, décollement muqueux étendu (type Stevens-Johnson) ou signes de méthémoglobinémie/toxicité après anesthésique topique (cyanose, dyspnée, convulsions).",
+      "en": "Call 911 or refer immediately to emergency care for airway swelling, stridor, inability to swallow fluids/saliva, widespread blistering mucosal sloughing (Stevens-Johnson-like), or methemoglobinemia/systemic toxicity after topical anesthetics (cyanosis, dyspnea, seizures)."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour un triage infirmier hors des heures d’ouverture lorsque aucun signe d’urgence aiguë n’est présent.",
+      "en": "Direct to Info-Santé 811 for after-hours nursing triage when acute emergency warning signs are absent."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from MedSask minor ailment guidelines for canker sores, Health Canada Drug Product Database (DPD) Canadian monographs and topical anesthetic safety advisories, and OPQ Bill 67 / Bill 41 professional practice framework.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "Initiée sous le cadre PL 41/PL 31 et harmonisée avec le PL 67 et les guides de l’OPQ, l’évaluation des aphtes buccaux bénins permet au pharmacien de prescrire un corticostéroïde topique en pâte dentaire ou un traitement symptomatique adapté après exclusion des ulcères atypiques ou systémiques.",
+      "en": "Originating under Bill 41/Bill 31 and aligned with Bill 67 and OPQ standards, minor aphthous ulcer assessment enables pharmacists to initiate topical dental corticosteroid paste or targeted symptomatic care once atypical or systemic causes are excluded."
+    },
+    "prerequisites": [
+      {
+        "id": "minor-aphthous-phenotype",
+        "label": {
+          "fr": "Ulcère rond ou ovale peu profond (< 1 cm) sur muqueuse non kératinisée (lèvre, joue, plancher buccal), base gris-jaunâtre avec halo érythémateux, évoluant depuis 14 jours ou moins.",
+          "en": "Shallow round or oval ulcer (< 1 cm) on non-keratinized oral mucosa (inner lip, cheek, floor of mouth) with grey-yellow base and red halo, present <= 14 days."
+        },
+        "citationRef": "medsask-minor-ailments"
+      },
+      {
+        "id": "absence-systemic-or-infectious-cause",
+        "label": {
+          "fr": "Absence d’ulcération herpétique active, de candidose buccale non traitée, d’atteinte systémique ou de présentation néoplasique suspecte.",
+          "en": "Absence of active oral herpes, untreated oral candidiasis, systemic inflammatory signs, or suspected neoplastic features."
+        },
+        "citationRef": "opq-pl67"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "non-healing-ulcer-over-14d",
+        "label": {
+          "fr": "Ulcère persistant depuis plus de 14 jours, bordure indurée/surélevée ou lésion indolore chronique (exclure un carcinome épidermoïde buccal par évaluation médicale/dentaire).",
+          "en": "Oral ulcer persisting > 14 days, indurated/raised margin, or painless chronic lesion (must exclude oral squamous cell carcinoma via medical/dental biopsy)."
+        },
+        "citationRef": "medsask-minor-ailments"
+      },
+      {
+        "id": "major-or-herpetiform-ulcers",
+        "label": {
+          "fr": "Aphte majeur (>= 1 cm), profond avec potentiel cicatriciel ou forme herpétiforme regroupant de multiples micro-ulcérations confluentes.",
+          "en": "Major aphthous ulcer (>= 1 cm), deep scarring ulceration, or herpetiform cluster of numerous confluent pinpoint ulcers."
+        },
+        "citationRef": "medsask-minor-ailments"
+      },
+      {
+        "id": "systemic-behcet-ibd-immune",
+        "label": {
+          "fr": "Symptômes systémiques associés : fièvre, perte de poids, ulcères génitaux ou uvéite (maladie de Behçet), diarrhée chronique (MII/cœliaque), carence martiale/B12 ou déficit immunitaire.",
+          "en": "Associated systemic signs: fever, weight loss, genital ulcers or uveitis (Behçet disease), chronic diarrhea (IBD/celiac), iron/B12 deficiency, or immunodeficiency."
+        },
+        "citationRef": "medsask-minor-ailments"
+      },
+      {
+        "id": "pediatric-under-2-lidocaine-exclusion",
+        "label": {
+          "fr": "Enfant âgé de moins de 2 ans : évaluation médicale requise et contre-indication formelle à la lidocaïne visqueuse (risque de méthémoglobinémie, convulsions et aspiration).",
+          "en": "Infant or child under 2 years of age: medical assessment required and strict contraindication to viscous lidocaine (methemoglobinemia, seizure, and aspiration risk)."
+        },
+        "citationRef": "health-canada-dpd"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner la taille, l’aspect, le site et la durée des lésions, l’exclusion des signaux d’alarme (> 14 j, Behçet, MII), le traitement prescrit, les mesures de prudence (lidocaïne/corticoïde) et le suivi à 7–14 jours.",
+        "en": "Document ulcer size, appearance, site, and duration, red-flag exclusion (> 14 d, Behçet, IBD), prescribed therapy, safety warnings (lidocaine/steroid), and 7–14 day follow-up."
+      },
+      {
+        "fr": "Transmettre un avis au médecin traitant, à l’IPS ou au dentiste lorsqu’une ordonnance est amorcée ou qu’une référence diagnostique est requise.",
+        "en": "Send clinical communication to the treating physician, NP, or dentist when initiating a prescription or referring for diagnostic evaluation."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Réconciliation PL 41 vers PL 67 (décrets 1340-2026 et 1341-2026 en vigueur le 2026-12-09) : l’exigence historique de diagnostic antérieur du PL 41 évolue vers une évaluation clinique autonome des affections mineures bénignes selon les critères de l’OPQ et la facturation RAMQ/AQPP active.",
+      "en": "Bill 41 to Bill 67 alignment (Decrees 1340-2026 and 1341-2026 effective 2026-12-09): historical Bill 41 prior-diagnosis constraints transition to clinical-criteria minor-ailment prescribing under OPQ standards and active RAMQ/AQPP billing rules."
+    }
+  },
+  "citations": [
+    {
+      "id": "medsask-minor-ailments",
+      "authority": "MedSask",
+      "title": "Minor Ailment and Self-Care Guidelines — Canker Sores (Oral Aphthous Ulcers)",
+      "url": "https://medsask.usask.ca/professional-practice/minor-ailment-guidelines.php",
+      "publishedDate": "2024-07-29"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Monographies canadiennes et avis sur la lidocaïne visqueuse",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "airway_or_severe_mucosal_sloughing",
+      "type": "boolean",
+      "label": {
+        "fr": "Œdème des voies aériennes, stridor, incapacité d’avaler les liquides, décollement muqueux diffus (type SJS) ou cyanose ?",
+        "en": "Airway swelling, stridor, inability to swallow liquids, diffuse blistering mucosal sloughing (SJS-like), or cyanosis?"
+      }
+    },
+    {
+      "id": "lesion_duration_days",
+      "type": "number",
+      "unit": "days",
+      "label": {
+        "fr": "Durée d’évolution de l’ulcère actuel sans guérison (jours)",
+        "en": "Duration of current unhealed ulcer (days)"
+      }
+    },
+    {
+      "id": "lesion_size_over_1cm_or_herpetiform",
+      "type": "boolean",
+      "label": {
+        "fr": "Lésion >= 1 cm (majeure), > 10 lésions herpétiformes confluentes, bordure indurée/fixe ou ulcère chronique indolore ?",
+        "en": "Lesion >= 1 cm (major ulcer), > 10 herpetiform clustered ulcers, indurated/fixed margin, or painless chronic ulcer?"
+      }
+    },
+    {
+      "id": "systemic_behcet_ibd_or_immune",
+      "type": "boolean",
+      "label": {
+        "fr": "Fièvre, perte de poids, ulcères génitaux ou uvéite (Behçet), diarrhée chronique (MII), anémie ou immunosuppression ?",
+        "en": "Fever, weight loss, genital ulcers or uveitis (Behçet), chronic diarrhea (IBD), anemia, or immunosuppression?"
+      }
+    },
+    {
+      "id": "drug_or_radiation_trigger",
+      "type": "boolean",
+      "label": {
+        "fr": "Exposition suspecte à un médicament ulcérogène ou mucosite (ex. méthotrexate, AINS, nicorandil, chimiothérapie, radiothérapie ORL) ?",
+        "en": "Suspected drug-induced ulcer or mucositis trigger (e.g., methotrexate, NSAIDs, nicorandil, chemotherapy, head-neck radiation)?"
+      }
+    },
+    {
+      "id": "classic_minor_aphthous_ulcer",
+      "type": "boolean",
+      "label": {
+        "fr": "Ulcère douloureux bien délimité (< 1 cm) sur muqueuse mobile (lèvre interne, joue, langue) à centre jaune-gris et halo rouge ?",
+        "en": "Well-demarcated painful shallow ulcer (< 1 cm) on movable mucosa (inner lip, cheek, tongue) with yellow-grey center and red halo?"
+      }
+    },
+    {
+      "id": "severe_eating_pain",
+      "type": "boolean",
+      "label": {
+        "fr": "Douleur buccale importante gênant l’alimentation ou l’hydratation malgré les mesures de base ?",
+        "en": "Severe oral pain impairing eating or hydration despite supportive measures?"
+      }
+    },
+    {
+      "id": "topical_contraindication",
+      "type": "single-select",
+      "label": { "fr": "Précautions ou contre-indications aux traitements topiques", "en": "Topical therapy precautions or contraindications" },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucune contre-indication identifiée", "en": "No contraindication identified" } },
+        { "value": "oral-infection-present", "label": { "fr": "Infection buccale active suspectée (herpès, candidose ou infection bactérienne)", "en": "Suspected active oral infection (herpes, candidiasis, or bacterial infection)" } },
+        { "value": "anesthetic-allergy-or-g6pd", "label": { "fr": "Allergie aux anesthésiques locaux ou risque accru de méthémoglobinémie (déficit en G6PD)", "en": "Local anesthetic allergy or elevated methemoglobinemia risk (G6PD deficiency)" } }
+      ]
+    },
+    {
+      "id": "pregnant_or_lactating",
+      "type": "boolean",
+      "label": {
+        "fr": "Grossesse en cours, possibilité de grossesse ou allaitement ?",
+        "en": "Current pregnancy, possible pregnancy, or breastfeeding?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "airway-or-sjs-emergency",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Obstruction respiratoire, dysphagie totale ou décollement muqueux sévère (SJS) — urgence médicale immédiate / 911.",
+        "en": "Airway compromise, inability to swallow liquids, or severe blistering mucosal sloughing (SJS) — immediate 911 emergency care."
+      },
+      "when": { "questionId": "airway_or_severe_mucosal_sloughing", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "non-healing-ulcer-gt-14d",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Ulcère buccal persistant > 14 jours — référence médicale/dentaire obligatoire pour exclure un carcinome épidermoïde.",
+        "en": "Non-healing oral ulcer > 14 days — mandatory medical/dental evaluation to exclude oral squamous cell carcinoma."
+      },
+      "when": { "questionId": "lesion_duration_days", "gte": 15 },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "code": "major-indurated-or-herpetiform",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Aphte majeur (>= 1 cm), forme herpétiforme étendue ou bordure indurée — évaluation médicale ou dentaire requise.",
+        "en": "Major (>= 1 cm), herpetiform, or indurated/painless lesion — prompt medical or dental assessment required."
+      },
+      "when": { "questionId": "lesion_size_over_1cm_or_herpetiform", "equals": true },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "code": "systemic-behcet-ibd-immune",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Signes systémiques évocateurs (Behçet, MII, fièvre, carence ou immunosuppression) — bilan médical requis.",
+        "en": "Systemic features (Behçet, IBD, fever, deficiency, or immunodeficiency) — medical investigation required."
+      },
+      "when": { "questionId": "systemic_behcet_ibd_or_immune", "equals": true },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "code": "pediatric-under-2-eval",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Enfant < 2 ans — évaluation médicale requise (et interdiction stricte de lidocaïne visqueuse).",
+        "en": "Child < 2 years — medical evaluation required (and strict avoidance of viscous lidocaine)."
+      },
+      "when": { "questionId": "age_years", "lte": 1.9 },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "drug-or-radiation-mucositis",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Ulcération possiblement médicamenteuse ou post-radique — aviser le prescripteur ou l’équipe traitante.",
+        "en": "Possible drug-induced ulcer or radiation mucositis — coordinate prompt prescriber/specialist review."
+      },
+      "when": { "questionId": "drug_or_radiation_trigger", "equals": true },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "code": "active-oral-infection-steroid-ban",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Infection buccale suspectée : ne jamais appliquer de pâte de triamcinolone (risque d’aggravation herpétique ou fongique).",
+        "en": "Suspected active oral infection: avoid triamcinolone dental paste to prevent worsening viral or fungal infection."
+      },
+      "when": { "questionId": "topical_contraindication", "equals": "oral-infection-present" },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "anesthetic-allergy-or-methemoglobinemia-ban",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Allergie aux anesthésiques ou déficit en G6PD / risque de méthémoglobinémie : PROSCRIRE la lidocaïne visqueuse et la benzocaïne; utiliser la pâte de triamcinolone ou un gel barrière sans anesthésique.",
+        "en": "Anesthetic allergy or G6PD / methemoglobinemia risk: STRICTLY AVOID viscous lidocaine and benzocaine; use triamcinolone dental paste or an anesthetic-free barrier gel."
+      },
+      "when": { "questionId": "topical_contraindication", "equals": "anesthetic-allergy-or-g6pd" },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "severe-eating-pain-hydration-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Douleur buccale importante gênant l’alimentation — optimiser la protection pré-repas (benzydamine si admissible / gel barrière), surveiller l’hydratation et référer si incapacité à boire.",
+        "en": "Severe oral pain impairing eating — optimize pre-meal mucosal protection (benzydamine if eligible / barrier gel), monitor fluid intake, and refer if hydration fails."
+      },
+      "when": { "questionId": "severe_eating_pain", "equals": true },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "code": "pregnancy-lactation-aphthous-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Grossesse ou allaitement — déconseiller le rince-bouche à la benzydamine (données limitées); privilégier rinçages salins, gel barrière ou pâte de triamcinolone 0,1 % en mince couche courte durée si nécessaire.",
+        "en": "Pregnancy or lactation — avoid benzydamine oral rinse (limited human safety data); prioritize saline rinses, barrier gel, or sparing short-term triamcinolone 0.1% paste if needed."
+      },
+      "when": { "questionId": "pregnant_or_lactating", "equals": true },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "aphthous-complexity-screen",
+      "name": {
+        "fr": "Score de triage des ulcérations buccales",
+        "en": "Oral Ulcer Escalation & Referral Screen"
+      },
+      "description": {
+        "fr": "Détecte les critères orientant vers une référence médicale/dentaire (lésion > 14 jours, forme majeure, atteinte systémique ou terrain à risque).",
+        "en": "Identifies red flags requiring physician or dental referral (> 14-day lesion, major/herpetiform ulcer, systemic disease, or high-risk trigger)."
+      },
+      "citationRef": "medsask-minor-ailments",
+      "items": [
+        {
+          "id": "apht-duration",
+          "questionId": "lesion_duration_days",
+          "label": { "fr": "Ulcère non guéri > 14 jours (+3)", "en": "Unhealed ulcer > 14 days (+3)" },
+          "points": 3,
+          "when": { "questionId": "lesion_duration_days", "gte": 15 }
+        },
+        {
+          "id": "apht-major",
+          "questionId": "lesion_size_over_1cm_or_herpetiform",
+          "label": { "fr": "Lésion >= 1 cm, herpétiforme ou indurée (+3)", "en": "Major >= 1 cm, herpetiform, or indurated lesion (+3)" },
+          "points": 3,
+          "when": { "questionId": "lesion_size_over_1cm_or_herpetiform", "equals": true }
+        },
+        {
+          "id": "apht-systemic",
+          "questionId": "systemic_behcet_ibd_or_immune",
+          "label": { "fr": "Signes systémiques (Behçet, MII, fièvre, déficit immunitaire) (+3)", "en": "Systemic features (Behçet, IBD, fever, immunodeficiency) (+3)" },
+          "points": 3,
+          "when": { "questionId": "systemic_behcet_ibd_or_immune", "equals": true }
+        },
+        {
+          "id": "apht-drug",
+          "questionId": "drug_or_radiation_trigger",
+          "label": { "fr": "Cause médicamenteuse ou mucosite suspectée (+2)", "en": "Suspected drug/radiation trigger (+2)" },
+          "points": 2,
+          "when": { "questionId": "drug_or_radiation_trigger", "equals": true }
+        },
+        {
+          "id": "apht-child",
+          "questionId": "age_years",
+          "label": { "fr": "Âge < 2 ans (+2)", "en": "Age < 2 years (+2)" },
+          "points": 2,
+          "when": { "questionId": "age_years", "lte": 1.9 }
+        }
+      ],
+      "bands": [
+        {
+          "id": "minor-eligible",
+          "minScore": 0,
+          "maxScore": 0,
+          "label": { "fr": "Aphtose mineure bénigne (score 0)", "en": "Benign minor aphthous presentation (score 0)" },
+          "recommendation": {
+            "fr": "Admissible aux soins topiques ciblés en pharmacie (pâte de triamcinolone 0,1 % et/ou rince-bouche benzydamine) et mesures d’hygiène buccale.",
+            "en": "Eligible for pharmacist-guided topical therapy (triamcinolone 0.1% dental paste and/or benzydamine rinse) plus trigger reduction."
+          }
+        },
+        {
+          "id": "referral-indicated",
+          "minScore": 1,
+          "maxScore": 13,
+          "label": { "fr": "Évaluation médicale ou dentaire indiquée (score >= 1)", "en": "Medical or dental evaluation indicated (score >= 1)" },
+          "recommendation": {
+            "fr": "Orienter vers un médecin ou dentiste pour exclure une pathologie néoplasique (> 14 j), systémique (Behçet, MII) ou iatrogène.",
+            "en": "Refer to a physician or dentist to rule out malignancy (> 14 d), systemic disease (Behçet, IBD), or iatrogenic mucositis."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-airway-sjs-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Orientation immédiate aux urgences / 911", "en": "Immediate emergency referral / 911" },
+      "rationale": {
+        "fr": "Atteinte des voies aériennes, dysphagie absolue, suspicion de réaction muqueuse bulleuse grave ou toxicité anesthésique.",
+        "en": "Airway compromise, inability to swallow fluids, suspected severe mucocutaneous blistering, or local anesthetic toxicity."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "refer-md-exclusion-or-carcinoma-screen",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale ou dentaire prioritaire", "en": "Priority medical or dental referral" },
+      "rationale": {
+        "fr": "Ulcère > 14 jours (carcinome à exclure), lésion >= 1 cm ou herpétiforme, signes de Behçet/MII/immunosuppression ou enfant < 2 ans.",
+        "en": "Ulcer > 14 days (exclude oral carcinoma), major/herpetiform lesion, Behçet/IBD/immunodeficiency signs, or child < 2 years."
+      },
+      "when": {
+        "any": [
+          { "redFlagSeverity": "refer-md-same-day" },
+          { "calculatorId": "aphthous-complexity-screen", "gte": 3 }
+        ]
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "refer-md-72h-drug-or-infection",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Évaluation médicale dans les 72 h (cause médicamenteuse ou infection active)", "en": "Medical review within 72 h (suspected drug cause or active oral infection)" },
+      "rationale": {
+        "fr": "Suspicion d’ulcération iatrogène ou d’infection buccale virale/fongique contre-indiquant les corticostéroïdes topiques.",
+        "en": "Suspected iatrogenic ulceration or active viral/fungal oral infection where topical corticosteroids must be avoided."
+      },
+      "when": {
+        "any": [
+          { "redFlagSeverity": "refer-md-72h" },
+          { "questionId": "topical_contraindication", "equals": "oral-infection-present" }
+        ]
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "initiate-severe-pain-aphthous-care",
+      "priority": 35,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Aphte mineur avec douleur alimentaire marquée — bithérapie topique pré-repas et suivi hydratation", "en": "Minor aphthous ulcer with severe eating pain — dual pre-meal topical care and hydration check" },
+      "rationale": {
+        "fr": "Aphte mineur (< 1 cm, <= 14 j) gênant l’alimentation sans dysphagie 911 ni infection : associer pâte de triamcinolone 0,1 % au coucher/après repas et benzydamine (ou gel barrière/salin si grossesse ou < 6 ans), en proscrivant lidocaïne/benzocaïne si allergie ou G6PD.",
+        "en": "Minor ulcer (< 1 cm, <= 14 d) impairing eating without 911 dysphagia or infection: combine triamcinolone 0.1% paste with pre-meal benzydamine (or barrier/saline if pregnant or < 6 yr); ban lidocaine/benzocaine if allergic or G6PD."
+      },
+      "when": {
+        "all": [
+          { "questionId": "classic_minor_aphthous_ulcer", "equals": true },
+          { "questionId": "severe_eating_pain", "equals": true }
+        ]
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "initiate-topical-aphthous-care",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer un traitement topique ciblé (triamcinolone / benzydamine) et suivi", "en": "Initiate targeted topical aphthous care (triamcinolone / benzydamine) and follow-up" },
+      "rationale": {
+        "fr": "Aphte mineur typique (< 1 cm, <= 14 j) sans signal d’alarme ni infection active; la pâte de triamcinolone 0,1 % accélère la cicatrisation et la benzydamine soulage la douleur.",
+        "en": "Classic minor aphthous ulcer (< 1 cm, <= 14 d) without red flags or active infection; triamcinolone 0.1% paste speeds healing and benzydamine relieves pain."
+      },
+      "when": {
+        "all": [
+          { "questionId": "classic_minor_aphthous_ulcer", "equals": true }
+        ]
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "atypical-supportive-fallback",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Soins protecteurs de soutien et réévaluation diagnostique si persistance", "en": "Protective supportive measures and diagnostic review if persistent" },
+      "rationale": {
+        "fr": "Présentation atypique sans drapeau rouge aigu; conseiller rinçage salin, dentifrice sans LSS et avis médical/dentaire si l’ulcère persiste ou s’aggrave.",
+        "en": "Atypical mild presentation without acute red flags; advise saline rinses, SLS-free toothpaste, and medical/dental review if persistent."
+      },
+      "when": { "fallback": true },
+      "citationRef": "medsask-minor-ailments"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "triamcinolone-dental-paste",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Triamcinolone acetonide",
+      "route": "Topical oral dental paste",
+      "regimen": {
+        "fr": "Pâte dentaire 0,1 % : presser doucement une petite noisette (sans frotter) pour former un mince film sur la lésion sèche BID–TID après les repas et surtout au coucher",
+        "en": "0.1% dental paste: press a small dab gently (do not rub) onto dried ulcer to form a thin film BID–TID after meals and especially at bedtime"
+      },
+      "duration": { "fr": "Jusqu’à guérison (max 7 jours sans avis)", "en": "Until healed (max 7 days without reassessment)" },
+      "cautions": {
+        "fr": "Ne pas utiliser en présence d’herpès, de candidose ou d’infection buccale; utilisation locale parcimonieuse <= 7 j privilégiée si requise en grossesse/allaitement; cesser et référer si non amélioré à J7 ou non guéri à J14.",
+        "en": "Avoid in active herpes, candidiasis, or bacterial infection; sparing short-term topical use <= 7 d preferred if needed during pregnancy/lactation; stop and refer if unimproved at day 7 or unhealed at day 14."
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "benzydamine-oral-rinse",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Benzydamine hydrochloride",
+      "route": "Oromucosal rinse",
+      "regimen": {
+        "fr": "Rince-bouche 0,15 % : gargariser ou rincer 15 mL pendant 30 à 60 secondes puis recracher toutes les 1,5 à 3 heures au besoin (diluer 1:1 avec de l’eau si picotement)",
+        "en": "0.15% oral rinse: swish 15 mL for 30 to 60 seconds and spit out every 1.5 to 3 hours PRN (dilute 1:1 with water if transient stinging occurs)"
+      },
+      "duration": { "fr": "5 à 7 jours au besoin", "en": "5 to 7 days as needed" },
+      "maxDose": { "fr": "Ne pas avaler; généralement max 4 à 6 rinçages/jour", "en": "Do not swallow; typically max 4 to 6 rinses/day" },
+      "cautions": {
+        "fr": "ÉVITER durant la grossesse et l’allaitement (données insuffisantes selon la monographie canadienne) et chez l’enfant incapable de recracher (< 6 ans). Peut causer un engourdissement passager : éviter boissons chaudes/mastication 30–60 min.",
+        "en": "AVOID during pregnancy and lactation (insufficient safety data per Canadian monograph) and in children unable to spit (< 6 years). May cause transient numbness: avoid hot drinks/chewing for 30–60 min."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "lidocaine-viscous-2pct",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Lidocaine hydrochloride",
+      "route": "Topical viscous solution",
+      "regimen": {
+        "fr": "Solution visqueuse 2 % : tamponner localement avec un coton-tige sur l’aphte isolé uniquement avant un repas (ne pas se gargariser ni avaler)",
+        "en": "2% viscous solution: dab sparingly onto isolated ulcer with a cotton swab before meals only (do not swish-and-swallow)"
+      },
+      "duration": { "fr": "Usage bref <= 3 à 5 jours", "en": "Short-term <= 3 to 5 days" },
+      "maxDose": {
+        "fr": "Adulte : max 300 mg/24 h (15 mL de solution 2 %/jour) espacé d’au moins 3–4 h; STRICTEMENT ÉVITER chez nourrisson et enfant < 2 ans",
+        "en": "Adult: max 300 mg/24 h (15 mL of 2% solution/day) spaced >= 3–4 h; STRICTLY AVOID in infants and children < 2 years"
+      },
+      "cautions": {
+        "fr": "MISE EN GARDE STRICTE : risque de méthémoglobinémie, de toxicité neurologique/cardiaque et d’aspiration pulmonaire ou fausse route par abolition du réflexe nauséeux (attendre >= 60 min avant de manger/boire).",
+        "en": "STRICT SAFETY WARNING: risk of methemoglobinemia, CNS/cardiac toxicity, and choking/aspiration from blunted gag reflex (wait >= 60 min before eating/drinking; never use for infant teething or < 2 yr)."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "saline-and-barrier-support",
+      "line": "supportive",
+      "population": "all",
+      "medicationInn": "Sodium chloride / Mucoadhesive barrier gel",
+      "route": "Topical oral rinse or gel",
+      "regimen": {
+        "fr": "Rinçage salin tiède (1/2 c. à thé de sel dans 250 mL d’eau) QID ou gel barrière sans anesthésique avant les repas; acétaminophène PO PRN si douleur marquée",
+        "en": "Warm saline rinse (1/2 tsp salt in 250 mL water) QID or anesthetic-free mucoadhesive barrier gel before meals; oral acetaminophen PRN if painful"
+      },
+      "duration": { "fr": "7 à 14 jours selon les symptômes", "en": "7 to 14 days as needed" },
+      "citationRef": "medsask-minor-ailments"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "sls-free-toothpaste-and-soft-brush",
+      "label": {
+        "fr": "Passer à un dentifrice sans laurylsulfate de sodium (LSS / SLS) et utiliser une brosse à dents à soies extra-souples pour réduire les microtraumatismes muqueux et la fréquence des récidives.",
+        "en": "Switch to a sodium lauryl sulfate (SLS)-free toothpaste and use an extra-soft toothbrush to minimize mucosal irritation and recurrent flares."
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "avoid-acidic-sharp-triggers",
+      "label": {
+        "fr": "Éviter temporairement les aliments acides, épicés, salés, très chauds ou croquants (agrumes, tomates, croustilles); protéger tout appareil orthodontique irritant avec de la cire dentaire.",
+        "en": "Temporarily avoid acidic, spicy, salty, very hot, or sharp/crunchy foods (citrus, tomatoes, chips); cover irritating orthodontic brackets with dental wax."
+      },
+      "citationRef": "medsask-minor-ailments"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-7-days",
+      "timeframe": { "fr": "7 jours", "en": "7 days" },
+      "criteria": {
+        "fr": "Atténuation notable de la douleur et début de réépithélialisation muqueuse sans apparition de nouvelles lésions ni de signes infectieux.",
+        "en": "Clear pain reduction and early mucosal healing without new lesions or secondary oral infection."
+      },
+      "actionIfNotImproved": {
+        "fr": "Cesser la pâte de triamcinolone en l’absence d’amélioration à 7 jours et orienter vers un médecin ou dentiste.",
+        "en": "Discontinue triamcinolone dental paste if unimproved by day 7 and refer to a physician or dentist."
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "followup-14-days",
+      "timeframe": { "fr": "14 jours", "en": "14 days" },
+      "criteria": {
+        "fr": "Guérison complète attendue en 7 à 14 jours pour tout aphte mineur bénin.",
+        "en": "Complete resolution expected within 7 to 14 days for benign minor aphthous ulcers."
+      },
+      "actionIfNotImproved": {
+        "fr": "Référence médicale ou dentaire obligatoire pour tout ulcère persistant > 14 jours afin d’exclure un carcinome épidermoïde ou une maladie systémique (Behçet, MII, carence).",
+        "en": "Mandatory medical or dental referral for any ulcer persisting > 14 days to rule out oral squamous cell carcinoma or systemic disease (Behçet, IBD, deficiency)."
+      },
+      "citationRef": "medsask-minor-ailments"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "exclude-over-14d-and-systemic", "label": { "fr": "Vérifier que la lésion dure <= 14 j (< 1 cm) et exclure carcinome, Behçet, MII et déficit immunitaire.", "en": "Confirm lesion <= 14 d (< 1 cm) and exclude carcinoma, Behçet, IBD, and immunodeficiency." }, "citationRef": "medsask-minor-ailments" },
+    { "id": "screen-active-infection-before-steroid", "label": { "fr": "Écarter toute infection buccale active (herpès, muguet) avant de prescrire la triamcinolone 0,1 %.", "en": "Rule out active oral infection (herpes, thrush) prior to prescribing triamcinolone 0.1% paste." }, "citationRef": "health-canada-dpd" },
+    { "id": "lidocaine-safety-counseling", "label": { "fr": "Si lidocaïne visqueuse envisagée : interdire < 2 ans et prévenir du risque d’aspiration et de méthémoglobinémie.", "en": "If considering viscous lidocaine: prohibit < 2 yr and counsel on aspiration and methemoglobinemia risks." }, "citationRef": "health-canada-dpd" },
+    { "id": "sls-free-and-7-14d-followup", "label": { "fr": "Recommander un dentifrice sans LSS (SLS), l’évitement des irritants et un suivi strict à 7–14 jours.", "en": "Advise SLS-free toothpaste, trigger avoidance, and strict 7–14 day reassessment." }, "citationRef": "opq-pl67" }
+  ],
+  "actionTemplates": [
+    { "id": "record-aphthous-care", "label": { "fr": "Consigner la taille/durée des aphtes, l’exclusion des signaux d’alarme et le suivi 7–14 j au dossier chiffré local.", "en": "Document ulcer size/duration, red-flag exclusion, and 7–14 d follow-up in local encrypted file." } },
+    { "id": "notify-prescriber-or-dentist", "label": { "fr": "Transmettre l’avis de prise en charge ou de référence (> 14 j / atypique) au médecin traitant ou au dentiste.", "en": "Transmit prescribing or referral notice (> 14 d / atypical lesion) to treating physician or dentist." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-aphtes-buccaux"
+  ]
+}

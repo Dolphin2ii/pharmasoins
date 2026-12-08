@@ -154,6 +154,29 @@ for (const width of [320, 390, 768, 1024, 1440]) {
   }
 }
 
+// /professionnel.html screenshot lightbox: opens on the first shot, advances, and Escape closes.
+{
+  const { context, page, errors } = await pageAt(1440, 900, '/professionnel.html');
+  await page.locator('#apercu-tableau').scrollIntoViewIfNeeded();
+  const dialog = page.locator('#pro-shot-lightbox');
+  await page.locator('.pro-shot-trigger').first().click();
+  await page.waitForFunction(() => document.getElementById('pro-shot-lightbox')?.open === true);
+  check('professionnel lightbox opens on the first screenshot with a 1 / 3 counter',
+    await dialog.evaluate((node) => node.open) === true
+      && (await page.locator('#pro-lightbox-counter').innerText()).trim() === '1 / 3'
+      && await page.locator('#pro-lightbox-img').getAttribute('src') === '/img/dashboard-queue.png');
+  await page.locator('#pro-lightbox-next').click();
+  check('professionnel lightbox next advances the counter to 2 / 3',
+    (await page.locator('#pro-lightbox-counter').innerText()).trim() === '2 / 3'
+      && await page.locator('#pro-lightbox-img').getAttribute('src') === '/img/dashboard-dossier.png');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.getElementById('pro-shot-lightbox')?.open === false);
+  check('professionnel lightbox Escape closes cleanly',
+    await dialog.evaluate((node) => node.open) === false && errors.length === 0,
+    errors.join(' | '));
+  await context.close();
+}
+
 for (const width of [320, 390, 768, 1024, 1440]) {
   const { context, page } = await pageAt(width, 900, '/patient.html');
   const bodyText = await page.locator('body').textContent();
@@ -318,17 +341,26 @@ for (const width of [320, 390, 768, 1024, 1440]) {
       overflow: document.documentElement.scrollWidth - innerWidth,
       title: document.querySelector('#title')?.textContent?.trim() ?? '',
       body: document.querySelector('main')?.textContent ?? '',
+      cta: document.querySelector('#open-workspace-link')?.getAttribute('href') ?? '',
+      ctaBand: document.querySelector('#pro-cta-open-link')?.getAttribute('href') ?? '',
+      equipeLinks: document.querySelectorAll('a[href*="/equipe"]').length,
+      shotTriggers: document.querySelectorAll('.pro-shot-trigger').length,
+      lightbox: Boolean(document.querySelector('#pro-shot-lightbox')),
     }));
     check(`professionnel ${width}px production entry and four-state separation`,
       pro.overflow <= 1
         && pro.title === 'Espace pharmacie'
-        && pro.body.includes('Créez le coffre chiffré local de votre pharmacie ou connectez-vous')
+        && pro.body.includes('Démarrez en 10 secondes')
+        && pro.body.includes('ouvrez le dossier de votre pharmacie')
         && !pro.body.includes('J’ai déjà un lien d’accès')
         && !pro.body.includes('L’inscription en ligne n’est pas disponible')
         && !/essai|fictif|démonstration|synthétique/i.test(pro.body)
         && pro.body.includes('ne transmet aucune demande à la Régie de l’assurance maladie du Québec (RAMQ)')
+        && pro.cta === '/tableau' && pro.ctaBand === '/tableau'
+        && pro.equipeLinks === 0
+        && pro.shotTriggers === 3 && pro.lightbox
         && errors.length === 0,
-      JSON.stringify({ pro: { overflow: pro.overflow, title: pro.title }, errors }));
+      JSON.stringify({ pro: { overflow: pro.overflow, title: pro.title, cta: pro.cta, ctaBand: pro.ctaBand, shotTriggers: pro.shotTriggers }, errors }));
     await context.close();
   }
   {

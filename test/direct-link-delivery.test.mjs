@@ -1,9 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sendDirectLinkEmail } from '../cloudflare/worker/consultation-email.mjs';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { emailFrom, sendDirectLinkEmail } from '../cloudflare/worker/consultation-email.mjs';
 import { composeDirectLinkSms, isGsm7, sendDirectLinkSms } from '../cloudflare/worker/consultation-sms.mjs';
 import { purgeConsultations } from '../cloudflare/worker/consultation-handoff.mjs';
+import { onRequest as onDirectLink } from '../functions/api/direct-link.js';
 import { onRequest as onShortLink } from '../functions/p/[id].js';
+import { buildPages } from '../scripts/build-pages.mjs';
+import { startVaultServer } from '../scripts/pharmacy-vault-server.mjs';
 import { consultationWorker, derivationKey, fixtureOtp, origin, prefix } from './helpers/consultation-handoff.mjs';
 
 const cookieFrom = (res) => res.headers.get('set-cookie').split(';')[0];
@@ -258,4 +264,527 @@ test('worker direct-link endpoints enforce auth, hash destinations in D1, rate-l
   } finally {
     await runner.mf.dispose();
   }
+});
+
+test('composeDirectLinkSms preserves long waiting-room URLs intact in GSM-7 and calculates multi-segment count', async () => {
+  const vaultId = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
+  const pk = `${'AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-'.slice(0, 43)}.${'zyxwvutsrqponmlkjihgfedcba9876543210_-'.slice(0, 43)}`;
+  const longUrl = `https://pharmasoins.ca/formulaire#mode=qr&patient=1&v=${vaultId}&pk=${pk}&pn=Pharmacie+St-%C3%89tienne`;
+  assert.ok(longUrl.length > 160);
+
+  const frText = composeDirectLinkSms({ url: longUrl, pharmacyName: 'Pharmacie St-Étienne', locale: 'fr' });
+  assert.ok(frText.includes(longUrl), 'French SMS must preserve full waiting-room URL without truncation');
+  assert.equal(isGsm7(frText), true);
+  assert.ok(frText.length > 160);
+  assert.ok(frText.startsWith('Formulaire Pharmasoins : '));
+  assert.ok(frText.endsWith(' (911)'));
+
+  const enText = composeDirectLinkSms({ url: longUrl, pharmacyName: 'Pharmacie St-Étienne', locale: 'en' });
+  assert.ok(enText.includes(longUrl), 'English SMS must preserve full waiting-room URL without truncation');
+  assert.equal(isGsm7(enText), true);
+  assert.ok(enText.startsWith('Fill your Pharmasoins form: '));
+  assert.ok(enText.endsWith(' (911)'));
+
+  // Non-GSM-7 characters in an unencoded URL query/hash are percent-encoded safely without truncating.
+  const nonGsmUrl = `https://pharmasoins.ca/formulaire#mode=qr&patient=1&v=${vaultId}&pk=${pk}&pn=Pharmacie~F%C3%AAte`;
+  const safeText = composeDirectLinkSms({ url: nonGsmUrl, locale: 'fr' });
+  assert.equal(isGsm7(safeText), true);
+  assert.ok(safeText.includes('%7E'));
+  assert.ok(safeText.includes(pk));
+
+  const simReply = await sendDirectLinkSms({ CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' }, {
+    to: '514-555-0191',
+    url: longUrl,
+    pharmacyName: 'Pharmacie St-Étienne',
+    locale: 'fr',
+  });
+  assert.equal(simReply.ok, true);
+  assert.equal(simReply.simulated, true);
+  assert.equal(simReply.gsm7, true);
+  assert.equal(simReply.segments, Math.ceil(frText.length / 153));
+  assert.ok(simReply.segments >= 2);
+  assert.ok(simReply.text.includes(longUrl));
+
+  let postedBody = null;
+  const liveReply = await sendDirectLinkSms({
+    TELNYX_API_KEY: 'KEY018F_FAKE_TELNYX_KEY_123456',
+    TELNYX_FROM: '+15145550100',
+  }, {
+    to: '514-555-0192',
+    url: longUrl,
+    pharmacyName: 'Pharmacie St-Étienne',
+    locale: 'en',
+  }, async (_endpoint, init) => {
+    postedBody = JSON.parse(init.body);
+    return new Response(JSON.stringify({ data: { id: 'telnyx-long-1' } }), { status: 200 });
+  });
+  assert.equal(liveReply.ok, true);
+  assert.equal(liveReply.simulated, false);
+  assert.equal(liveReply.segments, Math.ceil(enText.length / 153));
+  assert.equal(liveReply.gsm7, true);
+  assert.ok(postedBody.text.includes(longUrl));
+});
+
+test('sendDirectLinkEmail renders branded zero-PHI HTML card and respects RESEND_RECEIPT_FROM fallback', async () => {
+  assert.equal(emailFrom({ RESEND_RECEIPT_FROM: 'Suivi <suivi@pharmasoins.ca>' }), 'Suivi <suivi@pharmasoins.ca>');
+  assert.equal(
+    emailFrom({ RESEND_FROM: 'Noreply <noreply@pharmasoins.ca>', RESEND_RECEIPT_FROM: 'Suivi <suivi@pharmasoins.ca>' }),
+    'Noreply <noreply@pharmasoins.ca>',
+  );
+
+  let posted = null;
+  const res = await sendDirectLinkEmail({
+    RESEND_API_KEY: 're_test_key_12345',
+    RESEND_RECEIPT_FROM: 'Pharmasoins <suivi@pharmasoins.ca>',
+  }, {
+    to: 'patient@example.invalid',
+    url: 'https://pharmasoins.ca/formulaire?pharmacy=fx-qc-founder',
+    pharmacyName: 'Pharmacie <Nord> & Co',
+    locale: 'fr',
+  }, async (_url, init) => {
+    posted = JSON.parse(init.body);
+    return new Response(JSON.stringify({ id: 'resend-card-1' }), { status: 200 });
+  });
+
+  assert.equal(res.ok, true);
+  assert.equal(posted.from, 'Pharmasoins <suivi@pharmasoins.ca>');
+  assert.match(posted.html, /#086b65/);
+  assert.match(posted.html, /Pharmacie &lt;Nord&gt; &amp; Co/);
+  assert.match(posted.html, /911/);
+  assert.match(posted.html, /811/);
+  assert.match(posted.html, /href="https:\/\/pharmasoins\.ca\/formulaire\?pharmacy=fx-qc-founder"/);
+  assert.match(posted.html, /aucun renseignement clinique/i);
+});
+
+test('functions/api/direct-link GET and POST enforce security, URL allowlist, and hashed rate limits', async (t) => {
+  const mkPost = (body, {
+    originUrl = 'https://pharmasoins.ca',
+    headers = {},
+  } = {}) => new Request(`${originUrl}/api/direct-link`, {
+    method: 'POST',
+    headers: {
+      origin: originUrl,
+      'content-type': 'application/json',
+      ...headers,
+    },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  });
+
+  // GET unavailable without credentials or fixture mode, never exposing vendor names.
+  const getUnavail = await onDirectLink({
+    request: new Request('https://pharmasoins.ca/api/direct-link', { method: 'GET' }),
+    env: {},
+  });
+  assert.equal(getUnavail.status, 200);
+  assert.equal(getUnavail.headers.get('strict-transport-security'), 'max-age=31536000');
+  const unavailJson = await getUnavail.json();
+  assert.deepEqual(unavailJson, {
+    ok: true,
+    email: { ready: false, mode: 'unavailable' },
+    sms: { ready: false, mode: 'unavailable' },
+  });
+  assert.doesNotMatch(JSON.stringify(unavailJson), /telnyx|resend/i);
+
+  // GET simulated in isolated-fixtures mode.
+  const getSim = await onDirectLink({
+    request: new Request('https://pharmasoins.ca/api/direct-link', { method: 'GET' }),
+    env: { CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' },
+  });
+  assert.deepEqual(await getSim.json(), {
+    ok: true,
+    email: { ready: true, mode: 'simulated' },
+    sms: { ready: true, mode: 'simulated' },
+  });
+
+  // GET live fails closed with auth-required unless DIRECT_LINK_AUTH_TOKEN or TURNSTILE_SECRET_KEY is configured, never exposing vendor names.
+  const getLiveUnauth = await onDirectLink({
+    request: new Request('https://pharmasoins.ca/api/direct-link', { method: 'GET' }),
+    env: {
+      RESEND_API_KEY: 're_test_key_12345',
+      TELNYX_API_KEY: 'KEY018F_FAKE_TELNYX_KEY_123456',
+      TELNYX_FROM: '+15145550100',
+    },
+  });
+  const liveUnauthJson = await getLiveUnauth.json();
+  assert.deepEqual(liveUnauthJson, {
+    ok: true,
+    email: { ready: false, mode: 'auth-required' },
+    sms: { ready: false, mode: 'auth-required' },
+  });
+  assert.doesNotMatch(JSON.stringify(liveUnauthJson), /telnyx|resend/i);
+
+  const liveEnvWithGate = {
+    RESEND_API_KEY: 're_test_key_12345',
+    TELNYX_API_KEY: 'KEY018F_FAKE_TELNYX_KEY_123456',
+    TELNYX_FROM: '+15145550100',
+    DIRECT_LINK_AUTH_TOKEN: 'dl-secret-token-2026',
+  };
+  const getLive = await onDirectLink({
+    request: new Request('https://pharmasoins.ca/api/direct-link', { method: 'GET' }),
+    env: liveEnvWithGate,
+  });
+  const liveJson = await getLive.json();
+  assert.deepEqual(liveJson, {
+    ok: true,
+    email: { ready: true, mode: 'live' },
+    sms: { ready: true, mode: 'live' },
+  });
+  assert.doesNotMatch(JSON.stringify(liveJson), /telnyx|resend/i);
+  assert.equal(getLive.headers.get('content-security-policy'), "default-src 'none'; frame-ancestors 'none'");
+
+  // Live POST on public origin rejects requests without auth token/Turnstile, accepts with valid token, and strips CR/LF in pharmacyName.
+  const livePostUnauth = await onDirectLink({
+    request: mkPost({
+      channel: 'email',
+      destination: 'patient@example.invalid',
+      url: 'https://pharmasoins.ca/p/fx-qc-founder',
+    }, { headers: { 'cf-connecting-ip': '198.51.100.77' } }),
+    env: liveEnvWithGate,
+  });
+  assert.equal(livePostUnauth.status, 403);
+  assert.equal((await livePostUnauth.json()).code, 'direct-link-auth-required');
+
+  let sentSubject = '';
+  const livePostOk = await onDirectLink({
+    request: mkPost({
+      channel: 'email',
+      destination: 'patient@example.invalid',
+      url: 'https://pharmasoins.ca/p/fx-qc-founder',
+      pharmacyName: "Pharmacie Nord\r\nBcc: attacker@evil.invalid",
+    }, {
+      headers: {
+        'cf-connecting-ip': '198.51.100.77',
+        'x-ps-direct-link-token': 'dl-secret-token-2026',
+      },
+    }),
+    env: liveEnvWithGate,
+    fetchImpl: async (_url, init) => {
+      sentSubject = JSON.parse(init.body).subject;
+      return new Response(JSON.stringify({ id: 'live-msg-1' }), { status: 200 });
+    },
+  });
+  assert.equal(livePostOk.status, 200);
+  assert.doesNotMatch(sentSubject, /[\r\n]/);
+
+  // SMS URL longer than MAX_SMS_URL_LENGTH (512) is rejected cleanly.
+  const longSmsUrl = `https://pharmasoins.ca/formulaire#mode=qr&patient=1&v=${'a'.repeat(32)}&pk=${'B'.repeat(43)}.${'C'.repeat(43)}&pn=${'x'.repeat(420)}`;
+  const longSmsRes = await onDirectLink({
+    request: mkPost({ channel: 'sms', destination: '5145550199', url: longSmsUrl }),
+    env: { CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' },
+  });
+  assert.equal(longSmsRes.status, 400);
+  assert.equal((await longSmsRes.json()).code, 'url-invalid');
+
+  // Unsupported method -> 405.
+  const badMethod = await onDirectLink({
+    request: new Request('https://pharmasoins.ca/api/direct-link', { method: 'DELETE' }),
+    env: {},
+  });
+  assert.equal(badMethod.status, 405);
+  assert.equal((await badMethod.json()).code, 'method-not-allowed');
+
+  const simEnv = { CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' };
+  const validQrUrl = `https://pharmasoins.ca/formulaire#mode=qr&patient=1&v=${'a'.repeat(32)}&pk=${'B'.repeat(43)}.${'C'.repeat(43)}&pn=Pharmacie+Test`;
+
+  // Missing or mismatched origin, or cross-site Sec-Fetch-Site -> 403.
+  const missingOrigin = await onDirectLink({
+    request: new Request('https://pharmasoins.ca/api/direct-link', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ channel: 'sms', destination: '5145550101', url: validQrUrl }),
+    }),
+    env: simEnv,
+  });
+  assert.equal(missingOrigin.status, 403);
+  assert.equal((await missingOrigin.json()).code, 'origin-refused');
+
+  const evilOrigin = await onDirectLink({
+    request: mkPost({ channel: 'sms', destination: '5145550101', url: validQrUrl }, {
+      headers: { origin: 'https://evil.invalid' },
+    }),
+    env: simEnv,
+  });
+  assert.equal(evilOrigin.status, 403);
+
+  const crossSite = await onDirectLink({
+    request: mkPost({ channel: 'sms', destination: '5145550101', url: validQrUrl }, {
+      headers: { 'sec-fetch-site': 'cross-site' },
+    }),
+    env: simEnv,
+  });
+  assert.equal(crossSite.status, 403);
+
+  // Oversized JSON body -> 413.
+  const tooBig = await onDirectLink({
+    request: mkPost(JSON.stringify({ channel: 'sms', destination: '5145550101', url: validQrUrl, pharmacyName: 'x'.repeat(4200) })),
+    env: simEnv,
+  });
+  assert.equal(tooBig.status, 413);
+  assert.equal((await tooBig.json()).code, 'body-too-large');
+
+  // Unexpected top-level keys rejected -> 400 request-invalid.
+  const extraKey = await onDirectLink({
+    request: mkPost({ channel: 'sms', destination: '5145550101', url: validQrUrl, ramq: 'ABCD80010100' }),
+    env: simEnv,
+  });
+  assert.equal(extraKey.status, 400);
+  assert.equal((await extraKey.json()).code, 'request-invalid');
+
+  // Invalid URLs rejected -> 400 url-invalid.
+  for (const badUrl of [
+    'https://evil.invalid/p/fx-qc-founder',
+    'https://pharmasoins.ca/remise#case=' + 'a'.repeat(64),
+    'https://pharmasoins.ca/formulaire',
+    'https://pharmasoins.ca/formulaire?pharmacy=fx-qc-founder&evil=1',
+    'https://pharmasoins.ca/formulaire#mode=qr&patient=1&v=short&pk=abcdefgh12345678',
+    `https://pharmasoins.ca/formulaire#mode=qr&patient=1&v=${'a'.repeat(32)}&pk=abcdefgh12345678&extra=phi`,
+    'https://pharmasoins.ca/p/ab',
+    'https://pharmasoins.ca/p/fx-qc-founder#unexpected',
+    'https://pharmasoins.ca/p/fx-qc-founder?bad=1',
+    `https://pharmasoins.ca/formulaire?pharmacy=${'a'.repeat(1025)}`,
+  ]) {
+    const res = await onDirectLink({
+      request: mkPost({ channel: 'email', destination: 'patient@example.invalid', url: badUrl }),
+      env: simEnv,
+    });
+    assert.equal(res.status, 400, `Expected 400 for ${badUrl}`);
+    assert.equal((await res.json()).code, 'url-invalid', badUrl);
+  }
+
+  // Unconfigured provider returns 503 and does not burn rate limit.
+  const unavailSend = await onDirectLink({
+    request: mkPost({
+      channel: 'sms',
+      destination: '514-555-0140',
+      url: validQrUrl,
+    }, { headers: { 'cf-connecting-ip': '198.51.100.10' } }),
+    env: {},
+  });
+  assert.equal(unavailSend.status, 503);
+  assert.equal((await unavailSend.json()).code, 'sms-unavailable');
+
+  // Valid local-first long QR SMS on local preview origin -> 200 with segments >= 2 and gsm7=true.
+  const localQrUrl = `http://127.0.0.1:8788/formulaire#mode=qr&patient=1&v=${'a'.repeat(32)}&pk=${'B'.repeat(43)}.${'C'.repeat(43)}&pn=Pharmacie+Locale`;
+  const okSms = await onDirectLink({
+    request: mkPost({
+      channel: 'sms',
+      destination: '514-555-0140',
+      url: localQrUrl,
+      pharmacyName: 'Pharmacie Locale',
+      locale: 'fr',
+    }, { originUrl: 'http://127.0.0.1:8788', headers: { 'cf-connecting-ip': '198.51.100.10', 'sec-fetch-site': 'same-origin' } }),
+    env: simEnv,
+  });
+  assert.equal(okSms.status, 200);
+  const okSmsJson = await okSms.json();
+  assert.equal(okSmsJson.ok, true);
+  assert.equal(okSmsJson.sent, true);
+  assert.equal(okSmsJson.channel, 'sms');
+  assert.equal(okSmsJson.simulated, true);
+  assert.equal(okSmsJson.url, localQrUrl);
+  assert.equal(okSmsJson.gsm7, true);
+  assert.ok(okSmsJson.segments >= 2);
+  assert.equal('provider' in okSmsJson, false);
+
+  // Immediate repeat to same phone (different formatting) -> 429 recipient-rate-limited.
+  const dupSms = await onDirectLink({
+    request: mkPost({
+      channel: 'sms',
+      destination: '(514) 555-0140',
+      url: localQrUrl,
+    }, { originUrl: 'http://127.0.0.1:8788', headers: { 'cf-connecting-ip': '198.51.100.10' } }),
+    env: simEnv,
+  });
+  assert.equal(dupSms.status, 429);
+  const dupSmsJson = await dupSms.json();
+  assert.equal(dupSmsJson.code, 'recipient-rate-limited');
+  assert.ok(dupSmsJson.retryAfterSec >= 1);
+
+  // Valid email dispatch with /formulaire?pharmacy=<id>&lang=en -> 200.
+  const okEmail = await onDirectLink({
+    request: mkPost({
+      channel: 'email',
+      destination: 'Direct.Patient@Example.Invalid',
+      url: 'https://pharmasoins.ca/formulaire?pharmacy=fx-qc-founder&lang=en',
+      pharmacyName: 'Pharmacie Fictive',
+      locale: 'en',
+    }, { headers: { 'cf-connecting-ip': '198.51.100.10' } }),
+    env: simEnv,
+  });
+  assert.equal(okEmail.status, 200);
+  const okEmailJson = await okEmail.json();
+  assert.deepEqual(okEmailJson, {
+    ok: true,
+    sent: true,
+    channel: 'email',
+    simulated: true,
+    url: 'https://pharmasoins.ca/formulaire?pharmacy=fx-qc-founder&lang=en',
+  });
+
+  // 15-minute recipient window (max 3) and IP hourly cap (30 SMS) tested with mocked Date.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 2 * 60 * 60_000 });
+  const winPhone = '514-555-0141';
+  const winIp = '198.51.100.20';
+  for (let i = 0; i < 3; i += 1) {
+    const r = await onDirectLink({
+      request: mkPost({
+        channel: 'sms',
+        destination: winPhone,
+        url: 'https://pharmasoins.ca/p/fx-qc-founder?l=fr&c=consultation',
+      }, { headers: { 'cf-connecting-ip': winIp } }),
+      env: simEnv,
+    });
+    assert.equal(r.status, 200, `window send ${i + 1}`);
+    t.mock.timers.tick(61_000);
+  }
+  const fourthInWindow = await onDirectLink({
+    request: mkPost({
+      channel: 'sms',
+      destination: winPhone,
+      url: 'https://pharmasoins.ca/p/fx-qc-founder',
+    }, { headers: { 'cf-connecting-ip': winIp } }),
+    env: simEnv,
+  });
+  assert.equal(fourthInWindow.status, 429);
+  assert.equal((await fourthInWindow.json()).code, 'recipient-rate-limited');
+
+  // IP hourly cap: 27 more SMS (total 30 on winIp) succeed, 31st returns pharmacy-rate-limited.
+  for (let i = 0; i < 27; i += 1) {
+    const phone = `514555${String(1000 + i).padStart(4, '0')}`;
+    const r = await onDirectLink({
+      request: mkPost({
+        channel: 'sms',
+        destination: phone,
+        url: 'https://pharmasoins.ca/p/fx-qc-founder',
+      }, { headers: { 'cf-connecting-ip': winIp } }),
+      env: simEnv,
+    });
+    assert.equal(r.status, 200, `hourly SMS ${i + 4}`);
+  }
+  const capHit = await onDirectLink({
+    request: mkPost({
+      channel: 'sms',
+      destination: '5145559999',
+      url: 'https://pharmasoins.ca/p/fx-qc-founder',
+    }, { headers: { 'cf-connecting-ip': winIp } }),
+    env: simEnv,
+  });
+  assert.equal(capHit.status, 429);
+  assert.equal((await capHit.json()).code, 'pharmacy-rate-limited');
+});
+
+test('pharmacy-vault-server mounts /api/direct-link GET and POST over HTTP', async () => {
+  const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'direct-link-vault-'));
+  const distDir = path.join(tmpRoot, 'dist');
+  const vaultDir = path.join(tmpRoot, 'vault');
+  buildPages({ outDir: distDir });
+  const savedEnv = {
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
+    TELNYX_API_KEY: process.env.TELNYX_API_KEY,
+    CONSULTATION_PHARMACY_MODE: process.env.CONSULTATION_PHARMACY_MODE,
+  };
+  delete process.env.RESEND_API_KEY;
+  delete process.env.TELNYX_API_KEY;
+  process.env.CONSULTATION_PHARMACY_MODE = 'isolated-fixtures';
+  const srv = await startVaultServer({ dir: vaultDir, distDir, port: 0, host: '127.0.0.1' });
+  try {
+    const getRes = await fetch(`${srv.origin}/api/direct-link`);
+    assert.equal(getRes.status, 200);
+    assert.equal(getRes.headers.get('strict-transport-security'), null);
+    const getBody = await getRes.json();
+    assert.deepEqual(getBody, {
+      ok: true,
+      email: { ready: true, mode: 'simulated' },
+      sms: { ready: true, mode: 'simulated' },
+    });
+    assert.doesNotMatch(JSON.stringify(getBody), /telnyx|resend/i);
+
+    const qrUrl = `${srv.origin}/formulaire#mode=qr&patient=1&v=${'b'.repeat(32)}&pk=${'A'.repeat(43)}.${'C'.repeat(43)}&pn=Vault+Local`;
+    const postRes = await fetch(`${srv.origin}/api/direct-link`, {
+      method: 'POST',
+      headers: { origin: srv.origin, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        channel: 'sms',
+        destination: '514-555-0149',
+        url: qrUrl,
+        pharmacyName: 'Pharmacie Coffre',
+        locale: 'fr',
+      }),
+    });
+    assert.equal(postRes.status, 200);
+    const postBody = await postRes.json();
+    assert.equal(postBody.ok, true);
+    assert.equal(postBody.sent, true);
+    assert.equal(postBody.channel, 'sms');
+    assert.equal(postBody.simulated, true);
+    assert.equal(postBody.url, qrUrl);
+    assert.equal(postBody.gsm7, true);
+    assert.ok(postBody.segments >= 2);
+  } finally {
+    for (const [k, v] of Object.entries(savedEnv)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+    await srv.close();
+    await fs.rm(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('onDirectLink returns 502 with sanitized error code when live Resend or Telnyx upstream fails', async () => {
+  const env = {
+    RESEND_API_KEY: 're_test_key_12345',
+    TELNYX_API_KEY: 'KEY018F_FAKE_TELNYX_KEY_123456',
+    TELNYX_FROM: '+15145550100',
+    DIRECT_LINK_AUTH_TOKEN: 'dl-secret-token-2026',
+  };
+  const failFetch = async () => new Response('upstream failure secret stack', { status: 500 });
+  const emailFail = await onDirectLink({
+    request: new Request('https://pharmasoins.ca/api/direct-link', {
+      method: 'POST',
+      headers: {
+        origin: 'https://pharmasoins.ca',
+        'content-type': 'application/json',
+        'cf-connecting-ip': '198.51.100.88',
+        'x-ps-direct-link-token': 'dl-secret-token-2026',
+      },
+      body: JSON.stringify({
+        channel: 'email',
+        destination: 'patient-502@example.invalid',
+        url: 'https://pharmasoins.ca/p/fx-qc-founder',
+        pharmacyName: 'Pharmacie Test',
+      }),
+    }),
+    env,
+    fetchImpl: failFetch,
+  });
+  assert.equal(emailFail.status, 502);
+  const emailBody = await emailFail.json();
+  assert.equal(emailBody.ok, false);
+  assert.equal(emailBody.code, 'email-failed');
+  assert.doesNotMatch(JSON.stringify(emailBody), /resend|stack/i);
+
+  const smsFail = await onDirectLink({
+    request: new Request('https://pharmasoins.ca/api/direct-link', {
+      method: 'POST',
+      headers: {
+        origin: 'https://pharmasoins.ca',
+        'content-type': 'application/json',
+        'cf-connecting-ip': '198.51.100.89',
+        'x-ps-direct-link-token': 'dl-secret-token-2026',
+      },
+      body: JSON.stringify({
+        channel: 'sms',
+        destination: '514-555-0188',
+        url: 'https://pharmasoins.ca/p/fx-qc-founder',
+        pharmacyName: 'Pharmacie Test',
+      }),
+    }),
+    env,
+    fetchImpl: failFetch,
+  });
+  assert.equal(smsFail.status, 502);
+  const smsBody = await smsFail.json();
+  assert.equal(smsBody.ok, false);
+  assert.equal(smsBody.code, 'sms-failed');
+  assert.doesNotMatch(JSON.stringify(smsBody), /telnyx|stack/i);
 });

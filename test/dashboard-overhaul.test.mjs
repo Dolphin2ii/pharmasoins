@@ -13,6 +13,14 @@ import { ConsultationStore } from '../clinical/consultation/store.mjs';
 import { createConsultationService } from '../clinical/consultation/service.mjs';
 import { createStaffAuth } from '../clinical/consultation/staff-auth.mjs';
 import { mountConsultation } from '../clinical/consultation/http.mjs';
+import {
+  VAULT_ACTIVE_SESSION_KEY,
+  VAULT_ACTIVE_SESSION_TTL_MS,
+  isRecoveryKeyLike,
+  setActiveVaultSession,
+  peekActiveVaultSession,
+  clearActiveVaultSession,
+} from '../site/vault-adapters.js';
 
 const ORIGIN = 'https://aipharmagent.com';
 const PHARMACY = 'pharmacie-overhaul-fictive';
@@ -441,8 +449,14 @@ test('dashboard surface exposes the six-step workflow, modal dialogs, patients/s
   inside(claimDialog, byId('claim-close'), '#claim-close inside #claim-dialog');
   inside(byId('cases-panel'), byId('cases-claim-open'), '#cases-claim-open inside #cases-panel');
 
-  // Settings panel keeps the posters card, QR opener and all six KPI stats inline …
+  // Settings panel keeps a clean tablist, the posters card, QR opener and all six KPI stats inline …
   const settingsPanel = byId('settings-panel');
+  const settingsTabs = byId('settings-tabs');
+  inside(settingsPanel, settingsTabs, '#settings-tabs inside #settings-panel');
+  for (const tabKey of ['pharmacy', 'hours', 'accueil', 'ai', 'storage', 'stats']) {
+    inside(settingsTabs, byId(`settings-tab-${tabKey}`), `#settings-tab-${tabKey} inside #settings-tabs`);
+    inside(settingsPanel, byId(`settings-pane-${tabKey}`), `#settings-pane-${tabKey} inside #settings-panel`);
+  }
   inside(settingsPanel, byId('settings-posters-card'), '#settings-posters-card inside #settings-panel');
   inside(settingsPanel, byId('settings-qr-open'), '#settings-qr-open inside #settings-panel');
   const statsSection = byId('settings-stats-section');
@@ -513,4 +527,256 @@ test('dashboard surface exposes the six-step workflow, modal dialogs, patients/s
   assert.doesNotMatch(tableauJs, /Sans PII/);
   assert.doesNotMatch(vaultJs, /Sans PII/);
   assert.doesNotMatch(tableauJs, /section-documentation|section-closure/);
+});
+
+test('Wave 2B: vault session TTL, recovery key guard, and direct-mode secret stripping', () => {
+  assert.equal(VAULT_ACTIVE_SESSION_TTL_MS, 0);
+  assert.equal(isRecoveryKeyLike('PS-ABCD-EFGH-IJKL-MNOP'), true);
+  assert.equal(isRecoveryKeyLike('PS-ABCD-EFGH-IJKL-MNOP-QRST-UVWX-YZ23-4567'), true);
+  assert.equal(isRecoveryKeyLike('PSABCDEFGH23456723'), true);
+  assert.equal(isRecoveryKeyLike('phrase-secrete-longue-12'), false);
+
+  const store = new Map();
+  const hadOwn = Object.hasOwn(globalThis, 'sessionStorage');
+  const prevStorage = globalThis.sessionStorage;
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    value: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => { store.set(k, String(v)); },
+      removeItem: (k) => { store.delete(k); },
+    },
+  });
+  try {
+    clearActiveVaultSession();
+    setActiveVaultSession({ mode: 'folder', secret: 'PS-ABCD-EFGH-IJKL-MNOP', direct: false, pharmacyName: 'Test' });
+    assert.equal(store.has(VAULT_ACTIVE_SESSION_KEY), false, 'recovery key must not be persisted');
+    assert.equal(peekActiveVaultSession(), null);
+
+    setActiveVaultSession({ mode: 'folder', secret: 'PS-ABCD-EFGH-IJKL-MNOP', direct: true, pharmacyName: 'Direct' });
+    const directSession = peekActiveVaultSession();
+    assert.equal(directSession?.direct, true);
+    assert.equal(directSession?.secret, '', 'direct mode must strip secret');
+
+    clearActiveVaultSession();
+    setActiveVaultSession({ mode: 'folder', secret: 'mot-de-passe-equipe-123', direct: false, pharmacyName: 'Protected' });
+    const pwSession = peekActiveVaultSession();
+    assert.equal(pwSession?.direct, false);
+    assert.equal(pwSession?.secret, 'mot-de-passe-equipe-123');
+    clearActiveVaultSession();
+  } finally {
+    if (hadOwn) {
+      Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, writable: true, value: prevStorage });
+    } else {
+      delete globalThis.sessionStorage;
+    }
+  }
+});
+
+test('Wave 2B: zero innerHTML in site JS, reset recovery link, dead DOM pruning, and dark-mode contrast', () => {
+  const siteDir = new URL('../site/', import.meta.url);
+  const jsFiles = fs.readdirSync(siteDir).filter((name) => name.endsWith('.js'));
+  assert.ok(jsFiles.length >= 5, 'expected site JS files');
+  for (const name of jsFiles) {
+    const src = fs.readFileSync(new URL(name, siteDir), 'utf8');
+    assert.equal(/\.innerHTML\b/.test(src), false, `${name} must not use .innerHTML`);
+  }
+
+  const tableauHtml = fs.readFileSync(new URL('../site/tableau.html', import.meta.url), 'utf8');
+  const tableauJs = fs.readFileSync(new URL('../site/tableau.js', import.meta.url), 'utf8');
+  const connexionHtml = fs.readFileSync(new URL('../site/connexion.html', import.meta.url), 'utf8');
+  const connexionJs = fs.readFileSync(new URL('../site/connexion.js', import.meta.url), 'utf8');
+  const siteLangJs = fs.readFileSync(new URL('../site/site-lang.js', import.meta.url), 'utf8');
+  const intakeCss = fs.readFileSync(new URL('../site/intake.css', import.meta.url), 'utf8');
+
+  assert.match(tableauHtml, /<template id="vacc-workspace-template">/);
+  assert.doesNotMatch(siteLangJs, /\bfrHtmlCache\b|\bsetHtml\b/);
+
+  const formEnd = connexionHtml.indexOf('</form>', connexionHtml.indexOf('id="reset-request-form"'));
+  const panelEnd = connexionHtml.indexOf('</section>', connexionHtml.indexOf('id="reset-request-panel"'));
+  const linkIdx = connexionHtml.indexOf('id="reset-vault-tableau-link"');
+  const cancelIdx = connexionHtml.indexOf('id="reset-request-cancel"');
+  assert.ok(formEnd > 0 && panelEnd > formEnd);
+  assert.ok(linkIdx > formEnd && linkIdx < panelEnd, '#reset-vault-tableau-link outside form inside panel');
+  assert.ok(cancelIdx > formEnd && cancelIdx < panelEnd, '#reset-request-cancel outside form inside panel');
+  assert.match(connexionJs, /reset-vault-tableau-link/);
+  assert.match(siteLangJs, /resetTableauLink/);
+
+  assert.match(tableauJs, /sessionStorage\.getItem\(AI_BYOK_STORAGE_KEY\)/);
+  assert.match(tableauJs, /sessionStorage\.setItem\(AI_BYOK_STORAGE_KEY/);
+  assert.doesNotMatch(tableauJs, /localStorage\.getItem\(AI_BYOK_STORAGE_KEY\)|localStorage\.setItem\(AI_BYOK_STORAGE_KEY/);
+  assert.match(tableauJs, /function clearSensitiveDashboardDom\(\)/);
+  assert.match(tableauJs, /clearByokConfig\(\)/);
+  assert.doesNotMatch(tableauJs, /Clé de reprise externe : \$\{recoveryKey\}/);
+  assert.match(tableauJs, /summary:\s*selectedCase\?\.clinical\?\.intervention\?\.summary\s*\?\?\s*''/);
+  for (const deadId of [
+    'doc-final-note', 'doc-save-btn', 'doc-ai-generate-btn', 'doc-copy-erp-btn',
+    'eval-conditions', 'eval-meds', 'workflow-jump-ai', 'case-state',
+    'case-appointment-at', 'case-appointment-slot', 'save-state', 'save-appointment',
+    'clear-appointment', 'patient-link-select', 'patient-link-btn',
+    'tech-complements-none-missing', 'intervention-inferred-badge', 'appointment-status',
+  ]) {
+    assert.equal(tableauJs.includes(`'${deadId}'`), false, `dead selector ${deadId} removed from tableau.js`);
+  }
+
+  assert.match(intakeCss, /\.collecte-btns button\[aria-pressed="true"\]\[data-val="yes"\]\s*\{[^}]*color:\s*var\(--accent-ink\)/);
+  assert.match(intakeCss, /\.month-day\.selected \.day-count,\s*\.month-day\[aria-pressed="true"\] \.day-count\s*\{\s*background:\s*var\(--ps-surface\);\s*color:\s*var\(--ps-ink\);/);
+  assert.match(intakeCss, /\.assisted-ai-btns button\[aria-pressed="true"\]\s*\{[^}]*color:\s*var\(--accent-ink\)/);
+  assert.match(intakeCss, /\.assisted-category-grid \.category-card\[aria-checked="true"\] \.category-card-icon\s*\{[^}]*color:\s*var\(--accent-ink\)/);
+});
+
+test('Wave 3B hygiene: copy, print CSS, ARIA controls, language fallbacks and URL safety hold', () => {
+  const readSite = (name) => fs.readFileSync(new URL(`../site/${name}`, import.meta.url), 'utf8');
+  const docsHtml = readSite('documents.html');
+  const faqHtml = readSite('faq.html');
+  const conditionsHtml = readSite('conditions.html');
+  const siteLangJs = readSite('site-lang.js');
+  const tableauHtml = readSite('tableau.html');
+  const tableauJs = readSite('tableau.js');
+  const vaccJs = readSite('vaccination-view.js');
+  const intakeCss = readSite('intake.css');
+  const formHtml = readSite('formulaire.html');
+  const remiseHtml = readSite('remise.html');
+  const remiseJs = readSite('remise.js');
+  const themeJs = readSite('theme.js');
+  const registerJs = readSite('register.js');
+  const handoffJs = readSite('consultation-handoff.js');
+
+  assert.doesNotMatch(docsHtml, /\bResend\b/);
+  for (const [name, text] of Object.entries({
+    'documents.html': docsHtml,
+    'faq.html': faqHtml,
+    'conditions.html': conditionsHtml,
+    'site-lang.js': siteLangJs,
+    'tableau.html': tableauHtml,
+    'vaccination-view.js': vaccJs,
+  })) {
+    assert.doesNotMatch(text, /\bcoffre\b|encrypted vault/i, `${name} must not expose coffre/encrypted vault wording`);
+  }
+  assert.match(tableauJs, /--dir "<dossier-partage>"/);
+  assert.doesNotMatch(tableauJs, /--dir "<dossier-du-coffre>"/);
+
+  // Print CSS hygiene & screen hiding for QR print sheets.
+  for (const marker of [
+    'body.print-poster .dashboard-title-row,',
+    'body.print-poster #vault-backup-reminder,',
+    'body.print-poster #vaccination-panel,',
+    'box-shadow: none !important;',
+    '@media screen {\r\n  .patient-qr-print-sheet { display: none !important; }\r\n}',
+  ]) {
+    const normalizedCss = intakeCss.replace(/\r\n/g, '\n');
+    assert.ok(normalizedCss.includes(marker.replace(/\r\n/g, '\n')), `Missing CSS rule: ${marker}`);
+  }
+
+  // ARIA & keyboard fixes.
+  assert.match(formHtml, /<input id="intake-photo-input" class="sr-only" type="file" accept="image\/\*">/);
+  assert.doesNotMatch(formHtml, /id="intake-photo-input"[^>]*hidden/);
+  assert.match(tableauHtml, /id="assisted-places-suggestions"[^>]*role="listbox"/);
+  assert.doesNotMatch(tableauHtml, /<button\b[^>]*role="radio"[^>]*aria-pressed=/);
+  assert.doesNotMatch(tableauHtml, /<button\b[^>]*aria-pressed=[^>]*role="radio"/);
+  assert.match(tableauHtml, /<details id="patient-link-details"[^>]*\bopen\b/);
+  for (const detailId of [
+    'assisted-allergies-detail',
+    'assisted-intolerances-detail',
+    'assisted-due-date',
+    'assisted-smoking-amount',
+    'assisted-alcohol-per-week',
+    'assisted-other-pharmacy-details',
+    'assisted-meds-changed-details',
+    'assisted-otc-natural-details',
+  ]) {
+    assert.match(tableauHtml, new RegExp(`id="${detailId}"[^>]*aria-label="[^"]+"`), detailId);
+  }
+  assert.match(remiseHtml, /<p id="apercu-banner"[^>]*tabindex="-1"/);
+  const drawerStart = tableauJs.indexOf('function renderPatientDossierDrawer(entry)');
+  const drawerEnd = tableauJs.indexOf('function renderPatientsPanel()', drawerStart);
+  assert.ok(drawerStart > 0 && drawerEnd > drawerStart);
+  assert.equal(tableauJs.slice(drawerStart, drawerEnd).includes('drawer.replaceChildren'), false);
+
+  // theme.js, site-lang.js, register.js, and safeHref guards.
+  assert.match(themeJs, /\.doc-cards a\[href="\/tableau"\]/);
+  assert.match(themeJs, /footer a\[href="\/professionnel\.html"\]/);
+  assert.match(themeJs, /header nav a\[href="\/don\.html"\]/);
+  assert.match(siteLangJs, /b2Title:\s*'Simple teamwork between technicians and pharmacists'/);
+  assert.match(registerJs, /if \(\$\('register-manual'\)\) \$\('register-manual'\)\.hidden = false;/);
+  for (const [name, src] of [['register.js', registerJs], ['consultation-handoff.js', handoffJs], ['remise.js', remiseJs]]) {
+    assert.match(src, /function safeHref\(/, `${name} defines safeHref`);
+  }
+  assert.match(registerJs, /safeHref\(result\?\.devConfirmUrl\)/);
+  assert.match(handoffJs, /safeHref\(receipt\.url\)/);
+  assert.match(remiseJs, /safeHref\(data\.qr\.url\)/);
+  assert.match(remiseJs, /safeHref\(result\.url\)/);
+
+  // Local-folder-first + no browser-only vault + default-off password & idle lock + remote access UI.
+  assert.equal(tableauHtml.includes('id="vault-use-browser"'), false, 'browser-only gate button removed');
+  assert.equal(tableauHtml.includes('id="vault-migrate-browser"'), false, 'browser-only migration button removed');
+  assert.equal(tableauHtml.includes('<option value="browser"'), false, 'browser-only restore option removed');
+  assert.doesNotMatch(tableauHtml, /id="vault-create-use-password"[^>]*\bchecked\b/);
+  assert.match(tableauHtml, /<select id="vault-idle-timeout">[\s\S]*?<option value="0" selected>/);
+  assert.match(tableauHtml, /<details id="vault-remote-details"/);
+});
+
+test('UX2: professional lightbox, vault test-mode guidance and remote-vault setup stay wired', () => {
+  const readSite = (name) => fs.readFileSync(new URL(`../site/${name}`, import.meta.url), 'utf8');
+  const professionnelHtml = readSite('professionnel.html');
+  assert.match(professionnelHtml, /id="pro-shot-lightbox"/);
+  assert.match(professionnelHtml, /class="pro-shot-trigger"/);
+  assert.match(professionnelHtml, /id="pro-remote-signin-link"/);
+  assert.match(professionnelHtml, /src="\/pro-lightbox\.js\?v=/);
+  // The retired central /equipe page no longer appears in the professional page.
+  assert.doesNotMatch(professionnelHtml, /href="\/equipe"/);
+
+  const tableauHtml = readSite('tableau.html');
+  const tableauJs = readSite('tableau.js');
+  for (const id of [
+    'vault-browser-guide', 'vault-copy-brave-flag', 'vault-test-mode-details',
+    'vault-try-test-mode', 'vault-test-mode-banner',
+  ]) {
+    assert.match(tableauHtml, new RegExp(`id="${id}"`), `tableau.html missing #${id}`);
+  }
+  // The script wires every interactive control except the static <details> wrapper.
+  for (const id of ['vault-browser-guide', 'vault-copy-brave-flag', 'vault-try-test-mode', 'vault-test-mode-banner']) {
+    assert.match(tableauJs, new RegExp(`['"]${id}['"]`), `tableau.js missing #${id}`);
+  }
+
+  // The local-folder vocabulary keeps "coffre" out of the professional and dashboard copy.
+  for (const [name, text] of Object.entries({
+    'professionnel.html': professionnelHtml, 'tableau.html': tableauHtml, 'tableau.js': tableauJs,
+  })) {
+    assert.doesNotMatch(text, /\bcoffre\b|encrypted vault/i, `${name} must not expose coffre/encrypted vault wording`);
+  }
+
+  // The one-time Cloudflare remote-vault setup script stays documented and callable.
+  const setupScript = fs.readFileSync(new URL('../scripts/setup-remote-vault-cloudflare.mjs', import.meta.url), 'utf8');
+  assert.match(setupScript, /REMOTE_VAULT_DB/);
+  assert.match(setupScript, /--generate-pepper/);
+});
+
+test('20261208 a11y refresh: patient workspace vocabulary, signup/pro trust banners and kiosk places status', () => {
+  const readSite = (name) => fs.readFileSync(new URL(`../site/${name}`, import.meta.url), 'utf8');
+  const patientHtml = readSite('patient.html');
+  const inscriptionHtml = readSite('inscription.html');
+  const professionnelHtml = readSite('professionnel.html');
+  const intakeJs = readSite('intake.js');
+
+  // The patient page speaks about a barcode and a workspace, never a local encrypted vault.
+  assert.match(patientHtml, /espace de travail/i);
+  assert.match(patientHtml, /code-barres/i);
+  assert.match(patientHtml, /id="a11y-text-toggle"/);
+  assert.doesNotMatch(patientHtml, /espace chiffré local/i);
+
+  // Signup keeps the pharmacy-space framing without the retired "coffre" wording.
+  assert.match(inscriptionHtml, /Pourquoi créer votre espace pharmacie/);
+  assert.doesNotMatch(inscriptionHtml, /\bcoffre\b/i);
+
+  // The professional page shows the trust banner and the same pharmacy-space framing.
+  assert.match(professionnelHtml, /id="pro-trust-banner"/);
+  assert.match(professionnelHtml, /Pourquoi créer votre espace pharmacie/);
+
+  // Kiosk boot reads the places capability status before starting the standalone intake.
+  const kioskStart = intakeJs.indexOf('async function startKioskMode(');
+  assert.ok(kioskStart >= 0, 'startKioskMode exists');
+  const kioskEnd = intakeJs.indexOf('\nasync function startOfflinePinQr(', kioskStart);
+  assert.ok(kioskEnd > kioskStart, 'startKioskMode body bounded');
+  assert.match(intakeJs.slice(kioskStart, kioskEnd), /getPlacesStatus\(/);
 });

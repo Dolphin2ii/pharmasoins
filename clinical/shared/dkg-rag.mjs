@@ -1,0 +1,1139 @@
+// Web-standard zero-PII Semantic Clinical Knowledge Retrieval (DKG RAG) for Pharmasoins AI.
+// Queries the Pharmasoins MCP endpoint (/api/clinical-search with automatic Streamable HTTP /mcp
+// fallback on 404/405, or direct .../mcp JSON-RPC) or direct DKG v10 SWM (/api/query) over
+// the read-only `pharmasoins` clinical protocol context graph. Fail-open on timeouts/errors.
+
+export const DEFAULT_PHARMASOINS_DKG_GRAPH_ID = '0x6c6ad1453153ea0dc5e0c86524e1756aa279C1Ad/pharmasoins';
+
+const PS = 'https://pharmasoins.ca/ontology#';
+const RDFS_LABEL = 'http://www.w3.org/2000/01/rdf-schema#label';
+const DCTERMS_TITLE = 'http://purl.org/dc/terms/title';
+const DCTERMS_DESC = 'http://purl.org/dc/terms/description';
+const DCTERMS_ID = 'http://purl.org/dc/terms/identifier';
+const PROV_PRIMARY = 'http://www.w3.org/ns/prov#hadPrimarySource';
+
+const VALID_TASKS = new Set(['analyze', 'evaluation', 'intervention', 'documentation', 'followup']);
+
+const RAMQ_RE = /\b[A-Z]{4}\s?\d{4}\s?\d{4}\b/gi;
+const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+const PHONE_RE = /\b(?:\+?1[-.\s]?)?(?:\(?\d{3}\)?[-.\s]?)\d{3}[-.\s]\d{4}\b/g;
+const POSTAL_RE = /\b[ABCEGHJKLMNPRSTVXY]\d[ABCEGHJKLMNPRSTVWXYZ]\s?\d[ABCEGHJKLMNPRSTVWXYZ]\d\b/gi;
+const SAFE_HTTP_RE = /^https:\/\/[^\s"'<>]+$/iu;
+const SAFE_PROTOCOL_ID_RE = /^[a-z0-9][a-z0-9._-]{0,120}$/iu;
+const SAFE_GRAPH_ID_RE = /^(?:0x[a-fA-F0-9]{40}\/)?pharmasoins$/;
+const CURATION_DEFAULT_LABEL = 'automatically curated; not human verified';
+const DKG_CURATION_WARNING = 'Source-backed SWM protocols and catalog entries may be automatically curated; not human verified. Review statuses remain distinct and retrieval does not certify clinical correctness. A pharmacist must verify clinical applicability and official sources (OPQ, INESSS, RAMQ, Santé Canada) at use time.';
+
+export function isSafePublicHttpsUrl(raw) {
+  if (typeof raw !== 'string') return false;
+  const trimmed = raw.trim();
+  if (!trimmed || /[\s\u0000-\u001f\u007f<>\\]/u.test(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase();
+    const unbracketed = host.replace(/^\[|\]$/g, '');
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return false;
+    if (parsed.port && parsed.port !== '443') return false;
+    if (!host.includes('.')) return false;
+    if (/^\d+(?:\.\d+){1,3}$/.test(unbracketed)) return false;
+    if (/^0x[a-f0-9]+$/i.test(unbracketed) || /^\[.*\]$/.test(host) || unbracketed.includes(':')) return false;
+    if (/(?:^|\.)(?:localhost|local|internal|lan|home)\.?$/i.test(host)) return false;
+    return SAFE_HTTP_RE.test(trimmed);
+  } catch {
+    return false;
+  }
+}
+
+const CLINICAL_SYNONYMS = [
+  ['pharyngite', 'streptocoque', 'strep', 'mal de gorge', 'gorge', 'sore throat', 'amygdalite', 'tonsillitis', 'centor', 'penicilline', 'amoxicilline'],
+  ['sinusite', 'rhinosinusite', 'sinus', 'congestion faciale', 'douleur faciale', 'sinus pressure', 'amoxicilline-clavulanate', 'ecoulement purulent'],
+  ['conjonctivite', 'oeil rouge', 'yeux', 'ecoulement oculaire', 'paupieres collees', 'pink eye', 'conjunctivitis', 'polymyxine', 'trimethoprime', 'erythromycine', 'tobramycine'],
+  ['impetigo', 'croutes', 'lesion cutanee', 'mupirocine', 'acide fusidique', 'fusidic acid'],
+  ['morsure', 'morsures', 'mordu', 'bite', 'bites', 'chien', 'chat', 'morsure animale', 'amoxicilline-clavulanate'],
+  ['onychomycose', 'ongle', 'mycose ongle', 'champignon', 'nail fungus', 'ciclopirox', 'efinaconazole', 'terbinafine'],
+  ['vaginose', 'vaginose bacterienne', 'pertes vaginales', 'gardnerella', 'metronidazole', 'clindamycine', 'bacterial vaginosis'],
+  ['dysfonction erectile', 'erectile', 'impotence', 'sildenafil', 'tadalafil', 'vardenafil', 'pde5', 'nitrate'],
+  ['prophylaxie', 'prep', 'ppe', 'vih', 'hiv', 'exposition vih', 'emtricitabine', 'tenofovir', 'truvada'],
+  ['douleur', 'douleur legere', 'pain', 'cephalee', 'mal de tete', 'fievre', 'entorse', 'acetaminophene', 'ibuprofene', 'naproxene', 'ains', 'nsaid'],
+  ['hypertension', 'hta', 'tension arterielle', 'pression arterielle', 'amlodipine', 'perindopril', 'ramipril', 'valsartan', 'losartan', 'hydrochlorothiazide'],
+  ['diabete', 'diabete type 2', 'glycemie', 'hba1c', 'metformine', 'semaglutide', 'empagliflozine', 'sitagliptine', 'insuline'],
+  ['dyslipidemie', 'cholesterol', 'ldl', 'statine', 'atorvastatine', 'rosuvastatine', 'ezetimibe'],
+  ['asthme', 'inhalateur', 'salbutamol', 'budesonide', 'fluticasone', 'bronchospasme', 'crise respiratoire'],
+  ['mpoc', 'bronchite chronique', 'emphyseme', 'tiotropium', 'umeclidinium', 'exacerbation'],
+  ['hypothyroidie', 'tsh', 'thyroide', 'levothyroxine', 'synthroid'],
+  ['migraine', 'cephalee migraineuse', 'triptan', 'sumatriptan', 'propranolol', 'amitriptyline', 'topiramate'],
+  ['anticoagulotherapie', 'anticoagulant', 'warfarine', 'rin', 'inr', 'apixaban', 'rivaroxaban', 'dabigatran', 'edoxaban', 'aod', 'doac'],
+  ['tdah', 'deficit attention', 'methylphenidate', 'lisdexamfetamine', 'amphetamine', 'atomoxetine'],
+  ['chlamydia', 'gonorrhee', 'itss', 'ist', 'tap', 'azithromycine', 'doxycycline', 'cefixime'],
+  ['influenza', 'grippe', 'oseltamivir', 'tamiflu', 'antiviral'],
+  ['zona', 'herpes zoster', 'eruption vesiculaire', 'valacyclovir', 'famciclovir'],
+  ['lyme', 'tique', 'piqure de tique', 'morsure de tique', 'doxycycline'],
+  ['acne', 'acne mineure', 'comedons', 'peroxyde de benzoyle', 'adapalene'],
+  ['aphtes', 'aphtes buccaux', 'ulcere buccal', 'stomatite aphteuse'],
+  ['candidose', 'candidose orale', 'candidose cutanee', 'muguet', 'nystatine', 'clotrimazole', 'fluconazole', 'miconazole'],
+  ['contraception', 'cou', 'contraception orale urgence', 'contraception hormonale', 'levonorgestrel', 'ulipristal', 'plan b', 'ella'],
+  ['dermatite', 'dermatite atopique', 'dermatite de contact', 'eczema', 'hydrocortisone', 'betamethasone'],
+  ['dyspepsie', 'reflux', 'rgo', 'brulure estomac', 'ipp', 'pantoprazole', 'omeprazole', 'famotidine'],
+  ['erytheme fessier', 'dermite siege', 'oxyde de zinc', 'couche'],
+  ['hemorroides', 'saignement rectal', 'prurit anal', 'suppositoire'],
+  ['herpes labial', 'feu sauvage', 'bouton de fievre', 'valacyclovir', 'acyclovir'],
+  ['nausees', 'vomissements', 'nvp', 'grossesse', 'doxylamine', 'pyridoxine', 'ondansetron', 'dimenhydrinate'],
+  ['pediculose', 'poux', 'lentes', 'permethrine', 'dimethicone'],
+  ['vaginite', 'vaginite a levure', 'candidose vulvovaginale', 'demangeaison vaginale', 'clotrimazole', 'fluconazole'],
+  ['infection urinaire', 'cystite', 'dysurie', 'nitrofurantoine', 'trimethoprime', 'fosfomycine'],
+  ['rhinite allergique', 'allergie saisonniere', 'eternuements', 'cetirizine', 'fluticasone', 'mometasone'],
+  ['cessation tabagique', 'tabagisme', 'nicotine', 'timbre', 'varenicline', 'bupropion'],
+  ['mal aigu des montagnes', 'altitude', 'acetazolamide', 'paludisme', 'malaria', 'atovaquone', 'diarrhee voyageur', 'turista'],
+  ['prophylaxie valve', 'endocardite', 'prophylaxie dentaire', 'cytoprotectrice', 'ains', 'perinatalite', 'acide folique'],
+  ['pl67', 'loi 67', 'bill 67', 'ramq', 'inesss', 'opq', 'abcpq', 'appsq', 'prescrire', 'evaluation', 'aide-memoire'],
+  ['facturation', 'reclamable', 'remuneration', 'tarif', 'honoraires', 'couverture universelle', 'rgam', '6.2.4.1'],
+  ['regle 30', 'condition courante', 'conditions courantes', 'annexe i', 'mvl'],
+  ['regle 31', 'prescrire en prevention', 'mal des transports', 'regle 42'],
+  ['regle 32', 'prise en charge', 'pec', 'maladie chronique'],
+  ['regle 38', 'cessation', 'arret de traitement', 'tenue de dossier'],
+  ['regle 10', 'opinion pharmaceutique', 'amorce'],
+];
+
+const STOPWORDS = new Set([
+  'avec', 'dans', 'pour', 'sans', 'plus', 'chez', 'sous', 'entre', 'vers', 'mais', 'donc',
+  'les', 'des', 'une', 'de', 'du', 'en', 'et', 'la', 'le', 'ou', 'au',
+  'the', 'and', 'for', 'with', 'from', 'patient', 'patiente', 'symptome',
+  'symptomes', 'jours', 'jour', 'depuis', 'tout', 'tous', 'tres', 'bien', 'avoir', 'etre',
+]);
+
+function scrubString(value, max = 360) {
+  if (typeof value !== 'string') return '';
+  return value
+    .normalize('NFC')
+    .replace(RAMQ_RE, ' ')
+    .replace(EMAIL_RE, ' ')
+    .replace(PHONE_RE, ' ')
+    .replace(POSTAL_RE, ' ')
+    .replace(/[\u0000-\u001f\u007f-\u009f]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
+}
+
+function norm(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/gu, ' ')
+    .trim();
+}
+
+function decodeNtLiteral(binding) {
+  if (typeof binding !== 'string') return binding?.value;
+  if (binding.startsWith('"')) {
+    try {
+      const parsed = JSON.parse(binding);
+      return typeof parsed === 'string' ? parsed : undefined;
+    } catch {
+      try {
+        const cleaned = binding.replace(/@[A-Za-z][A-Za-z-]*$/u, '').replace(/\^\^<[^>]*>$/u, '');
+        const parsed = JSON.parse(cleaned);
+        return typeof parsed === 'string' ? parsed : undefined;
+      } catch {
+        return undefined;
+      }
+    }
+  }
+  return binding;
+}
+
+function bindingLang(raw) {
+  if (typeof raw === 'string') {
+    const m = /@([A-Za-z][A-Za-z-]*)$/u.exec(raw);
+    return m ? m[1].toLowerCase() : null;
+  }
+  if (raw && typeof raw === 'object' && typeof raw['xml:lang'] === 'string') {
+    return raw['xml:lang'].toLowerCase();
+  }
+  return null;
+}
+
+function splitList(raw, maxItems, maxLen = 80) {
+  if (Array.isArray(raw)) {
+    return [...new Set(raw.map((item) => scrubString(String(item || ''), maxLen)).filter(Boolean))].slice(0, maxItems);
+  }
+  if (typeof raw !== 'string') return [];
+  return [...new Set(
+    raw.split(/[,;\n]+/).map((item) => scrubString(item, maxLen)).filter(Boolean),
+  )].slice(0, maxItems);
+}
+
+function expandTerms(parts) {
+  const base = new Set();
+  const phrase = parts.map((p) => norm(p)).filter(Boolean).join(' ');
+  for (const tok of phrase.split(/\s+/u)) {
+    if (tok.length >= 2 && !STOPWORDS.has(tok)) base.add(tok);
+  }
+  const expanded = new Set(base);
+  for (const cluster of CLINICAL_SYNONYMS) {
+    const normCluster = cluster.map((item) => norm(item));
+    const hit = normCluster.some((entry) => (entry.includes(' ') ? phrase.includes(entry) : base.has(entry)));
+    if (hit) {
+      for (const entry of normCluster) {
+        for (const tok of entry.split(/\s+/u)) {
+          if (tok.length >= 2 && !STOPWORDS.has(tok)) expanded.add(tok);
+        }
+      }
+    }
+  }
+  return { base: [...base], expanded: [...expanded], phrase };
+}
+
+function scoreMatch(haystack, terms) {
+  const n = norm(haystack);
+  if (!n) return 0;
+  let score = 0;
+  if (terms.phrase && terms.phrase.length >= 4 && n.includes(terms.phrase)) score += 10;
+  const words = new Set(n.split(/\s+/u));
+  for (const t of terms.base) {
+    if (words.has(t)) score += 5;
+    else if (n.includes(t)) score += 3;
+  }
+  for (const t of terms.expanded) {
+    if (terms.base.includes(t)) continue;
+    if (words.has(t)) score += 2.5;
+    else if (n.includes(t)) score += 1.5;
+  }
+  return score;
+}
+
+export function shouldQueryClinicalKnowledge({ task = 'analyze', scrubbed = null, routineNewFile = false } = {}) {
+  if (routineNewFile) return false;
+  if (!VALID_TASKS.has(String(task || ''))) return false;
+  if (!scrubbed || typeof scrubbed !== 'object') return false;
+  if (scrubString(scrubbed.motif, 120)) return true;
+  if (scrubString(scrubbed.associated, 120)) return true;
+  if (scrubString(scrubbed.tried, 120)) return true;
+  if (scrubString(scrubbed.pharmacistClarification, 120)) return true;
+  if (Array.isArray(scrubbed.labs) && scrubbed.labs.length > 0) return true;
+  if (Array.isArray(scrubbed.vitals) && scrubbed.vitals.length > 0) return true;
+  if (scrubbed.category && scrubbed.category !== 'nouveau-dossier') return true;
+  return false;
+}
+
+function buildKnowledgeQuery({ scrubbed, extra = {} }) {
+  const language = scrubbed?.locale === 'en' ? 'en' : 'fr';
+  const motifs = splitList(
+    [
+      scrubbed?.motif || '',
+      extra?.conditionsText || '',
+      Array.isArray(scrubbed?.extractedConditions) ? scrubbed.extractedConditions.join(', ') : '',
+    ].filter(Boolean).join(', '),
+    6,
+    120,
+  );
+  const medications = splitList(
+    [
+      ...(Array.isArray(scrubbed?.extractedMeds) ? scrubbed.extractedMeds : []),
+      scrubbed?.tried || '',
+      extra?.medsText || '',
+    ].filter(Boolean).join(', '),
+    10,
+    80,
+  );
+  const rawAllergies = splitList(scrubbed?.allergies || '', 8, 80)
+    .filter((a) => !/^(?:aucun[e]?|none|n\/a|ras|rien)$/iu.test(a));
+
+  const query = scrubString(
+    [
+      scrubbed?.motif,
+      scrubbed?.associated,
+      scrubbed?.tried,
+      scrubbed?.pharmacistClarification,
+      extra?.conditionsText,
+      typeof extra?.evalNotes === 'string' ? extra.evalNotes.slice(0, 140) : '',
+      typeof extra?.interventionNotes === 'string' ? extra.interventionNotes.slice(0, 140) : '',
+    ].filter(Boolean).join(' '),
+    360,
+  );
+
+  return {
+    query,
+    motifs,
+    category: scrubString(scrubbed?.category || '', 60),
+    medications,
+    allergies: rawAllergies,
+    language,
+  };
+}
+
+function compactProtocolForPrompt(p) {
+  return {
+    id: scrubString(p.id || '', 80),
+    title: scrubString(p.title || '', 160),
+    ...(p.framework ? { framework: scrubString(p.framework, 60) } : {}),
+    verificationStatus: scrubString(p.verificationStatus || 'unverified', 60) || 'unverified',
+    curationLabel: scrubString(p.curationLabel || CURATION_DEFAULT_LABEL, 120) || CURATION_DEFAULT_LABEL,
+    ...(p.description ? { description: scrubString(p.description, 240) } : {}),
+    ...(p.regulatoryEligibility ? {
+      regulatoryEligibility: {
+        framework: scrubString(p.regulatoryEligibility.framework || '', 60),
+        activeLawSummary: scrubString(p.regulatoryEligibility.activeLawSummary || '', 240),
+        physicianCommunicationRequired: Boolean(p.regulatoryEligibility.physicianCommunicationRequired),
+        prerequisites: (p.regulatoryEligibility.prerequisites || []).slice(0, 4).map((x) => scrubString(x, 120)),
+        legalExclusions: (p.regulatoryEligibility.legalExclusions || []).slice(0, 4).map((x) => scrubString(x, 120)),
+        ...(Array.isArray(p.regulatoryEligibility.documentationRequired) && p.regulatoryEligibility.documentationRequired.length ? {
+          documentationRequired: p.regulatoryEligibility.documentationRequired.slice(0, 3).map((x) => scrubString(x, 120)),
+        } : {}),
+      },
+    } : {}),
+    ...(Array.isArray(p.pl67Checklist) && p.pl67Checklist.length ? {
+      pl67Checklist: p.pl67Checklist.slice(0, 4).map((x) => scrubString(x, 120)),
+    } : {}),
+    ...(Array.isArray(p.redFlags) && p.redFlags.length ? {
+      redFlags: p.redFlags.slice(0, 6).map((rf) => ({
+        severity: scrubString(rf.severity || '', 24),
+        label: scrubString(rf.label || '', 140),
+      })),
+    } : {}),
+    ...(Array.isArray(p.decisionTree) && p.decisionTree.length ? {
+      decisionTree: p.decisionTree.slice(0, 5).map((d) => ({
+        outcome: scrubString(d.outcome || '', 40),
+        label: scrubString(d.label || '', 120),
+        rationale: scrubString(d.rationale || '', 160),
+      })),
+    } : {}),
+    ...(Array.isArray(p.therapeuticOptions) && p.therapeuticOptions.length ? {
+      therapeuticOptions: p.therapeuticOptions.slice(0, 5).map((t) => ({
+        line: scrubString(t.line || '', 32),
+        medicationInn: scrubString(t.medicationInn || '', 80),
+        regimen: scrubString(t.regimen || '', 180),
+        duration: scrubString(t.duration || '', 80),
+        cautions: scrubString(t.cautions || '', 140),
+      })),
+    } : {}),
+    ...(Array.isArray(p.nonPharmacologic) && p.nonPharmacologic.length ? {
+      nonPharmacologic: p.nonPharmacologic.slice(0, 4).map((x) => scrubString(x, 120)),
+    } : {}),
+    ...(Array.isArray(p.followUpPlan) && p.followUpPlan.length ? {
+      followUpPlan: p.followUpPlan.slice(0, 3).map((f) => ({
+        timeframe: scrubString(f.timeframe || '', 80),
+        criteria: scrubString(f.criteria || '', 120),
+        actionIfNotImproved: scrubString(f.actionIfNotImproved || '', 120),
+      })),
+    } : {}),
+  };
+}
+
+function compactDecisionTreeForPrompt(t) {
+  return {
+    id: scrubString(t.id || '', 80),
+    title: scrubString(t.title || '', 160),
+    ...(t.framework ? { framework: scrubString(t.framework, 60) } : {}),
+    ...(t.coverageRegime ? { coverageRegime: scrubString(t.coverageRegime, 80) } : {}),
+    ...(Array.isArray(t.rules) && t.rules.length ? {
+      rules: t.rules.slice(0, 4).map((r) => scrubString(r, 60)).filter(Boolean),
+    } : {}),
+    curationLabel: scrubString(t.curationLabel || CURATION_DEFAULT_LABEL, 120) || CURATION_DEFAULT_LABEL,
+    ...(t.disclaimer ? { disclaimer: scrubString(t.disclaimer, 220) } : {}),
+    ...(Array.isArray(t.compactSteps) && t.compactSteps.length ? {
+      compactSteps: t.compactSteps.slice(0, 5).map((s) => scrubString(s, 200)).filter(Boolean),
+    } : {}),
+    ...(Array.isArray(t.particularities) && t.particularities.length ? {
+      particularities: t.particularities.slice(0, 4).map((x) => scrubString(x, 160)).filter(Boolean),
+    } : {}),
+    ...(Array.isArray(t.nonCumulation) && t.nonCumulation.length ? {
+      nonCumulation: t.nonCumulation.slice(0, 3).map((x) => scrubString(x, 180)).filter(Boolean),
+    } : {}),
+    ...(Array.isArray(t.nodes) && t.nodes.length ? {
+      nodes: t.nodes.slice(0, 6).map((n) => ({
+        ...(n.factKey ? { factKey: scrubString(n.factKey, 60) } : {}),
+        ...(n.question ? { question: scrubString(n.question, 160) } : {}),
+        ...(n.yesNext ? { yesNext: scrubString(n.yesNext, 60) } : {}),
+        ...(n.noNext ? { noNext: scrubString(n.noNext, 60) } : {}),
+        ...(n.trackA ? { trackA: scrubString(n.trackA, 60) } : {}),
+        ...(n.trackB ? { trackB: scrubString(n.trackB, 60) } : {}),
+      })),
+    } : {}),
+  };
+}
+
+function buildVerifiedCitations(matchedProtocols, catalogReferences, language = 'fr', matchedDecisionTrees = []) {
+  const citations = [];
+  const seen = new Set();
+
+  const pushCite = ({ id, title, authority, url, whyRelevant }) => {
+    const cleanUrl = typeof url === 'string' ? url.trim() : '';
+    if (!isSafePublicHttpsUrl(cleanUrl)) return;
+    if (seen.has(cleanUrl)) return;
+    seen.add(cleanUrl);
+    citations.push({
+      id: scrubString(id || `dkg-${citations.length + 1}`, 120) || `dkg-${citations.length + 1}`,
+      title: scrubString(title || authority || cleanUrl, 180),
+      authority: scrubString(authority || 'Pharmasoins DKG', 80) || 'Pharmasoins DKG',
+      url: cleanUrl,
+      accessType: 'open',
+      whyRelevant: scrubString(whyRelevant, 220),
+      source: 'dkg-pharmasoins',
+    });
+  };
+
+  for (const proto of matchedProtocols || []) {
+    const protoTitle = proto.title || proto.id || 'Protocole Pharmasoins';
+    for (const cite of proto.citations || []) {
+      pushCite({
+        id: cite.id ? `dkg-${proto.id}-${cite.id}` : '',
+        title: cite.title,
+        authority: cite.authority,
+        url: cite.url,
+        whyRelevant: language === 'en'
+          ? `DKG reference cited by protocol « ${protoTitle} ».`
+          : `Source DKG associée au protocole « ${protoTitle} ».`,
+      });
+    }
+    for (const link of proto.externalCatalogLinks || []) {
+      pushCite({
+        id: link.id ? `dkg-ref-${link.id}` : '',
+        title: link.title,
+        authority: link.authority,
+        url: link.url,
+        whyRelevant: language === 'en'
+          ? `Official resource linked to protocol « ${protoTitle} ».`
+          : `Référence officielle reliée au protocole « ${protoTitle} ».`,
+      });
+    }
+  }
+
+  for (const tree of matchedDecisionTrees || []) {
+    const treeTitle = tree.title || tree.id || 'Arbre décisionnel PL 67';
+    for (const cite of tree.citations || []) {
+      pushCite({
+        id: cite.id ? `dkg-tree-${tree.id}-${cite.id}` : '',
+        title: cite.title,
+        authority: cite.authority,
+        url: cite.url,
+        whyRelevant: language === 'en'
+          ? `Official reference cited by decision tree « ${treeTitle} ».`
+          : `Référence officielle associée à l’arbre « ${treeTitle} ».`,
+      });
+    }
+  }
+
+  for (const entry of catalogReferences || []) {
+    pushCite({
+      id: entry.id ? `dkg-cat-${entry.id}` : '',
+      title: entry.title,
+      authority: entry.authority,
+      url: entry.url,
+      whyRelevant: language === 'en'
+        ? 'Semantic match from the Pharmasoins DKG reference catalog.'
+        : 'Référence issue de la recherche sémantique DKG Pharmasoins.',
+    });
+  }
+
+  return citations.slice(0, 6);
+}
+
+function finalizeKnowledgeResult(data, { transport, graphId, language }) {
+  const matchedProtocols = Array.isArray(data?.matchedProtocols) ? data.matchedProtocols : [];
+  const matchedDecisionTrees = Array.isArray(data?.matchedDecisionTrees) ? data.matchedDecisionTrees : [];
+  const catalogReferences = Array.isArray(data?.catalogReferences) ? data.catalogReferences : [];
+  if (!matchedProtocols.length && !matchedDecisionTrees.length && !catalogReferences.length) return null;
+
+  let detailedPromptProtocols = matchedProtocols.slice(0, 2).map(compactProtocolForPrompt);
+  let detailedPromptTrees = matchedDecisionTrees.slice(0, 2).map(compactDecisionTreeForPrompt);
+  const compactCatalog = catalogReferences.slice(0, 4).map((c) => ({
+    title: scrubString(c.title || '', 140),
+    authority: scrubString(c.authority || '', 60),
+    url: isSafePublicHttpsUrl(c.url) ? c.url.trim() : '',
+    curationLabel: scrubString(c.curationLabel || CURATION_DEFAULT_LABEL, 120) || CURATION_DEFAULT_LABEL,
+  })).filter((c) => c.title && c.url);
+
+  const curationWarning = scrubString(data?.warning || '', 320) || DKG_CURATION_WARNING;
+  let promptBlock = {
+    graphId: graphId || data?.contextGraphId || DEFAULT_PHARMASOINS_DKG_GRAPH_ID,
+    curationNotice: CURATION_DEFAULT_LABEL,
+    matchedProtocols: detailedPromptProtocols,
+    ...(detailedPromptTrees.length ? { matchedDecisionTrees: detailedPromptTrees } : {}),
+    ...(compactCatalog.length ? { catalogReferences: compactCatalog } : {}),
+  };
+
+  // Bound serialized prompt context cleanly <= 4000 chars.
+  if (JSON.stringify(promptBlock).length > 4000 && detailedPromptProtocols.length > 1) {
+    detailedPromptProtocols = [detailedPromptProtocols[0]];
+    promptBlock = { ...promptBlock, matchedProtocols: detailedPromptProtocols };
+  }
+  if (JSON.stringify(promptBlock).length > 4000 && detailedPromptTrees.length > 1) {
+    detailedPromptTrees = [detailedPromptTrees[0]];
+    promptBlock = { ...promptBlock, matchedDecisionTrees: detailedPromptTrees };
+  }
+  if (JSON.stringify(promptBlock).length > 4000 && compactCatalog.length > 0) {
+    promptBlock = {
+      graphId: promptBlock.graphId,
+      curationNotice: promptBlock.curationNotice,
+      matchedProtocols: detailedPromptProtocols,
+      ...(detailedPromptTrees.length ? { matchedDecisionTrees: detailedPromptTrees } : {}),
+    };
+  }
+
+  const citations = buildVerifiedCitations(matchedProtocols, catalogReferences, language, matchedDecisionTrees);
+  const knowledgeMeta = {
+    source: 'dkg-pharmasoins',
+    transport,
+    graphId: graphId || data?.contextGraphId || DEFAULT_PHARMASOINS_DKG_GRAPH_ID,
+    curationLabel: CURATION_DEFAULT_LABEL,
+    matchedProtocols: matchedProtocols.slice(0, 4).map((p) => ({
+      id: p.id,
+      title: p.title || p.id,
+      ...(p.framework ? { framework: p.framework } : {}),
+      curationLabel: scrubString(p.curationLabel || CURATION_DEFAULT_LABEL, 120) || CURATION_DEFAULT_LABEL,
+      ...(p.score !== undefined ? { score: p.score } : {}),
+    })),
+    ...(matchedDecisionTrees.length ? {
+      matchedDecisionTrees: matchedDecisionTrees.slice(0, 4).map((t) => ({
+        id: t.id,
+        title: t.title || t.id,
+        ...(t.framework ? { framework: t.framework } : {}),
+        curationLabel: scrubString(t.curationLabel || CURATION_DEFAULT_LABEL, 120) || CURATION_DEFAULT_LABEL,
+        ...(t.score !== undefined ? { score: t.score } : {}),
+      })),
+    } : {}),
+    decisionTreeCount: matchedDecisionTrees.length,
+    catalogCount: catalogReferences.length,
+    warning: curationWarning,
+  };
+
+  return { promptBlock, citations, knowledgeMeta };
+}
+
+const preferMcpRpcOrigins = new Map();
+
+export function clearMcpTransportCache() {
+  preferMcpRpcOrigins.clear();
+}
+
+async function parseMcpToolResponse(res) {
+  const raw = await res.text();
+  if (!raw || !raw.trim()) return null;
+  const candidates = [];
+  if (raw.trimStart().startsWith('{')) {
+    candidates.push(raw.trim());
+  } else {
+    for (const line of raw.split(/\r?\n/u)) {
+      if (line.startsWith('data:')) {
+        const jsonPart = line.slice(5).trim();
+        if (jsonPart) candidates.push(jsonPart);
+      }
+    }
+  }
+  for (let i = candidates.length - 1; i >= 0; i -= 1) {
+    try {
+      const rpc = JSON.parse(candidates[i]);
+      if (rpc?.error || rpc?.result?.isError === true) continue;
+      const textItem = Array.isArray(rpc?.result?.content)
+        ? rpc.result.content.find((c) => c?.type === 'text' && typeof c.text === 'string')
+        : null;
+      if (!textItem) continue;
+      const parsed = JSON.parse(textItem.text);
+      if (parsed && typeof parsed === 'object') return parsed;
+    } catch {
+      // Ignore malformed SSE/JSON candidate frames.
+    }
+  }
+  return null;
+}
+
+async function queryViaMcpRpc(mcpUrl, readerToken, payload, fetchImpl, timeoutMs) {
+  if (!SAFE_HTTP_RE.test(mcpUrl)) return null;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetchImpl(mcpUrl, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        ...(readerToken ? { authorization: `Bearer ${readerToken}` } : {}),
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'semantic_clinical_search',
+          arguments: {
+            query: payload.query || '',
+            motifs: Array.isArray(payload.motifs) ? payload.motifs : [],
+            category: payload.category || '',
+            medications: Array.isArray(payload.medications) ? payload.medications : [],
+            allergies: Array.isArray(payload.allergies) ? payload.allergies : [],
+            limit: payload.limit ?? 4,
+            includeCatalog: payload.includeCatalog !== false,
+            language: payload.language === 'en' ? 'en' : 'fr',
+          },
+        },
+      }),
+      signal: ctrl.signal,
+    });
+    if (!res.ok) return null;
+    return await parseMcpToolResponse(res);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function queryViaMcpApi(mcpOrigin, readerToken, payload, fetchImpl, timeoutMs) {
+  const cleanOrigin = String(mcpOrigin || '').trim().replace(/\/+$/, '');
+  if (!SAFE_HTTP_RE.test(cleanOrigin)) return null;
+  if (cleanOrigin.endsWith('/mcp')) {
+    const rpcData = await queryViaMcpRpc(cleanOrigin, readerToken, payload, fetchImpl, timeoutMs);
+    return rpcData ? { data: rpcData, transport: 'mcp-rpc' } : null;
+  }
+  if (fetchImpl === fetch && (preferMcpRpcOrigins.get(cleanOrigin) || 0) > Date.now()) {
+    const rpcData = await queryViaMcpRpc(`${cleanOrigin}/mcp`, readerToken, payload, fetchImpl, timeoutMs);
+    if (rpcData) return { data: rpcData, transport: 'mcp-rpc' };
+    preferMcpRpcOrigins.delete(cleanOrigin);
+    return null;
+  }
+  const startedAt = Date.now();
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  let fallbackToRpc = false;
+  try {
+    const res = await fetchImpl(`${cleanOrigin}/api/clinical-search`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(readerToken ? { authorization: `Bearer ${readerToken}` } : {}),
+      },
+      body: JSON.stringify(payload),
+      signal: ctrl.signal,
+    });
+    if (res.ok) {
+      return { data: await res.json(), transport: 'mcp-api' };
+    }
+    if (res.status === 404 || res.status === 405) {
+      try { await res.body?.cancel?.(); } catch { /* ignore */ }
+      fallbackToRpc = true;
+    } else {
+      return null;
+    }
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+  if (fallbackToRpc) {
+    if (fetchImpl === fetch) {
+      preferMcpRpcOrigins.set(cleanOrigin, Date.now() + 600_000);
+    }
+    const remainingMs = Math.max(250, timeoutMs - (Date.now() - startedAt));
+    const rpcData = await queryViaMcpRpc(`${cleanOrigin}/mcp`, readerToken, payload, fetchImpl, remainingMs);
+    return rpcData ? { data: rpcData, transport: 'mcp-rpc' } : null;
+  }
+  return null;
+}
+
+async function dkgSwmSparql(dkgUrl, graphId, token, sparql, fetchImpl, signal) {
+  const res = await fetchImpl(`${dkgUrl}/api/query`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({
+      sparql,
+      contextGraphId: graphId,
+      view: 'shared-working-memory',
+    }),
+    signal,
+  });
+  if (!res.ok) return [];
+  const data = await res.json();
+  const rows = data?.result?.bindings ?? data?.results?.bindings ?? [];
+  return Array.isArray(rows) ? rows : [];
+}
+
+function pickProp(props, pred, language = 'fr') {
+  const vals = props?.get(pred);
+  if (!vals?.length) return undefined;
+  const pref = language === 'en' ? 'en' : 'fr';
+  const alt = pref === 'en' ? 'fr' : 'en';
+  for (const raw of vals) if (bindingLang(raw) === pref) return decodeNtLiteral(raw);
+  for (const raw of vals) if (!bindingLang(raw)) return decodeNtLiteral(raw);
+  for (const raw of vals) if (bindingLang(raw) === alt) return decodeNtLiteral(raw);
+  return decodeNtLiteral(vals[0]);
+}
+
+function buildDirectNodeMap(rows) {
+  const nodes = new Map();
+  for (const row of rows) {
+    const s = decodeNtLiteral(row.s);
+    const p = decodeNtLiteral(row.p);
+    if (!s || !p) continue;
+    let map = nodes.get(s);
+    if (!map) { map = new Map(); nodes.set(s, map); }
+    if (!map.has(p)) map.set(p, []);
+    map.get(p).push(row.o);
+  }
+  return nodes;
+}
+
+function assembleDirectCitations(root, nodes, childUris, language = 'fr') {
+  return childUris(`${PS}hasCitation`, root).map((u) => {
+    const n = nodes.get(u);
+    return {
+      id: u.split('#citation/')[1] ? decodeURIComponent(u.split('#citation/')[1]) : undefined,
+      authority: pickProp(n, `${PS}authority`, language),
+      title: pickProp(n, DCTERMS_TITLE, language),
+      url: pickProp(n, `${PS}sourceDocument`, language) || pickProp(n, PROV_PRIMARY, language),
+    };
+  }).filter((c) => isSafePublicHttpsUrl(c.url));
+}
+
+function assembleDirectProtocol(rows, baseUri, id, language = 'fr') {
+  const nodes = buildDirectNodeMap(rows);
+  const root = nodes.get(baseUri);
+  if (!root) return null;
+  const childUris = (pred, target = root) => (target?.get(pred) || []).map(decodeNtLiteral).filter(Boolean);
+  const eligUri = childUris(`${PS}hasRegulatoryEligibility`)[0];
+  const eligNode = eligUri ? nodes.get(eligUri) : null;
+  const regulatoryEligibility = eligNode ? {
+    framework: pickProp(eligNode, `${PS}framework`, language),
+    activeLawSummary: pickProp(eligNode, `${PS}activeLawSummary`, language),
+    physicianCommunicationRequired: pickProp(eligNode, `${PS}physicianCommunicationRequired`, language) === 'true',
+    regulatoryNotes: pickProp(eligNode, `${PS}regulatoryNotes`, language),
+    prerequisites: childUris(`${PS}hasPrerequisite`, eligNode).map((u) => pickProp(nodes.get(u), RDFS_LABEL, language)).filter(Boolean),
+    legalExclusions: childUris(`${PS}hasLegalExclusion`, eligNode).map((u) => pickProp(nodes.get(u), RDFS_LABEL, language)).filter(Boolean),
+    documentationRequired: childUris(`${PS}requiresDocumentation`, eligNode).map((u) => pickProp(nodes.get(u), RDFS_LABEL, language)).filter(Boolean),
+  } : undefined;
+
+  const decisionTree = childUris(`${PS}hasDecisionNode`).map((u) => {
+    const n = nodes.get(u);
+    const prioRaw = pickProp(n, `${PS}priority`, language);
+    return {
+      priority: prioRaw !== undefined ? Number(prioRaw) : 99,
+      outcome: pickProp(n, `${PS}outcome`, language),
+      label: pickProp(n, RDFS_LABEL, language),
+      rationale: pickProp(n, `${PS}rationale`, language),
+      conditionJson: pickProp(n, `${PS}conditionJson`, language),
+    };
+  }).filter((d) => d.label || d.outcome).sort((a, b) => a.priority - b.priority);
+
+  const pl67Checklist = childUris(`${PS}hasChecklistItem`)
+    .map((u) => pickProp(nodes.get(u), RDFS_LABEL, language))
+    .filter(Boolean);
+
+  const externalCatalogLinks = childUris(`${PS}hasExternalCatalogLink`).map((u) => {
+    const n = nodes.get(u);
+    const url = pickProp(n, `${PS}officialUrl`, language);
+    return {
+      id: pickProp(n, DCTERMS_ID, language),
+      title: pickProp(n, DCTERMS_TITLE, language),
+      authority: pickProp(n, `${PS}authority`, language),
+      url: isSafePublicHttpsUrl(url) ? url : undefined,
+    };
+  }).filter((x) => x.title && isSafePublicHttpsUrl(x.url));
+
+  return {
+    id: pickProp(root, DCTERMS_ID, language) || id,
+    uri: baseUri,
+    title: pickProp(root, DCTERMS_TITLE, language) || pickProp(root, RDFS_LABEL, language),
+    description: pickProp(root, DCTERMS_DESC, language),
+    framework: pickProp(root, `${PS}framework`, language),
+    verificationStatus: pickProp(root, `${PS}verificationStatus`, language) || 'unverified',
+    curationLabel: pickProp(root, `${PS}curationLabel`, language) || CURATION_DEFAULT_LABEL,
+    ...(regulatoryEligibility ? { regulatoryEligibility } : {}),
+    decisionTree,
+    pl67Checklist,
+    externalCatalogLinks,
+    redFlags: childUris(`${PS}hasRedFlag`).map((u) => {
+      const n = nodes.get(u);
+      return { severity: pickProp(n, `${PS}severity`, language), label: pickProp(n, RDFS_LABEL, language) };
+    }).filter((x) => x.label),
+    therapeuticOptions: childUris(`${PS}hasTherapeuticOption`).map((u) => {
+      const n = nodes.get(u);
+      return {
+        line: pickProp(n, `${PS}therapyLine`, language),
+        medicationInn: pickProp(n, `${PS}medicationInn`, language),
+        regimen: pickProp(n, `${PS}regimen`, language),
+        duration: pickProp(n, `${PS}duration`, language),
+        cautions: pickProp(n, `${PS}cautions`, language),
+      };
+    }).filter((x) => x.medicationInn || x.regimen),
+    nonPharmacologic: childUris(`${PS}hasNonPharmacologicMeasure`).map((u) => pickProp(nodes.get(u), RDFS_LABEL, language)).filter(Boolean),
+    followUpPlan: childUris(`${PS}hasFollowUpMilestone`).map((u) => {
+      const n = nodes.get(u);
+      return {
+        timeframe: pickProp(n, `${PS}timeframe`, language),
+        criteria: pickProp(n, `${PS}criteria`, language),
+        actionIfNotImproved: pickProp(n, `${PS}actionIfNotImproved`, language),
+      };
+    }).filter((x) => x.timeframe || x.criteria),
+    citations: assembleDirectCitations(root, nodes, childUris, language),
+  };
+}
+
+function assembleDirectDecisionTree(rows, baseUri, id, language = 'fr') {
+  const nodes = buildDirectNodeMap(rows);
+  const root = nodes.get(baseUri);
+  if (!root) return null;
+  const childUris = (pred, target = root) => (target?.get(pred) || []).map(decodeNtLiteral).filter(Boolean);
+
+  return {
+    id: pickProp(root, DCTERMS_ID, language) || id,
+    uri: baseUri,
+    title: pickProp(root, DCTERMS_TITLE, language) || pickProp(root, RDFS_LABEL, language),
+    description: pickProp(root, DCTERMS_DESC, language),
+    framework: pickProp(root, `${PS}framework`, language),
+    coverageRegime: pickProp(root, `${PS}coverageRegime`, language),
+    rules: (root.get(`${PS}ramqRule`) || []).map(decodeNtLiteral).filter(Boolean),
+    curationLabel: pickProp(root, `${PS}curationLabel`, language) || CURATION_DEFAULT_LABEL,
+    disclaimer: pickProp(root, `${PS}disclaimer`, language),
+    compactSteps: childUris(`${PS}hasCompactStep`).map((u) => {
+      const n = nodes.get(u);
+      const prioRaw = pickProp(n, `${PS}priority`, language);
+      return {
+        priority: prioRaw !== undefined ? Number(prioRaw) : 99,
+        label: pickProp(n, RDFS_LABEL, language),
+      };
+    }).filter((x) => x.label).sort((a, b) => a.priority - b.priority).map((x) => x.label),
+    particularities: childUris(`${PS}hasParticularity`)
+      .map((u) => pickProp(nodes.get(u), RDFS_LABEL, language))
+      .filter(Boolean),
+    nonCumulation: childUris(`${PS}hasNonCumulationRule`)
+      .map((u) => pickProp(nodes.get(u), RDFS_LABEL, language))
+      .filter(Boolean),
+    nodes: childUris(`${PS}hasDecisionNode`).map((u) => {
+      const n = nodes.get(u);
+      const prioRaw = pickProp(n, `${PS}priority`, language);
+      return {
+        priority: prioRaw !== undefined ? Number(prioRaw) : 99,
+        factKey: pickProp(n, `${PS}factKey`, language),
+        question: pickProp(n, RDFS_LABEL, language),
+        yesNext: pickProp(n, `${PS}yesNext`, language),
+        noNext: pickProp(n, `${PS}noNext`, language),
+        trackA: pickProp(n, `${PS}trackA`, language),
+        trackB: pickProp(n, `${PS}trackB`, language),
+      };
+    }).filter((x) => x.question || x.factKey).sort((a, b) => a.priority - b.priority),
+    citations: assembleDirectCitations(root, nodes, childUris, language),
+  };
+}
+
+async function queryDirectDkgSwm(dkgApiUrl, graphId, token, payload, fetchImpl, timeoutMs) {
+  const cleanUrl = String(dkgApiUrl || '').trim().replace(/\/$/, '');
+  if (!/^https?:\/\/[^\s"'<>]+$/iu.test(cleanUrl)) return null;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const summaryRows = await dkgSwmSparql(
+      cleanUrl,
+      graphId,
+      token,
+      `PREFIX ps: <${PS}>
+PREFIX dcterms: <http://purl.org/dc/terms/>
+SELECT ?protocol ?id ?title ?description ?framework ?category ?curationLabel ?verificationStatus
+WHERE {
+  ?protocol a ps:ClinicalProtocol ; dcterms:identifier ?id ; dcterms:title ?title .
+  OPTIONAL { ?protocol dcterms:description ?description }
+  OPTIONAL { ?protocol ps:framework ?framework }
+  OPTIONAL { ?protocol ps:category ?category }
+  OPTIONAL { ?protocol ps:curationLabel ?curationLabel }
+  OPTIONAL { ?protocol ps:verificationStatus ?verificationStatus }
+} LIMIT 500`,
+      fetchImpl,
+      ctrl.signal,
+    );
+    const byId = new Map();
+    const lang = payload.language === 'en' ? 'en' : 'fr';
+    for (const row of summaryRows) {
+      const id = decodeNtLiteral(row.id);
+      const uri = decodeNtLiteral(row.protocol);
+      if (!id || !uri) continue;
+      let rec = byId.get(id);
+      if (!rec) {
+        rec = {
+          id,
+          uri,
+          framework: decodeNtLiteral(row.framework),
+          category: decodeNtLiteral(row.category),
+          curationLabel: decodeNtLiteral(row.curationLabel) || CURATION_DEFAULT_LABEL,
+          verificationStatus: decodeNtLiteral(row.verificationStatus) || 'unverified',
+        };
+        byId.set(id, rec);
+      }
+      const titleLang = bindingLang(row.title);
+      if (!rec.title || titleLang === lang) rec.title = decodeNtLiteral(row.title);
+      const descLang = bindingLang(row.description);
+      if (!rec.description || descLang === lang) rec.description = decodeNtLiteral(row.description);
+    }
+
+    const terms = expandTerms([payload.query, payload.category, ...(payload.motifs || []), ...(payload.medications || [])]);
+    const ranked = summaryRows.length
+      ? [...byId.values()]
+          .map((p) => ({
+            ...p,
+            score: scoreMatch([p.id, p.title, p.description, p.category].join(' '), terms),
+          }))
+          .filter((p) => p.score > 0)
+          .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
+          .slice(0, 2)
+      : [];
+
+    if (!ranked.length) {
+      const treeRows = await dkgSwmSparql(
+        cleanUrl,
+        graphId,
+        token,
+        `PREFIX ps: <${PS}>
+PREFIX dcterms: <http://purl.org/dc/terms/>
+SELECT ?tree ?id ?title ?description ?framework ?coverageRegime ?curationLabel
+WHERE {
+  ?tree a ps:BillingDecisionTree ; dcterms:identifier ?id ; dcterms:title ?title .
+  OPTIONAL { ?tree dcterms:description ?description }
+  OPTIONAL { ?tree ps:framework ?framework }
+  OPTIONAL { ?tree ps:coverageRegime ?coverageRegime }
+  OPTIONAL { ?tree ps:curationLabel ?curationLabel }
+} LIMIT 100`,
+        fetchImpl,
+        ctrl.signal,
+      );
+
+      if (treeRows.length) {
+        const treeById = new Map();
+        for (const row of treeRows) {
+          const id = decodeNtLiteral(row.id);
+          const uri = decodeNtLiteral(row.tree);
+          if (!id || !uri) continue;
+          let rec = treeById.get(id);
+          if (!rec) {
+            rec = {
+              id,
+              uri,
+              framework: decodeNtLiteral(row.framework),
+              coverageRegime: decodeNtLiteral(row.coverageRegime),
+              curationLabel: decodeNtLiteral(row.curationLabel) || CURATION_DEFAULT_LABEL,
+              rules: [],
+              keywords: [],
+            };
+            treeById.set(id, rec);
+          }
+          const titleLang = bindingLang(row.title);
+          if (!rec.title || titleLang === lang) rec.title = decodeNtLiteral(row.title);
+          const descLang = bindingLang(row.description);
+          if (!rec.description || descLang === lang) rec.description = decodeNtLiteral(row.description);
+        }
+
+        const byTreeUri = new Map([...treeById.values()].map((t) => [t.uri, t]));
+        const ruleRows = await dkgSwmSparql(
+          cleanUrl,
+          graphId,
+          token,
+          `PREFIX ps: <${PS}>
+SELECT ?tree ?rule WHERE { ?tree a ps:BillingDecisionTree ; ps:ramqRule ?rule . } LIMIT 200`,
+          fetchImpl,
+          ctrl.signal,
+        ).catch(() => []);
+        for (const r of ruleRows) {
+          const rec = byTreeUri.get(decodeNtLiteral(r.tree));
+          const val = decodeNtLiteral(r.rule);
+          if (rec && val && !rec.rules.includes(val)) rec.rules.push(val);
+        }
+        const kwRows = await dkgSwmSparql(
+          cleanUrl,
+          graphId,
+          token,
+          `PREFIX ps: <${PS}>
+SELECT ?tree ?keyword WHERE { ?tree a ps:BillingDecisionTree ; ps:keyword ?keyword . } LIMIT 300`,
+          fetchImpl,
+          ctrl.signal,
+        ).catch(() => []);
+        for (const k of kwRows) {
+          const rec = byTreeUri.get(decodeNtLiteral(k.tree));
+          const val = decodeNtLiteral(k.keyword);
+          if (rec && val && !rec.keywords.includes(val)) rec.keywords.push(val);
+        }
+
+        const rankedTrees = [...treeById.values()]
+          .map((t) => ({
+            ...t,
+            score: scoreMatch([t.id, t.title, t.description, t.coverageRegime, ...t.rules, ...t.keywords].join(' '), terms),
+          }))
+          .filter((t) => t.score > 0)
+          .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
+          .slice(0, 2);
+
+        if (rankedTrees.length) {
+          const matchedDecisionTrees = [];
+          for (const item of rankedTrees) {
+            if (!SAFE_PROTOCOL_ID_RE.test(item.id)) continue;
+            const baseUri = `https://pharmasoins.ca/ka/decision-tree/${encodeURIComponent(item.id)}`;
+            const triples = await dkgSwmSparql(
+              cleanUrl,
+              graphId,
+              token,
+              `SELECT ?s ?p ?o WHERE { ?s ?p ?o . FILTER(STR(?s) = "${baseUri}" || STRSTARTS(STR(?s), "${baseUri}#")) } LIMIT 1500`,
+              fetchImpl,
+              ctrl.signal,
+            );
+            const assembled = assembleDirectDecisionTree(triples, baseUri, item.id, lang);
+            matchedDecisionTrees.push({ ...(assembled || item), score: item.score });
+          }
+          return {
+            contextGraphId: graphId,
+            matchedProtocols: [],
+            matchedDecisionTrees,
+            catalogReferences: [],
+            warning: DKG_CURATION_WARNING,
+          };
+        }
+      }
+
+      const catRows = await dkgSwmSparql(
+        cleanUrl,
+        graphId,
+        token,
+        `PREFIX ps: <${PS}>
+PREFIX dcterms: <http://purl.org/dc/terms/>
+SELECT ?entry ?id ?title ?authority ?url ?category ?description ?curationLabel
+WHERE {
+  ?entry a ps:ReferenceCatalogEntry ; dcterms:identifier ?id ; dcterms:title ?title ; ps:authority ?authority ; ps:officialUrl ?url .
+  OPTIONAL { ?entry ps:category ?category }
+  OPTIONAL { ?entry dcterms:description ?description }
+  OPTIONAL { ?entry ps:curationLabel ?curationLabel }
+} LIMIT 500`,
+        fetchImpl,
+        ctrl.signal,
+      );
+      if (!catRows.length) return null;
+
+      const byEntry = new Map();
+      for (const row of catRows) {
+        const entryUri = decodeNtLiteral(row.entry);
+        const url = decodeNtLiteral(row.url);
+        if (!entryUri || !isSafePublicHttpsUrl(url)) continue;
+        let rec = byEntry.get(entryUri);
+        if (!rec) {
+          rec = {
+            id: decodeNtLiteral(row.id) || '',
+            title: decodeNtLiteral(row.title) || '',
+            authority: decodeNtLiteral(row.authority) || '',
+            url: url.trim(),
+            category: decodeNtLiteral(row.category) || '',
+            description: decodeNtLiteral(row.description) || '',
+            curationLabel: decodeNtLiteral(row.curationLabel) || CURATION_DEFAULT_LABEL,
+          };
+          byEntry.set(entryUri, rec);
+        } else {
+          const titleLang = bindingLang(row.title);
+          if (titleLang === lang) rec.title = decodeNtLiteral(row.title) || rec.title;
+          const descLang = bindingLang(row.description);
+          if (descLang === lang) rec.description = decodeNtLiteral(row.description) || rec.description;
+        }
+      }
+      const catalogReferences = [...byEntry.values()]
+        .map((c) => ({
+          ...c,
+          score: scoreMatch([c.id, c.title, c.authority, c.category, c.description].join(' '), terms),
+        }))
+        .filter((c) => c.score > 0)
+        .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
+        .slice(0, 4);
+      if (!catalogReferences.length) return null;
+      return {
+        contextGraphId: graphId,
+        matchedProtocols: [],
+        catalogReferences,
+        warning: DKG_CURATION_WARNING,
+      };
+    }
+
+    const matchedProtocols = [];
+    for (const item of ranked) {
+      if (!SAFE_PROTOCOL_ID_RE.test(item.id)) continue;
+      const baseUri = `https://pharmasoins.ca/ka/protocol/${encodeURIComponent(item.id)}`;
+      const triples = await dkgSwmSparql(
+        cleanUrl,
+        graphId,
+        token,
+        `SELECT ?s ?p ?o WHERE { ?s ?p ?o . FILTER(STR(?s) = "${baseUri}" || STRSTARTS(STR(?s), "${baseUri}#")) } LIMIT 1500`,
+        fetchImpl,
+        ctrl.signal,
+      );
+      const assembled = assembleDirectProtocol(triples, baseUri, item.id, lang);
+      matchedProtocols.push({ ...(assembled || item), score: item.score });
+    }
+
+    return {
+      contextGraphId: graphId,
+      matchedProtocols,
+      catalogReferences: [],
+      warning: DKG_CURATION_WARNING,
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function fetchClinicalKnowledgeContext({
+  env = null,
+  scrubbed = null,
+  extra = {},
+  task = 'analyze',
+  routineNewFile = false,
+  fetchImpl = fetch,
+  timeoutMs = 4500,
+} = {}) {
+  if (!shouldQueryClinicalKnowledge({ task, scrubbed, routineNewFile })) return null;
+  const mcpOrigin = String(env?.PHARMASOINS_MCP_ORIGIN || env?.MCP_ORIGIN || '').trim();
+  const dkgApiUrl = String(env?.DKG_API_URL || '').trim();
+  if (!mcpOrigin && !dkgApiUrl) return null;
+
+  const queryPayload = buildKnowledgeQuery({ scrubbed, extra });
+  if (!queryPayload.query && !queryPayload.motifs.length && !queryPayload.medications.length) {
+    return null;
+  }
+
+  const rawGraphId = String(env?.PHARMASOINS_DKG_GRAPH_ID || '').trim();
+  const graphId = SAFE_GRAPH_ID_RE.test(rawGraphId) && rawGraphId !== 'pharmasoins'
+    ? rawGraphId
+    : DEFAULT_PHARMASOINS_DKG_GRAPH_ID;
+
+  if (mcpOrigin) {
+    const readerToken = String(env?.AIPHARM_READER_TOKEN || '').trim();
+    const mcpRes = await queryViaMcpApi(
+      mcpOrigin,
+      readerToken,
+      { ...queryPayload, limit: 4, includeCatalog: true },
+      fetchImpl,
+      timeoutMs,
+    );
+    const finalized = mcpRes?.data ? finalizeKnowledgeResult(mcpRes.data, {
+      transport: mcpRes.transport,
+      graphId: mcpRes.data.contextGraphId || graphId,
+      language: queryPayload.language,
+    }) : null;
+    if (finalized) return finalized;
+  }
+
+  if (dkgApiUrl) {
+    const dkgToken = String(env?.DKG_API_TOKEN || env?.DKG_AUTH_TOKEN || '').trim();
+    const swmData = await queryDirectDkgSwm(
+      dkgApiUrl,
+      graphId,
+      dkgToken,
+      queryPayload,
+      fetchImpl,
+      timeoutMs,
+    );
+    const finalized = swmData ? finalizeKnowledgeResult(swmData, {
+      transport: 'dkg-swm',
+      graphId,
+      language: queryPayload.language,
+    }) : null;
+    if (finalized) return finalized;
+  }
+
+  return null;
+}

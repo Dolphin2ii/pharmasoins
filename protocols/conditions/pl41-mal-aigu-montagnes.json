@@ -1,0 +1,811 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-mal-aigu-montagnes",
+  "title": {
+    "fr": "Prophylaxie du mal aigu des montagnes (PL 41 / PL 67)",
+    "en": "Acute Mountain Sickness Prophylaxis (Bill 41 / Bill 67)"
+  },
+  "framework": "PL41",
+  "category": "prevention-prophylaxis",
+  "clinicalDomains": ["medecine-des-voyages", "prevention", "pneumologie", "neurologie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Évaluation prévoyage et triage en altitude pour prévenir le mal aigu des montagnes (MAM) lors d’une ascension rapide >= 2 500–2 800 m, repérer d’emblée les signes d’OCHA ou d’OPHA imposant une descente immédiate (911), calculer le score de Lake Louise révisé et encadrer l’acétazolamide et l’acclimatation graduelle selon le cadre PL 41 / PL 67.",
+    "en": "Pre-travel and altitude triage pathway to prevent acute mountain sickness (AMS) during rapid ascent >= 2,500–2,800 m, detect HACE or HAPE emergencies requiring immediate descent (911), score the revised Lake Louise AMS scale, and guide acetazolamide prophylaxis and staged acclimatization under Québec Bill 41 / Bill 67."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 (ou déclencher les secours d’évacuation) et entreprendre une descente immédiate devant tout signe d’œdème cérébral (ataxie, confusion, hallucinations) ou pulmonaire (dyspnée au repos, toux spumeuse rosée, cyanose, râles).",
+      "en": "Call 911 (or activate emergency mountain rescue) and begin immediate descent for any high-altitude cerebral edema (ataxia, confusion, hallucinations) or pulmonary edema (resting dyspnea, pink frothy cough, cyanosis, crackles) signs."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 au Québec ou vers une ligne de télémédecine voyage si la pharmacie est fermée et qu’aucun signe de détresse neurologique ou respiratoire n’est présent.",
+      "en": "Direct to Info-Santé 811 in Québec or a travel telemedicine service after hours when pharmacy is closed and neurological or respiratory emergency signs are absent."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from Wilderness Medical Society 2024 Acute Altitude Illness Guidelines (Luks et al.), 2018 revised Lake Louise AMS Score, INSPQ Santé-Voyage Guide, Health Canada acetazolamide monograph, and OPQ Bill 67 standards.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "Historiquement sous la loi 41, le pharmacien pouvait prescrire la prophylaxie du mal aigu des montagnes par acétazolamide tout en excluant la dexaméthasone et le sildénafil. Le cadre du projet de loi 67 (OPQ) actualise l’évaluation préventive et la prise en charge en santé-voyage.",
+      "en": "Historically under Québec Bill 41, pharmacists could prescribe acetazolamide prophylaxis for acute mountain sickness while excluding dexamethasone and sildenafil. Québec Bill 67 (OPQ) updates preventive assessment and travel-health scope."
+    },
+    "prerequisites": [
+      {
+        "id": "rapid-ascent-altitude-risk",
+        "label": {
+          "fr": "Voyage prévu avec ascension rapide vers une altitude de sommeil >= 2 500–2 800 m ou antécédent documenté de MAM malgré une montée graduelle.",
+          "en": "Planned travel with rapid ascent to sleeping altitude >= 2,500–2,800 m or documented prior AMS despite gradual ascent."
+        },
+        "citationRef": "wms-altitude-2024"
+      },
+      {
+        "id": "contraindications-and-pregnancy-screened",
+        "label": {
+          "fr": "Absence d’allergie sévère aux sulfamidés, d’insuffisance rénale ou hépatique grave, de désordre électrolytique sévère ou de grossesse au 1er trimestre.",
+          "en": "Absence of severe sulfonamide allergy, severe renal or hepatic failure, severe electrolyte disturbance, or first-trimester pregnancy."
+        },
+        "citationRef": "inspq-sante-voyage"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "prior-hace-hape-or-extreme-risk",
+        "label": {
+          "fr": "Antécédent d’OCHA ou d’OPHA, ou nécessité d’une prophylaxie par dexaméthasone, nifédipine ou sildénafil/tadalafil (exclue sous l’ancien règlement PL 41; requiert avis médical ou habilitation PL 67 confirmée).",
+          "en": "Prior HACE or HAPE, or need for dexamethasone, nifedipine, or sildenafil/tadalafil prophylaxis (historically excluded under PL 41; requires MD evaluation or confirmed Bill 67 authorization)."
+        },
+        "citationRef": "opq-pl67"
+      },
+      {
+        "id": "acetazolamide-organic-contraindication",
+        "label": {
+          "fr": "Hypersensibilité grave aux sulfamidés, insuffisance rénale/hépatique sévère, acidose métabolique, hypokaliémie/hyponatrémie marquée ou grossesse au 1er trimestre.",
+          "en": "Severe sulfonamide hypersensitivity, severe renal/hepatic failure, metabolic acidosis, marked hypokalemia/hyponatremia, or first-trimester pregnancy."
+        },
+        "citationRef": "health-canada-dpd"
+      },
+      {
+        "id": "cardiopulmonary-altitude-clearance",
+        "label": {
+          "fr": "Cardiopathie décompensée, hypertension pulmonaire, MPOC sévère ou drépanocytose nécessitant une autorisation médicale avant l’exposition hypoxique.",
+          "en": "Uncompensated cardiac disease, pulmonary hypertension, severe COPD, or sickle cell disease requiring physician clearance before hypoxic exposure."
+        },
+        "citationRef": "inspq-sante-voyage"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner l’itinéraire d’altitude (palier initial, gain quotidien, altitude maximale), les antécédents de MAM/OCHA/OPHA, les allergies aux sulfamidés, la fonction rénale/grossesse et la posologie d’acétazolamide.",
+        "en": "Document altitude itinerary (initial elevation, daily gain, peak altitude), prior AMS/HACE/HAPE history, sulfa allergy, renal/pregnancy status, and acetazolamide regimen."
+      },
+      {
+        "fr": "Remettre les consignes écrites d’acclimatation graduelle, de reconnaissance du score de Lake Louise et d’arrêt d’ascension / descente immédiate si OCHA ou OPHA.",
+        "en": "Provide written counseling on staged acclimatization, Lake Louise self-monitoring, and immediate ascent halt or descent for HACE/HAPE warning signs."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Réconciliation PL 41 -> PL 67 : l’ancien règlement PL 41 excluait explicitement la dexaméthasone et le sildénafil pour le MAM (seule l’acétazolamide était autorisée). Sous les décrets PL 67 (1340-2026 et 1341-2026 en vigueur le 2026-12-09), valider l’étendue exacte des molécules couvertes et la tarification RAMQ en santé-voyage.",
+      "en": "Bill 41 -> Bill 67 reconciliation: legacy PL 41 explicitly excluded dexamethasone and sildenafil for AMS (acetazolamide only). Under Bill 67 Decrees 1340-2026 and 1341-2026 effective 2026-12-09, confirm active travel-health prescribing scope and RAMQ/private coverage."
+    }
+  },
+  "citations": [
+    {
+      "id": "wms-altitude-2024",
+      "authority": "Wilderness Medical Society",
+      "title": "Wilderness Medical Society Clinical Practice Guidelines for the Prevention, Diagnosis, and Treatment of Acute Altitude Illness: 2024 Update (Luks AM et al., Wilderness Environ Med 2024;35(1 Suppl):2S-19S; PMID 37833187)",
+      "url": "https://doi.org/10.1016/j.wem.2023.05.013",
+      "publishedDate": "2024-03-01"
+    },
+    {
+      "id": "inspq-sante-voyage",
+      "authority": "INSPQ",
+      "title": "Guide d’intervention santé-voyage — Mal des montagnes et séjour en haute altitude",
+      "url": "https://www.inspq.qc.ca/sante-voyage/guide",
+      "publishedDate": "2025-01-01"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Monographie de l’acétazolamide",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du voyageur (années)", "en": "Traveler age (years)" }
+    },
+    {
+      "id": "weight_kg",
+      "type": "number",
+      "unit": "kg",
+      "label": { "fr": "Poids pédiatrique (kg)", "en": "Pediatric weight (kg)" },
+      "showWhen": { "ageMax": 17 }
+    },
+    {
+      "id": "hace_signs_ataxia_confusion",
+      "type": "boolean",
+      "label": {
+        "fr": "Signes d’OCHA en altitude : ataxie (perte d’équilibre à la marche), confusion, somnolence marquée ou hallucinations ?",
+        "en": "Signs of HACE at altitude: ataxia (loss of coordination/tandem gait), confusion, severe lethargy, or hallucinations?"
+      }
+    },
+    {
+      "id": "hape_signs_resting_dyspnea_cough",
+      "type": "boolean",
+      "label": {
+        "fr": "Signes d’OPHA en altitude : dyspnée au repos, toux sèche évoluant vers expectorations rosées spumeuses, cyanose ou râles ?",
+        "en": "Signs of HAPE at altitude: dyspnea at rest, dry cough progressing to pink frothy sputum, cyanosis, or chest crackles?"
+      }
+    },
+    {
+      "id": "target_altitude_meters",
+      "type": "number",
+      "unit": "m",
+      "label": {
+        "fr": "Altitude maximale de sommeil prévue ou atteinte (mètres)",
+        "en": "Planned or current maximum sleeping altitude (meters)"
+      }
+    },
+    {
+      "id": "ascent_profile_risk",
+      "type": "single-select",
+      "label": {
+        "fr": "Profil de vitesse d’ascension et antécédents en altitude",
+        "en": "Ascent rate profile and prior altitude illness history"
+      },
+      "options": [
+        {
+          "value": "low-gradual",
+          "label": {
+            "fr": "Ascension lente (gain <= 500 m/jour au-dessus de 3 000 m avec paliers) et aucun antécédent",
+            "en": "Gradual ascent (<= 500 m/day sleeping gain above 3,000 m with staging) and no prior illness"
+          }
+        },
+        {
+          "value": "moderate-rapid",
+          "label": {
+            "fr": "Ascension rapide vers >= 2 500–2 800 m en 1 jour, gain > 500 m/jour au-dessus de 3 000 m ou antécédent de MAM",
+            "en": "Rapid ascent to >= 2,500–2,800 m in 1 day, gain > 500 m/day above 3,000 m, or prior AMS"
+          }
+        },
+        {
+          "value": "high-hace-hape-or-extreme",
+          "label": {
+            "fr": "Antécédent d’OCHA ou d’OPHA, ou ascension extrême directe > 3 500 m sans acclimatation",
+            "en": "Prior HACE or HAPE, or extreme direct ascent > 3,500 m without acclimatization"
+          }
+        }
+      ]
+    },
+    {
+      "id": "acetazolamide_contraindications",
+      "type": "boolean",
+      "label": {
+        "fr": "Allergie sévère aux sulfamidés, insuffisance rénale/hépatique grave, acidose métabolique ou hypokaliémie/hyponatrémie ?",
+        "en": "Severe sulfonamide allergy, severe renal/hepatic impairment, metabolic acidosis, or hypokalemia/hyponatremia?"
+      }
+    },
+    {
+      "id": "acetazolamide_ddi_meds",
+      "type": "boolean",
+      "label": {
+        "fr": "Prise concomitante d’AAS à haute dose, topiramate/zonisamide, lithium ou diurétiques (furosémide, thiazidiques) ?",
+        "en": "Concomitant high-dose ASA, topiramate/zonisamide, lithium, or loop/thiazide diuretics?"
+      }
+    },
+    {
+      "id": "pregnancy_first_trimester_or_lactation",
+      "type": "single-select",
+      "label": {
+        "fr": "Statut de grossesse ou d’allaitement",
+        "en": "Pregnancy or lactation status"
+      },
+      "showWhen": { "sex": ["female", "other", "undisclosed"] },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucune grossesse ni allaitement", "en": "Not pregnant or breastfeeding" } },
+        { "value": "first-trimester", "label": { "fr": "Grossesse au 1er trimestre (éviter l’acétazolamide)", "en": "First-trimester pregnancy (avoid acetazolamide)" } },
+        { "value": "second-third-trimester-or-lactation", "label": { "fr": "Grossesse >= 2e trimestre ou allaitement", "en": "Pregnancy >= 2nd trimester or breastfeeding" } }
+      ]
+    },
+    {
+      "id": "comorbid_cardiopulmonary_or_sickle",
+      "type": "boolean",
+      "label": {
+        "fr": "Pathologie cardiorespiratoire grave (MPOC sévère, HTAP, IC), drépanocytose ou glaucome à angle fermé non maîtrisé ?",
+        "en": "Serious cardiopulmonary disease (severe COPD, pulmonary HTN, HF), sickle cell disease, or uncontrolled angle-closure glaucoma?"
+      }
+    },
+    {
+      "id": "lls_headache",
+      "type": "single-select",
+      "label": {
+        "fr": "Score de Lake Louise — Céphalée actuelle en altitude (critère obligatoire du MAM)",
+        "en": "Lake Louise Score — Current headache at altitude (mandatory for AMS diagnosis)"
+      },
+      "options": [
+        { "value": "0", "label": { "fr": "0 — Aucune céphalée (ou évaluation prévoyage)", "en": "0 — No headache (or pre-travel baseline)" } },
+        { "value": "1", "label": { "fr": "1 — Céphalée légère", "en": "1 — Mild headache" } },
+        { "value": "2", "label": { "fr": "2 — Céphalée modérée", "en": "2 — Moderate headache" } },
+        { "value": "3", "label": { "fr": "3 — Céphalée sévère / incapacitante", "en": "3 — Severe / incapacitating headache" } }
+      ]
+    },
+    {
+      "id": "lls_gi_symptoms",
+      "type": "single-select",
+      "label": {
+        "fr": "Score de Lake Louise — Symptômes gastro-intestinaux",
+        "en": "Lake Louise Score — Gastrointestinal symptoms"
+      },
+      "options": [
+        { "value": "0", "label": { "fr": "0 — Bon appétit, aucune nausée", "en": "0 — Good appetite, no GI symptoms" } },
+        { "value": "1", "label": { "fr": "1 — Manque d’appétit ou nausée légère", "en": "1 — Poor appetite or mild nausea" } },
+        { "value": "2", "label": { "fr": "2 — Nausée modérée ou vomissements", "en": "2 — Moderate nausea or vomiting" } },
+        { "value": "3", "label": { "fr": "3 — Nausée sévère et vomissements incoercibles", "en": "3 — Severe nausea and vomiting, incapacitating" } }
+      ]
+    },
+    {
+      "id": "lls_fatigue_weakness",
+      "type": "single-select",
+      "label": {
+        "fr": "Score de Lake Louise — Fatigue et/ou faiblesse",
+        "en": "Lake Louise Score — Fatigue and/or weakness"
+      },
+      "options": [
+        { "value": "0", "label": { "fr": "0 — Aucune fatigue ni faiblesse", "en": "0 — Not tired or weak" } },
+        { "value": "1", "label": { "fr": "1 — Fatigue ou faiblesse légère", "en": "1 — Mild fatigue/weakness" } },
+        { "value": "2", "label": { "fr": "2 — Fatigue ou faiblesse modérée", "en": "2 — Moderate fatigue/weakness" } },
+        { "value": "3", "label": { "fr": "3 — Fatigue ou faiblesse sévère / incapacitante", "en": "3 — Severe fatigue/weakness, incapacitating" } }
+      ]
+    },
+    {
+      "id": "lls_dizziness",
+      "type": "single-select",
+      "label": {
+        "fr": "Score de Lake Louise — Étourdissements et/ou sensation de tête légère",
+        "en": "Lake Louise Score — Dizziness and/or lightheadedness"
+      },
+      "options": [
+        { "value": "0", "label": { "fr": "0 — Aucun étourdissement", "en": "0 — No dizziness/lightheadedness" } },
+        { "value": "1", "label": { "fr": "1 — Étourdissement léger", "en": "1 — Mild dizziness/lightheadedness" } },
+        { "value": "2", "label": { "fr": "2 — Étourdissement modéré", "en": "2 — Moderate dizziness/lightheadedness" } },
+        { "value": "3", "label": { "fr": "3 — Étourdissement sévère / incapacitant", "en": "3 — Severe, incapacitating dizziness" } }
+      ]
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "hace-cerebral-edema",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "OCHA suspecté (ataxie, confusion, hallucinations) — DESCENTE IMMÉDIATE de 300–1 000 m, oxygène et secours d’urgence / 911.",
+        "en": "Suspected HACE (ataxia, confusion, hallucinations) — IMMEDIATE DESCENT 300–1,000 m, oxygen, and emergency rescue / 911."
+      },
+      "when": { "questionId": "hace_signs_ataxia_confusion", "equals": true },
+      "citationRef": "wms-altitude-2024"
+    },
+    {
+      "code": "hape-pulmonary-edema",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "OPHA suspecté (dyspnée au repos, toux spumeuse rosée, cyanose, râles) — DESCENTE IMMÉDIATE, repos absolu, O2 et urgence 911.",
+        "en": "Suspected HAPE (resting dyspnea, pink frothy cough, cyanosis, crackles) — IMMEDIATE DESCENT, rest, O2, and 911 emergency."
+      },
+      "when": { "questionId": "hape_signs_resting_dyspnea_cough", "equals": true },
+      "citationRef": "wms-altitude-2024"
+    },
+    {
+      "code": "prior-hace-hape-or-extreme-ascent",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Antécédent d’OCHA/OPHA ou ascension extrême > 3 500 m — évaluation médicale requise (options dexaméthasone/nifédipine/sildénafil exclues sous l’ancien PL 41).",
+        "en": "Prior HACE/HAPE or extreme ascent > 3,500 m — physician/travel-clinic evaluation required (dexamethasone/nifedipine/sildenafil historically outside PL 41)."
+      },
+      "when": { "questionId": "ascent_profile_risk", "equals": "high-hace-hape-or-extreme" },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "acetazolamide-contraindication",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Contre-indication à l’acétazolamide (allergie sévère aux sulfamidés, insuffisance rénale/hépatique grave, trouble électrolytique) — avis médical requis.",
+        "en": "Acetazolamide contraindicated (severe sulfa allergy, severe renal/hepatic impairment, electrolyte disorder) — physician assessment required."
+      },
+      "when": { "questionId": "acetazolamide_contraindications", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "cardiopulmonary-comorbidity-altitude",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Comorbidité cardiorespiratoire sévère ou drépanocytose — autorisation médicale requise avant tout séjour en haute altitude.",
+        "en": "Severe cardiopulmonary comorbidity or sickle cell disease — medical clearance required prior to high-altitude travel."
+      },
+      "when": { "questionId": "comorbid_cardiopulmonary_or_sickle", "equals": true },
+      "citationRef": "inspq-sante-voyage"
+    },
+    {
+      "code": "pregnancy-acetazolamide-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Grossesse ou allaitement — éviter l’acétazolamide au 1er trimestre (risque tératogène théorique); obtenir l’avis obstétrical avant l’exposition en altitude.",
+        "en": "Pregnancy or lactation — avoid acetazolamide in 1st trimester; obtain obstetric clearance before high-altitude travel or pharmacoprophylaxis."
+      },
+      "when": {
+        "questionId": "pregnancy_first_trimester_or_lactation",
+        "in": ["first-trimester", "second-third-trimester-or-lactation"]
+      },
+      "citationRef": "inspq-sante-voyage"
+    },
+    {
+      "code": "pediatric-under-4-altitude-eval",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Enfant < 4 ans (<= 3,9 ans) — évaluation médicale/pédiatrique requise avant un séjour en haute altitude (symptômes de MAM atypiques et posologie délicate).",
+        "en": "Child < 4 years (<= 3.9 yr) — medical/pediatric clearance required before high-altitude travel (atypical AMS signs and dosing caution)."
+      },
+      "when": { "questionId": "age_years", "lte": 3.9 },
+      "citationRef": "wms-altitude-2024"
+    },
+    {
+      "code": "acetazolamide-ddi-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Interaction acétazolamide : éviter avec AAS haute dose (acidose/toxicité SNC); prudence et coordination médicale si topiramate (acidose/calculs), lithium (clairance modifiée) ou diurétiques (hypokaliémie/déshydratation).",
+        "en": "Acetazolamide DDI: avoid with high-dose ASA (acidosis/CNS toxicity); review and coordinate MD monitoring with topiramate (acidosis/stones), lithium (altered clearance), or diuretics (hypokalemia/dehydration)."
+      },
+      "when": { "questionId": "acetazolamide_ddi_meds", "equals": true },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "lake-louise-ams-score",
+      "name": {
+        "fr": "Score de Lake Louise révisé (2018) — Mal aigu des montagnes",
+        "en": "Revised Lake Louise Acute Mountain Sickness (AMS) Score (2018)"
+      },
+      "description": {
+        "fr": "Additionne 4 domaines (céphalée, symptômes GI, fatigue/faiblesse, étourdissements; chacun de 0 à 3). Le diagnostic de MAM requiert un score >= 3 en présence d’une céphalée (>= 1) après une montée récente.",
+        "en": "Sums 4 self-report domains (headache, GI symptoms, fatigue/weakness, dizziness; 0–3 each). AMS diagnosis requires total score >= 3 with headache (>= 1) following recent ascent."
+      },
+      "citationRef": "wms-altitude-2024",
+      "items": [
+        {
+          "id": "lls-headache-1",
+          "questionId": "lls_headache",
+          "label": { "fr": "Céphalée légère (+1)", "en": "Mild headache (+1)" },
+          "points": 1,
+          "when": { "questionId": "lls_headache", "equals": "1" }
+        },
+        {
+          "id": "lls-headache-2",
+          "questionId": "lls_headache",
+          "label": { "fr": "Céphalée modérée (+2)", "en": "Moderate headache (+2)" },
+          "points": 2,
+          "when": { "questionId": "lls_headache", "equals": "2" }
+        },
+        {
+          "id": "lls-headache-3",
+          "questionId": "lls_headache",
+          "label": { "fr": "Céphalée sévère (+3)", "en": "Severe headache (+3)" },
+          "points": 3,
+          "when": { "questionId": "lls_headache", "equals": "3" }
+        },
+        {
+          "id": "lls-gi-1",
+          "questionId": "lls_gi_symptoms",
+          "label": { "fr": "Symptômes GI légers (+1)", "en": "Mild GI symptoms (+1)" },
+          "points": 1,
+          "when": { "questionId": "lls_gi_symptoms", "equals": "1" }
+        },
+        {
+          "id": "lls-gi-2",
+          "questionId": "lls_gi_symptoms",
+          "label": { "fr": "Symptômes GI modérés (+2)", "en": "Moderate GI symptoms (+2)" },
+          "points": 2,
+          "when": { "questionId": "lls_gi_symptoms", "equals": "2" }
+        },
+        {
+          "id": "lls-gi-3",
+          "questionId": "lls_gi_symptoms",
+          "label": { "fr": "Symptômes GI sévères (+3)", "en": "Severe GI symptoms (+3)" },
+          "points": 3,
+          "when": { "questionId": "lls_gi_symptoms", "equals": "3" }
+        },
+        {
+          "id": "lls-fatigue-1",
+          "questionId": "lls_fatigue_weakness",
+          "label": { "fr": "Fatigue/faiblesse légère (+1)", "en": "Mild fatigue/weakness (+1)" },
+          "points": 1,
+          "when": { "questionId": "lls_fatigue_weakness", "equals": "1" }
+        },
+        {
+          "id": "lls-fatigue-2",
+          "questionId": "lls_fatigue_weakness",
+          "label": { "fr": "Fatigue/faiblesse modérée (+2)", "en": "Moderate fatigue/weakness (+2)" },
+          "points": 2,
+          "when": { "questionId": "lls_fatigue_weakness", "equals": "2" }
+        },
+        {
+          "id": "lls-fatigue-3",
+          "questionId": "lls_fatigue_weakness",
+          "label": { "fr": "Fatigue/faiblesse sévère (+3)", "en": "Severe fatigue/weakness (+3)" },
+          "points": 3,
+          "when": { "questionId": "lls_fatigue_weakness", "equals": "3" }
+        },
+        {
+          "id": "lls-dizziness-1",
+          "questionId": "lls_dizziness",
+          "label": { "fr": "Étourdissements légers (+1)", "en": "Mild dizziness (+1)" },
+          "points": 1,
+          "when": { "questionId": "lls_dizziness", "equals": "1" }
+        },
+        {
+          "id": "lls-dizziness-2",
+          "questionId": "lls_dizziness",
+          "label": { "fr": "Étourdissements modérés (+2)", "en": "Moderate dizziness (+2)" },
+          "points": 2,
+          "when": { "questionId": "lls_dizziness", "equals": "2" }
+        },
+        {
+          "id": "lls-dizziness-3",
+          "questionId": "lls_dizziness",
+          "label": { "fr": "Étourdissements sévères (+3)", "en": "Severe dizziness (+3)" },
+          "points": 3,
+          "when": { "questionId": "lls_dizziness", "equals": "3" }
+        }
+      ],
+      "bands": [
+        {
+          "id": "lls-no-ams",
+          "minScore": 0,
+          "maxScore": 2,
+          "label": { "fr": "Absence de MAM (score 0 à 2)", "en": "No AMS (score 0 to 2)" },
+          "recommendation": {
+            "fr": "Aucun MAM clinique actif; poursuivre l’acclimatation graduelle ou évaluer l’indication prophylactique avant le départ.",
+            "en": "No active clinical AMS; proceed with staged acclimatization or assess pre-travel prophylaxis eligibility."
+          }
+        },
+        {
+          "id": "lls-mild-ams",
+          "minScore": 3,
+          "maxScore": 5,
+          "label": { "fr": "MAM léger si céphalée présente (score 3 à 5)", "en": "Mild AMS if headache present (score 3 to 5)" },
+          "recommendation": {
+            "fr": "Arrêter immédiatement l’ascension, se reposer, s’hydrater et soulager les symptômes; descendre si absence d’amélioration.",
+            "en": "Halt further ascent immediately, rest, hydrate, and treat symptoms; descend if symptoms fail to improve."
+          }
+        },
+        {
+          "id": "lls-moderate-ams",
+          "minScore": 6,
+          "maxScore": 9,
+          "label": { "fr": "MAM modéré si céphalée présente (score 6 à 9)", "en": "Moderate AMS if headache present (score 6 to 9)" },
+          "recommendation": {
+            "fr": "Arrêt strict de l’ascension, descente recommandée (>= 300–500 m) et prise en charge médicale ou acétazolamide/dexaméthasone selon protocole.",
+            "en": "Strict ascent halt, strongly consider descent (>= 300–500 m), and urgent medical evaluation or targeted therapy."
+          }
+        },
+        {
+          "id": "lls-severe-ams",
+          "minScore": 10,
+          "maxScore": 12,
+          "label": { "fr": "MAM sévère si céphalée présente (score 10 à 12)", "en": "Severe AMS if headache present (score 10 to 12)" },
+          "recommendation": {
+            "fr": "Descente immédiate obligatoire et évaluation médicale d’urgence pour prévenir l’évolution vers l’OCHA.",
+            "en": "Mandatory immediate descent and emergency medical assessment to prevent progression to HACE."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-hace-hape-descent-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Descente immédiate et secours d’urgence (911) — OCHA/OPHA", "en": "Immediate descent and emergency rescue (911) — HACE/HAPE" },
+      "rationale": {
+        "fr": "Signes d’alarme d’œdème cérébral ou pulmonaire de haute altitude mettant la vie en danger; la descente immédiate est prioritaire.",
+        "en": "Life-threatening high-altitude cerebral or pulmonary edema signs; immediate descent takes top priority."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "wms-altitude-2024"
+    },
+    {
+      "id": "moderate-severe-active-ams",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "MAM modéré à sévère actif — descente et avis médical urgent", "en": "Active moderate-to-severe AMS — descend and seek urgent medical care" },
+      "rationale": {
+        "fr": "Score de Lake Louise >= 6 avec céphalée : stopper l’ascension, entreprendre la descente et obtenir une évaluation médicale rapide.",
+        "en": "Lake Louise score >= 6 with headache: stop ascending, initiate descent, and obtain prompt medical evaluation."
+      },
+      "when": {
+        "all": [
+          { "calculatorId": "lake-louise-ams-score", "gte": 6 },
+          { "questionId": "lls_headache", "in": ["1", "2", "3"] }
+        ]
+      },
+      "citationRef": "wms-altitude-2024"
+    },
+    {
+      "id": "high-risk-md-travel-clinic",
+      "priority": 22,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale voyage (antécédent OCHA/OPHA ou ascension extrême)", "en": "Travel medicine / MD referral (prior HACE/HAPE or extreme ascent)" },
+      "rationale": {
+        "fr": "Terrain à très haut risque pouvant nécessiter dexaméthasone, nifédipine ou inhibiteur PDE5 (hors du champ historique PL 41).",
+        "en": "Very high-risk profile potentially requiring dexamethasone, nifedipine, or PDE5 inhibitor (outside legacy PL 41 scope)."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "id": "mild-active-ams-halt-ascent",
+      "priority": 25,
+      "outcome": "observation-supportive",
+      "label": { "fr": "MAM léger actif — arrêt d’ascension, repos et surveillance", "en": "Mild active AMS — halt ascent, rest, and monitor closely" },
+      "rationale": {
+        "fr": "Score de Lake Louise >= 3 avec céphalée : ne jamais amorcer une simple prophylaxie ni monter plus haut tant que les symptômes persistent; descendre si aggravation.",
+        "en": "Lake Louise score >= 3 with headache: never prescribe routine prophylaxis or ascend higher while symptomatic; descend if worsening."
+      },
+      "when": {
+        "all": [
+          { "calculatorId": "lake-louise-ams-score", "gte": 3 },
+          { "questionId": "lls_headache", "in": ["1", "2", "3"] }
+        ]
+      },
+      "citationRef": "wms-altitude-2024"
+    },
+    {
+      "id": "contraindicated-or-pregnancy-referral",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Référence médicale prévoyage (< 4 ans, contre-indication, grossesse ou comorbidité)", "en": "Pre-travel MD clearance (< 4 yr, contraindication, pregnancy, or comorbidity)" },
+      "rationale": {
+        "fr": "Âge < 4 ans, contre-indication à l’acétazolamide, grossesse ou atteinte cardiorespiratoire nécessitant une planification médicale individualisée.",
+        "en": "Age < 4 years, acetazolamide contraindication, pregnancy, or cardiopulmonary comorbidity requiring individualized physician clearance."
+      },
+      "when": {
+        "any": [
+          { "redFlagSeverity": "refer-md-72h" },
+          { "questionId": "pregnancy_first_trimester_or_lactation", "in": ["first-trimester", "second-third-trimester-or-lactation"] }
+        ]
+      },
+      "citationRef": "inspq-sante-voyage"
+    },
+    {
+      "id": "initiate-acetazolamide-prophylaxis",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer l’acétazolamide en prophylaxie + plan d’acclimatation", "en": "Initiate acetazolamide prophylaxis plus staged acclimatization plan" },
+      "rationale": {
+        "fr": "Évaluation prévoyage sans céphalée active (Lake Louise céphalée = 0) pour ascension rapide >= 2 500 m (ou antécédent de MAM) sans contre-indication; débuter 24 h avant la montée.",
+        "en": "Pre-travel evaluation without active headache (LLS headache = 0) for rapid ascent >= 2,500 m (or prior AMS) without contraindication; start 24 h prior to ascent."
+      },
+      "when": {
+        "all": [
+          { "questionId": "target_altitude_meters", "gte": 2500 },
+          { "questionId": "ascent_profile_risk", "equals": "moderate-rapid" },
+          { "questionId": "lls_headache", "equals": "0" }
+        ]
+      },
+      "citationRef": "wms-altitude-2024"
+    },
+    {
+      "id": "gradual-ascent-no-meds",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Faible risque — acclimatation graduelle sans prophylaxie médicamenteuse", "en": "Low risk — staged acclimatization without routine medication" },
+      "rationale": {
+        "fr": "Altitude < 2 500 m ou montée lente et progressive sans antécédent de MAM; privilégier les paliers d’acclimatation et l’hydratation.",
+        "en": "Altitude < 2,500 m or gradual staged ascent without prior AMS; emphasize acclimatization pacing and hydration."
+      },
+      "when": { "fallback": true },
+      "citationRef": "wms-altitude-2024"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "acetazolamide-prophylaxis-adult",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Acetazolamide",
+      "route": "PO",
+      "regimen": {
+        "fr": "125 mg PO q12h (2 fois par jour), débuté 24 heures avant l’ascension >= 2 500–2 800 m",
+        "en": "125 mg PO q12h (twice daily), started 24 hours before ascent >= 2,500–2,800 m"
+      },
+      "duration": {
+        "fr": "Poursuivre durant l’ascension et jusqu’à 48 heures après l’atteinte de l’altitude maximale de sommeil (ou dès le début de la descente)",
+        "en": "Continue during ascent and for 48 hours after reaching maximum sleeping altitude (or stop once descending)"
+      },
+      "cautions": {
+        "fr": "Paresthésies fréquentes, polyurie, dysgueusie (boissons gazeuses) et photosensibilité. Éviter si allergie grave aux sulfamidés, grossesse 1er trim. ou AAS haute dose; surveiller interactions topiramate, lithium et diurétiques.",
+        "en": "Common paresthesia, polyuria, flat taste with carbonated drinks, and photosensitivity. Avoid in severe sulfa allergy, 1st-trimester pregnancy, or high-dose ASA; monitor topiramate, lithium, and diuretic DDIs."
+      },
+      "citationRef": "wms-altitude-2024"
+    },
+    {
+      "id": "acetazolamide-prophylaxis-pediatric",
+      "line": "first-line",
+      "population": "pediatric",
+      "medicationInn": "Acetazolamide",
+      "route": "PO",
+      "regimen": {
+        "fr": "2,5 mg/kg/dose PO q12h, débuté 24 heures avant l’ascension >= 2 500–2 800 m",
+        "en": "2.5 mg/kg/dose PO q12h, started 24 hours before ascent >= 2,500–2,800 m"
+      },
+      "duration": {
+        "fr": "Jusqu’à 48 heures à l’altitude maximale atteinte",
+        "en": "Until 48 hours at maximum sleeping altitude"
+      },
+      "maxDose": { "fr": "Max 125 mg par dose (250 mg/jour)", "en": "Max 125 mg per dose (250 mg/day)" },
+      "cautions": {
+        "fr": "Surveiller l’hydratation et les paresthésies; avis pédiatrique obligatoire chez l’enfant < 4 ans (symptômes de MAM atypiques) et vérifier les interactions (topiramate, diurétiques, salicylates).",
+        "en": "Monitor hydration and paresthesia; mandatory pediatric medical clearance for children < 4 years (atypical AMS presentation) and check DDIs (topiramate, diuretics, salicylates)."
+      },
+      "citationRef": "wms-altitude-2024"
+    },
+    {
+      "id": "dexamethasone-md-alternative",
+      "line": "special-population",
+      "population": "adult",
+      "medicationInn": "Dexamethasone",
+      "route": "PO",
+      "regimen": {
+        "fr": "Option médicale alternative : 4 mg PO q12h en prophylaxie si intolérance/allergie à l’acétazolamide (ou 4 mg q6h en traitement OCHA)",
+        "en": "Physician alternative: 4 mg PO q12h for prophylaxis if acetazolamide intolerant/allergic (or 4 mg q6h for HACE treatment)"
+      },
+      "duration": {
+        "fr": "Durée brève d’ascension selon ordonnance médicale; ne favorise pas l’acclimatation",
+        "en": "Short ascent window per physician order; does not accelerate physiologic acclimatization"
+      },
+      "cautions": {
+        "fr": "Historiquement exclue de la prescription autonome PL 41; masque les symptômes sans accélérer l’acclimatation (risque de rebond à l’arrêt).",
+        "en": "Historically excluded from standalone PL 41 prescribing; masks symptoms without facilitating acclimatization (rebound risk if stopped at altitude)."
+      },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "id": "nifedipine-sildenafil-hape-md",
+      "line": "special-population",
+      "population": "adult",
+      "medicationInn": "Nifedipine",
+      "route": "PO",
+      "regimen": {
+        "fr": "Option médicale spécialisée si antécédent d’OPHA : nifédipine LP 30 mg PO q12h (ou sildénafil/tadalafil sur ordonnance médicale)",
+        "en": "Specialist physician option for prior HAPE: nifedipine ER 30 mg PO q12h (or sildenafil/tadalafil by MD prescription)"
+      },
+      "duration": {
+        "fr": "Durant le séjour en altitude selon prescription du médecin / clinique santé-voyage",
+        "en": "Duration of high-altitude exposure per physician / travel-clinic prescription"
+      },
+      "cautions": {
+        "fr": "Le sildénafil et la nifédipine ne relèvent pas du protocole historique PL 41; vérifier interactions (nitrates contre-indiqués avec sildénafil) et hypotension.",
+        "en": "Sildenafil and nifedipine sit outside legacy PL 41 prescribing; verify drug interactions (nitrates contraindicated with sildenafil) and hypotension."
+      },
+      "citationRef": "wms-altitude-2024"
+    },
+    {
+      "id": "acetaminophen-or-ibuprofen-headache",
+      "line": "supportive",
+      "population": "all",
+      "medicationInn": "Ibuprofen",
+      "route": "PO",
+      "regimen": {
+        "fr": "Analgésie d’appoint de la céphalée d’altitude : acétaminophène 500–1 000 mg ou ibuprofène 400–600 mg PO q6–8h PRN",
+        "en": "Adjunctive relief for altitude headache: acetaminophen 500–1,000 mg or ibuprofen 400–600 mg PO q6–8h PRN"
+      },
+      "duration": { "fr": "Ponctuel durant l’acclimatation", "en": "Short-term during acclimatization" },
+      "cautions": {
+        "fr": "Ne jamais masquer une céphalée progressive pour continuer l’ascension si d’autres symptômes du score de Lake Louise sont présents.",
+        "en": "Never mask a worsening headache to continue ascending when other Lake Louise AMS symptoms are present."
+      },
+      "citationRef": "wms-altitude-2024"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "staged-acclimatization-ascent-rate",
+      "label": {
+        "fr": "Acclimatation graduelle : limiter le gain d’altitude de sommeil à <= 300–500 m/jour au-dessus de 3 000 m, prévoir un jour de repos tous les 3–4 jours (ou 1 000 m) et « monter haut, dormir bas ».",
+        "en": "Staged acclimatization: cap sleeping elevation gain at <= 300–500 m/day above 3,000 m, add a rest day every 3–4 days (or 1,000 m), and 'climb high, sleep low'."
+      },
+      "citationRef": "wms-altitude-2024"
+    },
+    {
+      "id": "hydration-and-avoid-sedatives",
+      "label": {
+        "fr": "Hydratation adéquate, repas riches en glucides et éviction stricte de l’alcool, des somnifères et des opioïdes (dépression respiratoire nocturne) durant les premières 48 h en altitude.",
+        "en": "Maintain hydration and carbohydrate-rich meals; strictly avoid alcohol, sedatives, and opioids (nocturnal respiratory depression) during the first 48 h at altitude."
+      },
+      "citationRef": "inspq-sante-voyage"
+    },
+    {
+      "id": "golden-rules-descent",
+      "label": {
+        "fr": "Règles d’or en montagne : ne jamais poursuivre l’ascension en présence de symptômes de MAM et descendre sans délai en cas d’aggravation, d’ataxie ou d’essoufflement au repos.",
+        "en": "Golden rules of altitude travel: never ascend with AMS symptoms and descend immediately if symptoms worsen or any ataxia or resting dyspnea develops."
+      },
+      "citationRef": "wms-altitude-2024"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-predeparture-trial",
+      "timeframe": { "fr": "1 à 2 jours avant le départ (ou 24 h après le début)", "en": "1 to 2 days before departure (or 24 h after starting)" },
+      "criteria": {
+        "fr": "Tolérance à l’acétazolamide (paresthésies légères attendues, absence d’éruption allergique ou d’intolérance digestive).",
+        "en": "Acetazolamide tolerability (expected mild paresthesia, absence of allergic rash or severe GI intolerance)."
+      },
+      "actionIfNotImproved": {
+        "fr": "Cesser l’acétazolamide et consulter un médecin en cas d’éruption cutanée, d’œdème ou d’effet indésirable sévère.",
+        "en": "Discontinue acetazolamide and seek medical review if rash, swelling, or severe adverse effects occur."
+      },
+      "citationRef": "inspq-sante-voyage"
+    },
+    {
+      "id": "followup-altitude-24-48h",
+      "timeframe": { "fr": "Premières 24 à 48 heures au-dessus de 2 500 m", "en": "First 24 to 48 hours above 2,500 m" },
+      "criteria": {
+        "fr": "Score de Lake Louise < 3 et absence de céphalée progressive, d’ataxie ou de dyspnée au repos.",
+        "en": "Lake Louise score < 3 and absence of worsening headache, ataxia, or dyspnea at rest."
+      },
+      "actionIfNotImproved": {
+        "fr": "Interrompre l’ascension; descendre immédiatement de 300 à 1 000 m et contacter les secours (911/évacuation) si OCHA ou OPHA.",
+        "en": "Halt ascent; descend 300 to 1,000 m immediately and activate emergency rescue (911/evacuation) if HACE or HAPE develops."
+      },
+      "citationRef": "wms-altitude-2024"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "screen-hace-hape-emergencies",
+      "label": { "fr": "Exclure tout symptôme actif d’OCHA ou d’OPHA et expliquer les critères absolus de descente immédiate.", "en": "Screen for HACE or HAPE signs and review mandatory immediate-descent triggers." },
+      "citationRef": "wms-altitude-2024"
+    },
+    {
+      "id": "verify-altitude-profile-and-sulfa",
+      "label": {
+        "fr": "Vérifier altitude (>= 2 500 m), âge (< 4 ans), allergie sulfamidés, interactions (AAS haute dose, topiramate, lithium, diurétiques), DFG/foie et grossesse.",
+        "en": "Verify altitude (>= 2,500 m), age (< 4 yr), sulfa allergy, DDIs (high-dose ASA, topiramate, lithium, diuretics), renal/hepatic status, and pregnancy."
+      },
+      "citationRef": "inspq-sante-voyage"
+    },
+    {
+      "id": "counsel-paresthesia-dysgeusia-pacing",
+      "label": { "fr": "Informer sur les paresthésies, la dysgueusie des boissons gazeuses, l’hydratation et les paliers d’acclimatation.", "en": "Counsel on paresthesia, carbonated-drink dysgeusia, hydration, and staged ascent pacing." },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "actionTemplates": [
+    { "id": "record-travel-prophylaxis", "label": { "fr": "Consigner l’itinéraire d’altitude, le calcul de Lake Louise et la prescription d’acétazolamide au dossier chiffré local.", "en": "Record altitude itinerary, Lake Louise baseline, and acetazolamide order in local encrypted chart." } },
+    { "id": "provide-descent-card", "label": { "fr": "Remettre la fiche écrite des signes d’OCHA/OPHA et du plan d’acclimatation au voyageur.", "en": "Provide written HACE/HAPE emergency descent triggers and acclimatization plan to traveler." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-prophylaxie-du-mal-aigu-des-montagnes-excluant-la-prescriptio"
+  ]
+}

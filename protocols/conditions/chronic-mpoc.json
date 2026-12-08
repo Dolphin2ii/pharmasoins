@@ -1,0 +1,769 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "chronic-mpoc",
+  "title": {
+    "fr": "Ajustement thérapeutique de la MPOC stable",
+    "en": "Chronic Stable COPD Pharmacotherapy Adjustment"
+  },
+  "framework": "chronic-adjustment",
+  "category": "chronic-care",
+  "clinicalDomains": ["pneumologie", "geriatrie", "immunisation"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche structurée pour évaluer la dyspnée sur l’échelle mMRC (0 à 4) et le risque d’exacerbation aiguë de MPOC (EAMPOC), repérer les signes de défaillance respiratoire nécessitant le 911, optimiser la bronchodilatation (AMPA/BALA, double thérapie ou trithérapie selon le risque d’EAMPOC SCT 2023; éosinophiles selon GOLD), éviter les CSI en monothérapie, revoir les vaccins du PIQ et remettre un plan d’action.",
+    "en": "Structured pathway to grade dyspnea via the mMRC scale (0–4) and AECOPD risk, triage respiratory failure requiring 911, optimize bronchodilation (LAMA/LABA, dual therapy, or triple therapy by 2023 CTS risk/dyspnea; eosinophils per GOLD), eliminate ICS monotherapy, review PIQ vaccines, and provide an AECOPD action plan."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers l’urgence en présence de dyspnée sévère au repos, cyanose, confusion ou somnolence évoquant une hypercapnie, tirage marqué, hémoptysie ou signes de décompensation cardiaque droite aiguë.",
+      "en": "Call 911 or send immediately to the emergency department for severe resting dyspnea, cyanosis, confusion or somnolence suggesting hypercapnia, marked accessory muscle use, hemoptysis, or acute cor pulmonale signs."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 hors des heures d’ouverture en cas d’augmentation modérée des expectorations ou de l’essoufflement sans signe de détresse vitale.",
+      "en": "Direct to Info-Santé 811 after hours for moderate increases in sputum or dyspnea without life-threatening red flags."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from 2023 Canadian Thoracic Society (CTS) Stable COPD Pharmacotherapy Guidelines, INSPQ Protocole d'immunisation du Québec (PIQ), Health Canada DPD monographs, and OPQ Bill 67 framework.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "chronic-adjustment",
+    "activeLawSummary": {
+      "fr": "Sous le projet de loi 67 et les normes de l’OPQ, le pharmacien peut réévaluer une MPOC déjà confirmée par spirométrie chez un patient cliniquement stable, optimiser la bronchodilatation d’entretien ou la trithérapie selon le profil SCT, soutenir la cessation tabagique et administrer les vaccins indiqués selon le PIQ.",
+      "en": "Under Québec Bill 67 and OPQ standards, pharmacists may reassess spirometry-confirmed stable COPD, optimize maintenance bronchodilation or triple therapy per CTS guidance, support smoking cessation, and administer PIQ-indicated vaccines."
+    },
+    "prerequisites": [
+      {
+        "id": "spirometry-confirmed-copd",
+        "label": {
+          "fr": "Diagnostic de MPOC confirmé par un prescripteur autorisé avec rapport VEMS/CVF post-bronchodilatateur < 0,70 documenté.",
+          "en": "COPD diagnosis established by an authorized clinician with documented post-bronchodilator FEV1/FVC < 0.70."
+        },
+        "citationRef": "cts-copd"
+      },
+      {
+        "id": "stable-non-acute-status",
+        "label": {
+          "fr": "Absence de décompensation respiratoire aiguë et validation de l’adéquation du dispositif d’inhalation au débit inspiratoire du patient.",
+          "en": "Absence of acute respiratory decompensation plus verification that the inhaler device matches patient inspiratory flow and dexterity."
+        },
+        "citationRef": "opq-pl67"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "unconfirmed-copd-diagnosis",
+        "label": {
+          "fr": "Dyspnée chronique ou toux du fumeur sans spirométrie confirmant la MPOC — référer au médecin pour diagnostic différentiel.",
+          "en": "Chronic dyspnea or smoker's cough without spirometric COPD confirmation — refer to physician for diagnostic workup."
+        },
+        "citationRef": "opq-pl67"
+      },
+      {
+        "id": "refractory-exacerbations-on-triple",
+        "label": {
+          "fr": "Exacerbations fréquentes persistant sous trithérapie AMPA+BALA+CSI ou nécessité d’oxygénothérapie/biologique — suivi pneumologique requis.",
+          "en": "Recurrent exacerbations persisting despite LAMA+LABA+ICS triple therapy or need for home oxygen/biologic — pulmonology follow-up required."
+        },
+        "citationRef": "cts-copd"
+      },
+      {
+        "id": "pediatric-or-early-onset-differential",
+        "label": {
+          "fr": "Âge < 18 ans (MPOC exclue) ou début < 40 ans sans bilan différentiel (asthme, bronchectasies, déficit en alpha-1 antitrypsine) — évaluation médicale requise.",
+          "en": "Age < 18 years (COPD excluded) or onset < 40 years without differential workup (asthma, bronchiectasis, alpha-1 antitrypsin deficiency) — medical evaluation required."
+        },
+        "citationRef": "gold-copd"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Documenter le grade mMRC (0–4), le nombre d’EAMPOC modérées/hospitalisées sur 12 mois, les éosinophiles (repère GOLD si disponibles), le dépistage AAT (< 40 ans), la technique d’inhalation, les vaccins PIQ et le plan d’action.",
+        "en": "Document mMRC grade (0–4), 12-month moderate/hospitalized AECOPDs, blood eosinophils (GOLD context if known), AAT check (< 40 y), inhaler technique, PIQ vaccines, and action plan."
+      },
+      {
+        "fr": "Transmettre un résumé de l’évaluation et de toute modification de palier au médecin traitant ou à l’IPS.",
+        "en": "Transmit an assessment and therapy-modification summary to the treating physician or NP."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Les décrets 1340-2026 et 1341-2026 prennent effet le 2026-12-09. Les vaccins pneumococciques, antigrippaux, anti-VRS et COVID-19 s’administrent et se facturent selon les critères d’admissibilité gratuits du PIQ et les modalités RAMQ.",
+      "en": "Orders 1340-2026 and 1341-2026 take effect 2026-12-09. Pneumococcal, influenza, RSV, and COVID-19 immunizations follow PIQ public eligibility criteria and active RAMQ billing rules."
+    }
+  },
+  "citations": [
+    {
+      "id": "cts-copd",
+      "authority": "Société canadienne de thoracologie (CTS)",
+      "title": "2023 Canadian Thoracic Society Guideline on Pharmacotherapy in Patients with Stable COPD",
+      "url": "https://cts-sct.ca/guidelines",
+      "publishedDate": "2023-09-01"
+    },
+    {
+      "id": "gold-copd",
+      "authority": "GOLD",
+      "title": "Global Strategy for the Diagnosis, Management, and Prevention of COPD",
+      "url": "https://goldcopd.org/",
+      "publishedDate": "2025-01-01"
+    },
+    {
+      "id": "inspq-piq",
+      "authority": "INSPQ",
+      "title": "Protocole d’immunisation du Québec (PIQ) — Populations avec maladies respiratoires chroniques",
+      "url": "https://www.inspq.qc.ca/publications/protocole-d-immunisation-du-quebec-piq",
+      "publishedDate": "2025-09-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Monographies AMPA, BALA et CSI",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "confirmed_copd_spirometry",
+      "type": "boolean",
+      "label": { "fr": "Diagnostic de MPOC confirmé antérieurement (spirométrie VEMS/CVF < 0,70) ?", "en": "Prior COPD diagnosis confirmed (post-bronchodilator spirometry FEV1/FVC < 0.70)?" }
+    },
+    {
+      "id": "acute_respiratory_failure_signs",
+      "type": "boolean",
+      "label": { "fr": "Dyspnée sévère au repos, cyanose, somnolence/confusion (hypercapnie) ou SpO2 sous la cible ?", "en": "Severe resting dyspnea, cyanosis, somnolence/confusion (hypercapnia), or SpO2 below baseline?" }
+    },
+    {
+      "id": "hemoptysis_or_cor_pulmonale",
+      "type": "boolean",
+      "label": { "fr": "Hémoptysie, douleur thoracique aiguë ou œdèmes récents évocateurs d’un cœur pulmonaire décompensé ?", "en": "Hemoptysis, acute chest pain, or new peripheral edema suggesting decompensated cor pulmonale?" }
+    },
+    {
+      "id": "mmrc_dyspnea_grade",
+      "type": "single-select",
+      "label": { "fr": "Degré de dyspnée selon l’échelle mMRC (0 à 4)", "en": "Dyspnea severity on the mMRC Scale (0 to 4)" },
+      "options": [
+        { "value": "0", "label": { "fr": "Grade 0 — Essoufflement uniquement lors d’efforts intenses", "en": "Grade 0 — Breathless only with strenuous exercise" } },
+        { "value": "1", "label": { "fr": "Grade 1 — Essoufflement en marchant vite sur terrain plat ou en légère pente", "en": "Grade 1 — Short of breath hurrying on level ground or walking up a slight hill" } },
+        { "value": "2", "label": { "fr": "Grade 2 — Marche plus lentement que les pairs ou s’arrête à son propre rythme sur terrain plat", "en": "Grade 2 — Walks slower than peers on level ground or stops for breath at own pace" } },
+        { "value": "3", "label": { "fr": "Grade 3 — S’arrête pour respirer après environ 100 m ou quelques minutes sur terrain plat", "en": "Grade 3 — Stops for breath after walking about 100 m or a few minutes on level ground" } },
+        { "value": "4", "label": { "fr": "Grade 4 — Trop essoufflé pour quitter la maison ou en s’habillant", "en": "Grade 4 — Too breathless to leave the house or breathless when dressing" } }
+      ]
+    },
+    {
+      "id": "moderate_aecopd_past_year",
+      "type": "number",
+      "unit": "events/yr",
+      "label": { "fr": "Exacerbations modérées (traitées par CSO et/ou antibiotique) sur les 12 derniers mois", "en": "Moderate exacerbations (requiring OCS and/or antibiotics) in the past 12 months" }
+    },
+    {
+      "id": "hospitalized_aecopd_past_year",
+      "type": "number",
+      "unit": "events/yr",
+      "label": { "fr": "Exacerbations sévères ayant exigé une visite à l’urgence ou hospitalisation sur 12 mois", "en": "Severe exacerbations requiring ED visit or hospitalization in the past 12 months" }
+    },
+    {
+      "id": "blood_eosinophils_cells_ul",
+      "type": "number",
+      "unit": "cells/uL",
+      "label": { "fr": "Éosinophiles sanguins récents (cellules/µL; repère GOLD — non requis par la SCT 2023; inscrire 0 si inconnus)", "en": "Recent blood eosinophils (cells/µL; GOLD biomarker — not required by 2023 CTS; enter 0 if unavailable)" }
+    },
+    {
+      "id": "current_copd_regimen",
+      "type": "single-select",
+      "label": { "fr": "Régime inhalé actuel pour la MPOC", "en": "Current inhaled COPD regimen" },
+      "options": [
+        { "value": "none-or-saba-only", "label": { "fr": "Aucun entretien (BACA/AMCA au besoin seulement)", "en": "No maintenance therapy (PRN SABA/SAMA only)" } },
+        { "value": "ics-monotherapy", "label": { "fr": "CSI en monothérapie (sans bronchodilatateur longue action)", "en": "ICS monotherapy (without long-acting bronchodilator)" } },
+        { "value": "lama-or-laba", "label": { "fr": "Monothérapie par AMPA ou BALA", "en": "LAMA or LABA monotherapy" } },
+        { "value": "lama-laba", "label": { "fr": "Double bronchodilatation AMPA + BALA", "en": "Dual bronchodilation LAMA + LABA" } },
+        { "value": "lama-laba-ics", "label": { "fr": "Trithérapie AMPA + BALA + CSI", "en": "Triple therapy LAMA + LABA + ICS" } }
+      ]
+    },
+    {
+      "id": "narrow_angle_glaucoma_or_bph",
+      "type": "boolean",
+      "label": { "fr": "Glaucome à angle fermé, hyperplasie bénigne de la prostate symptomatique ou rétention urinaire ?", "en": "Narrow-angle glaucoma, symptomatic benign prostatic hyperplasia, or urinary retention?" }
+    },
+    {
+      "id": "active_smoking",
+      "type": "boolean",
+      "label": { "fr": "Tabagisme ou vapotage actif ?", "en": "Active tobacco smoking or vaping?" }
+    },
+    {
+      "id": "inhaler_technique_verified",
+      "type": "boolean",
+      "label": { "fr": "Technique d’inhalation et débit inspiratoire adéquats vérifiés pour le dispositif utilisé ?", "en": "Inhaler technique and adequate inspiratory flow verified for current device?" }
+    },
+    {
+      "id": "immunizations_up_to_date",
+      "type": "boolean",
+      "label": { "fr": "Vaccins PIQ à jour (pneumocoque, grippe annuelle, VRS si admissible, COVID-19) ?", "en": "PIQ immunizations up to date (pneumococcal, annual influenza, RSV if eligible, COVID-19)?" }
+    },
+    {
+      "id": "has_aecopd_action_plan",
+      "type": "boolean",
+      "label": { "fr": "Le patient dispose-t-il d’un plan d’action écrit pour les exacerbations de MPOC ?", "en": "Does the patient have a written AECOPD action plan?" }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "copd-acute-respiratory-failure-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Insuffisance respiratoire aiguë ou hypercapnie suspectée (dyspnée au repos, cyanose, somnolence/confusion) — appeler le 911.",
+        "en": "Suspected acute respiratory failure or hypercapnia (resting dyspnea, cyanosis, somnolence/confusion) — call 911."
+      },
+      "when": { "questionId": "acute_respiratory_failure_signs", "equals": true },
+      "citationRef": "cts-copd"
+    },
+    {
+      "code": "copd-hemoptysis-cor-pulmonale-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Hémoptysie, douleur thoracique aiguë ou décompensation cardiaque droite — urgence 911.",
+        "en": "Hemoptysis, acute chest pain, or acute cor pulmonale decompensation — call 911."
+      },
+      "when": { "questionId": "hemoptysis_or_cor_pulmonale", "equals": true },
+      "citationRef": "cts-copd"
+    },
+    {
+      "code": "unconfirmed-copd-spirometry",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Absence de confirmation spirométrique — évaluation médicale et spirométrie requises.",
+        "en": "Unconfirmed spirometric COPD diagnosis — physician evaluation and spirometry required."
+      },
+      "when": { "questionId": "confirmed_copd_spirometry", "equals": false },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "ics-monotherapy-contraindicated",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Monothérapie par CSI à éviter dans la MPOC (risque accru de pneumonie sans bénéfice bronchodilatateur isolé).",
+        "en": "Avoid ICS monotherapy in COPD (excess pneumonia risk without adequate bronchodilator benefit)."
+      },
+      "when": { "questionId": "current_copd_regimen", "equals": "ics-monotherapy" },
+      "citationRef": "cts-copd"
+    },
+    {
+      "code": "lama-glaucoma-prostate-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Prudence avec les AMPA en cas de glaucome à angle fermé ou d’HBP symptomatique — éviter tout contact oculaire et surveiller la miction.",
+        "en": "Exercise caution with LAMAs in narrow-angle glaucoma or symptomatic BPH — prevent ocular exposure and monitor voiding."
+      },
+      "when": { "questionId": "narrow_angle_glaucoma_or_bph", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "pediatric-copd-exclusion",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Âge < 18 ans : diagnostic de MPOC exclu (traitements MPOC non approuvés < 18 ans) — orientation médicale pour asthme ou autre pathologie respiratoire.",
+        "en": "Age < 18 years: COPD excluded (COPD regimens not approved < 18 y) — medical referral to evaluate asthma or pediatric respiratory disorder."
+      },
+      "when": { "questionId": "age_years", "lte": 17 },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "early-onset-copd-aat-check",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "MPOC chez un adulte < 40 ans : vérifier le diagnostic différentiel (asthme, bronchectasies) et documenter le dépistage du déficit en alpha-1 antitrypsine.",
+        "en": "Early-onset COPD (< 40 years): verify differential diagnoses (asthma, bronchiectasis) and document alpha-1 antitrypsin deficiency screening."
+      },
+      "when": { "questionId": "age_years", "gte": 18, "lte": 39 },
+      "citationRef": "gold-copd"
+    },
+    {
+      "code": "low-eosinophils-gold-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Éosinophiles documentés < 100 cellules/µL : selon GOLD, réponse limitée au CSI et risque accru de pneumonie; la SCT 2023 ne restreint pas la trithérapie en haut risque d’EAMPOC.",
+        "en": "Documented blood eosinophils < 100 cells/µL: GOLD notes limited ICS benefit and excess pneumonia risk, though 2023 CTS does not gate triple therapy on eosinophils."
+      },
+      "when": { "questionId": "blood_eosinophils_cells_ul", "gte": 1, "lte": 99 },
+      "citationRef": "gold-copd"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "mmrc-dyspnea-scale",
+      "name": {
+        "fr": "Échelle de dyspnée mMRC (0 à 4)",
+        "en": "mMRC Dyspnea Scale (Grades 0 to 4)"
+      },
+      "description": {
+        "fr": "Quantifie la dyspnée fonctionnelle pour distinguer le fardeau symptomatique faible (0–1) du fardeau élevé (>= 2) selon la SCT.",
+        "en": "Quantifies functional dyspnea to separate low symptom burden (0–1) from high symptom burden (>= 2) per CTS."
+      },
+      "citationRef": "cts-copd",
+      "items": [
+        {
+          "id": "mmrc-grade-1",
+          "questionId": "mmrc_dyspnea_grade",
+          "label": { "fr": "mMRC grade 1 (+1)", "en": "mMRC grade 1 (+1)" },
+          "points": 1,
+          "when": { "questionId": "mmrc_dyspnea_grade", "equals": "1" }
+        },
+        {
+          "id": "mmrc-grade-2",
+          "questionId": "mmrc_dyspnea_grade",
+          "label": { "fr": "mMRC grade 2 (+2)", "en": "mMRC grade 2 (+2)" },
+          "points": 2,
+          "when": { "questionId": "mmrc_dyspnea_grade", "equals": "2" }
+        },
+        {
+          "id": "mmrc-grade-3",
+          "questionId": "mmrc_dyspnea_grade",
+          "label": { "fr": "mMRC grade 3 (+3)", "en": "mMRC grade 3 (+3)" },
+          "points": 3,
+          "when": { "questionId": "mmrc_dyspnea_grade", "equals": "3" }
+        },
+        {
+          "id": "mmrc-grade-4",
+          "questionId": "mmrc_dyspnea_grade",
+          "label": { "fr": "mMRC grade 4 (+4)", "en": "mMRC grade 4 (+4)" },
+          "points": 4,
+          "when": { "questionId": "mmrc_dyspnea_grade", "equals": "4" }
+        }
+      ],
+      "bands": [
+        {
+          "id": "mmrc-low-burden",
+          "minScore": 0,
+          "maxScore": 1,
+          "label": { "fr": "Fardeau symptomatique faible (mMRC 0–1)", "en": "Low symptom burden (mMRC 0–1)" },
+          "recommendation": {
+            "fr": "En l’absence de haut risque d’EAMPOC, une monothérapie par AMPA ou BALA suffit généralement.",
+            "en": "When AECOPD risk is low, LAMA or LABA maintenance monotherapy is generally appropriate."
+          }
+        },
+        {
+          "id": "mmrc-high-burden",
+          "minScore": 2,
+          "maxScore": 4,
+          "label": { "fr": "Fardeau symptomatique élevé (mMRC 2–4)", "en": "High symptom burden (mMRC 2–4)" },
+          "recommendation": {
+            "fr": "Privilégier d’emblée une double bronchodilatation AMPA + BALA, ou une trithérapie si haut risque d’EAMPOC.",
+            "en": "Initiate or step up to LAMA + LABA dual bronchodilation, or triple therapy if high AECOPD risk is present."
+          }
+        }
+      ]
+    },
+    {
+      "id": "aecopd-exacerbation-risk",
+      "name": {
+        "fr": "Stratification du risque d’exacerbation (EAMPOC)",
+        "en": "COPD Exacerbation (AECOPD) Risk Stratification"
+      },
+      "description": {
+        "fr": "Identifie les patients à haut risque (>= 2 EAMPOC modérées ou >= 1 hospitalisation/urgence dans la dernière année).",
+        "en": "Identifies high-risk COPD patients (>= 2 moderate or >= 1 hospitalized/ED exacerbation in the past year)."
+      },
+      "citationRef": "cts-copd",
+      "items": [
+        {
+          "id": "aecopd-2-mod",
+          "questionId": "moderate_aecopd_past_year",
+          "label": { "fr": ">= 2 exacerbations modérées/an (+1)", "en": ">= 2 moderate exacerbations/yr (+1)" },
+          "points": 1,
+          "when": { "questionId": "moderate_aecopd_past_year", "gte": 2 }
+        },
+        {
+          "id": "aecopd-1-hosp",
+          "questionId": "hospitalized_aecopd_past_year",
+          "label": { "fr": ">= 1 exacerbation hospitalisée ou à l’urgence/an (+1)", "en": ">= 1 hospitalized or ED exacerbation/yr (+1)" },
+          "points": 1,
+          "when": { "questionId": "hospitalized_aecopd_past_year", "gte": 1 }
+        }
+      ],
+      "bands": [
+        {
+          "id": "low-aecopd-risk",
+          "minScore": 0,
+          "maxScore": 0,
+          "label": { "fr": "Faible risque d’exacerbation (0–1 modérée, 0 hospitalisation)", "en": "Low exacerbation risk (0–1 moderate, 0 hospitalized)" },
+          "recommendation": {
+            "fr": "Cibler AMPA/BALA (mMRC 0–1) ou AMPA+BALA (mMRC >= 2) sans CSI systématique.",
+            "en": "Target LAMA/LABA (mMRC 0–1) or LAMA+LABA (mMRC >= 2) without routine ICS."
+          }
+        },
+        {
+          "id": "high-aecopd-risk",
+          "minScore": 1,
+          "maxScore": 2,
+          "label": { "fr": "Haut risque d’exacerbation (>= 2 modérées ou >= 1 hospitalisation)", "en": "High exacerbation risk (>= 2 moderate or >= 1 hospitalized)" },
+          "recommendation": {
+            "fr": "La SCT 2023 recommande la trithérapie AMPA+BALA+CSI (surtout si mMRC >= 2) quel que soit le taux d’éosinophiles; GOLD privilégie >= 300 cellules/µL et met en garde si < 100.",
+            "en": "2023 CTS favors single-inhaler LAMA+LABA+ICS triple therapy (especially with mMRC >= 2) regardless of eosinophils; GOLD uses >= 300 cells/µL as supportive and < 100 as low ICS response."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "copd-emergency-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence 911 — Défaillance respiratoire / EAMPOC grave", "en": "Call 911 — Acute respiratory failure / severe AECOPD" },
+      "rationale": {
+        "fr": "Signes de détresse vitale, d’hypercapnie, d’hémoptysie ou de décompensation cardiaque droite aiguë.",
+        "en": "Signs of respiratory failure, suspected hypercapnia, hemoptysis, or acute cor pulmonale."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "cts-copd"
+    },
+    {
+      "id": "copd-refer-unconfirmed",
+      "priority": 20,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Référence médicale — Confirmation spirométrique requise", "en": "Medical referral — Spirometric confirmation required" },
+      "rationale": {
+        "fr": "Un diagnostic confirmé par spirométrie est requis pour ajuster la pharmacothérapie chronique de la MPOC sous le PL 67.",
+        "en": "Spirometry-confirmed diagnosis is required prior to chronic COPD pharmacotherapy adjustment under Bill 67."
+      },
+      "when": { "any": [{ "questionId": "confirmed_copd_spirometry", "equals": false }] },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "id": "copd-refer-under-18",
+      "priority": 22,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Exclusion pédiatrique (< 18 ans) — Référence médicale requise", "en": "Pediatric exclusion (< 18 years) — Medical referral required" },
+      "rationale": {
+        "fr": "La MPOC et les associations inhalées AMPA/BALA/CSI ne sont pas établies chez les moins de 18 ans; référer au médecin pour explorer un asthme ou une autre atteinte respiratoire.",
+        "en": "COPD and LAMA/LABA/ICS COPD regimens are not established under age 18; refer for medical assessment of asthma or alternative pediatric lung conditions."
+      },
+      "when": { "any": [{ "questionId": "age_years", "lte": 17 }] },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "copd-stop-ics-monotherapy",
+      "priority": 30,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Cesser la monothérapie par CSI et passer à la bronchodilatation SCT", "en": "Discontinue ICS monotherapy and transition to CTS bronchodilation" },
+      "rationale": {
+        "fr": "La monothérapie par CSI est déconseillée dans la MPOC; substituer pour AMPA+BALA (ou trithérapie si haut risque d’EAMPOC).",
+        "en": "ICS monotherapy is inappropriate in COPD; transition to LAMA+LABA (or triple therapy if high AECOPD risk)."
+      },
+      "when": { "any": [{ "questionId": "current_copd_regimen", "equals": "ics-monotherapy" }] },
+      "citationRef": "cts-copd"
+    },
+    {
+      "id": "copd-refer-recurrent-despite-triple",
+      "priority": 35,
+      "outcome": "refer-specialist",
+      "label": { "fr": "Référence pneumologique — EAMPOC persistantes sous trithérapie", "en": "Pulmonology referral — Recurrent AECOPDs despite triple therapy" },
+      "rationale": {
+        "fr": "Exacerbations répétées malgré AMPA+BALA+CSI : évaluer les adjuvants spécialisés (azithromycine, roflumilast, réadaptation ou biologique).",
+        "en": "Ongoing frequent exacerbations despite LAMA+LABA+ICS require specialist evaluation for targeted add-ons or rehabilitation."
+      },
+      "when": {
+        "all": [
+          { "questionId": "current_copd_regimen", "equals": "lama-laba-ics" },
+          { "calculatorId": "aecopd-exacerbation-risk", "gte": 1 }
+        ]
+      },
+      "citationRef": "cts-copd"
+    },
+    {
+      "id": "copd-escalate-triple-therapy",
+      "priority": 40,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Passer à la trithérapie AMPA + BALA + CSI (haut risque d’EAMPOC selon SCT 2023)", "en": "Escalate to LAMA + LABA + ICS triple therapy (2023 CTS high AECOPD risk)" },
+      "rationale": {
+        "fr": ">= 2 EAMPOC modérées ou >= 1 hospitalisation/an : la SCT 2023 recommande la trithérapie (indépendamment des éosinophiles, surtout si mMRC >= 2); GOLD appuie le CSI si éosinophiles >= 300.",
+        "en": ">= 2 moderate or >= 1 hospitalized AECOPD/yr: 2023 CTS recommends triple therapy (regardless of eosinophils, especially with mMRC >= 2); GOLD supports ICS at >= 300 cells/µL."
+      },
+      "when": {
+        "all": [
+          { "calculatorId": "aecopd-exacerbation-risk", "gte": 1 },
+          { "questionId": "current_copd_regimen", "in": ["none-or-saba-only", "lama-or-laba", "lama-laba"] }
+        ]
+      },
+      "citationRef": "cts-copd"
+    },
+    {
+      "id": "copd-escalate-dual-bronchodilation",
+      "priority": 50,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Amorcer ou majorer vers la double bronchodilatation AMPA + BALA (mMRC >= 2)", "en": "Initiate or step up to LAMA + LABA dual bronchodilation (mMRC >= 2)" },
+      "rationale": {
+        "fr": "Symptômes importants (mMRC >= 2) avec faible risque d’EAMPOC : la double bronchodilatation améliore dyspnée et tolérance à l’effort.",
+        "en": "High dyspnea burden (mMRC >= 2) with low AECOPD risk: dual bronchodilation optimizes dyspnea relief and exercise capacity."
+      },
+      "when": {
+        "all": [
+          { "calculatorId": "mmrc-dyspnea-scale", "gte": 2 },
+          { "calculatorId": "aecopd-exacerbation-risk", "equals": 0 },
+          { "questionId": "current_copd_regimen", "in": ["none-or-saba-only", "lama-or-laba"] }
+        ]
+      },
+      "citationRef": "cts-copd"
+    },
+    {
+      "id": "copd-persistent-dyspnea-on-lama-laba",
+      "priority": 55,
+      "outcome": "refer-specialist",
+      "label": {
+        "fr": "Dyspnée persistante (mMRC >= 2) sous AMPA + BALA sans EAMPOC — Vérifier dispositif, réadaptation et comorbidités",
+        "en": "Persistent dyspnea (mMRC >= 2) on LAMA + LABA without AECOPD — Verify device/molecule, rehab, comorbidities, and refer"
+      },
+      "rationale": {
+        "fr": "Un patient déjà sous AMPA+BALA avec mMRC >= 2 et risque EAMPOC = 0 n’est pas optimalement maîtrisé : vérifier technique/débit inspiratoire/changement de molécule, réadaptation pulmonaire, comorbidités (IC, anémie, apnée) et référer.",
+        "en": "Patients already on LAMA+LABA with mMRC >= 2 and 0 AECOPD risk are not stable: verify inhaler technique/inspiratory flow/molecule switch, arrange pulmonary rehabilitation, screen comorbidities (HF, anemia, OSA), and refer."
+      },
+      "when": {
+        "all": [
+          { "questionId": "current_copd_regimen", "equals": "lama-laba" },
+          { "calculatorId": "mmrc-dyspnea-scale", "gte": 2 },
+          { "calculatorId": "aecopd-exacerbation-risk", "equals": 0 }
+        ]
+      },
+      "citationRef": "cts-copd"
+    },
+    {
+      "id": "copd-initiate-single-laba-or-lama",
+      "priority": 60,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer un entretien par AMPA ou BALA (mMRC 0–1, faible risque)", "en": "Initiate LAMA or LABA maintenance monotherapy (mMRC 0–1, low risk)" },
+      "rationale": {
+        "fr": "MPOC à faible fardeau symptomatique et faible risque sans bronchodilatateur longue action : amorcer un AMPA (ou BALA) plus secours PRN.",
+        "en": "Low-symptom, low-risk COPD currently without maintenance therapy: initiate a LAMA (or LABA) plus PRN rescue inhaler."
+      },
+      "when": {
+        "all": [
+          { "calculatorId": "mmrc-dyspnea-scale", "lte": 1 },
+          { "calculatorId": "aecopd-exacerbation-risk", "lte": 0 },
+          { "questionId": "current_copd_regimen", "equals": "none-or-saba-only" }
+        ]
+      },
+      "citationRef": "cts-copd"
+    },
+    {
+      "id": "copd-early-onset-differential-aat",
+      "priority": 65,
+      "outcome": "refer-md-72h",
+      "label": {
+        "fr": "MPOC < 40 ans — Vérifier diagnostic différentiel et déficit en alpha-1 antitrypsine",
+        "en": "COPD < 40 years — Verify differential diagnosis and alpha-1 antitrypsin testing"
+      },
+      "rationale": {
+        "fr": "Une MPOC avant 40 ans impose de confirmer l’exclusion d’un asthme ou de bronchectasies et de documenter un dosage de l’alpha-1 antitrypsine auprès du médecin.",
+        "en": "COPD onset under age 40 requires confirming exclusion of asthma/bronchiectasis and documenting alpha-1 antitrypsin deficiency screening with the physician."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 18 },
+          { "questionId": "age_years", "lte": 39 }
+        ]
+      },
+      "citationRef": "gold-copd"
+    },
+    {
+      "id": "copd-preventive-care-gap",
+      "priority": 70,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Compléter cessation tabagique, technique d’inhalation, vaccins PIQ et plan d’action", "en": "Address smoking cessation, inhaler technique, PIQ vaccines, and action plan" },
+      "rationale": {
+        "fr": "Thérapie inhalée conforme; optimiser l’arrêt tabagique, la vaccination respiratoire (PIQ), la technique d’inhalation et le plan d’action EAMPOC.",
+        "en": "Maintenance inhaler regimen is aligned; close gaps in smoking cessation, PIQ respiratory vaccines, device technique, and AECOPD action plan."
+      },
+      "when": {
+        "any": [
+          { "questionId": "inhaler_technique_verified", "equals": false },
+          { "questionId": "immunizations_up_to_date", "equals": false },
+          { "questionId": "active_smoking", "equals": true },
+          { "questionId": "has_aecopd_action_plan", "equals": false }
+        ]
+      },
+      "citationRef": "inspq-piq"
+    },
+    {
+      "id": "copd-stable-maintenance",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "MPOC stable et optimale — poursuivre l’entretien et le suivi périodique", "en": "Stable, optimized COPD — continue maintenance and periodic review" },
+      "rationale": {
+        "fr": "Traitement conforme aux lignes directrices SCT, technique validée, vaccination PIQ à jour et plan d’action en place.",
+        "en": "Pharmacotherapy aligns with CTS guidance, technique is verified, PIQ vaccines are current, and an AECOPD action plan is active."
+      },
+      "when": { "fallback": true },
+      "citationRef": "cts-copd"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "lama-maintenance",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Tiotropium / Umeclidinium / Glycopyrronium",
+      "route": "Inhalation",
+      "regimen": {
+        "fr": "Tiotropium 18 mcg 1 caps inh DIE (ou 2,5 mcg 2 inh Respimat DIE) ou uméclidinium 62,5 mcg 1 inh DIE",
+        "en": "Tiotropium 18 mcg 1 cap inh daily (or 2.5 mcg 2 puffs Respimat daily) or umeclidinium 62.5 mcg 1 inh daily"
+      },
+      "duration": { "fr": "Entretien chronique quotidien", "en": "Daily chronic maintenance" },
+      "cautions": {
+        "fr": "Prudence si glaucome à angle fermé ou rétention urinaire/HBP; éviter tout contact oculaire et ne pas combiner avec un AMCA régulier.",
+        "en": "Caution in narrow-angle glaucoma or urinary retention/BPH; avoid ocular exposure and avoid combining with scheduled SAMA."
+      },
+      "citationRef": "cts-copd"
+    },
+    {
+      "id": "lama-laba-dual",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Umeclidinium / Vilanterol or Tiotropium / Olodaterol",
+      "route": "Inhalation",
+      "regimen": {
+        "fr": "Uméclidinium/vilantérol 62,5/25 mcg 1 inh DIE, tiotropium/olodatérol 2,5/2,5 mcg 2 inh DIE ou glycopyrronium/indacatérol 50/110 mcg DIE",
+        "en": "Umeclidinium/vilanterol 62.5/25 mcg 1 inh daily, tiotropium/olodaterol 2.5/2.5 mcg 2 puffs daily, or glycopyrronium/indacaterol 50/110 mcg daily"
+      },
+      "duration": { "fr": "Entretien chronique quotidien", "en": "Daily chronic maintenance" },
+      "cautions": {
+        "fr": "Choisir un dispositif adapté au débit inspiratoire du patient; surveiller effets anticholinergiques et tachycardie.",
+        "en": "Match inhaler device to patient inspiratory effort; monitor anticholinergic adverse effects and tachycardia."
+      },
+      "citationRef": "cts-copd"
+    },
+    {
+      "id": "lama-laba-ics-triple",
+      "line": "second-line",
+      "population": "all",
+      "medicationInn": "Fluticasone furoate / Umeclidinium / Vilanterol or Budesonide / Glycopyrronium / Formoterol",
+      "route": "Inhalation",
+      "regimen": {
+        "fr": "Fluticasone furoate/uméclidinium/vilantérol 100/62,5/25 mcg 1 inh DIE ou budésonide/glycopyrronium/formotérol 160/7,2/5 mcg 2 inh BID",
+        "en": "Fluticasone furoate/umeclidinium/vilanterol 100/62.5/25 mcg 1 inh daily or budesonide/glycopyrronium/formoterol 160/7.2/5 mcg 2 puffs BID"
+      },
+      "duration": { "fr": "Entretien chronique quotidien (haut risque EAMPOC)", "en": "Daily chronic maintenance (high AECOPD risk)" },
+      "cautions": {
+        "fr": "Indiquée en haut risque d’EAMPOC selon la SCT 2023 (indépendamment des éosinophiles; GOLD appuie >= 300 cellules/µL et met en garde si < 100). Surveiller pneumonie, dysphonie et candidose buccale (rincer/recracher).",
+        "en": "Indicated for high AECOPD risk per 2023 CTS (regardless of eosinophils; GOLD favors >= 300 cells/µL and notes limited ICS gain if < 100). Monitor pneumonia risk, hoarseness, and oral thrush (rinse and spit)."
+      },
+      "citationRef": "cts-copd"
+    },
+    {
+      "id": "saba-prn-rescue",
+      "line": "supportive",
+      "population": "all",
+      "medicationInn": "Salbutamol",
+      "route": "Inhalation",
+      "regimen": {
+        "fr": "100 mcg/inh : 1 à 2 inhalations PRN aux 4–6 h pour soulagement rapide de la dyspnée",
+        "en": "100 mcg/puff: 1 to 2 puffs PRN q4–6h for acute dyspnea relief"
+      },
+      "duration": { "fr": "Au besoin", "en": "As needed" },
+      "maxDose": { "fr": "Max 8 inh/jour sans réévaluation clinique", "en": "Max 8 puffs/day without clinical reassessment" },
+      "cautions": {
+        "fr": "Privilégier le BACA seul comme secours lorsque le patient reçoit déjà un AMPA d’entretien (éviter la duplication anticholinergique avec l’ipratropium).",
+        "en": "Prefer SABA alone as rescue when a maintenance LAMA is used (avoid duplicate anticholinergic exposure from ipratropium)."
+      },
+      "citationRef": "cts-copd"
+    },
+    {
+      "id": "smoking-cessation-support",
+      "line": "special-population",
+      "population": "all",
+      "medicationInn": "Nicotine replacement therapy, Varenicline, or Bupropion SR",
+      "route": "Transdermal / PO",
+      "regimen": {
+        "fr": "TRN combinée (timbre + forme orale PRN) ou varénicline 1 mg PO BID après titration de 7 jours (ou bupropion SR) avec suivi comportemental",
+        "en": "Combination NRT (patch + PRN oral) or varenicline 1 mg PO BID after 7-day titration (or bupropion SR) with behavioral support"
+      },
+      "duration": { "fr": "12 semaines (prolongeable au besoin)", "en": "12 weeks (extendable as needed)" },
+      "cautions": {
+        "fr": "L’arrêt tabagique ralentit le déclin du VEMS. Varénicline : ajuster si ClCr < 30 mL/min. Bupropion SR : CONTRE-INDIQUÉ si trouble/antécédent convulsif, trouble alimentaire (boulimie/anorexie), IMAO <= 14 j, sevrage aigu alcool/BZD ou autre bupropion.",
+        "en": "Smoking cessation best slows FEV1 decline. Varenicline: adjust if CrCl < 30 mL/min. Bupropion SR: CONTRAINDICATED with seizure disorder/history, eating disorders (bulimia/anorexia), MAOI <= 14 d, abrupt alcohol/sedative withdrawal, or duplicate bupropion."
+      },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "piq-immunization-bundle",
+      "label": {
+        "fr": "Vérifier et administrer les vaccins recommandés par le PIQ : vaccin conjugué contre le pneumocoque, vaccin antigrippal annuel, vaccin contre le VRS (selon l’âge/risque) et COVID-19.",
+        "en": "Verify and administer PIQ-recommended vaccines: pneumococcal conjugate vaccine, annual influenza vaccine, RSV vaccine (per age/risk criteria), and COVID-19."
+      },
+      "citationRef": "inspq-piq"
+    },
+    {
+      "id": "inhaler-technique-and-inspiratory-fit",
+      "label": {
+        "fr": "Observer la manipulation à chaque visite, valider l’effort inspiratoire pour les inhalateurs à poudre sèche et associer une chambre d’espacement aux aérosols-doseurs.",
+        "en": "Observe inhaler handling at every visit, confirm inspiratory flow for dry-powder devices, and pair pMDIs with a valved holding chamber."
+      },
+      "citationRef": "cts-copd"
+    },
+    {
+      "id": "aecopd-action-plan-and-rehab",
+      "label": {
+        "fr": "Remettre un plan d’action écrit pour reconnaître les signes précoces d’EAMPOC (dyspnée, volume/purulence des expectorations) et encourager la réadaptation pulmonaire.",
+        "en": "Provide a written AECOPD action plan covering early exacerbation signs (worsening dyspnea, sputum volume/purulence) and promote pulmonary rehabilitation."
+      },
+      "citationRef": "cts-copd"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-2-4w-device",
+      "timeframe": { "fr": "2 à 4 semaines après modification de dispositif ou post-EAMPOC", "en": "2 to 4 weeks after inhaler switch or post-AECOPD" },
+      "criteria": { "fr": "Maîtrise de la technique d’inhalation, tolérance anticholinergique/CSI et diminution du secours PRN.", "en": "Adequate device technique, anticholinergic/ICS tolerability, and reduced PRN rescue use." },
+      "actionIfNotImproved": { "fr": "Adapter le type d’inhalateur ou référer au médecin si dyspnée persistante ou suspicion de surinfection.", "en": "Switch device type or refer to physician if dyspnea persists or acute infection is suspected." },
+      "citationRef": "cts-copd"
+    },
+    {
+      "id": "followup-1-3m-mmrc",
+      "timeframe": { "fr": "1 à 3 mois", "en": "1 to 3 months" },
+      "criteria": { "fr": "Amélioration du grade mMRC, réduction des symptômes à l’effort et progression de l’arrêt tabagique.", "en": "Improved mMRC grade, better exertional tolerance, and sustained smoking cessation progress." },
+      "actionIfNotImproved": { "fr": "Réévaluer le palier SCT ou coordonner une consultation médicale/pneumologique.", "en": "Reassess CTS pharmacotherapy step or coordinate physician/pulmonology review." },
+      "citationRef": "cts-copd"
+    },
+    {
+      "id": "followup-annual-piq",
+      "timeframe": { "fr": "Suivi annuel pré-hivernal", "en": "Annual pre-winter review" },
+      "criteria": { "fr": "Mise à jour du calendrier vaccinal PIQ, révision du plan d’action écrit et bilan annuel des exacerbations.", "en": "Updated PIQ immunizations, refreshed written action plan, and annual AECOPD review." },
+      "actionIfNotImproved": { "fr": "Référer en médecine ou pneumologie en cas de déclin fonctionnel ou d’EAMPOC répétées.", "en": "Refer to physician or pulmonology if functional decline or repeated AECOPDs occur." },
+      "citationRef": "inspq-piq"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "verify-red-flags", "label": { "fr": "Exclure une défaillance respiratoire aiguë (911) et confirmer l’antécédent spirométrique.", "en": "Rule out acute respiratory failure (911) and verify prior spirometric COPD diagnosis." }, "citationRef": "cts-copd" },
+    { "id": "verify-mmrc-and-aecopd", "label": { "fr": "Évaluer mMRC (0–4), EAMPOC sur 12 mois, éosinophiles (repère GOLD, non requis SCT 2023) et bilan AAT si < 40 ans.", "en": "Grade mMRC (0–4), count 12-month AECOPDs, note eosinophils (GOLD context, not 2023 CTS gate), and check AAT if < 40 y." }, "citationRef": "cts-copd" },
+    { "id": "verify-vaccines-and-device", "label": { "fr": "Valider la technique d’inhalation, la cessation tabagique, les vaccins PIQ et le plan d’action.", "en": "Verify inhaler technique, smoking cessation support, PIQ vaccines, and AECOPD action plan." }, "citationRef": "inspq-piq" }
+  ],
+  "actionTemplates": [
+    { "id": "record-clinical-note", "label": { "fr": "Consigner le grade mMRC, le risque EAMPOC, l’ajustement et les vaccins PIQ au dossier chiffré local.", "en": "Record mMRC grade, AECOPD risk, therapy adjustment, and PIQ vaccines in local encrypted chart." } },
+    { "id": "notify-prescriber", "label": { "fr": "Transmettre l’avis clinique d’ajustement ou de référence au médecin traitant / IPS.", "en": "Transmit therapy-adjustment or referral notice to treating physician / NP." } }
+  ],
+  "externalCatalogRefs": [
+    "appsq-boite-a-outils-mpoc",
+    "societe-canadienne-de-thoracologie-cts-guidelines",
+    "inspq-protocole-d-immunisation-du-quebec-piq"
+  ]
+}

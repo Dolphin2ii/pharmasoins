@@ -8,7 +8,7 @@
 - Added `npm run readiness`: bounded read-only status and authenticated MCP graph/search probes, exact trusted origins, no redirect credentials, redacted output and local identifier-before-query assertion. Operational/evidence-retrieval readiness is separate from clinical readiness; a nonempty sample cannot certify product release.
 - Investigated five blocked OPQ PDFs without exposing matched teaching-example identifiers. Added an explicit, at-most-ten-page selected text-layer workflow preserving original URL/hash/PDF page, retaining guards and holding blocked/blank pages.
 - Privately staged four selected OPQ pages: prescription PDF pages 23/25, delegation PDF pages 3/5. Repeated prescription intake reused successful receipts. Curator extracted two proposed claims from prescription page 23; an unsigned v3 review package was prepared. No promotion.
-- Acquisition research preserved two public originals with manifests/hashes, but did not obtain the executed AQPP–MSSS renewal/current tariff set. Gazette regulation is legal evidence, not payment terms; regional training deck is secondary link provenance and remains unstaged.
+- Acquisition research preserved two public originals with manifests/hashes, but did not obtain the executed Entente MSSS–pharmaciens renewal/current tariff set. Gazette regulation is legal evidence, not payment terms; regional training deck is secondary link provenance and remains unstaged.
 
 ## Verification
 

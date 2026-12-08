@@ -1,0 +1,569 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl31-influenza-prophylaxie-contacts",
+  "title": {
+    "fr": "Influenza — Prophylaxie post-exposition des contacts (PL 31 / PL 67)",
+    "en": "Influenza — Post-Exposure Prophylaxis of Contacts (Bill 31 / Bill 67)"
+  },
+  "framework": "PL31",
+  "category": "prevention-prophylaxis",
+  "clinicalDomains": ["infectiologie", "prevention", "soins-primaires", "geriatrie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche structurée de prophylaxie post-exposition de l’influenza chez les contacts étroits asymptomatiques à haut risque de complications : exclusion formelle de tout symptôme grippal actif (orienter vers le protocole traitement), fenêtre <= 48 h, ajustement rénal de l’oseltamivir (ClCr 31–60 et 10–30 mL/min) et précautions bronchospastiques du zanamivir.",
+    "en": "Structured influenza post-exposure prophylaxis pathway for asymptomatic high-risk close contacts: excludes active flu-like symptoms (route to treatment protocol instead), verifies <= 48 h exposure window, applies renal oseltamivir adjustments (CrCl 31–60 and 10–30 mL/min), and screens bronchospasm risk for zanamivir."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers l’urgence si la personne exposée présente déjà une détresse respiratoire, une cyanose, une confusion, une douleur thoracique ou une déshydratation sévère.",
+      "en": "Call 911 or send immediately to the emergency department if an exposed person already exhibits respiratory distress, cyanosis, confusion, chest pain, or severe dehydration."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 hors des heures d’ouverture en l’absence de drapeau rouge vital ou pour surveiller l’apparition de symptômes nécessitant un passage au protocole thérapeutique.",
+      "en": "Direct to Info-Santé 811 after hours when vital red flags are absent or for monitoring symptoms that would require switching to antiviral treatment."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from INESSS influenza prophylaxis and treatment optimal use guide (2025 update), CDC influenza antiviral summary for clinicians, and OPQ Bill 67 practice guide (2026-10-14).",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-08"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL31",
+    "activeLawSummary": {
+      "fr": "Sous la loi 31 et le cadre élargi du projet de loi 67 (OPQ), le pharmacien peut évaluer un contact étroit asymptomatique à risque élevé de complications grippales et amorcer une chimioprophylaxie antivirale ciblée dans les 48 heures suivant l’exposition.",
+      "en": "Under Québec Bill 31 and expanded Bill 67 authority (OPQ), pharmacists may evaluate asymptomatic close contacts at high risk of influenza complications and initiate targeted antiviral chemoprophylaxis within 48 hours of exposure."
+    },
+    "prerequisites": [
+      {
+        "id": "asymptomatic-contact-confirmed",
+        "label": {
+          "fr": "Contact étroit totalement asymptomatique (absence de fièvre >= 38 °C, toux aiguë ou syndrome d’allure grippale) afin d’éviter une sous-dosing thérapeutique.",
+          "en": "Close contact completely asymptomatic (no fever >= 38 °C, acute cough, or influenza-like illness) to avoid subtherapeutic dosing."
+        },
+        "citationRef": "inesss-influenza"
+      },
+      {
+        "id": "exposure-within-48h-or-outbreak",
+        "label": {
+          "fr": "Exposition significative (contact rapproché avec cas confirmé ou éclosion active en CHSLD) survenue depuis 48 heures ou moins.",
+          "en": "Significant exposure (close contact with confirmed case or active long-term care outbreak) within 48 hours or less."
+        },
+        "citationRef": "cdc-flu-antivirals"
+      },
+      {
+        "id": "high-risk-complication-profile",
+        "label": {
+          "fr": "Présence d’un facteur de vulnérabilité reconnu (grossesse/<= 4 sem. post-partum, >= 65 ans, maladie chronique, immunosuppression ou résidence en CHSLD).",
+          "en": "Documented high-risk vulnerability factor (pregnancy/<= 4 wk postpartum, >= 65 years, chronic illness, immunosuppression, or LTC residence)."
+        },
+        "citationRef": "inesss-influenza"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "already-symptomatic-switch-treatment",
+        "label": {
+          "fr": "Contact déjà fébrile ou symptomatique : exclure formellement la prophylaxie et basculer immédiatement vers le protocole de traitement de l’influenza.",
+          "en": "Already febrile or symptomatic contact: strictly exclude prophylaxis and switch immediately to the influenza treatment protocol."
+        },
+        "citationRef": "inesss-influenza"
+      },
+      {
+        "id": "exposure-beyond-48h",
+        "label": {
+          "fr": "Dernier contact isolé remontant à plus de 48 heures hors éclosion en milieu de soins : chimioprophylaxie non indiquée; privilégier la surveillance clinique.",
+          "en": "Last isolated exposure > 48 hours ago outside a facility outbreak: chemoprophylaxis not indicated; advise symptom surveillance."
+        },
+        "citationRef": "cdc-flu-antivirals"
+      },
+      {
+        "id": "infant-under-3-months-or-esrd",
+        "label": {
+          "fr": "Nourrisson de moins de 3 mois (ou < 1 an hors avis médical) et insuffisance rénale terminale (ClCr < 10 mL/min / dialyse) : orientation médicale requise.",
+          "en": "Infant under 3 months (or < 1 year without MD guidance) and end-stage renal disease (CrCl < 10 mL/min / dialysis): medical referral required."
+        },
+        "citationRef": "cdc-flu-antivirals"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner l’absence vérifiée de fièvre/symptômes grippaux, la date/heure du dernier contact (<= 48 h), le facteur de haut risque, la ClCr estimée, la posologie choisie et le calendrier de surveillance.",
+        "en": "Document verified absence of fever/ILI symptoms, date/time of last contact (<= 48 h), high-risk criterion, estimated CrCl, selected regimen, and monitoring plan."
+      },
+      {
+        "fr": "Informer le médecin traitant ou l’IPS (ou l’équipe médicale du CHSLD lors d’une éclosion) de la prophylaxie amorcée ou d’une réorientation thérapeutique.",
+        "en": "Notify the treating physician or NP (or LTC medical lead during outbreaks) of initiated prophylaxis or treatment escalation."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Entrée en vigueur le 2026-12-09 des décrets 1340-2026 et 1341-2026 encadrant les activités élargies du PL 67 (Guide OPQ 2026-10-14), incluant la prophylaxie antivirale chez les personnes à risque selon les modalités RAMQ/AQPP.",
+      "en": "Decrees 1340-2026 and 1341-2026 take effect 2026-12-09 governing Bill 67 expanded activities (OPQ Guide 2026-10-14), including antiviral prophylaxis for high-risk contacts under active RAMQ/AQPP billing rules."
+    }
+  },
+  "citations": [
+    {
+      "id": "inesss-influenza",
+      "authority": "INESSS",
+      "title": "Traitement et prophylaxie de l’influenza chez l’enfant et l’adulte",
+      "url": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Outils/COVID19/Guide_Influenza_enfant_adulte_web_FR.pdf",
+      "publishedDate": "2025-02-01"
+    },
+    {
+      "id": "cdc-flu-antivirals",
+      "authority": "CDC",
+      "title": "Influenza Antiviral Medications: Summary for Clinicians",
+      "url": "https://www.cdc.gov/flu/hcp/antivirals/summary-clinicians.html",
+      "publishedDate": "2026-03-10"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient en années (ex. 0,5 pour 6 mois; référer si < 1 an)", "en": "Patient age in years (e.g., 0.5 for 6 months; refer if < 1 year)" }
+    },
+    {
+      "id": "weight_kg",
+      "type": "number",
+      "unit": "kg",
+      "label": { "fr": "Poids du patient (kg)", "en": "Patient weight (kg)" },
+      "showWhen": { "ageMax": 17 }
+    },
+    {
+      "id": "severe_respiratory_or_neuro_alarm",
+      "type": "boolean",
+      "label": {
+        "fr": "Détresse respiratoire, cyanose, hypoxie, confusion/léthargie ou douleur thoracique ?",
+        "en": "Respiratory distress, cyanosis, hypoxia, confusion/lethargy, or chest pain?"
+      }
+    },
+    {
+      "id": "already_symptomatic_or_febrile",
+      "type": "boolean",
+      "label": {
+        "fr": "Fièvre (>= 38,0 °C) ou symptômes grippaux déjà présents (toux, mal de gorge, myalgies, malaise) ?",
+        "en": "Fever (>= 38.0 °C) or active influenza-like symptoms already present (cough, sore throat, myalgia, malaise)?"
+      }
+    },
+    {
+      "id": "hours_since_last_exposure",
+      "type": "number",
+      "unit": "hours",
+      "label": {
+        "fr": "Délai écoulé depuis la dernière exposition étroite (heures)",
+        "en": "Hours elapsed since last close exposure"
+      }
+    },
+    {
+      "id": "pregnant_or_postpartum_4w",
+      "type": "boolean",
+      "label": {
+        "fr": "Grossesse en cours ou période post-partum de 4 semaines ou moins ?",
+        "en": "Current pregnancy or within 4 weeks postpartum?"
+      },
+      "showWhen": { "sex": ["female", "other", "undisclosed"] }
+    },
+    {
+      "id": "chronic_high_risk_condition",
+      "type": "boolean",
+      "label": {
+        "fr": "Maladie cardiopulmonaire, rénale, hépatique, métabolique (diabète/IMC >= 40), neurologique ou immunosuppression ?",
+        "en": "Chronic cardiopulmonary, renal, hepatic, metabolic (diabetes/BMI >= 40), neurologic disorder, or immunosuppression?"
+      }
+    },
+    {
+      "id": "exposure_context",
+      "type": "single-select",
+      "label": {
+        "fr": "Contexte particulier d’éclosion en CHSLD ou de contact immunodéprimé",
+        "en": "LTC outbreak vs non-outbreak immunocompromised household contact context"
+      },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucun de ces contextes (exposition communautaire / familiale standard)", "en": "Neither setting (standard community or household contact)" } },
+        { "value": "chsld-ltc-outbreak", "label": { "fr": "Éclosion active en CHSLD / soins de longue durée (prophylaxie valide même > 48 h)", "en": "Active CHSLD / LTC facility outbreak (prophylaxis valid even > 48 h)" } },
+        { "value": "household-immunocompromised", "label": { "fr": "Contact non vacciné (< 2 sem.) d’un proche très immunodéprimé hors éclosion (<= 48 h requis)", "en": "Unvaccinated (< 2 wk) close contact of severely immunocompromised person outside outbreak (<= 48 h required)" } }
+      ]
+    },
+    {
+      "id": "creatinine_clearance_tier",
+      "type": "single-select",
+      "label": {
+        "fr": "Clairance de la créatinine estimée (ClCr)",
+        "en": "Estimated creatinine clearance (CrCl)"
+      },
+      "options": [
+        { "value": "gt_60", "label": { "fr": "> 60 mL/min (ou fonction rénale normale)", "en": "> 60 mL/min (or normal renal function)" } },
+        { "value": "31_60", "label": { "fr": "31 à 60 mL/min", "en": "31 to 60 mL/min" } },
+        { "value": "10_30", "label": { "fr": "10 à 30 mL/min", "en": "10 to 30 mL/min" } },
+        { "value": "lt_10_or_dialysis", "label": { "fr": "< 10 mL/min ou dialyse", "en": "< 10 mL/min or dialysis" } },
+        { "value": "unknown", "label": { "fr": "Inconnue / non vérifiée (vérifier la ClCr avant l’oseltamivir)", "en": "Unknown / not verified (verify CrCl prior to oseltamivir)" } }
+      ]
+    },
+    {
+      "id": "severe_asthma_or_copd",
+      "type": "boolean",
+      "label": {
+        "fr": "Antécédent d’asthme, de MPOC ou d’hyperréactivité bronchique (contre-indiquant le zanamivir inhalé) ?",
+        "en": "History of asthma, COPD, or reactive airway disease (contraindicating inhaled zanamivir)?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "vital-respiratory-decompensation",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Détresse respiratoire, cyanose, confusion ou instabilité — appeler le 911 ou orienter d’urgence.",
+        "en": "Respiratory distress, cyanosis, confusion, or instability — call 911 or refer to ED immediately."
+      },
+      "when": { "questionId": "severe_respiratory_or_neuro_alarm", "equals": true },
+      "citationRef": "inesss-influenza"
+    },
+    {
+      "code": "symptomatic-onset-not-prophylaxis",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Symptômes ou fièvre déjà présents : ne pas amorcer de prophylaxie; basculer vers le protocole de traitement de l’influenza ou référer le jour même.",
+        "en": "Symptoms or fever already present: do not give prophylaxis; switch to influenza treatment protocol or refer same day."
+      },
+      "when": { "questionId": "already_symptomatic_or_febrile", "equals": true },
+      "citationRef": "inesss-influenza"
+    },
+    {
+      "code": "end-stage-renal-prophylaxis",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "ClCr < 10 mL/min ou dialyse — ajustement spécialisé requis par médecin ou néphrologue.",
+        "en": "CrCl < 10 mL/min or dialysis — specialist physician/nephrology dosing required."
+      },
+      "when": { "questionId": "creatinine_clearance_tier", "equals": "lt_10_or_dialysis" },
+      "citationRef": "cdc-flu-antivirals"
+    },
+    {
+      "code": "infant-under-1-year-prophylaxis",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Nourrisson de moins de 1 an — évaluation médicale requise (prophylaxie déconseillée < 3 mois).",
+        "en": "Infant under 1 year of age — medical assessment required (chemoprophylaxis not advised < 3 months)."
+      },
+      "when": { "questionId": "age_years", "lte": 0.99 },
+      "citationRef": "cdc-flu-antivirals"
+    },
+    {
+      "code": "zanamivir-airway-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Asthme ou MPOC présent — éviter le zanamivir inhalé (risque de bronchospasme grave); privilégier l’oseltamivir.",
+        "en": "Asthma or COPD present — avoid inhaled zanamivir (severe bronchospasm risk); prefer oseltamivir."
+      },
+      "when": { "questionId": "severe_asthma_or_copd", "equals": true },
+      "citationRef": "cdc-flu-antivirals"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "influenza-contact-vulnerability",
+      "name": {
+        "fr": "Indice de vulnérabilité post-exposition à l’influenza",
+        "en": "Influenza Post-Exposure Vulnerability Index"
+      },
+      "description": {
+        "fr": "Identifie la présence d’au moins un critère de haut risque justifiant une chimioprophylaxie antivirale.",
+        "en": "Identifies at least one high-risk vulnerability criterion supporting antiviral chemoprophylaxis."
+      },
+      "citationRef": "inesss-influenza",
+      "items": [
+        {
+          "id": "vuln-age-65-plus",
+          "questionId": "age_years",
+          "label": { "fr": "Âge >= 65 ans (+1)", "en": "Age >= 65 years (+1)" },
+          "points": 1,
+          "when": { "questionId": "age_years", "gte": 65 }
+        },
+        {
+          "id": "vuln-pregnancy-4w",
+          "questionId": "pregnant_or_postpartum_4w",
+          "label": { "fr": "Grossesse ou <= 4 semaines post-partum (+1)", "en": "Pregnancy or <= 4 weeks postpartum (+1)" },
+          "points": 1,
+          "when": { "questionId": "pregnant_or_postpartum_4w", "equals": true }
+        },
+        {
+          "id": "vuln-chronic-condition",
+          "questionId": "chronic_high_risk_condition",
+          "label": { "fr": "Maladie chronique ou immunosuppression (+1)", "en": "Chronic illness or immunosuppression (+1)" },
+          "points": 1,
+          "when": { "questionId": "chronic_high_risk_condition", "equals": true }
+        },
+        {
+          "id": "vuln-chsld-outbreak",
+          "questionId": "exposure_context",
+          "label": { "fr": "Éclosion active en CHSLD / soins de longue durée (+1)", "en": "Active CHSLD / LTC facility outbreak (+1)" },
+          "points": 1,
+          "when": { "questionId": "exposure_context", "equals": "chsld-ltc-outbreak" }
+        },
+        {
+          "id": "vuln-household-immunocompromised",
+          "questionId": "exposure_context",
+          "label": { "fr": "Contact étroit d’un proche gravement immunodéprimé hors éclosion (+1)", "en": "Close contact of severely immunocompromised host outside outbreak (+1)" },
+          "points": 1,
+          "when": { "questionId": "exposure_context", "equals": "household-immunocompromised" }
+        }
+      ],
+      "bands": [
+        {
+          "id": "low-risk-contact",
+          "minScore": 0,
+          "maxScore": 0,
+          "label": { "fr": "Contact à faible risque (score 0)", "en": "Low-risk contact (score 0)" },
+          "recommendation": {
+            "fr": "Prophylaxie antivirale habituellement non indiquée; surveiller les symptômes durant 7–10 jours et encourager la vaccination.",
+            "en": "Routine chemoprophylaxis not indicated; monitor for symptoms for 7–10 days and recommend vaccination."
+          }
+        },
+        {
+          "id": "high-risk-contact",
+          "minScore": 1,
+          "maxScore": 4,
+          "label": { "fr": "Contact à risque élevé (score >= 1)", "en": "High-risk contact (score >= 1)" },
+          "recommendation": {
+            "fr": "Prophylaxie antivirale recommandée si contact asymptomatique et exposition <= 48 h (ou éclosion en CHSLD).",
+            "en": "Antiviral chemoprophylaxis recommended if asymptomatic and <= 48 h since exposure (or during LTC outbreak)."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-911-respiratory-neuro",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence 911 immédiate", "en": "Immediate 911 emergency referral" },
+      "rationale": {
+        "fr": "Signes de détresse respiratoire, hypoxie ou atteinte neurologique chez la personne exposée.",
+        "en": "Signs of respiratory distress, hypoxia, or neurologic compromise in the exposed patient."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "inesss-influenza"
+    },
+    {
+      "id": "exclude-symptomatic-or-complex",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Exclure la prophylaxie — bascule vers traitement ou avis médical", "en": "Exclude prophylaxis — switch to treatment or medical evaluation" },
+      "rationale": {
+        "fr": "Si des symptômes grippaux sont déjà apparus, administrer une dose thérapeutique (protocole traitement) plutôt qu’une prophylaxie; référer les nourrissons < 1 an ou ClCr < 10 mL/min.",
+        "en": "If flu-like symptoms are already present, switch to full treatment dosing (treatment protocol) rather than prophylaxis; refer infants < 1 year or CrCl < 10 mL/min."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "inesss-influenza"
+    },
+    {
+      "id": "missed-48h-window-watch",
+      "priority": 30,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Délai > 48 h hors éclosion en CHSLD — surveillance active sans prophylaxie", "en": "Window > 48 h outside LTC outbreak — active monitoring without prophylaxis" },
+      "rationale": {
+        "fr": "Au-delà de 48 heures après le dernier contact isolé hors éclosion en CHSLD (y compris contact familial d’hôte immunodéprimé), la chimioprophylaxie n’est plus indiquée; surveiller les symptômes pour traiter tôt.",
+        "en": "Beyond 48 hours after last isolated contact outside an LTC outbreak (including household contacts of immunocompromised hosts), prophylaxis is not indicated; monitor for symptoms and treat early."
+      },
+      "when": {
+        "all": [
+          { "questionId": "hours_since_last_exposure", "gte": 49 },
+          { "questionId": "exposure_context", "in": ["none", "household-immunocompromised"] }
+        ]
+      },
+      "citationRef": "cdc-flu-antivirals"
+    },
+    {
+      "id": "verify-crcl-before-prophylaxis",
+      "priority": 35,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Vérifier la ClCr avant d’amorcer la prophylaxie à l’oseltamivir", "en": "Verify CrCl prior to initiating oseltamivir prophylaxis" },
+      "rationale": {
+        "fr": "Fonction rénale inconnue : vérifier la créatinine sérique/ClCr au dossier ou prescrire un bilan avant d’amorcer l’oseltamivir (ajustement requis si ClCr <= 60 mL/min; référence si < 10 mL/min).",
+        "en": "Renal function unknown: verify serum creatinine/CrCl on file or order renal testing prior to oseltamivir (dose reduction if CrCl <= 60 mL/min; MD referral if < 10 mL/min)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "creatinine_clearance_tier", "equals": "unknown" },
+          { "calculatorId": "influenza-contact-vulnerability", "gte": 1 }
+        ]
+      },
+      "citationRef": "inesss-influenza"
+    },
+    {
+      "id": "initiate-influenza-prophylaxis",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer la prophylaxie antivirale (oseltamivir selon ClCr ou zanamivir)", "en": "Initiate antiviral prophylaxis (CrCl-adjusted oseltamivir or zanamivir)" },
+      "rationale": {
+        "fr": "Contact asymptomatique (>= 1 an) à haut risque, ClCr vérifiée (>= 10 mL/min) et exposition <= 48 h (ou éclosion active en CHSLD même > 48 h).",
+        "en": "Asymptomatic high-risk contact (>= 1 yr), verified CrCl (>= 10 mL/min), and exposure <= 48 h (or active CHSLD/LTC outbreak even if > 48 h)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 1 },
+          { "questionId": "already_symptomatic_or_febrile", "equals": false },
+          { "questionId": "creatinine_clearance_tier", "in": ["gt_60", "31_60", "10_30"] },
+          { "calculatorId": "influenza-contact-vulnerability", "gte": 1 }
+        ],
+        "any": [
+          { "questionId": "hours_since_last_exposure", "lte": 48 },
+          { "questionId": "exposure_context", "equals": "chsld-ltc-outbreak" }
+        ]
+      },
+      "citationRef": "inesss-influenza"
+    },
+    {
+      "id": "low-risk-watchful-waiting",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Contact à faible risque — mesures préventives et surveillance", "en": "Low-risk contact — preventive measures and watchful waiting" },
+      "rationale": {
+        "fr": "Absence de critère de haut risque de complications grippales; la prophylaxie antivirale systématique n’est pas requise.",
+        "en": "No high-risk influenza complication criteria identified; routine antiviral chemoprophylaxis is not warranted."
+      },
+      "when": { "fallback": true },
+      "citationRef": "inesss-influenza"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "oseltamivir-prophylaxis-adult",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Oseltamivir",
+      "route": "PO",
+      "regimen": { "fr": "75 mg PO DIE (avec aliments si nausées)", "en": "75 mg PO once daily (with food if nausea occurs)" },
+      "duration": { "fr": "7 à 10 jours (ou durée de l’éclosion en CHSLD, min. 14 jours)", "en": "7 to 10 days (or duration of LTC outbreak, min 14 days)" },
+      "cautions": { "fr": "Option privilégiée durant la grossesse et l’allaitement; vérifier ClCr avant d’amorcer.", "en": "Preferred option in pregnancy and lactation; verify CrCl prior to initiation." },
+      "citationRef": "inesss-influenza"
+    },
+    {
+      "id": "oseltamivir-prophylaxis-renal-31-60",
+      "line": "special-population",
+      "population": "renal-adjusted",
+      "medicationInn": "Oseltamivir",
+      "route": "PO",
+      "regimen": { "fr": "ClCr 31–60 mL/min : 30 mg PO DIE", "en": "CrCl 31–60 mL/min: 30 mg PO once daily" },
+      "duration": { "fr": "7 à 10 jours", "en": "7 to 10 days" },
+      "cautions": { "fr": "Réduction posologique obligatoire pour éviter l’accumulation du carboxylate d’oseltamivir.", "en": "Mandatory renal dose reduction to prevent accumulation of oseltamivir carboxylate." },
+      "citationRef": "inesss-influenza"
+    },
+    {
+      "id": "oseltamivir-prophylaxis-renal-10-30",
+      "line": "special-population",
+      "population": "renal-adjusted",
+      "medicationInn": "Oseltamivir",
+      "route": "PO",
+      "regimen": { "fr": "ClCr 10–30 mL/min : 30 mg PO aux 48 heures (q2j)", "en": "CrCl 10–30 mL/min: 30 mg PO every 48 hours (every 2 days)" },
+      "duration": { "fr": "7 à 10 jours", "en": "7 to 10 days" },
+      "cautions": { "fr": "Remettre un calendrier visuel des jours de prise; si ClCr < 10 mL/min, référer au médecin.", "en": "Provide a clear dosing calendar for alternate-day dosing; refer to MD if CrCl < 10 mL/min." },
+      "citationRef": "inesss-influenza"
+    },
+    {
+      "id": "oseltamivir-prophylaxis-pediatric",
+      "line": "first-line",
+      "population": "pediatric",
+      "medicationInn": "Oseltamivir",
+      "route": "PO",
+      "regimen": {
+        "fr": ">= 1 an : <= 15 kg : 30 mg DIE; > 15–23 kg : 45 mg DIE; > 23–40 kg : 60 mg DIE; > 40 kg : 75 mg DIE (3–11 mois : 3 mg/kg DIE sur avis médical)",
+        "en": ">= 1 yr: <= 15 kg: 30 mg daily; > 15–23 kg: 45 mg daily; > 23–40 kg: 60 mg daily; > 40 kg: 75 mg daily (3–11 mo: 3 mg/kg daily with MD)"
+      },
+      "duration": { "fr": "7 à 10 jours", "en": "7 to 10 days" },
+      "maxDose": { "fr": "Max 75 mg/jour", "en": "Max 75 mg/day" },
+      "cautions": { "fr": "Non recommandé de routine chez < 3 mois; utiliser seringue orale calibrée en mL pour la suspension 6 mg/mL.", "en": "Generally avoided in < 3 months; provide calibrated oral mL syringe for 6 mg/mL suspension." },
+      "citationRef": "cdc-flu-antivirals"
+    },
+    {
+      "id": "zanamivir-prophylaxis",
+      "line": "second-line",
+      "population": "all",
+      "medicationInn": "Zanamivir",
+      "route": "Inhalation",
+      "regimen": { "fr": "10 mg (2 inhalations de 5 mg) par inhalation DIE (>= 5 ans)", "en": "10 mg (two 5 mg inhalations) via Diskhaler once daily (>= 5 years)" },
+      "duration": { "fr": "7 à 10 jours (ou 28 jours en éclosion institutionnelle)", "en": "7 to 10 days (or up to 28 days in institutional outbreaks)" },
+      "cautions": { "fr": "ÉVITER en asthme, MPOC ou maladie bronchospastique (risque de bronchospasme fatal) et allergie sévère aux protéines du lait (lactose).", "en": "AVOID in asthma, COPD, or reactive airway disease (fatal bronchospasm risk) and severe milk protein allergy (lactose carrier)." },
+      "citationRef": "cdc-flu-antivirals"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "symptom-monitoring-and-vaccine",
+      "label": {
+        "fr": "Surveiller l’apparition de fièvre ou toux; encourager la vaccination antigrippale annuelle (éviter le vaccin vivant atténué intranasal de 48 h avant à 2 sem. après l’antiviral).",
+        "en": "Monitor daily for fever or cough; encourage annual influenza immunization (avoid live intranasal vaccine from 48 h before until 2 wk after antiviral)."
+      },
+      "citationRef": "cdc-flu-antivirals"
+    },
+    {
+      "id": "hygiene-masking-precautions",
+      "label": {
+        "fr": "Lavage fréquent des mains, port du masque à proximité des personnes vulnérables et ventilation des espaces partagés durant la période d’incubation.",
+        "en": "Frequent hand hygiene, masking around vulnerable individuals, and indoor ventilation during the incubation period."
+      },
+      "citationRef": "inesss-influenza"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-symptom-breakthrough",
+      "timeframe": { "fr": "Pendant toute la durée (7 à 10 jours)", "en": "Throughout 7 to 10 day course" },
+      "criteria": {
+        "fr": "Maintien d’un état asymptomatique et tolérance gastro-intestinale adéquate.",
+        "en": "Continued absence of symptoms and adequate gastrointestinal tolerability."
+      },
+      "actionIfNotImproved": {
+        "fr": "Si fièvre ou symptômes grippaux surviennent sous prophylaxie, consulter rapidement pour passer à une posologie thérapeutique (BID x 5 j) et exclure une surinfection.",
+        "en": "If fever or flu symptoms emerge during prophylaxis, seek prompt reassessment to switch to treatment dosing (BID x 5 d) and rule out secondary infection."
+      },
+      "citationRef": "inesss-influenza"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "verify-asymptomatic-status",
+      "label": { "fr": "Confirmer l’absence de fièvre et de symptômes grippaux avant d’amorcer la prophylaxie.", "en": "Confirm absence of fever and flu-like symptoms prior to initiating prophylaxis." },
+      "citationRef": "inesss-influenza"
+    },
+    {
+      "id": "verify-48h-and-high-risk",
+      "label": { "fr": "Valider le délai <= 48 h depuis l’exposition et documenter le facteur de haut risque.", "en": "Verify <= 48 h exposure window and document the qualifying high-risk factor." },
+      "citationRef": "cdc-flu-antivirals"
+    },
+    {
+      "id": "verify-renal-crcl-and-airway",
+      "label": { "fr": "Vérifier la ClCr pour ajuster l’oseltamivir (31–60 ou 10–30 mL/min) et exclure asthme/MPOC avant zanamivir.", "en": "Check CrCl for oseltamivir adjustment (31–60 or 10–30 mL/min) and screen asthma/COPD before zanamivir." },
+      "citationRef": "inesss-influenza"
+    }
+  ],
+  "actionTemplates": [
+    {
+      "id": "record-prophylaxis-eval",
+      "label": { "fr": "Consigner l’évaluation, le calcul rénal et la décision au dossier chiffré local.", "en": "Document contact evaluation, renal dosing calculation, and plan in local encrypted record." }
+    },
+    {
+      "id": "notify-prescriber-or-facility",
+      "label": { "fr": "Transmettre l’avis de prophylaxie ou d’orientation au médecin traitant / IPS.", "en": "Send prophylaxis initiation or referral summary to treating physician / NP." }
+    }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-influenza-prophylaxie-des-contacts"
+  ]
+}

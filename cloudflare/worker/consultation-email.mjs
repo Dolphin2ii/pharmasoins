@@ -274,7 +274,9 @@ export function emailConfigured(env) {
 }
 
 export function emailFrom(env) {
-  return typeof env?.RESEND_FROM === 'string' && env.RESEND_FROM.trim() ? env.RESEND_FROM.trim() : FALLBACK_FROM;
+  if (typeof env?.RESEND_FROM === 'string' && env.RESEND_FROM.trim()) return env.RESEND_FROM.trim();
+  if (typeof env?.RESEND_RECEIPT_FROM === 'string' && env.RESEND_RECEIPT_FROM.trim()) return env.RESEND_RECEIPT_FROM.trim();
+  return FALLBACK_FROM;
 }
 
 export function receiptEmailFrom(env) {
@@ -446,7 +448,10 @@ export async function sendOpaqueLinkEmail(env, {
   const code = String(caseCode ?? '').trim().slice(0, 64);
   if (!code) return { ok: false, code: 'email-invalid' };
   const recipient = to.trim();
-  const pharmacy = typeof pharmacyName === 'string' && pharmacyName.trim() ? pharmacyName.trim().slice(0, 120) : null;
+  const rawPharmacy = typeof pharmacyName === 'string'
+    ? pharmacyName.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120)
+    : '';
+  const pharmacy = rawPharmacy || null;
   const { subject, text, html } = compose({ kind, url, caseCode: code, pharmacyName: pharmacy, locale });
 
   if (!emailConfigured(env)) {
@@ -501,7 +506,10 @@ export async function sendPasswordResetEmail(env, {
   if (typeof to !== 'string' || !EMAIL.test(to.trim())) return { ok: false, code: 'email-invalid' };
   if (typeof url !== 'string' || !LINK.test(url)) return { ok: false, code: 'email-invalid' };
   const recipient = to.trim();
-  const pharmacy = typeof pharmacyName === 'string' && pharmacyName.trim() ? pharmacyName.trim().slice(0, 120) : null;
+  const rawPharmacy = typeof pharmacyName === 'string'
+    ? pharmacyName.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120)
+    : '';
+  const pharmacy = rawPharmacy || null;
   const copy = RESET_COPY[locale === 'en' ? 'en' : 'fr'];
   const subject = copy.subject;
   const text = [copy.greeting, '', copy.lead(pharmacy), copy.action, url, '', copy.ignore].join('\n');
@@ -568,7 +576,10 @@ export async function sendSignupConfirmationEmail(env, {
   if (typeof to !== 'string' || !EMAIL.test(to.trim())) return { ok: false, code: 'email-invalid' };
   if (typeof url !== 'string' || !LINK.test(url)) return { ok: false, code: 'email-invalid' };
   const recipient = to.trim();
-  const pharmacy = typeof pharmacyName === 'string' && pharmacyName.trim() ? pharmacyName.trim().slice(0, 120) : null;
+  const rawPharmacy = typeof pharmacyName === 'string'
+    ? pharmacyName.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120)
+    : '';
+  const pharmacy = rawPharmacy || null;
   const copy = SIGNUP_CONFIRM_COPY[locale === 'en' ? 'en' : 'fr'];
   const subject = copy.subject;
   const text = [copy.greeting, '', copy.lead(pharmacy), url, '', copy.ignore].join('\n');
@@ -609,26 +620,89 @@ export async function sendSignupConfirmationEmail(env, {
 
 const DIRECT_LINK_COPY = {
   fr: {
+    brandSub: 'Pharmacie · Québec',
+    badge: 'Formulaire sécurisé',
     subject: (name) => (name ? `Votre formulaire de consultation — ${name}` : 'Votre formulaire de consultation — Pharmasoins'),
     greeting: 'Bonjour,',
+    title: 'Votre formulaire de consultation est prêt',
+    pharmacy: (name) => `Pharmacie : ${name}`,
     lead: (name) => (name
       ? `La pharmacie ${name} vous invite à remplir votre demande de consultation sécurisée avant votre visite :`
       : 'Veuillez remplir votre demande de consultation sécurisée Pharmasoins avant votre visite :'),
     cta: 'Remplir le formulaire sécurisé',
+    fallbackLabel: 'Lien direct si le bouton ne s’ouvre pas :',
+    safetyBadge: 'Urgence 911 · Info-Santé 811',
     safety: 'Pour une urgence, composez le 911. Pour un avis infirmier, appelez Info-Santé 811, option 1.',
     privacy: 'Ce courriel ne contient aucun renseignement clinique. Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.',
   },
   en: {
+    brandSub: 'Pharmacy · Quebec',
+    badge: 'Secure form',
     subject: (name) => (name ? `Your consultation form — ${name}` : 'Your Pharmasoins consultation form'),
     greeting: 'Hello,',
+    title: 'Your consultation form is ready',
+    pharmacy: (name) => `Pharmacy: ${name}`,
     lead: (name) => (name
       ? `${name} invites you to complete your secure consultation request before your visit:`
       : 'Please complete your secure Pharmasoins consultation request before your visit:'),
     cta: 'Open secure consultation form',
+    fallbackLabel: 'Direct link if the button does not open:',
+    safetyBadge: 'Emergency 911 · Info-Santé 811',
     safety: 'For an emergency, call 911. For nurse advice, call Info-Santé 811, option 1.',
     privacy: 'This email contains no clinical information. If you did not request this link, ignore this message.',
   },
 };
+
+function composeDirectLinkHtml({ copy, cleanUrl, pharmacy }) {
+  const safeUrl = escapeHtml(cleanUrl);
+  return [
+    '<!doctype html><html><body style="margin:0;padding:0;background:#f4f7fa;color:#12212b;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif">',
+    '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:#f4f7fa;padding:24px 12px">',
+    '<tr><td align="center">',
+    '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;background:#ffffff;border:1px solid #d9e4ec;border-radius:16px;overflow:hidden">',
+    '<tr><td style="background:#086b65;padding:18px 24px">',
+    '<table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>',
+    '<td style="vertical-align:middle">',
+    '<span style="display:inline-block;width:28px;height:28px;line-height:28px;text-align:center;border-radius:8px;background:rgba(255,255,255,0.18);color:#ffffff;font-weight:800;font-size:18px;vertical-align:middle;margin-right:10px">+</span>',
+    '<span style="display:inline-block;vertical-align:middle">',
+    '<span style="display:block;color:#ffffff;font-size:17px;font-weight:700;line-height:1.2">Pharmasoins</span>',
+    `<span style="display:block;color:#d6efec;font-size:12px;line-height:1.25">${escapeHtml(copy.brandSub)}</span>`,
+    '</span>',
+    '</td>',
+    '<td align="right" style="vertical-align:middle">',
+    `<span style="display:inline-block;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.3);color:#ffffff;font-size:12px;font-weight:700;letter-spacing:0.03em">${escapeHtml(copy.badge)}</span>`,
+    '</td>',
+    '</tr></table>',
+    '</td></tr>',
+    '<tr><td style="padding:24px 24px 12px">',
+    `<p style="margin:0 0 8px;font-size:15px;color:#3e5260">${escapeHtml(copy.greeting)}</p>`,
+    `<h1 style="margin:0 0 10px;font-size:21px;line-height:1.28;color:#0e2534;font-weight:700">${escapeHtml(copy.title)}</h1>`,
+    ...(pharmacy
+      ? [`<p style="margin:0 0 12px"><span style="display:inline-block;padding:6px 12px;border-radius:8px;background:#eef6f6;border:1px solid #cce3e1;color:#086b65;font-size:13px;font-weight:600">${escapeHtml(copy.pharmacy(pharmacy))}</span></p>`]
+      : []),
+    `<p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#273c4a">${escapeHtml(copy.lead(pharmacy))}</p>`,
+    '</td></tr>',
+    '<tr><td align="center" style="padding:4px 24px 20px">',
+    `<a href="${safeUrl}" style="display:inline-block;padding:14px 28px;background:#086b65;color:#ffffff;font-size:16px;font-weight:700;line-height:1.25;text-decoration:none;border-radius:10px">${escapeHtml(copy.cta)} &rarr;</a>`,
+    '</td></tr>',
+    '<tr><td style="padding:0 24px 18px">',
+    '<div style="padding:12px 14px;background:#f4f7fa;border:1px solid #e1e9f0;border-radius:8px">',
+    `<div style="font-size:12px;color:#5a6b74;margin-bottom:4px">${escapeHtml(copy.fallbackLabel)}</div>`,
+    `<div style="font-size:12px;word-break:break-all"><a href="${safeUrl}" style="color:#086b65;text-decoration:underline">${safeUrl}</a></div>`,
+    '</div>',
+    '</td></tr>',
+    '<tr><td style="padding:14px 24px 22px;border-top:1px solid #e6edf3;background:#fbfcfd">',
+    '<div style="margin:0 0 8px;padding:10px 12px;border-radius:8px;background:#fff8eb;border:1px solid #ecd49a;color:#573e09;font-size:13px;line-height:1.45">',
+    `<span style="display:inline-block;margin-bottom:4px;padding:2px 8px;border-radius:999px;background:#f6e3b4;color:#4e3606;font-size:11px;font-weight:700">${escapeHtml(copy.safetyBadge)}</span><br>`,
+    `${escapeHtml(copy.safety)}`,
+    '</div>',
+    `<p style="margin:0;color:#5a6b74;font-size:12px;line-height:1.45">${escapeHtml(copy.privacy)}</p>`,
+    '</td></tr>',
+    '</table>',
+    '</td></tr></table>',
+    '</body></html>',
+  ].join('');
+}
 
 /**
  * Send one zero-PHI direct intake link email via Resend.
@@ -641,7 +715,10 @@ export async function sendDirectLinkEmail(env, {
   if (typeof url !== 'string' || !LINK.test(url.trim())) return { ok: false, code: 'url-invalid' };
   const recipient = to.trim();
   const cleanUrl = url.trim();
-  const pharmacy = typeof pharmacyName === 'string' && pharmacyName.trim() ? pharmacyName.trim().slice(0, 120) : null;
+  const rawPharmacy = typeof pharmacyName === 'string'
+    ? pharmacyName.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120)
+    : '';
+  const pharmacy = rawPharmacy || null;
   const copy = DIRECT_LINK_COPY[locale === 'en' ? 'en' : 'fr'];
   const subject = copy.subject(pharmacy);
   const text = [
@@ -653,16 +730,7 @@ export async function sendDirectLinkEmail(env, {
     copy.safety,
     copy.privacy,
   ].join('\n');
-  const html = [
-    '<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;line-height:1.5;color:#12212b;max-width:560px">',
-    `<p>${escapeHtml(copy.greeting)}</p>`,
-    `<p>${escapeHtml(copy.lead(pharmacy))}</p>`,
-    `<p><a href="${escapeHtml(cleanUrl)}" style="display:inline-block;padding:10px 16px;background:#0b6e6e;color:#fff;text-decoration:none;border-radius:6px">${escapeHtml(copy.cta)}</a></p>`,
-    `<p style="font-size:13px;word-break:break-all"><a href="${escapeHtml(cleanUrl)}" style="color:#0b6e6e">${escapeHtml(cleanUrl)}</a></p>`,
-    `<p style="color:#5a6b74">${escapeHtml(copy.safety)}</p>`,
-    `<p style="color:#5a6b74;font-size:13px">${escapeHtml(copy.privacy)}</p>`,
-    '</div>',
-  ].join('');
+  const html = composeDirectLinkHtml({ copy, cleanUrl, pharmacy });
   const from = emailFrom(env);
 
   if (!emailConfigured(env)) {
@@ -688,4 +756,100 @@ export async function sendDirectLinkEmail(env, {
     return { ok: false, code: 'email-failed' };
   }
   return { ok: true, simulated: false, provider: 'resend', id: payload?.id ?? null };
+}
+
+const REMOTE_CODE_COPY = {
+  fr: {
+    brandSub: 'Pharmacie · Québec',
+    badge: 'Accès à distance',
+    subject: 'Code de vérification Pharmasoins — Accès à distance',
+    title: 'Activez l’accès à distance',
+    greeting: 'Bonjour,',
+    pharmacy: (name) => `Pharmacie : ${name}`,
+    lead: 'Entrez ce code à 6 chiffres dans Paramètres → Stockage pour activer la synchronisation chiffrée à distance de votre pharmacie :',
+    expiry: 'Ce code expire dans 15 minutes.',
+    privacy: 'Pharmasoins ne peut jamais lire vos dossiers ni connaître votre mot de passe. Si vous n’êtes pas à l’origine de cette demande, ignorez ce courriel.',
+  },
+  en: {
+    brandSub: 'Pharmacy · Quebec',
+    badge: 'Remote access',
+    subject: 'Pharmasoins verification code — Remote access',
+    title: 'Enable remote access',
+    greeting: 'Hello,',
+    pharmacy: (name) => `Pharmacy: ${name}`,
+    lead: 'Enter this 6-digit code in Settings → Storage to enable end-to-end encrypted remote access for your pharmacy:',
+    expiry: 'This code expires in 15 minutes.',
+    privacy: 'Pharmasoins can never read your files or see your passphrase. If you did not request this code, ignore this email.',
+  },
+};
+
+/**
+ * Send a 6-digit email verification code for opt-in zero-knowledge remote access.
+ * Strictly zero-PHI: accepts only { to, code, pharmacyName, locale }.
+ */
+export async function sendRemoteAccessCodeEmail(env, {
+  to, code, pharmacyName = '', locale = 'fr',
+} = {}, fetchImpl = fetch) {
+  if (typeof to !== 'string' || !EMAIL.test(to.trim())) return { ok: false, code: 'email-invalid' };
+  const cleanCode = String(code ?? '').trim();
+  if (!/^\d{6}$/.test(cleanCode)) return { ok: false, code: 'code-invalid' };
+  if (!emailConfigured(env)) return { ok: false, code: 'email-unavailable' };
+
+  const recipient = to.trim();
+  const cleanPharmacy = typeof pharmacyName === 'string'
+    ? pharmacyName.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120)
+    : '';
+  const pharmacy = cleanPharmacy || null;
+  const copy = REMOTE_CODE_COPY[locale === 'en' ? 'en' : 'fr'];
+  const from = contactEmailFrom(env);
+  const text = [
+    copy.greeting,
+    '',
+    ...(pharmacy ? [copy.pharmacy(pharmacy)] : []),
+    copy.lead,
+    cleanCode,
+    '',
+    copy.expiry,
+    copy.privacy,
+  ].join('\n');
+  const html = [
+    '<!doctype html><html><body style="margin:0;padding:0;background:#f4f7fa;color:#12212b;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif">',
+    '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:#f4f7fa;padding:24px 12px">',
+    '<tr><td align="center">',
+    '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:560px;background:#ffffff;border:1px solid #d9e4ec;border-radius:16px;overflow:hidden">',
+    '<tr><td style="background:#086b65;padding:18px 24px">',
+    '<table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>',
+    '<td style="vertical-align:middle">',
+    '<span style="display:inline-block;width:28px;height:28px;line-height:28px;text-align:center;border-radius:8px;background:rgba(255,255,255,0.18);color:#ffffff;font-weight:800;font-size:18px;vertical-align:middle;margin-right:10px">+</span>',
+    `<span style="display:inline-block;vertical-align:middle"><span style="display:block;color:#ffffff;font-size:17px;font-weight:700;line-height:1.2">Pharmasoins</span><span style="display:block;color:#d6efec;font-size:12px;line-height:1.25">${escapeHtml(copy.brandSub)}</span></span>`,
+    '</td>',
+    `<td align="right" style="vertical-align:middle"><span style="display:inline-block;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.3);color:#ffffff;font-size:12px;font-weight:700">${escapeHtml(copy.badge)}</span></td>`,
+    '</tr></table></td></tr>',
+    '<tr><td style="padding:24px">',
+    `<p style="margin:0 0 8px;font-size:15px;color:#3e5260">${escapeHtml(copy.greeting)}</p>`,
+    `<h1 style="margin:0 0 10px;font-size:21px;line-height:1.28;color:#0e2534;font-weight:700">${escapeHtml(copy.title)}</h1>`,
+    ...(pharmacy ? [`<p style="margin:0 0 12px"><span style="display:inline-block;padding:6px 12px;border-radius:8px;background:#eef6f6;border:1px solid #cce3e1;color:#086b65;font-size:13px;font-weight:600">${escapeHtml(copy.pharmacy(pharmacy))}</span></p>`] : []),
+    `<p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#273c4a">${escapeHtml(copy.lead)}</p>`,
+    `<div style="margin:0 0 14px;padding:16px;text-align:center;background:#f4f7fa;border:1px solid #d5e2ea;border-radius:12px"><span style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:30px;font-weight:800;letter-spacing:0.25em;color:#086b65">${escapeHtml(cleanCode)}</span></div>`,
+    `<p style="margin:0 0 12px;font-size:13px;color:#5a6b74">${escapeHtml(copy.expiry)}</p>`,
+    `<p style="margin:0;padding-top:12px;border-top:1px solid #e6edf3;color:#5a6b74;font-size:12px;line-height:1.45">${escapeHtml(copy.privacy)}</p>`,
+    '</td></tr></table></td></tr></table></body></html>',
+  ].join('');
+
+  let payload = null;
+  try {
+    const res = await fetchImpl(ENDPOINT, {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer ' + env.RESEND_API_KEY.trim(),
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ from, to: [recipient], subject: copy.subject, text, html }),
+    });
+    if (!res?.ok) return { ok: false, code: 'email-failed' };
+    try { payload = await res.json(); } catch { payload = null; }
+  } catch {
+    return { ok: false, code: 'email-failed' };
+  }
+  return { ok: true, id: payload?.id ?? null };
 }

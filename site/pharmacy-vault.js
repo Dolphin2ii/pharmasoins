@@ -24,11 +24,11 @@ const WORKFLOW_STEPS = new Set([
 ]);
 const PROGRESS_STEPS = [
   { id: 'patient_form', label: 'Formulaire patient', target: 'section-patient-form' },
-  { id: 'tech_confirmed', label: 'Vérification Tech / ATP', target: 'section-tech-intake' },
-  { id: 'pharmacist_eval', label: 'Évaluation pharmacien', target: 'section-pharmacist-eval' },
-  { id: 'intervention', label: 'Intervention pharmacien', target: 'section-intervention' },
-  { id: 'follow_up', label: 'Suivi(s)', target: 'section-followups' },
-  { id: 'completed', label: 'Terminée', target: 'section-followups' },
+  { id: 'tech_confirmed', label: 'Tech / ATP', target: 'section-tech-intake' },
+  { id: 'pharmacist_eval', label: 'Pharmacien', target: 'section-pharmacist-eval' },
+  { id: 'intervention', label: 'Intervention', target: 'section-intervention' },
+  { id: 'follow_up', label: 'Suivi', target: 'section-followups' },
+  { id: 'completed', label: 'Terminé', target: 'section-followups' },
 ];
 const CATEGORY_LABELS = {
   consultation: 'Consultation',
@@ -48,7 +48,15 @@ function categoryOf(c) {
 }
 const PL67_STATES = new Set(['unknown', 'needs-information', 'pharmacist-confirmed', 'not-applicable']);
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
-const ASSISTED_INTENTS = new Set(['symptoms', 'renewal', 'chronic-followup', 'prevention', 'other', 'consultation', 'cou', 'vaccination']);
+function isValidCalendarDate(value) {
+  const s = String(value ?? '').trim();
+  if (!DATE_ONLY.test(s)) return false;
+  const [y, m, d] = s.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+const ASSISTED_INTENTS = new Set(['symptoms', 'renewal', 'chronic-followup', 'prevention', 'other', 'consultation', 'voyage', 'cou', 'vaccination', 'nouveau-dossier']);
+const ASSISTED_CATEGORIES = new Set(['consultation', 'voyage', 'cou', 'vaccination', 'nouveau-dossier']);
 const ASSISTED_ANSWER_ENUMS = {
   forSelf: ['self', 'other'],
   alreadyConsulted: ['yes', 'no', 'unknown'],
@@ -303,7 +311,7 @@ export class PharmacyVault {
     modules,
     deviceId = randomHex(6),
     compactThreshold = 40,
-    idleTimeoutMs = 20 * 60_000,
+    idleTimeoutMs = 0,
     onStatus = null,
     onChange = null,
     onInboxReceived = null,
@@ -385,7 +393,8 @@ export class PharmacyVault {
   static async create({
     adapter,
     pharmacy,
-    passphrase,
+    passphrase = '',
+    accessMode,
     iterations,
     modules = null,
     deviceId,
@@ -398,12 +407,13 @@ export class PharmacyVault {
     onMutation,
   }) {
     const resolved = modules ?? await defaultBrowserModules();
+    const effectiveMode = accessMode ?? (passphrase ? 'passphrase' : 'direct');
     const { meta, vmk, inboxPrivateJwk, recoveryKey } = await resolved.crypto.createVaultMeta({
-      pharmacy, passphrase, iterations,
+      pharmacy, passphrase, accessMode: effectiveMode, iterations,
     });
     await adapter.writeMeta(meta);
     const vault = new PharmacyVault({
-      adapter, meta, vmk, inboxPrivateJwk, unlockedWith: 'passphrase',
+      adapter, meta, vmk, inboxPrivateJwk, unlockedWith: meta.accessMode === 'direct' ? 'direct' : 'passphrase',
       modules: resolved, deviceId, compactThreshold, idleTimeoutMs,
       onStatus, onChange, onInboxReceived, onLock, onMutation,
     });
@@ -413,7 +423,7 @@ export class PharmacyVault {
 
   static async unlock({
     adapter,
-    secret,
+    secret = '',
     modules = null,
     deviceId,
     compactThreshold,
@@ -467,10 +477,19 @@ export class PharmacyVault {
     let unlockedWith = 'passphrase';
     if (header.version === 2 && header.authMode === 'vault-key' && isObj(header.vaultMeta)) {
       const nextPass = String(newPassphrase ?? '').trim();
-      meta = nextPass
-        ? await resolved.crypto.changeVaultPassphrase(header.vaultMeta, secret, nextPass)
-        : clone(header.vaultMeta);
-      const opened = await resolved.crypto.unlockVaultMeta(meta, nextPass || secret);
+      const wasDirectOnly = header.vaultMeta.accessMode === 'recovery-only' || header.vaultMeta.accessMode === 'direct';
+      if (nextPass) {
+        meta = await resolved.crypto.changeVaultPassphrase(header.vaultMeta, secret, nextPass);
+      } else if (wasDirectOnly && typeof resolved.crypto.setVaultAccessMode === 'function') {
+        meta = await resolved.crypto.setVaultAccessMode(header.vaultMeta, {
+          currentSecret: secret,
+          accessMode: 'direct',
+        });
+      } else {
+        meta = clone(header.vaultMeta);
+      }
+      const openSecret = nextPass || (wasDirectOnly ? '' : secret);
+      const opened = await resolved.crypto.unlockVaultMeta(meta, openSecret);
       vmk = opened.vmk;
       inboxPrivateJwk = opened.inboxPrivateJwk;
       unlockedWith = nextPass ? 'passphrase' : (opened.unlockedWith ?? 'passphrase');
@@ -514,7 +533,18 @@ export class PharmacyVault {
       followUps: this.followUps.size,
       adapterKind: this.adapter.kind,
       adapterLabel: this.adapter.label,
+      ...(this.adapter?.remoteState ? { remoteState: this.adapter.remoteState } : {}),
     });
+  }
+
+  setIdleTimeoutMs(ms) {
+    const next = Number.isFinite(ms) && ms > 0 ? Math.round(ms) : 0;
+    this.idleTimeoutMs = next;
+    if (this._idleTimer) {
+      clearTimeout(this._idleTimer);
+      this._idleTimer = null;
+    }
+    if (!this.locked && this.idleTimeoutMs > 0) this.touchActivity();
   }
 
   touchActivity() {
@@ -837,6 +867,9 @@ export class PharmacyVault {
       let restored = false;
       let received = [];
       try {
+        if (typeof this.adapter.syncMirror === 'function') {
+          await this.adapter.syncMirror().catch(() => null);
+        }
         // 1. Check for a newer remote snapshot (initial open or remote restore/compaction).
         const sealedSnap = await this.adapter.readLatestSnapshot();
         if (sealedSnap && sealedSnap.revision > this.revision) {
@@ -870,7 +903,13 @@ export class PharmacyVault {
               const newerSnap = await this.adapter.readLatestSnapshot();
               if (newerSnap) {
                 const opened = await this.crypto.openSnapshot(this.vmk, this.meta.vaultId, newerSnap);
-                this.loadSnapshotObject(opened);
+                if (ev.payload.scope === 'vaccination') {
+                  this.vaccination = normalizeVaccSnapshot(opened.vaccination);
+                  this.loadedSnapshotId = opened.snapshotId ?? this.loadedSnapshotId;
+                  this.revision = Math.max(this.revision, Number(opened.revision ?? 0));
+                } else {
+                  this.loadSnapshotObject(opened);
+                }
                 changed = true;
                 restored = true;
               }
@@ -1058,6 +1097,63 @@ export class PharmacyVault {
     this.meta = updated;
     await this.adapter.writeMeta(updated);
     return true;
+  }
+
+  async setPasswordProtection({ enabled, currentSecret = '', newPassphrase = '', iterations, rotateRecovery = false } = {}) {
+    if (this.locked) throw new Error('vault-locked');
+    let updated = await this.crypto.setVaultAccessMode(this.meta, {
+      currentSecret,
+      accessMode: enabled ? 'passphrase' : 'direct',
+      newPassphrase,
+      ...(Number.isInteger(iterations) ? { iterations } : {}),
+    });
+    let recoveryKey = '';
+    if (enabled && rotateRecovery) {
+      const rotated = await this.crypto.rotateVaultRecoveryKey(updated, newPassphrase, iterations);
+      updated = rotated.meta;
+      recoveryKey = rotated.recoveryKey;
+    }
+    this.meta = updated;
+    await this.adapter.writeMeta(updated);
+    return { accessMode: updated.accessMode, ...(recoveryKey ? { recoveryKey } : {}) };
+  }
+
+  async configureRemoteSync({ enabled, email = '', syncToken = '' } = {}) {
+    if (this.locked) throw new Error('vault-locked');
+    if (!enabled) {
+      const next = clone(this.meta);
+      delete next.remoteSync;
+      this.meta = next;
+      await this.adapter.writeMeta(this.meta);
+      return { enabled: false };
+    }
+    if (this.meta?.accessMode !== 'passphrase') {
+      throw new Error('vault-remote-requires-password');
+    }
+    const cleanEmail = this.crypto.normalizeRemoteEmail(email);
+    const sealedToken = await this.crypto.sealRemoteSyncToken(this.vmk, this.meta.vaultId, syncToken);
+    this.meta = {
+      ...this.meta,
+      remoteSync: {
+        enabled: true,
+        email: cleanEmail,
+        sealedToken,
+        updatedAt: Date.now(),
+      },
+    };
+    await this.adapter.writeMeta(this.meta);
+    return { enabled: true, email: cleanEmail };
+  }
+
+  async getRemoteSyncToken() {
+    if (this.locked || !this.meta?.remoteSync?.enabled || !this.meta?.remoteSync?.sealedToken) {
+      return '';
+    }
+    try {
+      return await this.crypto.unsealRemoteSyncToken(this.vmk, this.meta.vaultId, this.meta.remoteSync.sealedToken);
+    } catch {
+      return '';
+    }
   }
 
   async configureKiosk({ enabled, mode, lanUrl = '', rotateToken = false }) {
@@ -1342,8 +1438,8 @@ export class PharmacyVault {
         ? String(body.pregnant) : '';
       const breastfeeding = ['yes', 'no', 'not-applicable', 'undisclosed'].includes(String(body.breastfeeding ?? ''))
         ? String(body.breastfeeding) : '';
-      const dueDate = pregnant === 'yes' && DATE_ONLY.test(String(body.dueDate ?? ''))
-        ? String(body.dueDate) : '';
+      const dueDate = pregnant === 'yes' && isValidCalendarDate(body.dueDate)
+        ? String(body.dueDate).trim() : '';
       const allergies = cleanStr(body.allergies, 1000);
       const intolerances = cleanStr(body.intolerances, 1000);
       const address = cleanStr(body.address, 300);
@@ -1356,7 +1452,7 @@ export class PharmacyVault {
         ...(cleanEmail && EMAIL_BASIC.test(cleanEmail) ? { email: cleanEmail } : {}),
         ...(ramqRaw ? { ramq: ramqRaw.slice(0, 12) } : {}),
         ...(cleanStr(body.sex, 20) ? { sex: cleanStr(body.sex, 20) } : {}),
-        ...(DATE_ONLY.test(String(body.dateOfBirth ?? '')) ? { dateOfBirth: String(body.dateOfBirth) } : {}),
+        ...(isValidCalendarDate(body.dateOfBirth) ? { dateOfBirth: String(body.dateOfBirth).trim() } : {}),
         ...(address ? { address } : {}),
         ...(postalCode ? { postalCode } : {}),
         ...(Number.isFinite(weightVal) && weightVal > 0 && weightVal <= 400 ? { weightKg: Math.round(weightVal * 10) / 10 } : {}),
@@ -1401,6 +1497,9 @@ export class PharmacyVault {
       if (answers.medsChanged !== 'yes') delete answers.medsChangedDetails;
       if (answers.otcNatural !== 'yes') delete answers.otcNaturalDetails;
       const intent = ASSISTED_INTENTS.has(String(body.intent ?? '')) ? String(body.intent) : 'consultation';
+      const rawCat = String(rawAnswers.category ?? '').trim().toLowerCase();
+      if (ASSISTED_CATEGORIES.has(rawCat)) answers.category = rawCat;
+      else if (ASSISTED_CATEGORIES.has(intent)) answers.category = intent;
       const form = { version: 1, locale: 'fr', intent, identity, answers };
       const id = randomHex(32);
       const caseCode = deriveCaseCode(id);
@@ -1796,9 +1895,41 @@ export class PharmacyVault {
     await this.appendEvent('vacc.sync', entityId, delta);
   }
 
+  async commitVaccinationSnapshot(nextState) {
+    if (this.locked) throw new Error('vault-locked');
+    this.touchActivity();
+    const nextVacc = normalizeVaccSnapshot(nextState);
+    const nextRevision = this.revision + 1;
+    const snapshotId = randomHex(8);
+    const snap = {
+      ...this.exportPlainState({ snapshotId, restoredAt: this.restoredAt }),
+      revision: nextRevision,
+      vaccination: clone(nextVacc),
+    };
+    const sealedSnap = await this.crypto.sealSnapshot(this.vmk, this.meta.vaultId, snap);
+    this.setStatus('syncing');
+    try {
+      await this.adapter.writeLatestSnapshot(sealedSnap);
+    } catch (err) {
+      this.setStatus('synced');
+      throw err;
+    }
+    this.vaccination = nextVacc;
+    this.revision = nextRevision;
+    this.loadedSnapshotId = snapshotId;
+    this.uncompactedCount = 0;
+    this.snapshotCreatedAt = snap.createdAt;
+    await this.appendEvent('snapshot.restore', null, {
+      targetRevision: nextRevision,
+      snapshotId,
+      scope: 'vaccination',
+    });
+    this.onChange?.({ reason: 'restore', local: true, received: [] });
+  }
+
   async dispatchVaccination(action, payload) {
     if (action === 'pharmacy-vaccination-backup-status') {
-      return { ok: true, configured: true, encryptedAtRest: true };
+      return { ok: true, configured: true, encryptedAtRest: true, legacyImportSupported: true };
     }
     if (!this.vaccDomain && typeof globalThis.location?.protocol === 'string'
         && globalThis.location.protocol.startsWith('http')) {
@@ -1913,7 +2044,7 @@ export class PharmacyVault {
       }
       if (action === 'pharmacy-vaccination-bulk-review') {
         const res = store.bulkReviewPreImmunization(body);
-        await this.appendVaccDiff(before, store.toPlainState(), null);
+        await this.commitVaccinationSnapshot(store.toPlainState());
         return { ok: true, ...res };
       }
       if (action === 'pharmacy-vaccination-backup-export') {
@@ -1932,39 +2063,65 @@ export class PharmacyVault {
       }
       if (action === 'pharmacy-vaccination-backup-restore') {
         const envObj = body.envelope;
-        if (!envObj || envObj.format !== VACC_BACKUP_FORMAT || envObj.version !== 1 || !isObj(envObj.cipher)) {
-          return { ok: false, code: 'backup-invalid', message: 'Sauvegarde chiffrée invalide ou créée pour une autre pharmacie.' };
-        }
-        let restorePayload;
-        try {
-          const opened = await this.crypto.openSnapshot(this.vmk, this.meta.vaultId, envObj.cipher);
-          restorePayload = opened?.payload;
-          if (!isObj(restorePayload)) throw new Error('invalid');
-        } catch {
-          return { ok: false, code: 'backup-invalid', message: 'Sauvegarde chiffrée invalide ou créée pour une autre pharmacie.' };
+        let restorePayload = null;
+        let isLegacyReclamacie = false;
+        let sourcePharmacyId = null;
+        if (isObj(envObj) && envObj.format === VACC_BACKUP_FORMAT && envObj.version === 1 && isObj(envObj.cipher)) {
+          try {
+            const opened = await this.crypto.openSnapshot(this.vmk, this.meta.vaultId, envObj.cipher);
+            restorePayload = opened?.payload;
+            if (!isObj(restorePayload)) throw new Error('invalid');
+          } catch {
+            return { ok: false, code: 'backup-invalid', message: 'Sauvegarde chiffrée invalide ou créée pour une autre pharmacie.' };
+          }
+        } else if (isObj(envObj)
+          && envObj.backupType === this.vaccDomain.LEGACY_BACKUP_TYPE
+          && envObj.backupVersion === this.vaccDomain.BACKUP_VERSION) {
+          restorePayload = envObj;
+          isLegacyReclamacie = true;
+          sourcePharmacyId = typeof envObj.pharmacyId === 'string' ? envObj.pharmacyId.trim() : '';
+        } else {
+          return {
+            ok: false,
+            code: 'backup-invalid',
+            message: 'Sauvegarde invalide : fournissez une sauvegarde chiffrée Pharmasoins ou un export JSON Réclamacie.',
+          };
         }
         const replace = body.replace === true;
-        store.validateBackupPayload(restorePayload, { replace });
+        store.validateBackupPayload(restorePayload, {
+          replace,
+          allowLegacyType: true,
+          allowCrossPharmacy: isLegacyReclamacie,
+        });
         if (body.preview === true) {
           return {
             ok: true,
             preview: true,
+            format: isLegacyReclamacie ? 'reclamacie-legacy' : VACC_BACKUP_FORMAT,
+            legacyReclamacie: isLegacyReclamacie,
+            sourcePharmacyId: isLegacyReclamacie ? sourcePharmacyId : null,
             appointments: restorePayload.appointments.length,
             interests: restorePayload.interests.length,
+            vaccineLots: Array.isArray(restorePayload.settings?.vaccineLots) ? restorePayload.settings.vaccineLots.length : 0,
             exportedAt: typeof restorePayload.exportedAt === 'string' ? restorePayload.exportedAt : null,
           };
         }
         if (body.confirm !== true) {
           return { ok: false, code: 'restore-unconfirmed', message: 'Confirmation explicite requise.' };
         }
-        const res = store.importPayload(restorePayload, { replace });
-        const nextState = store.toPlainState();
-        if (replace) {
-          await this.appendEvent('vacc.sync', null, { replace: true, state: nextState });
-        } else {
-          await this.appendVaccDiff(before, nextState, null);
-        }
-        return { ok: true, ...res, exportedAt: typeof restorePayload.exportedAt === 'string' ? restorePayload.exportedAt : null };
+        const res = store.importPayload(restorePayload, {
+          replace,
+          allowLegacyType: true,
+          allowCrossPharmacy: isLegacyReclamacie,
+        });
+        await this.commitVaccinationSnapshot(store.toPlainState());
+        return {
+          ok: true,
+          ...res,
+          legacyReclamacie: isLegacyReclamacie,
+          sourcePharmacyId: isLegacyReclamacie ? sourcePharmacyId : null,
+          exportedAt: typeof restorePayload.exportedAt === 'string' ? restorePayload.exportedAt : null,
+        };
       }
       return { ok: false, code: 'action-unsupported' };
     } catch (error) {

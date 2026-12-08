@@ -1,0 +1,622 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl67-morsures-cutanees",
+  "title": {
+    "fr": "Morsures cutanées (chien et chat) — antibioprophylaxie et triage (PL 67)",
+    "en": "Cutaneous Dog and Cat Bites — Prophylaxis and Triage (Bill 67)"
+  },
+  "framework": "PL67",
+  "category": "minor-ailment-pl67",
+  "clinicalDomains": ["infectiologie", "soins-de-plaies", "sante-publique"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Triage clinique des morsures cutanées de chien et de chat pour dépister les plaies profondes, infectées ou à haut risque anatomique, vérifier l’urgence antirabique et antitétanique selon le MSSS/PIQ, coordonner le signalement municipal et prescrire une antibioprophylaxie ciblée sous le projet de loi 67.",
+    "en": "Clinical triage of dog and cat skin bites to screen for deep, infected, or high-risk anatomical injuries, assess rabies and tetanus PEP urgency per MSSS/PIQ, coordinate municipal reporting, and prescribe targeted antibiotic prophylaxis under Québec Bill 67."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer le 911 ou diriger immédiatement vers les urgences en cas d’hémorragie non contrôlée, atteinte vasculaire, motrice ou sensitive, exposition suspecte aux tendons/articulations/os, morsure au visage ou sepsis.",
+      "en": "Call 911 or send immediately to emergency care for uncontrolled bleeding, vascular/motor/sensory deficit, suspected tendon/joint/bone involvement, facial trauma, or systemic sepsis."
+    },
+    "infoSanteGuidance": {
+      "fr": "Utiliser le 811 (Info-Santé) pour l’orientation rapide vers une évaluation antirabique, antitétanique ou de soins de plaie lorsque les services médicaux courants sont fermés.",
+      "en": "Contact Info-Santé 811 for prompt triage regarding rabies PEP, tetanus vaccination, or wound care after clinic hours."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from MSSS rabies PEP decision tool, MSSS dog bite reporting form 003718, INSPQ PIQ tetanus rules, INESSS wound care guide, NICE NG184, AAFP 2014 bite review, and OPQ PL 67 framework.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL67",
+    "activeLawSummary": {
+      "fr": "Dans le cadre du projet de loi 67 et des normes de l’OPQ, le pharmacien peut évaluer une morsure cutanée superficielle non infectée causée uniquement par un chien ou un chat (< 24 h) et prescrire une antibioprophylaxie de courte durée lorsque les critères sont satisfaits.",
+      "en": "Under Québec Bill 67 and OPQ rules, pharmacists may assess superficial uninfected dog or cat bites (< 24 h) and initiate short-course antibiotic prophylaxis when clinical criteria are met."
+    },
+    "prerequisites": [
+      {
+        "id": "dog-or-cat-superficial-within-24h",
+        "label": {
+          "fr": "Morsure superficielle uniquement de chien ou de chat avec bris cutané évaluée dans les 24 heures sans signe d’infection établie ni atteinte structurelle.",
+          "en": "Superficial dog or cat bite with skin breach assessed within 24 hours without active infection or deep structural involvement."
+        },
+        "citationRef": "aafp-bites-2014"
+      },
+      {
+        "id": "rabies-tetanus-screening-completed",
+        "label": {
+          "fr": "Évaluation systématique du risque de rage (outil MSSS) et du statut vaccinal contre le tétanos (PIQ) réalisée dès la prise en charge.",
+          "en": "Systematic rabies exposure risk check (MSSS tool) and tetanus immunization check (PIQ) completed at initial triage."
+        },
+        "citationRef": "msss-rage-pep"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "non-canine-feline-or-human-bites",
+        "label": {
+          "fr": "Morsure humaine (dépistage VHB/VHC/VIH requis) ou morsure par animal sauvage ou non conventionnel (urgence rage).",
+          "en": "Human bites (HBV/HCV/HIV assessment needed) or wild/non-conventional animal bites (urgent rabies risk)."
+        },
+        "citationRef": "msss-rage-pep"
+      },
+      {
+        "id": "deep-infected-delayed-or-high-risk-host",
+        "label": {
+          "fr": "Plaie profonde/étendue, saignement persistant, corps étranger, atteinte faciale/génitale/articulaire/tendineuse, infection active, délai > 24 h, enfant < 5 ans, asplénie ou immunosuppression modérée à sévère.",
+          "en": "Deep/extensive wound, persistent bleeding, foreign body, face/genital/joint/tendon involvement, active infection, > 24 h delay, child < 5 years, asplenia, or moderate-to-severe immunosuppression."
+        },
+        "citationRef": "nice-ng184"
+      },
+      {
+        "id": "no-mechanical-wound-suturing",
+        "label": {
+          "fr": "Le pharmacien n’effectue ni débridement ni suture; toute plaie nécessitant soins infirmiers ou médicaux doit être orientée.",
+          "en": "Pharmacists do not perform surgical debridement or wound closure; injuries needing clinical wound care must be referred."
+        },
+        "citationRef": "inesss-soins-plaies"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner l’espèce animale, la localisation et la profondeur de la plaie, la vérification rage/tétanos, l’antibioprophylaxie prescrite et la coordination ou vérification du signalement municipal et du formulaire MSSS (doc. 003718) lors d’une morsure de chien.",
+        "en": "Document biting species, wound site and depth, rabies/tetanus check, prescribed prophylaxis, and coordination or verification of municipal dog-bite reporting and MSSS rabies evaluation (doc. 003718)."
+      },
+      {
+        "fr": "Transmettre les renseignements cliniques au médecin traitant / IPS et coordonner les avis requis auprès de la santé publique ou de la municipalité.",
+        "en": "Transmit clinical summary to the treating physician / NP and coordinate required public health or municipal notifications."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Les activités élargies de la loi 67 (décrets 1340-2026 et 1341-2026) entrent en vigueur le 2026-12-09. Au Québec, l’obligation de signalement municipal sans délai d’une morsure de chien (chapitre P-38.002, r. 1, art. 3) vise explicitement les médecins et médecins vétérinaires; le pharmacien coordonne ou vérifie ce signalement ainsi que la demande d’évaluation du risque de rage (doc. MSSS 003718).",
+      "en": "Expanded Bill 67 activities (Orders in Council 1340-2026 and 1341-2026) take effect on 2026-12-09. In Québec, mandatory municipal dog-bite reporting (CQLR c. P-38.002, r. 1, s. 3) explicitly names physicians and veterinarians; pharmacists coordinate or verify this reporting alongside rabies risk evaluation via MSSS doc. 003718."
+    }
+  },
+  "citations": [
+    {
+      "id": "msss-rage-pep",
+      "authority": "MSSS (Québec)",
+      "title": "Outil d’aide à la décision — Gestion des expositions à risque de rage",
+      "url": "https://www.msss.gouv.qc.ca/aide-decision-app/index.php",
+      "publishedDate": "2024-04-01"
+    },
+    {
+      "id": "msss-rage-signalement",
+      "authority": "MSSS (Québec)",
+      "title": "Formulaire de signalement — Demande d’évaluation du risque de rage d’un animal domestique mordeur (doc. 003718)",
+      "url": "https://publications.msss.gouv.qc.ca/msss/document-003718/",
+      "publishedDate": "2024-04-01"
+    },
+    {
+      "id": "inspq-piq-tetanos",
+      "authority": "INSPQ",
+      "title": "Protocole d’immunisation du Québec (PIQ) — Prophylaxie post-exposition tétanos et rage",
+      "url": "https://www.inspq.qc.ca/publications/protocole-d-immunisation-du-quebec-piq",
+      "publishedDate": "2024-06-01"
+    },
+    {
+      "id": "inesss-soins-plaies",
+      "authority": "INESSS",
+      "title": "Soins de plaies — Évaluation de la plaie et détermination du potentiel de guérison",
+      "url": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Rapports/Usage_optimal/Soins_de_plaies_Evaluation_VF.pdf",
+      "publishedDate": "2023-01-01"
+    },
+    {
+      "id": "inesss-pen-allergy",
+      "authority": "INESSS",
+      "title": "Allergie présumée aux pénicillines — Évaluer les risques et optimiser l’usage des bêta-lactamines",
+      "url": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Rapports/Medicaments/Outil_allergies_penicillines_vfinale.pdf",
+      "publishedDate": "2025-11-01"
+    },
+    {
+      "id": "nice-ng184",
+      "authority": "NICE",
+      "title": "Human and animal bites: antimicrobial prescribing (NICE guideline NG184)",
+      "url": "https://www.nice.org.uk/guidance/ng184/resources/human-and-animal-bites-antimicrobial-prescribing-pdf-66142021681861",
+      "publishedDate": "2020-11-04"
+    },
+    {
+      "id": "aafp-bites-2014",
+      "authority": "AAFP",
+      "title": "Dog and Cat Bites (Ellis R, Ellis C, Am Fam Physician 2014;90(4):239-243)",
+      "url": "https://www.aafp.org/pubs/afp/issues/2014/0815/p239.pdf",
+      "publishedDate": "2014-08-15"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "weight_kg",
+      "type": "number",
+      "unit": "kg",
+      "label": { "fr": "Poids du patient (kg)", "en": "Patient weight (kg)" },
+      "showWhen": { "ageMax": 17 }
+    },
+    {
+      "id": "bite_species",
+      "type": "single-select",
+      "label": { "fr": "Espèce responsable de la morsure", "en": "Species responsible for bite" },
+      "options": [
+        { "value": "dog", "label": { "fr": "Chien", "en": "Dog" } },
+        { "value": "cat", "label": { "fr": "Chat", "en": "Cat" } },
+        { "value": "human", "label": { "fr": "Humain", "en": "Human" } },
+        { "value": "wild-or-other", "label": { "fr": "Animal sauvage ou autre espèce", "en": "Wild or other animal species" } }
+      ]
+    },
+    {
+      "id": "uncontrolled_bleeding_or_neuro",
+      "type": "boolean",
+      "label": { "fr": "Hémorragie persistante, déficit vasculaire/nerveux/moteur ou signes généraux graves (fièvre, frissons, malaise) ?", "en": "Persistent bleeding, vascular/sensory/motor deficit, or severe systemic signs (fever, chills, malaise)?" }
+    },
+    {
+      "id": "deep_structure_face_or_genital",
+      "type": "boolean",
+      "label": { "fr": "Plaie profonde/étendue, corps étranger, proximité osseuse/articulaire/tendineuse, ou atteinte du visage ou des organes génitaux ?", "en": "Deep/extensive wound, foreign body, suspected bone/joint/tendon risk, or face/genital involvement?" }
+    },
+    {
+      "id": "established_infection_signs",
+      "type": "boolean",
+      "label": { "fr": "Signes d’infection déjà installée (érythème progressif, chaleur, œdème marqué, pus ou douleur disproportionnée) ?", "en": "Signs of established infection (spreading redness, warmth, marked edema, pus, or disproportionate pain)?" }
+    },
+    {
+      "id": "hours_since_bite",
+      "type": "number",
+      "unit": "hours",
+      "label": { "fr": "Délai écoulé depuis la morsure (heures)", "en": "Hours elapsed since bite" }
+    },
+    {
+      "id": "skin_breached",
+      "type": "boolean",
+      "label": { "fr": "La barrière cutanée est-elle traversée (perforation, déchirure ou abrasion saignante) ?", "en": "Is the skin barrier broken (puncture, tear, or bleeding abrasion)?" }
+    },
+    {
+      "id": "hand_or_extremity_site",
+      "type": "boolean",
+      "label": { "fr": "La morsure touche-t-elle une main, un poignet, un pied ou une extrémité ?", "en": "Is the bite located on a hand, wrist, foot, or extremity?" }
+    },
+    {
+      "id": "excluded_host_risk",
+      "type": "boolean",
+      "label": { "fr": "Asplénie, immunosuppression modérée à sévère ou enfant âgé de moins de 5 ans ?", "en": "Asplenia, moderate-to-severe immunosuppression, or child under 5 years of age?" }
+    },
+    {
+      "id": "caution_host_factor",
+      "type": "boolean",
+      "label": { "fr": "Grossesse, allaitement, diabète contrôlé, hépatopathie avancée, insuffisance veineuse/lymphatique ou immunosuppression légère ?", "en": "Pregnancy, lactation, controlled diabetes, advanced liver disease, venous/lymphatic insufficiency, or mild immunosuppression?" }
+    },
+    {
+      "id": "moderate_dog_crush_or_edema",
+      "type": "boolean",
+      "label": { "fr": "Pour une morsure de chien : blessure modérée/écrasement ou œdème local sans critère d’exclusion ?", "en": "For dog bites: moderate bleeding/crush injury or localized edema without exclusion?" }
+    },
+    {
+      "id": "tetanus_booster_due",
+      "type": "boolean",
+      "label": { "fr": "Moins de 3 doses de vaccin antitétanique à vie, statut inconnu ou dernier rappel >= 5 ans ?", "en": "Fewer than 3 lifetime tetanus doses, unknown history, or last booster >= 5 years ago?" }
+    },
+    {
+      "id": "rabies_pep_needed_or_unobservable",
+      "type": "boolean",
+      "label": { "fr": "Animal errant/non disponible pour une observation de 10 jours ou comportement anormal suspect de rage ?", "en": "Animal stray/unavailable for 10-day observation or exhibiting abnormal rabies-suspect behavior?" }
+    },
+    {
+      "id": "penicillin_allergy_type",
+      "type": "single-select",
+      "label": { "fr": "Statut d’allergie aux pénicillines (stratification INESSS)", "en": "Penicillin allergy status (INESSS stratification)" },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucune allergie connue", "en": "No known allergy" } },
+        { "value": "low-risk-or-non-type1", "label": { "fr": "Réaction retardée bénigne / faible risque", "en": "Mild delayed / low-risk reaction" } },
+        { "value": "severe-type1-or-scar", "label": { "fr": "Réaction immédiate sévère (type 1) ou toxidermie grave", "en": "Severe immediate (type 1) or severe cutaneous reaction" } }
+      ]
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "hemorrhage-neurovascular-sepsis",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Saignement incoercible, déficit vasculonerveux ou toxicité systémique — urgence immédiate / 911.",
+        "en": "Uncontrolled hemorrhage, neurovascular deficit, or systemic toxicity — immediate emergency / 911."
+      },
+      "when": { "questionId": "uncontrolled_bleeding_or_neuro", "equals": true },
+      "citationRef": "aafp-bites-2014"
+    },
+    {
+      "code": "human-bite-referral",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Morsure humaine — exclue de la prise en charge autonome (évaluation VHB/VHC/VIH, Eikenella et soins de plaie requis).",
+        "en": "Human bite — excluded from autonomous care (HBV/HCV/HIV, Eikenella, and wound evaluation required)."
+      },
+      "when": { "questionId": "bite_species", "equals": "human" },
+      "citationRef": "nice-ng184"
+    },
+    {
+      "code": "wild-animal-rabies-referral",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Morsure par animal sauvage ou non conventionnel — évaluation médicale urgente requise pour prophylaxie antirabique.",
+        "en": "Wild or non-conventional animal bite — urgent medical assessment required for rabies post-exposure prophylaxis."
+      },
+      "when": { "questionId": "bite_species", "equals": "wild-or-other" },
+      "citationRef": "msss-rage-pep"
+    },
+    {
+      "code": "deep-structure-or-face-genital",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Plaie profonde, visage, organes génitaux ou suspicion d’atteinte articulaire/tendineuse/osseuse — référence médicale urgente.",
+        "en": "Deep wound, face, genitals, or suspected joint/tendon/bone injury — urgent medical referral."
+      },
+      "when": { "questionId": "deep_structure_face_or_genital", "equals": true },
+      "citationRef": "inesss-soins-plaies"
+    },
+    {
+      "code": "established-bite-infection",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Signes d’infection ou de cellulite déjà présents — orientation médicale le jour même pour traitement curatif.",
+        "en": "Established wound infection or cellulitis signs — same-day medical referral for definitive treatment."
+      },
+      "when": { "questionId": "established_infection_signs", "equals": true },
+      "citationRef": "nice-ng184"
+    },
+    {
+      "code": "delayed-presentation-over-24h",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Plus de 24 heures écoulées depuis la morsure — évaluation médicale requise (risque élevé d’infection latente).",
+        "en": "More than 24 hours elapsed since bite — medical evaluation required due to elevated latent infection risk."
+      },
+      "when": { "questionId": "hours_since_bite", "gte": 24.01 },
+      "citationRef": "aafp-bites-2014"
+    },
+    {
+      "code": "high-risk-host-or-under-5",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Enfant < 5 ans, patient asplénique ou immunosuppression modérée à sévère (risque de sepsis à Capnocytophaga) — avis médical requis.",
+        "en": "Child < 5 years, asplenia, or moderate-to-severe immunosuppression (Capnocytophaga sepsis risk) — medical referral required."
+      },
+      "when": { "questionId": "excluded_host_risk", "equals": true },
+      "citationRef": "aafp-bites-2014"
+    },
+    {
+      "code": "rabies-pep-unobservable-animal",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Risque rabique non écarté (animal non observable 10 jours) — référence rapide pour immunoglobulines/vaccin antirabique et signalement MSSS.",
+        "en": "Rabies risk unexcluded (animal unavailable for 10-day observation) — prompt referral for rabies PEP and MSSS reporting."
+      },
+      "when": { "questionId": "rabies_pep_needed_or_unobservable", "equals": true },
+      "citationRef": "msss-rage-pep"
+    },
+    {
+      "code": "tetanus-immunization-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Rappel antitétanique requis (>= 5 ans) ou immunoglobulines TIg (< 3 doses/inconnu) — organiser immédiatement la vaccination selon le PIQ.",
+        "en": "Tetanus booster (>= 5 yrs) or TIg (< 3 doses/unknown) indicated — arrange immediate PIQ immunization alongside care."
+      },
+      "when": { "questionId": "tetanus_booster_due", "equals": true },
+      "citationRef": "inspq-piq-tetanos"
+    },
+    {
+      "code": "hand-puncture-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Morsure à la main ou extrémité : vigilance maximale sur les ponctions profondes (dents de chat) pouvant atteindre gaine tendineuse ou capsule — référer au moindre doute.",
+        "en": "Hand/extremity bite: high vigilance for deep puncture inoculation (cat teeth) reaching tendon sheath or joint capsule — refer if any doubt."
+      },
+      "when": { "questionId": "hand_or_extremity_site", "equals": true },
+      "citationRef": "aafp-bites-2014"
+    },
+    {
+      "code": "vulnerable-host-selection-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Terrain vulnérable (grossesse, allaitement, diabète, hépatopathie, insuffisance veineuse) : valider la sécurité du schéma choisi (éviter doxycycline/moxifloxacine en grossesse, ajuster si ClCr < 30 mL/min) et assurer un suivi étroit à 24–48 h.",
+        "en": "Vulnerable host (pregnancy, lactation, diabetes, liver disease, venous insufficiency): verify regimen safety (avoid doxycycline/moxifloxacin in pregnancy, adjust if CrCl < 30 mL/min) and ensure close 24–48 h follow-up."
+      },
+      "when": { "questionId": "caution_host_factor", "equals": true },
+      "citationRef": "nice-ng184"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "bite-prophylaxis-risk",
+      "name": {
+        "fr": "Indice d’indication d’antibioprophylaxie (morsure chien/chat)",
+        "en": "Bite Prophylaxis Indication Score (Dog/Cat)"
+      },
+      "description": {
+        "fr": "Évalue les facteurs de risque infectieux justifiant une antibioprophylaxie de 3 à 5 jours lors d’une morsure avec bris cutané.",
+        "en": "Quantifies infection risk factors supporting 3–5 day antibiotic prophylaxis following a skin-breaching bite."
+      },
+      "citationRef": "nice-ng184",
+      "items": [
+        {
+          "id": "bite-cat",
+          "questionId": "bite_species",
+          "label": { "fr": "Morsure de chat (risque élevé de Pasteurella) (+3)", "en": "Cat bite (high Pasteurella risk) (+3)" },
+          "points": 3,
+          "when": { "questionId": "bite_species", "equals": "cat" }
+        },
+        {
+          "id": "bite-hand-extremity",
+          "questionId": "hand_or_extremity_site",
+          "label": { "fr": "Localisation à la main ou extrémité (+2)", "en": "Hand or extremity location (+2)" },
+          "points": 2,
+          "when": { "questionId": "hand_or_extremity_site", "equals": true }
+        },
+        {
+          "id": "bite-dog-moderate",
+          "questionId": "moderate_dog_crush_or_edema",
+          "label": { "fr": "Morsure de chien modérée/écrasement ou œdème (+2)", "en": "Moderate dog bite/crush or local edema (+2)" },
+          "points": 2,
+          "when": { "questionId": "moderate_dog_crush_or_edema", "equals": true }
+        },
+        {
+          "id": "bite-caution-host",
+          "questionId": "caution_host_factor",
+          "label": { "fr": "Facteur hôte vulnérable (diabète, foie, insuffisance veineuse, grossesse) (+2)", "en": "Vulnerable host factor (diabetes, liver, venous insufficiency, pregnancy) (+2)" },
+          "points": 2,
+          "when": { "questionId": "caution_host_factor", "equals": true }
+        },
+        {
+          "id": "bite-delay-12h",
+          "questionId": "hours_since_bite",
+          "label": { "fr": "Prise en charge >= 12 heures après morsure (+1)", "en": "Presentation >= 12 hours after bite (+1)" },
+          "points": 1,
+          "when": { "questionId": "hours_since_bite", "gte": 12 }
+        }
+      ],
+      "bands": [
+        {
+          "id": "prophylaxis-not-routine",
+          "minScore": 0,
+          "maxScore": 1,
+          "label": { "fr": "Faible risque infectieux (score 0 à 1)", "en": "Low infection risk (score 0 to 1)" },
+          "recommendation": {
+            "fr": "Si la peau est intacte ou morsure canine très superficielle sans facteur aggravant, privilégier le nettoyage et la surveillance étroite.",
+            "en": "If skin intact or trivial dog scratch without risk factors, prioritize wound cleansing and close observation."
+          }
+        },
+        {
+          "id": "prophylaxis-indicated",
+          "minScore": 2,
+          "maxScore": 10,
+          "label": { "fr": "Antibioprophylaxie indiquée (score >= 2)", "en": "Antibiotic prophylaxis indicated (score >= 2)" },
+          "recommendation": {
+            "fr": "Si la peau est traversée et qu’aucun drapeau rouge chirurgical/médical n’est présent, amorcer une prophylaxie de 3 à 5 jours (amoxicilline-clavulanate 1re ligne).",
+            "en": "When skin is breached and no surgical/medical red flags are triggered, start 3–5 day prophylaxis (amoxicillin-clavulanate first-line)."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-trauma-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence immédiate / 911", "en": "Immediate emergency / 911" },
+      "rationale": {
+        "fr": "Hémorragie active, atteinte vasculonerveuse ou signes généraux graves exigeant soins hospitaliers immédiats.",
+        "en": "Active hemorrhage, neurovascular injury, or systemic sepsis requiring immediate emergency care."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "aafp-bites-2014"
+    },
+    {
+      "id": "same-day-medical-referral",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même", "en": "Same-day medical referral" },
+      "rationale": {
+        "fr": "Morsure humaine ou sauvage, plaie profonde/faciale/génitale/articulaire, infection établie, délai > 24 h, hôte à haut risque ou prophylaxie antirabique urgente.",
+        "en": "Human or wild bite, deep/facial/genital/joint wound, established infection, > 24 h delay, high-risk host, or urgent rabies PEP need."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "msss-rage-pep"
+    },
+    {
+      "id": "initiate-bite-prophylaxis",
+      "priority": 30,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer l’antibioprophylaxie + vérification tétanos/rage/signalement", "en": "Initiate antibiotic prophylaxis + tetanus/rabies/reporting actions" },
+      "rationale": {
+        "fr": "Bris cutané par chien ou chat (< 24 h) avec critère de risque (toute morsure de chat, chien à risque ou hôte vulnérable); amorcer 3–5 jours d’antibiotique, compléter le rappel tétanos si dû et coordonner le signalement municipal/évaluation MSSS (doc. 003718).",
+        "en": "Skin-breaching dog or cat bite (< 24 h) meeting risk criteria (any cat bite, high-risk dog bite, or vulnerable host); start 3–5 days prophylaxis, arrange tetanus booster if due, and coordinate municipal reporting and MSSS rabies evaluation (doc. 003718)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "skin_breached", "equals": true },
+          { "calculatorId": "bite-prophylaxis-risk", "gte": 2 }
+        ]
+      },
+      "citationRef": "nice-ng184"
+    },
+    {
+      "id": "supportive-wound-monitoring",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Nettoyage de plaie, vérification vaccinale et surveillance étroite", "en": "Wound irrigation, vaccine check, and close monitoring" },
+      "rationale": {
+        "fr": "Barrière cutanée intacte ou éraflure canine mineure à faible risque; assurer lavage abondant, vérification tétanos/rage, coordination du signalement de morsure canine (doc. MSSS 003718) et vigilance infectieuse.",
+        "en": "Intact skin barrier or low-risk superficial dog scratch; provide thorough washing, tetanus/rabies verification, coordination of dog-bite reporting (MSSS doc. 003718), and infection vigilance."
+      },
+      "when": { "fallback": true },
+      "citationRef": "inesss-soins-plaies"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "amox-clav-adult-prophylaxis",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Amoxicillin / Clavulanic acid",
+      "route": "PO",
+      "regimen": { "fr": "875/125 mg PO BID", "en": "875/125 mg PO BID" },
+      "duration": { "fr": "3 à 5 jours (prophylaxie)", "en": "3 to 5 days (prophylaxis)" },
+      "cautions": {
+        "fr": "Couvre Pasteurella spp., Staphylococcus, Streptococcus, Capnocytophaga et anaérobies buccaux; sûr en grossesse et allaitement. Insuffisance rénale : comprimés 875/125 mg contre-indiqués si ClCr < 30 mL/min; passer à 500/125 mg BID (ClCr 10–30) ou DIE (ClCr < 10).",
+        "en": "Covers Pasteurella spp., Staphylococcus, Streptococcus, Capnocytophaga, and oral anaerobes; safe in pregnancy and lactation. Renal impairment: 875/125 mg tablets contraindicated if CrCl < 30 mL/min; switch to 500/125 mg BID (CrCl 10–30) or daily (CrCl < 10)."
+      },
+      "citationRef": "nice-ng184"
+    },
+    {
+      "id": "amox-clav-pediatric-prophylaxis",
+      "line": "first-line",
+      "population": "pediatric",
+      "medicationInn": "Amoxicillin / Clavulanic acid",
+      "route": "PO",
+      "regimen": {
+        "fr": "25 à 45 mg/kg/jour (composante amoxicilline) PO divisé TID (formulation 4:1) ou BID (formulation 7:1)",
+        "en": "25 to 45 mg/kg/day (amoxicillin component) PO divided TID (4:1 formulation) or BID (7:1 formulation)"
+      },
+      "duration": { "fr": "3 à 5 jours", "en": "3 to 5 days" },
+      "maxDose": {
+        "fr": "Clavulanate <= 10 mg/kg/jour; max 500/125 mg PO TID ou 875/125 mg PO BID",
+        "en": "Clavulanate <= 10 mg/kg/day; max 500/125 mg PO TID or 875/125 mg PO BID"
+      },
+      "cautions": {
+        "fr": "Enfant < 5 ans exclu de la prise en charge autonome (référence médicale requise). Vérifier la formulation afin de garder le clavulanate <= 10 mg/kg/j; éviter 875/125 mg si ClCr < 30 mL/min.",
+        "en": "Children < 5 years require medical evaluation. Verify suspension ratio so clavulanate stays <= 10 mg/kg/day; avoid 875/125 mg tablets if CrCl < 30 mL/min."
+      },
+      "citationRef": "aafp-bites-2014"
+    },
+    {
+      "id": "allergy-combo-adult",
+      "line": "allergy-type1",
+      "population": "adult",
+      "medicationInn": "Doxycycline + Clindamycin",
+      "route": "PO",
+      "regimen": { "fr": "Doxycycline 100 mg PO BID (ou TMP-SMX 160/800 mg BID) PLUS clindamycine 300 mg QID / 450 mg TID (ou métronidazole 500 mg TID); moxifloxacine 400 mg DIE en dernier recours", "en": "Doxycycline 100 mg PO BID (or TMP-SMX 160/800 mg BID) PLUS clindamycin 300 mg QID / 450 mg TID (or metronidazole 500 mg TID); moxifloxacin 400 mg daily last resort" },
+      "duration": { "fr": "3 à 5 jours", "en": "3 to 5 days" },
+      "cautions": {
+        "fr": "C1G, macrolides et clindamycine seuls manquent Pasteurella. Doxycycline contre-indiquée en grossesse; éviter moxifloxacine en grossesse/allaitement; éviter TMP-SMX au 1er trim., près du terme et si nourrisson < 2 mois ou déficit G6PD. Si ClCr 15–30 mL/min, réduire TMP-SMX de 50 % (éviter si < 15).",
+        "en": "1st-gen cephalosporins, macrolides, and clindamycin alone miss Pasteurella. Doxycycline is contraindicated in pregnancy; avoid moxifloxacin in pregnancy/lactation; avoid TMP-SMX in 1st trim., near term, or nursing infants < 2 mo / G6PD deficiency. Halve TMP-SMX if CrCl 15–30 mL/min (avoid if < 15)."
+      },
+      "citationRef": "aafp-bites-2014"
+    },
+    {
+      "id": "allergy-combo-pediatric",
+      "line": "allergy-type1",
+      "population": "pediatric",
+      "medicationInn": "Trimethoprim / Sulfamethoxazole + Clindamycin",
+      "route": "PO",
+      "regimen": { "fr": "TMP-SMX 8–12 mg/kg/j (TMP) div BID [ou doxycycline 4 mg/kg/j div BID si >= 8 ans] PLUS clindamycine 30–40 mg/kg/j div TID", "en": "TMP-SMX 8–12 mg/kg/day (TMP) div BID [or doxycycline 4 mg/kg/day div BID if >= 8 yrs] PLUS clindamycin 30–40 mg/kg/day div TID" },
+      "duration": { "fr": "3 à 5 jours", "en": "3 to 5 days" },
+      "maxDose": { "fr": "TMP max 320 mg/j; doxycycline max 200 mg/j; clindamycine max 1800 mg/j", "en": "TMP max 320 mg/day; doxycycline max 200 mg/day; clindamycin max 1800 mg/day" },
+      "cautions": {
+        "fr": "Éviter doxycycline < 8 ans; éviter TMP-SMX chez nourrisson < 2 mois ou déficit G6PD et réduire de 50 % si ClCr 15–30 mL/min (éviter si < 15). Enfant < 5 ans : évaluation médicale requise.",
+        "en": "Avoid doxycycline under 8 years; avoid TMP-SMX in infants < 2 months or G6PD deficiency and halve dose if CrCl 15–30 mL/min (avoid if < 15). Children < 5 years require medical evaluation."
+      },
+      "citationRef": "aafp-bites-2014"
+    },
+    {
+      "id": "non-type1-allergy-guidance",
+      "line": "allergy-non-type1",
+      "population": "all",
+      "medicationInn": "Cefuroxime axetil + Metronidazole / Clindamycin",
+      "route": "PO",
+      "regimen": {
+        "fr": "Céfuroxime axétil 500 mg PO BID PLUS métronidazole 500 mg TID (ou clindamycine 300–450 mg TID) en allergie non-type 1 (INESSS 2025); éviter céfalexine/céfadroxil seuls",
+        "en": "Cefuroxime axetil 500 mg PO BID PLUS metronidazole 500 mg TID (or clindamycin 300–450 mg TID) for non-type-1 allergy (INESSS 2025); avoid cephalexin/cefadroxil alone"
+      },
+      "duration": { "fr": "3 à 5 jours", "en": "3 to 5 days" },
+      "cautions": {
+        "fr": "La céfuroxime axétil (2e gén., chaîne latérale distincte) est sûre en grossesse/allaitement et acceptable en allergie non-type 1 selon INESSS 2025, associée au métronidazole ou à la clindamycine pour les anaérobies; espacer la céfuroxime à q24h si ClCr < 30 mL/min.",
+        "en": "Cefuroxime axetil (2nd-gen, distinct side chain) is safe in pregnancy/lactation and acceptable in non-type-1 penicillin allergy per INESSS 2025 when combined with metronidazole or clindamycin for anaerobes; extend cefuroxime to q24h if CrCl < 30 mL/min."
+      },
+      "citationRef": "inesss-pen-allergy"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "immediate-irrigation-and-elevation",
+      "label": {
+        "fr": "Irriguer abondamment à l’eau courante et au savon doux (ou NaCl 0,9 %) pendant 10 à 15 minutes; comprimer avec une gaze stérile et surélever le membre en cas de saignement léger; ne pas refermer hermétiquement une plaie perforante.",
+        "en": "Irrigate copiously with running water and mild soap (or 0.9% saline) for 10–15 minutes; apply sterile gauze pressure and elevate limb for mild bleeding; do not tightly seal puncture wounds."
+      },
+      "citationRef": "inesss-soins-plaies"
+    },
+    {
+      "id": "qc-reporting-rabies-tetanus",
+      "label": {
+        "fr": "Cadre québécois : le chapitre P-38.002, r. 1 (art. 3) impose le signalement municipal sans délai des morsures de chien aux médecins et médecins vétérinaires; en pharmacie, coordonner/vérifier ce signalement, soumettre l’évaluation du risque de rage (doc. MSSS 003718) et valider le tétanos (PIQ).",
+        "en": "Québec framework: CQLR c. P-38.002, r. 1, s. 3 mandates prompt municipal dog-bite reporting specifically by physicians and veterinarians; pharmacists coordinate or verify municipal reporting, complete the MSSS rabies risk request (doc. 003718), and verify PIQ tetanus immunization."
+      },
+      "citationRef": "msss-rage-signalement"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-24-48h-pasteurella",
+      "timeframe": { "fr": "24 à 48 heures", "en": "24 to 48 hours" },
+      "criteria": { "fr": "Absence d’érythème progressif, de chaleur, d’enflure, de pus ou de douleur croissante (infection rapide à Pasteurella).", "en": "Absence of expanding redness, warmth, swelling, purulence, or worsening pain (rapid Pasteurella onset)." },
+      "actionIfNotImproved": { "fr": "Consulter immédiatement un médecin ou l’urgence si apparition de signes infectieux ou raideur articulaire.", "en": "Seek immediate physician or ED care if infection signs or joint stiffness emerge." },
+      "citationRef": "aafp-bites-2014"
+    },
+    {
+      "id": "followup-72h",
+      "timeframe": { "fr": "72 heures", "en": "72 hours" },
+      "criteria": { "fr": "Évolution favorable de la cicatrisation sans altération de l’état général.", "en": "Favorable wound healing without systemic deterioration." },
+      "actionIfNotImproved": { "fr": "Référence médicale obligatoire si persistance ou aggravation de la douleur, de l’œdème ou de la rougeur à 72 h.", "en": "Mandatory medical referral if pain, swelling, or redness persists or worsens at 72 h." },
+      "citationRef": "nice-ng184"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "confirm-dog-cat-superficial", "label": { "fr": "Confirmer morsure superficielle de chien ou chat < 24 h et exclure morsures humaines/sauvages ou atteintes profondes.", "en": "Confirm superficial dog or cat bite < 24 h and exclude human/wild bites or deep structures." }, "citationRef": "aafp-bites-2014" },
+    { "id": "assess-rabies-and-tetanus", "label": { "fr": "Vérifier le risque rabique (outil MSSS) et l’immunisation tétanos (PIQ).", "en": "Complete rabies exposure check (MSSS tool) and tetanus status (PIQ)." }, "citationRef": "msss-rage-pep" },
+    { "id": "submit-dog-bite-report", "label": { "fr": "Vérifier ou coordonner le signalement municipal (chap. P-38.002, r. 1, art. 3 visant médecins/vétérinaires) et l’évaluation rabique (doc. MSSS 003718) pour toute morsure de chien.", "en": "Verify or coordinate municipal reporting (P-38.002, r. 1, s. 3 naming physicians/veterinarians) and rabies risk assessment (MSSS doc. 003718) for any dog bite." }, "citationRef": "msss-rage-signalement" }
+  ],
+  "actionTemplates": [
+    { "id": "record-bite-assessment", "label": { "fr": "Consigner l’évaluation PL 67, la vérification tétanos/rage (doc. 003718) et le suivi du signalement au dossier local.", "en": "Record Bill 67 bite assessment, tetanus/rabies check (doc. 003718), and reporting coordination in local file." } },
+    { "id": "notify-prescriber-and-public-health", "label": { "fr": "Transmettre l’avis d’antibioprophylaxie ou de référence au médecin / IPS et coordonner l’avis municipal/MSSS au besoin.", "en": "Transmit prophylaxis or referral notice to physician / NP and coordinate municipal/MSSS reporting as needed." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-pl67-morsures-cutanees",
+    "inspq-protocole-d-immunisation-du-quebec-piq",
+    "inesss-outil-d-aide-a-la-decision-allergies-aux-penicillines"
+  ]
+}

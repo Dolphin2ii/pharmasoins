@@ -1,0 +1,663 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-prophylaxie-paludisme",
+  "title": {
+    "fr": "Prophylaxie du paludisme (malaria) (PL 41 / PL 67)",
+    "en": "Malaria Chemoprophylaxis (Bill 41 / Bill 67)"
+  },
+  "framework": "PL41",
+  "category": "prevention-prophylaxis",
+  "clinicalDomains": ["medecine-des-voyages", "infectiologie", "prevention", "pediatrie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Évaluation prévoyage et triage post-voyage du paludisme selon le CCMTMV, le CDC Yellow Book et l’INSPQ : détection d’urgence 911 de toute fièvre dans les 3 mois suivant le retour (frottis sanguin immédiat), sélection de la chimioprophylaxie selon la résistance à la chloroquine, dépistage du déficit en G6PD avant la primaquine, contre-indications neuropsychiatriques/cardiaques de la méfloquine, grossesse et protection antivectorielle.",
+    "en": "Pre-travel malaria chemoprophylaxis and post-travel fever triage grounded in CATMAT, CDC Yellow Book, and INSPQ: 911 emergency routing for post-travel fever within 3 months (STAT malaria smear), chloroquine-resistance regimen selection, mandatory G6PD screening before primaquine/tafenoquine, mefloquine psychiatric/seizure/cardiac exclusions, pregnancy stratification, and vector protection."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "URGENCE MÉDICALE 911 : toute fièvre, frissons, céphalée, confusion, ictère ou malaise survenant dans les 3 mois (jusqu’à 1 an) suivant un séjour en zone impaludée doit être évalué IMMÉDIATEMENT à l’urgence avec frottis sanguin / TDR pour éliminer Plasmodium falciparum.",
+      "en": "911 MEDICAL EMERGENCY: any fever, chills, headache, confusion, jaundice, or unexplained illness within 3 months (up to 1 year) after visiting a malaria-endemic area requires IMMEDIATE ED evaluation and STAT blood smear/RDT to rule out Plasmodium falciparum."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 hors des heures d’ouverture uniquement pour des questions non urgentes prévoyage en l’absence totale de fièvre ou de symptôme post-retour.",
+      "en": "Direct to Info-Santé 811 after hours strictly for non-urgent pre-travel counseling when fever or post-travel illness is completely absent."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from CATMAT Canadian Recommendations for the Prevention and Treatment of Malaria (CCDR 2018), CDC Yellow Book Malaria guidance, INSPQ Santé-Voyage Guide, and OPQ Bill 67 practice guide (2026-10-14).",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-08"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "Dans le prolongement de la loi 41 et du cadre élargi du projet de loi 67 (OPQ), le pharmacien peut prescrire la chimioprophylaxie antipaludique adaptée au profil de résistance de la destination et aux facteurs individuels, après exclusion des contre-indications organiques et neuropsychiatriques.",
+      "en": "Continuing Bill 41 into Québec Bill 67 (OPQ), pharmacists may prescribe malaria chemoprophylaxis tailored to regional chloroquine resistance and host factors after excluding organ, pregnancy, G6PD, and neuropsychiatric contraindications."
+    },
+    "prerequisites": [
+      {
+        "id": "verified-malaria-endemic-itinerary",
+        "label": {
+          "fr": "Itinéraire vérifié avec exposition significative à une zone impaludée selon les cartes INSPQ/CDC/CCMTMV (distinction stricte des zones sensibles vs résistantes à la chloroquine).",
+          "en": "Verified travel itinerary with genuine malaria exposure per INSPQ/CDC/CATMAT maps (distinguishing chloroquine-sensitive vs chloroquine-resistant zones)."
+        },
+        "citationRef": "catmat-malaria-2018"
+      },
+      {
+        "id": "agent-specific-safety-screening",
+        "label": {
+          "fr": "Dépistage systématique : fonction rénale (ClCr >= 30 mL/min pour atovaquone-proguanil), grossesse/âge, antécédents psychiatriques/convulsions/conduction cardiaque (méfloquine) et statut G6PD (primaquine/tafenoquine).",
+          "en": "Systematic safety screening: renal function (CrCl >= 30 mL/min for atovaquone-proguanil), pregnancy/age, psychiatric/seizure/conduction history (mefloquine), and G6PD status (primaquine/tafenoquine)."
+        },
+        "citationRef": "cdc-yellowbook-malaria"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "post-travel-febrile-illness",
+        "label": {
+          "fr": "Patient fébrile au retour d’une zone impaludée (< 3 mois à 1 an) : urgence médicale absolue (911); le pharmacien ne doit jamais initier de traitement empirique ni retarder le frottis sanguin.",
+          "en": "Febrile traveler returning from a malaria zone (< 3 months to 1 year): absolute 911 medical emergency; never delay STAT blood smear or attempt outpatient empiric therapy."
+        },
+        "citationRef": "catmat-malaria-2018"
+      },
+      {
+        "id": "g6pd-unscreened-or-deficient-8-aminoquinoline",
+        "label": {
+          "fr": "Déficit en G6PD connu ou statut G6PD non vérifié par analyse quantitative : contre-indication formelle à la primaquine et à la tafenoquine (risque d’hémolyse intravasculaire grave).",
+          "en": "Known G6PD deficiency or unverified quantitative G6PD status: strict contraindication to primaquine and tafenoquine (severe hemolytic anemia risk)."
+        },
+        "citationRef": "catmat-malaria-2018"
+      },
+      {
+        "id": "pregnancy-with-compounded-contraindications",
+        "label": {
+          "fr": "Grossesse en zone résistante à la chloroquine avec contre-indication à la méfloquine (ou nourrisson < 5 kg / comorbidité complexe) : référence en clinique santé-voyage ou obstétrique pour réévaluer le voyage.",
+          "en": "Pregnancy traveling to a chloroquine-resistant zone with mefloquine contraindication (or infant < 5 kg / complex comorbidity): refer to travel clinic or obstetrician to reassess travel."
+        },
+        "citationRef": "inspq-sante-voyage"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner l’itinéraire complet (pays, régions, altitude, durée), le profil de résistance à la chloroquine, l’absence de contre-indications (rénale, psychiatrique, épilepsie, conduction, grossesse, G6PD), le calendrier pré/pendant/post-voyage et les mesures antivectorielles.",
+        "en": "Document full itinerary (countries, regions, elevation, duration), chloroquine-resistance profile, exclusion checks (renal, psychiatric, seizure, conduction, pregnancy, G6PD), pre/during/post-travel dosing schedule, and bite-prevention counseling."
+      },
+      {
+        "fr": "Remettre l’avertissement écrit d’alerte fièvre au retour (urgence médicale immédiate pendant les 3 mois suivant le retour, même si la prophylaxie a été prise fidèlement).",
+        "en": "Provide written post-travel fever alert warning (immediate emergency smear required for any fever within 3 months after return, even with perfect chemoprophylaxis adherence)."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Réconciliation PL 41 -> PL 67 (Décret 1340-2026 art. 2(3) et Règle 31 pour prescription préventive d’annexe I; Décret 1341-2026 en vigueur le 2026-12-09; Guide OPQ 2026-10-14) : vérifier les modalités RAMQ/assurances privées applicables en santé-voyage préventive.",
+      "en": "Bill 41 -> Bill 67 reconciliation (Order 1340-2026 s. 2(3) and Rule 31 preventive Schedule I prescribing; Order 1341-2026 effective 2026-12-09; OPQ Guide 2026-10-14): confirm active RAMQ/private billing rules for pre-travel malaria consultations."
+    }
+  },
+  "citations": [
+    {
+      "id": "catmat-malaria-2018",
+      "authority": "CCMTMV / ASPC",
+      "title": "Recommandations canadiennes pour la prévention et le traitement du paludisme",
+      "url": "https://www.canada.ca/en/public-health/services/reports-publications/canada-communicable-disease-report-ccdr/monthly-issue/2018-44/issue-4-april-5-2018/article-1-canadian-recommendations-prevention-treatment-malaria.html",
+      "publishedDate": "2018-04-05"
+    },
+    {
+      "id": "cdc-yellowbook-malaria",
+      "authority": "CDC",
+      "title": "CDC Yellow Book — Travel-Associated Infections & Diseases: Malaria",
+      "url": "https://www.cdc.gov/yellow-book/hcp/travel-associated-infections-diseases/malaria.html",
+      "publishedDate": "2024-05-01"
+    },
+    {
+      "id": "inspq-sante-voyage",
+      "authority": "INSPQ",
+      "title": "Guide d’intervention santé-voyage — Paludisme",
+      "url": "https://www.inspq.qc.ca/sante-voyage/guide",
+      "publishedDate": "2025-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du voyageur (années)", "en": "Traveler age (years)" }
+    },
+    {
+      "id": "weight_kg",
+      "type": "number",
+      "unit": "kg",
+      "label": { "fr": "Poids du voyageur (kg, requis pour vérifier seuil >= 5 kg et posologie)", "en": "Traveler weight (kg, required to verify >= 5 kg threshold and dosing)" }
+    },
+    {
+      "id": "post_travel_fever_within_3m",
+      "type": "boolean",
+      "label": {
+        "fr": "Fièvre, frissons ou syndrome viral inexpliqué dans les 3 mois (jusqu’à 1 an) suivant un séjour en zone impaludée ?",
+        "en": "Fever, chills, or unexplained systemic illness within 3 months (up to 1 year) after returning from a malaria-endemic region?"
+      }
+    },
+    {
+      "id": "zone_resistance_profile",
+      "type": "single-select",
+      "label": {
+        "fr": "Profil de transmission et de résistance palustre de la destination (INSPQ/CDC)",
+        "en": "Malaria transmission and chloroquine-resistance profile at destination (INSPQ/CDC)"
+      },
+      "options": [
+        { "value": "no-risk", "label": { "fr": "Aucun risque palustre (prophylaxie médicamenteuse non requise)", "en": "No malaria transmission risk (chemoprophylaxis not required)" } },
+        { "value": "mosquito-avoidance-only", "label": { "fr": "Risque très faible / urbain uniquement : prévention des piqûres seulement", "en": "Very low / urban-only risk: mosquito bite prevention only" } },
+        { "value": "chloroquine-sensitive", "label": { "fr": "Zone à Plasmodium sensible à la chloroquine (ex. certaines zones des Caraïbes/Amérique centrale)", "en": "Chloroquine-sensitive malaria zone (e.g., select Caribbean/Central American areas)" } },
+        { "value": "chloroquine-resistant", "label": { "fr": "Zone résistante à la chloroquine (Afrique subsaharienne, Asie, Amazonie, Océanie, majorité des zones endémiques)", "en": "Chloroquine-resistant zone (Sub-Saharan Africa, Asia, Amazon, Oceania, most endemic regions)" } }
+      ]
+    },
+    {
+      "id": "pregnant_or_breastfeeding",
+      "type": "single-select",
+      "label": { "fr": "Statut de grossesse ou d’allaitement", "en": "Pregnancy or lactation status" },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucune grossesse ni allaitement", "en": "Not pregnant or breastfeeding" } },
+        { "value": "pregnant", "label": { "fr": "Grossesse en cours ou planifiée durant le voyage/post-voyage", "en": "Currently pregnant or planning pregnancy during/soon after travel" } },
+        { "value": "breastfeeding", "label": { "fr": "Allaitement en cours (préciser le poids du nourrisson)", "en": "Currently breastfeeding (verify infant weight)" } },
+        { "value": "not-applicable", "label": { "fr": "Non applicable", "en": "Not applicable" } }
+      ]
+    },
+    {
+      "id": "renal_crcl_under_30",
+      "type": "boolean",
+      "label": {
+        "fr": "Insuffisance rénale grave (ClCr < 30 mL/min, contre-indiquant l’atovaquone-proguanil) ?",
+        "en": "Severe renal impairment (CrCl < 30 mL/min, contraindicating atovaquone-proguanil)?"
+      }
+    },
+    {
+      "id": "mefloquine_neuro_cardiac_ci",
+      "type": "boolean",
+      "label": {
+        "fr": "Antécédent psychiatrique (dépression active, anxiété, psychose), trouble convulsif/épilepsie ou trouble de conduction cardiaque (contre-indiquant la méfloquine) ?",
+        "en": "Psychiatric history (active depression, anxiety, psychosis), seizure disorder/epilepsy, or cardiac conduction abnormality (contraindicating mefloquine)?"
+      }
+    },
+    {
+      "id": "g6pd_status",
+      "type": "single-select",
+      "label": { "fr": "Statut quantitatif G6PD (requis avant primaquine / tafénoquine)", "en": "Quantitative G6PD status (mandatory prior to primaquine / tafenoquine)" },
+      "options": [
+        { "value": "not-tested", "label": { "fr": "Non testé / inconnu", "en": "Not tested / unknown" } },
+        { "value": "normal", "label": { "fr": "Normal documenté en laboratoire", "en": "Laboratory-documented normal" } },
+        { "value": "deficient", "label": { "fr": "Déficit en G6PD connu (primaquine/tafénoquine proscrites)", "en": "Known G6PD deficiency (primaquine/tafenoquine strictly contraindicated)" } }
+      ]
+    },
+    {
+      "id": "days_until_departure",
+      "type": "number",
+      "unit": "days",
+      "label": { "fr": "Nombre de jours avant l’entrée en zone impaludée", "en": "Days remaining until entry into malaria-endemic area" }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "post-travel-malaria-fever-emergency",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Fièvre au retour d’une zone impaludée (<= 3 mois) — URGENCE 911 / hôpital pour frottis sanguin immédiat (éliminer Plasmodium falciparum).",
+        "en": "Fever after malaria-zone travel (<= 3 months) — 911 / ED EMERGENCY for immediate blood smear/RDT to rule out Plasmodium falciparum."
+      },
+      "when": { "questionId": "post_travel_fever_within_3m", "equals": true },
+      "citationRef": "catmat-malaria-2018"
+    },
+    {
+      "code": "g6pd-deficiency-primaquine-ban",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Déficit en G6PD (ou statut inconnu) : primaquine et tafénoquine formellement proscrites (risque d’anémie hémolytique aiguë grave).",
+        "en": "G6PD deficiency (or unknown status): primaquine and tafenoquine strictly contraindicated due to acute hemolytic anemia risk."
+      },
+      "when": { "questionId": "g6pd_status", "in": ["deficient", "not-tested"] },
+      "citationRef": "catmat-malaria-2018"
+    },
+    {
+      "code": "mefloquine-neuropsychiatric-cardiac-ci",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Antécédent psychiatrique, convulsions ou trouble de conduction : méfloquine contre-indiquée; opter pour atovaquone-proguanil ou doxycycline.",
+        "en": "Psychiatric, seizure, or cardiac conduction history: mefloquine contraindicated; choose atovaquone-proguanil or doxycycline instead."
+      },
+      "when": { "questionId": "mefloquine_neuro_cardiac_ci", "equals": true },
+      "citationRef": "cdc-yellowbook-malaria"
+    },
+    {
+      "code": "pregnancy-malaria-teratogen-and-severity",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Grossesse et voyage en zone impaludée : risque élevé de paludisme grave; doxycycline et atovaquone-proguanil évitées (et primaquine proscrite). Avis obstétrical/santé-voyage recommandé.",
+        "en": "Pregnancy and malaria-zone travel: severe maternal-fetal malaria risk; avoid doxycycline, atovaquone-proguanil, and primaquine. Obstetric/travel-medicine review advised."
+      },
+      "when": { "questionId": "pregnant_or_breastfeeding", "equals": "pregnant" },
+      "citationRef": "inspq-sante-voyage"
+    },
+    {
+      "code": "severe-renal-atovaquone-proguanil-ci",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "ClCr < 30 mL/min : éviter l’atovaquone-proguanil (risque d’accumulation du proguanil); privilégier la doxycycline ou la méfloquine.",
+        "en": "CrCl < 30 mL/min: avoid atovaquone-proguanil (proguanil accumulation); prefer doxycycline or mefloquine if no contraindications."
+      },
+      "when": { "questionId": "renal_crcl_under_30", "equals": true },
+      "citationRef": "catmat-malaria-2018"
+    },
+    {
+      "code": "infant-under-5kg-malaria-exclusion",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Nourrisson < 5 kg : exclu de la chimioprophylaxie antipaludique standard en pharmacie (atovaquone-proguanil et méfloquine non recommandés < 5 kg) — orienter en clinique santé-voyage/pédiatrie.",
+        "en": "Infant < 5 kg: excluded from standard pharmacy malaria chemoprophylaxis (atovaquone-proguanil and mefloquine not supported < 5 kg) — refer to travel-medicine/pediatric specialist."
+      },
+      "when": { "questionId": "weight_kg", "lte": 4.99 },
+      "citationRef": "catmat-malaria-2018"
+    },
+    {
+      "code": "mefloquine-insufficient-lead-time",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Départ <= 14 jours : délai insuffisant pour évaluer la tolérance de la méfloquine (amorce requise 2–3 sem. avant); privilégier atovaquone-proguanil ou doxycycline (1–2 j avant).",
+        "en": "Departure <= 14 days: insufficient lead time to assess mefloquine tolerability (requires starting 2–3 wk prior); prefer atovaquone-proguanil or doxycycline (1–2 d prior)."
+      },
+      "when": { "questionId": "days_until_departure", "lte": 14 },
+      "citationRef": "catmat-malaria-2018"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "malaria-prophylaxis-constraint-index",
+      "name": {
+        "fr": "Indice de complexité de sélection de la chimioprophylaxie palustre",
+        "en": "Malaria Chemoprophylaxis Exposure & Contraindication Index"
+      },
+      "description": {
+        "fr": "Évalue le niveau de résistance de la destination et les contraintes cliniques (grossesse, ClCr < 30 mL/min, CI méfloquine, statut G6PD) pour orienter le choix moléculaire ou la référence spécialisée.",
+        "en": "Scores destination chloroquine resistance alongside host constraints (pregnancy, CrCl < 30 mL/min, mefloquine CI, G6PD status) to guide regimen selection or travel-clinic referral."
+      },
+      "citationRef": "catmat-malaria-2018",
+      "items": [
+        {
+          "id": "mal-zone-cq-sens",
+          "questionId": "zone_resistance_profile",
+          "label": { "fr": "Zone sensible à la chloroquine (+1)", "en": "Chloroquine-sensitive zone (+1)" },
+          "points": 1,
+          "when": { "questionId": "zone_resistance_profile", "equals": "chloroquine-sensitive" }
+        },
+        {
+          "id": "mal-zone-cq-res",
+          "questionId": "zone_resistance_profile",
+          "label": { "fr": "Zone résistante à la chloroquine (+2)", "en": "Chloroquine-resistant zone (+2)" },
+          "points": 2,
+          "when": { "questionId": "zone_resistance_profile", "equals": "chloroquine-resistant" }
+        },
+        {
+          "id": "mal-pregnancy",
+          "questionId": "pregnant_or_breastfeeding",
+          "label": { "fr": "Grossesse (+2)", "en": "Pregnancy (+2)" },
+          "points": 2,
+          "when": { "questionId": "pregnant_or_breastfeeding", "equals": "pregnant" }
+        },
+        {
+          "id": "mal-renal-lt30",
+          "questionId": "renal_crcl_under_30",
+          "label": { "fr": "ClCr < 30 mL/min (+1)", "en": "CrCl < 30 mL/min (+1)" },
+          "points": 1,
+          "when": { "questionId": "renal_crcl_under_30", "equals": true }
+        },
+        {
+          "id": "mal-mefloquine-ci",
+          "questionId": "mefloquine_neuro_cardiac_ci",
+          "label": { "fr": "CI neuropsychiatrique/cardiaque à la méfloquine (+1)", "en": "Neuropsychiatric/cardiac mefloquine CI (+1)" },
+          "points": 1,
+          "when": { "questionId": "mefloquine_neuro_cardiac_ci", "equals": true }
+        },
+        {
+          "id": "mal-child-under-8",
+          "questionId": "age_years",
+          "label": { "fr": "Enfant < 8 ans — doxycycline contre-indiquée (+1)", "en": "Child < 8 yr — doxycycline contraindicated (+1)" },
+          "points": 1,
+          "when": { "questionId": "age_years", "lte": 7.99 }
+        }
+      ],
+      "bands": [
+        {
+          "id": "mal-no-meds-needed",
+          "minScore": 0,
+          "maxScore": 0,
+          "label": { "fr": "Risque nul ou très faible (score 0)", "en": "No or negligible malaria risk (score 0)" },
+          "recommendation": {
+            "fr": "Prophylaxie médicamenteuse non requise; renforcer les mesures de protection contre les piqûres de moustiques.",
+            "en": "Chemoprophylaxis not required; emphasize personal mosquito bite protection."
+          }
+        },
+        {
+          "id": "mal-standard-prophylaxis",
+          "minScore": 1,
+          "maxScore": 3,
+          "label": { "fr": "Prophylaxie standard admissible (score 1 à 3)", "en": "Standard chemoprophylaxis eligible (score 1 to 3)" },
+          "recommendation": {
+            "fr": "Sélectionner un antipaludique compatible avec le profil de résistance, le délai pré-départ, l’âge et la fonction rénale.",
+            "en": "Select an antimalarial matched to resistance zone, lead time before departure, age, and renal function."
+          }
+        },
+        {
+          "id": "mal-complex-specialist-band",
+          "minScore": 4,
+          "maxScore": 8,
+          "label": { "fr": "Contraintes multiples / terrain complexe (score >= 4)", "en": "Multiple host constraints / complex profile (score >= 4)" },
+          "recommendation": {
+            "fr": "Grossesse ou cumul de contre-indications réduisant les options sûres : coordination recommandée avec une clinique santé-voyage ou un médecin.",
+            "en": "Pregnancy or overlapping contraindications limiting safe options: coordinate with a travel-medicine clinic or physician."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-911-post-travel-fever",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence 911 — fièvre post-voyage en zone impaludée", "en": "911 emergency — post-travel fever after malaria exposure" },
+      "rationale": {
+        "fr": "Toute fièvre <= 3 mois (jusqu’à 1 an) après un séjour en zone impaludée est un paludisme jusqu’à preuve du contraire; un frottis sanguin/TDR d’urgence est vital.",
+        "en": "Any fever <= 3 months (up to 1 year) post-travel is malaria until proven otherwise; immediate emergency smear/RDT can be life-saving."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "catmat-malaria-2018"
+    },
+    {
+      "id": "exclude-infant-under-5kg",
+      "priority": 15,
+      "outcome": "refer-specialist",
+      "label": { "fr": "Orientation spécialisée — nourrisson < 5 kg exclu de la chimioprophylaxie standard", "en": "Specialist referral — infant < 5 kg excluded from standard chemoprophylaxis" },
+      "rationale": {
+        "fr": "Chez le nourrisson < 5 kg, l’atovaquone-proguanil, la méfloquine et la doxycycline ne sont pas admissibles : référer en clinique santé-voyage / pédiatrie (et privilégier la protection physique).",
+        "en": "For infants < 5 kg, atovaquone-proguanil, mefloquine, and doxycycline are not eligible: refer to pediatric travel-medicine specialist and emphasize physical vector protection."
+      },
+      "when": { "all": [{ "questionId": "weight_kg", "lte": 4.99 }] },
+      "citationRef": "catmat-malaria-2018"
+    },
+    {
+      "id": "refer-pregnancy-or-zero-oral-options",
+      "priority": 20,
+      "outcome": "refer-specialist",
+      "label": { "fr": "Orientation clinique santé-voyage / obstétrique (grossesse, < 5 kg ou cumul de CI)", "en": "Travel clinic / obstetric referral (pregnancy, < 5 kg, or compounded CI)" },
+      "rationale": {
+        "fr": "Grossesse en zone endémique (éviter doxycycline, atovaquone-proguanil et primaquine), poids < 5 kg ou cumul de contre-indications aux 3 options de 1re ligne.",
+        "en": "Pregnancy in endemic travel (avoid doxycycline, atovaquone-proguanil, and primaquine), weight < 5 kg, or contraindications to all 3 first-line agents."
+      },
+      "when": {
+        "any": [
+          { "redFlagSeverity": "refer-md-72h" },
+          { "calculatorId": "malaria-prophylaxis-constraint-index", "gte": 4 }
+        ]
+      },
+      "citationRef": "inspq-sante-voyage"
+    },
+    {
+      "id": "refer-insufficient-mefloquine-lead-time",
+      "priority": 25,
+      "outcome": "refer-specialist",
+      "label": { "fr": "Orientation santé-voyage — délai <= 14 j avec ClCr < 30 et âge < 8 ans", "en": "Travel-clinic referral — <= 14 d lead time with CrCl < 30 and age < 8 yr" },
+      "rationale": {
+        "fr": "Délai <= 14 jours insuffisant pour amorcer la méfloquine 2–3 sem. avant le départ alors que l’atovaquone-proguanil (ClCr < 30) et la doxycycline (< 8 ans) sont contre-indiquées.",
+        "en": "Lead time <= 14 days is insufficient for 2–3 wk mefloquine tolerability trial while both atovaquone-proguanil (CrCl < 30) and doxycycline (< 8 yr) are contraindicated."
+      },
+      "when": {
+        "all": [
+          { "questionId": "days_until_departure", "lte": 14 },
+          { "questionId": "renal_crcl_under_30", "equals": true },
+          { "questionId": "age_years", "lte": 7.99 }
+        ]
+      },
+      "citationRef": "catmat-malaria-2018"
+    },
+    {
+      "id": "no-chemoprophylaxis-bite-protection",
+      "priority": 30,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Aucune chimioprophylaxie — protection antivectorielle uniquement", "en": "No chemoprophylaxis — personal bite-prevention measures only" },
+      "rationale": {
+        "fr": "Destination sans transmission palustre ou à risque très faible où les répulsifs (DEET/icaridine) et moustiquaires suffisent selon l’INSPQ et le CCMTMV.",
+        "en": "Destination with no or negligible malaria transmission where personal insect repellents (DEET/icaridin) and bed nets suffice per INSPQ and CATMAT."
+      },
+      "when": {
+        "all": [
+          { "questionId": "zone_resistance_profile", "in": ["no-risk", "mosquito-avoidance-only"] },
+          { "questionId": "post_travel_fever_within_3m", "equals": false }
+        ]
+      },
+      "citationRef": "inspq-sante-voyage"
+    },
+    {
+      "id": "initiate-cq-sensitive-chloroquine",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Prescrire la chloroquine (zone sensible documentée uniquement) + protection antivectorielle", "en": "Prescribe chloroquine (verified sensitive zone only) + mosquito protection" },
+      "rationale": {
+        "fr": "Destination exclusivement sensible à la chloroquine sans fièvre post-voyage chez un voyageur >= 5 kg non enceinte; débuter 1–2 sem. avant et poursuivre 4 sem. après.",
+        "en": "Verified chloroquine-sensitive itinerary without post-travel fever in non-pregnant traveler >= 5 kg; start 1–2 weeks before arrival and continue 4 weeks after departure."
+      },
+      "when": {
+        "all": [
+          { "questionId": "zone_resistance_profile", "equals": "chloroquine-sensitive" },
+          { "questionId": "post_travel_fever_within_3m", "equals": false },
+          { "questionId": "pregnant_or_breastfeeding", "in": ["none", "breastfeeding", "not-applicable"] },
+          { "questionId": "age_years", "gte": 0 },
+          { "questionId": "weight_kg", "gte": 5 }
+        ]
+      },
+      "citationRef": "catmat-malaria-2018"
+    },
+    {
+      "id": "initiate-cq-resistant-prophylaxis",
+      "priority": 50,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Prescrire la chimioprophylaxie pour zone résistante à la chloroquine + protection antivectorielle", "en": "Prescribe chloroquine-resistant malaria prophylaxis + vector protection" },
+      "rationale": {
+        "fr": "Zone résistante à la chloroquine chez un voyageur >= 5 kg admissible : sélectionner atovaquone-proguanil (si ClCr >= 30), doxycycline (si >= 8 ans) ou méfloquine (si aucune CI et >= 2–3 sem. avant départ).",
+        "en": "Chloroquine-resistant zone in an eligible traveler >= 5 kg: choose atovaquone-proguanil (if CrCl >= 30), doxycycline (if >= 8 yr), or mefloquine (if no CI and >= 2–3 wk pre-departure)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "zone_resistance_profile", "equals": "chloroquine-resistant" },
+          { "questionId": "post_travel_fever_within_3m", "equals": false },
+          { "questionId": "renal_crcl_under_30", "in": [true, false] },
+          { "questionId": "mefloquine_neuro_cardiac_ci", "in": [true, false] },
+          { "questionId": "pregnant_or_breastfeeding", "in": ["none", "breastfeeding", "not-applicable"] },
+          { "questionId": "age_years", "gte": 0 },
+          { "questionId": "weight_kg", "gte": 5 }
+        ]
+      },
+      "citationRef": "catmat-malaria-2018"
+    },
+    {
+      "id": "complete-malaria-screening-first",
+      "priority": 95,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Compléter le dépistage (fièvre au retour, carte de résistance, ClCr, grossesse, CI méfloquine)", "en": "Complete screening (post-travel fever, resistance map, CrCl, pregnancy, mefloquine CI)" },
+      "rationale": {
+        "fr": "Renseignements insuffisants pour sécuriser la prescription : vérifier l’itinéraire exact, la fonction rénale, les contre-indications psychiatriques/convulsives, la grossesse et l’absence de fièvre post-retour.",
+        "en": "Incomplete screening: confirm exact destination resistance, renal status, neuropsychiatric/seizure exclusions, pregnancy status, and absence of post-travel fever first."
+      },
+      "when": { "fallback": true },
+      "citationRef": "catmat-malaria-2018"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "atovaquone-proguanil-adult-and-peds",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Atovaquone / Proguanil",
+      "route": "PO",
+      "regimen": {
+        "fr": "Adulte & > 40 kg : 250/100 mg PO DIE; Enfant (5–8 kg : 1/2 cp péd.; > 8–10 kg : 3/4 cp; > 10–20 kg : 1 cp péd. 62,5/25 mg; > 20–30 kg : 2 cp; > 30–40 kg : 3 cp) avec repas gras ou lait",
+        "en": "Adult & > 40 kg: 250/100 mg PO daily; Pediatric (5–8 kg: 1/2 ped tab; > 8–10 kg: 3/4 tab; > 10–20 kg: 1 ped tab 62.5/25 mg; > 20–30 kg: 2 tabs; > 30–40 kg: 3 tabs) with fatty food/milk"
+      },
+      "duration": { "fr": "1–2 jours avant, chaque jour sur place et 7 jours après le départ", "en": "1–2 days before, daily during stay, and 7 days after leaving risk area" },
+      "cautions": {
+        "fr": "Monographie Santé Canada : approuvée >= 11 kg; le dosage 5–10 kg (1/2 à 3/4 cp péd.) repose sur le CCMTMV/CDC hors monographie. ÉVITER si ClCr < 30 mL/min, grossesse ou allaitement d’un nourrisson < 5 kg. Répéter si vomissement < 1 h.",
+        "en": "Health Canada monograph approves >= 11 kg; 5–10 kg weight dosing (1/2 to 3/4 ped tab) follows off-label CATMAT/CDC guidance. AVOID if CrCl < 30 mL/min, pregnancy, or breastfeeding infant < 5 kg. Redose if vomiting < 1 h."
+      },
+      "citationRef": "catmat-malaria-2018"
+    },
+    {
+      "id": "doxycycline-malaria-prophylaxis",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Doxycycline",
+      "route": "PO",
+      "regimen": {
+        "fr": "Adulte & >= 45 kg : 100 mg PO DIE; Enfant >= 8 ans (< 45 kg) : 2 mg/kg PO DIE (max 100 mg/j)",
+        "en": "Adult & >= 45 kg: 100 mg PO daily; Child >= 8 yr (< 45 kg): 2 mg/kg PO daily (max 100 mg/day)"
+      },
+      "duration": { "fr": "1–2 jours avant, chaque jour sur place et 28 jours (4 semaines) après la sortie", "en": "1–2 days before, daily during stay, and 28 days (4 weeks) after departure" },
+      "maxDose": { "fr": "100 mg/jour", "en": "100 mg/day" },
+      "cautions": {
+        "fr": "Prendre avec aliments et grand verre d’eau en position assise/debout >= 30 min avant le coucher (œsophagite); écran solaire FPS >= 30 (photosensibilité); ÉVITER en grossesse et < 8 ans; compatible en allaitement.",
+        "en": "Take with food and full glass of water while upright >= 30 min before bedtime (pill esophagitis); broad-spectrum sunscreen (photosensitivity); AVOID in pregnancy and < 8 yr; compatible with lactation."
+      },
+      "citationRef": "cdc-yellowbook-malaria"
+    },
+    {
+      "id": "mefloquine-weekly-prophylaxis",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Mefloquine",
+      "route": "PO",
+      "regimen": {
+        "fr": "1x/semaine (cp 250 mg sel) — > 45 kg : 1 cp (250 mg); 31–45 kg : 3/4 cp; 20–30 kg : 1/2 cp; 10–19 kg : 1/4 cp; 5–9 kg : 5 mg/kg sel (éviter < 5 kg)",
+        "en": "Once weekly (250 mg salt tab) — > 45 kg: 1 tab (250 mg); 31–45 kg: 3/4 tab; 20–30 kg: 1/2 tab; 10–19 kg: 1/4 tab; 5–9 kg: 5 mg/kg salt (avoid < 5 kg)"
+      },
+      "duration": { "fr": "2–3 semaines avant (évaluer la tolérance), hebdomadaire sur place et 4 semaines après", "en": "2–3 weeks before (verify tolerability), weekly during stay, and 4 weeks after" },
+      "maxDose": { "fr": "250 mg sel/semaine", "en": "250 mg salt/week" },
+      "cautions": {
+        "fr": "CONTRE-INDIQUÉE si dépression, anxiété, psychose, antécédent psychiatrique, épilepsie ou trouble de conduction cardiaque. Cesser immédiatement et substituer dès l’apparition d’insomnie, rêves intenses, anxiété ou changement d’humeur.",
+        "en": "CONTRAINDICATED in active/prior depression, anxiety, psychosis, seizure disorder, or cardiac conduction defects. Stop immediately and switch if prodromal insomnia, vivid dreams, anxiety, or mood shift develops."
+      },
+      "citationRef": "catmat-malaria-2018"
+    },
+    {
+      "id": "chloroquine-sensitive-zones-only",
+      "line": "special-population",
+      "population": "all",
+      "medicationInn": "Chloroquine phosphate",
+      "route": "PO",
+      "regimen": {
+        "fr": "Adulte : 500 mg sel (300 mg base) PO 1x/semaine; Enfant : 5 mg base/kg PO 1x/semaine (max 300 mg base) — ZONES SENSIBLES UNIQUEMENT",
+        "en": "Adult: 500 mg salt (300 mg base) PO once weekly; Child: 5 mg base/kg PO once weekly (max 300 mg base) — SENSITIVE ZONES ONLY"
+      },
+      "duration": { "fr": "1–2 semaines avant, hebdomadaire sur place et 4 semaines après", "en": "1–2 weeks before, weekly during stay, and 4 weeks after" },
+      "cautions": {
+        "fr": "Inefficace en zone résistante; sûre durant la grossesse et l’allaitement si zone sensible. Surveiller rétinopathie (usage prolongé), poussée de psoriasis et intervalle QT.",
+        "en": "Ineffective in chloroquine-resistant zones; safe in pregnancy and breastfeeding where sensitive. Monitor retinopathy (long-term), psoriasis flare, and QT interval."
+      },
+      "citationRef": "catmat-malaria-2018"
+    },
+    {
+      "id": "primaquine-alternative-g6pd-normal",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Primaquine",
+      "route": "PO",
+      "regimen": {
+        "fr": "Adulte : 30 mg base (52,6 mg sel) PO DIE; Enfant : 0,5 mg base/kg PO DIE (max 30 mg base) avec aliments",
+        "en": "Adult: 30 mg base (52.6 mg salt) PO daily; Child: 0.5 mg base/kg PO daily (max 30 mg base) with food"
+      },
+      "duration": { "fr": "1–2 jours avant, chaque jour sur place et 7 jours après le départ", "en": "1–2 days before, daily during stay, and 7 days after leaving" },
+      "cautions": {
+        "fr": "EXIGE un dosage quantitatif G6PD normal avant prescription (même exigence pour la tafénoquine, réservée aux >= 18 ans Santé Canada / >= 16 ans FDA non enceintes). Contre-indiquée en grossesse et allaitement sans statut G6PD du nourrisson.",
+        "en": "REQUIRES documented normal quantitative G6PD test before prescribing (same quantitative G6PD rule for tafenoquine, restricted to >= 18 yr Health Canada / >= 16 yr FDA non-pregnant). Contraindicated in pregnancy and breastfeeding if infant G6PD unknown/deficient."
+      },
+      "citationRef": "catmat-malaria-2018"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "deet-icaridin-and-treated-bednets",
+      "label": {
+        "fr": "Protection antivectorielle du crépuscule à l’aube : DEET ET icaridine sont tous deux CONTRE-INDIQUÉS < 6 mois (moustiquaire/vêtements seuls); 6 mois–2 ans : DEET <= 10 % max 1x/j (ou icaridine 20 % >= 6 mois); 2–12 ans : DEET <= 10 % max 3x/j; adulte : DEET 20–30 % ou icaridine 20 % + moustiquaire imprégnée.",
+        "en": "Dusk-to-dawn vector protection: BOTH DEET and icaridin are CONTRAINDICATED < 6 months (nets/clothing only); 6 mo–2 yr: DEET <= 10% max 1x/day (or icaridin 20% >= 6 mo); 2–12 yr: DEET <= 10% max 3x/day; adult: DEET 20–30% or icaridin 20% + treated bed nets."
+      },
+      "citationRef": "inspq-sante-voyage"
+    },
+    {
+      "id": "adherence-and-post-travel-fever-alert",
+      "label": {
+        "fr": "Compléter intégralement les doses post-retour (7 j atovaquone-proguanil ou 28 j doxycycline/méfloquine/chloroquine). Consulter d’urgence avec frottis palustre pour toute fièvre dans les 3 mois (jusqu’à 1 an) suivant le retour.",
+        "en": "Complete full post-travel course (7 d atovaquone-proguanil or 28 d doxycycline/mefloquine/chloroquine). Seek emergency malaria blood smear for any fever within 3 months (up to 1 year) after return."
+      },
+      "citationRef": "cdc-yellowbook-malaria"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-predeparture-tolerability",
+      "timeframe": { "fr": "Avant le départ (surtout sous méfloquine débutée 2–3 sem. avant)", "en": "Prior to departure (especially mefloquine started 2–3 wk early)" },
+      "criteria": {
+        "fr": "Tolérance neuropsychiatrique et digestive satisfaisante avant l’entrée en zone impaludée.",
+        "en": "Satisfactory neuropsychiatric and GI tolerability before entering endemic area."
+      },
+      "actionIfNotImproved": {
+        "fr": "Substituer rapidement vers l’atovaquone-proguanil ou la doxycycline en cas de rêves intenses, anxiété, insomnie ou intolérance sous méfloquine.",
+        "en": "Switch promptly to atovaquone-proguanil or doxycycline if vivid dreams, anxiety, insomnia, or intolerance occurs on mefloquine."
+      },
+      "citationRef": "catmat-malaria-2018"
+    },
+    {
+      "id": "followup-post-travel-3-months",
+      "timeframe": { "fr": "Fin de la cure post-retour et jusqu’à 3 mois (ou 1 an) post-voyage", "en": "Completion of post-travel course and up to 3 months (or 1 yr) post-return" },
+      "criteria": {
+        "fr": "Observance complète des doses post-retour et absence de fièvre, frissons ou syndrome viral.",
+        "en": "Full completion of post-return doses and absence of fever, chills, or flu-like illness."
+      },
+      "actionIfNotImproved": {
+        "fr": "Activer le 911 / urgence hospitalière immédiatement si une fièvre survient afin d’effectuer frottis et TDR antipalustre sans délai.",
+        "en": "Go immediately to emergency care / 911 if fever develops for urgent STAT malaria smear and rapid diagnostic testing."
+      },
+      "citationRef": "catmat-malaria-2018"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "screen-post-travel-fever-and-maps",
+      "label": { "fr": "Exclure toute fièvre post-retour (urgence 911) et confirmer la résistance à la chloroquine selon les cartes INSPQ/CDC.", "en": "Rule out post-travel fever (911 emergency) and confirm chloroquine resistance on INSPQ/CDC maps." },
+      "citationRef": "inspq-sante-voyage"
+    },
+    {
+      "id": "screen-crcl-mefloquine-g6pd-pregnancy",
+      "label": { "fr": "Vérifier ClCr >= 30 (atovaquone-proguanil), CI psy/épilepsie/conduction (méfloquine), G6PD (primaquine) et grossesse.", "en": "Check CrCl >= 30 (atovaquone-proguanil), psych/seizure/conduction CI (mefloquine), G6PD (primaquine), and pregnancy." },
+      "citationRef": "catmat-malaria-2018"
+    },
+    {
+      "id": "counsel-vector-protection-and-post-doses",
+      "label": { "fr": "Enseigner le DEET/icaridine, la moustiquaire traitée, la durée exacte post-retour et l’alerte fièvre de 3 mois.", "en": "Teach DEET/icaridin, treated bed nets, exact post-return course length, and the 3-month fever emergency warning." },
+      "citationRef": "cdc-yellowbook-malaria"
+    }
+  ],
+  "actionTemplates": [
+    { "id": "record-malaria-itinerary-screening", "label": { "fr": "Consigner l’itinéraire, la carte de résistance, les critères d’exclusion et la molécule au dossier chiffré local.", "en": "Document destination itinerary, resistance map, exclusion screening, and prescribed regimen in local encrypted chart." } },
+    { "id": "provide-malaria-fever-alert-card", "label": { "fr": "Remettre la fiche de prise pré/pendant/post-voyage et l’alerte d’urgence fièvre au retour.", "en": "Issue pre/during/post-travel dosing schedule and post-return fever emergency warning card." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-prophylaxie-du-paludisme"
+  ]
+}

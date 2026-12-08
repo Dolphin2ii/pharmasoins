@@ -4,13 +4,9 @@
 // `${telnyx-timestamp}|${rawBody}`) and enforces a strict zero-PHI contract: phone numbers,
 // media URLs, client_state and document contents are never read, logged or echoed.
 
-const SECURITY_HEADERS = {
-  'cache-control': 'no-store',
-  'x-content-type-options': 'nosniff',
-  'x-frame-options': 'DENY',
-  'referrer-policy': 'no-referrer',
-  'strict-transport-security': 'max-age=31536000',
-};
+import { API_SECURITY_HEADERS } from '../../../cloudflare/worker/pages-guard.mjs';
+
+const SECURITY_HEADERS = API_SECURITY_HEADERS;
 
 export const MAX_BODY_BYTES = 64 * 1024;
 export const MAX_TIMESTAMP_DRIFT_SEC = 300;

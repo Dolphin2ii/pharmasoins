@@ -1,0 +1,621 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl67-pharyngite-streptocoque",
+  "title": {
+    "fr": "Pharyngite aiguë à streptocoque du groupe A (PL 67)",
+    "en": "Acute Group A Streptococcal Pharyngitis (Bill 67)"
+  },
+  "framework": "PL67",
+  "category": "minor-ailment-pl67",
+  "clinicalDomains": ["infectiologie", "orl", "pediatrie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche clinique structurée pour trier les maux de gorge aigus, calculer le score de Centor modifié, décider de l’indication d’un test de détection rapide du streptocoque du groupe A (SGA) et encadrer l’antibiothérapie ou les soins de soutien selon le cadre québécois du projet de loi 67.",
+    "en": "Structured clinical pathway for triaging acute sore throat, scoring modified Centor probability, determining Group A Streptococcus (GAS) rapid antigen testing, and guiding targeted antibiotic or supportive care under Québec Bill 67."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers l’urgence en présence de stridor, détresse respiratoire, dysphagie sévère avec incapacité d’avaler les liquides, hypersalivation, trismus, déviation uvulaire ou raideur cervicale.",
+      "en": "Call 911 or send immediately to the emergency department for stridor, respiratory distress, severe dysphagia with inability to swallow fluids, drooling, trismus, uvular deviation, or neck stiffness."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour un triage infirmier si la pharmacie est fermée ou en attente d’une consultation médicale non urgente.",
+      "en": "Direct to Info-Santé 811 for nurse triage after hours or while awaiting non-urgent medical evaluation."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from INESSS PHAR-amygdalite GUO, INESSS 2025 penicillin allergy tool, CPS GAS pharyngitis guidance, Québec daycare infection guide, and OPQ PL 67 framework.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL67",
+    "activeLawSummary": {
+      "fr": "Sous le projet de loi 67 et les guides de l’OPQ, le pharmacien communautaire peut évaluer une pharyngite aiguë admissible, effectuer un prélèvement de gorge pour test rapide SGA et amorcer une antibiothérapie ciblée ou un traitement de soutien selon les résultats et les critères d’exclusion.",
+      "en": "Under Québec Bill 67 and OPQ standards, community pharmacists may assess eligible acute pharyngitis, perform throat swabbing for rapid GAS testing, and initiate targeted antibiotic or supportive therapy when exclusion criteria are absent."
+    },
+    "prerequisites": [
+      {
+        "id": "age-3-or-older",
+        "label": {
+          "fr": "Patient âgé de 3 ans ou plus (sauf contexte d’éclosion ou suspicion clinique particulière nécessitant avis médical).",
+          "en": "Patient aged 3 years or older (unless outbreak context or special clinical suspicion requiring physician input)."
+        },
+        "citationRef": "cps-gas-2021"
+      },
+      {
+        "id": "symptom-onset-within-9d",
+        "label": {
+          "fr": "Symptômes aigus présents depuis 9 jours ou moins sans antécédent de traitement SGA récent ni épisodes récurrents fréquents.",
+          "en": "Acute symptom duration of 9 days or less without recent GAS antibiotic treatment or frequent recurrences."
+        },
+        "citationRef": "inesss-pharyngite"
+      },
+      {
+        "id": "no-swab-contraindication",
+        "label": {
+          "fr": "Absence de contre-indication anatomique ou post-chirurgicale récente ORL au prélèvement pharyngé.",
+          "en": "Absence of anatomic or recent ENT surgical contraindication to pharyngeal swabbing."
+        },
+        "citationRef": "opq-pl67"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "under-3-years",
+        "label": {
+          "fr": "Enfant de moins de 3 ans (étiologie SGA rare et risque atypique; orienter vers un médecin).",
+          "en": "Child under 3 years of age (GAS unlikely and atypical presentation; refer to physician)."
+        },
+        "citationRef": "cps-gas-2021"
+      },
+      {
+        "id": "high-complication-history",
+        "label": {
+          "fr": "Antécédent de rhumatisme articulaire aigu, immunosuppression, greffe, cardiopathie à risque ou communauté à haute incidence de RAA nécessitant culture formelle.",
+          "en": "History of acute rheumatic fever, immunosuppression, transplant, cardiac risk, or high-ARF-risk community requiring throat culture."
+        },
+        "citationRef": "inesss-pharyngite"
+      },
+      {
+        "id": "recent-or-recurrent-antibiotics",
+        "label": {
+          "fr": "Antibiothérapie pour pharyngite au cours du dernier mois ou 3 épisodes ou plus durant les 12 derniers mois.",
+          "en": "Antibiotic treatment for pharyngitis within the past month or 3 or more episodes in the past 12 months."
+        },
+        "citationRef": "inesss-pharyngite"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner le score de Centor modifié, la recherche de drapeaux rouges, le résultat du test rapide SGA, le statut allergique détaillé, la posologie prescrite et le plan de suivi.",
+        "en": "Document modified Centor score, red-flag screening, rapid GAS test result, detailed allergy history, prescribed regimen, and follow-up plan."
+      },
+      {
+        "fr": "Transmettre les renseignements requis au médecin traitant ou à l’IPS lorsqu’une antibiothérapie est amorcée ou qu’une référence médicale est effectuée.",
+        "en": "Send required clinical communication to the treating physician or NP when initiating antibiotics or referring medically."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Les activités élargies des décrets 1340-2026 et 1341-2026 entrent en vigueur le 2026-12-09; la couverture des tests rapides et la facturation suivent les modalités RAMQ/AQPP en vigueur.",
+      "en": "Expanded activities under Decrees 1340-2026 and 1341-2026 take effect 2026-12-09; rapid test coverage and billing follow active RAMQ/AQPP rules."
+    }
+  },
+  "citations": [
+    {
+      "id": "inesss-pharyngite",
+      "authority": "INESSS",
+      "title": "Guide d’usage optimal — Pharyngite-amygdalite chez l’enfant et l’adulte",
+      "url": "https://www.inesss.qc.ca/formations-et-outils-cliniques/outils-cliniques/outils-par-thematiques/outils/pharyngite-amygdalite-infections-respiratoires.html",
+      "publishedDate": "2016-03-01"
+    },
+    {
+      "id": "inesss-pen-allergy",
+      "authority": "INESSS",
+      "title": "Allergie présumée aux pénicillines — Évaluer les risques et optimiser l’usage des bêta-lactamines",
+      "url": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Rapports/Medicaments/Outil_allergies_penicillines_vfinale.pdf",
+      "publishedDate": "2025-11-01"
+    },
+    {
+      "id": "cps-gas-2021",
+      "authority": "Société canadienne de pédiatrie",
+      "title": "La pharyngite à streptocoque du groupe A : guide pratique pour le diagnostic et le traitement",
+      "url": "https://cps.ca/fr/documents/position/la-pharyngite-a-streptocoque",
+      "publishedDate": "2021-07-29"
+    },
+    {
+      "id": "qc-milieu-garde",
+      "authority": "Gouvernement du Québec",
+      "title": "Les infections en milieu de garde — Guide de prévention et contrôle",
+      "url": "https://cdn-contenu.quebec.ca/cdn-contenu/adm/min/famille/publications-adm/Service_de_garde/sante-securite/affiche_infection_infection-milieu-garde.pdf",
+      "publishedDate": "2019-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "weight_kg",
+      "type": "number",
+      "unit": "kg",
+      "label": { "fr": "Poids du patient (kg)", "en": "Patient weight (kg)" },
+      "showWhen": { "ageMax": 17 }
+    },
+    {
+      "id": "airway_obstruction_or_stridor",
+      "type": "boolean",
+      "label": { "fr": "Stridor, détresse respiratoire, hypersalivation ou incapacité à avaler les liquides ?", "en": "Stridor, respiratory distress, drooling, or inability to swallow liquids?" }
+    },
+    {
+      "id": "neck_stiffness_or_trismus",
+      "type": "boolean",
+      "label": { "fr": "Raideur cervicale, torticolis aigu, trismus ou voix étouffée (« patate chaude ») ?", "en": "Neck stiffness, acute torticollis, trismus, or muffled ('hot potato') voice?" }
+    },
+    {
+      "id": "unilateral_severe_or_systemic",
+      "type": "boolean",
+      "label": { "fr": "Douleur pharyngée unilatérale marquée, altération de l’état général ou signes purpuriques/hématurie ?", "en": "Marked unilateral throat pain, altered mental status/lethargy, or purpura/hematuria?" }
+    },
+    {
+      "id": "symptom_days",
+      "type": "number",
+      "unit": "days",
+      "label": { "fr": "Durée des symptômes depuis l’apparition (jours)", "en": "Days since symptom onset" }
+    },
+    {
+      "id": "high_arf_risk_or_immune",
+      "type": "boolean",
+      "label": { "fr": "Antécédent de rhumatisme articulaire aigu, immunosuppression, cardiopathie ou communauté à haut risque de RAA ?", "en": "Prior rheumatic fever, immunosuppression, cardiac disease, or high-ARF-risk community?" }
+    },
+    {
+      "id": "recent_or_recurrent_gas",
+      "type": "boolean",
+      "label": { "fr": "Traitement antibiotique pharyngé dans les 30 derniers jours ou 3+ épisodes dans la dernière année ?", "en": "Throat antibiotic within the past 30 days or 3+ episodes in the past year?" }
+    },
+    {
+      "id": "swab_contraindicated",
+      "type": "boolean",
+      "label": { "fr": "Contre-indication au prélèvement de gorge (ex. chirurgie ORL récente) ?", "en": "Contraindication to throat swabbing (e.g., recent ENT surgery)?" }
+    },
+    {
+      "id": "fever_over_38",
+      "type": "boolean",
+      "label": { "fr": "Fièvre documentée > 38,0 °C ?", "en": "Documented fever > 38.0 °C?" }
+    },
+    {
+      "id": "absence_of_cough",
+      "type": "boolean",
+      "label": { "fr": "Absence de toux ?", "en": "Absence of cough?" }
+    },
+    {
+      "id": "tender_anterior_nodes",
+      "type": "boolean",
+      "label": { "fr": "Adénopathies cervicales antérieures douloureuses ?", "en": "Tender anterior cervical lymphadenopathy?" }
+    },
+    {
+      "id": "tonsillar_exudate_or_swelling",
+      "type": "boolean",
+      "label": { "fr": "Exsudats ou enflure marquée des amygdales ?", "en": "Tonsillar exudates or marked swelling?" }
+    },
+    {
+      "id": "close_gas_contact_14d",
+      "type": "boolean",
+      "label": { "fr": "Contact étroit au cours des 14 derniers jours avec un cas confirmé de pharyngite SGA ?", "en": "Close contact within past 14 days with confirmed GAS pharyngitis?" }
+    },
+    {
+      "id": "rapid_strep_result",
+      "type": "single-select",
+      "label": { "fr": "Résultat du test de détection rapide SGA", "en": "Rapid GAS antigen test result" },
+      "options": [
+        { "value": "not-done", "label": { "fr": "Non effectué", "en": "Not performed" } },
+        { "value": "positive", "label": { "fr": "Positif", "en": "Positive" } },
+        { "value": "negative", "label": { "fr": "Négatif", "en": "Negative" } }
+      ]
+    },
+    {
+      "id": "penicillin_allergy_type",
+      "type": "single-select",
+      "label": { "fr": "Statut d’allergie aux pénicillines (stratification INESSS)", "en": "Penicillin allergy status (INESSS stratification)" },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucune allergie connue", "en": "No known allergy" } },
+        { "value": "low-risk-or-non-type1", "label": { "fr": "Réaction retardée bénigne / faible risque", "en": "Mild delayed / low-risk reaction" } },
+        { "value": "severe-type1-or-scar", "label": { "fr": "Réaction immédiate sévère (type 1) ou toxidermie grave", "en": "Severe immediate (type 1) or severe cutaneous reaction" } }
+      ]
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "airway-compromise",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Signe de menace des voies aériennes (stridor, détresse respiratoire, hypersalivation, dysphagie absolue) — urgence 911.",
+        "en": "Airway threat sign (stridor, respiratory distress, drooling, total dysphagia) — call 911."
+      },
+      "when": { "questionId": "airway_obstruction_or_stridor", "equals": true },
+      "citationRef": "inesss-pharyngite"
+    },
+    {
+      "code": "deep-neck-or-meningeal",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Suspicion d’abcès péri-amygdalien, épiglottite ou méningite (trismus, voix étouffée, raideur cervicale) — évaluation urgente.",
+        "en": "Suspected peritonsillar abscess, epiglottitis, or meningitis (trismus, muffled voice, neck stiffness) — urgent emergency care."
+      },
+      "when": { "questionId": "neck_stiffness_or_trismus", "equals": true },
+      "citationRef": "inesss-pharyngite"
+    },
+    {
+      "code": "unilateral-or-systemic-toxicity",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Atteinte unilatérale sévère, altération de l’état général ou signes de complication systémique — référence médicale le jour même.",
+        "en": "Severe unilateral findings, altered general status, or systemic complication signs — same-day medical referral."
+      },
+      "when": { "questionId": "unilateral_severe_or_systemic", "equals": true },
+      "citationRef": "inesss-pharyngite"
+    },
+    {
+      "code": "prolonged-sore-throat",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Symptômes évoluant depuis plus de 9 jours — diagnostic alternatif à exclure par un médecin.",
+        "en": "Symptoms persisting beyond 9 days — alternative diagnosis requires physician evaluation."
+      },
+      "when": { "questionId": "symptom_days", "gte": 10 },
+      "citationRef": "inesss-pharyngite"
+    },
+    {
+      "code": "pediatric-under-3",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Âge inférieur à 3 ans — évaluation médicale requise.",
+        "en": "Age under 3 years — medical evaluation required."
+      },
+      "when": { "questionId": "age_years", "lte": 2 },
+      "citationRef": "cps-gas-2021"
+    },
+    {
+      "code": "culture-required-high-risk",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Terrain à haut risque de RAA ou d’immunosuppression — prélèvement pour culture bactérienne et suivi médical requis.",
+        "en": "High ARF risk or immunosuppression — formal throat culture and medical follow-up required."
+      },
+      "when": { "questionId": "high_arf_risk_or_immune", "equals": true },
+      "citationRef": "inesss-pharyngite"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "modified-centor-mcisaac",
+      "name": {
+        "fr": "Score de Centor modifié (McIsaac)",
+        "en": "Modified Centor (McIsaac) Score"
+      },
+      "description": {
+        "fr": "Estime la probabilité clinique d’infection à streptocoque du groupe A pour guider l’indication du test rapide.",
+        "en": "Estimates clinical likelihood of Group A Streptococcal pharyngitis to guide rapid antigen testing."
+      },
+      "citationRef": "inesss-pharyngite",
+      "items": [
+        {
+          "id": "mc-fever",
+          "questionId": "fever_over_38",
+          "label": { "fr": "Fièvre > 38,0 °C (+1)", "en": "Fever > 38.0 °C (+1)" },
+          "points": 1,
+          "when": { "questionId": "fever_over_38", "equals": true }
+        },
+        {
+          "id": "mc-no-cough",
+          "questionId": "absence_of_cough",
+          "label": { "fr": "Absence de toux (+1)", "en": "Absence of cough (+1)" },
+          "points": 1,
+          "when": { "questionId": "absence_of_cough", "equals": true }
+        },
+        {
+          "id": "mc-nodes",
+          "questionId": "tender_anterior_nodes",
+          "label": { "fr": "Adénopathies cervicales antérieures sensibles (+1)", "en": "Tender anterior cervical nodes (+1)" },
+          "points": 1,
+          "when": { "questionId": "tender_anterior_nodes", "equals": true }
+        },
+        {
+          "id": "mc-exudate",
+          "questionId": "tonsillar_exudate_or_swelling",
+          "label": { "fr": "Exsudats ou enflure amygdalienne (+1)", "en": "Tonsillar exudates or swelling (+1)" },
+          "points": 1,
+          "when": { "questionId": "tonsillar_exudate_or_swelling", "equals": true }
+        },
+        {
+          "id": "mc-age-child",
+          "questionId": "age_years",
+          "label": { "fr": "Âge de 3 à 14 ans (+1)", "en": "Age 3 to 14 years (+1)" },
+          "points": 1,
+          "when": { "questionId": "age_years", "gte": 3, "lte": 14 }
+        },
+        {
+          "id": "mc-age-adult",
+          "questionId": "age_years",
+          "label": { "fr": "Âge de 45 ans et plus (-1)", "en": "Age 45 years or older (-1)" },
+          "points": -1,
+          "when": { "questionId": "age_years", "gte": 45 }
+        }
+      ],
+      "bands": [
+        {
+          "id": "centor-low",
+          "minScore": -1,
+          "maxScore": 2,
+          "label": { "fr": "Score faible (-1 à 2)", "en": "Low probability score (-1 to 2)" },
+          "recommendation": {
+            "fr": "Test rapide habituellement non indiqué; privilégier les soins de soutien sauf exposition symptomatique étroite à un cas SGA confirmé.",
+            "en": "Rapid testing generally not indicated; prioritize supportive care unless symptomatic close contact with a confirmed GAS case."
+          }
+        },
+        {
+          "id": "centor-high",
+          "minScore": 3,
+          "maxScore": 5,
+          "label": { "fr": "Score modéré à élevé (3 à 5)", "en": "Moderate-to-high score (3 to 5)" },
+          "recommendation": {
+            "fr": "Test de détection rapide SGA indiqué avant toute antibiothérapie; chez les < 15 ans, confirmer un test rapide négatif par culture.",
+            "en": "Rapid GAS antigen test indicated prior to antibiotics; in patients < 15 years, confirm negative rapid test with throat culture."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-airway-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Orientation immédiate aux urgences / 911", "en": "Immediate emergency referral / 911" },
+      "rationale": {
+        "fr": "Présence de signes évoquant une obstruction des voies respiratoires, un abcès profond ou une infection invasive.",
+        "en": "Findings suggestive of airway compromise, deep space infection, or invasive complication."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "inesss-pharyngite"
+    },
+    {
+      "id": "medical-referral-exclusions",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même", "en": "Same-day medical referral" },
+      "rationale": {
+        "fr": "Drapeau rouge non urgent ou critère d’exclusion clinique/légal (âge < 3 ans, > 9 jours, récidives fréquentes, contre-indication au prélèvement ou risque RAA).",
+        "en": "Same-day red flag or clinical/regulatory exclusion (< 3 years, > 9 days, frequent recurrences, swab contraindication, or ARF risk)."
+      },
+      "when": {
+        "any": [
+          { "redFlagSeverity": "refer-md-same-day" },
+          { "questionId": "recent_or_recurrent_gas", "equals": true },
+          { "questionId": "swab_contraindicated", "equals": true }
+        ]
+      },
+      "citationRef": "inesss-pharyngite"
+    },
+    {
+      "id": "initiate-gas-antibiotic",
+      "priority": 30,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer l’antibiothérapie ciblée SGA et soins de soutien", "en": "Initiate targeted GAS antibiotic and supportive care" },
+      "rationale": {
+        "fr": "Test rapide SGA positif confirmé sans critère d’exclusion ni contre-indication.",
+        "en": "Confirmed positive rapid GAS test without clinical exclusion or contraindication."
+      },
+      "when": { "all": [{ "questionId": "rapid_strep_result", "equals": "positive" }] },
+      "citationRef": "inesss-pharyngite"
+    },
+    {
+      "id": "pediatric-negative-culture",
+      "priority": 40,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Culture de gorge recommandée (< 15 ans) et mesures de soutien", "en": "Throat culture recommended (< 15 years) plus supportive care" },
+      "rationale": {
+        "fr": "Chez l’enfant et l’adolescent de moins de 15 ans ayant une forte suspicion clinique et un test rapide négatif, une culture bactérienne de confirmation est indiquée.",
+        "en": "In patients under 15 years with high clinical suspicion and negative rapid antigen test, confirmatory throat culture is recommended."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "lte": 14 },
+          { "calculatorId": "modified-centor-mcisaac", "gte": 3 },
+          { "questionId": "rapid_strep_result", "equals": "negative" }
+        ]
+      },
+      "citationRef": "cps-gas-2021"
+    },
+    {
+      "id": "perform-rapid-test",
+      "priority": 50,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Effectuer un test de détection rapide SGA avant de prescrire", "en": "Perform rapid GAS antigen test before prescribing" },
+      "rationale": {
+        "fr": "Score de Centor modifié >= 3 (ou symptôme avec contact étroit SGA confirmé); éviter l’antibiothérapie empirique sans preuve microbiologique.",
+        "en": "Modified Centor score >= 3 (or symptomatic close GAS contact); avoid empiric antibiotics without microbiological confirmation."
+      },
+      "when": {
+        "all": [{ "questionId": "rapid_strep_result", "equals": "not-done" }],
+        "any": [
+          { "calculatorId": "modified-centor-mcisaac", "gte": 3 },
+          { "questionId": "close_gas_contact_14d", "equals": true }
+        ]
+      },
+      "citationRef": "inesss-pharyngite"
+    },
+    {
+      "id": "supportive-viral-pathway",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Étiologie virale probable — traitement de soutien sans antibiotique", "en": "Likely viral pharyngitis — supportive care without antibiotics" },
+      "rationale": {
+        "fr": "Faible probabilité de SGA ou test rapide négatif chez l’adulte; la majorité des pharyngites aiguës guérissent spontanément avec analgésie et hydratation.",
+        "en": "Low GAS probability or negative rapid test in an adult; most acute pharyngitis resolves spontaneously with analgesia and hydration."
+      },
+      "when": { "fallback": true },
+      "citationRef": "inesss-pharyngite"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "penicillin-v-adult",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Phenoxymethylpenicillin (Penicillin V)",
+      "route": "PO",
+      "regimen": { "fr": "600 mg PO BID (ou 300 mg PO TID)", "en": "600 mg PO BID (or 300 mg PO TID)" },
+      "duration": { "fr": "10 jours", "en": "10 days" },
+      "cautions": { "fr": "Aucune résistance clinique du SGA connue; option à spectre étroit privilégiée.", "en": "No documented GAS clinical resistance; preferred narrow-spectrum option." },
+      "citationRef": "inesss-pharyngite"
+    },
+    {
+      "id": "amoxicillin-adult",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Amoxicillin",
+      "route": "PO",
+      "regimen": { "fr": "500 mg PO BID ou 1000 mg PO DIE", "en": "500 mg PO BID or 1000 mg PO once daily" },
+      "duration": { "fr": "10 jours", "en": "10 days" },
+      "cautions": { "fr": "Éviter en cas de mononucléose infectieuse suspectée (risque d’éruption maculopapuleuse).", "en": "Avoid if infectious mononucleosis is suspected due to rash risk." },
+      "citationRef": "inesss-pharyngite"
+    },
+    {
+      "id": "penicillin-v-pediatric",
+      "line": "first-line",
+      "population": "pediatric",
+      "medicationInn": "Phenoxymethylpenicillin (Penicillin V)",
+      "route": "PO",
+      "regimen": { "fr": "50 mg/kg/jour PO divisé BID (ou TID)", "en": "50 mg/kg/day PO divided BID (or TID)" },
+      "duration": { "fr": "10 jours", "en": "10 days" },
+      "maxDose": { "fr": "Max 600 mg par dose (1200 mg/jour)", "en": "Max 600 mg per dose (1200 mg/day)" },
+      "cautions": { "fr": "Comprimés souvent mieux tolérés au goût que la suspension; sinon préférer l’amoxicilline en suspension.", "en": "Tablets often preferred for palatability; use amoxicillin suspension if liquid is needed." },
+      "citationRef": "cps-gas-2021"
+    },
+    {
+      "id": "amoxicillin-pediatric",
+      "line": "first-line",
+      "population": "pediatric",
+      "medicationInn": "Amoxicillin",
+      "route": "PO",
+      "regimen": { "fr": "50 mg/kg/jour PO DIE ou divisé BID", "en": "50 mg/kg/day PO once daily or divided BID" },
+      "duration": { "fr": "10 jours", "en": "10 days" },
+      "maxDose": { "fr": "Max 1000 mg/jour (ou 500 mg BID)", "en": "Max 1000 mg/day (or 500 mg BID)" },
+      "citationRef": "cps-gas-2021"
+    },
+    {
+      "id": "cefadroxil-non-type1",
+      "line": "allergy-non-type1",
+      "population": "adult",
+      "medicationInn": "Cefadroxil",
+      "route": "PO",
+      "regimen": { "fr": "1000 mg PO DIE (ou céphalexine 500 mg PO BID)", "en": "1000 mg PO once daily (or cephalexin 500 mg PO BID)" },
+      "duration": { "fr": "10 jours", "en": "10 days" },
+      "cautions": { "fr": "Vérifier l’absence de réactivité croisée de chaîne latérale selon l’outil INESSS 2025.", "en": "Verify absence of side-chain cross-reactivity per INESSS 2025 beta-lactam guidance." },
+      "citationRef": "inesss-pen-allergy"
+    },
+    {
+      "id": "cephalexin-pediatric-non-type1",
+      "line": "allergy-non-type1",
+      "population": "pediatric",
+      "medicationInn": "Cefalexin",
+      "route": "PO",
+      "regimen": { "fr": "50 mg/kg/jour PO divisé BID", "en": "50 mg/kg/day PO divided BID" },
+      "duration": { "fr": "10 jours", "en": "10 days" },
+      "maxDose": { "fr": "Max 500 mg BID", "en": "Max 500 mg BID" },
+      "citationRef": "inesss-pen-allergy"
+    },
+    {
+      "id": "macrolide-or-clindamycin-type1",
+      "line": "allergy-type1",
+      "population": "all",
+      "medicationInn": "Azithromycin",
+      "route": "PO",
+      "regimen": {
+        "fr": "Adulte : 500 mg PO jour 1 puis 250 mg PO DIE jours 2–5 (ou clarithromycine/clindamycine); Enfant : 12 mg/kg/jour PO DIE x 5 jours",
+        "en": "Adult: 500 mg PO day 1 then 250 mg PO daily days 2–5 (or clarithromycin/clindamycin); Child: 12 mg/kg/day PO daily x 5 days"
+      },
+      "duration": { "fr": "5 jours (macrolide) ou 10 jours (clarithromycine/clindamycine)", "en": "5 days (azithromycin) or 10 days (clarithromycin/clindamycin)" },
+      "maxDose": { "fr": "Enfant max 500 mg/jour; clarithromycine 15 mg/kg/j div BID (max 250 mg BID)", "en": "Child max 500 mg/day; clarithromycin 15 mg/kg/day div BID (max 250 mg BID)" },
+      "cautions": { "fr": "Taux notable de résistance du SGA aux macrolides au Québec; réserver aux allergies sévères confirmées et vérifier l’intervalle QT/interactions.", "en": "Notable GAS macrolide resistance in Québec; reserve for confirmed severe allergy and screen QT/drug interactions." },
+      "citationRef": "inesss-pen-allergy"
+    },
+    {
+      "id": "analgesic-supportive",
+      "line": "supportive",
+      "population": "all",
+      "medicationInn": "Acetaminophen",
+      "route": "PO",
+      "regimen": {
+        "fr": "Acétaminophène ou AINS (ibuprofène) à dose usuelle selon âge/poids et contre-indications pour fièvre et odynophagie.",
+        "en": "Acetaminophen or NSAID (ibuprofen) at standard age/weight-adjusted doses if no contraindications for fever and throat pain."
+      },
+      "duration": { "fr": "Selon les symptômes", "en": "As needed for symptoms" },
+      "citationRef": "inesss-pharyngite"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "hydration-soothing",
+      "label": {
+        "fr": "Hydratation fréquente, aliments mous ou froids, repos vocal/physique et gargarisme tiède à l’eau salée.",
+        "en": "Frequent hydration, soft or cool foods, physical rest, and warm saline gargles."
+      },
+      "citationRef": "inesss-pharyngite"
+    },
+    {
+      "id": "contagion-hygiene-daycare",
+      "label": {
+        "fr": "Hygiène rigoureuse des mains; avec antibiothérapie appropriée, la contagiosité chute nettement après 24 heures (retour en milieu de garde/école si état général adéquat).",
+        "en": "Strict hand hygiene; with appropriate antibiotics, contagiousness drops sharply after 24 hours (return to daycare/school once clinically well)."
+      },
+      "citationRef": "qc-milieu-garde"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-24h-contagion",
+      "timeframe": { "fr": "24 heures après le début de l’antibiothérapie", "en": "24 hours after starting antibiotics" },
+      "criteria": { "fr": "Réduction marquée de la contagiosité et tolérance initiale du traitement.", "en": "Marked reduction in infectivity and initial treatment tolerability." },
+      "actionIfNotImproved": { "fr": "Maintenir l’isolement si fièvre persistante ou tolérance orale inadéquate.", "en": "Maintain exclusion if fever persists or oral intake is inadequate." },
+      "citationRef": "qc-milieu-garde"
+    },
+    {
+      "id": "followup-48-72h",
+      "timeframe": { "fr": "48 à 72 heures", "en": "48 to 72 hours" },
+      "criteria": { "fr": "Diminution attendue de la fièvre et de la douleur pharyngée.", "en": "Expected improvement in fever and throat pain." },
+      "actionIfNotImproved": { "fr": "Référer vers un médecin en cas d’aggravation, de non-réponse ou d’apparition de signes d’alarme.", "en": "Refer to a physician if symptoms worsen, fail to improve, or alarm signs emerge." },
+      "citationRef": "inesss-pharyngite"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "verify-red-flags", "label": { "fr": "Exclure tout signe de détresse respiratoire ou d’infection profonde.", "en": "Rule out respiratory distress or deep-space infection." }, "citationRef": "inesss-pharyngite" },
+    { "id": "verify-centor-and-test", "label": { "fr": "Calculer le score de Centor modifié et documenter le résultat du test SGA.", "en": "Calculate modified Centor score and record GAS test result." }, "citationRef": "inesss-pharyngite" },
+    { "id": "verify-allergy-and-weight", "label": { "fr": "Stratifier toute allergie déclarée aux pénicillines et confirmer le poids pédiatrique.", "en": "Stratify reported penicillin allergy and confirm pediatric weight." }, "citationRef": "inesss-pen-allergy" }
+  ],
+  "actionTemplates": [
+    { "id": "record-clinical-note", "label": { "fr": "Consigner l’évaluation PL 67 et le suivi au dossier chiffré local.", "en": "Record Bill 67 assessment and follow-up plan in local encrypted file." } },
+    { "id": "notify-prescriber", "label": { "fr": "Transmettre l’avis de prescription ou de référence au médecin traitant / IPS.", "en": "Transmit prescription or referral summary to treating physician / NP." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-pl67-pharyngite-a-streptocoque",
+    "abcpq-algo-strep-test",
+    "inesss-outil-d-aide-a-la-decision-allergies-aux-penicillines"
+  ]
+}

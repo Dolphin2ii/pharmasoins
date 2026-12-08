@@ -989,10 +989,14 @@ export class VaccinationMemoryStore {
     };
   }
 
-  validateBackupPayload(payload, { replace = false, allowLegacyType = true } = {}) {
-    const validType = payload?.backupType === BACKUP_TYPE || (allowLegacyType && payload?.backupType === LEGACY_BACKUP_TYPE);
+  validateBackupPayload(payload, { replace = false, allowLegacyType = true, allowCrossPharmacy = false } = {}) {
+    const isLegacyReclamacie = allowLegacyType && payload?.backupType === LEGACY_BACKUP_TYPE;
+    const validType = payload?.backupType === BACKUP_TYPE || isLegacyReclamacie;
+    const validPharmacyId = payload?.pharmacyId === this.pharmacyId
+      || (allowCrossPharmacy && isLegacyReclamacie
+        && typeof payload?.pharmacyId === 'string' && PHARMACY_ID_PATTERN.test(payload.pharmacyId));
     if (!payload || !validType || payload.backupVersion !== BACKUP_VERSION
-      || payload.pharmacyId !== this.pharmacyId || !Array.isArray(payload.appointments) || !Array.isArray(payload.interests)) {
+      || !validPharmacyId || !Array.isArray(payload.appointments) || !Array.isArray(payload.interests)) {
       throw badRequest('Backup invalide ou créé pour une autre pharmacie');
     }
     const incomingSettings = payload.settings === undefined ? null : validateSettings(payload.settings);
@@ -1005,21 +1009,24 @@ export class VaccinationMemoryStore {
       : (Array.isArray(payload.deletedInterests) ? payload.deletedInterests : []);
     const validatedAppointments = payload.appointments.map((raw) => ({ raw, appointment: validateAppointment(raw, raw?.id) }));
     const validatedInterests = payload.interests.map((raw) => ({ raw, interest: validateBackupInterest(raw) }));
-    const duplicateAppointment = validatedAppointments.find((item, index) => (
-      validatedAppointments.findIndex((candidate) => candidate.appointment.id === item.appointment.id) !== index
-    ));
-    const duplicateInterest = validatedInterests.find((item, index) => (
-      validatedInterests.findIndex((candidate) => candidate.interest.id === item.interest.id) !== index
-    ));
-    if (duplicateAppointment || duplicateInterest) throw badRequest('Backup invalide: identifiant dupliqué');
+    const seenAppointmentIds = new Set();
+    for (const { appointment } of validatedAppointments) {
+      if (seenAppointmentIds.has(appointment.id)) throw badRequest('Backup invalide: identifiant dupliqué');
+      seenAppointmentIds.add(appointment.id);
+    }
+    const seenInterestIds = new Set();
+    for (const { interest } of validatedInterests) {
+      if (seenInterestIds.has(interest.id)) throw badRequest('Backup invalide: identifiant dupliqué');
+      seenInterestIds.add(interest.id);
+    }
     const invalidTombstone = [...deletedAppointments, ...deletedInterests].find((item) => (
       !item || typeof item.id !== 'string' || !item.id || typeof item.deletedAt !== 'string' || !item.deletedAt
       || (item.revision != null && (!Number.isSafeInteger(Number(item.revision)) || Number(item.revision) < 1))
     ));
     if (invalidTombstone) throw badRequest('Backup invalide: suppression invalide');
 
-    const incomingAppointmentIds = new Set(validatedAppointments.map((item) => item.appointment.id));
-    const incomingInterestIds = new Set(validatedInterests.map((item) => item.interest.id));
+    const incomingAppointmentIds = seenAppointmentIds;
+    const incomingInterestIds = seenInterestIds;
     const deletedAppointmentIds = new Set(deletedAppointments.map((item) => item.id));
     const deletedInterestIds = new Set(deletedInterests.map((item) => item.id));
     if ([...incomingAppointmentIds].some((id) => deletedAppointmentIds.has(id))
@@ -1057,8 +1064,8 @@ export class VaccinationMemoryStore {
     };
   }
 
-  importPayload(payload, { replace = false, allowLegacyType = true } = {}) {
-    const parsed = this.validateBackupPayload(payload, { replace, allowLegacyType });
+  importPayload(payload, { replace = false, allowLegacyType = true, allowCrossPharmacy = false } = {}) {
+    const parsed = this.validateBackupPayload(payload, { replace, allowLegacyType, allowCrossPharmacy });
     const snapshot = this.toPlainState();
     const restoreAt = nowISO();
     let imported = 0;

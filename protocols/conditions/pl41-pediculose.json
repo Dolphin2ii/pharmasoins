@@ -1,0 +1,549 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-pediculose",
+  "title": {
+    "fr": "Pédiculose du cuir chevelu — poux de tête (PL 41 / PL 67)",
+    "en": "Pediculosis Capitis — Head Lice (Bill 41 / Bill 67)"
+  },
+  "framework": "PL41",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["dermatologie", "parasitologie", "pediatrie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Protocole de triage et de traitement de la pédiculose du cuir chevelu exigeant la confirmation de poux vivants (jamais traiter des lentes sèches seules), écartant impétigo secondaire, adénopathies cervicales, cils/sourcils et < 2 ans/grossesse, comparant agents physiques non neurotoxiques et pyréthrinoïdes (résistance, J0 + J9–10), peignage humide et politique de non-exclusion scolaire au Québec.",
+    "en": "Triage and treatment protocol for head lice requiring live-louse confirmation (never treating empty nits alone), screening secondary impetigo, cervical nodes, eyelash/eyebrow involvement, and age < 2 yr/pregnancy, comparing non-neurotoxic physical agents vs pyrethroids (resistance note, Day 0 + Day 9–10 repeat), wet combing, and Québec no-exclusion daycare/school policy."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer le 911 ou consulter d’urgence en présence de cellulite étendue du cuir chevelu avec fièvre élevée, signes toxiques ou réaction allergique respiratoire sévère après l’application d’un pédiculicide.",
+      "en": "Call 911 or seek emergency care for spreading scalp cellulitis with high fever, systemic toxicity, or severe allergic/respiratory reaction after pediculicide exposure."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour triage infirmier hors des heures d’ouverture en cas de doute pédiatrique (< 2 ans), grossesse ou irritation légère sans signes systémiques.",
+      "en": "Direct to Info-Santé 811 for after-hours nursing advice regarding infants (< 2 years), pregnancy options, or mild scalp irritation without systemic illness."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from MSSS 2019 Head Lice Intervention Guide (19-271-08W), INSPQ pediculicide evaluation (pub. 784), CDC head lice clinical guidance, CPS head lice clinical update (2025), and OPQ PL 41 / PL 67 standards.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "Sous le projet de loi 41 (et l’encadrement élargi du projet de loi 67), le pharmacien confirme l’infestation active de poux de tête, prescrit ou recommande un pédiculicide adapté (couvert selon les critères RAMQ sur ordonnance) et enseigne le peignage humide ainsi que le retrait inutile de l’exclusion scolaire.",
+      "en": "Under Québec Bill 41 (and expanded Bill 67 practice), community pharmacists confirm active head lice infestation, prescribe or select an appropriate pediculicide (RAMQ-covered when prescribed per criteria), and counsel on wet combing and Québec no-exclusion school rules."
+    },
+    "prerequisites": [
+      {
+        "id": "live-louse-visually-confirmed",
+        "label": {
+          "fr": "Confirmation visuelle d’au moins un pou vivant mobile au cuir chevelu ou au peigne fin mouillé; ne jamais traiter des lentes vides ou sèches isolées.",
+          "en": "Visual confirmation of at least one live moving louse on scalp or wet comb; never treat dry empty nits or dandruff/casts alone."
+        },
+        "citationRef": "inspq-pediculicide"
+      },
+      {
+        "id": "age-2-years-or-older-standard",
+        "label": {
+          "fr": "Âge de 2 ans ou plus (et >= 4 ans pour le myristate d’isopropyle / cyclométhicone selon la monographie canadienne) pour les pédiculicides usuels.",
+          "en": "Age 2 years or older (and >= 4 years for isopropyl myristate / cyclomethicone per Canadian monograph) for standard pediculicides."
+        },
+        "citationRef": "cps-head-lice"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "eyelash-or-eyebrow-lice",
+        "label": {
+          "fr": "Présence de poux ou de lentes aux cils ou sourcils : ne jamais appliquer de pédiculicide du cuir chevelu près des yeux; référer au médecin / ophtalmologiste.",
+          "en": "Lice or nits on eyelashes or eyebrows: never apply scalp pediculicides near the eyes; refer to physician / ophthalmologist."
+        },
+        "citationRef": "cdc-head-lice"
+      },
+      {
+        "id": "secondary-impetigo-or-nodes",
+        "label": {
+          "fr": "Surinfection bactérienne du cuir chevelu (impétigo purulent, croûtes suintantes, abcès, fièvre) ou adénopathies cervicales douloureuses -> référence médicale.",
+          "en": "Secondary scalp infection (purulent impetigo, weeping crusts, abscess, fever) or tender cervical lymphadenopathy -> medical referral."
+        },
+        "citationRef": "cps-head-lice"
+      },
+      {
+        "id": "infant-under-2-or-pregnancy",
+        "label": {
+          "fr": "Enfant de moins de 2 ans ou femme enceinte/allaitante : privilégier le peignage humide mécanique ou demander un avis médical avant agent chimique (perméthrine 1 % permise >= 2 mois avec prudence).",
+          "en": "Child under 2 years or pregnant/lactating patient: prioritize mechanical wet combing or medical consultation before chemical agents (permethrin 1% labeled >= 2 months with caution)."
+        },
+        "citationRef": "inspq-pediculicide"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner la preuve de poux vivants, l’âge, le statut grossesse/allaitement/asthme, l’absence d’impétigo ou d’atteinte oculaire, le traitement retenu, le rappel au J9–10 et les consignes de non-exclusion.",
+        "en": "Document live-louse confirmation, age, pregnancy/lactation/asthma status, absence of impetigo/eyelash involvement, chosen product, Day 9–10 repeat plan, and no-exclusion advice."
+      },
+      {
+        "fr": "Transmettre un avis de prescription ou de référence au médecin / IPS traitant selon les exigences du dossier pharmacologique.",
+        "en": "Transmit prescription notice or medical referral summary to treating physician / NP per pharmacy documentation standards."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Alignement réglementaire PL 41 vers PL 67 : les décrets 1340-2026 et 1341-2026 entrent en vigueur le 2026-12-09 (Guide OPQ du 2026-10-14), consolidant la prescription des pédiculicides et le remboursement selon les ententes RAMQ/AQPP en vigueur.",
+      "en": "Regulatory transition from Bill 41 to Bill 67: Decrees 1340-2026 and 1341-2026 take effect 2026-12-09 (OPQ Guide 2026-10-14), streamlining pediculicide prescribing and coverage under active RAMQ/AQPP rules."
+    }
+  },
+  "citations": [
+    {
+      "id": "inspq-pediculicide",
+      "authority": "INSPQ",
+      "title": "Avis sur l’efficacité des pédiculicides et stratégie d’intervention en pédiculose du cuir chevelu (publication 784)",
+      "url": "https://www.inspq.qc.ca/pdf/publications/784-Pediculicide.pdf",
+      "publishedDate": "2008-05-01"
+    },
+    {
+      "id": "cdc-head-lice",
+      "authority": "CDC",
+      "title": "About Head Lice — Clinical Overview, Treatment, and School Guidance",
+      "url": "https://www.cdc.gov/lice/about/head-lice.html",
+      "publishedDate": "2024-05-15"
+    },
+    {
+      "id": "cps-head-lice",
+      "authority": "Société canadienne de pédiatrie",
+      "title": "Les infestations par les poux de tête : une mise à jour clinique",
+      "url": "https://cps.ca/fr/documents/position/poux-de-tete",
+      "publishedDate": "2025-09-11"
+    },
+    {
+      "id": "msss-pediculose",
+      "authority": "MSSS Québec",
+      "title": "Guide d’intervention — Pédiculose du cuir chevelu (publication 19-271-08W)",
+      "url": "https://publications.msss.gouv.qc.ca/msss/fichiers/2019/19-271-08W.pdf",
+      "publishedDate": "2019-12-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": {
+        "fr": "Âge du patient en années (inscrire une décimale ex. 0.5 ou 1 si < 2 ans)",
+        "en": "Patient age in years (enter decimal e.g. 0.5 or 1 if < 2 years)"
+      }
+    },
+    {
+      "id": "systemic_cellulitis_or_anaphylaxis",
+      "type": "boolean",
+      "label": {
+        "fr": "Fièvre élevée, cellulite extensive du cuir chevelu ou réaction allergique/respiratoire aiguë ?",
+        "en": "High fever, spreading scalp cellulitis, or acute allergic/respiratory distress?"
+      }
+    },
+    {
+      "id": "secondary_infection_or_nodes",
+      "type": "boolean",
+      "label": {
+        "fr": "Plaies suintantes ou croûtes purulentes (impétigo secondaire) ou ganglions cervicaux enflés et sensibles ?",
+        "en": "Weeping sores or purulent crusts (secondary impetigo) or tender swollen cervical lymph nodes?"
+      }
+    },
+    {
+      "id": "eyelash_or_eyebrow_infestation",
+      "type": "boolean",
+      "label": {
+        "fr": "Poux ou lentes observés sur les cils ou les sourcils ?",
+        "en": "Lice or nits visible on the eyelashes or eyebrows?"
+      }
+    },
+    {
+      "id": "live_louse_confirmed",
+      "type": "boolean",
+      "label": {
+        "fr": "Au moins un pou vivant mobile formellement confirmé (ne pas traiter sur simples lentes vides ou démangeaisons) ?",
+        "en": "At least one live moving louse visually confirmed (do not treat dry empty nits or itch alone)?"
+      }
+    },
+    {
+      "id": "pregnant_or_lactating",
+      "type": "boolean",
+      "label": {
+        "fr": "Grossesse en cours, possibilité de grossesse ou allaitement ?",
+        "en": "Current pregnancy, possible pregnancy, or breastfeeding?"
+      }
+    },
+    {
+      "id": "chrysanthemum_allergy_or_asthma",
+      "type": "boolean",
+      "label": {
+        "fr": "Allergie aux chrysanthèmes / herbe à poux ou asthme mal maîtrisé ?",
+        "en": "Allergy to chrysanthemums / ragweed or poorly controlled asthma?"
+      }
+    },
+    {
+      "id": "prior_pyrethroid_failure",
+      "type": "boolean",
+      "label": {
+        "fr": "Persistance de poux vivants 24–48 h après application conforme de perméthrine 1 % ou de pyréthrines (résistance suspectée) ?",
+        "en": "Persistent live lice 24–48 h after properly applied 1% permethrin or pyrethrins (suspected resistance)?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "scalp-cellulitis-or-allergic-emergency",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Cellulite extensive fébrile ou réaction respiratoire/allergique aiguë — urgence médicale / 911.",
+        "en": "Febrile spreading cellulitis or acute respiratory/allergic reaction — emergency / 911 care."
+      },
+      "when": { "questionId": "systemic_cellulitis_or_anaphylaxis", "equals": true },
+      "citationRef": "cps-head-lice"
+    },
+    {
+      "code": "secondary-impetigo-or-lymphadenopathy",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Impétigo secondaire du cuir chevelu ou adénopathies cervicales — référence médicale le jour même pour antibiothérapie.",
+        "en": "Secondary scalp impetigo or cervical lymphadenopathy — same-day medical referral for antibiotic evaluation."
+      },
+      "when": { "questionId": "secondary_infection_or_nodes", "equals": true },
+      "citationRef": "cps-head-lice"
+    },
+    {
+      "code": "eyelash-eyebrow-infestation",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Infestation des cils ou sourcils — proscrire tout pédiculicide près des yeux et référer au médecin le jour même.",
+        "en": "Eyelash or eyebrow infestation — prohibit scalp pediculicides near eyes and refer to physician same day."
+      },
+      "when": { "questionId": "eyelash_or_eyebrow_infestation", "equals": true },
+      "citationRef": "cdc-head-lice"
+    },
+    {
+      "code": "infant-under-2-years",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Enfant de moins de 2 ans — privilégier le peignage humide avec revitalisant et obtenir un avis médical avant tout agent topique.",
+        "en": "Child under 2 years — prioritize wet combing with conditioner and obtain medical review prior to topical agents."
+      },
+      "when": { "questionId": "age_years", "lte": 1.9 },
+      "citationRef": "cps-head-lice"
+    },
+    {
+      "code": "pregnancy-lactation-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Grossesse ou allaitement — privilégier le peignage humide mécanique; vérifier l’innocuité si traitement pharmacologique requis.",
+        "en": "Pregnancy or lactation — prioritize mechanical wet combing; review safety before pharmacological therapy."
+      },
+      "when": { "questionId": "pregnant_or_lactating", "equals": true },
+      "citationRef": "inspq-pediculicide"
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-cellulitis-or-reaction",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": {
+        "fr": "Orientation immédiate aux urgences / 911",
+        "en": "Immediate emergency referral / 911"
+      },
+      "rationale": {
+        "fr": "Signes de cellulite systémique ou de détresse respiratoire/allergique aiguë.",
+        "en": "Findings of systemic scalp cellulitis or acute allergic/respiratory distress."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "cps-head-lice"
+    },
+    {
+      "id": "same-day-impetigo-or-eyelash",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": {
+        "fr": "Référence médicale le jour même (impétigo, adénopathies ou cils/sourcils)",
+        "en": "Same-day medical referral (impetigo, adenopathy, or eyelashes/eyebrows)"
+      },
+      "rationale": {
+        "fr": "Une surinfection bactérienne nécessite souvent une antibiothérapie et les poux des cils/sourcils exigent un retrait spécialisé sans pédiculicide oculaire.",
+        "en": "Bacterial superinfection may require systemic/topical antibiotics, and eyelash/eyebrow lice require safe medical removal without ocular pediculicides."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "cdc-head-lice"
+    },
+    {
+      "id": "no-live-louse-do-not-treat",
+      "priority": 30,
+      "outcome": "observation-supportive",
+      "label": {
+        "fr": "Aucun pou vivant confirmé — ne pas traiter; peignage humide diagnostique",
+        "en": "No live louse confirmed — do not treat; diagnostic wet combing"
+      },
+      "rationale": {
+        "fr": "Ne jamais prescrire de pédiculicide pour des lentes sèches/vides seules ou un simple prurit; effectuer un peignage humide avec revitalisant tous les 3–4 jours pour vérifier.",
+        "en": "Never initiate pediculicides for dry empty nits or scalp pruritus alone; perform diagnostic wet combing with conditioner every 3–4 days to verify."
+      },
+      "when": { "all": [{ "questionId": "live_louse_confirmed", "equals": false }] },
+      "citationRef": "inspq-pediculicide"
+    },
+    {
+      "id": "under-2-years-wet-combing-and-md",
+      "priority": 40,
+      "outcome": "refer-md-72h",
+      "label": {
+        "fr": "Enfant < 2 ans — peignage humide immédiat et avis médical",
+        "en": "Child < 2 years — immediate wet combing and medical guidance"
+      },
+      "rationale": {
+        "fr": "Chez les < 2 ans, amorcer le peignage humide au revitalisant et orienter vers le médecin/IPS (perméthrine 1 % permise >= 2 mois uniquement sous avis adapté).",
+        "en": "Under age 2, start wet combing with conditioner and seek medical guidance before chemical pediculicides (permethrin 1% labeled >= 2 months only with careful oversight)."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-72h" }] },
+      "citationRef": "cps-head-lice"
+    },
+    {
+      "id": "adjust-to-physical-or-wet-combing",
+      "priority": 50,
+      "outcome": "adjust-therapy",
+      "label": {
+        "fr": "Privilégier agent physique non neurotoxique ou peignage humide",
+        "en": "Switch to non-neurotoxic physical agent or wet combing"
+      },
+      "rationale": {
+        "fr": "Échec pyréthrinoïde (résistance), allergie chrysanthèmes/asthme ou grossesse/allaitement : choisir diméthicone ou myristate d’isopropyle/cyclométhicone (ou peignage humide en grossesse).",
+        "en": "Pyrethroid resistance/failure, chrysanthemum allergy/asthma, or pregnancy/lactation: select dimethicone or isopropyl myristate/cyclomethicone (or wet combing in pregnancy)."
+      },
+      "when": {
+        "all": [{ "questionId": "live_louse_confirmed", "equals": true }],
+        "any": [
+          { "questionId": "prior_pyrethroid_failure", "equals": true },
+          { "questionId": "chrysanthemum_allergy_or_asthma", "equals": true },
+          { "questionId": "pregnant_or_lactating", "equals": true }
+        ]
+      },
+      "citationRef": "inspq-pediculicide"
+    },
+    {
+      "id": "initiate-pediculicide-j0-j9",
+      "priority": 60,
+      "outcome": "initiate-therapy",
+      "label": {
+        "fr": "Amorcer pédiculicide (J0 + J9–10) + peignage humide + dépistage familial",
+        "en": "Initiate pediculicide (Day 0 + Day 9–10) + wet combing + household check"
+      },
+      "rationale": {
+        "fr": "Infestation active confirmée >= 2 ans : privilégier un agent physique non neurotoxique (ou perméthrine 1 % / pyréthrines selon tolérance) avec 2e application obligatoire au J9–10.",
+        "en": "Confirmed active infestation >= 2 yr: prefer non-neurotoxic physical agent (or permethrin 1% / pyrethrins if appropriate) with mandatory Day 9–10 repeat."
+      },
+      "when": { "all": [{ "questionId": "live_louse_confirmed", "equals": true }] },
+      "citationRef": "cps-head-lice"
+    },
+    {
+      "id": "supportive-combing-fallback",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": {
+        "fr": "Peignage humide de surveillance et éducation familiale",
+        "en": "Diagnostic wet combing and family education"
+      },
+      "rationale": {
+        "fr": "Dépister les contacts étroits au peigne fin mouillé et appliquer uniquement un traitement ciblé si des poux vivants sont découverts.",
+        "en": "Screen close contacts with wet combing and treat only individuals with confirmed live lice."
+      },
+      "when": { "fallback": true },
+      "citationRef": "cdc-head-lice"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "dimethicone-physical",
+      "line": "first-line",
+      "population": "pediatric",
+      "medicationInn": "Dimethicone",
+      "route": "Topical",
+      "regimen": {
+        "fr": "Saturer les cheveux secs de la racine aux pointes, laisser agir selon la monographie (ex. 30–45 min ou 8 h), peigner et laver; répéter aux jours 9–10",
+        "en": "Saturate dry hair root-to-tip, leave on per product monograph (e.g., 30–45 min or 8 h), comb out, and wash; repeat on Days 9–10"
+      },
+      "duration": { "fr": "2 applications (J0 et J9–10)", "en": "2 applications (Day 0 and Day 9–10)" },
+      "cautions": {
+        "fr": "Agent physique par asphyxie sans résistance neurotoxique connue; âge >= 2 ans; tenir éloigné des flammes ou du sèche-cheveux pendant l’application.",
+        "en": "Physical suffocating agent without neurotoxic resistance; age >= 2 years; keep away from open flames or hair dryers while applied."
+      },
+      "citationRef": "inspq-pediculicide"
+    },
+    {
+      "id": "isopropyl-myristate-cyclomethicone",
+      "line": "first-line",
+      "population": "pediatric",
+      "medicationInn": "Isopropyl myristate / Cyclomethicone",
+      "route": "Topical",
+      "regimen": {
+        "fr": "Appliquer sur cheveux secs jusqu’à saturation, laisser agir 10 minutes, rincer à l’eau tiède et peigner; répéter au jour 7 (ou J9–10) et au besoin J14",
+        "en": "Apply to dry hair until saturated, leave on 10 minutes, rinse with warm water and comb; repeat Day 7 (or Day 9–10) and Day 14 if directed"
+      },
+      "duration": { "fr": "2 à 3 applications (J0, J7 / J9–10)", "en": "2 to 3 applications (Day 0, Day 7 / Day 9–10)" },
+      "cautions": {
+        "fr": "Dissout la cire protectrice du pou (déshydratation); non neurotoxique; âge >= 4 ans selon la monographie canadienne (Resultz); protéger les yeux.",
+        "en": "Dissolves louse epicuticular wax causing dehydration; non-neurotoxic; age >= 4 years per Canadian monograph (Resultz); protect eyes."
+      },
+      "citationRef": "cps-head-lice"
+    },
+    {
+      "id": "permethrin-1-cream-rinse",
+      "line": "second-line",
+      "population": "pediatric",
+      "medicationInn": "Permethrin",
+      "route": "Topical",
+      "regimen": {
+        "fr": "Après shampoing sans revitalisant sur cheveux essorés, appliquer la crème-rince à 1 % pour 10 minutes puis rincer; répéter obligatoirement aux jours 9–10",
+        "en": "After shampooing without conditioner on towel-dried hair, apply 1% cream rinse for 10 minutes then rinse; mandatory repeat on Days 9–10"
+      },
+      "duration": { "fr": "2 applications (J0 et J9–10)", "en": "2 applications (Day 0 and Day 9–10)" },
+      "cautions": {
+        "fr": "Résistance fréquente aux pyréthrinoïdes documentée; ne pas utiliser de revitalisant avant application (bloque la fixation); étiqueté >= 2 mois mais prudence < 2 ans.",
+        "en": "Widespread pyrethroid resistance reported; avoid pre-treatment hair conditioner (blocks binding); labeled >= 2 months with caution under 2 yr."
+      },
+      "citationRef": "cdc-head-lice"
+    },
+    {
+      "id": "pyrethrins-piperonyl-butoxide",
+      "line": "second-line",
+      "population": "pediatric",
+      "medicationInn": "Pyrethrins / Piperonyl butoxide",
+      "route": "Topical",
+      "regimen": {
+        "fr": "Appliquer sur cheveux secs pour 10 minutes, faire mousser à l’eau tiède, rincer et peigner; répéter aux jours 9–10",
+        "en": "Apply to dry hair for 10 minutes, lather with warm water, rinse, and comb; repeat on Days 9–10"
+      },
+      "duration": { "fr": "2 applications (J0 et J9–10)", "en": "2 applications (Day 0 and Day 9–10)" },
+      "cautions": {
+        "fr": "Contre-indiqué si allergie aux chrysanthèmes ou herbe à poux; prudence en asthme; âge >= 2 ans; résistance fréquente.",
+        "en": "Contraindicated in chrysanthemum or ragweed allergy; caution in asthma; age >= 2 years; resistance common."
+      },
+      "citationRef": "inspq-pediculicide"
+    },
+    {
+      "id": "wet-combing-conditioner",
+      "line": "special-population",
+      "population": "pregnancy",
+      "medicationInn": "Hair conditioner + fine-tooth nit comb",
+      "route": "Topical",
+      "regimen": {
+        "fr": "Enduire généreusement les cheveux mouillés de revitalisant ordinaire et peigner mèche par mèche au peigne fin aux 3–4 jours pendant 2 semaines (J1, J5, J9, J13, J17)",
+        "en": "Coat wet hair generously with plain conditioner and comb section-by-section with a fine-tooth nit comb every 3–4 days for 2 weeks (Days 1, 5, 9, 13, 17)"
+      },
+      "duration": { "fr": "14 à 17 jours (aux 3–4 jours)", "en": "14 to 17 days (every 3–4 days)" },
+      "cautions": {
+        "fr": "Approche de 1re intention chez < 2 ans et en grossesse/allaitement; excellent complément à tout pédiculicide.",
+        "en": "First-line option for infants < 2 years and during pregnancy/lactation; valuable adjunct with any pediculicide."
+      },
+      "citationRef": "cps-head-lice"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "quebec-no-exclusion-policy",
+      "label": {
+        "fr": "Politique québécoise de non-exclusion en milieu de garde et à l’école : ne pas exclure l’enfant ni exiger l’absence de lentes; aviser discrètement l’établissement, amorcer le traitement le soir même et éviter les contacts tête-à-tête.",
+        "en": "Québec daycare and school no-exclusion policy: do not exclude children for lice or require 'no-nit' clearance; notify facility discreetly, begin treatment that evening, and limit head-to-head contact."
+      },
+      "citationRef": "msss-pediculose"
+    },
+    {
+      "id": "household-screening-and-linen-care",
+      "label": {
+        "fr": "Examiner tous les membres du foyer et traiter simultanément uniquement ceux ayant des poux vivants; laver literie, tuques et serviettes des 48 h à l’eau chaude (>= 54 °C) et sécheuse chaude (ou sceller 10–14 jours en sac fermé); tremper les peignes dans l’eau chaude 5–10 min; proscrire les vaporisateurs insecticides.",
+        "en": "Screen all household contacts and concurrently treat only confirmed live-louse cases; wash recent (48 h) bedding/hats/towels in hot water (>= 54 °C) and high heat dry (or seal in plastic bag 10–14 days); soak combs in hot water 5–10 min; never use environmental insecticide sprays."
+      },
+      "citationRef": "cdc-head-lice"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "fu-24-48h-efficacy",
+      "timeframe": { "fr": "24 à 48 heures après le jour 0", "en": "24 to 48 hours after Day 0" },
+      "criteria": {
+        "fr": "Absence de poux vigoureux et mobiles au peignage humide de contrôle.",
+        "en": "Absence of vigorous moving lice on post-treatment wet-comb check."
+      },
+      "actionIfNotImproved": {
+        "fr": "Si des poux actifs persistent après une application conforme de pyréthrinoïde, changer vers un agent physique non neurotoxique (diméthicone ou myristate d’isopropyle).",
+        "en": "If active live lice persist after proper pyrethroid application, switch to a non-neurotoxic physical agent (dimethicone or isopropyl myristate)."
+      },
+      "citationRef": "inspq-pediculicide"
+    },
+    {
+      "id": "fu-day-9-10-and-14",
+      "timeframe": { "fr": "Jours 9 à 10 (puis contrôle jour 14)", "en": "Days 9 to 10 (plus Day 14 check)" },
+      "criteria": {
+        "fr": "Deuxième application effectuée pour éliminer les nymphes nouvellement écloses avant qu’elles ne pondent; cuir chevelu sans pou vivant au jour 14.",
+        "en": "Repeat treatment completed to kill newly hatched nymphs before egg-laying; scalp free of live lice by Day 14."
+      },
+      "actionIfNotImproved": {
+        "fr": "Vérifier l’observance des contacts familiaux, corriger la technique d’application ou référer vers un médecin si réinfestation réfractaire ou surinfection.",
+        "en": "Audit household contact screening and application technique, or refer to physician for refractory infestation or secondary infection."
+      },
+      "citationRef": "cdc-head-lice"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "confirm-live-lice-not-nits",
+      "label": {
+        "fr": "Confirmer la présence de poux vivants avant tout traitement (ne jamais traiter sur lentes vides seules).",
+        "en": "Confirm live lice before initiating therapy (never treat empty nits alone)."
+      },
+      "citationRef": "inspq-pediculicide"
+    },
+    {
+      "id": "exclude-impetigo-eyelashes-under-2",
+      "label": {
+        "fr": "Écarter impétigo secondaire, adénopathies cervicales, cils/sourcils et vérifier âge/grossesse/asthme.",
+        "en": "Rule out secondary impetigo, cervical nodes, eyelash/eyebrow involvement, and check age/pregnancy/asthma."
+      },
+      "citationRef": "cps-head-lice"
+    },
+    {
+      "id": "counsel-repeat-and-no-exclusion",
+      "label": {
+        "fr": "Rappeler le 2e traitement (J9–10), le peignage humide, l’entretien de la literie et l’absence d’exclusion scolaire au Québec.",
+        "en": "Counsel on Day 9–10 repeat application, wet combing, linen washing, and Québec no-exclusion school policy."
+      },
+      "citationRef": "cdc-head-lice"
+    }
+  ],
+  "actionTemplates": [
+    {
+      "id": "record-lice-assessment",
+      "label": {
+        "fr": "Consigner la confirmation de poux vivants, le choix du pédiculicide et les dates J0/J9–10 au dossier local.",
+        "en": "Record live-louse confirmation, chosen pediculicide, and Day 0/Day 9–10 schedule in local record."
+      }
+    },
+    {
+      "id": "notify-prescriber-if-applicable",
+      "label": {
+        "fr": "Transmettre l’avis de prescription ou de référence médicale au médecin / IPS traitant le cas échéant.",
+        "en": "Send prescription notice or medical referral to treating physician / NP when applicable."
+      }
+    }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-pediculose"
+  ]
+}

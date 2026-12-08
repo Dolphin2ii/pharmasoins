@@ -1,14 +1,16 @@
 // Public/patient theme & FR/EN site language bootstrap. Loaded synchronously from each public
 // page head so preferences apply before first paint. Display preference only, stored locally in
-// this browser (`pharmasoins:theme`, `pharmasoins:lang`). No inline script; page CSP is unchanged.
+// this browser (`pharmasoins:theme`, `pharmasoins:lang`, `ps_text_scale`). No inline script; page CSP is unchanged.
 (function publicThemeAndLang() {
   var THEME_KEY = 'pharmasoins:theme';
   var LANG_KEY = 'pharmasoins:lang';
   var INTAKE_LANG_KEY = 'aipharmagent.intake.lang';
+  var TEXT_SCALE_KEY = 'ps_text_scale';
   var ALLOWED_THEMES = { light: true, dark: true };
   var ALLOWED_LANGS = { fr: true, en: true };
   var currentTheme = 'light';
   var currentLang = 'fr';
+  var currentTextScale = 'normal';
   var cachedFrText = new WeakMap();
   var cachedFrAttr = new WeakMap();
 
@@ -18,6 +20,14 @@
   } catch (error) {
     // Blocked storage keeps the light default; the page must still render.
   }
+
+  try {
+    var storedTextScale = window.localStorage.getItem(TEXT_SCALE_KEY);
+    if (storedTextScale === 'large') currentTextScale = 'large';
+  } catch (error) {
+    // Blocked storage keeps the normal text scale.
+  }
+  if (currentTextScale === 'large') document.documentElement.dataset.textScale = 'large';
 
   try {
     var urlLang = new URLSearchParams(window.location.search).get('lang');
@@ -49,6 +59,20 @@
     var labelLight = btn.dataset.labelLight || 'Passer au mode clair';
     var label = isDark ? labelLight : labelDark;
     btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('title', label);
+  }
+
+  function syncTextScaleButton(btn) {
+    if (!btn) return;
+    var isEn = currentLang === 'en' || document.documentElement.lang === 'en';
+    var labelLarge = isEn ? 'Increase text size' : 'Agrandir le texte';
+    var labelNormal = isEn ? 'Normal text size' : 'Taille de texte normale';
+    btn.dataset.labelLarge = labelLarge;
+    btn.dataset.labelNormal = labelNormal;
+    var isLarge = currentTextScale === 'large';
+    var label = isLarge ? labelNormal : labelLarge;
+    btn.setAttribute('aria-pressed', isLarge ? 'true' : 'false');
     btn.setAttribute('aria-label', label);
     btn.setAttribute('title', label);
   }
@@ -96,14 +120,15 @@
       ['header nav a[href="/patient.html"]', 'Patient'],
       ['header nav a[href="/professionnel.html"]', 'Pharmacist'],
       ['header nav a[href="/documents.html"]', 'Documents'],
+      ['header nav a[href="/don.html"]', 'Donate'],
       ['#title', 'Prepare a consultation. Understand your references.'],
       ['.comment-intro .home-lede', 'Pharmasoins helps patients prepare a consultation request and gives Quebec pharmacists verifiable references. Free. No account for patients.'],
       ['.doc-cards a[href^="/formulaire"] .eyebrow', 'For patients'],
       ['.doc-cards a[href^="/formulaire"] strong', 'Fill out the form'],
       ['.doc-cards a[href^="/formulaire"] span:last-child', 'No account required. Your pharmacist reviews your answers when you present your code.'],
-      ['.doc-cards a[href="/connexion"] .eyebrow', 'For pharmacists'],
-      ['.doc-cards a[href="/connexion"] strong', 'Open dashboard'],
-      ['.doc-cards a[href="/connexion"] span:last-child', 'Receive and track patient requests.'],
+      ['.doc-cards a[href="/tableau"] .eyebrow', 'For pharmacists'],
+      ['.doc-cards a[href="/tableau"] strong', 'Open dashboard'],
+      ['.doc-cards a[href="/tableau"] span:last-child', 'Receive and track patient requests.'],
       ['.doc-cards a[href="#sources"] .eyebrow', 'References & sources'],
       ['.doc-cards a[href="#sources"] strong', 'View sources'],
       ['.doc-cards a[href="#sources"] span:last-child', 'Published excerpts, collection targets, and limits.'],
@@ -123,7 +148,7 @@
       ['footer a[href="/#a-propos"]', 'About'],
       ['footer a[href="#confidentialite"]', 'Privacy & rights'],
       ['footer a[href="/conditions.html"]', 'Terms'],
-      ['footer a[href="/professionnel.html#references"]', 'Back to sources'],
+      ['footer a[href="/professionnel.html"]', 'Pharmacist space'],
       ['footer a[href^="/don"]', 'Donate'],
     ];
     for (var i = 0; i < pairs.length; i += 1) {
@@ -160,6 +185,18 @@
     syncThemeButton(document.getElementById('theme-toggle'));
   }
 
+  function applyTextScale(value, opts) {
+    var persist = Boolean(opts && opts.persist);
+    currentTextScale = value === 'large' ? 'large' : 'normal';
+    if (currentTextScale === 'large') document.documentElement.dataset.textScale = 'large';
+    else delete document.documentElement.dataset.textScale;
+    if (persist) {
+      try { window.localStorage.setItem(TEXT_SCALE_KEY, currentTextScale); } catch (error) { /* display only */ }
+    }
+    syncTextScaleButton(document.getElementById('a11y-text-toggle'));
+    return currentTextScale;
+  }
+
   function applyLang(value, opts) {
     var persist = Boolean(opts && opts.persist);
     currentLang = value === 'en' ? 'en' : 'fr';
@@ -175,6 +212,7 @@
     }
     syncLangButton(document.getElementById('site-lang-toggle'));
     syncThemeButton(document.getElementById('theme-toggle'));
+    syncTextScaleButton(document.getElementById('a11y-text-toggle'));
     applyDocumentsFallback(currentLang);
     try {
       window.dispatchEvent(new CustomEvent('pharmasoins:langchange', { detail: { lang: currentLang } }));
@@ -186,6 +224,12 @@
     get: function getLang() { return currentLang; },
     set: function setLang(next, opts) { return applyLang(next, opts); },
     toggle: function toggleLang() { return applyLang(currentLang === 'en' ? 'fr' : 'en', { persist: true }); },
+  };
+
+  window.pharmasoinsTextScale = {
+    get: function getTextScale() { return currentTextScale; },
+    set: function setTextScale(next, opts) { return applyTextScale(next, opts); },
+    toggle: function toggleTextScale() { return applyTextScale(currentTextScale === 'large' ? 'normal' : 'large', { persist: true }); },
   };
 
   applyTheme(currentTheme);
@@ -207,11 +251,25 @@
         window.pharmasoinsSiteLang.toggle();
       });
     }
+    var textScaleBtn = document.getElementById('a11y-text-toggle');
+    if (textScaleBtn) {
+      syncTextScaleButton(textScaleBtn);
+      textScaleBtn.addEventListener('click', function onTextScaleToggle() {
+        window.pharmasoinsTextScale.toggle();
+      });
+    }
     clearLegacyCookieConsent();
     if (currentLang === 'en' && document.getElementById('site-lang-toggle')) {
       applyLang('en', { persist: false });
     }
   }
+
+  function resyncTextScaleButton() {
+    syncTextScaleButton(document.getElementById('a11y-text-toggle'));
+  }
+
+  window.addEventListener('pharmasoins:langchange', resyncTextScaleButton);
+  window.addEventListener('pharmasoins:sitelang', resyncTextScaleButton);
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

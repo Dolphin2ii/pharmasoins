@@ -1,0 +1,620 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-hemorroides",
+  "title": {
+    "fr": "Hémorroïdes symptomatiques (PL 41 / PL 67)",
+    "en": "Symptomatic Hemorrhoids (Bill 41 / Bill 67)"
+  },
+  "framework": "PL41",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["gastroenterologie", "soins-primaires"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche de triage clinique pour les hémorroïdes externes ou internes non compliquées : exclusion des saignements digestifs graves, thrombose aiguë < 72 h et pathologies colorectales >= 50 ans, prise en charge par fibres solubles, hydratation, bains de siège, PEG 3350 et topiques de courte durée sans vasoconstricteur à risque.",
+    "en": "Structured triage workflow for uncomplicated internal or external hemorrhoids: excludes severe GI bleeding, acute < 72 h thrombosis, and >= 50 y colorectal alarm signs while guiding soluble fiber, hydration, sitz baths, PEG 3350, and short-course topical therapy without unsafe vasoconstrictors."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers l’urgence en présence de rectorragie abondante ou continue, de selles noires goudronneuses (méléna) ou rouge foncé, de pâleur/anémie aiguë, d’étourdissements orthostatiques ou de syncope.",
+      "en": "Call 911 or send immediately to the emergency department for heavy or ongoing rectal bleeding, black tarry stools (melena) or maroon blood, acute pallor/anemia, orthostatic dizziness, or syncope."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour un triage infirmier hors des heures d’ouverture en l’absence de signe hémorragique ou infectieux grave.",
+      "en": "Direct to Info-Santé 811 for after-hours nursing triage when severe bleeding or infectious emergency signs are absent."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from MedSask Minor Ailments Hemorrhoids guidance, Health Canada Drug Product Database (DPD) anorectal and laxative monographs, and OPQ Québec pharmacy practice guidelines.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "Dans le cadre de la Loi 41 / Loi 31 et de la transition vers le projet de loi 67, le pharmacien communautaire peut évaluer des symptômes hémorroïdaires bénins chez l’adulte admissible, recommander les soins de soutien et prescrire un traitement topique ciblé de courte durée lorsqu’aucun critère d’exclusion n’est présent.",
+      "en": "Under Québec Bill 41 / Bill 31 transitioning into Bill 67, community pharmacists may assess benign hemorrhoidal symptoms in eligible adults, counsel on bowel-habit support, and prescribe short-course topical therapy when exclusion criteria are absent."
+    },
+    "prerequisites": [
+      {
+        "id": "adult-18-plus-typical-symptoms",
+        "label": {
+          "fr": "Patient adulte (>= 18 ans) présentant un prurit, un inconfort anal ou un saignement rouge vif minime typique d’hémorroïdes bénignes.",
+          "en": "Adult patient (>= 18 years) with perianal pruritus, discomfort, or minimal bright-red streaking typical of benign hemorrhoids."
+        },
+        "citationRef": "medsask-hemorrhoids"
+      },
+      {
+        "id": "alarm-and-vasoconstrictor-screened",
+        "label": {
+          "fr": "Absence de drapeau rouge digestif ou périnéal et vérification des contre-indications aux vasoconstricteurs topiques et corticoïdes locaux.",
+          "en": "Absence of GI or perianal alarm features plus screening for topical vasoconstrictor and corticosteroid contraindications."
+        },
+        "citationRef": "health-canada-dpd"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "pediatric-under-18",
+        "label": {
+          "fr": "Âge inférieur à 18 ans (pathologie rare en pédiatrie nécessitant d’exclure fissure, polype ou maladie inflammatoire intestinale).",
+          "en": "Age under 18 years (uncommon in youth; physician evaluation required to exclude fissure, polyp, or inflammatory bowel disease)."
+        },
+        "citationRef": "medsask-hemorrhoids"
+      },
+      {
+        "id": "age-50-new-bleed-or-cancer-risk",
+        "label": {
+          "fr": "Premier épisode de rectorragie à >= 50 ans, perte de poids involontaire, modification persistante du transit ou anémie inexpliquée.",
+          "en": "New-onset rectal bleeding at age >= 50 years, unintentional weight loss, persistent bowel-habit change, or unexplained anemia."
+        },
+        "citationRef": "medsask-hemorrhoids"
+      },
+      {
+        "id": "thrombosis-abscess-or-fissure",
+        "label": {
+          "fr": "Thrombose hémorroïdaire aiguë très douloureuse < 72 h (fenêtre chirurgicale), fièvre, abcès périanal, fissure anale sévère ou prolapsus irréductible.",
+          "en": "Acutely thrombosed severe pain < 72 h (surgical excision window), fever, perianal abscess, severe anal fissure, or irreducible prolapse."
+        },
+        "citationRef": "medsask-hemorrhoids"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner la nature des saignements, la durée des symptômes, l’exclusion des signaux d’alarme (>= 50 ans, thrombose < 72 h, abcès), les antécédents CV/grossesse/IMAO et la limite de <= 7 jours du stéroïde topique.",
+        "en": "Document bleeding character, symptom duration, alarm-sign screening (>= 50 y, < 72 h thrombosis, abscess), CV/pregnancy/MAOI check, and the <= 7-day topical steroid cap."
+      },
+      {
+        "fr": "Transmettre un avis au médecin traitant ou à l’IPS lorsqu’une ordonnance est initiée ou qu’une référence diagnostique est requise.",
+        "en": "Send clinical notification to the treating physician or NP when initiating a prescription or referring for diagnostic workup."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Alignement réglementaire PL 41 / PL 31 -> PL 67 (entrée en vigueur le 2026-12-09 selon les décrets 1340-2026 et 1341-2026) : vérifier les exigences de diagnostic antérieur ou de trouble mineur applicables à la date de consultation ainsi que les codes RAMQ/AQPP en vigueur.",
+      "en": "Regulatory alignment PL 41 / PL 31 -> Bill 67 (effective 2026-12-09 under Orders 1340-2026 and 1341-2026): verify prior-diagnosis or minor-ailment eligibility rules applicable at the date of care alongside active RAMQ/AQPP billing rules."
+    }
+  },
+  "citations": [
+    {
+      "id": "medsask-hemorrhoids",
+      "authority": "MedSask",
+      "title": "Minor Ailment and Self-Care Guidelines — Hemorrhoids (University of Saskatchewan)",
+      "url": "https://medsask.usask.ca/professional-practice/minor-ailment-guidelines.php",
+      "publishedDate": "2024-07-29"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Monographies canadiennes (préparations anorectales et laxatifs osmotiques)",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "severe_bleed_or_hemodynamic",
+      "type": "boolean",
+      "label": {
+        "fr": "Saignement rectal abondant/continu, sang foncé ou selles noires (méléna), étourdissements, pâleur ou suspicion d’anémie ?",
+        "en": "Severe or ongoing rectal bleeding, dark/maroon blood or black tarry stools (melena), dizziness, pallor, or suspected anemia?"
+      }
+    },
+    {
+      "id": "acute_thrombosis_under_72h",
+      "type": "boolean",
+      "label": {
+        "fr": "Douleur anale aiguë intense d’apparition brutale (< 72 h) avec masse périanale ferme et violacée (thrombose externe aiguë) ?",
+        "en": "Sudden severe anal pain (< 72 h onset) with a firm, tender bluish perianal lump (suspected acute thrombosis)?"
+      }
+    },
+    {
+      "id": "abscess_fissure_or_fever",
+      "type": "boolean",
+      "label": {
+        "fr": "Fièvre, écoulement purulent, masse fluctuante (abcès périanal) ou douleur déchirante vive durant/après la selle (fissure) ?",
+        "en": "Fever, purulent drainage, fluctuant swelling (perianal abscess), or sharp tearing pain during/after defecation (fissure)?"
+      }
+    },
+    {
+      "id": "colorectal_red_flags",
+      "type": "boolean",
+      "label": {
+        "fr": "Âge >= 50 ans avec saignement rectal nouveau, perte de poids involontaire, changement persistant du transit ou antécédent familial colorectal/MII ?",
+        "en": "Age >= 50 years with new rectal bleeding, unintended weight loss, persistent bowel-habit change, or family history of colorectal cancer/IBD?"
+      }
+    },
+    {
+      "id": "prolapsed_irreducible_or_prolonged",
+      "type": "boolean",
+      "label": {
+        "fr": "Prolapsus hémorroïdaire irréductible/étranglé ou symptômes/saignements persistant > 7 jours malgré les soins ?",
+        "en": "Irreducible/strangulated prolapsed tissue or bleeding/symptoms persisting > 7 days despite self-care?"
+      }
+    },
+    {
+      "id": "pregnant_or_lactating",
+      "type": "boolean",
+      "label": { "fr": "Grossesse en cours ou allaitement ?", "en": "Currently pregnant or breastfeeding?" },
+      "showWhen": { "sex": ["female", "other", "undisclosed"] }
+    },
+    {
+      "id": "vasoconstrictor_contraindications",
+      "type": "boolean",
+      "label": {
+        "fr": "Hypertension artérielle, coronaropathie (MCAS), hyperthyroïdie, glaucome à angle fermé, rétention urinaire ou prise d’IMAO (<= 14 j) ?",
+        "en": "Hypertension, coronary artery disease (CAD), hyperthyroidism, narrow-angle glaucoma, urinary retention, or MAOI use (<= 14 d)?"
+      }
+    },
+    {
+      "id": "anorectal_infection_or_allergy",
+      "type": "boolean",
+      "label": {
+        "fr": "Infection périanale active (fongique, virale, bactérienne), ulcération ouverte ou allergie aux corticostéroïdes/anesthésiques locaux ?",
+        "en": "Active perianal infection (fungal, viral, bacterial), open ulceration, or allergy to topical steroids or local anesthetics?"
+      }
+    },
+    {
+      "id": "constipation_or_straining",
+      "type": "boolean",
+      "label": {
+        "fr": "Selles dures, constipation ou efforts de poussée fréquents lors de la défécation ?",
+        "en": "Hard stools, constipation, or frequent straining during bowel movements?"
+      }
+    },
+    {
+      "id": "typical_uncomplicated_hemorrhoids",
+      "type": "boolean",
+      "label": {
+        "fr": "Présentation compatible avec hémorroïdes bénignes (traces rouge vif sur le papier, prurit anal, gêne légère ou tuméfaction réductible) ?",
+        "en": "Presentation consistent with uncomplicated hemorrhoids (bright-red streaks on tissue, itching, mild soreness, or reducible swelling)?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "severe-rectal-bleeding-or-melena",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Saignement rectal abondant/foncé, méléna, anémie symptomatique ou étourdissements — urgence 911 immédiate.",
+        "en": "Heavy or dark rectal bleeding, melena, symptomatic anemia, or dizziness — immediate 911 emergency care."
+      },
+      "when": { "questionId": "severe_bleed_or_hemodynamic", "equals": true },
+      "citationRef": "medsask-hemorrhoids"
+    },
+    {
+      "code": "acutely-thrombosed-under-72h",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Thrombose hémorroïdaire aiguë sévère (< 72 h) — référence urgente le jour même (fenêtre optimale d’excision chirurgicale).",
+        "en": "Acutely thrombosed painful hemorrhoid (< 72 h) — same-day urgent medical referral (surgical excision window)."
+      },
+      "when": { "questionId": "acute_thrombosis_under_72h", "equals": true },
+      "citationRef": "medsask-hemorrhoids"
+    },
+    {
+      "code": "perianal-abscess-fissure-or-fever",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Fièvre, suspicion d’abcès périanal ou fissure anale aiguë sévère — examen médical le jour même requis.",
+        "en": "Fever, suspected perianal abscess, or severe anal fissure — same-day physician assessment required."
+      },
+      "when": { "questionId": "abscess_fissure_or_fever", "equals": true },
+      "citationRef": "medsask-hemorrhoids"
+    },
+    {
+      "code": "age-50-new-bleed-or-cancer-warning",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Saignement nouveau >= 50 ans, perte de poids ou changement du transit — investigation médicale (coloscopie) requise.",
+        "en": "New bleeding at age >= 50 y, weight loss, or bowel-habit change — medical diagnostic workup required."
+      },
+      "when": { "questionId": "colorectal_red_flags", "equals": true },
+      "citationRef": "medsask-hemorrhoids"
+    },
+    {
+      "code": "pediatric-under-18",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Patient de moins de 18 ans — orientation médicale requise pour exclure une cause pédiatrique sous-jacente.",
+        "en": "Patient under 18 years — medical referral required to exclude underlying pediatric causes."
+      },
+      "when": { "questionId": "age_years", "lte": 17.9 },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "prolapsed-or-refractory-7d",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Prolapsus irréductible ou symptômes persistant > 7 jours — consultation médicale requise.",
+        "en": "Irreducible prolapse or symptoms persisting > 7 days — medical consultation required."
+      },
+      "when": { "questionId": "prolapsed_irreducible_or_prolonged", "equals": true },
+      "citationRef": "medsask-hemorrhoids"
+    },
+    {
+      "code": "phenylephrine-pregnancy-avoidance",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Grossesse ou allaitement — ÉVITER la phényléphrine topique; privilégier psyllium, hydratation, bains de siège, PEG 3350 et barrière au zinc (ou hydrocortisone <= 7 j si indiqué).",
+        "en": "Pregnancy or lactation — STRICTLY AVOID topical phenylephrine; favor psyllium, hydration, sitz baths, PEG 3350, and zinc barrier (or <= 7 d hydrocortisone if needed)."
+      },
+      "when": { "questionId": "pregnant_or_lactating", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "phenylephrine-cv-maoi-avoidance",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "HTA, coronaropathie (MCAS), hyperthyroïdie, glaucome ou IMAO — ÉVITER STRICTEMENT la phényléphrine topique (absorption systémique vasopressive).",
+        "en": "Hypertension, CAD, hyperthyroidism, glaucoma, or MAOI use — STRICTLY AVOID topical phenylephrine due to systemic vasoconstrictor risk."
+      },
+      "when": { "questionId": "vasoconstrictor_contraindications", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "topical-infection-or-allergy-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Infection locale ou allergie topique — proscrire l’hydrocortisone sur peau infectée et éviter les anesthésiques locaux sensibilisants.",
+        "en": "Local infection or topical allergy — avoid hydrocortisone on infected skin and avoid sensitizing local anesthetics."
+      },
+      "when": { "questionId": "anorectal_infection_or_allergy", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "constipation-straining-priority",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Constipation ou efforts de poussée — associer prioritairement psyllium (avec >= 250 mL d’eau), PEG 3350, hydratation 1,5–2 L/j et correction posturale aux toilettes.",
+        "en": "Constipation or straining present — prioritize soluble fiber (psyllium with >= 250 mL fluid), PEG 3350, 1.5–2 L/day hydration, and toilet posture optimization."
+      },
+      "when": { "questionId": "constipation_or_straining", "equals": true },
+      "citationRef": "medsask-hemorrhoids"
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-bleeding-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence immédiate / 911", "en": "Immediate emergency referral / 911" },
+      "rationale": {
+        "fr": "Saignement rectal abondant/foncé, méléna ou retentissement hémodynamique/anémie aiguë exigeant une évaluation hospitalière urgente.",
+        "en": "Brisk/dark rectal bleeding, melena, or hemodynamic/anemic compromise requiring immediate emergency care."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "medsask-hemorrhoids"
+    },
+    {
+      "id": "same-day-surgical-or-diagnostic-referral",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même", "en": "Same-day medical referral" },
+      "rationale": {
+        "fr": "Âge < 18 ans, thrombose aiguë < 72 h (fenêtre chirurgicale), suspicion d’abcès/fissure/fièvre ou saignement nouveau >= 50 ans / perte de poids / trouble du transit.",
+        "en": "Age < 18 y, acute < 72 h thrombosis (surgical window), suspected abscess/fissure/fever, or new bleed >= 50 y / weight loss / bowel change."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "medsask-hemorrhoids"
+    },
+    {
+      "id": "refractory-or-prolapsed-referral",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Référence médicale (symptômes > 7 j ou prolapsus irréductible)", "en": "Medical referral (> 7 d persistence or irreducible prolapse)" },
+      "rationale": {
+        "fr": "Prolapsus ne se réduisant pas ou persistance au-delà de 7 jours nécessitant une évaluation proctologique ou endoscopique.",
+        "en": "Irreducible prolapse or symptoms unresolved beyond 7 days requiring physician/specialist examination."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-72h" }] },
+      "citationRef": "medsask-hemorrhoids"
+    },
+    {
+      "id": "initiate-hemorrhoid-with-laxative-support",
+      "priority": 35,
+      "outcome": "initiate-therapy",
+      "label": {
+        "fr": "Traitement du transit (psyllium / PEG 3350) + bains de siège + topique courte durée (<= 7 j)",
+        "en": "Bowel-softening regimen (psyllium / PEG 3350) + sitz baths + short-course topical care (<= 7 d)"
+      },
+      "rationale": {
+        "fr": "Hémorroïdes bénignes accompagnées de constipation/poussée : corriger impérativement la dureté des selles (psyllium ou PEG 3350 + hydratation) avec bains de siège et topique <= 7 j (exclure phényléphrine si grossesse/HTA/MCAS/IMAO).",
+        "en": "Uncomplicated hemorrhoids driven by constipation/straining: prioritize stool softening (psyllium or PEG 3350 + fluids) alongside sitz baths and <= 7 d topical therapy (avoid phenylephrine in pregnancy/HTN/CAD/MAOI)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "typical_uncomplicated_hemorrhoids", "equals": true },
+          { "questionId": "anorectal_infection_or_allergy", "equals": false },
+          { "questionId": "constipation_or_straining", "equals": true }
+        ]
+      },
+      "citationRef": "medsask-hemorrhoids"
+    },
+    {
+      "id": "initiate-short-course-hemorrhoid-care",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": {
+        "fr": "Mesures hygiéno-diététiques + traitement topique courte durée (<= 7 j)",
+        "en": "Bowel/sitz-bath regimen + short-course topical therapy (<= 7 d)"
+      },
+      "rationale": {
+        "fr": "Adulte avec hémorroïdes bénignes sans drapeau rouge ni infection : associer psyllium, hydratation, bains de siège (+/- PEG 3350) et topique hydrocortisone/pramoxine <= 7 j ou barrière au zinc (exclure phényléphrine si grossesse, HTA, MCAS ou IMAO).",
+        "en": "Adult with uncomplicated hemorrhoids and no red flags/infection: combine psyllium, hydration, sitz baths (+/- PEG 3350), and <= 7 d hydrocortisone/pramoxine or zinc barrier (strictly avoid phenylephrine in pregnancy, HTN, CAD, or MAOI use)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "typical_uncomplicated_hemorrhoids", "equals": true },
+          { "questionId": "anorectal_infection_or_allergy", "equals": false }
+        ]
+      },
+      "citationRef": "medsask-hemorrhoids"
+    },
+    {
+      "id": "barrier-and-bowel-support-only",
+      "priority": 50,
+      "outcome": "observation-supportive",
+      "label": {
+        "fr": "Soins de soutien sans corticoïde (fibres, bains de siège, barrière au zinc) et avis médical si infection",
+        "en": "Steroid-free supportive care (fiber, sitz baths, zinc barrier) and medical check if infection suspected"
+      },
+      "rationale": {
+        "fr": "Infection périanale ou allergie aux stéroïdes/anesthésiques : éviter l’hydrocortisone et les anesthésiques locaux; soutenir le transit et vérifier la peau périnéale.",
+        "en": "Perianal infection or steroid/anesthetic allergy: avoid topical steroids and sensitizing anesthetics; optimize stool softness and monitor skin."
+      },
+      "when": {
+        "all": [
+          { "questionId": "typical_uncomplicated_hemorrhoids", "equals": true },
+          { "questionId": "anorectal_infection_or_allergy", "equals": true }
+        ]
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "supportive-lifestyle-fallback",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": {
+        "fr": "Mesures conservatrices (fibres, hydratation, bains de siège) et réévaluation diagnostique",
+        "en": "Conservative measures (fiber, hydration, sitz baths) and diagnostic confirmation"
+      },
+      "rationale": {
+        "fr": "Symptômes peu caractéristiques sans critère d’urgence; recommander les mesures non pharmacologiques de base et orienter vers un médecin si le tableau demeure incertain.",
+        "en": "Atypical presentation without urgent features; initiate conservative bowel care and advise medical evaluation if diagnosis remains unclear."
+      },
+      "when": { "fallback": true },
+      "citationRef": "medsask-hemorrhoids"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "psyllium-soluble-fiber",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Psyllium",
+      "route": "PO",
+      "regimen": {
+        "fr": "3,4 à 10 g/jour (ex. 1 c. à thé ~3,4 g dans 240 mL d’eau 1 à 3 fois/jour, titrer graduellement)",
+        "en": "3.4 to 10 g/day (e.g., 1 tsp ~3.4 g in 240 mL water 1 to 3 times daily, titrated gradually)"
+      },
+      "duration": { "fr": "Usage quotidien continu pour prévenir les récidives", "en": "Daily ongoing maintenance to prevent recurrence" },
+      "cautions": {
+        "fr": "Boire immédiatement avec >= 250 mL d’eau pour éviter une occlusion œsophagienne ou fécale; espacer d’au moins 2 heures des autres médicaments oraux.",
+        "en": "Drink immediately with >= 250 mL fluid to prevent choking or impaction; separate by at least 2 hours from other oral drugs."
+      },
+      "citationRef": "medsask-hemorrhoids"
+    },
+    {
+      "id": "peg-3350-osmotic-laxative",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Macrogol (Polyethylene glycol 3350)",
+      "route": "PO",
+      "regimen": {
+        "fr": "17 g dissous dans 240 mL de liquide PO DIE jusqu’à obtention de selles molles formées sans poussée",
+        "en": "17 g dissolved in 240 mL liquid PO once daily until soft, easy-to-pass stools are achieved"
+      },
+      "duration": { "fr": "Courte durée (7 à 14 jours) ou selon évaluation", "en": "Short term (7 to 14 days) or as needed" },
+      "cautions": {
+        "fr": "Laxatif osmotique non irritant privilégié durant la grossesse et chez l’aîné; suspendre en cas de diarrhée liquide ou de douleur abdominale inexpliquée.",
+        "en": "Non-irritant osmotic laxative favored in pregnancy and older adults; hold if watery diarrhea or unexplained abdominal pain develops."
+      },
+      "citationRef": "medsask-hemorrhoids"
+    },
+    {
+      "id": "hydrocortisone-pramoxine-topical",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Hydrocortisone / Pramoxine (or Cinchocaine)",
+      "route": "Rectal / Topical",
+      "regimen": {
+        "fr": "Onguent ou crème (hydrocortisone 0,5–1 % +/- pramoxine 1 %) en couche mince ou 1 suppositoire BID–TID et après chaque selle",
+        "en": "Ointment/cream (hydrocortisone 0.5–1% +/- pramoxine 1%) applied thinly or 1 rectal suppository BID–TID and after bowel movements"
+      },
+      "duration": { "fr": "Maximum strict de 7 jours consécutifs", "en": "Strict maximum of 7 consecutive days" },
+      "maxDose": { "fr": "Ne pas dépasser 7 jours d’application de corticostéroïde", "en": "Do not exceed 7 days of corticosteroid therapy" },
+      "cautions": {
+        "fr": "MISE EN GARDE : > 7 jours risque atrophie muqueuse. Risque élevé d’allergie de contact/sensibilisation aux anesthésiques locaux (cinchocaïne/dibucaïne) et d’absorption systémique muqueuse en grossesse/allaitement (privilégier l’oxyde de zinc; éviter sur muqueuse ulcérée ou infectée).",
+        "en": "WARNING: > 7 days risks mucosal atrophy. Contact sensitization risk with local anesthetics (cinchocaine/dibucaine) and systemic mucosal absorption in pregnancy/lactation (prefer zinc oxide first-line in pregnancy; avoid on ulcerated/infected mucosa)."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "zinc-oxide-barrier",
+      "line": "supportive",
+      "population": "all",
+      "medicationInn": "Zinc oxide",
+      "route": "Topical / Rectal",
+      "regimen": {
+        "fr": "Onguent ou suppositoire à l’oxyde de zinc (+/- pramoxine) BID–TID et après la toilette périanale",
+        "en": "Zinc oxide ointment or suppository (+/- pramoxine) BID–TID and after gentle perianal cleansing"
+      },
+      "duration": { "fr": "7 à 14 jours selon les symptômes", "en": "7 to 14 days as needed for soothing protection" },
+      "cautions": {
+        "fr": "Option sans stéroïde ni vasoconstricteur adaptée à la grossesse, à l’allaitement et aux patients hypertendus/cardiaques.",
+        "en": "Steroid-free and vasoconstrictor-free barrier option suited to pregnancy, lactation, and hypertensive/cardiac patients."
+      },
+      "citationRef": "medsask-hemorrhoids"
+    },
+    {
+      "id": "acetaminophen-perianal-pain",
+      "line": "supportive",
+      "population": "all",
+      "medicationInn": "Acetaminophen",
+      "route": "PO",
+      "regimen": { "fr": "500 à 1000 mg PO q4–6h PRN pour l’inconfort périanal aigu", "en": "500 to 1000 mg PO q4–6h PRN for acute perianal discomfort" },
+      "duration": { "fr": "Courte durée (3 à 7 jours)", "en": "Short term (3 to 7 days)" },
+      "maxDose": { "fr": "Maximum 4000 mg/24 h toutes sources confondues (réduire si hépatopathie)", "en": "Max 4000 mg/24 h from all sources (reduce in liver impairment)" },
+      "cautions": {
+        "fr": "Privilégier l’acétaminophène aux AINS oraux en présence de saignements hémorroïdaires afin de ne pas majorer le risque hémorragique.",
+        "en": "Prefer acetaminophen over oral NSAIDs when rectal bleeding is present to avoid worsening mucosal bleeding."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "phenylephrine-topical-restricted",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Phenylephrine",
+      "route": "Rectal / Topical",
+      "regimen": {
+        "fr": "Onguent ou suppositoire 0,25 % BID–QID (jusqu’à 4 applications/jour après les selles) seulement si aucun autre agent n’est approprié",
+        "en": "0.25% ointment or suppository BID–QID (up to 4 times/day after bowel movements) only when safer options are unsuitable"
+      },
+      "duration": { "fr": "Maximum 7 jours", "en": "Maximum 7 days" },
+      "cautions": {
+        "fr": "CONTRE-INDIQUÉ / À PROSCRIRE en grossesse, hypertension, coronaropathie (MCAS), hyperthyroïdie, glaucome à angle fermé, rétention urinaire/HBP ou prise d’IMAO (absorption systémique possible).",
+        "en": "STRICTLY AVOID in pregnancy, hypertension, CAD, hyperthyroidism, narrow-angle glaucoma, urinary retention/BPH, or MAOI use due to systemic absorption."
+      },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "warm-sitz-baths",
+      "label": {
+        "fr": "Bains de siège à l’eau tiède pendant 10 à 15 minutes, 2 à 3 fois par jour et après les selles (sans savon parfumé ni sel irritant), suivis d’un séchage en tamponnant doucement.",
+        "en": "Warm water sitz baths for 10 to 15 minutes, 2 to 3 times daily and after bowel movements (avoid scented soaps/irritants), followed by gentle patting dry."
+      },
+      "citationRef": "medsask-hemorrhoids"
+    },
+    {
+      "id": "hydration-fiber-and-toilet-hygiene",
+      "label": {
+        "fr": "Hydratation de 1,5 à 2 L/jour (sauf restriction liquidienne), alimentation riche en fibres (25–35 g/j), éviter de retenir les selles ou de forcer, limiter le temps assis (< 5 min) et surélever les pieds (marchepied).",
+        "en": "Hydrate 1.5 to 2 L/day (unless fluid-restricted), target 25–35 g/day dietary fiber, avoid straining or delaying defecation, limit toilet sitting (< 5 min), and use a footstool."
+      },
+      "citationRef": "medsask-hemorrhoids"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "fu-48-72h-symptom-check",
+      "timeframe": { "fr": "48 à 72 heures", "en": "48 to 72 hours" },
+      "criteria": {
+        "fr": "Diminution de la douleur, du prurit et des saignements, tolérance digestive du psyllium/PEG 3350 et selles molles sans poussée.",
+        "en": "Improvement in pain, itching, and bleeding; GI tolerance of psyllium/PEG 3350 with soft non-strained stools."
+      },
+      "actionIfNotImproved": {
+        "fr": "Référer le jour même si apparition d’une douleur aiguë brutale (< 72 h thrombose), de fièvre, de rectorragie abondante ou d’échec au ramollissement des selles.",
+        "en": "Refer same-day if sudden severe pain (< 72 h thrombosis), fever, heavy bleeding, or persistent constipation occurs."
+      },
+      "citationRef": "medsask-hemorrhoids"
+    },
+    {
+      "id": "fu-7-days-steroid-stop",
+      "timeframe": { "fr": "7 jours (arrêt du corticostéroïde topique)", "en": "7 days (topical steroid stop point)" },
+      "criteria": {
+        "fr": "Résolution des symptômes aigus et arrêt impératif de l’hydrocortisone topique à J7 pour prévenir l’atrophie cutanée.",
+        "en": "Resolution of acute symptoms and mandatory discontinuation of topical hydrocortisone by day 7 to prevent skin atrophy."
+      },
+      "actionIfNotImproved": {
+        "fr": "Orienter vers un médecin pour examen anorectal/coloscopie si les saignements ou la gêne persistent au-delà de 7 jours ou récidivent fréquemment.",
+        "en": "Refer to a physician for anorectal exam or endoscopy if bleeding or pain persists past 7 days or recurs frequently."
+      },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "verify-gi-bleed-and-age50",
+      "label": {
+        "fr": "Exclure méléna/saignement abondant, patient < 18 ans, thrombose aiguë < 72 h, abcès/fissure et nouveau saignement >= 50 ans.",
+        "en": "Exclude melena/brisk bleeding, age < 18 y, acute < 72 h thrombosis, abscess/fissure, and new bleeding >= 50 y."
+      },
+      "citationRef": "medsask-hemorrhoids"
+    },
+    {
+      "id": "screen-phenylephrine-and-steroid-cap",
+      "label": {
+        "fr": "Proscrire la phényléphrine topique si grossesse, HTA, MCAS ou IMAO, et fixer la limite de <= 7 jours pour tout corticoïde local.",
+        "en": "Avoid topical phenylephrine in pregnancy, HTN, CAD, or MAOI use, and enforce <= 7-day duration on topical steroids."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "pair-fiber-peg-and-sitz-baths",
+      "label": {
+        "fr": "Associer fibres solubles (psyllium), hydratation, bains de siège et PEG 3350 au besoin pour corriger l’effort de poussée.",
+        "en": "Pair soluble fiber (psyllium), hydration, sitz baths, and PEG 3350 as needed to eliminate straining."
+      },
+      "citationRef": "medsask-hemorrhoids"
+    }
+  ],
+  "actionTemplates": [
+    {
+      "id": "record-hemorrhoid-assessment",
+      "label": {
+        "fr": "Consigner le triage des drapeaux rouges, le contrôle CV/grossesse/IMAO et la limite de 7 jours au dossier local chiffré.",
+        "en": "Document red-flag screening, CV/pregnancy/MAOI check, and 7-day topical limit in local encrypted chart."
+      }
+    },
+    {
+      "id": "notify-primary-prescriber",
+      "label": {
+        "fr": "Transmettre l’avis de prescription ou de référence proctologique/colorectale au médecin traitant ou à l’IPS.",
+        "en": "Send prescribing or diagnostic referral notice to the treating physician or NP."
+      }
+    }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-hemorroides"
+  ]
+}

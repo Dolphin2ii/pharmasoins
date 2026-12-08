@@ -1,0 +1,186 @@
+# Pharmasoins Clean-Room Context Graph & Protocol Build Report
+
+> **Clinical & Legal Restraint Notice:** All 55 authored protocols in `protocols/conditions/` and in the `pharmasoins` DKG Shared Working Memory (SWM) carry `verificationStatus: "community-proposed"` and `curationLabel: "automatically curated; not human verified"`. Neither compilation nor publication constitutes automated clinical validation, Law 25 certification, or RAMQ billing adjudication. Every protocol preserves explicit **911** emergency routing and **Info-Santé 811** notices, and every clinical decision must be verified at the point of care by a licensed Quebec pharmacist against official primary authorities (OPQ, INESSS, MSSS/INSPQ, Santé Canada, RAMQ).
+
+---
+
+## 1. Executive Summary & Live Infrastructure State
+
+- **Context Graph ID:** `0x6c6ad1453153ea0dc5e0c86524e1756aa279C1Ad/pharmasoins` (public SWM, clean-room ontology namespace `https://pharmasoins.ca/ontology#`; MCP `graph_info` `contextGraphId: "pharmasoins"`).
+- **Blue/Green Production Cutover & Wave 2–3 Readiness (`https://pharmasoins.ca/mcp`):** Cut over `server.mjs` (`pharmasoins` v0.3.0 with `search_protocols` pagination `limit <= 100` and `offset`), `scripts/dkg.mjs`, `pharmasoins-graph.mjs`, `query-guard.mjs`, `scripts/readiness.mjs`, `site/agent.html`, `site/llms.txt`, `docs/mcp-ai-harnesses.md`, and `docs/examples/mcp/generic-streamable-http.json` to `pharmasoins` as primary context graph while retaining `legacyArchiveContextGraphId: "aipharmagent"` as a read-only archive. Deployed updated runtime files to the production node (`aipharmagent-mcp.service` active); updated `site/agent.html` and `site/llms.txt` will go live on Cloudflare Pages when this branch is pushed/merged.
+- **Primary Citation URL Audit & Clean-Replace Republish (`scripts/verify-citation-urls.mjs`):** Audited all `201` unique protocol and catalog reference URLs, repaired `14` stale/404 URLs across `13` protocol JSONs and `1` catalog entry to verified live primary sources (`0` HTTP `404`/`410` remaining), and clean-replaced the `14` updated KAs (`7,117` triples) into live `pharmasoins` DKG SWM with `0` duplicate `ps:protocolSha256` hashes.
+- **Clean-Replace DKG Lifecycle Fix (`scripts/compile-protocols-to-dkg.mjs`):** Updated `pushCompiledAssetsOverSsh()` to detect multi-hash or drifted `ps:protocolSha256` entries via `Map<string, Set<string>>` and execute the DKG v10 clean-replace sequence (`dkg ka pull-from --layer swm --on-conflict replace` → `dkg ka discard` → `dkg ka create --share`), eliminating duplicate SWM triples across updated protocols.
+- **Legacy `aipharmagent` Writers Isolated (`DKG edge host`):** Confirmed via systemd status that all four automated writer timers (`aipharmagent-curator.timer`, `aipharmagent-ingest.timer`, `aipharmagent-topics.timer`, `aipharmagent-check.timer`) remain `disabled` and `inactive`, while live runtime services (`dkg.service`, `aipharmagent-mcp.service`, `pharmasoins-mcp-tunnel.service`) remain `active`.
+- **Santé Canada DPD Enrichment (`scripts/build-dpd-for-protocols.mjs`):** Added bidirectional FR/EN `INN_SYNONYM_GROUPS`, salt/dosage stopword filtering, non-drug advisory exclusions, human-only scope enforcement, and marketed product preference under **Open Government Licence – Canada (Version 2.0)**. Fetched **160 human DPD products** (`60` seed + `100` extra, `0` seed errors, `rateLimitedAborted: false`), matching **187 / 210** protocol `medicationInn` entries (`23` unmatched entries are primarily non-DIN NHPs, devices, barrier pastes, oral rehydration salts, and supportive/behavioral items).
+
+---
+
+## 2. Live `pharmasoins` SWM Graph Metrics (Verified SPARQL Counts)
+
+Queried directly from `0x6c6ad1453153ea0dc5e0c86524e1756aa279C1Ad/pharmasoins` (`--include-shared-memory`) across `/_shared_memory/` named graphs:
+
+| Metric | Live SWM Count |
+|---|---:|
+| SWM Named Asset Graphs | **58** (`55` protocols + `1` ontology header + `1` references catalog + `1` DPD products) |
+| Total RDF Triples (SWM) | **31,653** |
+| Total Distinct Subjects (SWM) | **3,826** |
+| Duplicate / Drifted `ps:protocolSha256` Hashes | **0** |
+| Distinct Linked `ps:matchesMedicationInn` Values | **187** |
+
+### Breakdown by `rdf:type`
+
+| RDF Class (`https://pharmasoins.ca/ontology#...`) | Distinct Subjects |
+|---|---:|
+| `IntakeQuestion` | 645 |
+| `RedFlagRule` | 463 |
+| `DecisionNode` | 448 |
+| `TherapeuticRegimen` | 287 |
+| `CalculatorItem` | 229 |
+| `PrimaryCitation` | 229 |
+| `ChecklistItem` | 182 |
+| `LegalExclusion` | 169 |
+| `ProductMetadata` (Health Canada DPD, OGL-Canada v2.0) | 160 |
+| `Prerequisite` | 124 |
+| `NonPharmacologicMeasure` | 121 |
+| `FollowUpMilestone` | 116 |
+| `ActionTemplate` | 111 |
+| `ReferenceCatalogEntry` | 110 |
+| `DocumentationRequirement` | 108 |
+| `CalculatorBand` | 98 |
+| `ExternalCatalogLink` | 79 |
+| `RegulatoryEligibility` | 55 |
+| `ClinicalProtocol` | 55 |
+| `ClinicalCalculator` | 36 |
+| `OntologyHeader` | 1 |
+
+---
+
+## 3. Clean-Room, Schema & Verification Gate Results
+
+| Check / Suite | Scope | Result |
+|---|---|---|
+| `node scripts/validate-protocols.mjs` | All `56` condition files (`55` v2 protocols + `1` v1 starter template) & `5` RAMQ codes | **PASS** (`ok: true`, `errors: []`) |
+| `node scripts/audit-protocols.mjs --summary` (against private ABCPQ corpus) | `56` condition files vs `46` private corpus documents (8-word shingle overlap, forbidden host/boilerplate guard, `urgent-911` routing check) | **PASS** (`56/56` passed, `0` failures, `0` warnings) |
+| Localized string & empty-default scan (`55` v2 protocols) | All FR/EN strings `<= 480` chars; empty `{}` answers never emit `initiate-therapy` or `adjust-therapy` | **PASS** (`flags: 0`, `maxOverall: 474`) |
+| `npm run check` | Repository syntax check (`scripts/check.mjs`) | **PASS** (`205` files OK) |
+| `node scripts/build-pages.mjs` | Static Cloudflare Pages bundle build | **PASS** (`82` entries written to `dist/`) |
+| `node scripts/verify-citation-urls.mjs --json` | Live HTTP liveness audit of all unique protocol & catalog URLs (`201` total) | **PASS** (**`0` broken `404`/`410`**; direct HTTP `2xx-3xx` plus publisher WAF `403`/filtered) |
+| `node scripts/signoff-protocol.mjs --status` | Sign-off tracker status across Waves 1, 2, 3A (`PL31`), 3B (`PL41`) | **PASS** (`total: 55`, `verified: 0`, `pending: 55`) |
+| `git diff --check` | Trailing whitespace & conflict markers | **PASS** (exit `0`) |
+| Targeted portable suites (**39 suites**) | Batch 1 (`14` suites: mcp, mcp-examples, site, site-comment, readiness, guard, compile-protocols-to-dkg, protocols, **protocols-waves**, pages-build, catalog, evidence, ai-clinical, dashboard-overhaul), Batch 2 (`12` suites: PL 67/RAMQ claimability & decision-tree suites, health-canada-dpd, product-metadata-contract, references-catalog, owner-mcp, pharmacy-vault, pharmacy-graph, clinical-metrics, pl67-worksheet, public-ux, uri-boundary), Batch 3 (`13` suites: dkg-compat, ramq, status, landing-i18n, don-checkout, faq-cookies, production-copy, redesign-copy, rights-manifest, document-partitions, pl67-decision-trees, places-autocomplete, remote-vault) | **PASS** (all **39** portable suites passing, `0` failures, `0` skipped — including exhaustive 55-protocol wave counts, `448` decision-tree branches, `36` calculators, and `urgent-911` routing checks in `test/protocols-waves.test.mjs`) |
+| Full `npm run test:ci` on Windows workstation | Targets `ubuntu-latest` per `.github/workflows/ci.yml` | **Not runnable natively on Windows** (`owner-lock`, `privacy-attention`, curator/collect/promote/publish suites fail with `spawn /usr/bin/flock ENOENT`; `connector-win-security.test.mjs` fails due to permissive `%TEMP%` parent ACLs; `relay-e2e.test.mjs` stalled after 5 min). Must run on `ubuntu-latest` CI alongside `test/*-browser.mjs` Playwright checks before merge. |
+
+---
+
+## 4. Complete 55-Condition Coverage Matrix & Pharmacist Clinical Sign-Off Queue
+
+Every authored protocol below has passed schema validation, clean-room provenance verification, independent clinical/monograph audit, and live DKG SWM compilation. Check off `[x]` only after a licensed Quebec pharmacist verifies clinical applicability and primary citations and flips `verificationStatus` from `community-proposed` to `pharmacist-verified`.
+
+### Wave 1 — Bill 67 (`PL 67`, 10 Conditions)
+
+| Sign-Off | Protocol ID | Title (FR) | Framework | Questions | Red Flags | Calculators | Decision Nodes | Regimens | Citations | Status |
+| :---: |---|---|---:|---:|---:|---:|---:|---:|---:|---|
+| [ ] | `pl67-conjonctivite-bacterienne` | Conjonctivite bactérienne aiguë (PL 67) | `PL67` | 8 | 6 | 0 | 5 | 5 | 5 | `community-proposed` |
+| [ ] | `pl67-douleur-legere-a-moderee` | Douleur aiguë légère à modérée (PL 67) | `PL67` | 17 | 12 | 1 | 12 | 8 | 5 | `community-proposed` |
+| [ ] | `pl67-dysfonction-erectile` | Dysfonction érectile (PL 67) | `PL67` | 16 | 9 | 1 | 7 | 4 | 5 | `community-proposed` |
+| [ ] | `pl67-impetigo` | Impétigo cutané aigu (PL 67) | `PL67` | 10 | 8 | 1 | 5 | 5 | 5 | `community-proposed` |
+| [ ] | `pl67-morsures-cutanees` | Morsures cutanées (chien et chat) — antibioprophylaxie et triage (PL 67) | `PL67` | 15 | 11 | 1 | 4 | 5 | 8 | `community-proposed` |
+| [ ] | `pl67-onychomycose` | Onychomycose — dermatophytose unguéale (PL 67) | `PL67` | 12 | 8 | 1 | 6 | 5 | 5 | `community-proposed` |
+| [ ] | `pl67-pharyngite-streptocoque` | Pharyngite aiguë à streptocoque du groupe A (PL 67) | `PL67` | 16 | 6 | 1 | 6 | 8 | 5 | `community-proposed` |
+| [ ] | `pl67-prophylaxie-pre-exposition-vih` | Prophylaxie préexposition au VIH — PrEP (PL 67) | `PL67` | 11 | 9 | 0 | 6 | 4 | 7 | `community-proposed` |
+| [ ] | `pl67-sinusite-bacterienne-aigue` | Rhinosinusite bactérienne aiguë (PL 67) | `PL67` | 17 | 9 | 1 | 7 | 6 | 6 | `community-proposed` |
+| [ ] | `pl67-vaginose-bacterienne` | Vaginose bactérienne (PL 67) | `PL67` | 14 | 13 | 0 | 5 | 6 | 4 | `community-proposed` |
+
+### Wave 2 — Chronic-Care Adjustment (`chronic-adjustment`, 9 Conditions)
+
+| Sign-Off | Protocol ID | Title (FR) | Framework | Questions | Red Flags | Calculators | Decision Nodes | Regimens | Citations | Status |
+| :---: |---|---|---:|---:|---:|---:|---:|---:|---:|---|
+| [ ] | `chronic-anticoagulotherapie` | Suivi et ajustement de l’anticoagulothérapie orale (Warfarine et AOD) | `chronic-adjustment` | 24 | 10 | 2 | 13 | 5 | 5 | `community-proposed` |
+| [ ] | `chronic-asthme` | Ajustement thérapeutique de l’asthme chronique | `chronic-adjustment` | 16 | 8 | 1 | 11 | 6 | 4 | `community-proposed` |
+| [ ] | `chronic-diabete-type-2` | Diabète de type 2 — Ajustement et sécurité pharmacothérapeutique | `chronic-adjustment` | 15 | 10 | 1 | 15 | 8 | 4 | `community-proposed` |
+| [ ] | `chronic-dyslipidemie` | Dyslipidémie — Ajustement des hypolipémiants et risque cardiovasculaire | `chronic-adjustment` | 13 | 7 | 1 | 12 | 6 | 4 | `community-proposed` |
+| [ ] | `chronic-hypertension-arterielle` | Hypertension artérielle — Ajustement et suivi thérapeutique | `chronic-adjustment` | 14 | 10 | 1 | 12 | 8 | 4 | `community-proposed` |
+| [ ] | `chronic-hypothyroidie` | Suivi et ajustement de l’hypothyroïdie chronique | `chronic-adjustment` | 10 | 6 | 0 | 14 | 4 | 5 | `community-proposed` |
+| [ ] | `chronic-migraine` | Suivi et ajustement de la migraine chronique et épisodique | `chronic-adjustment` | 11 | 7 | 0 | 8 | 7 | 3 | `community-proposed` |
+| [ ] | `chronic-mpoc` | Ajustement thérapeutique de la MPOC stable | `chronic-adjustment` | 14 | 8 | 2 | 12 | 5 | 5 | `community-proposed` |
+| [ ] | `chronic-tdah` | Ajustement et suivi du traitement du TDAH | `chronic-adjustment` | 15 | 14 | 0 | 11 | 5 | 5 | `community-proposed` |
+
+### Wave 3 — Legacy `PL 41` / `PL 31` Reconciled to 2026 `PL 67` (`Décrets 1340-2026 & 1341-2026`, 36 Conditions)
+
+| Sign-Off | Protocol ID | Title (FR) | Framework | Questions | Red Flags | Calculators | Decision Nodes | Regimens | Citations | Status |
+| :---: |---|---|---:|---:|---:|---:|---:|---:|---:|---|
+| [ ] | `pl31-gonorrhee-chlamydia` | Infection à Chlamydia trachomatis ou Neisseria gonorrhoeae — TAP (PL 31 / PL 67) | `PL31` | 10 | 9 | 0 | 13 | 4 | 4 | `community-proposed` |
+| [ ] | `pl31-influenza-prophylaxie-contacts` | Influenza — Prophylaxie post-exposition des contacts (PL 31 / PL 67) | `PL31` | 10 | 5 | 1 | 6 | 5 | 3 | `community-proposed` |
+| [ ] | `pl31-influenza-traitement-risque` | Influenza — Traitement antiviral des patients à risque (PL 31 / PL 67) | `PL31` | 12 | 10 | 1 | 11 | 7 | 3 | `community-proposed` |
+| [ ] | `pl31-maladie-lyme-prophylaxie` | Maladie de Lyme — Prophylaxie post-exposition (PL 31 / PL 67) | `PL31` | 11 | 5 | 1 | 7 | 3 | 4 | `community-proposed` |
+| [ ] | `pl31-nausees-vomissements` | Nausées et vomissements (hors grossesse) (PL 31 / PL 67) | `PL31` | 13 | 11 | 0 | 8 | 5 | 5 | `community-proposed` |
+| [ ] | `pl31-salbutamol-urgence` | Salbutamol en situation d’urgence et crise respiratoire (PL 31 / PL 67) | `PL31` | 8 | 6 | 0 | 5 | 4 | 3 | `community-proposed` |
+| [ ] | `pl31-strep-test-prelevement` | Prélèvement de gorge et test rapide SGA — Triage pré-test (PL 31 / PL 67) | `PL31` | 11 | 5 | 1 | 8 | 3 | 4 | `community-proposed` |
+| [ ] | `pl31-vih-post-exposition` | Prophylaxie postexposition au VIH — PPE (PL 31 / PL 67) | `PL31` | 10 | 8 | 0 | 10 | 3 | 5 | `community-proposed` |
+| [ ] | `pl31-zona` | Zona — herpès zoster aigu (PL 31 / PL 67) | `PL31` | 12 | 10 | 0 | 7 | 7 | 5 | `community-proposed` |
+| [ ] | `pl41-acne-mineure` | Acné vulgaire mineure (comédonienne ou mixte légère sans nodule ni kyste) — PL 41 -> PL 67 | `PL41` | 11 | 13 | 1 | 5 | 7 | 3 | `community-proposed` |
+| [ ] | `pl41-aphtes-buccaux` | Aphtes buccaux (stomatite aphteuse mineure) — PL 41 / PL 67 | `PL41` | 10 | 10 | 1 | 6 | 4 | 3 | `community-proposed` |
+| [ ] | `pl41-candidose-cutanee` | Candidose cutanée / intertrigo à Candida (PL 41 / PL 67) | `PL41` | 11 | 10 | 1 | 6 | 6 | 3 | `community-proposed` |
+| [ ] | `pl41-candidose-orale` | Candidose oropharyngée (adulte, inhalateur CSI et prothèse dentaire) — PL 41 / PL 67 | `PL41` | 11 | 9 | 1 | 10 | 4 | 4 | `community-proposed` |
+| [ ] | `pl41-cessation-tabagique` | Cessation tabagique — Évaluation et pharmacothérapie (PL 41 / PL 67) | `PL41` | 11 | 8 | 1 | 8 | 5 | 4 | `community-proposed` |
+| [ ] | `pl41-conjonctivite-allergique` | Conjonctivite allergique (PL 41 / PL 67) | `PL41` | 8 | 7 | 0 | 5 | 5 | 4 | `community-proposed` |
+| [ ] | `pl41-contraception-hormonale` | Contraception hormonale et transition post-COU (PL 41 / PL 67) | `PL41` | 9 | 11 | 0 | 11 | 4 | 4 | `community-proposed` |
+| [ ] | `pl41-contraception-orale-urgence` | Contraception orale d’urgence (PL 41 / PL 67) | `PL41` | 9 | 8 | 0 | 9 | 4 | 4 | `community-proposed` |
+| [ ] | `pl41-dermatite-atopique` | Dermatite atopique / eczéma léger à modéré (PL 41 / PL 67) | `PL41` | 9 | 6 | 1 | 8 | 5 | 3 | `community-proposed` |
+| [ ] | `pl41-dermatite-contact` | Dermatite de contact allergique ou irritative (PL 41 / PL 67) | `PL41` | 10 | 10 | 1 | 7 | 5 | 3 | `community-proposed` |
+| [ ] | `pl41-diarrhee-voyageur` | Diarrhée du voyageur — Prévoyage et prise en charge (PL 41 / PL 67) | `PL41` | 12 | 7 | 1 | 9 | 6 | 3 | `community-proposed` |
+| [ ] | `pl41-dysmenorrhee-primaire` | Dysménorrhée primaire (PL 41 / PL 67) | `PL41` | 9 | 10 | 0 | 7 | 4 | 4 | `community-proposed` |
+| [ ] | `pl41-dyspepsie-reflux` | Dyspepsie et reflux gastro-œsophagien (RGO) — PL 41 / PL 67 | `PL41` | 11 | 10 | 1 | 10 | 5 | 3 | `community-proposed` |
+| [ ] | `pl41-erytheme-fessier` | Érythème fessier du nourrisson et candidose du siège (PL 41 / PL 67) | `PL41` | 10 | 6 | 0 | 6 | 5 | 4 | `community-proposed` |
+| [ ] | `pl41-hemorroides` | Hémorroïdes symptomatiques (PL 41 / PL 67) | `PL41` | 11 | 10 | 0 | 7 | 6 | 3 | `community-proposed` |
+| [ ] | `pl41-herpes-labial` | Herpès labial récidivant — feu sauvage (PL 41 / PL 67) | `PL41` | 11 | 8 | 0 | 8 | 7 | 3 | `community-proposed` |
+| [ ] | `pl41-infection-urinaire-femme` | Infection urinaire non compliquée chez la femme (PL 41 / PL 67) | `PL41` | 12 | 10 | 0 | 10 | 4 | 4 | `community-proposed` |
+| [ ] | `pl41-mal-aigu-montagnes` | Prophylaxie du mal aigu des montagnes (PL 41 / PL 67) | `PL41` | 14 | 8 | 1 | 7 | 5 | 4 | `community-proposed` |
+| [ ] | `pl41-muguet-pediatrique` | Muguet buccal pédiatrique (nourrisson et duo mère-enfant) — PL 41 / PL 67 | `PL41` | 9 | 6 | 1 | 6 | 4 | 4 | `community-proposed` |
+| [ ] | `pl41-nausees-vomissements-grossesse` | Nausées et vomissements de la grossesse (NVP) (PL 41 / PL 67) | `PL41` | 12 | 9 | 1 | 7 | 8 | 5 | `community-proposed` |
+| [ ] | `pl41-pediculose` | Pédiculose du cuir chevelu — poux de tête (PL 41 / PL 67) | `PL41` | 8 | 5 | 0 | 7 | 5 | 5 | `community-proposed` |
+| [ ] | `pl41-prophylaxie-antibiotique-valve` | Prophylaxie antibiotique de l’endocardite infectieuse (PL 41 / PL 67) | `PL41` | 9 | 7 | 1 | 8 | 6 | 4 | `community-proposed` |
+| [ ] | `pl41-prophylaxie-cytoprotectrice-ains` | Prophylaxie cytoprotectrice chez les patients à risque sous AINS (PL 41 / PL 67) | `PL41` | 13 | 7 | 1 | 7 | 4 | 4 | `community-proposed` |
+| [ ] | `pl41-prophylaxie-paludisme` | Prophylaxie du paludisme (malaria) (PL 41 / PL 67) | `PL41` | 9 | 7 | 1 | 8 | 5 | 4 | `community-proposed` |
+| [ ] | `pl41-rhinite-allergique` | Rhinite allergique saisonnière ou apériodique (PL 41 / PL 67) | `PL41` | 10 | 8 | 1 | 5 | 5 | 3 | `community-proposed` |
+| [ ] | `pl41-supplementation-vitaminique-perinatalite` | Supplémentation vitaminique en périnatalité et prévention des ATN (PL 41 / PL 67) | `PL41` | 11 | 4 | 1 | 8 | 3 | 3 | `community-proposed` |
+| [ ] | `pl41-vaginite-levure` | Candidose vulvovaginale — vaginite à levures (PL 41 / PL 67) | `PL41` | 10 | 9 | 0 | 7 | 5 | 4 | `community-proposed` |
+
+---
+
+## 5. Post-Cutover Live MCP & OpenBot QA Verification
+
+Independent live verification run against `https://pharmasoins.ca/mcp` (`pharmasoins` v0.3.0) after production cutover, corroborated by OpenBot `QA Tester` (**Verdict: PASS, 5/5 groups**):
+
+| Check | Scope / Synthetic Input | Live Result |
+|---|---|---|
+| `tools/list` | Public MCP tool surface | HTTP `200`; `11` read-only tools exposed (`get_document`, `get_evidence`, `get_protocol`, `graph_info`, `list_topics`, `search_catalog`, `search_evidence`, `search_graph`, `search_products`, `search_protocols`, `semantic_clinical_search`); `0` public write tools |
+| `graph_info` | Context graph identity & mode | `contextGraphId: "pharmasoins"`, `dkgContextGraphId: "0x6c6ad1453153ea0dc5e0c86524e1756aa279C1Ad/pharmasoins"`, `legacyArchiveContextGraphId: "aipharmagent"`, `view: "shared-working-memory"`, `access: "public-reader"` |
+| `list_topics` | SWM inventory & status | `totalProtocols: 55` (`PL67: 10`, `PL41: 27`, `PL31: 9`, `chronic-adjustment: 9`), `ProductMetadata: 160`, `ReferenceCatalogEntry: 110`, `verificationStatuses: { "community-proposed": 55 }` |
+| Positive clinical & DPD queries | `search_protocols`, `get_protocol`, `semantic_clinical_search`, `search_products`, `search_graph` | HTTP `200`; returned `pl67-pharyngite-streptocoque` (`6` red flags, `8` regimens, `5` citations, `911`/`811` notices), penicillin-allergy-aware search results, Health Canada DPD DIN matches (`02041685`, `02238831` under OGL-Canada v2.0 with `archiveFallback: false`), bilingual SPARQL bindings, and `automatically curated; not human verified` warnings |
+| Negative security & PHI probes | Synthetic `"NAM: ABCD12345678"`, `INSERT DATA`, unbounded `SELECT`, `GRAPH <...>` | All failed closed (`isError: true`) before DKG execution (`Patient-identifying information is not accepted...`, `Only one pharmacy triple pattern is allowed`, `SELECT requires LIMIT between 1 and 25`) |
+
+### Waves 2–3 Live MCP, Repaired Citation & OpenBot QA Verification
+
+Following the Wave 2–3 pagination update and `14`-KA clean-replace publish, OpenBot `QA Tester` executed a second independent read-only pass across live `https://pharmasoins.ca/mcp` (**Verdict: PASS, 5/5 groups**):
+
+- **Full-Catalog Pagination (`search_protocols`):** `{ limit: 100 }` returned `55 / 55` protocols (`PL67: 10`, `chronic-adjustment: 9`, `PL31: 9`, `PL41: 27`); `{ limit: 10, offset: 50 }` returned `offset: 50` and `5` trailing protocols.
+- **Wave 2 (`chronic-adjustment`) & Repaired Citations:** `get_protocol("chronic-anticoagulotherapie")` retained `911`/`811` routing and warnings; `get_protocol("chronic-hypothyroidie")` returned the updated `albertadoctors.org/practice/clinical-resources/clinical-practice-guidelines/` citation; `semantic_clinical_search` matched `"type 2 diabetes metformin"` → `chronic-diabete-type-2` and `"asthma inhaler salbutamol"` → `chronic-asthme`.
+- **Wave 3 (`PL31` / `PL41`) & Wave 1 Repaired Citations:** `get_protocol` confirmed updated primary URLs for `pl31-gonorrhee-chlamydia`, `pl41-infection-urinaire-femme`, `pl67-sinusite-bacterienne-aigue` (`Guides-serieI`), and `pl67-conjonctivite-bacterienne` (`pubmed.ncbi.nlm.nih.gov/38349295/`); `semantic_clinical_search` matched `"shingles valacyclovir"` (`pl31-zona`) and `"emergency contraception plan b"` (`pl41-contraception-orale-urgence`).
+- **Health Canada DPD & Negative Security:** `search_products` returned `pharmasoins` SWM DIN matches for `nitrofurantoin` (`3` items) and `levothyroxine` (`1` item, `SYNTHROID`) under OGL-Canada v2.0 with `wmFallback: false`, and rejected synthetic `"NAM: ABCD12345678"` before DKG query (`isError: true`).
+
+---
+
+## 6. Next Actions Before Merge & Clinical Sign-Off
+
+1. **Pharmacist Clinical Sign-Off Packets (All `55` Conditions Across 4 Review Packets):**
+   - **Wave 1 (`PL 67`, 10 conditions):** [`docs/signoff-wave1-pl67.md`](signoff-wave1-pl67.md)
+   - **Wave 2 (`chronic-adjustment`, 9 conditions):** [`docs/signoff-wave2-chronic.md`](signoff-wave2-chronic.md)
+   - **Wave 3A (`PL 31`, 9 conditions):** [`docs/signoff-wave3-pl31.md`](signoff-wave3-pl31.md)
+   - **Wave 3B (`PL 41`, 27 conditions):** [`docs/signoff-wave3-pl41.md`](signoff-wave3-pl41.md)
+
+   Check overall progress anytime via `node scripts/signoff-protocol.mjs --status`. Only after a licensed Quebec pharmacist completes clinical review against primary references, record explicit human approval with:
+   ```bash
+   node scripts/signoff-protocol.mjs --id <protocol-id> --reviewer "Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
+   ```
+2. **Cloudflare Pages Deployment & `ubuntu-latest` CI:** Push/merge branch `feat/pre-launch-local-first-backup-audit` to deploy updated `site/agent.html` and `site/llms.txt` to Cloudflare Pages and run the full `ubuntu-latest` CI suite (`npm run test:ci` + Playwright `test/*-browser.mjs`).

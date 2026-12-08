@@ -11,7 +11,7 @@ import { buildPages, CSP } from '../scripts/build-pages.mjs';
 import { consultationWorker, origin as workerOrigin } from './helpers/consultation-handoff.mjs';
 
 const pages = ['/', '/patient', '/formulaire', '/documents', '/remise', '/demandes', '/professionnel',
-  '/inscription', '/connexion', '/tableau', '/conditions', '/equipe'];
+  '/inscription', '/connexion', '/tableau', '/conditions'];
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
@@ -132,6 +132,26 @@ try {
     await page.goto(origin + '/patient');
     const safety = await page.locator('.safety').boundingBox();
     assert.ok(safety.y + safety.height <= 450, `safety fits 720x450 (bottom ${Math.round(safety.y + safety.height)})`);
+    await context.close();
+  }
+
+  // Patient: accessible text-size toggle enlarges the root scale and restores it, and the
+  // barcode/workspace vocabulary replaces the old local-encrypted-vault wording.
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    page.on('pageerror', (error) => errors.push(`patient a11y: ${error.message}`));
+    await page.goto(origin + '/patient');
+    const patientText = await page.locator('body').innerText();
+    assert.match(patientText, /code-barres/i);
+    assert.doesNotMatch(patientText, /espace chiffré local/i);
+    const a11yToggle = page.locator('#a11y-text-toggle');
+    await a11yToggle.click();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.textScale), 'large');
+    assert.equal(await a11yToggle.getAttribute('aria-pressed'), 'true');
+    await a11yToggle.click();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.textScale ?? ''), '');
+    assert.equal(await a11yToggle.getAttribute('aria-pressed'), 'false');
     await context.close();
   }
 

@@ -1,0 +1,721 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl67-dysfonction-erectile",
+  "title": {
+    "fr": "Dysfonction érectile (PL 67)",
+    "en": "Erectile Dysfunction (Bill 67)"
+  },
+  "framework": "PL67",
+  "category": "minor-ailment-pl67",
+  "clinicalDomains": ["urologie", "sante-masculine", "cardiovasculaire"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Évaluation clinique et cardiovasculaire de la dysfonction érectile chez l’adulte présentant un diagnostic médical préalable, intégrant le questionnaire validé IIEF-5 / SHIM, le dépistage des contre-indications aux dérivés nitrés et au riociguat, l’espacement avec les alpha-bloqueurs et l’usage des inhibiteurs de la PDE5 sous le projet de loi 67.",
+    "en": "Clinical and cardiovascular evaluation of erectile dysfunction in adults with a prior medical diagnosis, incorporating the validated IIEF-5 / SHIM score, nitrate and riociguat contraindication screening, alpha-blocker spacing, and PDE5 inhibitor prescribing under Bill 67."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers l’urgence en cas d’érection prolongée et douloureuse durant plus de 4 heures (priapisme — risque de lésion ischémique irréversible), de douleur thoracique aiguë, de syncope, d’hypotension sévère (< 90/50 mmHg) ou de perte visuelle ou auditive brutale.",
+      "en": "Call 911 or go immediately to the emergency department for a painful or prolonged erection lasting > 4 hours (priapism — irreversible ischemic risk), acute chest pain, syncope, severe hypotension (< 90/50 mmHg), or sudden vision or hearing loss."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour un avis infirmier hors des heures d’ouverture lorsque aucun symptôme d’urgence aiguë n’est présent.",
+      "en": "Direct to Info-Santé 811 for after-hours nursing guidance when acute emergency signs are absent."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from the 2021 Canadian Urological Association (CUA) erectile dysfunction guideline, MedSask minor ailment guidance, Health Canada PDE5 inhibitor monographs, RAMQ Drug List exclusions, and OPQ Bill 67 regulatory standards.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL67",
+    "activeLawSummary": {
+      "fr": "Dans le cadre du projet de loi 67 et des normes de l’OPQ, le pharmacien peut évaluer et prescrire un inhibiteur oral de la PDE5 chez un adulte ayant déjà reçu un diagnostic médical de dysfonction érectile, après vérification de la tolérance cardiovasculaire et des interactions majeures.",
+      "en": "Under Québec Bill 67 and OPQ standards, pharmacists may assess and prescribe an oral PDE5 inhibitor for adults with a confirmed prior medical diagnosis of erectile dysfunction after confirming cardiovascular fitness and ruling out critical drug contraindications."
+    },
+    "prerequisites": [
+      {
+        "id": "adult-with-prior-md-diagnosis",
+        "label": {
+          "fr": "Patient âgé de 18 ans ou plus avec diagnostic médical antérieur confirmé de dysfonction érectile (symptômes persistants >= 3 mois).",
+          "en": "Adult aged 18 years or older with a confirmed prior physician diagnosis of erectile dysfunction (persistent symptoms >= 3 months)."
+        },
+        "citationRef": "cua-ed-2021"
+      },
+      {
+        "id": "cardiovascular-fitness-and-no-nitrate",
+        "label": {
+          "fr": "Tolérance cardiovasculaire adéquate à l’effort (monter 2 étages sans angine ni dyspnée) et absence absolue de dérivés nitrés ou de riociguat.",
+          "en": "Adequate cardiovascular exercise tolerance (able to climb 2 flights of stairs without angina/dyspnea) and strict absence of nitrates or riociguat."
+        },
+        "citationRef": "cua-ed-2021"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "no-prior-diagnosis-or-under-18",
+        "label": {
+          "fr": "Âge < 18 ans ou absence de diagnostic médical préalable de dysfonction érectile (bilan cardiométabolique, hormonal et urologique requis).",
+          "en": "Age < 18 years or no prior medical diagnosis of erectile dysfunction (cardiometabolic, endocrine, and urologic workup required)."
+        },
+        "citationRef": "opq-pl67"
+      },
+      {
+        "id": "nitrate-riociguat-or-unstable-cv",
+        "label": {
+          "fr": "Usage de dérivés nitrés, nitrites récréatifs ou riociguat, maladie CV instable, hypotension < 90/50 mmHg, antécédent de priapisme, NOIAN (NAION) ou insuffisance hépatique Child-Pugh C.",
+          "en": "Use of organic nitrates, recreational nitrites, or riociguat, unstable CVD, hypotension < 90/50 mmHg, prior priapism, prior NAION, or Child-Pugh C hepatic impairment."
+        },
+        "citationRef": "health-canada-dpd"
+      },
+      {
+        "id": "failed-two-pde5-or-nonoral-need",
+        "label": {
+          "fr": "Comorbidité contributive non maîtrisée, DE d’origine médicamenteuse modifiable, demande d’option non orale ou échec documenté à deux iPDE5 optimaux.",
+          "en": "Uncontrolled contributory illness, modifiable drug-induced ED, desire for non-oral therapy, or failure of two distinct optimal PDE5i trials."
+        },
+        "citationRef": "medsask-ed-2024"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner le score IIEF-5 / SHIM, le diagnostic médical préalable, le bilan CV, les interactions (nitrates, riociguat, alpha-bloqueurs, CYP3A4), la dose et le plan de suivi.",
+        "en": "Document IIEF-5 / SHIM score, prior medical diagnosis, CV clearance, drug-interaction screening (nitrates, riociguat, alpha-blockers, CYP3A4), dose, and follow-up."
+      },
+      {
+        "fr": "Informer le médecin traitant lors de l’initiation ou d’une orientation pour bilan cardiovasculaire, ajustement médicamenteux ou échec thérapeutique.",
+        "en": "Notify the treating physician upon initiation or referral for cardiovascular assessment, culprit drug adjustment, or treatment failure."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Entrée en vigueur le 2026-12-09 (décrets 1340-2026/1341-2026) : l’OPQ (PL 67) exige un diagnostic médical préalable confirmé. Selon la Liste RAMQ (6.2.4.1 / Règle 30), les médicaments contre la DE et la facturation pour trouble mineur en DE sont exclus du RGAM. Un essai optimal exige 4 à 8 tentatives avant réévaluation à 2–4 sem. (max 2 échecs avant référence).",
+      "en": "Effective 2026-12-09 (Orders 1340-2026/1341-2026): OPQ Bill 67 requires a confirmed prior physician ED diagnosis. Per RAMQ Drug List 6.2.4.1 / Rule 30, ED medications and ED minor-ailment billing are excluded from RGAM public coverage. An optimal trial needs 4–8 attempts before 2–4 wk review (max 2 failed agents before MD referral)."
+    }
+  },
+  "citations": [
+    {
+      "id": "cua-ed-2021",
+      "authority": "CUA / AUC",
+      "title": "Guide de pratique de l’Association des urologues du Canada : Dysfonction érectile (CUAJ 2021;15(10):R121)",
+      "url": "https://www.cua.org/system/files/Guideline-Files/7572French_v3.pdf",
+      "publishedDate": "2021-10-01"
+    },
+    {
+      "id": "medsask-ed-2024",
+      "authority": "MedSask",
+      "title": "Minor Ailment and Self-Care Guidelines — Erectile Dysfunction",
+      "url": "https://medsask.usask.ca/professional-practice/minor-ailment-guidelines.php",
+      "publishedDate": "2024-07-29"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Monographies iPDE5",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    },
+    {
+      "id": "ramq-liste-medicaments",
+      "authority": "RAMQ",
+      "title": "Liste des médicaments — Section 6.2.4.1 / Règle 30 (exclusion dysfonction érectile)",
+      "url": "https://www.ramq.gouv.qc.ca/fr/professionnels/pharmaciens",
+      "publishedDate": "2026-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Ordre des pharmaciens du Québec — Guide d’exercice : Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "acute_priapism_or_chest_emergency",
+      "type": "boolean",
+      "label": {
+        "fr": "Érection prolongée actuelle > 4 heures, douleur thoracique aiguë, syncope ou hypotension sévère (< 90/50 mmHg) ?",
+        "en": "Current prolonged erection > 4 hours, acute chest pain, syncope, or severe hypotension (< 90/50 mmHg)?"
+      }
+    },
+    {
+      "id": "nitrate_or_riociguat_use",
+      "type": "boolean",
+      "label": {
+        "fr": "Prise régulière ou occasionnelle de dérivés nitrés (nitroglycérine, isosorbide), de nitrites récréatifs ou de riociguat ?",
+        "en": "Regular or intermittent use of organic nitrates (nitroglycerin, isosorbide), recreational nitrites, or riociguat?"
+      }
+    },
+    {
+      "id": "cv_exercise_intolerance_or_unstable_cvd",
+      "type": "boolean",
+      "label": {
+        "fr": "Angine, dyspnée en montant 2 étages, infarctus ou AVC récent (< 6 mois), arythmie instable ou insuffisance cardiaque sévère ?",
+        "en": "Angina, dyspnea climbing 2 flights of stairs, recent MI or stroke (< 6 months), unstable arrhythmia, or severe heart failure?"
+      }
+    },
+    {
+      "id": "priapism_history_or_pelvic_trauma",
+      "type": "boolean",
+      "label": {
+        "fr": "Antécédent de priapisme (> 4 h), drépanocytose/myélome ou traumatisme génital, pelvien ou médullaire ?",
+        "en": "History of priapism (> 4 h), sickle cell/myeloma risk, or genital, pelvic, or spinal trauma?"
+      }
+    },
+    {
+      "id": "prior_naion_history",
+      "type": "boolean",
+      "label": {
+        "fr": "Antécédent de neuropathie optique ischémique antérieure non artéritique (NOIAN / NAION) ou de rétinopathie héréditaire ?",
+        "en": "History of non-arteritic anterior ischemic optic neuropathy (NAION) or hereditary retinal disorder?"
+      }
+    },
+    {
+      "id": "prior_md_ed_diagnosis",
+      "type": "boolean",
+      "label": {
+        "fr": "Diagnostic médical préalable confirmé de dysfonction érectile ?",
+        "en": "Confirmed prior physician diagnosis of erectile dysfunction?"
+      }
+    },
+    {
+      "id": "uncontrolled_comorbidity_or_two_failures",
+      "type": "boolean",
+      "label": {
+        "fr": "HTA/diabète non maîtrisés, DE causée par un médicament révisable, besoin d’un traitement non oral ou échec à 2 iPDE5 optimaux ?",
+        "en": "Uncontrolled HTN/diabetes, modifiable drug-induced ED, non-oral preference, or failure of 2 optimal PDE5 inhibitors?"
+      }
+    },
+    {
+      "id": "alpha_blocker_or_strong_cyp3a4",
+      "type": "boolean",
+      "label": {
+        "fr": "Traitement concomitant par alpha-bloqueur (tamsulosine, alfuzosine, doxazosine, térazosine) ou inhibiteur puissant du CYP3A4 ?",
+        "en": "Concomitant alpha-blocker (tamsulosin, alfuzosin, doxazosin, terazosin) or strong CYP3A4 inhibitor?"
+      }
+    },
+    {
+      "id": "renal_or_hepatic_impairment",
+      "type": "boolean",
+      "label": {
+        "fr": "Insuffisance rénale (ClCr < 50 mL/min ou hémodialyse) ou insuffisance hépatique (Child-Pugh A/B/C) connue ?",
+        "en": "Known renal impairment (CrCl < 50 mL/min or hemodialysis) or hepatic impairment (Child-Pugh A/B/C)?"
+      }
+    },
+    {
+      "id": "severe_hepatic_child_pugh_c",
+      "type": "boolean",
+      "label": {
+        "fr": "Insuffisance hépatique sévère confirmée (Child-Pugh C) ?",
+        "en": "Confirmed severe hepatic impairment (Child-Pugh C)?"
+      }
+    },
+    {
+      "id": "shim_q1_confidence",
+      "type": "single-select",
+      "label": {
+        "fr": "IIEF-5 / SHIM Q1 (6 derniers mois) — Degré de confiance d’obtenir et de maintenir une érection",
+        "en": "IIEF-5 / SHIM Q1 (past 6 months) — Confidence in getting and keeping an erection"
+      },
+      "options": [
+        { "value": "1", "label": { "fr": "1 — Très faible", "en": "1 — Very low" } },
+        { "value": "2", "label": { "fr": "2 — Faible", "en": "2 — Low" } },
+        { "value": "3", "label": { "fr": "3 — Moyen", "en": "3 — Moderate" } },
+        { "value": "4", "label": { "fr": "4 — Élevé", "en": "4 — High" } },
+        { "value": "5", "label": { "fr": "5 — Très élevé", "en": "5 — Very high" } }
+      ]
+    },
+    {
+      "id": "shim_q2_hardness",
+      "type": "single-select",
+      "label": {
+        "fr": "IIEF-5 / SHIM Q2 — Fréquence d’érections assez fermes pour la pénétration lors de stimulation sexuelle",
+        "en": "IIEF-5 / SHIM Q2 — How often erections were hard enough for penetration with stimulation"
+      },
+      "options": [
+        { "value": "0", "label": { "fr": "0 — Aucune activité sexuelle", "en": "0 — No sexual activity" } },
+        { "value": "1", "label": { "fr": "1 — Presque jamais ou jamais", "en": "1 — Almost never or never" } },
+        { "value": "2", "label": { "fr": "2 — Rarement (moins de la moitié)", "en": "2 — A few times (less than half)" } },
+        { "value": "3", "label": { "fr": "3 — Parfois (environ la moitié)", "en": "3 — Sometimes (about half)" } },
+        { "value": "4", "label": { "fr": "4 — La plupart du temps", "en": "4 — Most times" } },
+        { "value": "5", "label": { "fr": "5 — Presque toujours ou toujours", "en": "5 — Almost always or always" } }
+      ]
+    },
+    {
+      "id": "shim_q3_maintenance",
+      "type": "single-select",
+      "label": {
+        "fr": "IIEF-5 / SHIM Q3 — Fréquence de maintien de l’érection après la pénétration",
+        "en": "IIEF-5 / SHIM Q3 — How often able to maintain erection after penetration"
+      },
+      "options": [
+        { "value": "0", "label": { "fr": "0 — Aucun rapport tenté", "en": "0 — Did not attempt intercourse" } },
+        { "value": "1", "label": { "fr": "1 — Presque jamais ou jamais", "en": "1 — Almost never or never" } },
+        { "value": "2", "label": { "fr": "2 — Rarement (moins de la moitié)", "en": "2 — A few times (less than half)" } },
+        { "value": "3", "label": { "fr": "3 — Parfois (environ la moitié)", "en": "3 — Sometimes (about half)" } },
+        { "value": "4", "label": { "fr": "4 — La plupart du temps", "en": "4 — Most times" } },
+        { "value": "5", "label": { "fr": "5 — Presque toujours ou toujours", "en": "5 — Almost always or always" } }
+      ]
+    },
+    {
+      "id": "shim_q4_completion",
+      "type": "single-select",
+      "label": {
+        "fr": "IIEF-5 / SHIM Q4 — Difficulté à maintenir l’érection jusqu’à la fin du rapport sexuel",
+        "en": "IIEF-5 / SHIM Q4 — Difficulty maintaining erection to completion of intercourse"
+      },
+      "options": [
+        { "value": "0", "label": { "fr": "0 — Aucun rapport tenté", "en": "0 — Did not attempt intercourse" } },
+        { "value": "1", "label": { "fr": "1 — Extrêmement difficile", "en": "1 — Extremely difficult" } },
+        { "value": "2", "label": { "fr": "2 — Très difficile", "en": "2 — Very difficult" } },
+        { "value": "3", "label": { "fr": "3 — Difficile", "en": "3 — Difficult" } },
+        { "value": "4", "label": { "fr": "4 — Légèrement difficile", "en": "4 — Slightly difficult" } },
+        { "value": "5", "label": { "fr": "5 — Pas difficile", "en": "5 — Not difficult" } }
+      ]
+    },
+    {
+      "id": "shim_q5_satisfaction",
+      "type": "single-select",
+      "label": {
+        "fr": "IIEF-5 / SHIM Q5 — Fréquence à laquelle les rapports sexuels ont été satisfaisants",
+        "en": "IIEF-5 / SHIM Q5 — How often sexual intercourse was satisfactory"
+      },
+      "options": [
+        { "value": "0", "label": { "fr": "0 — Aucun rapport tenté", "en": "0 — Did not attempt intercourse" } },
+        { "value": "1", "label": { "fr": "1 — Presque jamais ou jamais", "en": "1 — Almost never or never" } },
+        { "value": "2", "label": { "fr": "2 — Rarement (moins de la moitié)", "en": "2 — A few times (less than half)" } },
+        { "value": "3", "label": { "fr": "3 — Parfois (environ la moitié)", "en": "3 — Sometimes (about half)" } },
+        { "value": "4", "label": { "fr": "4 — La plupart du temps", "en": "4 — Most times" } },
+        { "value": "5", "label": { "fr": "5 — Presque toujours ou toujours", "en": "5 — Almost always or always" } }
+      ]
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "priapism-or-acute-cardiovascular-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Priapisme en cours (> 4 h), douleur thoracique aiguë, syncope ou hypotension sévère — appeler le 911 immédiatement.",
+        "en": "Active priapism (> 4 h), acute chest pain, syncope, or severe hypotension — call 911 immediately."
+      },
+      "when": { "questionId": "acute_priapism_or_chest_emergency", "equals": true },
+      "citationRef": "cua-ed-2021"
+    },
+    {
+      "code": "absolute-nitrate-or-riociguat-contraindication",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Contre-indication absolue aux iPDE5 : usage de dérivés nitrés, de nitrites ou de riociguat (risque d’hypotension potentiellement fatale).",
+        "en": "Absolute PDE5i contraindication: concomitant nitrates, nitrites, or riociguat (risk of life-threatening hypotension)."
+      },
+      "when": { "questionId": "nitrate_or_riociguat_use", "equals": true },
+      "citationRef": "cua-ed-2021"
+    },
+    {
+      "code": "cardiovascular-exercise-intolerance",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Intolérance cardiovasculaire à l’effort ou cardiopathie instable — l’activité sexuelle et les iPDE5 sont différés jusqu’à l’évaluation médicale.",
+        "en": "Cardiovascular exercise intolerance or unstable heart disease — defer sexual activity and PDE5i pending medical clearance."
+      },
+      "when": { "questionId": "cv_exercise_intolerance_or_unstable_cvd", "equals": true },
+      "citationRef": "cua-ed-2021"
+    },
+    {
+      "code": "priapism-history-or-pelvic-trauma",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Antécédent de priapisme, facteur prédisposant hématologique ou traumatisme pelvien/génital — évaluation spécialisée requise.",
+        "en": "Prior priapism, hematologic predisposition, or pelvic/genital trauma — specialist evaluation required."
+      },
+      "when": { "questionId": "priapism_history_or_pelvic_trauma", "equals": true },
+      "citationRef": "cua-ed-2021"
+    },
+    {
+      "code": "prior-naion-contraindication",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Antécédent de NOIAN (NAION) ou rétinopathie héréditaire — iPDE5 contre-indiqués/à éviter en raison du risque de perte visuelle irréversible; référer au médecin.",
+        "en": "Prior NAION or hereditary retinal disorder — PDE5 inhibitors contraindicated/avoided due to irreversible vision loss risk; refer to physician."
+      },
+      "when": { "questionId": "prior_naion_history", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "child-pugh-c-hepatic-contraindication",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Insuffisance hépatique sévère (Child-Pugh C) — tous les iPDE5 sont contre-indiqués ou à éviter selon les monographies canadiennes; référer au médecin.",
+        "en": "Severe hepatic impairment (Child-Pugh C) — all PDE5 inhibitors are contraindicated or avoided per Canadian monographs; refer to physician."
+      },
+      "when": { "questionId": "severe_hepatic_child_pugh_c", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "under-18-exclusion",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Patient âgé de moins de 18 ans — évaluation médicale requise.",
+        "en": "Patient under 18 years of age — physician evaluation required."
+      },
+      "when": { "questionId": "age_years", "lte": 17 },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "alpha-blocker-or-cyp3a4-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Alpha-bloqueur (privilégier tamsulosine; prudence doxazosine; espacer >= 4 h pour sildénafil/vardénafil, insuffisant pour tadalafil t1/2 17,5 h) ou inhibiteur puissant CYP3A4 (contre-indique vardénafil; plafonner sildénafil/tadalafil).",
+        "en": "Alpha-blocker (tamsulosin preferred, caution doxazosin; >= 4 h spacing applies mainly to sildenafil/vardenafil, insufficient for tadalafil 17.5 h t1/2) or potent CYP3A4 inhibitor (contraindicates vardenafil; cap sildenafil/tadalafil)."
+      },
+      "when": { "questionId": "alpha_blocker_or_strong_cyp3a4", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "renal-hepatic-impairment-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Atteinte rénale ou hépatique — l’insuffisance hépatique sévère (Child-Pugh C) est contre-indiquée/à éviter avec tous les iPDE5 (référer au médecin); éviter le vardénafil en hémodialyse et amorcer la plus faible dose en ClCr < 50 ou Child-Pugh A/B.",
+        "en": "Renal or hepatic impairment — severe hepatic impairment (Child-Pugh C) is contraindicated/avoided across all PDE5i (refer to MD); avoid vardenafil in hemodialysis and initiate lowest dose for CrCl < 50 or Child-Pugh A/B."
+      },
+      "when": { "questionId": "renal_or_hepatic_impairment", "equals": true },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "iief5-shim",
+      "name": {
+        "fr": "Inventaire de la santé sexuelle des hommes (IIEF-5 / SHIM)",
+        "en": "Sexual Health Inventory for Men (IIEF-5 / SHIM)"
+      },
+      "description": {
+        "fr": "Score validé à 5 questions (5 à 25 points) classifiant l’absence ou la sévérité de la dysfonction érectile sur les 6 derniers mois.",
+        "en": "Validated 5-item score (5 to 25 points) classifying presence and severity of erectile dysfunction over the past 6 months."
+      },
+      "citationRef": "cua-ed-2021",
+      "items": [
+        { "id": "q1-1", "questionId": "shim_q1_confidence", "label": { "fr": "Q1 Confiance : Très faible (+1)", "en": "Q1 Confidence: Very low (+1)" }, "points": 1, "when": { "questionId": "shim_q1_confidence", "equals": "1" } },
+        { "id": "q1-2", "questionId": "shim_q1_confidence", "label": { "fr": "Q1 Confiance : Faible (+2)", "en": "Q1 Confidence: Low (+2)" }, "points": 2, "when": { "questionId": "shim_q1_confidence", "equals": "2" } },
+        { "id": "q1-3", "questionId": "shim_q1_confidence", "label": { "fr": "Q1 Confiance : Moyenne (+3)", "en": "Q1 Confidence: Moderate (+3)" }, "points": 3, "when": { "questionId": "shim_q1_confidence", "equals": "3" } },
+        { "id": "q1-4", "questionId": "shim_q1_confidence", "label": { "fr": "Q1 Confiance : Élevée (+4)", "en": "Q1 Confidence: High (+4)" }, "points": 4, "when": { "questionId": "shim_q1_confidence", "equals": "4" } },
+        { "id": "q1-5", "questionId": "shim_q1_confidence", "label": { "fr": "Q1 Confiance : Très élevée (+5)", "en": "Q1 Confidence: Very high (+5)" }, "points": 5, "when": { "questionId": "shim_q1_confidence", "equals": "5" } },
+        { "id": "q2-1", "questionId": "shim_q2_hardness", "label": { "fr": "Q2 Fermeté : Presque jamais (+1)", "en": "Q2 Firmness: Almost never (+1)" }, "points": 1, "when": { "questionId": "shim_q2_hardness", "equals": "1" } },
+        { "id": "q2-2", "questionId": "shim_q2_hardness", "label": { "fr": "Q2 Fermeté : Rarement (+2)", "en": "Q2 Firmness: A few times (+2)" }, "points": 2, "when": { "questionId": "shim_q2_hardness", "equals": "2" } },
+        { "id": "q2-3", "questionId": "shim_q2_hardness", "label": { "fr": "Q2 Fermeté : Parfois (+3)", "en": "Q2 Firmness: Sometimes (+3)" }, "points": 3, "when": { "questionId": "shim_q2_hardness", "equals": "3" } },
+        { "id": "q2-4", "questionId": "shim_q2_hardness", "label": { "fr": "Q2 Fermeté : La plupart du temps (+4)", "en": "Q2 Firmness: Most times (+4)" }, "points": 4, "when": { "questionId": "shim_q2_hardness", "equals": "4" } },
+        { "id": "q2-5", "questionId": "shim_q2_hardness", "label": { "fr": "Q2 Fermeté : Presque toujours (+5)", "en": "Q2 Firmness: Almost always (+5)" }, "points": 5, "when": { "questionId": "shim_q2_hardness", "equals": "5" } },
+        { "id": "q3-1", "questionId": "shim_q3_maintenance", "label": { "fr": "Q3 Maintien : Presque jamais (+1)", "en": "Q3 Maintenance: Almost never (+1)" }, "points": 1, "when": { "questionId": "shim_q3_maintenance", "equals": "1" } },
+        { "id": "q3-2", "questionId": "shim_q3_maintenance", "label": { "fr": "Q3 Maintien : Rarement (+2)", "en": "Q3 Maintenance: A few times (+2)" }, "points": 2, "when": { "questionId": "shim_q3_maintenance", "equals": "2" } },
+        { "id": "q3-3", "questionId": "shim_q3_maintenance", "label": { "fr": "Q3 Maintien : Parfois (+3)", "en": "Q3 Maintenance: Sometimes (+3)" }, "points": 3, "when": { "questionId": "shim_q3_maintenance", "equals": "3" } },
+        { "id": "q3-4", "questionId": "shim_q3_maintenance", "label": { "fr": "Q3 Maintien : La plupart du temps (+4)", "en": "Q3 Maintenance: Most times (+4)" }, "points": 4, "when": { "questionId": "shim_q3_maintenance", "equals": "4" } },
+        { "id": "q3-5", "questionId": "shim_q3_maintenance", "label": { "fr": "Q3 Maintien : Presque toujours (+5)", "en": "Q3 Maintenance: Almost always (+5)" }, "points": 5, "when": { "questionId": "shim_q3_maintenance", "equals": "5" } },
+        { "id": "q4-1", "questionId": "shim_q4_completion", "label": { "fr": "Q4 Jusqu’à la fin : Extrêmement difficile (+1)", "en": "Q4 Completion: Extremely difficult (+1)" }, "points": 1, "when": { "questionId": "shim_q4_completion", "equals": "1" } },
+        { "id": "q4-2", "questionId": "shim_q4_completion", "label": { "fr": "Q4 Jusqu’à la fin : Très difficile (+2)", "en": "Q4 Completion: Very difficult (+2)" }, "points": 2, "when": { "questionId": "shim_q4_completion", "equals": "2" } },
+        { "id": "q4-3", "questionId": "shim_q4_completion", "label": { "fr": "Q4 Jusqu’à la fin : Difficile (+3)", "en": "Q4 Completion: Difficult (+3)" }, "points": 3, "when": { "questionId": "shim_q4_completion", "equals": "3" } },
+        { "id": "q4-4", "questionId": "shim_q4_completion", "label": { "fr": "Q4 Jusqu’à la fin : Légèrement difficile (+4)", "en": "Q4 Completion: Slightly difficult (+4)" }, "points": 4, "when": { "questionId": "shim_q4_completion", "equals": "4" } },
+        { "id": "q4-5", "questionId": "shim_q4_completion", "label": { "fr": "Q4 Jusqu’à la fin : Pas difficile (+5)", "en": "Q4 Completion: Not difficult (+5)" }, "points": 5, "when": { "questionId": "shim_q4_completion", "equals": "5" } },
+        { "id": "q5-1", "questionId": "shim_q5_satisfaction", "label": { "fr": "Q5 Satisfaction : Presque jamais (+1)", "en": "Q5 Satisfaction: Almost never (+1)" }, "points": 1, "when": { "questionId": "shim_q5_satisfaction", "equals": "1" } },
+        { "id": "q5-2", "questionId": "shim_q5_satisfaction", "label": { "fr": "Q5 Satisfaction : Rarement (+2)", "en": "Q5 Satisfaction: A few times (+2)" }, "points": 2, "when": { "questionId": "shim_q5_satisfaction", "equals": "2" } },
+        { "id": "q5-3", "questionId": "shim_q5_satisfaction", "label": { "fr": "Q5 Satisfaction : Parfois (+3)", "en": "Q5 Satisfaction: Sometimes (+3)" }, "points": 3, "when": { "questionId": "shim_q5_satisfaction", "equals": "3" } },
+        { "id": "q5-4", "questionId": "shim_q5_satisfaction", "label": { "fr": "Q5 Satisfaction : La plupart du temps (+4)", "en": "Q5 Satisfaction: Most times (+4)" }, "points": 4, "when": { "questionId": "shim_q5_satisfaction", "equals": "4" } },
+        { "id": "q5-5", "questionId": "shim_q5_satisfaction", "label": { "fr": "Q5 Satisfaction : Presque toujours (+5)", "en": "Q5 Satisfaction: Almost always (+5)" }, "points": 5, "when": { "questionId": "shim_q5_satisfaction", "equals": "5" } }
+      ],
+      "bands": [
+        {
+          "id": "shim-incomplete",
+          "minScore": 0,
+          "maxScore": 4,
+          "label": { "fr": "Score incomplet ou aucune tentative récente (0–4)", "en": "Incomplete score or no recent attempts (0–4)" },
+          "recommendation": { "fr": "Compléter les 5 questions SHIM avec le patient avant de classifier la sévérité.", "en": "Complete all 5 SHIM items with the patient before classifying severity." }
+        },
+        {
+          "id": "shim-severe",
+          "minScore": 5,
+          "maxScore": 7,
+          "label": { "fr": "Dysfonction érectile sévère (5–7)", "en": "Severe erectile dysfunction (5–7)" },
+          "recommendation": { "fr": "Envisager un iPDE5 oral si diagnostic médical confirmé et aucun risque CV, tout en évaluant un soutien médical spécialisé si réponse insuffisante.", "en": "Consider oral PDE5i if prior MD diagnosis and CV clearance confirmed, with specialist follow-up if response is limited." }
+        },
+        {
+          "id": "shim-moderate",
+          "minScore": 8,
+          "maxScore": 11,
+          "label": { "fr": "Dysfonction érectile modérée (8–11)", "en": "Moderate erectile dysfunction (8–11)" },
+          "recommendation": { "fr": "Inhibiteur de la PDE5 oral de 1re intention (sildénafil, tadalafil ou vardénafil) combiné aux mesures de santé cardiovasculaire.", "en": "First-line oral PDE5 inhibitor (sildenafil, tadalafil, or vardenafil) combined with cardiovascular risk modification." }
+        },
+        {
+          "id": "shim-mild-moderate",
+          "minScore": 12,
+          "maxScore": 16,
+          "label": { "fr": "Dysfonction érectile légère à modérée (12–16)", "en": "Mild-to-moderate erectile dysfunction (12–16)" },
+          "recommendation": { "fr": "Inhibiteur de la PDE5 oral selon les préférences pharmacocinétiques et optimisation des habitudes de vie.", "en": "Oral PDE5 inhibitor tailored to pharmacokinetic preference alongside lifestyle optimization." }
+        },
+        {
+          "id": "shim-mild",
+          "minScore": 17,
+          "maxScore": 21,
+          "label": { "fr": "Dysfonction érectile légère (17–21)", "en": "Mild erectile dysfunction (17–21)" },
+          "recommendation": { "fr": "Mesures non pharmacologiques et iPDE5 à faible dose au besoin selon l’évaluation clinique.", "en": "Lifestyle interventions and low-dose on-demand PDE5 inhibitor as clinically appropriate." }
+        },
+        {
+          "id": "shim-normal",
+          "minScore": 22,
+          "maxScore": 25,
+          "label": { "fr": "Fonction érectile normale (22–25)", "en": "No erectile dysfunction (22–25)" },
+          "recommendation": { "fr": "Absence de dysfonction érectile significative selon le SHIM; réassurance, santé vasculaire et soutien psychosocial au besoin.", "en": "No significant erectile dysfunction on SHIM; offer reassurance, vascular wellness, and psychosexual counseling if needed." }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-priapism-or-cv-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence immédiate / 911 (priapisme > 4 h ou crise CV)", "en": "Immediate emergency / 911 (priapism > 4 h or acute CV event)" },
+      "rationale": {
+        "fr": "Érection prolongée > 4 h ou symptôme cardiovasculaire aigu menaçant le pronostic fonctionnel ou vital.",
+        "en": "Prolonged erection > 4 h or acute cardiovascular distress threatening organ or life safety."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "cua-ed-2021"
+    },
+    {
+      "id": "absolute-contraindication-or-cv-clearance",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Contre-indication absolue (nitrates, NOIAN, Child-Pugh C) ou bilan CV requis", "en": "Absolute contraindication (nitrates, NAION, Child-Pugh C) or CV clearance required" },
+      "rationale": {
+        "fr": "Usage de nitrates/riociguat, intolérance cardiovasculaire à l’effort, antécédent de NOIAN (NAION), Child-Pugh C ou priapisme/traumatisme.",
+        "en": "Concomitant nitrates/riociguat, exercise intolerance, prior NAION, Child-Pugh C hepatic disease, or prior priapism/trauma."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "cua-ed-2021"
+    },
+    {
+      "id": "diagnostic-or-therapeutic-exclusion",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Référence médicale (absence de diagnostic préalable ou exclusion)", "en": "Medical referral (no prior diagnosis or clinical exclusion)" },
+      "rationale": {
+        "fr": "Aucun diagnostic médical préalable de DE, âge < 18 ans, comorbidité non maîtrisée, cause médicamenteuse ou échec à 2 iPDE5 optimaux.",
+        "en": "No prior physician ED diagnosis, age < 18 years, uncontrolled comorbidity, drug-induced ED, or 2 optimal PDE5i failures."
+      },
+      "when": {
+        "any": [
+          { "redFlagSeverity": "refer-md-72h" },
+          { "questionId": "prior_md_ed_diagnosis", "equals": false },
+          { "questionId": "uncontrolled_comorbidity_or_two_failures", "equals": true }
+        ]
+      },
+      "citationRef": "medsask-ed-2024"
+    },
+    {
+      "id": "normal-shim-reassurance",
+      "priority": 40,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Score SHIM normal (22–25) — mesures non pharmacologiques", "en": "Normal SHIM score (22–25) — non-pharmacologic counseling" },
+      "rationale": {
+        "fr": "Score IIEF-5 / SHIM dans la plage normale; privilégier la réassurance, les habitudes de vie et le counseling psychosexuel.",
+        "en": "IIEF-5 / SHIM score in normal range; prioritize reassurance, lifestyle measures, and psychosexual support."
+      },
+      "when": { "all": [{ "calculatorId": "iief5-shim", "gte": 22 }] },
+      "citationRef": "cua-ed-2021"
+    },
+    {
+      "id": "renal-hepatic-pde5i-adjustment",
+      "priority": 45,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Ajustement iPDE5 pour atteinte rénale ou hépatique (exclure Child-Pugh C)", "en": "PDE5i adjustment for renal/hepatic impairment (exclude Child-Pugh C)" },
+      "rationale": {
+        "fr": "Confirmer l’absence de Child-Pugh C (contre-indiqué/à éviter pour tous les iPDE5 — référer au médecin). Si ClCr < 50 mL/min ou Child-Pugh A/B, amorcer la plus faible dose (sildénafil 25 mg, tadalafil 5–10 mg q48–72h) et éviter vardénafil en hémodialyse.",
+        "en": "Confirm absence of Child-Pugh C (contraindicated/avoided across all PDE5i — refer to MD). For CrCl < 50 mL/min or Child-Pugh A/B, start lowest dose (sildenafil 25 mg, tadalafil 5–10 mg q48–72h) and avoid vardenafil in hemodialysis."
+      },
+      "when": {
+        "all": [
+          { "questionId": "prior_md_ed_diagnosis", "equals": true },
+          { "questionId": "renal_or_hepatic_impairment", "equals": true },
+          { "calculatorId": "iief5-shim", "gte": 5 },
+          { "calculatorId": "iief5-shim", "lte": 21 }
+        ]
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "initiate-pde5i-adjusted",
+      "priority": 50,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer un inhibiteur de la PDE5 avec ajustements posologiques", "en": "Initiate oral PDE5 inhibitor with safety adjustments" },
+      "rationale": {
+        "fr": "Diagnostic préalable confirmé, tolérance CV satisfaisante et score SHIM 5–21; ajuster à la plus faible dose si alpha-bloqueur ou inhibiteur puissant CYP3A4.",
+        "en": "Confirmed prior diagnosis, adequate CV fitness, and SHIM 5–21; initiate lowest dose if alpha-blocker or strong CYP3A4 inhibitor."
+      },
+      "when": {
+        "all": [
+          { "questionId": "prior_md_ed_diagnosis", "equals": true },
+          { "calculatorId": "iief5-shim", "gte": 5 },
+          { "calculatorId": "iief5-shim", "lte": 21 }
+        ]
+      },
+      "citationRef": "cua-ed-2021"
+    },
+    {
+      "id": "complete-shim-fallback",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Compléter le score SHIM et optimiser les facteurs de risque vasculaire", "en": "Complete SHIM assessment and optimize vascular risk factors" },
+      "rationale": {
+        "fr": "Données SHIM incomplètes; finaliser les 5 questions avant de choisir un inhibiteur de la PDE5.",
+        "en": "Incomplete SHIM scoring; finish all 5 items before selecting an oral PDE5 inhibitor."
+      },
+      "when": { "fallback": true },
+      "citationRef": "cua-ed-2021"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "sildenafil-first-line",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Sildenafil",
+      "route": "PO",
+      "regimen": {
+        "fr": "50 mg PO PRN ~60 min avant l’activité sexuelle (ajuster 25–100 mg; débuter à 25 mg si > 65 ans, ClCr < 30, Child-Pugh A/B, inhibiteur CYP3A4 ou alpha-bloqueur)",
+        "en": "50 mg PO PRN ~60 min before sexual activity (range 25–100 mg; start 25 mg if > 65 yrs, CrCl < 30, Child-Pugh A/B, CYP3A4 inhibitor, or alpha-blocker)"
+      },
+      "duration": { "fr": "PRN (max 1 dose/24 h; réévaluation à 2–4 semaines)", "en": "PRN (max 1 dose/24 h; reassess at 2–4 weeks)" },
+      "maxDose": { "fr": "Max 100 mg/24 h (max 25 mg/48 h avec inhibiteur puissant du CYP3A4; Child-Pugh C : contre-indiqué/éviter)", "en": "Max 100 mg/24 h (max 25 mg/48 h with strong CYP3A4 inhibitor; Child-Pugh C: contraindicated/avoid)" },
+      "cautions": {
+        "fr": "Aucun dérivé nitré dans les >= 24 h suivant une prise, même en urgence; prendre à jeun (repas gras retarde l’absorption); espacer >= 4 h d’un alpha-bloqueur stable; dyschromatopsie bleutée possible.",
+        "en": "Strictly avoid emergency nitrates for >= 24 h after dosing; take fasting (high-fat meal delays onset); space >= 4 h from stable alpha-blocker; transient blue-tinted vision possible."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "tadalafil-first-line",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Tadalafil",
+      "route": "PO",
+      "regimen": {
+        "fr": "PRN : 10–20 mg PO 30–120 min avant l’activité (effet ad 36 h); Quotidien : 2,5–5 mg PO DIE",
+        "en": "PRN: 10–20 mg PO 30–120 min prior (duration up to 36 h); Daily: 2.5–5 mg PO once daily"
+      },
+      "duration": { "fr": "PRN max 1 dose/24 h ou DIE (réévaluation à 2–4 semaines)", "en": "PRN max 1 dose/24 h or daily (reassess at 2–4 weeks)" },
+      "maxDose": {
+        "fr": "Max 20 mg/dose; inhibiteur puissant CYP3A4 : max 10 mg q72h PRN ou 2,5 mg/j DIE; ClCr 30–49 : max 10 mg q48h; ClCr < 30 : max 5 mg q72h; Child-Pugh A/B : max 10 mg/j (éviter DIE); Child-Pugh C : éviter",
+        "en": "Max 20 mg/dose; strong CYP3A4 inhibitor: max 10 mg q72h PRN or 2.5 mg/d daily; CrCl 30–49: max 10 mg q48h; CrCl < 30: max 5 mg q72h; Child-Pugh A/B: max 10 mg/d (avoid daily); Child-Pugh C: avoid"
+      },
+      "cautions": {
+        "fr": "Absorption indépendante des repas; aucun dérivé nitré dans les >= 48 h suivant une prise, même en urgence; demi-vie de 17,5 h (espacement 4 h insuffisant avec alpha-bloqueur : privilégier tamsulosine, prudence doxazosine).",
+        "en": "Unaffected by food; strictly avoid emergency nitrates for >= 48 h after dosing; 17.5 h half-life limits 4 h alpha-blocker spacing (prefer stable tamsulosin, caution with doxazosin)."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "vardenafil-first-line",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Vardenafil",
+      "route": "PO",
+      "regimen": {
+        "fr": "Comprimé pelliculé : 10 mg PO PRN (5–20 mg) 30–60 min avant l’activité; débuter à 5 mg si > 65 ans, Child-Pugh B ou alpha-bloqueur (ODT 10 mg non interchangeable)",
+        "en": "Film-coated tablet: 10 mg PO PRN (5–20 mg) 30–60 min prior; start 5 mg if > 65 yrs, Child-Pugh B, or alpha-blocker (10 mg ODT not interchangeable)"
+      },
+      "duration": { "fr": "PRN (max 1 dose/24 h; réévaluation à 2–4 semaines)", "en": "PRN (max 1 dose/24 h; reassess at 2–4 weeks)" },
+      "maxDose": {
+        "fr": "Max 20 mg/24 h (ODT max 10 mg/j); Child-Pugh B : max 10 mg/j; Child-Pugh C : contre-indiqué/éviter; éviter en hémodialyse; contre-indiqué avec inhibiteurs puissants du CYP3A4",
+        "en": "Max 20 mg/24 h (ODT max 10 mg/d); Child-Pugh B: max 10 mg/d; Child-Pugh C: contraindicated/avoid; avoid in hemodialysis; contraindicated with potent CYP3A4 inhibitors"
+      },
+      "cautions": {
+        "fr": "Aucun dérivé nitré dans les >= 24 h suivant une prise; ODT contient de l’aspartame (prudence phénylcétonurie/PKU); éviter si QTc prolongé ou antiarythmiques IA/III; espacer >= 4 h d’un alpha-bloqueur stable; repas gras retarde l’absorption.",
+        "en": "Avoid emergency nitrates for >= 24 h after dosing; ODT contains aspartame (PKU warning); avoid with QTc prolongation or class IA/III antiarrhythmics; space >= 4 h from stable alpha-blocker; fatty meals delay absorption."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "alpha-blocker-spaced-regimen",
+      "line": "special-population",
+      "population": "adult",
+      "medicationInn": "Sildenafil",
+      "route": "PO",
+      "regimen": {
+        "fr": "Si alpha-bloqueur stable (tamsulosine privilégiée; prudence doxazosine) sans hypotension orthostatique : amorcer sildénafil 25 mg ou vardénafil 5 mg espacé >= 4 h, ou tadalafil PRN 5–10 mg sous surveillance",
+        "en": "If stable on alpha-blocker (tamsulosin preferred; caution doxazosin) without orthostasis: initiate sildenafil 25 mg or vardenafil 5 mg spaced >= 4 h, or monitored PRN tadalafil 5–10 mg"
+      },
+      "duration": { "fr": "Amorce sous surveillance tensionnelle", "en": "Initiation with orthostatic monitoring" },
+      "cautions": {
+        "fr": "L’espacement >= 4 h vise surtout sildénafil/vardénafil (demi-vie tadalafil 17,5 h); ne pas amorcer d’iPDE5 si étourdissements sous alpha-bloqueur seul.",
+        "en": "The >= 4 h spacing applies mainly to sildenafil/vardenafil (tadalafil 17.5 h half-life overlaps); do not start PDE5i if symptomatic hypotension exists on alpha-blocker monotherapy."
+      },
+      "citationRef": "cua-ed-2021"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "cardiometabolic-and-lifestyle",
+      "label": {
+        "fr": "Optimiser la santé vasculaire : cessation tabagique, exercice aérobique régulier, alimentation de type méditerranéen, perte pondérale si indiquée, contrôle de l’HTA/diabète, alcool modéré, arrêt du cannabis/poppers et traitement de l’apnée du sommeil.",
+        "en": "Optimize vascular health: smoking cessation, regular aerobic exercise, Mediterranean-style diet, weight management, BP/glycemic control, alcohol moderation, avoid cannabis/poppers, and treat sleep apnea."
+      },
+      "citationRef": "cua-ed-2021"
+    },
+    {
+      "id": "sexual-counseling-and-trial-expectation",
+      "label": {
+        "fr": "Préciser qu’une stimulation sexuelle demeure nécessaire et que 4 à 8 tentatives dans de bonnes conditions sont requises avant de juger l’efficacité; proposer un soutien psychosexuel si composante anxieuse.",
+        "en": "Clarify that sexual stimulation is still required and 4 to 8 optimal attempts are needed before judging efficacy; suggest psychosexual counseling when anxiety contributes."
+      },
+      "citationRef": "cua-ed-2021"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "fu-2-4-weeks-response",
+      "timeframe": { "fr": "2 à 4 semaines", "en": "2 to 4 weeks" },
+      "criteria": {
+        "fr": "Amélioration des tentatives sexuelles, tolérance (céphalée, bouffées vasomotrices, dyspepsie, congestion nasale, myalgies) et absence d’hypotension.",
+        "en": "Improved intercourse success, tolerability (headache, flushing, dyspepsia, nasal congestion, myalgia), and absence of hypotension."
+      },
+      "actionIfNotImproved": {
+        "fr": "Vérifier la technique de prise (jeûne, délai, stimulation) sur 4–8 essais avant d’ajuster la dose ou changer d’iPDE5; référer au médecin après 2 échecs distincts ou renouveler 3–6 mois si efficace avec suivi médical.",
+        "en": "Verify proper timing, fasting, and stimulation over 4–8 attempts before titrating or switching PDE5i; refer to MD after 2 distinct failures or renew 3–6 months if effective with medical follow-up."
+      },
+      "citationRef": "medsask-ed-2024"
+    },
+    {
+      "id": "fu-priapism-safety-warning",
+      "timeframe": { "fr": "Consigne immédiate à chaque prise", "en": "Immediate precaution with every dose" },
+      "criteria": { "fr": "Érection régressive normale après la fin de l’activité sexuelle sans trouble visuel ni auditif.", "en": "Normal detumescence after sexual activity without acute visual or auditory disturbance." },
+      "actionIfNotImproved": {
+        "fr": "Composer le 911 ou consulter d’urgence sans délai si une érection dure > 4 heures ou en cas de perte visuelle/auditive subite.",
+        "en": "Call 911 or seek emergency care immediately if an erection persists > 4 hours or sudden vision/hearing loss occurs."
+      },
+      "citationRef": "cua-ed-2021"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "confirm-prior-diagnosis", "label": { "fr": "Confirmer le diagnostic médical préalable et l’âge >= 18 ans.", "en": "Confirm prior medical ED diagnosis and age >= 18 years." }, "citationRef": "opq-pl67" },
+    { "id": "exclude-nitrates-and-cv-risk", "label": { "fr": "Écarter nitrates (washout >= 24 h sildénafil/vardénafil, >= 48 h tadalafil), riociguat, NOIAN, Child-Pugh C, priapisme et ajuster alpha-bloqueur/CYP3A4.", "en": "Rule out nitrates (>= 24 h sildenafil/vardenafil, >= 48 h tadalafil), riociguat, NAION, Child-Pugh C, priapism, and adjust alpha-blocker/CYP3A4." }, "citationRef": "health-canada-dpd" },
+    { "id": "calculate-shim-score", "label": { "fr": "Calculer le score IIEF-5 / SHIM et rappeler la règle d’urgence priapisme > 4 h.", "en": "Calculate IIEF-5 / SHIM score and reinforce the > 4 h priapism 911 warning." }, "citationRef": "cua-ed-2021" }
+  ],
+  "actionTemplates": [
+    { "id": "record-ed-assessment", "label": { "fr": "Consigner le score SHIM, la vérification CV/nitrates et le plan de réévaluation au dossier local.", "en": "Record SHIM score, CV/nitrate verification, and follow-up plan in local chart." } },
+    { "id": "notify-prescriber-ed", "label": { "fr": "Transmettre un résumé de prescription ou de référence CV/urologique au médecin traitant.", "en": "Send prescribing or CV/urology referral notice to the treating physician." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-pl67-dysfonction-erectile"
+  ]
+}

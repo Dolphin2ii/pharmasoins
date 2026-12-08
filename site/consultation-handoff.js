@@ -2,6 +2,17 @@ import { handoffCopy } from '/consultation-handoff-copy.js';
 import { followupCopy, followupDate } from '/consultation-followup-copy.js';
 
 const $ = (id) => document.getElementById(id);
+
+function safeHref(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw || raw.startsWith('//')) return '';
+  if (/^\/(?!\/)/.test(raw)) return raw;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href;
+  } catch { /* invalid URL */ }
+  return '';
+}
 const root = '/relay/v1/handoff/';
 const text = () => handoffCopy(document.documentElement.lang);
 
@@ -105,7 +116,7 @@ const RECEIPT_EXTRA = {
 };
 const extraText = (locale) => RECEIPT_EXTRA[locale] ?? RECEIPT_EXTRA.fr;
 
-export async function handoffFetch(action, payload, { timeoutMs } = {}) {
+export async function handoffFetch(action, payload, { timeoutMs, headers } = {}) {
   const hasTimeout = Number.isFinite(timeoutMs) && timeoutMs > 0;
   const controller = hasTimeout && typeof AbortController === 'function' ? new AbortController() : null;
   let timer = null;
@@ -116,12 +127,17 @@ export async function handoffFetch(action, payload, { timeoutMs } = {}) {
       controller.abort();
     }, timeoutMs);
   }
+  const reqHeaders = {
+    ...(headers && typeof headers === 'object' ? headers : {}),
+    ...(payload === undefined ? {} : { 'content-type': 'application/json' }),
+  };
   try {
     const response = await fetch(root + action, {
       cache: 'no-store',
       ...(controller ? { signal: controller.signal } : {}),
+      ...(Object.keys(reqHeaders).length ? { headers: reqHeaders } : {}),
       ...(payload === undefined ? {} : {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload),
+        method: 'POST', body: JSON.stringify(payload),
       }),
     });
     return await response.json();
@@ -563,8 +579,10 @@ export function bindHandoff({
         if ($('handoff-download-qr')) $('handoff-download-qr').hidden = false;
         if ($('handoff-copy')) $('handoff-copy').hidden = false;
         if ($('handoff-link-label')) $('handoff-link-label').textContent = copy.linkLabel;
-        $('handoff-link').href = receipt.url;
-        $('handoff-link').textContent = receipt.url;
+        const safeUrl = safeHref(receipt.url);
+        if (safeUrl) $('handoff-link').href = safeUrl;
+        else $('handoff-link').removeAttribute('href');
+        $('handoff-link').textContent = safeUrl || String(receipt.url ?? '');
         $('handoff-copy').textContent = copy.copyLink;
         drawHandoff($('handoff-qr'), receipt.matrix);
       }

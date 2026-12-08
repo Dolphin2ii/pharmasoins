@@ -2,8 +2,9 @@
 //
 // STRICT ZERO-PHI: this module composes an SMS strictly from { to, url, pharmacyName, locale }.
 // It accepts no clinical fields (no symptoms, patient name, RAMQ, DOB, meds, or notes), enforces
-// GSM-7 encoding <= 160 characters (1 segment) so Rogers/Telus/Bell deliverability stays high
-// without UCS-2 multi-segment billing, and never logs or throws credentials.
+// pure GSM-7 encoding (<= 160 chars / 1 segment for short /p/ links, multi-segment GSM-7 without
+// truncating longer waiting-room links) so Rogers/Telus/Bell deliverability stays high without UCS-2
+// downgrades, and never logs or throws credentials.
 import { normalizePhone } from '../../clinical/shared/phone.mjs';
 
 const TELNYX_ENDPOINT = 'https://api.telnyx.com/v2/messages';
@@ -86,12 +87,35 @@ export function toGsm7Safe(value, maxLen = 40) {
   return collapsed.slice(0, maxLen).trim();
 }
 
-/** Build a guaranteed <= 160-char GSM-7 zero-PHI SMS body for direct patient intake links. */
+const UTF8_ENC = new TextEncoder();
+
+/** Percent-encode any non-GSM-7 code point in a URL so the link stays intact and pure GSM-7. */
+function gsm7SafeUrl(rawUrl) {
+  const s = String(rawUrl ?? '').trim();
+  let out = '';
+  for (const ch of s) {
+    if (ch !== '\n' && ch !== '\r' && GSM7_BASIC_RE.test(ch)) {
+      out += ch;
+    } else {
+      for (const byte of UTF8_ENC.encode(ch)) {
+        out += '%' + byte.toString(16).toUpperCase().padStart(2, '0');
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Build a pure GSM-7 zero-PHI SMS body for direct patient intake links without ever truncating `url`.
+ * Short `/p/<id>` links fit in <= 160 chars (1 segment); longer waiting-room links drop the pharmacy
+ * prefix if needed and span multiple GSM-7 segments intact.
+ */
 export function composeDirectLinkSms({ url, pharmacyName = 'Pharmasoins', locale = 'fr' } = {}) {
   const isEn = locale === 'en';
+  const safeUrl = gsm7SafeUrl(url);
   const build = (namePart) => (isEn
-    ? `${namePart}: fill your Pharmasoins form here: ${url} (Emergency 911)`
-    : `${namePart} : remplissez votre formulaire Pharmasoins ici : ${url} (Urgence 911)`);
+    ? `${namePart}: fill your Pharmasoins form here: ${safeUrl} (Emergency 911)`
+    : `${namePart} : remplissez votre formulaire Pharmasoins ici : ${safeUrl} (Urgence 911)`);
   let safeName = toGsm7Safe(pharmacyName, 40) || 'Pharmasoins';
   let text = build(safeName);
   if (text.length > 160) {
@@ -99,7 +123,7 @@ export function composeDirectLinkSms({ url, pharmacyName = 'Pharmasoins', locale
     safeName = budget >= 4 ? toGsm7Safe(pharmacyName, budget) || 'Rx' : '';
     text = safeName
       ? build(safeName)
-      : (isEn ? `Fill your Pharmasoins form: ${url} (911)` : `Formulaire Pharmasoins : ${url} (911)`).slice(0, 160);
+      : (isEn ? `Fill your Pharmasoins form: ${safeUrl} (911)` : `Formulaire Pharmasoins : ${safeUrl} (911)`);
   }
   return text;
 }
@@ -115,9 +139,13 @@ export async function sendDirectLinkSms(env, {
   if (!destination) return { ok: false, code: 'phone-invalid' };
   if (typeof url !== 'string' || !LINK.test(url.trim())) return { ok: false, code: 'url-invalid' };
   const cleanUrl = url.trim();
-  const label = typeof pharmacyName === 'string' && pharmacyName.trim() ? pharmacyName.trim() : 'Pharmasoins';
+  const cleanPharmacy = typeof pharmacyName === 'string'
+    ? pharmacyName.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim()
+    : '';
+  const label = cleanPharmacy || 'Pharmasoins';
   const text = composeDirectLinkSms({ url: cleanUrl, pharmacyName: label, locale });
   const gsm7 = isGsm7(text);
+  const segments = text.length <= 160 ? 1 : Math.ceil(text.length / 153);
   const from = smsFrom(env);
   const profileId = typeof env?.TELNYX_MESSAGING_PROFILE_ID === 'string' && env.TELNYX_MESSAGING_PROFILE_ID.trim()
     ? env.TELNYX_MESSAGING_PROFILE_ID.trim()
@@ -133,7 +161,7 @@ export async function sendDirectLinkSms(env, {
         from,
         text,
         url: cleanUrl,
-        segments: 1,
+        segments,
         gsm7,
       };
     }
@@ -169,7 +197,7 @@ export async function sendDirectLinkSms(env, {
     simulated: false,
     provider: 'telnyx',
     id: payload?.data?.id ?? null,
-    segments: 1,
+    segments,
     gsm7,
   };
 }

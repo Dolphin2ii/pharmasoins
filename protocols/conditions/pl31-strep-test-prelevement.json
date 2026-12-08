@@ -1,0 +1,626 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl31-strep-test-prelevement",
+  "title": {
+    "fr": "Prélèvement de gorge et test rapide SGA — Triage pré-test (PL 31 / PL 67)",
+    "en": "Throat Swabbing & Rapid GAS Testing — Pre-Test Triage (Bill 31 / Bill 67)"
+  },
+  "framework": "PL31",
+  "category": "testing-triage",
+  "clinicalDomains": ["infectiologie", "orl", "depistage", "pediatrie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Protocole de triage diagnostique pour déterminer l’admissibilité au prélèvement pharyngé et au test antigénique rapide (RADT) du streptocoque du groupe A (SGA) via le score de Centor modifié : exclusion des urgences des voies aériennes (911), contre-indications ORL, enfants < 3 ans et haut risque RAA (culture requise), technique stérile amygdales/paroi postérieure, culture obligatoire si RADT négatif chez < 15 ans et exclusions de frais du Décret 1341-2026 art. 60.1(b).",
+    "en": "Diagnostic triage protocol gating pharyngeal swabbing and Group A Streptococcus (GAS) rapid antigen detection testing (RADT) via Modified Centor scoring: screens 911 airway/peritonsillar flags, recent ENT surgery/bleeding contraindications, < 3 yr and high-ARF-risk culture-only exclusions, sterile bilateral tonsillar/posterior pharyngeal swab technique, mandatory < 15 yr negative-RADT throat culture, and Decree 1341-2026 s. 60.1(b) test-cost exclusions."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "NE JAMAIS prélever la gorge et composer immédiatement le 911 en présence de stridor, détresse respiratoire, hypersalivation, incapacité d’avaler les liquides, trismus, voix étouffée (« patate chaude »), déviation uvulaire ou raideur cervicale.",
+      "en": "NEVER swab the throat and call 911 immediately for stridor, respiratory distress, drooling, inability to swallow liquids, trismus, muffled ('hot potato') voice, uvular deviation, or neck stiffness."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 hors des heures d’ouverture pour un triage infirmier si la pharmacie est fermée et qu’aucun signe de menace des voies aériennes n’est présent.",
+      "en": "Direct to Info-Santé 811 after hours for nurse triage when pharmacy services are closed and airway danger signs are absent."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from INESSS Pharyngite-amygdalite optimal use guide, CPS 2021 Group A Streptococcal pharyngitis statement, CDC Group A Strep clinical guidance, and OPQ Bill 67 practice framework (2026-10-14).",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-08"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL31",
+    "activeLawSummary": {
+      "fr": "Sous la loi 31 et le cadre consolidé du PL 67 (Décret 1340-2026 art. 12), le pharmacien peut introduire un écouvillon dans le pharynx afin d’effectuer un prélèvement de gorge pour test rapide SGA chez le patient admissible, puis appliquer la prise en charge appropriée selon le résultat.",
+      "en": "Under Québec Bill 31 and consolidated Bill 67 authority (Order 1340-2026 s. 12), pharmacists may introduce a swab into the pharynx for rapid GAS antigen testing in eligible patients and route positive or negative results appropriately."
+    },
+    "prerequisites": [
+      {
+        "id": "age-3-or-older-no-arf-risk",
+        "label": {
+          "fr": "Patient âgé de 3 ans ou plus, sans antécédent de rhumatisme articulaire aigu (RAA), d’immunosuppression ni d’origine en communauté à haute incidence de RAA.",
+          "en": "Patient aged 3 years or older without prior acute rheumatic fever (ARF), immunosuppression, or high-ARF-risk community background."
+        },
+        "citationRef": "cps-gas-2021"
+      },
+      {
+        "id": "centor-3-plus-or-close-contact",
+        "label": {
+          "fr": "Score de Centor modifié >= 3 (ou symptôme pharyngé aigu avec contact étroit confirmé SGA <= 14 j), sans syndrome viral franc ni contre-indication au prélèvement.",
+          "en": "Modified Centor score >= 3 (or acute sore throat with confirmed close GAS contact <= 14 d), without overt viral syndrome or swab contraindication."
+        },
+        "citationRef": "inesss-pharyngite"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "airway-epiglottitis-or-abscess-911",
+        "label": {
+          "fr": "Menace des voies aériennes, épiglottite ou abcès péri-amygdalien suspectés : prélèvement pharyngé formellement proscrit (risque de laryngospasme/obstruction) -> 911.",
+          "en": "Suspected airway compromise, epiglottitis, or peritonsillar abscess: throat swabbing strictly contraindicated (laryngospasm/airway risk) -> 911."
+        },
+        "citationRef": "inesss-pharyngite"
+      },
+      {
+        "id": "ent-surgery-bleeding-or-under-3",
+        "label": {
+          "fr": "Chirurgie ORL/amygdalienne récente, saignement muqueux actif/coagulopathie sévère ou âge < 3 ans : exclure le prélèvement en pharmacie et orienter vers le médecin.",
+          "en": "Recent ENT/tonsillar surgery, active mucosal bleeding/severe coagulopathy, or age < 3 years: exclude pharmacy swabbing and refer medically."
+        },
+        "citationRef": "opq-pl67"
+      },
+      {
+        "id": "high-arf-risk-culture-only",
+        "label": {
+          "fr": "Risque élevé de RAA, immunosuppression ou récidives >= 3/an : ne pas se fier au RADT seul; culture bactérienne de gorge et suivi médical requis.",
+          "en": "High ARF risk, immunosuppression, or >= 3 episodes/year: do not rely on RADT alone; formal throat culture and medical follow-up required."
+        },
+        "citationRef": "cps-gas-2021"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner le score de Centor modifié, l’exclusion des drapeaux rouges/contre-indications ORL, le lot/péremption/contrôle qualité du RADT, le résultat exact et la consigne de culture si < 15 ans négatif.",
+        "en": "Document Modified Centor score, red-flag/ENT exclusion screening, RADT lot/expiry/QC, exact result, and mandatory throat-culture referral if negative in age < 15 years."
+      },
+      {
+        "fr": "Transmettre le résultat du test et l’avis clinique (amorce sous protocole pharyngite ou demande de culture) au médecin traitant / IPS.",
+        "en": "Communicate test result and clinical action (antibiotic initiation via pharyngitis protocol or culture referral) to treating physician / NP."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Décrets 1340-2026 (art. 12 : prélèvement pharyngé sans valoir diagnostic/prescription autonome seul) et 1341-2026 (en vigueur le 2026-12-09) : l’art. 60.1(b) exclut expressément le coût des tests effectués en pharmacie du service d’amorce thérapeutique (et 60(h) pour l’ajustement); hors prise en charge chronique, les frais de prélèvement/RADT suivent les modalités RAMQ/AQPP et le PUC.",
+      "en": "Orders 1340-2026 (s. 12: pharyngeal sampling alone does not establish diagnosis or Rx) and 1341-2026 (effective 2026-12-09): s. 60.1(b) expressly excludes in-pharmacy test costs from the therapy-initiation service (and s. 60(h) from adjustment services); outside chronic PEC, sampling/RADT fees follow active RAMQ/AQPP and PUC rules."
+    }
+  },
+  "citations": [
+    {
+      "id": "inesss-pharyngite",
+      "authority": "INESSS",
+      "title": "Guide d’usage optimal — Pharyngite-amygdalite chez l’enfant et l’adulte",
+      "url": "https://www.inesss.qc.ca/formations-et-outils-cliniques/outils-cliniques/outils-par-thematiques/outils/pharyngite-amygdalite-infections-respiratoires.html",
+      "publishedDate": "2016-03-01"
+    },
+    {
+      "id": "cps-gas-2021",
+      "authority": "Société canadienne de pédiatrie",
+      "title": "La pharyngite à streptocoque du groupe A : guide pratique pour le diagnostic et le traitement",
+      "url": "https://cps.ca/fr/documents/position/la-pharyngite-a-streptocoque",
+      "publishedDate": "2021-07-29"
+    },
+    {
+      "id": "cdc-gas",
+      "authority": "CDC",
+      "title": "Clinical Guidance for Group A Streptococcal Pharyngitis",
+      "url": "https://www.cdc.gov/group-a-strep/hcp/clinical-guidance/strep-throat.html",
+      "publishedDate": "2024-04-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "airway_or_peritonsillar_911",
+      "type": "boolean",
+      "label": {
+        "fr": "Stridor, détresse respiratoire, hypersalivation, incapacité d’avaler les liquides, trismus, voix étouffée ou déviation uvulaire ?",
+        "en": "Stridor, respiratory distress, drooling, inability to swallow liquids, trismus, muffled voice, or uvular deviation?"
+      }
+    },
+    {
+      "id": "swab_ent_or_bleeding_contraindication",
+      "type": "boolean",
+      "label": {
+        "fr": "Chirurgie ORL/amygdalienne récente, saignement pharyngé actif, coagulopathie non contrôlée ou refus/impossibilité de collaborer ?",
+        "en": "Recent ENT/tonsillar surgery, active pharyngeal bleeding, uncontrolled coagulopathy, or inability to cooperate safely?"
+      }
+    },
+    {
+      "id": "high_arf_risk_or_immune",
+      "type": "boolean",
+      "label": {
+        "fr": "Antécédent de RAA, cardiopathie rhumatismale, immunosuppression, greffe ou communauté à haut risque de RAA (culture requise) ?",
+        "en": "Prior ARF, rheumatic heart disease, immunosuppression, transplant, or high-ARF-risk community (culture required)?"
+      }
+    },
+    {
+      "id": "symptom_days",
+      "type": "number",
+      "unit": "days",
+      "label": { "fr": "Durée des symptômes pharyngés (jours)", "en": "Duration of throat symptoms (days)" }
+    },
+    {
+      "id": "fever_over_38",
+      "type": "boolean",
+      "label": { "fr": "Fièvre documentée > 38,0 °C ?", "en": "Documented fever > 38.0 °C?" }
+    },
+    {
+      "id": "absence_of_cough",
+      "type": "boolean",
+      "label": { "fr": "Absence de toux (et absence de coryza/enrouement/ulcères viraux francs) ?", "en": "Absence of cough (and absence of overt viral coryza/hoarseness/oral ulcers)?" }
+    },
+    {
+      "id": "tender_anterior_nodes",
+      "type": "boolean",
+      "label": { "fr": "Adénopathies cervicales antérieures sensibles à la palpation ?", "en": "Tender anterior cervical lymphadenopathy?" }
+    },
+    {
+      "id": "tonsillar_exudate_or_swelling",
+      "type": "boolean",
+      "label": { "fr": "Exsudats ou enflure marquée des amygdales ?", "en": "Tonsillar exudates or marked tonsillar swelling?" }
+    },
+    {
+      "id": "close_gas_contact_14d",
+      "type": "boolean",
+      "label": { "fr": "Contact étroit au cours des 14 derniers jours avec un cas SGA confirmé ?", "en": "Close contact within past 14 days with a confirmed GAS case?" }
+    },
+    {
+      "id": "radt_test_outcome",
+      "type": "single-select",
+      "label": {
+        "fr": "Statut / résultat du test rapide antigénique SGA (RADT)",
+        "en": "Rapid GAS antigen test (RADT) status / result"
+      },
+      "options": [
+        { "value": "pending-triage", "label": { "fr": "Évaluation pré-test en cours (non prélevé)", "en": "Pre-test triage pending (not yet swabbed)" } },
+        { "value": "positive", "label": { "fr": "RADT positif", "en": "RADT positive" } },
+        { "value": "negative", "label": { "fr": "RADT négatif", "en": "RADT negative" } }
+      ]
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "airway-epiglottitis-no-swab-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Menace des voies aériennes, épiglottite ou abcès péri-amygdalien — NE PAS PRÉLEVER la gorge et appeler immédiatement le 911.",
+        "en": "Airway threat, epiglottitis, or peritonsillar abscess — DO NOT SWAB throat and call 911 immediately."
+      },
+      "when": { "questionId": "airway_or_peritonsillar_911", "equals": true },
+      "citationRef": "inesss-pharyngite"
+    },
+    {
+      "code": "swab-ent-bleeding-contraindication",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Contre-indication ORL ou hémorragique au prélèvement pharyngé — ne pas écouvillonner et référer le jour même.",
+        "en": "ENT surgical or bleeding contraindication to throat swabbing — do not swab and refer same day."
+      },
+      "when": { "questionId": "swab_ent_or_bleeding_contraindication", "equals": true },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "age-under-3-exclude-radt",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Âge < 3 ans — SGA rare et prélèvement rapide de routine non indiqué en pharmacie; évaluation médicale requise.",
+        "en": "Age < 3 years — GAS rare and routine pharmacy RADT not indicated; refer for medical evaluation."
+      },
+      "when": { "questionId": "age_years", "lte": 2.99 },
+      "citationRef": "cps-gas-2021"
+    },
+    {
+      "code": "high-arf-risk-culture-required",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Terrain à haut risque de RAA ou immunosuppression — test rapide insuffisant; culture bactérienne formelle et suivi médical requis.",
+        "en": "High ARF risk or immunosuppression — rapid test alone insufficient; formal throat culture and medical care required."
+      },
+      "when": { "questionId": "high_arf_risk_or_immune", "equals": true },
+      "citationRef": "cps-gas-2021"
+    },
+    {
+      "code": "prolonged-symptoms-over-9d",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Symptômes > 9 jours (>= 9,1 j) — diagnostic alternatif à exclure par un médecin.",
+        "en": "Symptoms > 9 days (>= 9.1 days) — alternative diagnosis requires physician assessment."
+      },
+      "when": { "questionId": "symptom_days", "gte": 9.1 },
+      "citationRef": "inesss-pharyngite"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "modified-centor-mcisaac",
+      "name": {
+        "fr": "Score de Centor modifié (McIsaac) — Indication du prélèvement SGA",
+        "en": "Modified Centor (McIsaac) Score — GAS Swabbing Gate"
+      },
+      "description": {
+        "fr": "Détermine si le prélèvement pharyngé et le test antigénique rapide SGA sont indiqués avant toute antibiothérapie.",
+        "en": "Gates eligibility for pharyngeal swabbing and rapid GAS antigen testing prior to any antibiotic decision."
+      },
+      "citationRef": "inesss-pharyngite",
+      "items": [
+        {
+          "id": "mc-fever",
+          "questionId": "fever_over_38",
+          "label": { "fr": "Fièvre > 38,0 °C (+1)", "en": "Fever > 38.0 °C (+1)" },
+          "points": 1,
+          "when": { "questionId": "fever_over_38", "equals": true }
+        },
+        {
+          "id": "mc-no-cough",
+          "questionId": "absence_of_cough",
+          "label": { "fr": "Absence de toux (+1)", "en": "Absence of cough (+1)" },
+          "points": 1,
+          "when": { "questionId": "absence_of_cough", "equals": true }
+        },
+        {
+          "id": "mc-nodes",
+          "questionId": "tender_anterior_nodes",
+          "label": { "fr": "Adénopathies cervicales antérieures douloureuses (+1)", "en": "Tender anterior cervical lymph nodes (+1)" },
+          "points": 1,
+          "when": { "questionId": "tender_anterior_nodes", "equals": true }
+        },
+        {
+          "id": "mc-exudate",
+          "questionId": "tonsillar_exudate_or_swelling",
+          "label": { "fr": "Exsudats ou enflure amygdalienne (+1)", "en": "Tonsillar exudates or swelling (+1)" },
+          "points": 1,
+          "when": { "questionId": "tonsillar_exudate_or_swelling", "equals": true }
+        },
+        {
+          "id": "mc-age-3-14",
+          "questionId": "age_years",
+          "label": { "fr": "Âge de 3 à 14 ans (+1)", "en": "Age 3 to 14 years (+1)" },
+          "points": 1,
+          "when": { "questionId": "age_years", "gte": 3, "lte": 14.99 }
+        },
+        {
+          "id": "mc-age-45-plus",
+          "questionId": "age_years",
+          "label": { "fr": "Âge >= 45 ans (-1)", "en": "Age >= 45 years (-1)" },
+          "points": -1,
+          "when": { "questionId": "age_years", "gte": 45 }
+        }
+      ],
+      "bands": [
+        {
+          "id": "centor-do-not-test",
+          "minScore": -1,
+          "maxScore": 2,
+          "label": { "fr": "Score faible (-1 à 2) — Prélèvement habituellement non indiqué", "en": "Low score (-1 to 2) — Swabbing generally not indicated" },
+          "recommendation": {
+            "fr": "Ne pas effectuer de RADT de routine (risque de faux positif sur portage asymptomatique), sauf symptôme aigu avec contact étroit SGA confirmé <= 14 j.",
+            "en": "Avoid routine RADT (risk of detecting asymptomatic carrier state), unless symptomatic with confirmed close GAS contact <= 14 d."
+          }
+        },
+        {
+          "id": "centor-swab-indicated",
+          "minScore": 3,
+          "maxScore": 5,
+          "label": { "fr": "Score modéré à élevé (3 à 5) — Prélèvement SGA indiqué", "en": "Moderate-to-high score (3 to 5) — GAS swabbing indicated" },
+          "recommendation": {
+            "fr": "Procéder au prélèvement stérile bilatéral des amygdales et de la paroi pharyngée postérieure pour RADT; si < 15 ans et négatif, confirmer par culture.",
+            "en": "Perform sterile bilateral tonsillar and posterior pharyngeal swab for RADT; if age < 15 y and negative, obtain confirmatory throat culture."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-911-no-swab",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence 911 — Prélèvement pharyngé proscrit", "en": "Emergency 911 — Throat swabbing contraindicated" },
+      "rationale": {
+        "fr": "La stimulation pharyngée peut précipiter un laryngospasme complet en présence d’épiglottite ou d’abcès profond.",
+        "en": "Pharyngeal instrumentation risks acute airway obstruction in suspected epiglottitis or deep-space infection."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "inesss-pharyngite"
+    },
+    {
+      "id": "refer-md-exclusions-or-culture-only",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale — Exclusion au RADT ou culture formelle requise", "en": "Medical referral — RADT excluded or formal culture required" },
+      "rationale": {
+        "fr": "Âge < 3 ans, contre-indication ORL/saignement, symptômes > 9 j ou haut risque de RAA nécessitant une évaluation médicale et/ou culture.",
+        "en": "Age < 3 years, ENT/bleeding contraindication, duration > 9 d, or high ARF risk requiring physician care and/or throat culture."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "cps-gas-2021"
+    },
+    {
+      "id": "radt-positive-route-to-treatment",
+      "priority": 30,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "RADT positif — Amorcer l’antibiothérapie ciblée (protocole Pharyngite SGA)", "en": "Positive RADT — Route to targeted GAS antibiotic initiation (Strep Pharyngitis protocol)" },
+      "rationale": {
+        "fr": "Confirmation microbiologique du SGA obtenue; évaluer l’allergie aux pénicillines et le poids pédiatrique pour prescrire selon le protocole PL 67.",
+        "en": "Microbiological GAS confirmation obtained; stratify penicillin allergy and verify pediatric weight under the Bill 67 pharyngitis protocol."
+      },
+      "when": {
+        "all": [
+          { "questionId": "radt_test_outcome", "equals": "positive" },
+          { "questionId": "airway_or_peritonsillar_911", "equals": false },
+          { "questionId": "swab_ent_or_bleeding_contraindication", "equals": false },
+          { "questionId": "high_arf_risk_or_immune", "equals": false },
+          { "questionId": "age_years", "gte": 3 },
+          { "questionId": "symptom_days", "lte": 9 }
+        ]
+      },
+      "citationRef": "inesss-pharyngite"
+    },
+    {
+      "id": "pediatric-under-15-negative-culture",
+      "priority": 35,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "RADT négatif chez < 15 ans — Culture de gorge de confirmation obligatoire", "en": "Negative RADT in < 15 years — Mandatory confirmatory throat culture" },
+      "rationale": {
+        "fr": "La sensibilité imparfaite du RADT chez l’enfant/adolescent (< 15 ans) impose une culture bactérienne avant d’écarter le SGA; suspendre l’antibiotique en attendant.",
+        "en": "Lower pediatric RADT sensitivity requires confirmatory throat culture in patients < 15 years; withhold empiric antibiotics pending culture."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 3 },
+          { "questionId": "age_years", "lte": 14.99 },
+          { "questionId": "radt_test_outcome", "equals": "negative" },
+          { "questionId": "airway_or_peritonsillar_911", "equals": false },
+          { "questionId": "swab_ent_or_bleeding_contraindication", "equals": false },
+          { "questionId": "high_arf_risk_or_immune", "equals": false },
+          { "questionId": "symptom_days", "lte": 9 }
+        ]
+      },
+      "citationRef": "cdc-gas"
+    },
+    {
+      "id": "adult-negative-radt",
+      "priority": 36,
+      "outcome": "observation-supportive",
+      "label": { "fr": "RADT négatif dès 15 ans — Culture non requise, soins de soutien viraux", "en": "Negative RADT at age >= 15 yrs — Confirmatory culture not needed, viral care" },
+      "rationale": {
+        "fr": "Chez >= 15 ans sans facteur de risque RAA, un RADT négatif suffit à écarter la pharyngite à SGA; éviter les antibiotiques et privilégier l’analgésie.",
+        "en": "At age >= 15 yrs without ARF risk factors, a negative RADT reliably rules out GAS pharyngitis; withhold antibiotics and provide symptomatic analgesia."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 15 },
+          { "questionId": "radt_test_outcome", "equals": "negative" },
+          { "questionId": "airway_or_peritonsillar_911", "equals": false },
+          { "questionId": "swab_ent_or_bleeding_contraindication", "equals": false },
+          { "questionId": "high_arf_risk_or_immune", "equals": false },
+          { "questionId": "symptom_days", "lte": 9 }
+        ]
+      },
+      "citationRef": "cdc-gas"
+    },
+    {
+      "id": "eligible-for-radt-swabbing",
+      "priority": 40,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Effectuer le prélèvement pharyngé stérile et le test rapide SGA", "en": "Perform sterile pharyngeal swabbing and rapid GAS antigen test" },
+      "rationale": {
+        "fr": "Score de Centor modifié >= 3 (ou contact étroit SGA <= 14 j) sans exclusion ni syndrome viral franc; prélever amygdales et pharynx postérieur en évitant langue/joues.",
+        "en": "Modified Centor >= 3 (or close GAS contact <= 14 d) without exclusions or overt viral syndrome; swab tonsils and posterior pharynx avoiding tongue/cheeks."
+      },
+      "when": {
+        "all": [
+          { "questionId": "airway_or_peritonsillar_911", "equals": false },
+          { "questionId": "swab_ent_or_bleeding_contraindication", "equals": false },
+          { "questionId": "high_arf_risk_or_immune", "equals": false },
+          { "questionId": "age_years", "gte": 3 },
+          { "questionId": "symptom_days", "lte": 9 }
+        ],
+        "any": [
+          { "calculatorId": "modified-centor-mcisaac", "gte": 3 },
+          { "questionId": "close_gas_contact_14d", "equals": true }
+        ]
+      },
+      "citationRef": "inesss-pharyngite"
+    },
+    {
+      "id": "low-centor-no-swab-supportive",
+      "priority": 50,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Score Centor < 3 sans contact SGA — Test non indiqué, soins de soutien viraux", "en": "Centor score < 3 without GAS contact — Swabbing not indicated, viral supportive care" },
+      "rationale": {
+        "fr": "Score de Centor modifié <= 2 sans contact étroit SGA et sans drapeau rouge : éviter le surdiagnostic de portage et privilégier l’analgésie et l’hydratation.",
+        "en": "Modified Centor <= 2 without close GAS contact and all safety exclusions false: avoid carrier testing and provide analgesia and hydration."
+      },
+      "when": {
+        "all": [
+          { "questionId": "airway_or_peritonsillar_911", "equals": false },
+          { "questionId": "swab_ent_or_bleeding_contraindication", "equals": false },
+          { "questionId": "high_arf_risk_or_immune", "equals": false },
+          { "questionId": "age_years", "gte": 3 },
+          { "questionId": "symptom_days", "lte": 9 },
+          { "questionId": "fever_over_38", "in": [true, false] },
+          { "questionId": "absence_of_cough", "in": [true, false] },
+          { "questionId": "tender_anterior_nodes", "in": [true, false] },
+          { "questionId": "tonsillar_exudate_or_swelling", "in": [true, false] },
+          { "questionId": "close_gas_contact_14d", "equals": false },
+          { "calculatorId": "modified-centor-mcisaac", "lte": 2 }
+        ]
+      },
+      "citationRef": "cdc-gas"
+    },
+    {
+      "id": "complete-strep-pretest-screening",
+      "priority": 95,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Compléter le triage pré-test (âge, durée, drapeaux rouges, score Centor modifié)", "en": "Complete pre-test triage (age, symptom duration, red flags, Modified Centor score)" },
+      "rationale": {
+        "fr": "Données insuffisantes pour décider du prélèvement ou d’un suivi viral : compléter les questions d’exclusion ORL/voies aériennes, l’âge, la durée et les critères de Centor.",
+        "en": "Incomplete screening: verify airway/ENT safety exclusions, age, symptom duration, and Modified Centor criteria before deciding swabbing or supportive care."
+      },
+      "when": { "fallback": true },
+      "citationRef": "inesss-pharyngite"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "sterile-throat-swab-radt-procedure",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Rapid GAS Antigen Detection Test (RADT) Swabbing Procedure",
+      "route": "Oropharyngeal swab",
+      "regimen": {
+        "fr": "Écouvillon stérile en polyester/rayonne/flocage (jamais alginate de calcium ni coton sur bois). Abaisser la langue sous bon éclairage et frotter fermement les deux loges amygdaliennes ET la paroi pharyngée postérieure avec rotation",
+        "en": "Sterile polyester/rayon/flocked swab (never calcium alginate or wooden cotton swab). Depress tongue under bright light and firmly swab both tonsillar fossae AND posterior pharyngeal wall with rotation"
+      },
+      "duration": { "fr": "Lecture exacte selon le délai du fabricant (ex. 5–10 min)", "en": "Read at exact manufacturer assay window (e.g., 5–10 min)" },
+      "cautions": {
+        "fr": "ÉVITER tout contact avec la langue, la luette, le palais mou, les joues (muqueuse buccale) ou les lèvres afin de prévenir les faux négatifs. Porter gants, masque et protection oculaire.",
+        "en": "STRICTLY AVOID touching the tongue, uvula, soft palate, cheeks (buccal mucosa), or lips to prevent oral-flora dilution and false negatives. Wear gloves, mask, and eye protection."
+      },
+      "citationRef": "cdc-gas"
+    },
+    {
+      "id": "pediatric-negative-culture-workflow",
+      "line": "second-line",
+      "population": "pediatric",
+      "medicationInn": "Confirmatory Bacterial Throat Culture (< 15 years)",
+      "route": "Laboratory microbiology referral",
+      "regimen": {
+        "fr": "Si RADT négatif chez un patient de 3 à 14 ans : coordonner un prélèvement pour culture bactérienne sur gélose au sang de mouton et différer l’antibiothérapie jusqu’au résultat",
+        "en": "If RADT is negative in a patient aged 3 to 14 years: arrange confirmatory throat culture on blood agar and withhold antibiotics pending result"
+      },
+      "duration": { "fr": "Résultat de culture habituel en 24–48 heures", "en": "Standard culture turnaround 24–48 hours" },
+      "cautions": {
+        "fr": "La suspension d’un antibiotique en attente d’une culture (jusqu’à 9 jours post-début) reste sécuritaire pour la prévention du RAA selon l’INESSS et la SCP.",
+        "en": "Withholding antibiotics pending throat culture (within 9 days of symptom onset) remains safe for ARF prevention per INESSS and CPS."
+      },
+      "citationRef": "cps-gas-2021"
+    },
+    {
+      "id": "supportive-analgesia-while-awaiting",
+      "line": "supportive",
+      "population": "all",
+      "medicationInn": "Acetaminophen / Ibuprofen",
+      "route": "PO",
+      "regimen": {
+        "fr": "Acétaminophène ou ibuprofène à dose usuelle selon âge/poids pour douleur pharyngée et fièvre en cas de score faible ou d’attente de culture",
+        "en": "Acetaminophen or ibuprofen at age/weight-appropriate dosing for sore throat pain and fever when score is low or culture is pending"
+      },
+      "duration": { "fr": "Selon les symptômes", "en": "As needed for symptoms" },
+      "cautions": {
+        "fr": "Vérifier le poids pédiatrique exact et l’absence de contre-indication rénale/gastrique aux AINS; éviter l’AAS chez l’enfant/adolescent.",
+        "en": "Verify exact pediatric weight and absence of renal/GI NSAID contraindications; avoid ASA in children/adolescents."
+      },
+      "citationRef": "inesss-pharyngite"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "viral-symptom-education-no-swab",
+      "label": {
+        "fr": "Expliquer pourquoi l’absence de test est préférable en présence de toux, rhume ou enrouement : éviter de détecter un portage sain et prévenir l’exposition inutile aux antibiotiques.",
+        "en": "Educate patients why testing is avoided with cough, rhinorrhea, or hoarseness: prevents false-positive carrier detection and unnecessary antibiotic harm."
+      },
+      "citationRef": "cdc-gas"
+    },
+    {
+      "id": "hydration-and-infection-control",
+      "label": {
+        "fr": "Gargarismes à l’eau salée tiède, hydratation fréquente, lavage des mains et retrait des milieux collectifs jusqu’à apyrexie et >= 24 h d’antibiothérapie si SGA confirmé.",
+        "en": "Warm saline gargles, frequent hydration, hand hygiene, and school/daycare exclusion until afebrile and >= 24 h on antibiotics if GAS is confirmed."
+      },
+      "citationRef": "cps-gas-2021"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-culture-24-48h",
+      "timeframe": { "fr": "24 à 48 heures (si culture < 15 ans)", "en": "24 to 48 hours (if < 15 yr culture sent)" },
+      "criteria": {
+        "fr": "Réception du résultat de culture bactérienne de confirmation chez l’enfant/adolescent < 15 ans à RADT négatif.",
+        "en": "Review of confirmatory throat culture result in RADT-negative patients under 15 years."
+      },
+      "actionIfNotImproved": {
+        "fr": "Si culture positive : amorcer rapidement l’antibiothérapie ciblée selon le protocole Pharyngite SGA; si aggravation avant résultat, référer sans délai.",
+        "en": "If culture turns positive: promptly initiate targeted antibiotic via Strep Pharyngitis protocol; refer immediately if symptoms worsen while waiting."
+      },
+      "citationRef": "cps-gas-2021"
+    },
+    {
+      "id": "followup-48-72h-supportive",
+      "timeframe": { "fr": "48 à 72 heures (tableau viral / non testé)", "en": "48 to 72 hours (viral / untested pathway)" },
+      "criteria": {
+        "fr": "Régression progressive de l’odynophagie et de la fièvre sans apparition de nouveaux exsudats, trismus ou éruption.",
+        "en": "Progressive improvement in throat pain and fever without new exudates, trismus, or rash."
+      },
+      "actionIfNotImproved": {
+        "fr": "Réévaluer le score clinique ou orienter vers un médecin si persistance, aggravation ou apparition de signes d’alarme.",
+        "en": "Re-score clinical criteria or refer to a physician if symptoms persist, worsen, or alarm signs emerge."
+      },
+      "citationRef": "inesss-pharyngite"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "exclude-airway-ent-and-under-3",
+      "label": { "fr": "Exclure menace des voies aériennes (911 — aucun prélèvement), chirurgie ORL/saignement, < 3 ans et haut risque RAA.", "en": "Exclude airway threat (911 — never swab), ENT surgery/bleeding, age < 3 y, and high ARF risk." },
+      "citationRef": "inesss-pharyngite"
+    },
+    {
+      "id": "gate-with-modified-centor",
+      "label": { "fr": "Calculer le score de Centor modifié avant de prélever et éviter de tester un tableau viral franc.", "en": "Calculate Modified Centor score before swabbing and avoid testing overt viral illness." },
+      "citationRef": "cdc-gas"
+    },
+    {
+      "id": "sterile-tonsillar-swab-and-ped-culture",
+      "label": { "fr": "Écouvillonner amygdales + paroi postérieure sans toucher langue/joues et exiger une culture si RADT négatif < 15 ans.", "en": "Swab tonsils + posterior pharynx avoiding tongue/buccal mucosa and require culture if RADT negative < 15 y." },
+      "citationRef": "cps-gas-2021"
+    },
+    {
+      "id": "disclose-test-cost-rule",
+      "label": { "fr": "Respecter l’exclusion de coût du test au Décret 1341-2026 art. 60.1(b) et informer le patient des frais applicables.", "en": "Apply Decree 1341-2026 s. 60.1(b) test-cost exclusion and disclose applicable testing fees." },
+      "citationRef": "opq-pl67"
+    }
+  ],
+  "actionTemplates": [
+    {
+      "id": "record-swab-and-radt-qc",
+      "label": { "fr": "Consigner le score Centor modifié, le lot/CQ du test, le résultat et le suivi au dossier chiffré local.", "en": "Record Modified Centor score, RADT lot/QC, result, and culture plan in local encrypted file." }
+    },
+    {
+      "id": "notify-prescriber-test-result",
+      "label": { "fr": "Transmettre le résultat du test SGA ou la demande de culture au médecin traitant / IPS.", "en": "Transmit GAS test result or culture referral to treating physician / NP." }
+    }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-strep-test",
+    "abcpq-pl67-pharyngite-a-streptocoque"
+  ]
+}

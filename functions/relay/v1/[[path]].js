@@ -7,16 +7,25 @@
 // rewrites Origin: a proxy that stamped the canonical origin would launder a malicious caller into a
 // trusted write.
 import { currentTerms, TERMS_VERSION } from '../../../cloudflare/worker/terms.mjs';
+import { API_CSP, API_SECURITY_HEADERS } from '../../../cloudflare/worker/pages-guard.mjs';
 
 const DEFAULT_PUBLIC_ORIGIN = 'https://pharmasoins.ca';
 const COMMON_HEADERS = ['content-type', 'origin', 'cf-connecting-ip'];
-const closedHeaders = {
-  'cache-control': 'no-store',
-  'x-content-type-options': 'nosniff',
-  'x-frame-options': 'DENY',
-  'referrer-policy': 'no-referrer',
-  'strict-transport-security': 'max-age=31536000',
-};
+const AI_HANDOFF_PATHS = new Set([
+  '/relay/v1/handoff/pharmacy-ai-analyze',
+  '/relay/v1/handoff/pharmacy-ai-assist',
+  '/relay/v1/handoff/ai-questions',
+  '/relay/v1/handoff/ai-translate',
+]);
+const AI_BYOK_HEADERS = [
+  'x-ps-ai-provider',
+  'x-ps-ai-key',
+  'x-ps-ai-model',
+  'x-ps-ai-zdr',
+  'x-ps-ai-reasoning',
+  'x-ps-ai-auth',
+];
+const closedHeaders = API_SECURITY_HEADERS;
 
 function allowedHeadersFor(path, method) {
   const headers = [...COMMON_HEADERS];
@@ -75,7 +84,10 @@ export const onRequest = async ({ request, env }) => {
   }
   const headers = new Headers();
   const permitted = consultation
-    ? ['content-type', 'origin', 'sec-fetch-site', 'cookie']
+    ? [
+        'content-type', 'origin', 'sec-fetch-site', 'cookie',
+        ...(AI_HANDOFF_PATHS.has(path) ? AI_BYOK_HEADERS : []),
+      ]
     : allowedHeadersFor(path, request.method);
   for (const name of permitted) {
     const value = request.headers.get(name);
@@ -108,6 +120,7 @@ export const onRequest = async ({ request, env }) => {
   // Pass the upstream body through, including a WebSocket upgrade response when the platform supports
   // it on the service binding. No upstream header is trusted for cacheability.
   const responseHeaders = new Headers(upstream.headers);
+  responseHeaders.set('content-security-policy', API_CSP);
   responseHeaders.set('cache-control', 'no-store');
   responseHeaders.set('x-content-type-options', 'nosniff');
   responseHeaders.set('x-frame-options', 'DENY');

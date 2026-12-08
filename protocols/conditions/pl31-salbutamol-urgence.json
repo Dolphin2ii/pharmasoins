@@ -1,0 +1,470 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl31-salbutamol-urgence",
+  "title": {
+    "fr": "Salbutamol en situation d’urgence et crise respiratoire (PL 31 / PL 67)",
+    "en": "Emergency Salbutamol & Acute Bronchospasm Triage (Bill 31 / Bill 67)"
+  },
+  "framework": "PL31",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["pneumologie", "urgence", "allergologie", "pediatrie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Protocole de triage d’urgence pour l’administration et la délivrance de salbutamol : repérage immédiat 911 (silence auscultatoire, cyanose, incapacité à prononcer des phrases complètes, SpO2 < 90–92 %, épuisement/confusion, anaphylaxie nécessitant épinéphrine IM), protocole d’administration de secours (4 à 10 inhalations via chambre d’espacement aux 20 min), approvisionnement d’urgence en cas d’inhalateur épuisé et révision obligatoire du contrôleur anti-inflammatoire.",
+    "en": "Emergency triage protocol for salbutamol administration and supply: immediate 911 recognition (silent chest, cyanosis, inability to speak full sentences, SpO2 < 90–92%, exhaustion/confusion, anaphylaxis requiring IM epinephrine), rescue dosing (4–10 puffs via spacer every 20 min while awaiting EMS), emergency resupply when prescribed SABA is exhausted in stable patients, and mandatory post-crisis ICS controller review."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 en présence de silence auscultatoire, cyanose, incapacité à parler en phrases complètes, SpO2 < 90–92 %, tirage intense ou épuisement/confusion. En attendant les secours, administrer 4 à 10 inh. de salbutamol 100 mcg via chambre d’espacement aux 20 min (ou épinéphrine IM en priorité si anaphylaxie).",
+      "en": "Call 911 immediately for silent chest, cyanosis, inability to speak full sentences, SpO2 < 90–92%, severe retractions, or exhaustion/confusion. While awaiting EMS, administer 4–10 puffs salbutamol 100 mcg via spacer every 20 min (or IM epinephrine first if anaphylaxis)."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 hors des heures d’ouverture pour un patient stable sans drapeau rouge vital nécessitant un avis infirmier en attendant le suivi médical.",
+      "en": "Direct to Info-Santé 811 after hours for clinically stable patients without vital red flags awaiting medical follow-up."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from Canadian Thoracic Society (CTS) asthma and COPD exacerbation guidelines, Health Canada DPD salbutamol and epinephrine monographs, and OPQ Bill 31 / Bill 67 emergency pathways (2026-10-14).",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-08"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL31",
+    "activeLawSummary": {
+      "fr": "Dans le cadre des activités d’urgence (PL 31 et décret 1340-2026 sous le PL 67), le pharmacien peut prescrire et administrer du salbutamol (agoniste bêta-adrénergique de courte durée) en situation d’urgence respiratoire aiguë ou assurer un dépannage sécuritaire lorsque l’inhalateur prescrit est épuisé, tout en activant le 911 si indiqué.",
+      "en": "Under Québec emergency provisions (Bill 31 and Order 1340-2026 under Bill 67), pharmacists may prescribe and administer salbutamol in acute bronchospasm emergencies or provide emergency supply when a prescribed reliever runs out, while activating 911 whenever severe signs exist."
+    },
+    "prerequisites": [
+      {
+        "id": "acute-bronchospasm-or-empty-saba",
+        "label": {
+          "fr": "Situation d’urgence caractérisée soit par un bronchospasme aigu à soulager immédiatement (avec appel 911 si critique), soit par l’épuisement/perte d’un inhalateur de BACA prescrit chez un patient connu.",
+          "en": "Emergency scenario defined by acute bronchospasm needing immediate rescue (with 911 if severe) or an exhausted/lost prescribed SABA inhaler in a diagnosed patient."
+        },
+        "citationRef": "opq-pl67"
+      },
+      {
+        "id": "post-crisis-controller-review",
+        "label": {
+          "fr": "Engagement à vérifier l’adhésion à un corticostéroïde inhalé (CSI / CSI-formotérol) afin de prévenir la monothérapie chronique par BACA et planifier un suivi médical rapide.",
+          "en": "Commitment to review anti-inflammatory ICS / ICS-formoterol controller therapy to eliminate chronic SABA monotherapy and arrange prompt medical follow-up."
+        },
+        "citationRef": "cts-guidelines"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "anaphylaxis-requires-epinephrine-first",
+        "label": {
+          "fr": "Anaphylaxie (urticaire/angio-œdème, stridor, hypotension) : le salbutamol seul est insuffisant — administrer immédiatement l’épinéphrine IM et appeler le 911.",
+          "en": "Anaphylaxis (urticaria/angioedema, stridor, hypotension): salbutamol alone is inadequate — administer IM epinephrine immediately and call 911."
+        },
+        "citationRef": "health-canada-dpd"
+      },
+      {
+        "id": "undiagnosed-dyspnea-cardiac-pe",
+        "label": {
+          "fr": "Dyspnée aiguë inaugurale sans diagnostic d’asthme/MPOC (ex. embolie pulmonaire, œdème pulmonaire, pneumothorax, corps étranger) — orientation médicale urgente obligatoire.",
+          "en": "First-ever unexplained dyspnea without asthma/COPD history (e.g., PE, pulmonary edema, pneumothorax, foreign body) — mandatory urgent medical evaluation."
+        },
+        "citationRef": "cts-guidelines"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner les signes vitaux/symptômes initiaux (parole, fréquence respiratoire, SpO2 si disponible), l’heure d’appel 911 le cas échéant, le nombre d’inhalations administrées via chambre d’espacement, la réponse à 20 min, le statut CSI et le suivi planifié.",
+        "en": "Document baseline respiratory status (speech, RR, SpO2 if available), 911 call timing if activated, salbutamol puffs via spacer, 20-min response, ICS controller status, and follow-up plan."
+      },
+      {
+        "fr": "Transmettre sans délai un avis clinique au médecin traitant / IPS après toute intervention ou dépannage d’urgence.",
+        "en": "Promptly transmit a clinical summary to the treating physician or NP after any emergency administration or SABA supply."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Entrée en vigueur le 2026-12-09 : le Décret 1340-2026 prévoit une voie dédiée pour prescrire un agoniste bêta-adrénergique d’urgence (art. 3–5) et l’administration en urgence (art. 10–11, attestations OPQ d’administration et de réanimation requises pour l’épinéphrine IM); Décret 1341-2026 art. 60.1(a)(iii) encadre l’administration d’urgence d’un médicament inscrit.",
+      "en": "Effective 2026-12-09: Order 1340-2026 sets a dedicated pathway for emergency beta-adrenergic agonist prescribing (ss. 3–5) and emergency administration (ss. 10–11, OPQ administration and resuscitation attestations required for IM epinephrine); Order 1341-2026 s. 60.1(a)(iii) governs emergency administration of a listed medication."
+    }
+  },
+  "citations": [
+    {
+      "id": "cts-guidelines",
+      "authority": "Société canadienne de thoracologie (CTS)",
+      "title": "Canadian Thoracic Society 2021 Guideline Update: Diagnosis and Management of Asthma in Preschoolers, Children and Adults — CTS Guideline Library",
+      "url": "https://cts-sct.ca/guideline-library/",
+      "publishedDate": "2021-08-01"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Salbutamol 100 mcg AD et Épinéphrine IM",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "weight_kg",
+      "type": "number",
+      "unit": "kg",
+      "label": { "fr": "Poids du patient (kg)", "en": "Patient weight (kg)" },
+      "showWhen": { "ageMax": 17 }
+    },
+    {
+      "id": "anaphylaxis_signs",
+      "type": "boolean",
+      "label": {
+        "fr": "Signes d’anaphylaxie (urticaire/angio-œdème rapide, stridor, malaise/hypotension ou déclencheur allergique aigu) ?",
+        "en": "Signs of anaphylaxis (rapid urticaria/angioedema, stridor, hypotension/syncope, or acute systemic allergen reaction)?"
+      }
+    },
+    {
+      "id": "severe_respiratory_distress_911",
+      "type": "boolean",
+      "label": {
+        "fr": "Silence auscultatoire, cyanose, incapacité à prononcer des phrases complètes, SpO2 < 90–92 %, tirage intense ou épuisement/confusion ?",
+        "en": "Silent chest, cyanosis, inability to speak full sentences, SpO2 < 90–92%, severe retractions, or exhaustion/confusion?"
+      }
+    },
+    {
+      "id": "refractory_to_rescue_saba",
+      "type": "boolean",
+      "label": {
+        "fr": "Absence d’amélioration notable 20 min après 4–10 inh. de salbutamol via chambre d’espacement (ou récidive < 2–4 heures) ?",
+        "en": "Inadequate improvement 20 min after 4–10 puffs salbutamol via spacer (or relapse within < 2–4 hours)?"
+      }
+    },
+    {
+      "id": "emergency_scenario_type",
+      "type": "single-select",
+      "label": {
+        "fr": "Contexte de la demande d’urgence",
+        "en": "Emergency presentation context"
+      },
+      "options": [
+        { "value": "active-acute-bronchospasm", "label": { "fr": "Crise/bronchospasme actif nécessitant secours immédiat", "en": "Active acute bronchospasm needing immediate rescue" } },
+        { "value": "out-of-saba-stable", "label": { "fr": "Patient asthmatique/MPOC connu stable à court d’inhalateur BACA", "en": "Stable diagnosed asthma/COPD patient out of prescribed SABA inhaler" } },
+        { "value": "undiagnosed-first-episode", "label": { "fr": "Premier épisode de dyspnée/sifflement sans diagnostic connu", "en": "First-ever wheeze/dyspnea without prior asthma/COPD diagnosis" } }
+      ]
+    },
+    {
+      "id": "saba_monotherapy_or_overuse",
+      "type": "boolean",
+      "label": {
+        "fr": "Monothérapie chronique par BACA sans CSI ou utilisation >= 2 inhalateurs/an ?",
+        "en": "Chronic SABA monotherapy without ICS controller or >= 2 SABA canisters/year?"
+      }
+    },
+    {
+      "id": "spacer_available",
+      "type": "boolean",
+      "label": {
+        "fr": "Le patient dispose-t-il d’une chambre d’espacement fonctionnelle (sinon en fournir/démontrer une) ?",
+        "en": "Does patient have a working valved holding chamber/spacer (otherwise dispense and teach)?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "anaphylaxis-epinephrine-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Anaphylaxie suspectée — appeler le 911 et administrer immédiatement l’épinéphrine IM (le salbutamol seul ne traite ni le choc ni l’œdème laryngé).",
+        "en": "Suspected anaphylaxis — call 911 and administer IM epinephrine immediately (salbutamol alone does not treat shock or laryngeal edema)."
+      },
+      "when": { "questionId": "anaphylaxis_signs", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "severe-acute-bronchospasm-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Détresse respiratoire critique (silence, cyanose, phrases impossibles, SpO2 < 90–92 %, épuisement/confusion) — appeler le 911 et administrer 4–10 inh. salbutamol via espaceur aux 20 min en attendant les secours.",
+        "en": "Critical respiratory distress (silent chest, cyanosis, unable to speak sentences, SpO2 < 90–92%, exhaustion/confusion) — call 911 and give 4–10 puffs salbutamol via spacer q20min while awaiting EMS."
+      },
+      "when": { "questionId": "severe_respiratory_distress_911", "equals": true },
+      "citationRef": "cts-guidelines"
+    },
+    {
+      "code": "refractory-bronchospasm-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Bronchospasme réfractaire au BACA (échec à 20 min ou rechute < 2–4 h) — appeler le 911 / urgence hospitalière.",
+        "en": "Bronchospasm refractory to rescue SABA (no response at 20 min or relapse < 2–4 h) — call 911 / emergency department."
+      },
+      "when": { "questionId": "refractory_to_rescue_saba", "equals": true },
+      "citationRef": "cts-guidelines"
+    },
+    {
+      "code": "undiagnosed-dyspnea-referral",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Dyspnée/sifflement sans diagnostic préalable d’asthme ou de MPOC — référence médicale le jour même (écarter pneumonie, embolie, insuffisance cardiaque).",
+        "en": "Wheeze/dyspnea without established asthma/COPD diagnosis — same-day medical evaluation (rule out pneumonia, PE, cardiac failure)."
+      },
+      "when": { "questionId": "emergency_scenario_type", "equals": "undiagnosed-first-episode" },
+      "citationRef": "cts-guidelines"
+    },
+    {
+      "code": "avoid-chronic-saba-monotherapy",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "ALERTE CONTRÔLEUR : proscrire la monothérapie chronique par BACA (>= 2 flacons/an = risque d’exacerbation fatale). Revoir l’ajout d’un CSI ou budésonide-formotérol.",
+        "en": "CONTROLLER ALERT: eliminate chronic SABA monotherapy (>= 2 canisters/yr signals fatal exacerbation risk). Review ICS or budesonide-formoterol anti-inflammatory therapy."
+      },
+      "when": { "questionId": "saba_monotherapy_or_overuse", "equals": true },
+      "citationRef": "cts-guidelines"
+    },
+    {
+      "code": "spacer-mandatory-for-rescue",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Aucune chambre d’espacement disponible : fournir et enseigner l’usage d’un espaceur (1 inhalation à la fois, 4–6 respirations lentes) pour maximiser le dépôt pulmonaire.",
+        "en": "No spacer available: supply and demonstrate a valved holding chamber (1 puff at a time, 4–6 tidal breaths) to optimize emergency lung delivery."
+      },
+      "when": { "questionId": "spacer_available", "equals": false },
+      "citationRef": "cts-guidelines"
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-911-airway-or-anaphylaxis",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence vitale 911 + Salbutamol 4–10 inh. aux 20 min (ou Épinéphrine IM si anaphylaxie)", "en": "Call 911 immediately + Salbutamol 4–10 puffs q20min (or IM Epinephrine if anaphylaxis)" },
+      "rationale": {
+        "fr": "Détresse respiratoire sévère, bronchospasme réfractaire ou anaphylaxie : intervention immédiate sur place en attendant le transport ambulancier.",
+        "en": "Life-threatening bronchospasm, refractory distress, or anaphylaxis: administer immediate rescue treatment on site while EMS is en route."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "cts-guidelines"
+    },
+    {
+      "id": "refer-undiagnosed-dyspnea",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même — Dyspnée non diagnostiquée", "en": "Same-day medical referral — Undiagnosed acute dyspnea" },
+      "rationale": {
+        "fr": "Toute dyspnée inaugurale sans antécédent respiratoire connu exige un bilan diagnostique médical rapide.",
+        "en": "First-ever dyspnea without confirmed asthma/COPD requires prompt medical diagnostic evaluation."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "cts-guidelines"
+    },
+    {
+      "id": "initiate-acute-rescue-salbutamol",
+      "priority": 30,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Administrer/prescrire salbutamol de secours via espaceur + réévaluation à 20 min", "en": "Administer/prescribe rescue salbutamol via spacer + 20-min reassessment" },
+      "rationale": {
+        "fr": "Bronchospasme léger à modéré sans signe 911 : administrer 4–10 inh. via espaceur, vérifier la réponse à 20 min, appeler le 911 si échec et revoir le contrôleur CSI.",
+        "en": "Mild-to-moderate acute bronchospasm without 911 alarms: deliver 4–10 puffs via spacer, reassess at 20 min, escalate to 911 if poor response, and review ICS controller."
+      },
+      "when": {
+        "all": [
+          { "questionId": "emergency_scenario_type", "equals": "active-acute-bronchospasm" },
+          { "questionId": "anaphylaxis_signs", "equals": false },
+          { "questionId": "severe_respiratory_distress_911", "equals": false },
+          { "questionId": "refractory_to_rescue_saba", "equals": false }
+        ]
+      },
+      "citationRef": "cts-guidelines"
+    },
+    {
+      "id": "emergency-resupply-plus-controller-review",
+      "priority": 40,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Dépannage d’urgence en salbutamol + révision anti-inflammatoire (CSI)", "en": "Emergency salbutamol resupply + mandatory anti-inflammatory (ICS) controller review" },
+      "rationale": {
+        "fr": "Patient stable à court d’inhalateur : assurer l’accès d’urgence au BACA tout en vérifiant l’observance au CSI, la technique d’espaceur et la liaison médicale.",
+        "en": "Stable patient out of SABA: supply emergency reliever while reviewing ICS controller adherence, spacer technique, and physician follow-up."
+      },
+      "when": {
+        "all": [
+          { "questionId": "emergency_scenario_type", "equals": "out-of-saba-stable" },
+          { "questionId": "anaphylaxis_signs", "equals": false },
+          { "questionId": "severe_respiratory_distress_911", "equals": false },
+          { "questionId": "refractory_to_rescue_saba", "equals": false }
+        ]
+      },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "id": "complete-emergency-respiratory-triage",
+      "priority": 95,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Compléter le triage d’urgence (anaphylaxie, détresse 911, statut diagnostique)", "en": "Complete emergency triage (anaphylaxis, 911 respiratory distress, diagnosis status)" },
+      "rationale": {
+        "fr": "Évaluation incomplète : exclure anaphylaxie, signes 911 et bronchospasme réfractaire et confirmer le contexte d’urgence avant de délivrer ou d’administrer le salbutamol.",
+        "en": "Incomplete triage: rule out anaphylaxis, 911 respiratory flags, and refractory bronchospasm and confirm presentation context before administering or supplying salbutamol."
+      },
+      "when": { "fallback": true },
+      "citationRef": "cts-guidelines"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "salbutamol-acute-rescue-spacer",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Salbutamol",
+      "route": "Inhalation (pMDI + spacer)",
+      "regimen": {
+        "fr": "Salbutamol 100 mcg/inh. via chambre d’espacement (1 bouffée / 4–6 respirations lentes) : 5 inh. si < 20 kg (4–8 inh. selon sévérité) et 10 inh. si >= 20 kg (4–10 inh.), répétées aux 20 min jusqu’à 3 cycles (1 h)",
+        "en": "Salbutamol 100 mcg/puff via valved holding chamber (1 puff per 4–6 slow breaths): 5 puffs if < 20 kg (4–8 puffs by severity) and 10 puffs if >= 20 kg (4–10 puffs), repeated every 20 min up to 3 cycles (1 h)"
+      },
+      "duration": { "fr": "Secours aigu (surveillance continue sur 20–60 min)", "en": "Acute rescue phase (continuous 20–60 min monitoring)" },
+      "maxDose": { "fr": "10 inh./cycle (max 3 cycles/h en attente des secours)", "en": "10 puffs/cycle (max 3 cycles/h while awaiting EMS)" },
+      "cautions": {
+        "fr": "La chambre d’espacement est essentielle (efficacité équivalente au nébuliseur avec moins d’effets systémiques et sans aérosolisation). Surveiller fréquence cardiaque, tremblements, tirage et SpO2; appeler le 911 si soulagement < 2–4 h.",
+        "en": "Spacer use is mandatory (equivalent efficacy to nebulizer with fewer systemic effects and no aerosolization). Monitor HR, tremor, work of breathing, and SpO2; call 911 if relief lasts < 2–4 h."
+      },
+      "citationRef": "cts-guidelines"
+    },
+    {
+      "id": "epinephrine-im-anaphylaxis",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Epinephrine",
+      "route": "IM (anterolateral mid-thigh)",
+      "regimen": {
+        "fr": "Épinéphrine 1 mg/mL IM face antérolatérale de la cuisse : < 15 kg : 0,01 mg/kg IM via ampoule 1 mg/mL (ou 0,15 mg selon poids/dispositif d’urgence); 15 à < 30 kg : 0,15 mg IM; >= 30 kg : 0,3 mg IM (ou 0,3–0,5 mg via ampoule adulte); répétable aux 5–15 min",
+        "en": "Epinephrine 1 mg/mL IM anterolateral mid-thigh: < 15 kg: 0.01 mg/kg IM via 1 mg/mL ampoule (or 0.15 mg per weight/emergency device); 15 to < 30 kg: 0.15 mg IM; >= 30 kg: 0.3 mg IM (or 0.3–0.5 mg via adult ampoule); repeat q5–15 min"
+      },
+      "duration": { "fr": "Urgence anaphylactique immédiate", "en": "Immediate anaphylaxis emergency" },
+      "maxDose": { "fr": "0,3 mg/dose (auto-injecteur pédiatrique/adulte); 0,5 mg/dose (ampoule IM adulte)", "en": "0.3 mg/dose (pediatric/adult auto-injector); 0.5 mg/dose (adult IM ampoule)" },
+      "cautions": {
+        "fr": "Traitement vital de 1re intention en anaphylaxie : ne jamais retarder pour tenter d’abord le salbutamol. Administration par le pharmacien soumise aux attestations OPQ (Décret 1340-2026 art. 10–11).",
+        "en": "Life-saving first-line therapy in anaphylaxis: never delay epinephrine to try salbutamol first. Pharmacist injection requires OPQ administration and resuscitation attestations."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "salbutamol-emergency-resupply",
+      "line": "second-line",
+      "population": "all",
+      "medicationInn": "Salbutamol",
+      "route": "Inhalation (pMDI + spacer)",
+      "regimen": {
+        "fr": "Salbutamol 100 mcg/inh. : 1 à 2 inhalations aux 4–6 heures PRN (dépannage d’urgence lorsque l’inhalateur prescrit est épuisé ou perdu chez un patient stable)",
+        "en": "Salbutamol 100 mcg/puff: 1 to 2 puffs q4–6h PRN (emergency supply when prescribed reliever inhaler is empty or lost in a stable patient)"
+      },
+      "duration": { "fr": "Dépannage ponctuel jusqu’à la réévaluation médicale / renouvellement CSI", "en": "Emergency bridge until medical review / ICS renewal" },
+      "cautions": {
+        "fr": "Ne jamais banaliser une surutilisation (>= 2 flacons/an ou > 2 j/sem.) : prévenir la monothérapie chronique par BACA et coordonner l’ajout/ajustement d’un CSI.",
+        "en": "Never normalize overuse (>= 2 canisters/yr or > 2 d/wk): prevent chronic SABA monotherapy and coordinate ICS controller review."
+      },
+      "citationRef": "cts-guidelines"
+    },
+    {
+      "id": "ics-controller-escalation-review",
+      "line": "supportive",
+      "population": "all",
+      "medicationInn": "Budesonide-Formoterol / Inhaled Corticosteroid (ICS)",
+      "route": "Inhalation",
+      "regimen": {
+        "fr": "Vérifier ou amorcer (via protocole asthme chronique / prescripteur) un traitement anti-inflammatoire par CSI quotidien ou budésonide-formotérol PRN/MART selon les lignes directrices SCT",
+        "en": "Verify or initiate (via chronic asthma pathway / prescriber) anti-inflammatory daily ICS or PRN/MART budesonide-formoterol per CTS guidelines"
+      },
+      "duration": { "fr": "Traitement de fond continu post-crise", "en": "Continuous post-crisis maintenance controller" },
+      "cautions": {
+        "fr": "Le salbutamol traite uniquement le bronchospasme et laisse persister l’inflammation bronchique; une crise aiguë justifie souvent une réévaluation pour CSI ou courte cure orale médicale.",
+        "en": "Salbutamol relieves bronchospasm only without treating airway inflammation; an acute flare warrants ICS optimization and medical evaluation for systemic steroids if needed."
+      },
+      "citationRef": "cts-guidelines"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "spacer-device-technique",
+      "label": {
+        "fr": "Démontrer la chambre d’espacement (agiter l’aérosol-doseur, 1 bouffée à la fois, 4–6 respirations lentes et profondes; masque facial ajusté chez l’enfant < 4–5 ans).",
+        "en": "Demonstrate valved holding chamber technique (shake pMDI, actuate 1 puff at a time, take 4–6 slow breaths; snug face mask for children < 4–5 years)."
+      },
+      "citationRef": "cts-guidelines"
+    },
+    {
+      "id": "written-action-plan-and-triggers",
+      "label": {
+        "fr": "Remettre ou actualiser le plan d’action écrit (zones verte/jaune/rouge), dépister les déclencheurs (tabac, allergènes, AINS, bêtabloquants) et indiquer les seuils d’appel au 911.",
+        "en": "Update the written asthma action plan (green/yellow/red zones), address triggers (smoke, allergens, NSAIDs, beta-blockers), and reinforce explicit 911 return thresholds."
+      },
+      "citationRef": "cts-guidelines"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-20-60min-rescue",
+      "timeframe": { "fr": "20 à 60 minutes (crise aiguë)", "en": "20 to 60 minutes (acute rescue)" },
+      "criteria": {
+        "fr": "Amélioration franche de la dyspnée, capacité à parler en phrases complètes, réduction du tirage et SpO2 >= 92 % maintenue.",
+        "en": "Clear improvement in dyspnea, ability to speak full sentences, reduced work of breathing, and sustained SpO2 >= 92%."
+      },
+      "actionIfNotImproved": {
+        "fr": "Appeler immédiatement le 911 et poursuivre salbutamol 4–10 inh. aux 20 min via espaceur (ou épinéphrine IM si anaphylaxie) jusqu’à l’arrivée des paramédics.",
+        "en": "Call 911 immediately and continue salbutamol 4–10 puffs q20min via spacer (or IM epinephrine if anaphylaxis) until EMS arrives."
+      },
+      "citationRef": "cts-guidelines"
+    },
+    {
+      "id": "followup-24-72h-post-crisis",
+      "timeframe": { "fr": "24 à 72 heures post-crise ou dépannage", "en": "24 to 72 hours post-crisis or emergency resupply" },
+      "criteria": {
+        "fr": "Stabilité respiratoire soutenue sans recours répété au BACA, révision médicale complétée si crise récente et plan de traitement de fond par CSI confirmé.",
+        "en": "Sustained respiratory stability without frequent SABA rescue, completed medical follow-up if post-exacerbation, and confirmed ICS anti-inflammatory controller plan."
+      },
+      "actionIfNotImproved": {
+        "fr": "Orientation médicale urgente pour évaluation d’une cure de corticostéroïde oral et ajustement du traitement de fond selon le protocole asthme chronique.",
+        "en": "Urgent physician referral for oral corticosteroid assessment and chronic controller step-up per chronic asthma protocol."
+      },
+      "citationRef": "cts-guidelines"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "triage-911-and-anaphylaxis",
+      "label": { "fr": "Vérifier silence auscultatoire, cyanose, parole, SpO2 < 90–92 %, épuisement et anaphylaxie (911 + épinéphrine IM).", "en": "Screen silent chest, cyanosis, speech, SpO2 < 90–92%, exhaustion, and anaphylaxis (911 + IM epinephrine)." },
+      "citationRef": "cts-guidelines"
+    },
+    {
+      "id": "deliver-spacer-4-10-puffs",
+      "label": { "fr": "Utiliser une chambre d’espacement (4–10 inh. aux 20 min si crise aiguë) avec suivi à 20 min.", "en": "Use valved holding chamber (4–10 puffs q20min in acute crisis) with 20-min reassessment." },
+      "citationRef": "cts-guidelines"
+    },
+    {
+      "id": "eliminate-saba-monotherapy",
+      "label": { "fr": "Exclure la monothérapie chronique par BACA, revoir le contrôleur CSI et notifier le prescripteur.", "en": "Prevent chronic SABA monotherapy, review ICS controller therapy, and notify prescriber." },
+      "citationRef": "cts-guidelines"
+    }
+  ],
+  "actionTemplates": [
+    {
+      "id": "record-emergency-saba-event",
+      "label": { "fr": "Consigner le triage respiratoire, les doses administrées/fournies et la réponse au dossier chiffré local.", "en": "Record respiratory triage, doses administered/supplied, and clinical response in local encrypted file." }
+    },
+    {
+      "id": "notify-prescriber-post-crisis",
+      "label": { "fr": "Transmettre l’avis d’intervention d’urgence et la recommandation CSI au médecin traitant / IPS.", "en": "Transmit emergency intervention notice and ICS controller review to treating physician / NP." }
+    }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-salbutamol-en-situation-durgence"
+  ]
+}

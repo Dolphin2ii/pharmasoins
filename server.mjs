@@ -7,13 +7,33 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { createMcpExpressApp } from "@modelcontextprotocol/sdk/server/express.js";
 import { z } from "zod";
-import { GRAPH_DESCRIPTION, GRAPH_ID, GRAPH_NAME, daemonUrl, loadToken } from "./scripts/dkg.mjs";
+import {
+  GRAPH_DESCRIPTION,
+  GRAPH_ID,
+  GRAPH_NAME,
+  PRIMARY_GRAPH_DESCRIPTION,
+  PRIMARY_GRAPH_NAME,
+  PRIMARY_GRAPH_SLUG,
+  daemonUrl,
+  loadToken,
+  pharmasoinsGraphId,
+} from "./scripts/dkg.mjs";
 import { assertReadSparql } from "./query-guard.mjs";
 import { mountWriter } from "./writer.mjs";
 import { ingest } from "./scripts/intake.mjs";
 import { publicStatus } from "./status.mjs";
 import { searchEvidence, getEvidence } from "./evidence.mjs";
 import { searchCatalog, getDocument, listTopics, searchProducts, CATALOG_TYPES } from "./catalog.mjs";
+import {
+  searchProtocols,
+  getProtocol,
+  searchClinicalKnowledge,
+  listPharmasoinsProtocols,
+  listDecisionTrees,
+  getDecisionTree,
+  searchPharmasoinsProducts,
+  listPharmasoinsTopics,
+} from "./pharmasoins-graph.mjs";
 
 const PORT = Number(process.env.AIPHARM_MCP_PORT || 27133);
 const HOST = process.env.AIPHARM_MCP_HOST || "127.0.0.1";
@@ -90,7 +110,7 @@ function json(data) {
   return { content: [{ type: "text", text: JSON.stringify(data) }] };
 }
 
-async function dkgQuery(sparql) {
+async function dkgQuery(sparql, contextGraphId = GRAPH_ID) {
   const token = await loadToken();
   if (!token) throw new Error("Node token unavailable");
   const release = takeSlot();
@@ -100,7 +120,7 @@ async function dkgQuery(sparql) {
     const res = await fetch(`${daemonUrl()}/api/query`, {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify({ sparql, contextGraphId: GRAPH_ID, view: "shared-working-memory" }),
+      body: JSON.stringify({ sparql, contextGraphId, view: "shared-working-memory" }),
       signal: ctrl.signal,
     });
     const text = await res.text();
@@ -121,6 +141,11 @@ const READ_TOOLS = [
   "search_catalog",
   "get_document",
   "search_products",
+  "search_protocols",
+  "get_protocol",
+  "list_decision_trees",
+  "get_decision_tree",
+  "semantic_clinical_search",
   "search_graph",
 ];
 
@@ -176,19 +201,34 @@ function mountTools(server, { owner = false, access = owner ? "owner-staging" : 
   })));
 
   server.registerTool("list_topics", {
-    description: "Summarize SWM Quebec pharmacy entity counts, INESSS/OPQ themes, clinical topics, coverage areas, and scheduled topic scraper freshness.",
+    description: "Summarize pharmasoins SWM clinical protocols, frameworks (PL 67, PL 41, chronic care), DPD products, reference catalog counts, and archived INESSS/OPQ topic freshness.",
     inputSchema: {},
-  }, async () => readCatalog(() => listTopics()));
+  }, async () => readCatalog(async () => {
+    const [primary, legacyArchive] = await Promise.all([
+      listPharmasoinsTopics(),
+      listTopics().catch(() => null),
+    ]);
+    return {
+      ...primary,
+      ...(legacyArchive ? { legacyArchive } : {}),
+    };
+  }));
 
   server.registerTool("search_products", {
-    description: "Search federal Health Canada Drug Product Database (DPD) ProductMetadata (DIN, drugCode, or brand/ingredient term) in SWM under Open Government Licence - Canada v2.0. Metadata only; not medical advice, Quebec practice authority, or RAMQ eligibility.",
+    description: "Search federal Health Canada Drug Product Database (DPD) ProductMetadata (DIN, drugCode, or brand/ingredient term) in pharmasoins SWM (with fallback to archived aipharmagent DPD entries) under Open Government Licence - Canada v2.0. Metadata only; not medical advice, Quebec practice authority, or RAMQ eligibility.",
     inputSchema: {
       din: z.string().regex(/^\d{8}$/).optional(),
       drugCode: z.union([z.number().int().min(1).max(999999999), z.string().regex(/^[1-9]\d{0,8}$/)]).optional(),
       term: z.string().min(2).max(120).optional(),
       limit: z.number().int().min(1).max(10).optional(),
     },
-  }, async (input) => readCatalog(() => searchProducts(input)));
+  }, async (input) => readCatalog(async () => {
+    const primary = await searchPharmasoinsProducts(input);
+    if (primary.items?.length > 0) return primary;
+    const legacy = await searchProducts(input).catch(() => null);
+    if (legacy?.items?.length > 0) return { ...legacy, archiveFallback: true };
+    return primary;
+  }));
 
   if (owner) server.registerTool("stage_source", {
     description: "Owner only. Stage a public professional source in aipharmagent working memory, never share or publish. No patient-identifying data.",
@@ -200,13 +240,72 @@ function mountTools(server, { owner = false, access = owner ? "owner-staging" : 
     finally { release(); }
   });
 
+  server.registerTool("search_protocols", {
+    description: "Search structured Pharmasoins clinical protocols in the pharmasoins DKG context graph (Bill 67 / PL-67, OIIQ/OPQ/INESSS/RAMQ references, FR/EN bilingual semantic expansion). Protocol metadata and references are automatically curated; not human verified and require pharmacist verification at use time. Zero patient data.",
+    inputSchema: {
+      query: z.string().max(300).optional(),
+      topic: z.string().max(120).optional(),
+      framework: z.string().max(60).optional(),
+      category: z.string().max(80).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+      offset: z.number().int().min(0).max(500).optional(),
+      language: z.enum(["fr", "en"]).optional(),
+    },
+  }, async (input) => readCatalog(() => searchProtocols(input)));
+
+  server.registerTool("get_protocol", {
+    description: "Retrieve one complete Pharmasoins clinical protocol by identifier from the pharmasoins DKG context graph (eligibility, red flags, decision tree, therapeutic regimens, follow-up milestones, citations). Protocol content is automatically curated; not human verified and requires pharmacist verification at use time.",
+    inputSchema: {
+      id: z.string().min(2).max(200),
+      language: z.enum(["fr", "en"]).optional(),
+    },
+  }, async (input) => readCatalog(async () => (await getProtocol(input.id, input)) || { error: "Protocol not found", id: input.id }));
+
+  server.registerTool("list_decision_trees", {
+    description: "List structured Bill 67 / RAMQ clinical billing decision trees in the pharmasoins DKG context graph (Règles 30, 31, 32, 38, 10 and cessation pathways). Decision-tree data is automatically curated; not human verified and requires pharmacist verification at use time. Zero patient data.",
+    inputSchema: {
+      limit: z.number().int().min(1).max(50).optional(),
+      offset: z.number().int().min(0).max(5000).optional(),
+      language: z.enum(["fr", "en"]).optional(),
+    },
+  }, async (input) => readCatalog(() => listDecisionTrees(input)));
+
+  server.registerTool("get_decision_tree", {
+    description: "Retrieve one complete Bill 67 / RAMQ billing decision tree by identifier (regle-30, regle-31, chronique-38-32-10, regle-38-cessation) from the pharmasoins DKG context graph (decision nodes, outcomes, compact steps, non-cumulation rules, official citations). Automatically curated; not human verified.",
+    inputSchema: {
+      id: z.string().min(2).max(200),
+      language: z.enum(["fr", "en"]).optional(),
+    },
+  }, async (input) => readCatalog(async () => (await getDecisionTree(input.id, input)) || { error: "Decision tree not found", id: input.id }));
+
+  server.registerTool("semantic_clinical_search", {
+    description: "Perform bilingual French/English clinical semantic search across Pharmasoins DKG protocols (symptoms, motifs, medications, PL-67 eligibility, red flags, therapeutic options), Bill 67 / RAMQ billing decision trees (matchedDecisionTrees), and reference catalog. Material is automatically curated; not human verified and requires pharmacist verification at use time. Never accepts patient-identifying information.",
+    inputSchema: {
+      query: z.string().max(600).optional(),
+      motifs: z.array(z.string().max(120)).max(20).optional(),
+      clinicalDomain: z.string().max(120).optional(),
+      category: z.string().max(120).optional(),
+      medications: z.array(z.string().max(120)).max(25).optional(),
+      allergies: z.array(z.string().max(120)).max(20).optional(),
+      limit: z.number().int().min(1).max(20).optional(),
+      includeCatalog: z.boolean().optional(),
+      language: z.enum(["fr", "en"]).optional(),
+    },
+  }, async (input) => readCatalog(() => searchClinicalKnowledge(input)));
+
   server.registerTool("graph_info", {
-    description: "Identify the aipharmagent context graph and the caller's read-only access. Shared memory has no patient data. Absence of a fact is not proof a clinical act is allowed.",
+    description: "Identify the primary pharmasoins context graph (plus the read-only legacy aipharmagent archive) and the caller's read-only access. Shared memory has no patient data. Absence of a fact is not proof a clinical act is allowed.",
     inputSchema: {},
   }, async () => json({
-    contextGraphId: GRAPH_ID,
-    name: GRAPH_NAME,
-    description: GRAPH_DESCRIPTION,
+    contextGraphId: PRIMARY_GRAPH_SLUG,
+    name: PRIMARY_GRAPH_NAME,
+    description: PRIMARY_GRAPH_DESCRIPTION,
+    dkgContextGraphId: pharmasoinsGraphId(),
+    pharmasoinsContextGraphId: pharmasoinsGraphId(),
+    pharmasoinsContextGraphName: "Pharmasoins Clinical Protocols & Reference Catalog",
+    legacyArchiveContextGraphId: GRAPH_ID,
+    legacyArchiveContextGraphName: GRAPH_NAME,
+    legacyArchiveDescription: GRAPH_DESCRIPTION,
     access,
     view: "shared-working-memory",
     mcp: `${PUBLIC_URL}/mcp`,
@@ -215,14 +314,84 @@ function mountTools(server, { owner = false, access = owner ? "owner-staging" : 
   }));
 
   server.registerTool("search_graph", {
-    description: "Read one bounded triple from aipharmagent shared memory, including the legacy aipharmagent.org claim/doc/topic IRIs and urn:pharmagent: subjects. Subject and object must be pharmacy IRIs or variables. Predicate must be the pharmacy ontology, prov:wasDerivedFrom, rdf:type, or rdfs:label. SELECT needs LIMIT 1-25.",
-    inputSchema: { sparql: z.string().min(1).max(2000) },
-  }, async ({ sparql }) => {
+    description: "Read one bounded triple from pharmasoins (default) or the legacy aipharmagent archive shared memory. Subject and object must be pharmacy/pharmasoins IRIs or variables. Predicate must be a known pharmasoins/pharmacy ontology, dcterms, prov, rdf:type, or rdfs:label predicate. SELECT needs LIMIT 1-25.",
+    inputSchema: {
+      sparql: z.string().min(1).max(2000),
+      graph: z.enum(["pharmasoins", "aipharmagent"]).optional(),
+    },
+  }, async ({ sparql, graph }) => {
     const q = assertReadSparql(sparql);
-    const result = await dkgQuery(q);
-    return json({ contextGraphId: GRAPH_ID, view: "shared-working-memory", result });
+    const targetGraph = graph === "aipharmagent" ? GRAPH_ID : pharmasoinsGraphId();
+    const result = await dkgQuery(q, targetGraph);
+    return json({ contextGraphId: targetGraph, view: "shared-working-memory", result });
   });
 }
+
+function authorizeRead(req, res, { readerTok, ownerTok }) {
+  const rawAuth = req.headers.authorization || "";
+  const token = bearer(req);
+  let owner = false;
+  let access = "public-reader";
+  if (rawAuth) {
+    if (sameToken(token, ownerTok)) {
+      owner = true;
+      access = "owner-staging";
+    } else if (sameToken(token, readerTok)) {
+      access = "reader";
+    } else {
+      res.status(401).json({ error: "invalid bearer token" });
+      return null;
+    }
+  } else if (!publicReadEnabled()) {
+    res.status(401).json({ error: "reader token required" });
+    return null;
+  }
+  return { owner, access, token };
+}
+
+function sendApiError(res, err) {
+  const message = String(err?.message || "Clinical knowledge search failed");
+  if (/Query capacity exceeded/i.test(message)) {
+    res.status(429).json({ error: message });
+    return;
+  }
+  if (/Patient-identifying information|Invalid /i.test(message)) {
+    res.status(400).json({ error: message });
+    return;
+  }
+  res.status(503).json({ error: message });
+}
+
+const CLINICAL_SEARCH_BODY_SCHEMA = z.object({
+  query: z.string().max(600).optional(),
+  motifs: z.array(z.string().max(120)).max(20).optional(),
+  clinicalDomain: z.string().max(120).optional(),
+  category: z.string().max(120).optional(),
+  medications: z.array(z.string().max(120)).max(25).optional(),
+  allergies: z.array(z.string().max(120)).max(20).optional(),
+  limit: z.coerce.number().int().min(1).max(20).optional(),
+  includeCatalog: z.boolean().optional(),
+  language: z.enum(["fr", "en"]).optional(),
+}).strict();
+
+const PROTOCOLS_QUERY_SCHEMA = z.object({
+  id: z.string().trim().min(2).max(200).optional(),
+  q: z.string().max(300).optional(),
+  query: z.string().max(300).optional(),
+  topic: z.string().max(120).optional(),
+  framework: z.string().max(60).optional(),
+  category: z.string().max(80).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  offset: z.coerce.number().int().min(0).max(5000).optional(),
+  language: z.enum(["fr", "en"]).optional(),
+});
+
+const DECISION_TREES_QUERY_SCHEMA = z.object({
+  id: z.string().trim().min(2).max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  offset: z.coerce.number().int().min(0).max(5000).optional(),
+  language: z.enum(["fr", "en"]).optional(),
+});
 
 function createApp() {
   const readerTok = (process.env.AIPHARM_READER_TOKEN ?? READER_TOKEN).trim();
@@ -240,32 +409,154 @@ function createApp() {
   app.get("/health", (_req, res) => {
     res.json({
       ok: true,
-      contextGraphId: GRAPH_ID,
+      contextGraphId: PRIMARY_GRAPH_SLUG,
+      dkgContextGraphId: pharmasoinsGraphId(),
+      pharmasoinsContextGraphId: pharmasoinsGraphId(),
+      legacyArchiveContextGraphId: GRAPH_ID,
       publicRead: publicReadEnabled(),
       readerConfigured: Boolean(readerTok),
     });
   });
-  app.all("/mcp", async (req, res) => {
-    const rawAuth = req.headers.authorization || "";
-    const token = bearer(req);
-    let owner = false;
-    let access = "public-reader";
-    if (rawAuth) {
-      if (sameToken(token, ownerTok)) {
-        owner = true;
-        access = "owner-staging";
-      } else if (sameToken(token, readerTok)) {
-        access = "reader";
-      } else {
-        res.status(401).json({ error: "invalid bearer token" });
-        return;
-      }
-    } else if (!publicReadEnabled()) {
-      res.status(401).json({ error: "reader token required" });
+  app.post("/api/clinical-search", async (req, res) => {
+    const auth = authorizeRead(req, res, { readerTok, ownerTok });
+    if (!auth) return;
+    res.set({ "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+    const parsed = CLINICAL_SEARCH_BODY_SCHEMA.safeParse(req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {});
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid request parameters" });
       return;
     }
+    const input = parsed.data;
+    try {
+      const result = await authStore.run({ key: clientKey(req, auth.token) }, async () => {
+        const release = takeSlot();
+        try {
+          return await searchClinicalKnowledge({
+            query: input.query ?? "",
+            motifs: input.motifs ?? [],
+            clinicalDomain: input.clinicalDomain ?? "",
+            category: input.category ?? "",
+            medications: input.medications ?? [],
+            allergies: input.allergies ?? [],
+            limit: input.limit,
+            includeCatalog: input.includeCatalog !== false,
+            language: input.language ?? "fr",
+          });
+        } finally {
+          release();
+        }
+      });
+      res.json(result);
+    } catch (err) {
+      sendApiError(res, err);
+    }
+  });
+  app.get("/api/protocols", async (req, res) => {
+    const auth = authorizeRead(req, res, { readerTok, ownerTok });
+    if (!auth) return;
+    res.set({ "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+    const parsed = PROTOCOLS_QUERY_SCHEMA.safeParse(req.query ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid request parameters" });
+      return;
+    }
+    const input = parsed.data;
+    try {
+      const language = input.language ?? "fr";
+      const result = await authStore.run({ key: clientKey(req, auth.token) }, async () => {
+        const release = takeSlot();
+        try {
+          if (input.id) {
+            const proto = await getProtocol(input.id, { language });
+            return proto ? { found: true, ...proto } : { found: false };
+          }
+          const q = input.q ?? input.query ?? "";
+          const topic = input.topic ?? "";
+          const framework = input.framework ?? "";
+          const category = input.category ?? "";
+          if (q || topic || framework || category) {
+            return await searchProtocols({
+              query: q,
+              topic,
+              framework,
+              category,
+              limit: Math.min(input.limit ?? 10, 100),
+              offset: input.offset ?? 0,
+              language,
+            });
+          }
+          return await listPharmasoinsProtocols({ limit: input.limit, offset: input.offset, language });
+        } finally {
+          release();
+        }
+      });
+      if (result.found === false) {
+        res.status(404).json({ error: "Protocol not found" });
+        return;
+      }
+      res.json(result);
+    } catch (err) {
+      sendApiError(res, err);
+    }
+  });
+  app.get("/api/decision-trees", async (req, res) => {
+    const auth = authorizeRead(req, res, { readerTok, ownerTok });
+    if (!auth) return;
+    res.set({ "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+    const parsed = DECISION_TREES_QUERY_SCHEMA.safeParse(req.query ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid request parameters" });
+      return;
+    }
+    const input = parsed.data;
+    try {
+      const language = input.language ?? "fr";
+      const result = await authStore.run({ key: clientKey(req, auth.token) }, async () => {
+        const release = takeSlot();
+        try {
+          if (input.id) {
+            const tree = await getDecisionTree(input.id, { language });
+            return tree ? { found: true, ...tree } : { found: false };
+          }
+          return await listDecisionTrees({ limit: input.limit, offset: input.offset, language });
+        } finally {
+          release();
+        }
+      });
+      if (result.found === false) {
+        res.status(404).json({ error: "Decision tree not found" });
+        return;
+      }
+      res.json(result);
+    } catch (err) {
+      sendApiError(res, err);
+    }
+  });
+  app.use("/api", (err, _req, res, next) => {
+    if (res.headersSent) {
+      next(err);
+      return;
+    }
+    res.set({
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    });
+    if (err?.type === "entity.too.large" || err?.status === 413) {
+      res.status(413).json({ error: "Payload too large" });
+      return;
+    }
+    if (err instanceof SyntaxError || err?.type === "entity.parse.failed" || err?.status === 400) {
+      res.status(400).json({ error: "Invalid JSON" });
+      return;
+    }
+    res.status(500).json({ error: "Internal error" });
+  });
+  app.all("/mcp", async (req, res) => {
+    const auth = authorizeRead(req, res, { readerTok, ownerTok });
+    if (!auth) return;
+    const { owner, access, token } = auth;
 
-    const server = new McpServer({ name: "aipharmagent", version: "0.2.0" });
+    const server = new McpServer({ name: "pharmasoins", version: "0.3.0" });
     mountTools(server, { owner, access });
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     res.on("close", () => {
@@ -319,7 +610,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     process.exit(1);
   }
   const app = createApp();
-  app.listen(PORT, HOST, () => console.log(`aipharmagent mcp ${HOST}:${PORT} graph ${GRAPH_ID} publicRead=${publicReadEnabled()}`));
+  app.listen(PORT, HOST, () => console.log(`pharmasoins mcp ${HOST}:${PORT} graph ${pharmasoinsGraphId()} legacyArchive=${GRAPH_ID} publicRead=${publicReadEnabled()}`));
 }
 
 export { createApp, mountTools, sameToken };

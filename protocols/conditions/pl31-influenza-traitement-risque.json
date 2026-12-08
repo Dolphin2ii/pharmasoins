@@ -1,0 +1,750 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl31-influenza-traitement-risque",
+  "title": {
+    "fr": "Influenza — Traitement antiviral des patients à risque (PL 31 / PL 67)",
+    "en": "Influenza — Antiviral Treatment of High-Risk Patients (Bill 31 / Bill 67)"
+  },
+  "framework": "PL31",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["infectiologie", "pneumologie", "soins-primaires", "pediatrie", "geriatrie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Algorithme de triage et de traitement antiviral précoce de l’influenza chez les personnes à risque de complications : repérage 911 (insuffisance respiratoire, hypoxie, cyanose, altération neurologique, déshydratation grave, pneumonie bactérienne biphasique), fenêtre <= 48 h, sécurité en grossesse (oseltamivir privilégié), posologie pédiatrique >= 14 j et ajustements ClCr 31–60 et 10–30 mL/min.",
+    "en": "Clinical triage and early antiviral treatment pathway for high-risk influenza: screens 911 red flags (respiratory failure, hypoxia, cyanosis, altered mental status, severe dehydration, biphasic bacterial pneumonia), enforces <= 48 h window, prioritizes oseltamivir in pregnancy, covers pediatric dosing >= 14 d and CrCl 31–60 / 10–30 mL/min renal rules."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer le 911 ou diriger immédiatement vers l’urgence en présence de détresse respiratoire, SpO2 < 92 % ou cyanose, confusion/léthargie, déshydratation sévère/hypotension ou rechute biphasique fébrile évoquant une pneumonie bactérienne secondaire.",
+      "en": "Call 911 or send immediately to the emergency department for respiratory distress, SpO2 < 92% or cyanosis, confusion/lethargy, severe dehydration/hypotension, or biphasic febrile relapse suggesting secondary bacterial pneumonia."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour suivi infirmier hors des heures d’ouverture en l’absence de signe de gravité, avec consignes strictes de retour si essoufflement ou fièvre persistante.",
+      "en": "Direct to Info-Santé 811 for after-hours nurse triage when severe red flags are absent, with strict return precautions for dyspnea or persistent fever."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from INESSS influenza treatment and prophylaxis optimal use guide (2025 update), CDC influenza antiviral summary for clinicians, and OPQ Bill 67 practice guide (2026-10-14).",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-08"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL31",
+    "activeLawSummary": {
+      "fr": "Sous la loi 31 et la modernisation du projet de loi 67, le pharmacien évalue les syndromes d’allure grippale en période de circulation virale, exclut les urgences vitales et amorce l’antiviral oral chez le patient à risque admissible dans les 48 heures suivant le début des symptômes.",
+      "en": "Under Québec Bill 31 and Bill 67 modernization, pharmacists triage influenza-like illness during viral circulation, screen out life-threatening complications, and initiate oral antivirals in eligible high-risk patients within 48 hours of symptom onset."
+    },
+    "prerequisites": [
+      {
+        "id": "ili-presentation-high-risk",
+        "label": {
+          "fr": "Tableau clinique compatible (fièvre ou frissons aigus, toux, myalgies, asthénie en période grippale) chez un patient présentant au moins un critère de vulnérabilité.",
+          "en": "Compatible clinical presentation (acute fever/chills, cough, myalgia, malaise during flu circulation) in a patient with at least one high-risk vulnerability factor."
+        },
+        "citationRef": "inesss-influenza"
+      },
+      {
+        "id": "symptom-onset-within-48h",
+        "label": {
+          "fr": "Début des symptômes <= 48 heures pour l’amorce ambulatoire autonome optimale (ou orientation médicale rapide si tableau grave/évolutif au-delà de 48 h).",
+          "en": "Symptom onset <= 48 hours for optimal outpatient initiation (or prompt medical referral if severe or progressive disease > 48 h)."
+        },
+        "citationRef": "cdc-flu-antivirals"
+      },
+      {
+        "id": "renal-and-weight-verified",
+        "label": {
+          "fr": "Fonction rénale (ClCr) documentée pour l’adulte à risque d’insuffisance rénale et poids exact mesuré chez l’enfant.",
+          "en": "Renal function (CrCl) assessed in adults at renal risk and accurate body weight verified in pediatric patients."
+        },
+        "citationRef": "inesss-influenza"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "severe-progressive-or-biphasic",
+        "label": {
+          "fr": "Insuffisance respiratoire, hypoxie, pneumonie bactérienne secondaire suspectée (rechute fébrile biphasique) ou maladie progressive nécessitant une hospitalisation -> urgence 911.",
+          "en": "Respiratory failure, hypoxia, suspected secondary bacterial pneumonia (biphasic febrile relapse), or progressive illness requiring hospitalization -> 911 emergency."
+        },
+        "citationRef": "cdc-flu-antivirals"
+      },
+      {
+        "id": "neonate-or-esrd-dialysis",
+        "label": {
+          "fr": "Nouveau-né < 14 jours ou nourrisson < 1 an hors suivi médical direct, ainsi que ClCr < 10 mL/min / hémodialyse nécessitant un avis médical.",
+          "en": "Neonate < 14 days or infant < 1 year without direct physician oversight, and CrCl < 10 mL/min / hemodialysis requiring medical guidance."
+        },
+        "citationRef": "cdc-flu-antivirals"
+      },
+      {
+        "id": "onset-over-48h-mild-uncomplicated",
+        "label": {
+          "fr": "Symptômes évoluant depuis > 48 h chez un patient ambulatoire stable ou sans facteur de haut risque : antiviral non indiqué de routine (soins de soutien ou avis médical si déclin).",
+          "en": "Symptom duration > 48 h in a stable outpatient or low-risk host: routine antiviral not indicated (supportive care, or MD referral if deteriorating)."
+        },
+        "citationRef": "inesss-influenza"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner l’heure/date du début des symptômes (<= 48 h), les drapeaux rouges exclus, les critères de haut risque (incluant grossesse/post-partum), la ClCr ou le poids pédiatrique, la posologie prescrite et les consignes de retour.",
+        "en": "Record symptom onset timing (<= 48 h), negative red-flag screen, high-risk criteria (including pregnancy/postpartum), CrCl or pediatric weight, prescribed regimen, and return precautions."
+      },
+      {
+        "fr": "Transmettre l’avis d’amorce thérapeutique ou d’orientation au médecin traitant ou à l’IPS.",
+        "en": "Transmit antiviral initiation notice or referral summary to the treating physician or NP."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Décrets 1340-2026 et 1341-2026 en vigueur le 2026-12-09 (Guide OPQ PL 67 du 2026-10-14) : l’évaluation et l’amorce antivirale ciblée en influenza chez les patients vulnérables suivent les modalités RAMQ/AQPP actives.",
+      "en": "Decrees 1340-2026 and 1341-2026 effective 2026-12-09 (OPQ Bill 67 Guide 2026-10-14): assessment and targeted antiviral initiation in vulnerable influenza patients follow active RAMQ/AQPP rules."
+    }
+  },
+  "citations": [
+    {
+      "id": "inesss-influenza",
+      "authority": "INESSS",
+      "title": "Traitement et prophylaxie de l’influenza chez l’enfant et l’adulte",
+      "url": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Outils/COVID19/Guide_Influenza_enfant_adulte_web_FR.pdf",
+      "publishedDate": "2025-02-01"
+    },
+    {
+      "id": "cdc-flu-antivirals",
+      "authority": "CDC",
+      "title": "Influenza Antiviral Medications: Summary for Clinicians",
+      "url": "https://www.cdc.gov/flu/hcp/antivirals/summary-clinicians.html",
+      "publishedDate": "2026-03-10"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient en années (ex. 0,5 pour 6 mois)", "en": "Patient age in years (e.g., 0.5 for 6 months)" }
+    },
+    {
+      "id": "weight_kg",
+      "type": "number",
+      "unit": "kg",
+      "label": { "fr": "Poids du patient (kg)", "en": "Patient weight (kg)" },
+      "showWhen": { "ageMax": 17 }
+    },
+    {
+      "id": "respiratory_failure_hypoxia_neuro",
+      "type": "boolean",
+      "label": {
+        "fr": "Détresse respiratoire aiguë, hypoxie/cyanose, douleur thoracique, confusion/léthargie ou déshydratation sévère ?",
+        "en": "Acute respiratory distress, hypoxia/cyanosis, chest pain, confusion/lethargy, or severe dehydration?"
+      }
+    },
+    {
+      "id": "biphasic_relapse_secondary_pneumonia",
+      "type": "boolean",
+      "label": {
+        "fr": "Aggravation biphasique (amélioration initiale suivie d’un retour brutal de fièvre élevée, toux purulente et dyspnée évoquant une pneumonie bactérienne) ?",
+        "en": "Biphasic worsening (initial improvement followed by abrupt return of high fever, purulent sputum, and dyspnea suggesting secondary bacterial pneumonia)?"
+      }
+    },
+    {
+      "id": "symptom_onset_hours",
+      "type": "number",
+      "unit": "hours",
+      "label": {
+        "fr": "Délai depuis le début des symptômes (heures)",
+        "en": "Hours since symptom onset"
+      }
+    },
+    {
+      "id": "severe_or_progressive_late_disease",
+      "type": "boolean",
+      "label": {
+        "fr": "Maladie sévère, progressive ou nécessitant une évaluation hospitalière malgré un délai > 48 h ?",
+        "en": "Severe, progressive, or clinically worsening illness despite > 48 h since onset?"
+      }
+    },
+    {
+      "id": "pregnant_or_postpartum_4w",
+      "type": "boolean",
+      "label": {
+        "fr": "Grossesse en cours (tout trimestre) ou post-partum <= 4 semaines ?",
+        "en": "Current pregnancy (any trimester) or <= 4 weeks postpartum?"
+      },
+      "showWhen": { "sex": ["female", "other", "undisclosed"] }
+    },
+    {
+      "id": "high_risk_comorbidity",
+      "type": "boolean",
+      "label": {
+        "fr": "Âge >= 65 ans, < 5 ans, CHSLD, maladie cardiopulmonaire/rénale/hépatique/métabolique/neurologique, obésité morbide (IMC >= 40) ou immunosuppression ?",
+        "en": "Age >= 65 yr, < 5 yr, LTC resident, chronic cardiopulmonary/renal/hepatic/metabolic/neurologic condition, BMI >= 40, or immunosuppression?"
+      }
+    },
+    {
+      "id": "infant_under_1_year_or_lt_14d",
+      "type": "single-select",
+      "label": {
+        "fr": "Statut du nourrisson et confirmation d’encadrement médical (obligatoire si < 1 an)",
+        "en": "Infant age bracket and MD oversight confirmation (required if < 1 year)"
+      },
+      "showWhen": { "ageMax": 1 },
+      "options": [
+        { "value": "not-applicable", "label": { "fr": "1 an et plus", "en": "1 year or older" } },
+        { "value": "14d-to-11m-md-supervised", "label": { "fr": "14 jours à 11 mois avec suivi médical direct confirmé (3 mg/kg BID)", "en": "14 days to 11 months with confirmed direct MD oversight (3 mg/kg BID)" } },
+        { "value": "14d-to-11m-no-md", "label": { "fr": "14 jours à 11 mois sans suivi médical direct confirmé (référence requise)", "en": "14 days to 11 months without confirmed direct MD oversight (referral required)" } },
+        { "value": "under-14d", "label": { "fr": "Moins de 14 jours (néonatalogie — référence médicale urgente)", "en": "Under 14 days (neonatology — urgent MD referral)" } }
+      ]
+    },
+    {
+      "id": "creatinine_clearance_tier",
+      "type": "single-select",
+      "label": {
+        "fr": "Clairance de la créatinine estimée (ClCr)",
+        "en": "Estimated creatinine clearance (CrCl)"
+      },
+      "options": [
+        { "value": "gt_60", "label": { "fr": "> 60 mL/min (ou fonction rénale normale)", "en": "> 60 mL/min (or normal renal function)" } },
+        { "value": "31_60", "label": { "fr": "31 à 60 mL/min", "en": "31 to 60 mL/min" } },
+        { "value": "10_30", "label": { "fr": "10 à 30 mL/min", "en": "10 to 30 mL/min" } },
+        { "value": "lt_10_or_dialysis", "label": { "fr": "< 10 mL/min ou hémodialyse", "en": "< 10 mL/min or hemodialysis" } },
+        { "value": "unknown", "label": { "fr": "Inconnue / non vérifiée (vérifier la ClCr avant l’oseltamivir)", "en": "Unknown / not verified (verify CrCl before oseltamivir)" } }
+      ]
+    },
+    {
+      "id": "antiviral_allergy",
+      "type": "single-select",
+      "label": {
+        "fr": "Antécédent d’allergie à l’oseltamivir, au zanamivir ou aux protéines du lait",
+        "en": "Baseline allergy screen for oseltamivir, zanamivir, or milk proteins"
+      },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucune allergie connue à l’oseltamivir ni au zanamivir", "en": "No known allergy to oseltamivir or zanamivir" } },
+        { "value": "oseltamivir-allergy", "label": { "fr": "Allergie connue à l’oseltamivir (évaluer zanamivir si >= 7 ans sans asthme/MPOC)", "en": "Known oseltamivir allergy (evaluate zanamivir if >= 7 yr without asthma/COPD)" } },
+        { "value": "zanamivir-or-milk-protein-allergy", "label": { "fr": "Allergie au zanamivir ou allergie sévère aux protéines du lait (lactose)", "en": "Zanamivir allergy or severe milk protein allergy (lactose carrier)" } },
+        { "value": "both-antivirals-allergy", "label": { "fr": "Allergie aux deux classes (oseltamivir et zanamivir)", "en": "Allergy to both oseltamivir and zanamivir" } }
+      ]
+    },
+    {
+      "id": "asthma_or_copd",
+      "type": "boolean",
+      "label": {
+        "fr": "Asthme, MPOC ou maladie bronchospastique (contre-indiquant le zanamivir) ?",
+        "en": "Asthma, COPD, or reactive airway disease (contraindicating zanamivir)?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "respiratory-failure-or-shock",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Insuffisance respiratoire, hypoxie, cyanose, confusion ou déshydratation sévère — urgence 911 immédiate.",
+        "en": "Acute respiratory failure, hypoxia, cyanosis, altered mental status, or severe dehydration — immediate 911 emergency."
+      },
+      "when": { "questionId": "respiratory_failure_hypoxia_neuro", "equals": true },
+      "citationRef": "cdc-flu-antivirals"
+    },
+    {
+      "code": "biphasic-secondary-bacterial-pneumonia",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Rechute biphasique évoquant une surinfection bactérienne (pneumonie secondaire) — évaluation d’urgence requise.",
+        "en": "Biphasic relapse suggesting secondary bacterial pneumonia — urgent emergency evaluation required."
+      },
+      "when": { "questionId": "biphasic_relapse_secondary_pneumonia", "equals": true },
+      "citationRef": "inesss-influenza"
+    },
+    {
+      "code": "severe-progressive-beyond-48h",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Maladie sévère ou progressive malgré > 48 h — évaluation médicale urgente le jour même pour traitement antiviral et soutien.",
+        "en": "Severe or progressive illness despite > 48 h — same-day physician evaluation for antiviral treatment and supportive care."
+      },
+      "when": { "questionId": "severe_or_progressive_late_disease", "equals": true },
+      "citationRef": "cdc-flu-antivirals"
+    },
+    {
+      "code": "neonate-under-14-days",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Nouveau-né < 14 jours fébrile — évaluation pédiatrique urgente obligatoire.",
+        "en": "Febrile neonate < 14 days — mandatory urgent pediatric evaluation."
+      },
+      "when": { "questionId": "infant_under_1_year_or_lt_14d", "equals": "under-14d" },
+      "citationRef": "cdc-flu-antivirals"
+    },
+    {
+      "code": "infant-lt-1yr-no-md-oversight",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Nourrisson < 1 an sans suivi médical direct confirmé — évaluation pédiatrique le jour même.",
+        "en": "Infant < 1 year without confirmed direct MD oversight — same-day pediatric medical evaluation."
+      },
+      "when": { "questionId": "infant_under_1_year_or_lt_14d", "equals": "14d-to-11m-no-md" },
+      "citationRef": "cdc-flu-antivirals"
+    },
+    {
+      "code": "both-antivirals-allergy",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Allergie à l’oseltamivir et au zanamivir — orientation médicale le jour même pour alternative antivirale.",
+        "en": "Allergy to both oseltamivir and zanamivir — same-day medical referral for alternative antiviral."
+      },
+      "when": { "questionId": "antiviral_allergy", "equals": "both-antivirals-allergy" },
+      "citationRef": "cdc-flu-antivirals"
+    },
+    {
+      "code": "oseltamivir-allergy-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Allergie à l’oseltamivir : envisager le zanamivir uniquement si >= 7 ans, sans asthme/MPOC et sans allergie au lait; sinon référer.",
+        "en": "Oseltamivir allergy: consider inhaled zanamivir only if >= 7 yr without asthma/COPD or milk-protein allergy; otherwise refer."
+      },
+      "when": { "questionId": "antiviral_allergy", "equals": "oseltamivir-allergy" },
+      "citationRef": "cdc-flu-antivirals"
+    },
+    {
+      "code": "zanamivir-under-7-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Enfant < 7 ans : le zanamivir inhalé pour traitement est homologué uniquement à >= 7 ans.",
+        "en": "Child < 7 years: inhaled zanamivir for treatment is only labeled for ages >= 7 years."
+      },
+      "when": { "questionId": "age_years", "lte": 6.9 },
+      "citationRef": "cdc-flu-antivirals"
+    },
+    {
+      "code": "esrd-dialysis-renal-consult",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "ClCr < 10 mL/min ou dialyse — coordination médicale/néphrologique requise pour ajustement thérapeutique.",
+        "en": "CrCl < 10 mL/min or dialysis — physician/nephrology coordination required for adjusted dosing."
+      },
+      "when": { "questionId": "creatinine_clearance_tier", "equals": "lt_10_or_dialysis" },
+      "citationRef": "inesss-influenza"
+    },
+    {
+      "code": "zanamivir-bronchospasm-risk",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Asthme ou MPOC — éviter le zanamivir inhalé (risque de bronchospasme grave); privilégier l’oseltamivir oral.",
+        "en": "Asthma or COPD — avoid inhaled zanamivir (severe bronchospasm risk); prefer oral oseltamivir."
+      },
+      "when": { "questionId": "asthma_or_copd", "equals": true },
+      "citationRef": "cdc-flu-antivirals"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "influenza-treatment-risk-score",
+      "name": {
+        "fr": "Stratification du risque de complications grippales",
+        "en": "Influenza Complication Risk Stratification"
+      },
+      "description": {
+        "fr": "Vérifie l’admissibilité au traitement antiviral selon l’âge, la grossesse ou les comorbidités chroniques.",
+        "en": "Verifies antiviral treatment eligibility based on age, pregnancy/postpartum, or chronic comorbidities."
+      },
+      "citationRef": "inesss-influenza",
+      "items": [
+        {
+          "id": "risk-pregnancy",
+          "questionId": "pregnant_or_postpartum_4w",
+          "label": { "fr": "Grossesse ou <= 4 sem. post-partum (+1)", "en": "Pregnancy or <= 4 wk postpartum (+1)" },
+          "points": 1,
+          "when": { "questionId": "pregnant_or_postpartum_4w", "equals": true }
+        },
+        {
+          "id": "risk-comorbidity",
+          "questionId": "high_risk_comorbidity",
+          "label": { "fr": "Comorbidité chronique, >= 65 ans, < 5 ans, CHSLD ou immunosuppression (+1)", "en": "Chronic comorbidity, >= 65 yr, < 5 yr, LTC, or immunosuppression (+1)" },
+          "points": 1,
+          "when": { "questionId": "high_risk_comorbidity", "equals": true }
+        },
+        {
+          "id": "risk-age-65-auto",
+          "questionId": "age_years",
+          "label": { "fr": "Âge >= 65 ans (+1)", "en": "Age >= 65 years (+1)" },
+          "points": 1,
+          "when": { "questionId": "age_years", "gte": 65 }
+        },
+        {
+          "id": "risk-age-under-5-auto",
+          "questionId": "age_years",
+          "label": { "fr": "Enfant < 5 ans (+1)", "en": "Child < 5 years (+1)" },
+          "points": 1,
+          "when": { "questionId": "age_years", "lte": 4.9 }
+        }
+      ],
+      "bands": [
+        {
+          "id": "low-risk-host",
+          "minScore": 0,
+          "maxScore": 0,
+          "label": { "fr": "Patient sans facteur de haut risque (score 0)", "en": "No high-risk factor (score 0)" },
+          "recommendation": {
+            "fr": "Privilégier le traitement de soutien; antiviral non recommandé de routine si forme légère non compliquée.",
+            "en": "Prioritize supportive care; routine antivirals not required in mild uncomplicated low-risk patients."
+          }
+        },
+        {
+          "id": "high-risk-host",
+          "minScore": 1,
+          "maxScore": 4,
+          "label": { "fr": "Patient à haut risque de complications (score >= 1)", "en": "High-risk patient (score >= 1)" },
+          "recommendation": {
+            "fr": "Traitement antiviral précoce recommandé si début des symptômes <= 48 h (oseltamivir privilégié en grossesse).",
+            "en": "Early antiviral treatment recommended if symptom onset <= 48 h (oseltamivir preferred in pregnancy)."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-911-influenza-emergency",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence 911 — détresse vitale ou pneumonie biphasique", "en": "911 emergency — respiratory failure or biphasic pneumonia" },
+      "rationale": {
+        "fr": "Signes d’hypoxie, d’insuffisance respiratoire, d’atteinte neurologique ou de surinfection bactérienne sévère.",
+        "en": "Signs of hypoxia, respiratory failure, altered sensorium, or severe secondary bacterial infection."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "cdc-flu-antivirals"
+    },
+    {
+      "id": "refer-md-complex-or-progressive",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même", "en": "Same-day medical referral" },
+      "rationale": {
+        "fr": "Tableau progressif/sévère > 48 h, nouveau-né < 14 jours ou ClCr < 10 mL/min exigeant une prise en charge médicale.",
+        "en": "Progressive/severe illness > 48 h, neonate < 14 days, or CrCl < 10 mL/min requiring physician care."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "inesss-influenza"
+    },
+    {
+      "id": "refer-md-oseltamivir-allergy-zanamivir-ineligible",
+      "priority": 22,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale — allergie à l’oseltamivir et zanamivir contre-indiqué (< 7 ans ou asthme/MPOC)", "en": "Same-day medical referral — oseltamivir allergy and zanamivir ineligible (< 7 yr or asthma/COPD)" },
+      "rationale": {
+        "fr": "L’allergie à l’oseltamivir empêche son emploi, et le zanamivir inhalé est contre-indiqué si < 7 ans ou en présence d’asthme/MPOC.",
+        "en": "Oseltamivir allergy precludes oseltamivir, while inhaled zanamivir is contraindicated for age < 7 yr or asthma/COPD."
+      },
+      "when": {
+        "all": [{ "questionId": "antiviral_allergy", "equals": "oseltamivir-allergy" }],
+        "any": [
+          { "questionId": "age_years", "lte": 6.9 },
+          { "questionId": "asthma_or_copd", "equals": true }
+        ]
+      },
+      "citationRef": "cdc-flu-antivirals"
+    },
+    {
+      "id": "initiate-zanamivir-oseltamivir-allergy",
+      "priority": 25,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer le zanamivir inhalé (allergie à l’oseltamivir, >= 7 ans sans asthme/MPOC)", "en": "Initiate inhaled zanamivir (oseltamivir allergy, >= 7 yr without asthma/COPD)" },
+      "rationale": {
+        "fr": "Patient à risque (>= 7 ans) <= 48 h allergique à l’oseltamivir, sans asthme ni MPOC (aucun ajustement rénal requis pour le zanamivir).",
+        "en": "High-risk patient (>= 7 yr) <= 48 h with oseltamivir allergy and no asthma/COPD (no renal dose adjustment required for zanamivir)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "antiviral_allergy", "equals": "oseltamivir-allergy" },
+          { "questionId": "age_years", "gte": 7 },
+          { "questionId": "asthma_or_copd", "equals": false },
+          { "questionId": "symptom_onset_hours", "lte": 48 },
+          { "calculatorId": "influenza-treatment-risk-score", "gte": 1 }
+        ]
+      },
+      "citationRef": "cdc-flu-antivirals"
+    },
+    {
+      "id": "refer-md-oseltamivir-allergy-unverified",
+      "priority": 26,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale — allergie à l’oseltamivir (éligibilité zanamivir non confirmée)", "en": "Same-day medical referral — oseltamivir allergy (zanamivir eligibility unverified)" },
+      "rationale": {
+        "fr": "En cas d’allergie à l’oseltamivir sans confirmation >= 7 ans et absence d’asthme/MPOC, orienter le jour même vers le médecin.",
+        "en": "With oseltamivir allergy and unverified >= 7 yr age or asthma/COPD exclusion, refer same day for alternative therapy."
+      },
+      "when": {
+        "all": [
+          { "questionId": "antiviral_allergy", "equals": "oseltamivir-allergy" },
+          { "questionId": "symptom_onset_hours", "lte": 48 },
+          { "calculatorId": "influenza-treatment-risk-score", "gte": 1 }
+        ]
+      },
+      "citationRef": "cdc-flu-antivirals"
+    },
+    {
+      "id": "late-uncomplicated-over-48h",
+      "priority": 27,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Consultation stable > 48 h — soins de soutien et surveillance", "en": "Stable presentation > 48 h — supportive care and monitoring" },
+      "rationale": {
+        "fr": "Patient >= 1 an sans progression sévère consultant > 48 h après le début des symptômes : privilégier hydratation, antipyrétiques sécuritaires et consignes de retour.",
+        "en": "Patient >= 1 yr without severe/progressive illness presenting > 48 h after onset: prioritize hydration, safe antipyretics, and return precautions."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 1 },
+          { "questionId": "symptom_onset_hours", "gte": 49 }
+        ]
+      },
+      "citationRef": "inesss-influenza"
+    },
+    {
+      "id": "verify-crcl-before-oseltamivir",
+      "priority": 28,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Vérifier la ClCr avant d’amorcer l’oseltamivir", "en": "Verify CrCl prior to initiating oseltamivir" },
+      "rationale": {
+        "fr": "ClCr inconnue chez un patient à haut risque : vérifier la créatinine/ClCr ou prescrire un bilan rénal avant de remettre l’oseltamivir (ajustement si ClCr <= 60 mL/min).",
+        "en": "Unknown CrCl in a high-risk patient: verify serum creatinine/CrCl or order renal testing prior to oseltamivir (dose reduction if CrCl <= 60 mL/min)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "creatinine_clearance_tier", "equals": "unknown" },
+          { "calculatorId": "influenza-treatment-risk-score", "gte": 1 }
+        ],
+        "any": [
+          { "questionId": "age_years", "gte": 1 },
+          { "questionId": "infant_under_1_year_or_lt_14d", "equals": "14d-to-11m-md-supervised" }
+        ]
+      },
+      "citationRef": "inesss-influenza"
+    },
+    {
+      "id": "initiate-oseltamivir-high-risk-48h",
+      "priority": 30,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer l’antiviral ciblé (oseltamivir ajusté ou zanamivir)", "en": "Initiate targeted antiviral therapy (adjusted oseltamivir or zanamivir)" },
+      "rationale": {
+        "fr": "Patient >= 1 an à haut risque (incluant grossesse) <= 48 h avec ClCr vérifiée (>= 10 mL/min), sans allergie ni exclusion.",
+        "en": "High-risk patient >= 1 yr (including pregnancy) within <= 48 h with verified CrCl (>= 10 mL/min), without allergy or exclusions."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 1 },
+          { "questionId": "symptom_onset_hours", "lte": 48 },
+          { "questionId": "creatinine_clearance_tier", "in": ["gt_60", "31_60", "10_30"] },
+          { "calculatorId": "influenza-treatment-risk-score", "gte": 1 }
+        ]
+      },
+      "citationRef": "inesss-influenza"
+    },
+    {
+      "id": "initiate-oseltamivir-infant-md-supervised",
+      "priority": 31,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer l’oseltamivir pédiatrique (14 j–11 mois sous supervision médicale confirmée)", "en": "Initiate pediatric oseltamivir (14 d–11 mo with confirmed MD supervision)" },
+      "rationale": {
+        "fr": "Nourrisson de 14 jours à 11 mois <= 48 h avec supervision médicale directe confirmée et fonction rénale vérifiée : oseltamivir 3 mg/kg/dose BID avec seringue en mL.",
+        "en": "Infant 14 days to 11 months <= 48 h with confirmed direct MD oversight and verified renal status: oseltamivir 3 mg/kg/dose BID with calibrated mL syringe."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "lte": 0.99 },
+          { "questionId": "infant_under_1_year_or_lt_14d", "equals": "14d-to-11m-md-supervised" },
+          { "questionId": "symptom_onset_hours", "lte": 48 },
+          { "questionId": "creatinine_clearance_tier", "in": ["gt_60", "31_60", "10_30"] },
+          { "calculatorId": "influenza-treatment-risk-score", "gte": 1 }
+        ]
+      },
+      "citationRef": "cdc-flu-antivirals"
+    },
+    {
+      "id": "refer-md-infant-lt-1yr-unverified",
+      "priority": 35,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence pédiatrique le jour même (nourrisson < 1 an sans encadrement MD confirmé)", "en": "Same-day pediatric referral (infant < 1 year without verified MD oversight)" },
+      "rationale": {
+        "fr": "Chez tout nourrisson < 1 an sans confirmation d’âge >= 14 jours et de supervision médicale directe, orienter le jour même vers le pédiatre ou l’urgence.",
+        "en": "For any infant < 1 year lacking confirmed age >= 14 days and direct physician oversight, refer same day for pediatric medical evaluation."
+      },
+      "when": {
+        "all": [{ "questionId": "age_years", "lte": 0.99 }]
+      },
+      "citationRef": "cdc-flu-antivirals"
+    },
+    {
+      "id": "supportive-care-late-or-low-risk",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Soins de soutien et consignes d’isolement / retour", "en": "Supportive care, isolation, and return precautions" },
+      "rationale": {
+        "fr": "Patient à faible risque ou consultation stable > 48 h : hydratation, antipyrétiques sécuritaires (éviter AAS < 18 ans) et surveillance.",
+        "en": "Low-risk patient or stable late presentation > 48 h: hydration, safe antipyretics (avoid ASA < 18 yr), and monitoring."
+      },
+      "when": { "fallback": true },
+      "citationRef": "inesss-influenza"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "oseltamivir-tx-adult",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Oseltamivir",
+      "route": "PO",
+      "regimen": { "fr": "75 mg PO BID (avec nourriture pour réduire les nausées)", "en": "75 mg PO twice daily (take with food to reduce GI upset)" },
+      "duration": { "fr": "5 jours", "en": "5 days" },
+      "cautions": { "fr": "Vérifier la ClCr avant la remise; premier choix chez l’adulte à risque.", "en": "Verify CrCl before dispensing; first-line choice for high-risk adults." },
+      "citationRef": "inesss-influenza"
+    },
+    {
+      "id": "oseltamivir-tx-pregnancy",
+      "line": "first-line",
+      "population": "pregnancy",
+      "medicationInn": "Oseltamivir",
+      "route": "PO",
+      "regimen": { "fr": "75 mg PO BID (tout trimestre et <= 4 sem. post-partum)", "en": "75 mg PO twice daily (any trimester and <= 4 wk postpartum)" },
+      "duration": { "fr": "5 jours", "en": "5 days" },
+      "cautions": { "fr": "Antiviral privilégié en grossesse (meilleures données d’innocuité); traiter dès que possible.", "en": "Preferred antiviral in pregnancy (best safety evidence); treat promptly." },
+      "citationRef": "cdc-flu-antivirals"
+    },
+    {
+      "id": "oseltamivir-tx-renal-31-60",
+      "line": "special-population",
+      "population": "renal-adjusted",
+      "medicationInn": "Oseltamivir",
+      "route": "PO",
+      "regimen": { "fr": "ClCr 31–60 mL/min : 30 mg PO BID", "en": "CrCl 31–60 mL/min: 30 mg PO twice daily" },
+      "duration": { "fr": "5 jours", "en": "5 days" },
+      "cautions": { "fr": "Ajustement rénal requis par l’INESSS et le CDC.", "en": "Renal dose reduction required per INESSS and CDC." },
+      "citationRef": "inesss-influenza"
+    },
+    {
+      "id": "oseltamivir-tx-renal-10-30",
+      "line": "special-population",
+      "population": "renal-adjusted",
+      "medicationInn": "Oseltamivir",
+      "route": "PO",
+      "regimen": { "fr": "ClCr 10–30 mL/min : 30 mg PO DIE", "en": "CrCl 10–30 mL/min: 30 mg PO once daily" },
+      "duration": { "fr": "5 jours", "en": "5 days" },
+      "cautions": { "fr": "Si ClCr < 10 mL/min ou hémodialyse, obtenir une ordonnance néphrologique ciblée.", "en": "If CrCl < 10 mL/min or hemodialysis, obtain specialist renal dosing." },
+      "citationRef": "inesss-influenza"
+    },
+    {
+      "id": "oseltamivir-tx-pediatric",
+      "line": "first-line",
+      "population": "pediatric",
+      "medicationInn": "Oseltamivir",
+      "route": "PO",
+      "regimen": {
+        "fr": "14 j–11 mois : 3 mg/kg/dose BID; >= 1 an : <= 15 kg 30 mg BID, > 15–23 kg 45 mg BID, > 23–40 kg 60 mg BID, > 40 kg 75 mg BID",
+        "en": "14 d–11 mo: 3 mg/kg/dose BID; >= 1 yr: <= 15 kg 30 mg BID, > 15–23 kg 45 mg BID, > 23–40 kg 60 mg BID, > 40 kg 75 mg BID"
+      },
+      "duration": { "fr": "5 jours", "en": "5 days" },
+      "maxDose": { "fr": "Max 75 mg BID", "en": "Max 75 mg BID" },
+      "cautions": { "fr": "Fournir seringue orale en mL (6 mg/mL) et confirmer suivi médical si < 1 an; éviter AAS < 18 ans (syndrome de Reye).", "en": "Provide calibrated mL syringe (6 mg/mL) and confirm MD oversight if < 1 yr; avoid ASA < 18 yr (Reye risk)." },
+      "citationRef": "cdc-flu-antivirals"
+    },
+    {
+      "id": "zanamivir-tx",
+      "line": "second-line",
+      "population": "all",
+      "medicationInn": "Zanamivir",
+      "route": "Inhalation",
+      "regimen": { "fr": "10 mg (2 inhalations de 5 mg) par inhalation BID (>= 7 ans)", "en": "10 mg (two 5 mg inhalations) via Diskhaler twice daily (>= 7 years)" },
+      "duration": { "fr": "5 jours", "en": "5 days" },
+      "cautions": { "fr": "ÉVITER en asthme ou MPOC (risque de bronchospasme grave) et allergie aux protéines du lait; aucun ajustement rénal requis.", "en": "AVOID in asthma or COPD (severe bronchospasm risk) and milk protein allergy; no renal dose adjustment needed." },
+      "citationRef": "cdc-flu-antivirals"
+    },
+    {
+      "id": "antipyretic-supportive",
+      "line": "supportive",
+      "population": "all",
+      "medicationInn": "Acetaminophen",
+      "route": "PO",
+      "regimen": {
+        "fr": "Acétaminophène (ou ibuprofène si bien hydraté et sans CI) pour fièvre et myalgies; proscrire l’AAS < 18 ans.",
+        "en": "Acetaminophen (or ibuprofen if well hydrated and no CI) for fever and myalgia; strictly avoid ASA < 18 years."
+      },
+      "duration": { "fr": "Selon les symptômes", "en": "As needed for symptoms" },
+      "citationRef": "inesss-influenza"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "fever-free-24h-isolation",
+      "label": {
+        "fr": "Repos, hydratation fréquente et isolement à domicile jusqu’à résolution de la fièvre depuis >= 24 heures sans antipyrétique et amélioration clinique.",
+        "en": "Rest, frequent fluids, and home isolation until fever-free for >= 24 hours without antipyretics and symptoms are improving."
+      },
+      "citationRef": "inesss-influenza"
+    },
+    {
+      "id": "biphasic-warning-counsel",
+      "label": {
+        "fr": "Consigne stricte de consulter en urgence si essoufflement, douleur thoracique ou remontée fébrile après une amélioration initiale (pneumonie secondaire).",
+        "en": "Explicit warning to seek urgent care for dyspnea, chest pain, or recurrent fever after initial improvement (secondary pneumonia)."
+      },
+      "citationRef": "cdc-flu-antivirals"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-48-72h-clinical",
+      "timeframe": { "fr": "48 à 72 heures", "en": "48 to 72 hours" },
+      "criteria": {
+        "fr": "Baisse de la fièvre (sans antipyrétique >= 24 h), tolérance orale adéquate et respiration confortable.",
+        "en": "Fever resolution (>= 24 h afebrile off antipyretics), adequate oral intake, and comfortable breathing."
+      },
+      "actionIfNotImproved": {
+        "fr": "Consulter immédiatement un médecin ou l’urgence (911 si détresse) en cas d’aggravation, de fièvre persistante > 72 h ou de rechute biphasique.",
+        "en": "Seek prompt medical evaluation (911 if distressed) for clinical deterioration, fever persisting > 72 h, or biphasic relapse."
+      },
+      "citationRef": "inesss-influenza"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "verify-911-biphasic",
+      "label": { "fr": "Exclure hypoxie, détresse respiratoire, déshydratation grave et rechute bactérienne biphasique.", "en": "Rule out hypoxia, respiratory distress, severe dehydration, and biphasic bacterial relapse." },
+      "citationRef": "inesss-influenza"
+    },
+    {
+      "id": "verify-48h-and-risk",
+      "label": { "fr": "Documenter le délai <= 48 h, le facteur de haut risque (ou grossesse) et le poids / ClCr.", "en": "Document <= 48 h onset, high-risk criterion (or pregnancy), and weight / CrCl." },
+      "citationRef": "cdc-flu-antivirals"
+    },
+    {
+      "id": "verify-zanamivir-airway-safety",
+      "label": { "fr": "Vérifier l’absence d’asthme/MPOC avant tout recours au zanamivir et proscrire l’AAS < 18 ans.", "en": "Screen out asthma/COPD before zanamivir and counsel against ASA < 18 years." },
+      "citationRef": "cdc-flu-antivirals"
+    }
+  ],
+  "actionTemplates": [
+    {
+      "id": "record-influenza-tx",
+      "label": { "fr": "Consigner l’évaluation grippale, le calcul rénal/pédiatrique et le plan au dossier chiffré.", "en": "Record influenza assessment, renal/pediatric calculation, and plan in local encrypted file." }
+    },
+    {
+      "id": "notify-prescriber-tx",
+      "label": { "fr": "Transmettre l’avis de prescription ou d’orientation médicale au médecin traitant / IPS.", "en": "Transmit prescription notice or referral summary to treating physician / NP." }
+    }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-influenza-traitement-des-patients-a-risque"
+  ]
+}

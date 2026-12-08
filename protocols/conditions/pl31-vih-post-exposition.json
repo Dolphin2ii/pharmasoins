@@ -1,0 +1,599 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl31-vih-post-exposition",
+  "title": {
+    "fr": "Prophylaxie postexposition au VIH — PPE (PL 31 / PL 67)",
+    "en": "HIV Post-Exposure Prophylaxis — PEP (Bill 31 / Bill 67)"
+  },
+  "framework": "PL31",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["infectiologie", "prevention", "sante-sexuelle"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche d’urgence pour évaluer et amorcer la prophylaxie postexposition au VIH (PPE <= 72 h, idéalement < 2–4 h, avec trousse de départ après test VIH rapide négatif), exclure primo-infection, VIH+ ou délai > 72 h, prescrire les bilans (VIH/VHB/VHC/ITSS/ClCr/grossesse), gérer 28 j de BIC/FTC/TAF, DTG + TDF/FTC ou raltégravir avec espacement des cations, alerte rebond VHB (Ag HBs+), suivi à 4 et 12 sem. et passerelle PrEP.",
+    "en": "Urgent pathway to evaluate and start HIV post-exposure prophylaxis (PEP <= 72 h, ideally < 2–4 h, starter pack after negative rapid HIV), exclude acute HIV, known HIV+, or > 72 h delay, order baseline HIV/HBV/HCV/STI/CrCl/pregnancy labs, guide 28-day BIC/FTC/TAF, DTG + TDF/FTC, or raltegravir with cation spacing and HBsAg+ flare warning, schedule 4-wk and 12-wk HIV tests, and bridge to PrEP."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer le 911 ou diriger immédiatement vers l’urgence en cas d’agression sexuelle aiguë (soins médicaux/médico-légaux), syndrome méningé ou toxicité systémique grave. Pour toute exposition à risque VIH <= 72 h si la pharmacie ne peut délivrer immédiatement une trousse de départ PPE, orienter sans délai vers l’urgence hospitalière afin de débuter la 1re dose en < 2–4 heures.",
+      "en": "Call 911 or send immediately to the emergency department for acute sexual assault care/forensics, meningeal signs, or severe systemic illness. For any HIV exposure <= 72 h where pharmacy cannot dispense a PEP starter pack immediately, direct straight to the ED so dose 1 is taken within < 2–4 hours."
+    },
+    "infoSanteGuidance": {
+      "fr": "Contacter Info-Santé 811 hors des heures d’ouverture pour localiser immédiatement un centre désigné offrant la trousse de départ PPE (< 72 h) et le suivi VHB/ITSS.",
+      "en": "Contact Info-Santé 811 after hours to locate immediate emergency PEP starter-pack access (< 72 h) and HBV/STI services."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from MSSS Guide pour la prophylaxie et le suivi après une exposition au VIH, au VHB et au VHC (2025), CMAJ 2025 Canadian HIV PrEP/PEP guideline update, INSPQ Espace ITSS VIH tools, Health Canada DPD monographs, and OPQ Bill 67 practice guide (2026-10-14).",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL31",
+    "activeLawSummary": {
+      "fr": "Sous la loi 31 (et le cadre consolidé du PL 67), le pharmacien peut évaluer d’urgence une exposition à risque de VIH survenue depuis <= 72 heures, prescrire les analyses de laboratoire initiales, amorcer sans délai une trithérapie PPE (trousse de départ ou 28 jours selon le bilan) et assurer l’orientation médicale collaborative rapide.",
+      "en": "Under Bill 31 (and consolidated Bill 67 framework), pharmacists may urgently assess a high-risk HIV exposure <= 72 hours, order baseline screening labs, initiate 3-drug PEP immediately (starter pack or 28-day course per lab availability), and coordinate prompt medical follow-up."
+    },
+    "prerequisites": [
+      {
+        "id": "exposure-within-72h-window",
+        "label": {
+          "fr": "Exposition significative au VIH (sexuelle ou parentérale) datant de 72 heures ou moins (administration idéale en < 2–4 heures; aucune attente injustifiée).",
+          "en": "Significant sexual or parenteral HIV exposure within 72 hours or less (ideally initiate within < 2–4 hours without delay)."
+        },
+        "citationRef": "msss-ppe-2025"
+      },
+      {
+        "id": "hiv-negative-or-rapid-test-baseline",
+        "label": {
+          "fr": "Statut VIH présumé négatif (test VIH rapide ou prélèvement sanguin 4e génération réalisé le jour même) et absence de symptômes de primo-infection aiguë.",
+          "en": "Presumed HIV-negative baseline (same-day rapid HIV test or 4th-gen blood draw initiated) with no acute seroconversion symptoms."
+        },
+        "citationRef": "cmaj-prep-pep-2025"
+      },
+      {
+        "id": "baseline-lab-and-hbv-panel-ordered",
+        "label": {
+          "fr": "Prescription et prélèvement des bilans de base : VIH 4e gén., VHB (Ag HBs, Ac anti-HBs, Ac anti-HBc), VHC, ITSS (syphilis, chlamydia, gonorrhée), ClCr/DFGe, ALT, FSC et test de grossesse si pertinent.",
+          "en": "Ordering/drawing baseline labs: 4th-gen HIV, HBV panel (HBsAg, anti-HBs, anti-HBc), HCV, STIs (syphilis, chlamydia, gonorrhea), CrCl/eGFR, ALT, CBC, and pregnancy test if applicable."
+        },
+        "citationRef": "msss-ppe-2025"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "exposure-past-72h",
+        "label": {
+          "fr": "Exposition remontant à > 72 heures : la PPE n’est plus recommandée; orienter pour suivi sérologique (base, 4–6 sem. et 12 sem.), dépistage ITSS et évaluation PrEP si risque continu.",
+          "en": "Exposure > 72 hours ago: PEP is no longer effective; refer for serial HIV testing (baseline, 4–6 wks, 12 wks), STI testing, and PrEP evaluation if ongoing risk."
+        },
+        "citationRef": "msss-ppe-2025"
+      },
+      {
+        "id": "known-hiv-or-acute-seroconversion",
+        "label": {
+          "fr": "Séropositivité au VIH connue (ou personne source avec charge virale indétectable < 200 copies/mL soutenue : risque sexuel nul, I=I) ou symptômes de primo-infection aiguë (fièvre, éruption, ulcères buccaux, pharyngite, adénopathies) -> référer d’urgence pour ARN VIH.",
+          "en": "Known HIV+ status (note: sexual exposure to source with sustained viral load < 200 copies/mL carries zero risk, U=U) or acute seroconversion symptoms -> urgent referral for HIV RNA."
+        },
+        "citationRef": "cmaj-prep-pep-2025"
+      },
+      {
+        "id": "pediatric-pregnancy-severe-ckd-hbsag",
+        "label": {
+          "fr": "Enfant (< 25 kg pour BIC/FTC/TAF vs < 35 kg pour TDF/FTC), grossesse (dolutégravir + TDF/FTC sous avis médical), ClCr < 30 mL/min ou Ag HBs+ : amorcer la 1re dose sans retard si <= 72 h et coordonner d’urgence avec un spécialiste VIH/hépatologie.",
+          "en": "Child (< 25 kg for BIC/FTC/TAF vs < 35 kg for TDF/FTC), pregnancy (prefer dolutegravir + TDF/FTC with MD input), CrCl < 30 mL/min, or HBsAg+ HBV: never delay dose 1 if <= 72 h, and coordinate urgently with HIV/hepatology specialist."
+        },
+        "citationRef": "msss-ppe-2025"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner l’heure exacte d’exposition (<= 72 h), la nature du risque et le statut de la source, le résultat du test VIH rapide/prélèvement de base, le schéma 28 j retenu, l’espacement des cations, le statut VHB (vaccin/IgHB PIQ) et les suivis à 4 et 12 sem.",
+        "en": "Document exact exposure hours (<= 72 h), exposure type and source status, baseline rapid/4th-gen HIV plan, 28-day regimen, cation spacing, HBV status (PIQ vaccine/HBIg), and 4-wk/12-wk follow-ups."
+      },
+      {
+        "fr": "Transmettre sans délai l’avis d’amorce PPE et les demandes de laboratoire/suivi au médecin traitant ou à la clinique VIH/ITSS désignée.",
+        "en": "Transmit urgent PEP initiation notice and lab/follow-up plan to treating physician or designated HIV/STI clinic."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Transition PL 31 -> PL 67 (décrets 1340-2026 et 1341-2026 du 2026-12-09) : le rôle d’urgence du pharmacien en PPE (<= 72 h, trousse de départ, prescription des bilans et amorce 28 j) introduit sous la loi 31 est consolidé avec la PrEP sous le PL 67, permettant une passerelle fluide PPE -> PrEP dès la fin des 28 jours selon les modalités RAMQ/AQPP.",
+      "en": "Bill 31 -> Bill 67 transition (Decrees 1340-2026 and 1341-2026 effective 2026-12-09): urgent pharmacist PEP authority (<= 72 h starter pack, lab ordering, and 28-day initiation) established under Bill 31 integrates seamlessly with autonomous PrEP under Bill 67, supporting rapid PEP-to-PrEP bridging at day 28 per RAMQ/AQPP rules."
+    }
+  },
+  "citations": [
+    {
+      "id": "msss-ppe-2025",
+      "authority": "MSSS",
+      "title": "Guide pour la prophylaxie et le suivi après une exposition au VIH, au VHB et au VHC",
+      "url": "https://publications.msss.gouv.qc.ca/msss/fichiers/2024/24-338-01W.pdf",
+      "publishedDate": "2025-02-10"
+    },
+    {
+      "id": "cmaj-prep-pep-2025",
+      "authority": "CMAJ / CTN+",
+      "title": "Canadian guideline on HIV pre- and postexposure prophylaxis: 2025 update (CMAJ 2025;197:E1374–E1391)",
+      "url": "https://doi.org/10.1503/cmaj.250511",
+      "publishedDate": "2025-12-01"
+    },
+    {
+      "id": "inspq-espace-itss-vih",
+      "authority": "INSPQ",
+      "title": "Espace ITSS — Outils cliniques VIH (PPE / PrEP)",
+      "url": "https://www.inspq.qc.ca/espace-itss/outils-vih",
+      "publishedDate": "2025-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Bictégravir/FTC/TAF, Dolutégravir, Raltégravir et TDF/FTC",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "sexual_assault_or_meningitis_emergency",
+      "type": "boolean",
+      "label": {
+        "fr": "Agression sexuelle aiguë nécessitant soins d’urgence/médico-légaux, syndrome méningé ou toxicité systémique grave ?",
+        "en": "Acute sexual assault requiring emergency/forensic care, meningeal signs, or severe systemic toxicity?"
+      }
+    },
+    {
+      "id": "known_hiv_or_acute_seroconversion",
+      "type": "boolean",
+      "label": {
+        "fr": "Séropositivité VIH connue OU symptômes évocateurs d’une primo-infection aiguë (fièvre, rash, pharyngite, ulcères buccaux, adénopathies) ?",
+        "en": "Known HIV-positive status OR symptoms compatible with acute seroconversion (fever, rash, pharyngitis, oral ulcers, lymphadenopathy)?"
+      }
+    },
+    {
+      "id": "hours_since_exposure",
+      "type": "single-select",
+      "label": { "fr": "Délai écoulé depuis l’exposition à risque de VIH", "en": "Hours elapsed since high-risk HIV exposure" },
+      "options": [
+        { "value": "lte-72h", "label": { "fr": "<= 72 heures (urgence d’amorce PPE immédiate, idéalement < 2–4 h)", "en": "<= 72 hours (urgent immediate PEP initiation, ideally < 2–4 h)" } },
+        { "value": "over-72h", "label": { "fr": "> 72 heures (fenêtre PPE dépassée)", "en": "> 72 hours (beyond PEP window)" } }
+      ]
+    },
+    {
+      "id": "source_undetectable_uu",
+      "type": "boolean",
+      "label": {
+        "fr": "Exposition exclusivement sexuelle avec une personne source ayant une charge virale VIH < 200 copies/mL confirmée depuis >= 6 mois (I=I) ?",
+        "en": "Sexual-only exposure to a source partner with confirmed sustained HIV viral load < 200 copies/mL for >= 6 months (U=U)?"
+      }
+    },
+    {
+      "id": "baseline_labs_status",
+      "type": "single-select",
+      "label": { "fr": "Statut du bilan de base (VIH 4e gén., VHB/VHC, ITSS, ClCr/DFGe, ALT, grossesse)", "en": "Baseline lab panel status (4th-gen HIV, HBV/HCV, STIs, CrCl/eGFR, ALT, pregnancy)" },
+      "options": [
+        { "value": "complete-hiv-neg", "label": { "fr": "Bilan complet disponible et VIH négatif", "en": "Complete baseline labs verified and HIV negative" } },
+        { "value": "pending-rapid-hiv-neg", "label": { "fr": "Bilans sanguins en attente / prescrits le jour même avec test VIH rapide négatif (trousse de départ)", "en": "Blood labs ordered/pending same day with negative rapid HIV test (starter pack)" } },
+        { "value": "not-yet-drawn", "label": { "fr": "Aucun prélèvement ni test rapide amorcé (amorcer trousse si <= 72 h + bilan immédiat)", "en": "No lab draw or rapid test initiated yet (do not delay dose 1 if <= 72 h; draw immediately)" } }
+      ]
+    },
+    {
+      "id": "weight_under_35_or_pregnancy",
+      "type": "boolean",
+      "label": {
+        "fr": "Grossesse connue/soupçonnée ou âge/poids pédiatrique (< 35 kg) ?",
+        "en": "Known/suspected pregnancy or pediatric age/weight (< 35 kg)?"
+      }
+    },
+    {
+      "id": "crcl_ml_min",
+      "type": "number",
+      "unit": "mL/min",
+      "label": { "fr": "Clairance de la créatinine / DFGe estimé si connu (mL/min)", "en": "Estimated creatinine clearance / eGFR if known (mL/min)" }
+    },
+    {
+      "id": "polyvalent_cations_or_inducers",
+      "type": "boolean",
+      "label": {
+        "fr": "Prise de suppléments/antiacides contenant Ca, Mg, Al, Fe, Zn ou d’inducteur UGT/CYP (rifampine, carbamazépine, phénytoïne, millepertuis) ?",
+        "en": "Use of Ca, Mg, Al, Fe, Zn supplements/antacids or strong UGT/CYP inducers (rifampin, carbamazepine, phenytoin, St. John’s wort)?"
+      }
+    },
+    {
+      "id": "hbsag_positive_or_unknown",
+      "type": "boolean",
+      "label": {
+        "fr": "Hépatite B chronique connue (Ag HBs+) ou exposition simultanée à risque VHB chez une personne non immunisée ?",
+        "en": "Known chronic HBV (HBsAg+) or concurrent HBV exposure risk in a non-immune patient?"
+      }
+    },
+    {
+      "id": "ongoing_hiv_risk_for_prep",
+      "type": "boolean",
+      "label": {
+        "fr": "Risque d’exposition au VIH appelé à se poursuivre après les 28 jours de PPE (candidat à une passerelle PrEP) ?",
+        "en": "Ongoing HIV exposure risk expected beyond the 28-day PEP course (candidate for PrEP bridging)?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "assault-or-systemic-emergency",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Agression sexuelle aiguë ou urgence systémique/méningée — composer le 911 / diriger vers l’urgence hospitalière sans délai.",
+        "en": "Acute sexual assault or systemic/meningeal emergency — call 911 / send straight to the emergency department."
+      },
+      "when": { "questionId": "sexual_assault_or_meningitis_emergency", "equals": true },
+      "citationRef": "msss-ppe-2025"
+    },
+    {
+      "code": "known-hiv-or-acute-seroconversion",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "VIH positif ou primo-infection aiguë suspectée — PPE contre-indiquée (risque de résistance); référer d’urgence pour ARN VIH et trithérapie complète.",
+        "en": "Known HIV+ or suspected acute seroconversion — PEP contraindicated (resistance risk); urgent referral for HIV RNA and full ART."
+      },
+      "when": { "questionId": "known_hiv_or_acute_seroconversion", "equals": true },
+      "citationRef": "cmaj-prep-pep-2025"
+    },
+    {
+      "code": "exposure-over-72h",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Délai > 72 heures — la PPE est inefficace; référer pour dépistage sériel VIH (base, 4–6 sem., 12 sem.), ITSS et évaluation PrEP.",
+        "en": "Elapsed time > 72 hours — PEP ineffective; refer for serial HIV testing (baseline, 4–6 wks, 12 wks), STI testing, and PrEP review."
+      },
+      "when": { "questionId": "hours_since_exposure", "equals": "over-72h" },
+      "citationRef": "msss-ppe-2025"
+    },
+    {
+      "code": "pregnancy-or-pediatric-special-pep",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Grossesse (préférer dolutégravir + TDF/FTC) ou enfant < 35 kg — ne pas retarder la 1re dose si <= 72 h, mais coordonner le jour même avec spécialiste VIH/pédiatrie.",
+        "en": "Pregnancy (prefer dolutegravir + TDF/FTC) or child < 35 kg — never delay dose 1 if <= 72 h, and coordinate same-day HIV/pediatric specialist review."
+      },
+      "when": { "questionId": "weight_under_35_or_pregnancy", "equals": true },
+      "citationRef": "msss-ppe-2025"
+    },
+    {
+      "code": "renal-impairment-under-60",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "ClCr < 60 mL/min — éviter TDF/FTC (préférer BIC/FTC/TAF si ClCr >= 30 mL/min, ou ajuster sans ténofovir si ClCr < 30 mL/min avec avis spécialiste VIH le jour même).",
+        "en": "CrCl < 60 mL/min — avoid TDF/FTC (prefer BIC/FTC/TAF if CrCl >= 30 mL/min, or coordinate same-day non-tenofovir HIV specialist regimen if CrCl < 30 mL/min)."
+      },
+      "when": { "questionId": "crcl_ml_min", "lte": 59.99 },
+      "citationRef": "cmaj-prep-pep-2025"
+    },
+    {
+      "code": "polyvalent-cation-and-ugt-inducer-alert",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Cations multivalents (Ca/Mg/Al/Fe/Zn) : sous BIC/FTC/TAF, >= 2 h avant Al/Mg/Ca/Fe à jeun (ou Ca/Fe avec aliment; >= 6 h après Al/Mg par prudence); sous DTG, >= 2 h avant ou >= 6 h après. Éviter rifampine/carbamazépine/millepertuis.",
+        "en": "Polyvalent cations (Ca/Mg/Al/Fe/Zn): for BIC/FTC/TAF, give >= 2 h before Al/Mg/Ca/Fe fasted (or Ca/Fe with food; conservative >= 6 h after Al/Mg); for DTG, >= 2 h before or >= 6 h after. Avoid rifampin/carbamazepine/St. John’s wort."
+      },
+      "when": { "questionId": "polyvalent_cations_or_inducers", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "hbv-flare-or-piq-vaccine-need",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Alerte VHB : si Ag HBs+, l’arrêt du TDF ou TAF/FTC au jour 28 peut déclencher une hépatite fulminante de rebond (suivi hépatique requis); si non immunisé et risque VHB, administrer vaccin VHB +/- IgHB selon PIQ.",
+        "en": "HBV alert: if HBsAg+, stopping TDF or TAF/FTC at day 28 can trigger severe hepatic flare (hepatology follow-up required); if non-immune with HBV risk, provide HBV vaccine +/- HBIg per PIQ."
+      },
+      "when": { "questionId": "hbsag_positive_or_unknown", "equals": true },
+      "citationRef": "msss-ppe-2025"
+    },
+    {
+      "code": "prep-bridge-candidate-day-28",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Risque d’exposition VIH continu : planifier dès le jour 28 une passerelle directe vers la PrEP (après test VIH de 4e génération négatif à 4 sem., sous PL 67).",
+        "en": "Ongoing HIV exposure risk: arrange seamless PEP-to-PrEP bridging at day 28 (following negative 4th-generation HIV test at 4 wks under Bill 67)."
+      },
+      "when": { "questionId": "ongoing_hiv_risk_for_prep", "equals": true },
+      "citationRef": "cmaj-prep-pep-2025"
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-assault-or-systemic-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence 911 / Hôpital (agression sexuelle aiguë ou syndrome méningé)", "en": "Emergency 911 / ED (acute sexual assault or meningeal emergency)" },
+      "rationale": {
+        "fr": "Nécessite des soins d’urgence, médico-légaux, amorce immédiate de la PPE (< 2–4 h) et prophylaxie VHB/ITSS.",
+        "en": "Requires immediate emergency/forensic care, dose-1 PEP (< 2–4 h), and HBV/STI prophylaxis."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "msss-ppe-2025"
+    },
+    {
+      "id": "same-day-hiv-pos-acute-or-pregnancy-peds",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence le jour même (VIH+, primo-infection, grossesse ou < 35 kg)", "en": "Same-day referral (HIV+, acute HIV, pregnancy, or < 35 kg)" },
+      "rationale": {
+        "fr": "Toute primo-infection ou VIH+ contre-indique la PPE; la grossesse et la pédiatrie < 35 kg requièrent une coordination immédiate sans retarder la 1re dose si <= 72 h.",
+        "en": "Acute or established HIV contraindicates PEP; pregnancy and < 35 kg require urgent specialist coordination without delaying dose 1 if <= 72 h."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "cmaj-prep-pep-2025"
+    },
+    {
+      "id": "uu-zero-risk-counseling",
+      "priority": 25,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Risque sexuel nul (I=I : charge virale source < 200 copies/mL >= 6 mois) — PPE non requise", "en": "Zero sexual HIV transmission risk (U=U: source viral load < 200 copies/mL >= 6 mo) — PEP not needed" },
+      "rationale": {
+        "fr": "Selon l’INSPQ/MSSS et CMAJ 2025, une charge virale soutenue < 200 copies/mL annule la transmission sexuelle; offrir plutôt le dépistage ITSS de routine.",
+        "en": "Per MSSS/CMAJ 2025, sustained viral suppression < 200 copies/mL eliminates sexual HIV transmission risk; offer routine STI screening instead."
+      },
+      "when": { "all": [{ "questionId": "source_undetectable_uu", "equals": true }] },
+      "citationRef": "cmaj-prep-pep-2025"
+    },
+    {
+      "id": "over-72h-no-pep-serial-testing",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Délai > 72 heures — PPE non indiquée; dépistage sériel à 4–6 et 12 sem. + évaluation PrEP", "en": "Elapsed > 72 hours — PEP not indicated; 4–6 and 12-wk serial HIV testing + PrEP review" },
+      "rationale": {
+        "fr": "Au-delà de 72 h, la PPE perd son efficacité protectrice; planifier le suivi sérologique VIH/VHB/VHC/ITSS et évaluer l’amorce d’une PrEP après exclusion d’infection.",
+        "en": "Beyond 72 h, PEP lacks protective efficacy; arrange serial HIV/HBV/HCV/STI testing and assess PrEP initiation once baseline HIV is negative."
+      },
+      "when": { "all": [{ "questionId": "hours_since_exposure", "equals": "over-72h" }] },
+      "citationRef": "msss-ppe-2025"
+    },
+    {
+      "id": "severe-renal-under-30-urgent-pep",
+      "priority": 35,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "ClCr < 30 mL/min (<= 72 h) : coordination VIH urgente le jour même pour PPE sans ténofovir (sans retarder la dose 1)", "en": "CrCl < 30 mL/min (<= 72 h): same-day HIV specialist coordination for non-tenofovir PEP without delaying dose 1" },
+      "rationale": {
+        "fr": "À ClCr < 30 mL/min, TDF/FTC et BIC/FTC/TAF standards sont à éviter : ne JAMAIS retarder la 1re dose si <= 72 h, mais joindre d’urgence le spécialiste VIH pour un schéma ajusté sans ténofovir (ex. DTG/RAL + 3TC/ZDV ou ajustement rénal).",
+        "en": "At CrCl < 30 mL/min, avoid standard TDF/FTC and BIC/FTC/TAF: NEVER delay dose 1 if <= 72 h, and urgently coordinate same-day HIV specialist selection of a renal-adjusted non-tenofovir regimen."
+      },
+      "when": {
+        "all": [
+          { "questionId": "sexual_assault_or_meningitis_emergency", "equals": false },
+          { "questionId": "known_hiv_or_acute_seroconversion", "equals": false },
+          { "questionId": "source_undetectable_uu", "equals": false },
+          { "questionId": "hours_since_exposure", "equals": "lte-72h" },
+          { "questionId": "crcl_ml_min", "lte": 29.99 }
+        ]
+      },
+      "citationRef": "cmaj-prep-pep-2025"
+    },
+    {
+      "id": "starter-pack-urgent-within-72h",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer immédiatement une trousse de départ PPE (<= 72 h, ClCr >= 60) + bilans sanguins d’urgence", "en": "Immediately dispense PEP starter pack (<= 72 h, CrCl >= 60) + draw urgent baseline labs" },
+      "rationale": {
+        "fr": "Exposition <= 72 h (ClCr >= 60 mL/min) avec test VIH rapide négatif ou bilan en attente : ne JAMAIS retarder la 1re dose (< 2–4 h); remettre 3–5 jours (BIC/FTC/TAF ou DTG + TDF/FTC) et compléter les 28 jours dès réception des bilans.",
+        "en": "Exposure <= 72 h (CrCl >= 60 mL/min) with negative rapid HIV or pending labs: NEVER delay dose 1 (< 2–4 h); dispense 3–5 day starter pack (BIC/FTC/TAF or DTG + TDF/FTC) and complete 28 days upon lab verification."
+      },
+      "when": {
+        "all": [
+          { "questionId": "sexual_assault_or_meningitis_emergency", "equals": false },
+          { "questionId": "known_hiv_or_acute_seroconversion", "equals": false },
+          { "questionId": "source_undetectable_uu", "equals": false },
+          { "questionId": "weight_under_35_or_pregnancy", "equals": false },
+          { "questionId": "hours_since_exposure", "equals": "lte-72h" },
+          { "questionId": "baseline_labs_status", "in": ["pending-rapid-hiv-neg", "not-yet-drawn"] },
+          { "questionId": "crcl_ml_min", "gte": 60 },
+          { "questionId": "polyvalent_cations_or_inducers", "in": [true, false] }
+        ]
+      },
+      "citationRef": "msss-ppe-2025"
+    },
+    {
+      "id": "moderate-renal-30-to-59-prefer-bic-ftc-taf",
+      "priority": 42,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "ClCr 30–59,9 mL/min (<= 72 h) : privilégier BIC/FTC/TAF (éviter TDF/FTC) + suivi rénal/bilans", "en": "CrCl 30–59.9 mL/min (<= 72 h): prefer BIC/FTC/TAF (avoid TDF/FTC) + renal/lab follow-up" },
+      "rationale": {
+        "fr": "Avec ClCr entre 30 et 59,9 mL/min, éviter TDF/FTC en raison de la néphrotoxicité et privilégier BIC/FTC/TAF (autorisé dès ClCr >= 30 mL/min), sans retarder la 1re dose (< 2–4 h), avec contrôle créatinine et passerelle PrEP au jour 28 si risque continu.",
+        "en": "With CrCl 30–59.9 mL/min, avoid TDF/FTC due to renal toxicity and prefer BIC/FTC/TAF (approved at CrCl >= 30 mL/min) without delaying dose 1 (< 2–4 h), monitoring creatinine and planning day-28 PrEP review if ongoing risk."
+      },
+      "when": {
+        "all": [
+          { "questionId": "sexual_assault_or_meningitis_emergency", "equals": false },
+          { "questionId": "known_hiv_or_acute_seroconversion", "equals": false },
+          { "questionId": "source_undetectable_uu", "equals": false },
+          { "questionId": "weight_under_35_or_pregnancy", "equals": false },
+          { "questionId": "hours_since_exposure", "equals": "lte-72h" },
+          { "questionId": "baseline_labs_status", "in": ["complete-hiv-neg", "pending-rapid-hiv-neg", "not-yet-drawn"] },
+          { "questionId": "crcl_ml_min", "gte": 30, "lte": 59.99 },
+          { "questionId": "polyvalent_cations_or_inducers", "in": [true, false] }
+        ]
+      },
+      "citationRef": "cmaj-prep-pep-2025"
+    },
+    {
+      "id": "starter-pack-pending-crcl-within-72h",
+      "priority": 45,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Trousse de départ PPE immédiate (ClCr inconnue/en attente, <= 72 h) — privilégier BIC/FTC/TAF", "en": "Immediate PEP starter pack (CrCl pending/unknown, <= 72 h) — prefer BIC/FTC/TAF pending CrCl" },
+      "rationale": {
+        "fr": "Si la ClCr de base est en attente lors d’une exposition <= 72 h, ne JAMAIS retarder la dose 1 : délivrer une trousse de départ (privilégier BIC/FTC/TAF en cas de doute rénal), prélever ClCr/VIH/VHB le jour même et vérifier la ClCr sous 48–72 h.",
+        "en": "When baseline CrCl is pending for <= 72 h exposure, NEVER delay dose 1: dispense starter pack (prefer BIC/FTC/TAF if renal history uncertain), draw same-day CrCl/HIV/HBV labs, and verify CrCl within 48–72 h."
+      },
+      "when": {
+        "all": [
+          { "questionId": "sexual_assault_or_meningitis_emergency", "equals": false },
+          { "questionId": "known_hiv_or_acute_seroconversion", "equals": false },
+          { "questionId": "source_undetectable_uu", "equals": false },
+          { "questionId": "weight_under_35_or_pregnancy", "equals": false },
+          { "questionId": "hours_since_exposure", "equals": "lte-72h" },
+          { "questionId": "baseline_labs_status", "in": ["pending-rapid-hiv-neg", "not-yet-drawn"] },
+          { "questionId": "polyvalent_cations_or_inducers", "in": [true, false] }
+        ]
+      },
+      "citationRef": "msss-ppe-2025"
+    },
+    {
+      "id": "initiate-full-28d-pep-verified",
+      "priority": 50,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Prescrire et compléter les 28 jours de PPE (ClCr >= 60, BIC/FTC/TAF ou DTG + TDF/FTC) + suivis 4 et 12 sem.", "en": "Initiate full 28-day PEP regimen (CrCl >= 60, BIC/FTC/TAF or DTG + TDF/FTC) + 4-wk & 12-wk follow-ups" },
+      "rationale": {
+        "fr": "Exposition <= 72 h avec VIH de base négatif confirmé et ClCr >= 60 mL/min : délivrer 28 jours complets, vérifier l’espacement des cations, le statut Ag HBs et la passerelle PrEP au jour 28 si risque continu.",
+        "en": "Exposure <= 72 h with verified negative baseline HIV and CrCl >= 60 mL/min: provide full 28-day course, verify cation spacing, HBsAg status, and day-28 PrEP bridge if ongoing risk."
+      },
+      "when": {
+        "all": [
+          { "questionId": "sexual_assault_or_meningitis_emergency", "equals": false },
+          { "questionId": "known_hiv_or_acute_seroconversion", "equals": false },
+          { "questionId": "source_undetectable_uu", "equals": false },
+          { "questionId": "weight_under_35_or_pregnancy", "equals": false },
+          { "questionId": "hours_since_exposure", "equals": "lte-72h" },
+          { "questionId": "baseline_labs_status", "equals": "complete-hiv-neg" },
+          { "questionId": "crcl_ml_min", "gte": 60 },
+          { "questionId": "polyvalent_cations_or_inducers", "in": [true, false] }
+        ]
+      },
+      "citationRef": "cmaj-prep-pep-2025"
+    },
+    {
+      "id": "urgent-exposure-timing-fallback",
+      "priority": 90,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Confirmer immédiatement l’heure d’exposition (<= 72 h) et le statut VIH de base", "en": "Immediately confirm exposure timing (<= 72 h) and baseline HIV status" },
+      "rationale": {
+        "fr": "Toute évaluation PPE est une urgence temps-dépendante : vérifier sans délai l’heure exacte d’exposition (<= 72 h), le test VIH rapide et les bilans VHB/ClCr pour ne pas rater la fenêtre d’efficacité.",
+        "en": "Every PEP triage is time-critical: immediately confirm exact exposure hours (<= 72 h), baseline rapid HIV test, and HBV/CrCl panel so the treatment window is not missed."
+      },
+      "when": { "fallback": true },
+      "citationRef": "msss-ppe-2025"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "bictegravir-ftc-taf-28d",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Bictegravir / Emtricitabine / Tenofovir alafenamide (BIC/FTC/TAF)",
+      "route": "PO",
+      "regimen": { "fr": "50 mg / 200 mg / 25 mg : 1 comprimé PO DIE (comprimé unique)", "en": "50 mg / 200 mg / 25 mg: 1 tablet PO once daily (single-tablet regimen)" },
+      "duration": { "fr": "28 jours complets (ou trousse de départ 3–5 j puis complément ad 28 j)", "en": "28 days total (or 3–5 d starter pack then complete to 28 d)" },
+      "cautions": {
+        "fr": "1er choix MSSS/CMAJ 2025 (>= 25 kg vs >= 35 kg pour TDF/FTC; ClCr >= 30 mL/min). Contre-indiqué avec rifampine, millepertuis, carbamazépine, phénytoïne, dofétilide. Cations (Al/Mg/Ca/Fe) : >= 2 h avant à jeun ou >= 6 h après Al/Mg par prudence (Ca/Fe permis avec aliment selon monographie canadienne). Alerte rebond VHB si Ag HBs+.",
+        "en": "MSSS/CMAJ 2025 first-line (>= 25 kg vs >= 35 kg for TDF/FTC; CrCl >= 30 mL/min). Contraindicated with rifampin, St. John’s wort, carbamazepine, phenytoin, dofetilide. Cations (Al/Mg/Ca/Fe): >= 2 h before fasted or conservative >= 6 h after Al/Mg (Ca/Fe allowed with food per Canadian monograph). HBsAg+ HBV flare alert."
+      },
+      "citationRef": "msss-ppe-2025"
+    },
+    {
+      "id": "dolutegravir-tdf-ftc-28d",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Dolutegravir + Tenofovir DF / Emtricitabine",
+      "route": "PO",
+      "regimen": { "fr": "Dolutégravir 50 mg PO DIE + TDF/FTC 300/200 mg 1 comprimé PO DIE", "en": "Dolutegravir 50 mg PO once daily + TDF/FTC 300/200 mg 1 tablet PO once daily" },
+      "duration": { "fr": "28 jours complets", "en": "28 days total" },
+      "cautions": {
+        "fr": "ClCr >= 60 mL/min requis pour TDF/FTC; option privilégiée en grossesse selon avis médical. Espacer dolutégravir >= 2 h avant ou >= 6 h après cations Ca/Fe/Al/Mg/Zn (antiacides Al/Mg jamais avec aliment). Metformine max 1000 mg/j. DTG 50 mg BID si inducteur UGT/CYP inévitable. Alerte rebond VHB si Ag HBs+.",
+        "en": "Requires CrCl >= 60 mL/min for TDF/FTC; preferred regimen in pregnancy with MD input. Space dolutegravir >= 2 h before or >= 6 h after Ca/Fe/Al/Mg/Zn (Al/Mg antacids never with food). Max metformin 1000 mg/d. DTG 50 mg BID if unavoidable inducer. HBsAg+ HBV flare alert."
+      },
+      "citationRef": "cmaj-prep-pep-2025"
+    },
+    {
+      "id": "raltegravir-tdf-ftc-28d",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Raltegravir + Tenofovir DF / Emtricitabine",
+      "route": "PO",
+      "regimen": { "fr": "Raltégravir 400 mg PO BID (schéma PPE standard; ou 1200 mg HD = 2 x 600 mg DIE — ne JAMAIS substituer 3 x 400 mg) + TDF/FTC 300/200 mg PO DIE", "en": "Raltegravir 400 mg PO BID (standard PEP regimen; or 1200 mg HD = two 600 mg tablets once daily — NEVER substitute 3 x 400 mg tablets) + TDF/FTC 300/200 mg PO daily" },
+      "duration": { "fr": "28 jours complets", "en": "28 days total" },
+      "cautions": {
+        "fr": "Peu d’interactions CYP450, mais proscrire les antiacides Al/Mg et espacer/éviter les suppléments de Ca/Fe/Zn (surtout avec 1200 mg DIE). ClCr >= 60 mL/min pour TDF/FTC; alerte rebond VHB si Ag HBs+.",
+        "en": "Minimal CYP450 interactions, though avoid Al/Mg antacids strictly and separate/avoid Ca/Fe/Zn supplements (especially with 1200 mg daily). Requires CrCl >= 60 mL/min for TDF/FTC; HBsAg+ HBV flare warning."
+      },
+      "citationRef": "msss-ppe-2025"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "barrier-precautions-and-transmission-prevention",
+      "label": {
+        "fr": "Utiliser systématiquement le condom (et du matériel d’injection stérile), éviter tout don de sang, sperme ou organes, et discuter de la conduite d’allaitement avec le médecin durant le traitement de 28 jours et jusqu’au résultat négatif à 12 semaines.",
+        "en": "Use condoms consistently (and sterile injection supplies), refrain from donating blood, semen, or organs, and review breastfeeding precautions with MD throughout the 28-day course until the 12-week negative HIV result."
+      },
+      "citationRef": "msss-ppe-2025"
+    },
+    {
+      "id": "adherence-and-hbv-sti-vaccination",
+      "label": {
+        "fr": "Ne sauter aucune dose pendant les 28 jours; vérifier le statut vaccinal VHB/VHA/VPH selon le PIQ (vaccin VHB +/- IgHB si non immunisé) et compléter le dépistage/traitement des ITSS associées.",
+        "en": "Maintain strict 28-day adherence; verify Québec PIQ HAV/HBV/HPV immunization status (HBV vaccine +/- HBIg if non-immune) and complete concurrent STI screening/treatment."
+      },
+      "citationRef": "inspq-espace-itss-vih"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "fu-48-72h-labs-and-tolerance",
+      "timeframe": { "fr": "48 à 72 heures (et à 1–2 semaines)", "en": "48 to 72 hours (and 1–2 weeks)" },
+      "criteria": {
+        "fr": "Vérification des résultats de base (VIH 4e gén. négatif, statut Ag HBs, ClCr/ALT, ITSS), tolérance gastro-intestinale/céphalées et délivrance du solde jusqu’à 28 jours si trousse de départ fournie.",
+        "en": "Review baseline labs (negative 4th-gen HIV, HBsAg status, CrCl/ALT, STIs), GI/headache tolerability, and dispense remainder up to 28 days if starter pack was given."
+      },
+      "actionIfNotImproved": {
+        "fr": "Cesser la PPE et référer d’urgence si VIH de base positif; coordonner suivi hépatologique si Ag HBs+ avant la fin des 28 jours; ajuster en cas de toxicité rénale ou intolérance sévère.",
+        "en": "Stop PEP and refer urgently if baseline HIV is positive; arrange hepatology plan if HBsAg+ before day 28 cessation; adjust for renal toxicity or severe intolerance."
+      },
+      "citationRef": "msss-ppe-2025"
+    },
+    {
+      "id": "fu-4-weeks-and-prep-bridge",
+      "timeframe": { "fr": "4 à 6 semaines post-exposition (et fin des 28 jours)", "en": "4 to 6 weeks post-exposure (and completion of day 28)" },
+      "criteria": {
+        "fr": "Test VIH de 4e génération négatif à 4–6 semaines (plus bilan rénal/hépatique si indiqué) et évaluation d’une passerelle immédiate vers la PrEP (sans interruption) si exposition continue.",
+        "en": "Negative 4th-generation HIV test at 4–6 weeks (plus renal/liver check if indicated) and evaluation for seamless transition to PrEP if ongoing HIV risk exists."
+      },
+      "actionIfNotImproved": {
+        "fr": "Si test VIH réactif/indéterminé ou suspicion de primo-infection, orienter d’urgence pour ARN VIH et trithérapie; si Ag HBs+, surveiller les transaminases après l’arrêt.",
+        "en": "If HIV reactive/indeterminate or acute symptoms occur, urgently refer for HIV RNA and ART; if HBsAg+, monitor transaminases closely after stopping tenofovir."
+      },
+      "citationRef": "cmaj-prep-pep-2025"
+    },
+    {
+      "id": "fu-12-weeks-definitive",
+      "timeframe": { "fr": "12 semaines post-exposition (3 mois)", "en": "12 weeks post-exposure (3 months)" },
+      "criteria": {
+        "fr": "Sérologie VIH de 4e génération négative confirmant définitivement l’absence de séroconversion (ainsi que VHC/syphilis selon le risque d’exposition).",
+        "en": "Negative 4th-generation HIV serology definitively ruling out seroconversion (plus HCV/syphilis follow-up per exposure risk)."
+      },
+      "actionIfNotImproved": {
+        "fr": "En cas de séroconversion ou nouvelle exposition, arrimer immédiatement avec l’équipe spécialisée VIH/ITSS ou réévaluer l’admissibilité PrEP.",
+        "en": "If seroconversion or re-exposure occurs, link immediately with HIV/STI specialist care or reassess PrEP eligibility."
+      },
+      "citationRef": "msss-ppe-2025"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "verify-72h-and-exclude-hiv", "label": { "fr": "Confirmer exposition <= 72 h (amorce < 2–4 h / trousse de départ) et exclure VIH+, primo-infection ou I=I.", "en": "Confirm <= 72 h window (dose 1 < 2–4 h / starter pack) and exclude known HIV+, acute HIV, or U=U." }, "citationRef": "msss-ppe-2025" },
+    { "id": "order-baseline-labs-and-hbv", "label": { "fr": "Prescrire/vérifier VIH 4e gén., VHB (alerte rebond Ag HBs+), VHC, ITSS, ClCr/ALT et test de grossesse.", "en": "Order/verify 4th-gen HIV, HBV (HBsAg+ flare warning), HCV, STIs, CrCl/ALT, and pregnancy test." }, "citationRef": "cmaj-prep-pep-2025" },
+    { "id": "counsel-cations-barriers-4-12wk-prep", "label": { "fr": "Espacer cations Ca/Mg/Al/Fe/Zn, vérifier UGT/CYP, enseigner barrières, suivis 4 et 12 sem. et passerelle PrEP.", "en": "Space Ca/Mg/Al/Fe/Zn cations, screen UGT/CYP inducers, counsel barriers, 4/12-wk HIV follow-up, and PrEP bridge." }, "citationRef": "opq-pl67" }
+  ],
+  "actionTemplates": [
+    { "id": "record-pep-urgency-and-labs", "label": { "fr": "Consigner l’heure exacte d’exposition (<= 72 h), les bilans, l’espacement des cations et les suivis 4/12 sem. au dossier local chiffré.", "en": "Document exact exposure hours (<= 72 h), baseline labs, cation spacing, and 4/12-wk follow-ups in local encrypted chart." } },
+    { "id": "notify-hiv-clinic-or-prep-bridge", "label": { "fr": "Transmettre immédiatement l’avis d’amorce PPE et l’évaluation passerelle PrEP (PL 67) au médecin ou à la clinique ITSS.", "en": "Transmit immediate PEP initiation notice and Bill 67 PrEP bridge plan to physician or STI clinic." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-vih"
+  ]
+}

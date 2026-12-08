@@ -10,7 +10,7 @@ import * as vaultCrypto from '../clinical/shared/vault-crypto.mjs';
 import * as clinicalMetrics from '../clinical/shared/clinical-metrics.mjs';
 import * as vaccDomain from '../clinical/shared/vaccination-domain.mjs';
 import { standaloneDefinition } from '../clinical/consultation/handoff-definition.mjs';
-import { createSharedMemoryStore, MemoryVaultAdapter } from '../site/vault-adapters.js';
+import { createSharedMemoryStore, MemoryVaultAdapter, LanVaultAdapter } from '../site/vault-adapters.js';
 import { PharmacyVault } from '../site/pharmacy-vault.js';
 import { buildPages, CSP } from '../scripts/build-pages.mjs';
 import { startVaultServer } from '../scripts/pharmacy-vault-server.mjs';
@@ -334,10 +334,11 @@ test('pharmacy-vault-server serves CSP-compliant pages, syncs vault files, strea
   buildPages({ outDir: distDir });
   const srv = await startVaultServer({ dir: vaultDir, distDir, port: 0, host: '127.0.0.1' });
 
+  const wsHeaders = { 'x-ps-vault-workstation': srv.workstationToken };
   const abortSse = new AbortController();
   let sseText = '';
   const sseDone = (async () => {
-    const res = await fetch(`${srv.origin}/api/vault/stream`, { signal: abortSse.signal });
+    const res = await fetch(`${srv.origin}/api/vault/stream`, { headers: wsHeaders, signal: abortSse.signal });
     assert.equal(res.status, 200);
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
@@ -356,6 +357,32 @@ test('pharmacy-vault-server serves CSP-compliant pages, syncs vault files, strea
     assert.equal(pageRes.status, 200);
     assert.equal(pageRes.headers.get('content-security-policy'), CSP);
     assert.equal(pageRes.headers.get('x-frame-options'), 'DENY');
+
+    // Unauthenticated workstation routes must fail closed (401) even on localhost.
+    for (const unauthPath of ['/api/vault/meta', '/api/vault/events', '/api/vault/snapshot', '/api/vault/inbox', '/api/vault/stream']) {
+      const unauthRes = await fetch(`${srv.origin}${unauthPath}`);
+      assert.equal(unauthRes.status, 401, `expected 401 without workstation token for ${unauthPath}`);
+      assert.equal((await unauthRes.json()).code, 'workstation-unauthorized');
+    }
+
+    // DNS rebinding Host check rejects untrusted Host headers via raw HTTP request.
+    const hostCheckStatus = await new Promise((resolve, reject) => {
+      const url = new URL(srv.origin);
+      import('node:http').then(({ default: httpMod }) => {
+        const req = httpMod.request({
+          hostname: url.hostname,
+          port: url.port,
+          path: '/api/vault/health',
+          headers: { host: 'evil.invalid:8796' },
+        }, (resp) => {
+          resp.resume();
+          resolve(resp.statusCode);
+        });
+        req.on('error', reject);
+        req.end();
+      });
+    });
+    assert.equal(hostCheckStatus, 403);
 
     const health = await (await fetch(`${srv.origin}/api/vault/health`)).json();
     assert.equal(health.ok, true);
@@ -378,7 +405,9 @@ test('pharmacy-vault-server serves CSP-compliant pages, syncs vault files, strea
       },
     };
     const putMeta = await fetch(`${srv.origin}/api/vault/meta`, {
-      method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(meta),
+      method: 'PUT',
+      headers: { ...wsHeaders, 'content-type': 'application/json' },
+      body: JSON.stringify(meta),
     });
     assert.equal(putMeta.status, 200);
 
@@ -387,17 +416,30 @@ test('pharmacy-vault-server serves CSP-compliant pages, syncs vault files, strea
       id: 'ev_srv_1', ts: 1700000000000, deviceId: 'dev1', type: 'settings.set', entityId: null, payload: { callbacks: true },
     });
     assert.equal((await fetch(`${srv.origin}/api/vault/events/2026-12/1700000000000_dev1_ev_srv_1.enc`, {
-      method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(sealedEv),
+      method: 'PUT',
+      headers: { ...wsHeaders, 'content-type': 'application/json' },
+      body: JSON.stringify(sealedEv),
     })).status, 201);
-    const listEv = await (await fetch(`${srv.origin}/api/vault/events`)).json();
+    const listEv = await (await fetch(`${srv.origin}/api/vault/events`, { headers: wsHeaders })).json();
     assert.deepEqual(listEv.files, ['2026-12/1700000000000_dev1_ev_srv_1.enc']);
 
     const sealedSnap = await vaultCrypto.sealSnapshot(created.vmk, meta.vaultId, { v: 1, revision: 1, cases: [] });
     assert.equal((await fetch(`${srv.origin}/api/vault/snapshot`, {
-      method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(sealedSnap),
+      method: 'PUT',
+      headers: { ...wsHeaders, 'content-type': 'application/json' },
+      body: JSON.stringify(sealedSnap),
     })).status, 200);
-    const manifest = await (await fetch(`${srv.origin}/api/vault/manifest`)).json();
+    const manifest = await (await fetch(`${srv.origin}/api/vault/manifest`, { headers: wsHeaders })).json();
     assert.equal(manifest.hasSnapshot, true);
+
+    // Plaintext PUT /api/vault/inbox/:file is refused even with valid workstation token.
+    const badInboxPut = await fetch(`${srv.origin}/api/vault/inbox/bad.enc`, {
+      method: 'PUT',
+      headers: { ...wsHeaders, 'content-type': 'application/json' },
+      body: JSON.stringify({ form: SAMPLE_FORM }),
+    });
+    assert.equal(badInboxPut.status, 400);
+    assert.equal((await badInboxPut.json()).code, 'plaintext-refused');
 
     // Kiosk dropbox security checks: rejects missing/wrong token, rejects plaintext, blocks GET with kiosk token.
     const pub = created.meta.inboxIdentity.publicJwk;
@@ -728,4 +770,548 @@ test('PharmacyVault syncs editable pharmacy profile, RAMQ-only follow-ups, and e
 
   vaultA.lock('test');
   vaultB.lock('test');
+});
+
+test('PharmacyVault supports optional passwordless direct mode with encrypted recovery-only .psbackup.enc exports', async () => {
+  const store = createSharedMemoryStore();
+  const modules = {
+    crypto: vaultCrypto,
+    metrics: clinicalMetrics,
+    definitions: { fr: standaloneDefinition('fr') },
+    vaccDomain,
+  };
+  const FAST_KDF = 10_000;
+  const adapter = new MemoryVaultAdapter(store, 'Poste Direct');
+
+  const { vault, recoveryKey } = await PharmacyVault.create({
+    adapter,
+    pharmacy: { name: 'Pharmacie Ouverture Directe', phone: '514-555-0188' },
+    passphrase: '',
+    accessMode: 'direct',
+    iterations: FAST_KDF,
+    modules,
+    idleTimeoutMs: 0,
+  });
+  assert.equal(vault.meta.accessMode, 'direct');
+  assert.match(recoveryKey, /^PS-[A-Z0-9-]+$/);
+
+  await vault.dispatch('pharmacy-case-create', {
+    intent: 'consultation',
+    urgency: 'non-urgent',
+    firstName: 'Claire',
+    lastName: 'SansMotDePasse',
+    phone: '5145550170',
+    ramq: 'SANC88020300',
+    reason: 'Renouvellement sans mot de passe',
+  });
+
+  // Quick backup strips unauthenticated directKey/directWrap so external restore ALWAYS needs VMK or recovery key PS-…
+  const quick = await vault.exportQuickBackup();
+  assert.equal(quick.backup.vaultMeta.directKey, undefined);
+  assert.equal(quick.backup.vaultMeta.directWrap, undefined);
+  assert.equal(quick.backup.vaultMeta.accessMode, 'recovery-only');
+  await assert.rejects(() => vaultCrypto.inspectAndOpenBackup(quick.backup, ''), /backup-decrypt-failed/);
+
+  const openedInVault = await vault.previewBackup(quick.json, '');
+  assert.equal(openedInVault.state.cases.length, 1);
+
+  const openedRecovery = await vaultCrypto.inspectAndOpenBackup(quick.backup, recoveryKey);
+  assert.equal(openedRecovery.state.cases[0].form.identity.firstName, 'Claire');
+
+  vault.lock('test');
+
+  // Reopening a direct shared folder requires no passphrase.
+  const reopened = await PharmacyVault.unlock({ adapter, secret: '', modules, idleTimeoutMs: 0 });
+  assert.equal(reopened.unlockedWith, 'direct');
+  assert.equal(reopened.cases.size, 1);
+
+  // Toggle password protection ON, then OFF.
+  await reopened.setPasswordProtection({ enabled: true, newPassphrase: 'AddedTeamPassword2026!', iterations: FAST_KDF });
+  assert.equal(reopened.meta.accessMode, 'passphrase');
+  reopened.lock('test');
+
+  await assert.rejects(() => PharmacyVault.unlock({ adapter, secret: '', modules, idleTimeoutMs: 0 }), /vault-unlock-failed/);
+  const lockedOpen = await PharmacyVault.unlock({ adapter, secret: 'AddedTeamPassword2026!', modules, idleTimeoutMs: 0 });
+  assert.equal(lockedOpen.unlockedWith, 'passphrase');
+
+  await lockedOpen.setPasswordProtection({ enabled: false, currentSecret: 'AddedTeamPassword2026!', iterations: FAST_KDF });
+  assert.equal(lockedOpen.meta.accessMode, 'direct');
+  lockedOpen.lock('test');
+
+  const directAgain = await PharmacyVault.unlock({ adapter, secret: '', modules, idleTimeoutMs: 0 });
+  assert.equal(directAgain.unlockedWith, 'direct');
+  directAgain.lock('test');
+
+  // Restoring a direct-mode backup onto a brand-new adapter with recoveryKey works without a new passphrase.
+  const freshStore = createSharedMemoryStore();
+  const freshAdapter = new MemoryVaultAdapter(freshStore, 'Nouveau Poste');
+  const bootstrapped = await PharmacyVault.bootstrapFromBackup({
+    adapter: freshAdapter,
+    jsonText: quick.json,
+    secret: recoveryKey,
+    modules,
+    idleTimeoutMs: 0,
+  });
+  assert.equal(bootstrapped.vault.meta.accessMode, 'direct');
+  assert.equal(bootstrapped.vault.cases.size, 1);
+  bootstrapped.vault.lock('test');
+});
+
+test('PharmacyVault imports legacy reclamacie-vaccination JSON (small & >600 KB big logs) locally, enforces security boundaries, and syncs over Memory & LAN Vault', async () => {
+  const modules = {
+    crypto: vaultCrypto,
+    metrics: clinicalMetrics,
+    definitions: { fr: standaloneDefinition('fr') },
+    vaccDomain,
+  };
+  const FAST_KDF = 10_000;
+  const store = createSharedMemoryStore();
+  const adapterA = new MemoryVaultAdapter(store, 'Poste A');
+  const adapterB = new MemoryVaultAdapter(store, 'Poste B');
+  const pass = 'PharmacieLegacyImport2026!';
+
+  const { vault: vaultA } = await PharmacyVault.create({
+    adapter: adapterA,
+    pharmacy: { name: 'Pharmacie Migration Test', phone: '514-555-0190' },
+    passphrase: pass,
+    iterations: FAST_KDF,
+    modules,
+    idleTimeoutMs: 0,
+  });
+  const vaultB = await PharmacyVault.unlock({
+    adapter: adapterB,
+    secret: pass,
+    modules,
+    idleTimeoutMs: 0,
+  });
+
+  // 1. Backup status advertises legacyImportSupported: true in PharmacyVault.
+  const status = await vaultA.dispatch('pharmacy-vaccination-backup-status');
+  assert.equal(status.ok, true);
+  assert.equal(status.configured, true);
+  assert.equal(status.legacyImportSupported, true);
+
+  // 2. Realistic synthetic Reclamacie export (v1 arm migration, Shingrix links, deleted 2nd-dose tombstone, manual doses, AS624, lots).
+  const legacyPayload = {
+    backupType: 'reclamacie-vaccination',
+    backupVersion: 1,
+    pharmacyId: 'default',
+    schemaVersion: 6,
+    exportedAt: '2026-12-01T14:30:00.000Z',
+    settings: {
+      pharmacistName: 'Dr Synthetique Migrateur',
+      licenseNumber: '112233',
+      vaccineLots: [
+        { id: 'lot-flu-1', vaccine: 'grippe', product: 'regulier', lot: 'FLUV-LEG-01', current: true, active: true },
+        { id: 'lot-zona-1', vaccine: 'zona', product: '', lot: 'SHING-LEG-02', current: true, active: true },
+      ],
+    },
+    settingsUpdatedAt: '2026-12-01T12:00:00.000Z',
+    appointments: [
+      {
+        id: 'rec-appt-1',
+        date: '2026-12-10',
+        time: '09:00',
+        name: 'Patient Un Fictif',
+        phone: '514-555-0111',
+        ramq: 'FICU60010101',
+        birthDate: '1960-01-01',
+        vaccines: { grippe: true, zona: true, hepA: true, dcat: true },
+        vaccineDetails: {
+          grippeProduct: 'regulier',
+          shingrixDose: '1',
+          shingrixSecondDoseAppointmentId: 'rec-appt-2',
+          doseNumbers: { hepA: '2', dcat: '1' },
+          injectionArm: 'BD',
+          administeredVaccines: { grippe: true, zona: true },
+          vaccineLots: { grippe: 'FLUV-LEG-01', zona: 'SHING-LEG-02' },
+          preImmunization: {
+            answers: { health: { value: 'oui', details: 'Condition fictive stable' } },
+            consent: { informationGiven: true, decision: 'consent', givenBy: 'patient', details: '', witness: '' },
+            review: { reviewedAt: '2026-12-01T10:00:00.000Z', pharmacistName: 'Dr Synthetique Migrateur', licenseNumber: '112233', source: 'individual' },
+          },
+        },
+        callNumber: '12',
+        status: 'vaccine',
+        notes: 'Note clinique synthétique',
+        revision: 3,
+        createdAt: '2026-11-20T10:00:00.000Z',
+        updatedAt: '2026-12-01T10:00:00.000Z',
+      },
+      {
+        id: 'rec-appt-2',
+        date: '2027-06-10',
+        time: '15:00',
+        name: 'Patient Un Fictif',
+        phone: '514-555-0111',
+        ramq: 'FICU60010101',
+        birthDate: '1960-01-01',
+        vaccines: { zona: true },
+        vaccineDetails: { shingrixDose: '2', shingrixSourceAppointmentId: 'rec-appt-1' },
+        status: 'planifie',
+        notes: '',
+        revision: 1,
+        createdAt: '2026-12-01T10:00:00.000Z',
+        updatedAt: '2026-12-01T10:00:00.000Z',
+      },
+      {
+        id: 'rec-appt-3',
+        date: '2026-12-11',
+        time: '09:03',
+        name: 'Patient Deux Fictif',
+        phone: '514-555-0112',
+        ramq: 'FICD62020202',
+        birthDate: '1962-02-02',
+        vaccines: { zona: true, covid: true },
+        vaccineDetails: { shingrixDose: '1', shingrixSecondDoseAppointmentId: 'rec-appt-3-del' },
+        status: 'planifie',
+        notes: 'Deuxième dose annulée/supprimée précédemment',
+        revision: 2,
+      },
+    ],
+    shingrixLinks: [
+      { sourceAppointmentId: 'rec-appt-1', secondDoseAppointmentId: 'rec-appt-2' },
+      { sourceAppointmentId: 'rec-appt-3', secondDoseAppointmentId: 'rec-appt-3-del' },
+    ],
+    interests: [
+      {
+        id: 'rec-int-1',
+        name: 'Attente Fictive',
+        phone: '514-555-0113',
+        ramq: 'ATTA70030303',
+        birthDate: '1970-03-03',
+        vaccines: { vrs: true },
+        status: 'a_appeler',
+        notes: 'Rappeler en après-midi',
+        revision: 1,
+      },
+      {
+        id: 'rec-int-2',
+        name: 'Patient Deux Fictif',
+        phone: '514-555-0112',
+        ramq: 'FICD62020202',
+        birthDate: '1962-02-02',
+        vaccines: { covid: true },
+        status: 'planifie',
+        appointmentId: 'rec-appt-3',
+        revision: 2,
+      },
+    ],
+    manifest: {
+      deletedAppointments: [
+        { id: 'rec-appt-3-del', revision: 2, deletedAt: '2026-11-28T15:00:00.000Z' },
+      ],
+      deletedInterests: [],
+    },
+  };
+
+  // Preview returns legacy metadata.
+  const preview = await vaultA.dispatch('pharmacy-vaccination-backup-restore', {
+    envelope: legacyPayload,
+    preview: true,
+    replace: true,
+  });
+  assert.equal(preview.ok, true);
+  assert.equal(preview.preview, true);
+  assert.equal(preview.legacyReclamacie, true);
+  assert.equal(preview.sourcePharmacyId, 'default');
+  assert.equal(preview.appointments, 3);
+  assert.equal(preview.interests, 2);
+  assert.equal(preview.vaccineLots, 2);
+
+  // Confirm replace import.
+  const imported = await vaultA.dispatch('pharmacy-vaccination-backup-restore', {
+    envelope: legacyPayload,
+    confirm: true,
+    replace: true,
+  });
+  assert.equal(imported.ok, true);
+  assert.equal(imported.legacyReclamacie, true);
+  assert.equal(imported.imported, 5);
+
+  const bootAfter = await vaultA.dispatch('pharmacy-vaccination-bootstrap');
+  assert.equal(bootAfter.appointments.length, 3);
+  assert.equal(bootAfter.interests.length, 2);
+  assert.equal(bootAfter.settings.pharmacistName, 'Dr Synthetique Migrateur');
+  assert.equal(bootAfter.settings.vaccineLots.length, 2);
+  const appt1 = bootAfter.appointments.find((a) => a.id === 'rec-appt-1');
+  assert.equal(appt1.vaccineDetails.injectionArmsVersion, 2);
+  assert.equal(appt1.vaccineDetails.injectionArms.grippe, 'BD');
+  assert.equal(appt1.vaccineDetails.doseNumbers.hepA, '2');
+  assert.equal(appt1.vaccineDetails.shingrixSecondDoseAppointmentId, 'rec-appt-2');
+  assert.equal(appt1.vaccineDetails.preImmunization.answers.health.value, 'oui');
+  assert.ok(bootAfter.manifest.deletedAppointments.some((d) => d.id === 'rec-appt-3-del'));
+
+  // 3. Merge mode preserves higher-revision existing records while importing newer/missing ones.
+  const mergePayload = {
+    backupType: 'reclamacie-vaccination',
+    backupVersion: 1,
+    pharmacyId: 'default',
+    appointments: [
+      {
+        id: 'rec-appt-merge-new',
+        date: '2026-12-12',
+        time: '10:00',
+        name: 'Patient Merge Nouveau',
+        phone: '514-555-0114',
+        ramq: 'MERG80040404',
+        birthDate: '1980-04-04',
+        vaccines: { covid: true },
+        status: 'planifie',
+        revision: 1,
+      },
+    ],
+    interests: [],
+  };
+  const merged = await vaultA.dispatch('pharmacy-vaccination-backup-restore', {
+    envelope: mergePayload,
+    confirm: true,
+    replace: false,
+  });
+  assert.equal(merged.ok, true);
+  assert.equal((await vaultA.dispatch('pharmacy-vaccination-bootstrap')).appointments.length, 4);
+
+  // 4. Security negative tests: cross-pharmacy aipharmagent-vaccination still rejected; malformed legacy rejected atomically.
+  const foreignStore = new vaccDomain.VaccinationMemoryStore('other-pharmacy-id');
+  foreignStore.putAppointment({
+    id: 'for-1', date: '2026-12-15', time: '09:00', name: 'Étranger Fictif', phone: '514-555-0199',
+    ramq: 'ETRF90010101', birthDate: '1990-01-01', vaccines: { covid: true }, status: 'planifie',
+  }, 'for-1', 0);
+  assert.throws(() => new vaccDomain.VaccinationMemoryStore(vaultA.meta.vaultId).validateBackupPayload(
+    foreignStore.exportPayload(),
+    { allowCrossPharmacy: true },
+  ), /autre pharmacie/i);
+
+  const badLegacyInvalidSlug = { ...legacyPayload, pharmacyId: 'bad pharmacy!' };
+  const errBadSlug = await vaultA.dispatch('pharmacy-vaccination-backup-restore', {
+    envelope: badLegacyInvalidSlug, preview: true, replace: true,
+  });
+  assert.equal(errBadSlug.ok, false);
+  assert.equal(errBadSlug.code, 'bad_request');
+
+  const badLegacyDup = {
+    ...mergePayload,
+    appointments: [mergePayload.appointments[0], mergePayload.appointments[0]],
+  };
+  const errDup = await vaultA.dispatch('pharmacy-vaccination-backup-restore', {
+    envelope: badLegacyDup, confirm: true, replace: true,
+  });
+  assert.equal(errDup.ok, false);
+  assert.equal(errDup.code, 'bad_request');
+  assert.equal((await vaultA.dispatch('pharmacy-vaccination-bootstrap')).appointments.length, 4);
+
+  const badLegacyShingrix = {
+    ...mergePayload,
+    shingrixLinks: [{ sourceAppointmentId: 'rec-appt-merge-new', secondDoseAppointmentId: 'missing-id' }],
+  };
+  const errLink = await vaultA.dispatch('pharmacy-vaccination-backup-restore', {
+    envelope: badLegacyShingrix, confirm: true, replace: true,
+  });
+  assert.equal(errLink.ok, false);
+  assert.equal(errLink.code, 'bad_request');
+  assert.equal((await vaultA.dispatch('pharmacy-vaccination-bootstrap')).appointments.length, 4);
+
+  // 5. Large-log (>600 KB, 1200 appts + 150 interests) + concurrent consultation on Workstation B.
+  await vaultB.syncNow();
+  const concurrentCase = await vaultB.dispatch('pharmacy-case-create', {
+    intent: 'consultation',
+    urgency: 'non-urgent',
+    firstName: 'Concurrence',
+    lastName: 'Gardee',
+    phone: '514-555-0198',
+    ramq: 'CONG85050505',
+    reason: 'Consultation parallèle pendant import massif',
+  });
+  assert.equal(concurrentCase.ok, true);
+
+  const bigAppointments = [];
+  for (let i = 0; i < 1200; i += 1) {
+    const dayOffset = Math.floor(i / 100);
+    const slotIdx = i % 100;
+    const totalMinutes = 9 * 60 + slotIdx * 3;
+    const hh = String(Math.floor(totalMinutes / 60)).padStart(2, '0');
+    const mm = String(totalMinutes % 60).padStart(2, '0');
+    const date = `2025-10-${String(1 + dayOffset).padStart(2, '0')}`;
+    const letter4 = String.fromCharCode(65 + (i % 26));
+    const yy = String(50 + (i % 40)).padStart(2, '0');
+    const tail = String(10 + (i % 89)).padStart(2, '0');
+    bigAppointments.push({
+      id: `big-appt-${i}`,
+      date,
+      time: `${hh}:${mm}`,
+      name: `Patient GrandLog ${i}`,
+      phone: `514-555-${String(1000 + (i % 9000)).slice(-4)}`,
+      ramq: `BIG${letter4}${yy}0101${tail}`,
+      birthDate: `19${yy}-01-01`,
+      vaccines: { grippe: true, covid: i % 2 === 0 },
+      vaccineDetails: {
+        grippeProduct: i % 3 === 0 ? 'fluad' : 'regulier',
+        administeredVaccines: { grippe: true },
+        eligibilityResults: [{ label: 'Grippe', state: 'covered', text: 'Gratuit selon les critères saisis.' }],
+        preImmunization: {
+          answers: {
+            health: { value: 'non', details: '' },
+            immunosuppression: { value: 'non', details: '' },
+            reactions: { value: 'non', details: '' },
+            coagulation: { value: 'non', details: '' },
+            bloodProducts: { value: 'non', details: '' },
+            pregnancy: { value: 'sans-objet', details: '' },
+            maternalBiologics: { value: 'sans-objet', details: '' },
+            precautions: { value: 'non', details: '' },
+          },
+          consent: { informationGiven: true, decision: 'consent', givenBy: 'patient', details: '', witness: '' },
+          review: { reviewedAt: '2025-10-15T12:00:00.000Z', pharmacistName: 'Dr Synthetique Migrateur', licenseNumber: '112233', source: 'individual' },
+        },
+      },
+      status: 'vaccine',
+      notes: `Note synthétique volume ${i} pour vérifier la taille de l'instantané chiffré et le transfert multi-postes`,
+      revision: 1,
+    });
+  }
+  const bigInterests = [];
+  for (let i = 0; i < 150; i += 1) {
+    const letter4 = String.fromCharCode(65 + (i % 26));
+    const yy = String(60 + (i % 30)).padStart(2, '0');
+    const tail = String(10 + (i % 89)).padStart(2, '0');
+    bigInterests.push({
+      id: `big-int-${i}`,
+      name: `Attente GrandLog ${i}`,
+      phone: `514-555-${String(2000 + (i % 7000)).slice(-4)}`,
+      ramq: `INT${letter4}${yy}0202${tail}`,
+      birthDate: `19${yy}-02-02`,
+      vaccines: { zona: true },
+      status: 'a_appeler',
+      notes: `Note attente ${i}`,
+      revision: 1,
+    });
+  }
+  const bigLegacyPayload = {
+    backupType: 'reclamacie-vaccination',
+    backupVersion: 1,
+    pharmacyId: 'default',
+    schemaVersion: 6,
+    exportedAt: '2026-12-05T16:00:00.000Z',
+    settings: legacyPayload.settings,
+    settingsUpdatedAt: '2026-12-05T12:00:00.000Z',
+    appointments: bigAppointments,
+    interests: bigInterests,
+  };
+  assert.ok(Buffer.byteLength(JSON.stringify(bigLegacyPayload), 'utf8') > 600 * 1024);
+
+  const eventCountBefore = store.events.size;
+  const bigRes = await vaultA.dispatch('pharmacy-vaccination-backup-restore', {
+    envelope: bigLegacyPayload,
+    confirm: true,
+    replace: true,
+  });
+  assert.equal(bigRes.ok, true);
+  assert.equal(bigRes.imported, 1350);
+
+  // Emitted snapshot.restore pointer event must stay tiny (<4 KB) & contain no plaintext PII.
+  assert.equal(store.events.size, eventCountBefore + 1);
+  const lastEventEntry = [...store.events.values()].at(-1);
+  assert.ok(Buffer.byteLength(JSON.stringify(lastEventEntry), 'utf8') < 4096);
+  assert.doesNotMatch(JSON.stringify(lastEventEntry), /Patient GrandLog|BIGA50010110/);
+
+  // Encrypted snapshot must contain no plaintext PII.
+  const sealedSnapStr = JSON.stringify(store.snapshot);
+  assert.doesNotMatch(sealedSnapStr, /Patient GrandLog|Attente GrandLog|BIGA50010110/);
+
+  // Sync both workstations and confirm both have all 1200 appts, 150 interests, AND Workstation B's concurrent consultation!
+  await vaultB.syncNow();
+  await vaultA.syncNow();
+  const bootBigA = await vaultA.dispatch('pharmacy-vaccination-bootstrap');
+  const bootBigB = await vaultB.dispatch('pharmacy-vaccination-bootstrap');
+  assert.equal(bootBigA.appointments.length, 1200);
+  assert.equal(bootBigA.interests.length, 150);
+  assert.equal(bootBigB.appointments.length, 1200);
+  assert.equal(bootBigB.interests.length, 150);
+  assert.equal((await vaultA.dispatch('pharmacy-cases')).cases.some((c) => c.id === concurrentCase.id), true);
+  assert.equal((await vaultB.dispatch('pharmacy-cases')).cases.some((c) => c.id === concurrentCase.id), true);
+
+  vaultA.lock('test');
+  vaultB.lock('test');
+
+  // 6. Live LAN Vault Server integration test with the >600 KB payload across two LanVaultAdapter clients.
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lan-vacc-legacy-'));
+  const distDir = path.join(tmpDir, 'dist');
+  const vaultDir = path.join(tmpDir, 'vault');
+  buildPages({ outDir: distDir });
+  const srv = await startVaultServer({ dir: vaultDir, distDir, port: 0, host: '127.0.0.1' });
+  try {
+    const lanA = new LanVaultAdapter({ baseUrl: srv.origin, label: 'LAN A', workstationToken: srv.workstationToken });
+    const lanB = new LanVaultAdapter({ baseUrl: srv.origin, label: 'LAN B', workstationToken: srv.workstationToken });
+    const { vault: lvA } = await PharmacyVault.create({
+      adapter: lanA,
+      pharmacy: { name: 'Pharmacie LAN Vaccination', phone: '514-555-0191' },
+      passphrase: pass,
+      iterations: FAST_KDF,
+      modules,
+      idleTimeoutMs: 0,
+    });
+    const lvB = await PharmacyVault.unlock({
+      adapter: lanB,
+      secret: pass,
+      modules,
+      idleTimeoutMs: 0,
+    });
+    const lanBigRes = await lvA.dispatch('pharmacy-vaccination-backup-restore', {
+      envelope: bigLegacyPayload,
+      confirm: true,
+      replace: true,
+    });
+    assert.equal(lanBigRes.ok, true);
+    assert.equal(lanBigRes.imported, 1350);
+
+    await lvB.syncNow();
+    const lvBBoot = await lvB.dispatch('pharmacy-vaccination-bootstrap');
+    assert.equal(lvBBoot.appointments.length, 1200);
+    assert.equal(lvBBoot.interests.length, 150);
+    lvA.lock('test');
+    lvB.lock('test');
+  } finally {
+    await srv.close();
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('Wave 3A: direct-mode unwrap refuses explicit wrong secret and LAN Vault omits HSTS and validates /api/ai/translate', async () => {
+  const created = await vaultCrypto.createVaultMeta({
+    pharmacy: { name: 'Pharmacie Directe' },
+    passphrase: '',
+    accessMode: 'direct',
+  });
+  await assert.rejects(
+    () => vaultCrypto.unlockVaultMeta(created.meta, 'wrong-passphrase-2026'),
+    /vault-unlock-failed/,
+  );
+  const cleanDirect = await vaultCrypto.unlockVaultMeta(created.meta, '');
+  assert.equal(cleanDirect.unlockedWith, 'direct');
+
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ps-lan-wave3a-'));
+  const vaultDir = path.join(tmpDir, 'vault');
+  const distDir = path.join(tmpDir, 'dist');
+  buildPages({ outDir: distDir });
+  const srv = await startVaultServer({ dir: vaultDir, distDir, port: 0, host: '127.0.0.1' });
+  try {
+    const dlGet = await fetch(`${srv.origin}/api/direct-link`);
+    assert.equal(dlGet.status, 200);
+    assert.equal(dlGet.headers.get('strict-transport-security'), null);
+
+    const trGet = await fetch(`${srv.origin}/api/ai/translate`);
+    assert.equal(trGet.status, 405);
+    assert.equal(trGet.headers.get('strict-transport-security'), null);
+
+    const trBadLocale = await fetch(`${srv.origin}/api/ai/translate`, {
+      method: 'POST',
+      headers: { origin: srv.origin, 'content-type': 'application/json' },
+      body: JSON.stringify({ targetLocale: 'es', motif: 'Mal de gorge' }),
+    });
+    assert.equal(trBadLocale.status, 400);
+    assert.equal((await trBadLocale.json()).code, 'locale-invalid');
+    assert.equal(trBadLocale.headers.get('strict-transport-security'), null);
+  } finally {
+    await srv.close();
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
 });

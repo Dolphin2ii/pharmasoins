@@ -7,6 +7,7 @@ import { chromium } from 'playwright';
 import { buildPages } from '../scripts/build-pages.mjs';
 import { startVaultServer } from '../scripts/pharmacy-vault-server.mjs';
 import { analyzeConsultation, assistConsultation } from '../clinical/shared/ai-clinical.mjs';
+import { auditRenderedContrast, focusRingContrast } from './theme-contrast.mjs';
 
 const require = createRequire(import.meta.url);
 const jsQR = require(process.env.JSQR_MODULE || 'jsqr');
@@ -16,7 +17,7 @@ const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vault-sync-browser-'));
 const distDir = path.join(dir, 'dist');
 const vaultDir = path.join(dir, 'vault');
 buildPages({ outDir: distDir });
-const srv = await startVaultServer({ dir: vaultDir, distDir, port: 0, host: '127.0.0.1' });
+const srv = await startVaultServer({ dir: vaultDir, distDir, port: 0, host: '127.0.0.1', enableRemoteVault: true });
 
 const browser = await chromium.launch({
   ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}),
@@ -25,15 +26,22 @@ const browser = await chromium.launch({
 
 const pageErrors = [];
 const consoleErrors = [];
+let allowExpected401 = false;
 
 async function openContext(viewport = { width: 1440, height: 900 }) {
   const ctx = await browser.newContext({ viewport, acceptDownloads: true });
   ctx.on('page', (page) => {
     page.on('pageerror', (err) => pageErrors.push(err.message));
+    page.on('response', (res) => {
+      if (res.status() === 401 && !allowExpected401) {
+        consoleErrors.push(`HTTP 401: ${res.request().method()} ${res.url()}`);
+      }
+    });
     page.on('console', (msg) => {
       if (msg.type() !== 'error') return;
       const text = msg.text();
       if (/Failed to load resource.*404/.test(text)) return;
+      if (allowExpected401 && /Failed to load resource.*401/.test(text)) return;
       consoleErrors.push(text);
     });
   });
@@ -196,46 +204,53 @@ try {
   assert.ok(decodedUrl4 && decodedUrl4.startsWith(`${srv.origin}/remise#q=PSQ1:`));
   await walkinCtx.close();
 
-  // 2. Brand-new pharmacy scans patient URL QR -> routed to /inscription -> recovery key -> auto-unlock /tableau -> Claim.
+  // 2. Brand-new pharmacy scans patient URL QR -> routed directly to /tableau (#vault-gate) -> create LAN space -> recovery key -> Claim.
   const ws1Ctx = await openContext({ width: 1440, height: 900 });
   const ws1 = await ws1Ctx.newPage();
   await ws1.goto(decodedUrl1);
-  await ws1.locator('#register-form').waitFor({ state: 'visible' });
-  assert.match(ws1.url(), /\/inscription/);
-  await ws1.locator('#register-trust-banner').waitFor({ state: 'visible' });
-  assert.match(await ws1.locator('#register-trust-banner').innerText(), /Sécurité clinique|gratuit|open source/i);
-  await ws1.locator('#register-pending').waitFor({ state: 'visible' });
-  assert.equal(await ws1.locator('#register-closed').isVisible(), false);
+  await ws1.locator('#vault-create-form').waitFor({ state: 'visible' });
+  assert.match(ws1.url(), /\/tableau/);
+  assert.equal(await ws1.locator('#vault-use-browser').count(), 0, 'browser-only gate option is removed');
+  assert.equal(await ws1.locator('#vault-create-use-password').isChecked(), false, 'password protection starts unchecked by default');
+  await ws1.locator('#vault-create-use-password').check();
 
-  const regOverflow = await ws1.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  assert.ok(regOverflow <= 0, `/inscription overflows at 1440px by ${regOverflow}px`);
+  const gateOverflow = await ws1.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  assert.ok(gateOverflow <= 0, `/tableau vault gate overflows at 1440px by ${gateOverflow}px`);
 
-  await ws1.locator('#r-email').fill('pharma@test.example');
-  await ws1.locator('#r-password').fill(PASS);
-  await ws1.locator('#r-password-confirm').fill(PASS);
-  await ws1.locator('#r-name').fill('Pharmacie Test Sync');
-  await ws1.locator('#r-terms').check();
-  await ws1.locator('#register-submit').click();
+  await ws1.locator('#vault-create-name').fill('Pharmacie Test Sync');
+  await ws1.locator('#vault-create-passphrase').fill(PASS);
+  await ws1.locator('#vault-create-confirm').fill(PASS);
+  await ws1.locator('#vault-create-submit').click();
 
-  await ws1.locator('#register-recovery-box').waitFor({ state: 'visible' });
-  const recoveryKey = (await ws1.locator('#register-recovery-key').innerText()).trim();
+  await ws1.locator('#vault-recovery-panel').waitFor({ state: 'visible' });
+  const recoveryKey = (await ws1.locator('#vault-recovery-key').innerText()).trim();
   assert.match(recoveryKey, /^PS-[A-Z0-9-]+$/);
-  assert.equal(await ws1.locator('#register-open-dashboard').isDisabled(), true);
-  await ws1.locator('#register-recovery-ack').check();
-  assert.equal(await ws1.locator('#register-open-dashboard').isDisabled(), false);
-  await ws1.locator('#register-open-dashboard').click();
+  assert.equal(await ws1.locator('#vault-recovery-continue').isDisabled(), true);
+  await ws1.locator('#vault-recovery-ack').check();
+  assert.equal(await ws1.locator('#vault-recovery-continue').isDisabled(), false);
+  await ws1.locator('#vault-recovery-continue').click();
 
   await ws1.locator('#dashboard').waitFor({ state: 'visible' });
   await ws1.waitForFunction(() => document.getElementById('vault-sync-text')?.textContent === 'Synchronisé');
+  assert.equal(await ws1.locator('.dashboard-title-row #vault-sync-pill').count(), 1);
+  assert.equal(await ws1.locator('#address').count(), 0);
+  assert.equal(await ws1.locator('.dashboard-workspace-topbar #toolbox-open').count(), 1);
+  assert.equal(await ws1.locator('.dashboard-workspace-topbar #vault-lock').count(), 1);
+  const topbarPositions = await ws1.evaluate(() => ({
+    workspaceTopbar: getComputedStyle(document.querySelector('.dashboard-workspace-topbar')).position,
+    headerTop: getComputedStyle(document.querySelector('header.top')).position,
+  }));
+  assert.equal(topbarPositions.workspaceTopbar, 'sticky');
+  assert.equal(topbarPositions.headerTop, 'static');
   await ws1.locator('#claim-dialog[open]').waitFor();
   await ws1.locator('#claim-panel').waitFor({ state: 'visible' });
   // A QR claim lands on Consultations, not Paramètres, with the claim panel inside the modal.
   assert.equal(await ws1.locator('#cases-panel').isVisible(), true);
   assert.equal(await ws1.locator('#settings-panel').isVisible(), false);
   assert.equal(await ws1.locator('#claim-dialog #claim-panel').isVisible(), true);
-  assert.ok((await ws1.locator('#claim-ref').inputValue()).startsWith('PSQ1:'), 'claim-ref prefilled after signup');
+  assert.ok((await ws1.locator('#claim-ref').inputValue()).startsWith('PSQ1:'), 'claim-ref prefilled after vault creation');
   await ws1.locator('#claim-pin-field').waitFor({ state: 'visible' });
-  assert.equal(await ws1.locator('#claim-terms').isChecked(), true, 'terms pre-accepted after /inscription');
+  assert.equal(await ws1.locator('#claim-terms').isChecked(), true, 'terms pre-accepted on newly created vault');
 
   await ws1.locator('#claim-pin').fill(pinCode1);
   await ws1.locator('#claim-confirm').click();
@@ -247,25 +262,124 @@ try {
   const ws1Overflow = await ws1.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(ws1Overflow <= 0, `/tableau overflows at 1440px by ${ws1Overflow}px`);
 
-  // 3. Existing pharmacy: /professionnel.html dynamic access summary + QR scan -> /connexion -> /tableau -> Claim.
+  // 3. Existing pharmacy: /professionnel.html & /inscription direct-access banners + QR scan -> /tableau unlock -> Claim.
   const proCtx = await openContext({ width: 390, height: 844 });
   const pro = await proCtx.newPage();
   await pro.goto(`${srv.origin}/professionnel.html`);
   await pro.waitForFunction(() =>
-    document.getElementById('pharmacy-access-summary')?.textContent === 'Connectez-vous ou inscrivez votre pharmacie.');
+    /Serveur local de la pharmacie détecté|sans compte/i.test(document.getElementById('pharmacy-access-summary')?.textContent ?? ''));
   const proOverflow = await pro.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(proOverflow <= 0, `/professionnel.html overflows at 390px by ${proOverflow}px`);
+
+  await pro.goto(`${srv.origin}/inscription`);
+  await pro.locator('#register-no-account-banner').waitFor({ state: 'visible' });
+  assert.equal(await pro.locator('#register-form').isVisible(), false, '/inscription keeps signup form hidden in local-first mode');
+  const regOverflow = await pro.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  assert.ok(regOverflow <= 0, `/inscription overflows at 390px by ${regOverflow}px`);
   await proCtx.close();
+
+  // 3b. /tableau without File System Access in Brave: the gate explains the brave://flags workaround,
+  // offers the copy button and disables the folder picker. A fresh context keeps the deleted picker local.
+  {
+    const noPickerCtx = await openContext({ width: 1440, height: 900 });
+    try {
+      await noPickerCtx.addInitScript(() => {
+        try { delete window.showDirectoryPicker; } catch { /* ignore */ }
+        if (typeof window.showDirectoryPicker === 'function') {
+          try {
+            Object.defineProperty(window, 'showDirectoryPicker', { value: undefined, configurable: true });
+          } catch { /* ignore */ }
+        }
+        Object.defineProperty(navigator, 'brave', {
+          configurable: true,
+          get: () => ({ isBrave: () => Promise.resolve(true) }),
+        });
+      });
+      const guidePage = await noPickerCtx.newPage();
+      await guidePage.goto(`${srv.origin}/tableau`);
+      await guidePage.locator('#vault-browser-guide').waitFor({ state: 'visible' });
+      const guide = await guidePage.evaluate(() => ({
+        visible: !document.getElementById('vault-browser-guide')?.hidden,
+        text: document.getElementById('vault-browser-guide-text')?.textContent ?? '',
+        copyText: document.getElementById('vault-copy-brave-flag')?.textContent ?? '',
+        copyHidden: document.getElementById('vault-copy-brave-flag')?.hidden ?? true,
+        pickDisabled: document.getElementById('vault-pick-dir')?.disabled ?? false,
+      }));
+      assert.equal(guide.visible, true, 'Brave File System Access guide is shown without showDirectoryPicker');
+      assert.match(guide.text, /brave:\/\/flags\/#file-system-access-api/,
+        'guide points to the Brave File System Access flag');
+      assert.match(guide.copyText, /brave:\/\/flags\/#file-system-access-api/,
+        'copy button names the Brave flag');
+      assert.equal(guide.copyHidden, false, 'Brave copy button is offered');
+      assert.equal(guide.pickDisabled, true, 'folder picker stays disabled without File System Access');
+    } finally {
+      await noPickerCtx.close();
+    }
+  }
+
+  // 3c. Test-only browser sandbox: the details disclosure opens into the local sandbox and the
+  // dashboard banner spells out that nothing is stored on the pharmacy server.
+  {
+    const testModeCtx = await openContext({ width: 390, height: 844 });
+    try {
+      const testPage = await testModeCtx.newPage();
+      await testPage.goto(`${srv.origin}/tableau`);
+      await testPage.locator('#vault-test-mode-details summary').click();
+      assert.equal(await testPage.locator('#vault-test-mode-details').evaluate((el) => el.open), true);
+      await testPage.locator('#vault-try-test-mode').click();
+      await testPage.waitForFunction(() => {
+        const badge = document.getElementById('vault-backend-badge');
+        return Boolean(badge && !badge.hidden && /navigateur|IndexedDB/i.test(badge.textContent ?? ''));
+      });
+      // The test adapter may open the dashboard directly or ask for the one-time sandbox name.
+      await testPage.waitForFunction(() => document.getElementById('dashboard')?.hidden === false
+        || document.getElementById('vault-create-form')?.hidden === false);
+      if (await testPage.locator('#dashboard').isHidden()) {
+        await testPage.locator('#vault-create-name').fill('Pharmacie Mode Test');
+        await testPage.locator('#vault-create-submit').click();
+      }
+      await testPage.locator('#dashboard').waitFor({ state: 'visible' });
+      await testPage.locator('#vault-test-mode-banner').waitFor({ state: 'visible' });
+      const banner = await testPage.locator('#vault-test-mode-banner').innerText();
+      assert.match(banner, /Mode test seulement/);
+      assert.match(banner, /ne sont PAS enregistrées/,
+        `test-mode banner must say data is not stored on the pharmacy server: ${banner}`);
+      const bannerOverflow = await testPage.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      assert.ok(bannerOverflow <= 0, `/tableau test mode overflows at 390px by ${bannerOverflow}px`);
+    } finally {
+      await testModeCtx.close();
+    }
+  }
+
+  // 3d. /professionnel.html served by this test server: screenshot trigger opens the lightbox with a
+  // real loaded image, and Escape closes it.
+  {
+    const lightboxCtx = await openContext({ width: 1440, height: 900 });
+    try {
+      const proPage = await lightboxCtx.newPage();
+      await proPage.goto(`${srv.origin}/professionnel.html`);
+      await proPage.locator('#apercu-tableau').scrollIntoViewIfNeeded();
+      await proPage.locator('.pro-shot-trigger').first().click();
+      await proPage.waitForFunction(() => document.getElementById('pro-shot-lightbox')?.open === true);
+      assert.equal((await proPage.locator('#pro-lightbox-counter').innerText()).trim(), '1 / 3');
+      await proPage.waitForFunction(() => {
+        const img = document.getElementById('pro-lightbox-img');
+        return Boolean(img && img.complete && img.naturalWidth > 0);
+      });
+      await proPage.keyboard.press('Escape');
+      await proPage.waitForFunction(() => document.getElementById('pro-shot-lightbox')?.open === false);
+    } finally {
+      await lightboxCtx.close();
+    }
+  }
 
   const scanCtx = await openContext({ width: 1440, height: 900 });
   const scanPage = await scanCtx.newPage();
   await scanPage.goto(decodedUrl2);
-  await scanPage.locator('#connexion-form').waitFor({ state: 'visible' });
-  assert.match(scanPage.url(), /\/connexion/);
-  await scanPage.locator('#connexion-pending').waitFor({ state: 'visible' });
-  await scanPage.locator('#login-phone').fill('pharma@test.example');
-  await scanPage.locator('#login-password').fill(PASS);
-  await scanPage.locator('#login-submit').click();
+  await scanPage.locator('#vault-unlock-form').waitFor({ state: 'visible' });
+  assert.match(scanPage.url(), /\/tableau/);
+  await scanPage.locator('#vault-unlock-secret').fill(PASS);
+  await scanPage.locator('#vault-unlock-submit').click();
 
   await scanPage.locator('#dashboard').waitFor({ state: 'visible' });
   await scanPage.locator('#claim-dialog[open]').waitFor();
@@ -280,14 +394,13 @@ try {
   assert.match(await scanPage.locator('#case-answers').innerText(), /Marc Deuxieme/);
   await scanCtx.close();
 
-  // 4. Workstation 2 (separate browser context at 390px) unlocks via /connexion using email.
+  // 4. Workstation 2 (separate browser context at 390px) unlocks directly on /tableau.
   const ws2Ctx = await openContext({ width: 390, height: 844 });
   const ws2 = await ws2Ctx.newPage();
-  await ws2.goto(`${srv.origin}/connexion`);
-  await ws2.locator('#connexion-form').waitFor({ state: 'visible' });
-  await ws2.locator('#login-phone').fill('pharma@test.example');
-  await ws2.locator('#login-password').fill(PASS);
-  await ws2.locator('#login-submit').click();
+  await ws2.goto(`${srv.origin}/tableau`);
+  await ws2.locator('#vault-unlock-form').waitFor({ state: 'visible' });
+  await ws2.locator('#vault-unlock-secret').fill(PASS);
+  await ws2.locator('#vault-unlock-submit').click();
   await ws2.locator('#dashboard').waitFor({ state: 'visible' });
   await ws2.waitForFunction(() => document.getElementById('vault-sync-text')?.textContent === 'Synchronisé');
 
@@ -330,11 +443,20 @@ try {
   await ws1.locator('#patient-qr-close').click();
   await ws1.locator('#patient-qr-dialog[open]').waitFor({ state: 'detached' });
 
-  // 6. Waiting-room Poster QR (`PSV1:`, zero PIN): verify poster in Settings -> phone submit -> URL claim.
+  // 6. Waiting-room Poster QR (`PSV1:`, zero PIN): verify tabbed Settings, keyboard tab nav, stats & poster -> phone submit -> URL claim.
   await ws1.locator('button[data-panel="settings"]').click();
-  await ws1.locator('#vault-kiosk-section').waitFor({ state: 'visible' });
-  // The QR studio is a modal opened from Paramètres; stats stay inline on Paramètres.
+  await ws1.locator('#pharmacy-profile-section').waitFor({ state: 'visible' });
+  assert.equal(await ws1.locator('#settings-tab-storage').isVisible(), true);
+  // Keyboard ArrowRight switches from active tab to Horaire, then to Statistiques.
+  await ws1.locator('#settings-tab-pharmacy').focus();
+  await ws1.keyboard.press('ArrowRight');
+  await ws1.locator('#opening-hours-section').waitFor({ state: 'visible' });
+  await ws1.locator('button[data-settings-tab="stats"]').click();
   await ws1.locator('#settings-stats-section').waitFor({ state: 'visible' });
+  assert.equal(await ws1.locator('#pharmacy-profile-section').isVisible(), false);
+  await ws1.locator('button[data-settings-tab="accueil"]').click();
+  await ws1.locator('#vault-kiosk-section').waitFor({ state: 'visible' });
+  // The QR studio is a modal opened from Accueil & QR; stats live in the Statistiques tab.
   assert.equal(await ws1.locator('#settings-qr-dialog #settings-qr-studio').isVisible(), false);
   await ws1.locator('#settings-qr-open').click();
   await ws1.locator('#settings-qr-dialog[open]').waitFor();
@@ -377,6 +499,7 @@ try {
 
   // 7. Enable iPad Kiosk LAN mode -> submit from iPad viewport (zero QR, scrubbed URL, auto-ingest).
   await ws1.locator('button[data-panel="settings"]').click();
+  await ws1.locator('button[data-settings-tab="accueil"]').click();
   await ws1.locator('#vault-kiosk-section').waitFor({ state: 'visible' });
   await ws1.locator('#kiosk-enabled').check();
   await ws1.locator('#kiosk-transport').selectOption('lan');
@@ -446,9 +569,13 @@ try {
   assert.doesNotMatch(detailHeadings, /Dossier de consultation|Collecte technicien|Évaluation du pharmacien|Conditions \/ problèmes actifs|Progression du dossier/);
   assert.match(detailHeadings, /Validation Technicien\(ne\) \/ ATP/);
   assert.match(detailHeadings, /Évaluation pharmacien/);
-  assert.match(detailHeadings, /Calculs cliniques/);
-  assert.match(detailHeadings, /Précision du pharmacien/);
+  assert.match(detailHeadings, /Calculs cliniques|Calculateurs cliniques/);
+  assert.match(detailHeadings, /Précisions cliniques/);
   assert.equal((await ws1.locator('#progress-title').innerText()).trim(), 'Progression');
+  assert.equal(
+    await ws1.evaluate(() => getComputedStyle(document.querySelector('#case-detail .case-detail-context-bar')).position),
+    'static',
+  );
 
   // Phase 2 dossier: fixed 6-step rail, grouped Tech AI guidance, consolidated AI/intervention
   // panels, and removed documentation/closure/jump sections.
@@ -456,8 +583,8 @@ try {
   const railLabels = await ws1.evaluate(() => Array.from(document.querySelectorAll('#workflow-progress-list li'))
     .map((li) => li.querySelector('.workflow-step-label')?.childNodes?.[0]?.textContent?.trim() ?? ''));
   assert.deepEqual(railLabels, [
-    'Formulaire patient', 'Vérification Tech / ATP', 'Évaluation pharmacien',
-    'Intervention pharmacien', 'Suivi(s)', 'Terminée',
+    'Formulaire patient', 'Tech / ATP', 'Pharmacien',
+    'Intervention', 'Suivi', 'Terminé',
   ]);
   for (const absentId of ['section-documentation', 'section-closure', 'workflow-jump-ai',
     'tech-complements-none-missing', 'patient-link-select']) {
@@ -475,7 +602,7 @@ try {
   assert.ok((await ws1.locator('#ai-disclaimer').innerText()).length < 240, 'AI disclaimer must stay short');
   assert.equal(await ws1.locator('#ai-explainer-details').evaluate((el) => el.open), false);
   await ws1.locator('#section-intervention').waitFor({ state: 'visible' });
-  assert.equal((await ws1.locator('#intervention-ai-draft-btn').innerText()).trim(), 'Finaliser la note et résumé patient (IA)');
+  assert.equal((await ws1.locator('#intervention-ai-draft-btn').innerText()).trim(), 'Affiner résumé (IA)');
   for (const presentId of ['eval-assessment', 'intervention-patient-summary', 'copy-local-btn', 'copy-ai-btn', 'print-case-btn']) {
     assert.equal(await ws1.locator(`#${presentId}`).count(), 1, `#${presentId} must exist`);
   }
@@ -563,7 +690,7 @@ try {
   await ws1.waitForFunction(() => /2026-11-25/.test(document.getElementById('labs-list')?.textContent ?? '')
     && document.getElementById('lab-save-status')?.dataset?.state === 'saved');
 
-  // Automatic FRS without ack/smoker dropdowns + inline HTA checkbox (calcOnly: never completes pharmacist_eval) + (i) popovers + removed legacy panels.
+  // Explicit FRS CHD acknowledgement + inline HTA checkbox (calcOnly: never completes pharmacist_eval) + (i) popovers + removed legacy panels.
   assert.equal(await ws1.locator('#eval-smoker').count(), 0);
   assert.equal(await ws1.locator('#eval-frs-ack').count(), 0);
   assert.equal(await ws1.locator('#eval-conditions').count(), 0);
@@ -572,11 +699,20 @@ try {
   assert.equal(await ws1.locator('#dkg-preview-details').count(), 0);
   assert.ok((await ws1.locator('#calc-scores-grid .calc-info-btn').count()) >= 1);
   assert.ok((await ws1.locator('#calc-scores-grid .calc-info-popover').count()) >= 1);
+  assert.equal(await ws1.locator('input[type="checkbox"]#eval-frs-confirm').count(), 1);
   assert.equal(await ws1.locator('input[type="checkbox"]#eval-treated-hta').count(), 1);
+  assert.equal(await ws1.locator('#eval-frs-confirm').isChecked(), false);
+  const frsBeforeAck = await ws1.locator('.calc-kpi-card', { hasText: 'FRS 10 ans' }).locator('.calc-kpi-value').innerText();
+  assert.match(frsBeforeAck, /Non disponible/i);
+  const frsNoteBeforeAck = await ws1.locator('.calc-kpi-card', { hasText: 'FRS 10 ans' }).locator('.calc-kpi-note').innerText();
+  assert.match(frsNoteBeforeAck, /Confirmation requise/i);
+  await ws1.locator('#eval-frs-confirm').check();
   await ws1.waitForFunction(() => /\d/.test(
     Array.from(document.querySelectorAll('#calc-scores-grid .calc-kpi-card'))
       .find((c) => c.textContent?.includes('FRS 10 ans'))?.querySelector('.calc-kpi-value')?.textContent ?? '',
   ));
+  const frsNoteAfterAck = await ws1.locator('.calc-kpi-card', { hasText: 'FRS 10 ans' }).locator('.calc-kpi-note').innerText();
+  assert.match(frsNoteAfterAck, /CHD non validé/i);
   const evalBeforeHta = await ws1.locator('#workflow-progress-list li:nth-child(3)').getAttribute('data-state');
   assert.notEqual(evalBeforeHta, 'done');
   const frsUnchecked = await ws1.locator('.calc-kpi-card', { hasText: 'FRS 10 ans' }).locator('.calc-kpi-value').innerText();
@@ -608,7 +744,7 @@ try {
   await ws1.locator('#eval-ai-generate-btn').click();
   await ws1.waitForFunction(() => /S — Subjectif/.test(document.getElementById('eval-assessment')?.value ?? ''));
   const generatedSoap = await ws1.locator('#eval-assessment').inputValue();
-  for (const section of ['S — Subjectif :', 'O — Objectif :', 'A — Appréciation :', 'P — Plan :']) {
+  for (const section of ['S — Subjectif :', 'O — Objectif :', 'A — Analyse :', 'P — Plan d’intervention :']) {
     assert.ok(generatedSoap.includes(section), `structured SOAP note must include ${section}`);
   }
   await ws1.locator('#eval-assessment').fill('');
@@ -646,7 +782,7 @@ try {
   await ws1.locator('#rail-patient-link-btn').click();
   await ws1.locator('#patient-link-dialog[open]').waitFor();
   assert.equal(await ws1.locator('#patient-link-dialog').isVisible(), true);
-  await ws1.locator('#patient-link-details summary').click();
+  assert.equal(await ws1.locator('#patient-link-details').evaluate((el) => el.open), true);
   await ws1.locator('#patient-link-search').fill('Nadia');
   await ws1.waitForFunction(() => Boolean(document.getElementById('patient-link-results')?.querySelector?.('button[data-case-id]')));
   assert.ok((await ws1.locator('#patient-link-results button[data-case-id]').count()) >= 1);
@@ -684,7 +820,11 @@ try {
 
   // 8. Encrypted backup `.psbackup.enc` export, extra mutation, then verify + restore across workstations.
   await ws1.locator('button[data-panel="settings"]').click();
+  await ws1.locator('button[data-settings-tab="storage"]').click();
   await ws1.locator('#vault-storage-section').waitFor({ state: 'visible' });
+  if (!(await ws1.locator('#vault-export-passphrase-details').evaluate((el) => el.open))) {
+    await ws1.locator('#vault-export-passphrase-details > summary').click();
+  }
   await ws1.locator('#vault-export-passphrase').fill('BackupSecretPass2026!');
   const [download] = await Promise.all([
     ws1.waitForEvent('download'),
@@ -722,6 +862,10 @@ try {
   assert.equal(await ws1.locator('#case-elapsed-timer').innerText(), stoppedTimer, 'completed case timer stays frozen');
 
   await ws1.locator('button[data-panel="settings"]').click();
+  await ws1.locator('button[data-settings-tab="storage"]').click();
+  if (!(await ws1.locator('#vault-restore-details').evaluate((el) => el.open))) {
+    await ws1.locator('#vault-restore-details > summary').click();
+  }
   await ws1.locator('#vault-restore-file').setInputFiles(backupPath);
   await ws1.locator('#vault-restore-passphrase').fill('BackupSecretPass2026!');
   await ws1.locator('#vault-restore-preview').click();
@@ -743,6 +887,7 @@ try {
 
   // 9. Quick v2 `.psbackup.enc` export (no separate passphrase), merge restore + pre-restore checkpoint, and gate recovery.
   await ws1.locator('button[data-panel="settings"]').click();
+  await ws1.locator('button[data-settings-tab="storage"]').click();
   await ws1.locator('#vault-quick-export').waitFor({ state: 'visible' });
   const [quickDownload] = await Promise.all([
     ws1.waitForEvent('download'),
@@ -771,16 +916,87 @@ try {
   await ws1.locator('#case-detail').waitFor({ state: 'visible' });
 
   await ws1.locator('button[data-panel="settings"]').click();
+  await ws1.locator('button[data-settings-tab="storage"]').click();
+  if (!(await ws1.locator('#vault-restore-details').evaluate((el) => el.open))) {
+    await ws1.locator('#vault-restore-details > summary').click();
+  }
   await ws1.locator('#vault-restore-mode').selectOption('merge');
   await ws1.locator('#vault-restore-file').setInputFiles(quickBackupPath);
   await ws1.locator('#vault-restore-passphrase').fill('');
   await ws1.locator('#vault-restore-preview').click();
   await ws1.locator('#vault-restore-confirm').waitFor({ state: 'visible' });
-  assert.match(await ws1.locator('#vault-restore-summary').innerText(), /Format coffre v2.*5 consultation/);
+  assert.match(await ws1.locator('#vault-restore-summary').innerText(), /Format pharmacie v2.*5 consultation/);
   await ws1.locator('#vault-restore-confirm').click();
   await ws1.waitForFunction(() => /Restauration terminée/.test(document.getElementById('vault-settings-message')?.textContent ?? ''));
   await ws1.locator('#vault-checkpoints-wrap').waitFor({ state: 'visible' });
   assert.match(await ws1.locator('#vault-checkpoints-list').innerText(), /Avant restauration/);
+
+  // 9b. Checkpoint "Prévisualiser" decrypts and reveals restore confirmation, plus Parameters AI model selector & mobile fit.
+  await ws1.locator('#vault-checkpoints-list button', { hasText: 'Prévisualiser' }).first().click();
+  await ws1.waitForFunction(() => document.getElementById('vault-restore-summary')?.dataset?.state === 'ready');
+  assert.equal(await ws1.locator('#vault-restore-summary').isVisible(), true);
+  assert.equal(await ws1.locator('#vault-restore-confirm').isVisible(), true);
+
+  await ws1.locator('button[data-settings-tab="ai"]').click();
+  await ws1.locator('#settings-ai-section').waitFor({ state: 'visible' });
+  assert.equal(await ws1.locator('#vault-storage-section').isVisible(), false);
+  const engineSummary = await ws1.locator('#ai-active-engine-summary').innerText();
+  assert.match(engineSummary, /DS4\.1F|DeepSeek V4\.1 Flash/i);
+  assert.match(engineSummary, /OpenCode Go/i);
+  await ws1.locator('#ai-mode-byok').click();
+  await ws1.locator('#ai-byok-fields').waitFor({ state: 'visible' });
+  assert.ok((await ws1.locator('#ai-model-select option').count()) >= 3, '#ai-model-select lists curated models');
+  assert.equal(await ws1.locator('#ai-zdr-field').isVisible(), false, 'ZDR hidden when OpenCode Go is selected');
+  await ws1.locator('#ai-provider-select').selectOption('openrouter');
+  await ws1.locator('#ai-zdr-field').waitFor({ state: 'visible' });
+  await ws1.locator('#ai-model-select').selectOption('custom');
+  await ws1.locator('#ai-model-input').waitFor({ state: 'visible' });
+  await ws1.locator('#ai-provider-select').selectOption('openai');
+  assert.equal(await ws1.locator('#ai-zdr-field').isVisible(), false, 'ZDR hidden again on OpenAI');
+  await ws1.locator('#ai-mode-default').click();
+  const settingsOverflowDesktop = await ws1.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  assert.ok(settingsOverflowDesktop <= 0, `/tableau settings overflows at 1440px by ${settingsOverflowDesktop}px`);
+
+  // Rendered contrast & focus ring check on tabbed Settings in light and dark mode.
+  const lightSettingsContrast = await auditRenderedContrast(ws1);
+  assert.deepEqual(lightSettingsContrast.failures, [], `light settings contrast: ${JSON.stringify(lightSettingsContrast.failures)}`);
+  const tabFocusRing = await focusRingContrast(ws1, '#settings-tab-ai');
+  assert.equal(tabFocusRing.ok, true, `tab focus ring contrast failed: ${JSON.stringify(tabFocusRing)}`);
+  await ws1.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  const darkSettingsContrast = await auditRenderedContrast(ws1);
+  assert.deepEqual(darkSettingsContrast.failures, [], `dark settings contrast: ${JSON.stringify(darkSettingsContrast.failures)}`);
+  await ws1.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+
+  await ws2.locator('button[data-panel="settings"]').click();
+  for (const tabKey of ['accueil', 'storage', 'ai']) {
+    await ws2.locator(`button[data-settings-tab="${tabKey}"]`).click();
+    const mobileTabOverflow = await ws2.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    assert.ok(mobileTabOverflow <= 0, `/tableau settings tab ${tabKey} overflows at 390px by ${mobileTabOverflow}px`);
+  }
+  await ws2.locator('#settings-ai-section').waitFor({ state: 'visible' });
+  const settingsOverflowMobile = await ws2.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  assert.ok(settingsOverflowMobile <= 0, `/tableau settings overflows at 390px by ${settingsOverflowMobile}px`);
+
+  // 9c. Local-first #patient-qr-dialog dispatches SMS & Email via /api/direct-link without vendor/Zebra jargon.
+  await ws1.locator('button[data-panel="schedule"]').click();
+  await ws1.locator('#qr-print-open').click();
+  await ws1.locator('#patient-qr-dialog[open]').waitFor();
+  assert.equal(await ws1.locator('#patient-qr-email').count(), 0);
+  assert.equal(await ws1.locator('#patient-qr-sms').count(), 0);
+  assert.doesNotMatch(await ws1.locator('#patient-qr-dialog').innerText(), /Telnyx|Resend|Zebra/i);
+  await ws1.waitForFunction(() => {
+    const btn = document.getElementById('direct-link-send-btn');
+    return Boolean(btn && !btn.disabled);
+  });
+  await ws1.locator('#direct-link-dest').fill('5145550177');
+  await ws1.locator('#direct-link-send-btn').click();
+  await ws1.waitForFunction(() => /Lien envoyé par SMS/i.test(document.getElementById('direct-link-status')?.textContent ?? ''));
+  await ws1.locator('#direct-link-tab-email').click();
+  await ws1.locator('#direct-link-dest').fill('patient.vault@example.invalid');
+  await ws1.locator('#direct-link-send-btn').click();
+  await ws1.waitForFunction(() => /Lien envoyé par courriel/i.test(document.getElementById('direct-link-status')?.textContent ?? ''));
+  await ws1.locator('#patient-qr-close').click();
+  await ws1.locator('#patient-qr-dialog[open]').waitFor({ state: 'detached' });
 
   await ws1.locator('button[data-panel="cases"]').click();
   const mergedList = await ws1.locator('#case-list').innerText();
@@ -789,13 +1005,68 @@ try {
 
   const ws3Ctx = await openContext({ width: 1280, height: 860 });
   const ws3 = await ws3Ctx.newPage();
+  await ws3.addInitScript(() => {
+    const createMemDir = (dirName = 'RestoredFolder') => {
+      const dirs = new Map();
+      const files = new Map();
+      const api = {
+        kind: 'directory',
+        name: dirName,
+        async queryPermission() { return 'granted'; },
+        async requestPermission() { return 'granted'; },
+        async getDirectoryHandle(name, { create = false } = {}) {
+          if (dirs.has(name)) return dirs.get(name);
+          if (!create) throw new DOMException('Not found', 'NotFoundError');
+          const sub = createMemDir(name);
+          dirs.set(name, sub);
+          return sub;
+        },
+        async getFileHandle(name, { create = false } = {}) {
+          if (!files.has(name)) {
+            if (!create) throw new DOMException('Not found', 'NotFoundError');
+            files.set(name, '');
+          }
+          return {
+            kind: 'file',
+            name,
+            async getFile() {
+              const content = files.get(name) ?? '';
+              return { size: content.length, lastModified: Date.now(), async text() { return content; } };
+            },
+            async createWritable() {
+              let buf = '';
+              return {
+                async write(chunk) { buf += String(chunk ?? ''); },
+                async close() { files.set(name, buf); },
+                async abort() {},
+              };
+            },
+          };
+        },
+        async *entries() {
+          for (const [k, d] of dirs.entries()) yield [k, d];
+          for (const [k] of files.entries()) {
+            yield [k, await api.getFileHandle(k, { create: false })];
+          }
+        },
+        async removeEntry(name) {
+          files.delete(name);
+          dirs.delete(name);
+        },
+      };
+      return api;
+    };
+    const rootDir = createMemDir('RestoredPharmasoins');
+    window.showDirectoryPicker = async () => rootDir;
+  });
   await ws3.goto(`${srv.origin}/tableau`);
   await ws3.locator('#vault-gate-restore-open').waitFor({ state: 'visible' });
   await ws3.locator('#vault-gate-restore-open').click();
   await ws3.locator('#vault-gate-restore-panel').waitFor({ state: 'visible' });
+  assert.equal(await ws3.locator('#vault-gate-restore-target option[value="browser"]').count(), 0, 'browser-only restore option removed');
   await ws3.locator('#vault-gate-restore-file').setInputFiles(quickBackupPath);
   await ws3.locator('#vault-gate-restore-secret').fill(PASS);
-  await ws3.locator('#vault-gate-restore-target').selectOption('browser');
+  await ws3.locator('#vault-gate-restore-target').selectOption('folder');
   await ws3.locator('#vault-gate-restore-preview').click();
   await ws3.locator('#vault-gate-restore-confirm').waitFor({ state: 'visible' });
   assert.match(await ws3.locator('#vault-gate-restore-summary').innerText(), /5 consultation/);
@@ -807,7 +1078,97 @@ try {
   assert.match(recoveredList, /Sophie SalleAttente/);
   await ws3Ctx.close();
 
-  // DS9208 USB barcode-wedge recovery for Quebec fr-CA mangled URLs (`https:ÉÉ...Éremise/q=PSQ1:...`).
+  // 10. Vaccination tab: import legacy Reclamacie JSON backup locally and verify sync to ws2.
+  const legacyVaccPath = path.join(dir, 'reclamacie-backup.json');
+  await fs.writeFile(legacyVaccPath, JSON.stringify({
+    backupType: 'reclamacie-vaccination',
+    backupVersion: 1,
+    pharmacyId: 'default',
+    schemaVersion: 6,
+    exportedAt: '2026-12-06T15:00:00.000Z',
+    settings: {
+      pharmacistName: 'Dre Synthetique',
+      licenseNumber: '778899',
+      vaccineLots: [{ id: 'lot-rec-1', vaccine: 'covid', product: '', lot: 'LOT-REC-26', current: true, active: true }],
+    },
+    settingsUpdatedAt: '2026-12-06T12:00:00.000Z',
+    appointments: [
+      {
+        id: 'rec-browser-1',
+        date: '2026-12-22',
+        time: '09:00',
+        name: 'Fictive Réclamacie',
+        phone: '514-555-0144',
+        ramq: 'RECF75010101',
+        birthDate: '1975-01-01',
+        vaccines: { covid: true },
+        status: 'vaccine',
+        vaccineDetails: { administeredVaccines: { covid: true }, vaccineLots: { covid: 'LOT-REC-26' } },
+        notes: 'Importé en navigateur',
+        revision: 1,
+      },
+      {
+        id: 'rec-browser-2',
+        date: '2026-12-23',
+        time: '09:03',
+        name: 'Second Patient Fictif',
+        phone: '514-555-0145',
+        ramq: 'SECF80020202',
+        birthDate: '1980-02-02',
+        vaccines: { grippe: true },
+        vaccineDetails: { grippeProduct: 'regulier' },
+        status: 'planifie',
+        notes: '',
+        revision: 1,
+      },
+    ],
+    interests: [
+      {
+        id: 'rec-browser-int-1',
+        name: 'Attente Réclamacie',
+        phone: '514-555-0146',
+        ramq: 'ATTR85030303',
+        birthDate: '1985-03-03',
+        vaccines: { zona: true },
+        status: 'a_appeler',
+        notes: '',
+        revision: 1,
+      },
+    ],
+  }));
+
+  await ws1.locator('button[data-panel="vaccination"]').click();
+  await ws1.locator('#vaccination-panel').waitFor({ state: 'visible' });
+  await ws1.waitForFunction(() => document.querySelector('#vacc-syncStatus')?.classList.contains('online'));
+
+  await ws1.locator('#vacc-btnSettings').click();
+  await ws1.locator('#vacc-settingsDialog[open]').waitFor();
+  await ws1.locator('#vacc-btnRestoreBackup:not([disabled])').waitFor();
+  await ws1.locator('#vacc-restoreMode').selectOption('replace');
+  await ws1.locator('#vacc-restoreFile').setInputFiles(legacyVaccPath);
+  await ws1.locator('#vacc-restorePreview').waitFor({ state: 'visible' });
+  const vaccPreviewText = await ws1.locator('#vacc-restorePreviewText').innerText();
+  assert.match(vaccPreviewText, /Réclamacie/);
+  assert.match(vaccPreviewText, /default/);
+  assert.match(vaccPreviewText, /2 rendez-vous, 1 entrées liste d’attente/);
+
+  await ws1.locator('#vacc-btnConfirmRestore').click();
+  await ws1.locator('#vacc-settingsDialog[open]').waitFor({ state: 'detached' });
+  await ws1.waitForFunction(() => /Import Réclamacie terminé/.test(document.getElementById('vacc-toast')?.textContent ?? ''));
+
+  await ws1.locator('#vacc-scheduleDate').fill('2026-12-22');
+  await ws1.locator('#vacc-scheduleDate').dispatchEvent('change');
+  await ws1.waitForFunction(() => /Fictive Réclamacie/.test(document.getElementById('vacc-schedule')?.textContent ?? ''));
+  assert.match(await ws1.locator('#vacc-schedule').innerText(), /LOT-REC-26/);
+
+  await ws2.locator('button[data-panel="vaccination"]').click();
+  await ws2.locator('#vaccination-panel').waitFor({ state: 'visible' });
+  await ws2.waitForFunction(() => document.querySelector('#vacc-syncStatus')?.classList.contains('online'));
+  await ws2.locator('#vacc-scheduleDate').fill('2026-12-22');
+  await ws2.locator('#vacc-scheduleDate').dispatchEvent('change');
+  await ws2.waitForFunction(() => /Fictive Réclamacie/.test(document.getElementById('vacc-schedule')?.textContent ?? ''));
+
+  // 11. DS9208 USB barcode-wedge recovery for Quebec fr-CA mangled URLs (`https:ÉÉ...Éremise/q=PSQ1:...`).
   const mangleFrCa = (url) => url.replace('://', ':ÉÉ').replace('/remise#', 'Éremise/');
   await ws1.locator('button[data-panel="cases"]').click();
   await ws1.locator('#cases-claim-open').click();
@@ -836,6 +1197,82 @@ try {
   await ws1.locator('#claim-dialog[open]').waitFor({ state: 'detached' });
   await ws1.waitForFunction(() => /Anne Quatrieme/.test(document.getElementById('case-answers')?.innerText ?? ''));
 
+  // 12. Option A: Opt-in zero-knowledge remote access enrollment, off-site /connexion login, bidirectional sync & disable.
+  await ws1.locator('button[data-panel="settings"]').click();
+  await ws1.locator('button[data-settings-tab="storage"]').click();
+  await ws1.locator('#vault-storage-section').waitFor({ state: 'visible' });
+  assert.equal(await ws1.locator('#vault-idle-timeout').inputValue(), '0', 'idle lock defaults to 0 (disabled)');
+  if (!(await ws1.locator('#vault-remote-details').evaluate((el) => el.open))) {
+    await ws1.locator('#vault-remote-details > summary').click();
+  }
+  await ws1.locator('#vault-remote-enroll-panel').waitFor({ state: 'visible' });
+  await ws1.locator('#vault-remote-email').fill('remote@pharmacie-test.ca');
+  await ws1.locator('#vault-remote-password').fill(PASS);
+  await ws1.locator('#vault-remote-start').click();
+  await ws1.locator('#vault-remote-verify-box').waitFor({ state: 'visible' });
+  await ws1.locator('#vault-remote-dev-code').waitFor({ state: 'visible' });
+  const devCodeText = await ws1.locator('#vault-remote-dev-code').innerText();
+  const codeMatch = /(\d{6})/.exec(devCodeText);
+  assert.ok(codeMatch, `expected 6-digit dev code, got: ${devCodeText}`);
+  await ws1.locator('#vault-remote-code').fill(codeMatch[1]);
+  await ws1.locator('#vault-remote-confirm').click();
+  await ws1.locator('#vault-remote-active-panel').waitFor({ state: 'visible' });
+  assert.match(await ws1.locator('#vault-remote-linked-email').innerText(), /remote@pharmacie-test\.ca/);
+
+  // Off-site browser context with no LAN vault and no shared folder handle logs in on /connexion.
+  const remoteCtx = await openContext({ width: 1280, height: 860 });
+  const remotePage = await remoteCtx.newPage();
+  await remotePage.route('**/api/vault/health', (route) => route.fulfill({
+    status: 404,
+    contentType: 'application/json',
+    body: JSON.stringify({ ok: false }),
+  }));
+  await remotePage.goto(`${srv.origin}/connexion`);
+  await remotePage.locator('#connexion-form').waitFor({ state: 'visible' });
+  assert.equal(await remotePage.locator('label[for="login-phone"]').innerText(), 'Courriel de connexion à distance');
+  await remotePage.locator('#login-phone').fill('remote@pharmacie-test.ca');
+  await remotePage.locator('#login-password').fill(PASS);
+  await remotePage.locator('#login-submit').click();
+  await remotePage.locator('#dashboard').waitFor({ state: 'visible' });
+  await remotePage.locator('button[data-panel="cases"]').click();
+  await remotePage.waitForFunction(() => /Camille Synchronisée/.test(document.getElementById('case-list')?.innerText ?? ''));
+
+  // Create a consultation remotely and confirm the lab workstation receives it via HybridMirrorAdapter.
+  await remotePage.locator('button[data-panel="schedule"]').click();
+  await remotePage.locator('#assisted-open').click();
+  await remotePage.locator('#assisted-dialog[open]').waitFor();
+  await remotePage.locator('#assisted-no-ramq').check();
+  await remotePage.locator('#assisted-first-name').fill('Rémi');
+  await remotePage.locator('#assisted-last-name').fill('Distant');
+  await remotePage.locator('#assisted-phone').fill('5145550188');
+  await remotePage.locator('#assisted-sex').selectOption('male');
+  await remotePage.locator('#assisted-dob').fill('1988-09-10');
+  await remotePage.locator('#assisted-reason').fill('Renouvellement distant');
+  await remotePage.locator('#assisted-consent').check();
+  await remotePage.locator('#assisted-submit').click();
+  await remotePage.locator('#case-detail').waitFor({ state: 'visible' });
+
+  await ws1.locator('#vault-remote-sync-now').click();
+  await ws1.locator('button[data-panel="cases"]').click();
+  await ws1.waitForFunction(() => /Rémi Distant/.test(document.getElementById('case-list')?.innerText ?? ''));
+
+  // Remote signout returns to /connexion, and disabling remote access revokes login.
+  await remotePage.locator('#signout').click();
+  await remotePage.locator('#connexion-form').waitFor({ state: 'visible' });
+  await ws1.locator('button[data-panel="settings"]').click();
+  await ws1.locator('button[data-settings-tab="storage"]').click();
+  await ws1.locator('#vault-remote-disable').click();
+  await ws1.locator('#vault-remote-enroll-panel').waitFor({ state: 'visible' });
+  await remotePage.locator('#login-phone').fill('remote@pharmacie-test.ca');
+  await remotePage.locator('#login-password').fill(PASS);
+  allowExpected401 = true;
+  try {
+    await remotePage.locator('#login-submit').click();
+    await remotePage.locator('#login-error').waitFor({ state: 'visible' });
+  } finally {
+    allowExpected401 = false;
+  }
+  await remoteCtx.close();
   await ws1Ctx.close();
   await ws2Ctx.close();
   assert.deepEqual(pageErrors, [], `unexpected page errors: ${pageErrors.join(' | ')}`);

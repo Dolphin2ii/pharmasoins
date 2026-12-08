@@ -1,0 +1,603 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-erytheme-fessier",
+  "title": {
+    "fr": "Érythème fessier du nourrisson et candidose du siège (PL 41 / PL 67)",
+    "en": "Infant Diaper Dermatitis and Candidal Diaper Rash (Bill 41 / Bill 67)"
+  },
+  "framework": "PL41",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["dermatologie", "pediatrie", "infectiologie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Triage clinique de l’érythème fessier pour distinguer la dermatite irritative simple de la surinfection à Candida albicans (lésions satellites, plis inguinaux) et des drapeaux rouges infectieux ou systémiques, encadrant les barrières à l’oxyde de zinc, les antifongiques topiques, l’interdiction des corticoïdes fluorés sous occlusion et le suivi à 48–72 h et 7 jours.",
+    "en": "Clinical triage of diaper dermatitis distinguishing simple irritant rash from Candida albicans superinfection (satellite lesions, skin folds) and infectious or systemic red flags, guiding zinc oxide barrier care, topical antifungals, strict avoidance of potent fluorinated steroids under occlusion, and 48–72 h / 7-day follow-up."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers l’urgence hospitalière en présence de fièvre, léthargie, refus de boire, déshydratation, bulles, ulcérations profondes, saignement actif, cellulite purulente ou décollement cutané douloureux.",
+      "en": "Call 911 or refer immediately to emergency care for fever, lethargy, poor feeding, dehydration, blisters/bullae, deep ulcers, active bleeding, purulent cellulitis, or painful skin peeling."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour triage infirmier hors des heures d’ouverture lorsque les signes d’alerte systémiques ou purulents sont absents.",
+      "en": "Direct to Info-Santé 811 for after-hours nursing triage when systemic toxicity or purulent red flags are absent."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from CPS antifungal position statement (2021, reaffirmed 2024), CPS child health diaper guidance, Health Canada DPD topical monographs, and OPQ PL 41 / PL 67 standards.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-08"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "Dans le cadre du projet de loi 41 (et des activités élargies du projet de loi 67), le pharmacien évalue l’érythème fessier non compliqué, recommande les soins barrières en vente libre et prescrit au besoin un antifongique topique (ou une hydrocortisone faible brève selon l’indication) lorsque les critères d’exclusion sont écartés.",
+      "en": "Under Québec Bill 41 (and expanded Bill 67 practice), community pharmacists assess uncomplicated diaper dermatitis, recommend over-the-counter barrier care, and initiate topical antifungals (or brief low-potency hydrocortisone when indicated) if exclusions are absent."
+    },
+    "prerequisites": [
+      {
+        "id": "typical-diaper-morphology",
+        "label": {
+          "fr": "Érythème irritatif limité aux surfaces convexes ou candidose classique rouge vif atteignant les plis avec papules/pustules satellites, sans signe de cellulite ni bulle.",
+          "en": "Irritant erythema on convex diaper surfaces or classic bright-red Candida fold plaque with satellite papules/pustules, free of cellulitis or bullae."
+        },
+        "citationRef": "cps-antifungals"
+      },
+      {
+        "id": "infant-over-1-month",
+        "label": {
+          "fr": "Nourrisson âgé de 1 mois ou plus, alerte, bien hydraté et apyrétique.",
+          "en": "Infant aged 1 month or older who is alert, afebrile, and well hydrated."
+        },
+        "citationRef": "cps-child-health"
+      },
+      {
+        "id": "pl41-prior-dx-verification",
+        "label": {
+          "fr": "L’exigence PL 41 de diagnostic ou d’ordonnance antérieure s’applique uniquement en transition avant le 2026-12-09; dès le 2026-12-09 (Décret 1340-2026), l’évaluation est autonome et l’érythème fessier relève de l’exception Règle 30 (incluant nystatine/imidazolés topiques).",
+          "en": "Legacy Bill 41 prior diagnosis/Rx applies only prior to 2026-12-09; effective 2026-12-09 (Decree 1340-2026), assessment is autonomous and diaper rash is a named Rule 30 OTC exception (covering topical nystatin/imidazoles)."
+        },
+        "citationRef": "opq-pl67"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "neonate-under-1-month",
+        "label": {
+          "fr": "Nouveau-né de moins de 1 mois présentant une éruption aiguë, extensive ou fébrile (évaluation médicale rapide obligatoire).",
+          "en": "Newborn under 1 month of age with acute, spreading, or febrile diaper rash (prompt medical evaluation mandatory)."
+        },
+        "citationRef": "cps-child-health"
+      },
+      {
+        "id": "systemic-or-severe-local-signs",
+        "label": {
+          "fr": "Fièvre, léthargie, bulles, ulcères, saignement important ou écoulement purulent évoquant une surinfection bactérienne invasive.",
+          "en": "Fever, lethargy, bullae, deep ulcers, significant bleeding, or purulent drainage suggesting invasive bacterial superinfection."
+        },
+        "citationRef": "cps-antifungals"
+      },
+      {
+        "id": "potent-steroid-ban",
+        "label": {
+          "fr": "Interdiction stricte d’utiliser un corticostéroïde topique fluoré ou de puissance modérée à élevée (ex. bétaméthasone, triamcinolone ou association antifongique-corticoïde) sous l’occlusion de la couche.",
+          "en": "Strict prohibition of fluorinated or moderate-to-high potency topical corticosteroids (e.g., betamethasone, triamcinolone, or antifungal-steroid combinations) under diaper occlusion."
+        },
+        "citationRef": "cps-antifungals"
+      },
+      {
+        "id": "extradiaper-or-persistent-over-7d",
+        "label": {
+          "fr": "Muguet buccal concomitant nécessitant traitement oral, atteinte cutanée hors siège ou persistance au-delà de 7 jours malgré soins adéquats.",
+          "en": "Concurrent oral thrush needing oral therapy, extradiaper skin involvement, or persistence beyond 7 days despite appropriate care."
+        },
+        "citationRef": "cps-child-health"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner l’âge en mois, la morphologie (surfaces convexes vs plis et lésions satellites), l’exclusion des drapeaux rouges, l’agent choisi et le plan de réévaluation à 48–72 h et 7 jours.",
+        "en": "Document infant age in months, morphology (convex surfaces vs folds/satellite lesions), red-flag screening, chosen regimen, and 48–72 h / 7-day follow-up plan."
+      },
+      {
+        "fr": "Transmettre un avis clinique ou de référence au médecin ou à l’IPS traitant lorsqu’une thérapie sur ordonnance est amorcée ou qu’une exclusion médicale s’applique.",
+        "en": "Transmit clinical notice or medical referral to the treating physician or NP when prescription therapy is initiated or exclusion criteria apply."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Transition réglementaire PL 41 -> PL 67 (décrets 1340-2026 et 1341-2026 en vigueur le 2026-12-09, Guide OPQ 2026-10-14) : l’exigence antérieure de diagnostic/ordonnance préalable est levée dès le 2026-12-09. L’érythème fessier figure aux exceptions nommées à la Règle 30 (AQPP-MSSS), couvrant l’évaluation avec antifongiques topiques MVL/annexe II–III (clotrimazole, miconazole, nystatine cutanée).",
+      "en": "Regulatory transition Bill 41 -> Bill 67 (Decrees 1340-2026 & 1341-2026 effective 2026-12-09, OPQ Guide 2026-10-14): the legacy prior diagnosis/Rx gate is removed effective 2026-12-09. Diaper rash is a named AQPP-MSSS Rule 30 OTC exception covering pharmacist evaluation with non-Rx/Schedule II–III antifungals (clotrimazole, miconazole, skin nystatin)."
+    }
+  },
+  "citations": [
+    {
+      "id": "cps-antifungals",
+      "authority": "Société canadienne de pédiatrie",
+      "title": "Les antifongiques pour traiter des mycoses pédiatriques courantes dans un contexte ambulatoire",
+      "url": "https://cps.ca/fr/documents/position/les-antifongiques-pour-traiter-des-mycoses-pediatriques-courantes-dans-un-contexte-ambulatoire",
+      "publishedDate": "2024-11-21"
+    },
+    {
+      "id": "cps-child-health",
+      "authority": "Société canadienne de pédiatrie — Soins de nos enfants",
+      "title": "L’érythème fessier",
+      "url": "https://soinsdenosenfants.cps.ca/handouts/pregnancy-and-babies/diaper_rash",
+      "publishedDate": "2022-07-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Monographies topiques (nystatine, clotrimazole, miconazole, hydrocortisone)",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_months",
+      "type": "number",
+      "unit": "months",
+      "label": {
+        "fr": "Âge du nourrisson en mois (ex. 0,5 pour 2 semaines; <= 0,9 si < 1 mois)",
+        "en": "Infant age in months (e.g., 0.5 for 2 weeks; <= 0.9 if < 1 month)"
+      }
+    },
+    {
+      "id": "fever_lethargy_or_poor_feeding",
+      "type": "boolean",
+      "label": {
+        "fr": "Fièvre, léthargie, irritabilité inconsolable, refus alimentaire ou signes de déshydratation ?",
+        "en": "Fever, lethargy, inconsolable irritability, poor feeding, or dehydration signs?"
+      }
+    },
+    {
+      "id": "bullae_ulcers_bleeding_or_purulence",
+      "type": "boolean",
+      "label": {
+        "fr": "Présence de bulles/cloques, ulcères profonds, saignements actifs, pus ou cellulite extensive ?",
+        "en": "Presence of blisters/bullae, deep ulcers, active bleeding, purulent oozing, or spreading cellulitis?"
+      }
+    },
+    {
+      "id": "satellite_lesions_or_fold_involvement",
+      "type": "boolean",
+      "label": {
+        "fr": "Plaque rouge vif touchant les plis inguinaux avec papules ou pustules satellites en périphérie ?",
+        "en": "Bright-red plaque involving inguinal creases with peripheral satellite papules or pustules?"
+      }
+    },
+    {
+      "id": "oral_thrush_or_extradiaper_rash",
+      "type": "boolean",
+      "label": {
+        "fr": "Dépôts blancs buccaux (muguet) ou atteinte cutanée hors de la zone de la couche ?",
+        "en": "White oral plaques (thrush) or rash extending outside the diaper area?"
+      }
+    },
+    {
+      "id": "symptom_days",
+      "type": "number",
+      "unit": "days",
+      "label": {
+        "fr": "Durée actuelle de l’érythème fessier (jours)",
+        "en": "Current duration of diaper rash (days)"
+      }
+    },
+    {
+      "id": "prior_barrier_or_antifungal_failed",
+      "type": "boolean",
+      "label": {
+        "fr": "Absence d’amélioration après 48 à 72 heures de changements fréquents, barrière à l’oxyde de zinc ou antifongique adéquat ?",
+        "en": "No improvement after 48 to 72 hours of frequent diaper changes, zinc oxide barrier, or appropriate antifungal?"
+      }
+    },
+    {
+      "id": "prior_potent_steroid_used",
+      "type": "boolean",
+      "label": {
+        "fr": "Application récente d’un corticoïde topique puissant/fluoré ou d’une crème combinée antifongique-stéroïde dans la couche ?",
+        "en": "Recent use of a potent/fluorinated topical steroid or combination antifungal-steroid cream in the diaper area?"
+      }
+    },
+    {
+      "id": "severe_noninfected_inflammation",
+      "type": "boolean",
+      "label": {
+        "fr": "Inflammation irritative intense et douloureuse sans signe de candidose ni d’infection bactérienne ?",
+        "en": "Severe painful irritant inflammation without clinical signs of candidal or bacterial infection?"
+      }
+    },
+    {
+      "id": "prior_pl41_diagnosis",
+      "type": "boolean",
+      "label": {
+        "fr": "Diagnostic médical ou ordonnance antérieure documentée (balise PL 41 requise uniquement avant le 2026-12-09; levée par le Décret 1340-2026) ?",
+        "en": "Prior MD/NP diagnosis or Rx documented (legacy Bill 41 gate required only prior to 2026-12-09; removed by Decree 1340-2026)?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "systemic-illness-diaper-rash",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Fièvre, léthargie, refus de boire ou toxicité systémique — urgence médicale immédiate / 911.",
+        "en": "Fever, lethargy, poor feeding, or systemic toxicity — immediate emergency evaluation / 911."
+      },
+      "when": { "questionId": "fever_lethargy_or_poor_feeding", "equals": true },
+      "citationRef": "cps-child-health"
+    },
+    {
+      "code": "bullae-ulcers-bleeding-purulence",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Bulles, ulcérations, saignement marqué ou cellulite purulente — évaluation urgente / 911 requise.",
+        "en": "Bullae, deep ulceration, significant bleeding, or purulent cellulitis — urgent / 911 evaluation required."
+      },
+      "when": { "questionId": "bullae_ulcers_bleeding_or_purulence", "equals": true },
+      "citationRef": "cps-antifungals"
+    },
+    {
+      "code": "neonate-under-1-month",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Nourrisson de moins de 1 mois — prudence néonatale accrue et évaluation médicale le jour même.",
+        "en": "Infant under 1 month of age — neonatal caution requiring same-day medical evaluation."
+      },
+      "when": { "questionId": "age_months", "lte": 0.9 },
+      "citationRef": "cps-child-health"
+    },
+    {
+      "code": "oral-thrush-or-extradiaper",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Muguet buccal associé ou lésions hors siège — évaluation médicale pour traitement systémique/oropharyngé ou diagnostic différentiel.",
+        "en": "Concurrent oral thrush or extradiaper lesions — medical evaluation for oral therapy or differential diagnosis."
+      },
+      "when": { "questionId": "oral_thrush_or_extradiaper_rash", "equals": true },
+      "citationRef": "cps-antifungals"
+    },
+    {
+      "code": "persistent-over-7-days",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Érythème persistant plus de 7 jours — consulter un médecin pour écarter dermatite séborrhéique, psoriasis ou carence.",
+        "en": "Diaper rash persisting beyond 7 days — physician review to exclude seborrheic dermatitis, psoriasis, or deficiency."
+      },
+      "when": { "questionId": "symptom_days", "gte": 8 },
+      "citationRef": "cps-child-health"
+    },
+    {
+      "code": "potent-steroid-occlusion-hazard",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Exposition antérieure à un corticoïde fluoré ou puissant sous couche — cesser immédiatement et surveiller atrophie/surinfection.",
+        "en": "Prior potent/fluorinated steroid exposure under diaper occlusion — stop immediately and monitor for atrophy or fungal flare."
+      },
+      "when": { "questionId": "prior_potent_steroid_used", "equals": true },
+      "citationRef": "cps-antifungals"
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-systemic-or-purulent",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": {
+        "fr": "Orientation immédiate aux urgences / 911",
+        "en": "Immediate emergency referral / 911"
+      },
+      "rationale": {
+        "fr": "Signes de toxicité systémique, fièvre, léthargie, bulles, ulcères, saignement sévère ou cellulite purulente.",
+        "en": "Signs of systemic toxicity, fever, lethargy, bullae, deep ulcers, severe bleeding, or purulent cellulitis."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "cps-child-health"
+    },
+    {
+      "id": "neonate-same-day-referral",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": {
+        "fr": "Référence médicale le jour même (nouveau-né < 1 mois)",
+        "en": "Same-day medical referral (neonate < 1 month)"
+      },
+      "rationale": {
+        "fr": "Chez le nourrisson de moins d’un mois, la barrière cutanée immature justifie une évaluation médicale rapide avant toute prescription autonome.",
+        "en": "In infants under 1 month, skin immaturity and systemic infection risk require prompt physician evaluation."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "cps-child-health"
+    },
+    {
+      "id": "persistent-or-extradiaper-referral",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": {
+        "fr": "Évaluation médicale sous 48–72 h (persistance > 7 j, échec barrière/antifongique ou muguet)",
+        "en": "Medical review within 48–72 h (> 7 days, failed therapy, or oral thrush)"
+      },
+      "rationale": {
+        "fr": "Échec au traitement initial après 48–72 h, évolution > 7 jours, muguet buccal ou atteinte hors siège exigeant confirmation diagnostique.",
+        "en": "Failure to improve after 48–72 h, duration > 7 days, oral thrush, or extradiaper rash requires medical assessment."
+      },
+      "when": {
+        "any": [
+          { "redFlagSeverity": "refer-md-72h" },
+          { "questionId": "prior_barrier_or_antifungal_failed", "equals": true }
+        ]
+      },
+      "citationRef": "cps-antifungals"
+    },
+    {
+      "id": "candidal-superinfection-antifungal",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": {
+        "fr": "Candidose fessière suspectée — antifongique topique + pâte à l’oxyde de zinc",
+        "en": "Suspected candidal diaper dermatitis — topical antifungal + zinc oxide paste"
+      },
+      "rationale": {
+        "fr": "Atteinte des plis et lésions satellites typiques de Candida albicans : amorcer clotrimazole 1 %, miconazole 2 % ou nystatine sous la pâte barrière (valider l’admissibilité PL 41/PL 67 pour nystatine).",
+        "en": "Skin-fold involvement and satellite lesions typical of Candida albicans: initiate topical clotrimazole 1%, miconazole 2%, or nystatin beneath barrier paste (verify PL 41/PL 67 status for nystatin)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_months", "gte": 1 },
+          { "questionId": "satellite_lesions_or_fold_involvement", "equals": true }
+        ]
+      },
+      "citationRef": "cps-antifungals"
+    },
+    {
+      "id": "severe-irritant-rescue-hydrocortisone",
+      "priority": 50,
+      "outcome": "adjust-therapy",
+      "label": {
+        "fr": "Érythème irritatif très inflammatoire sans infection — barrière renforcée +/- hydrocortisone 0,5–1 % brève",
+        "en": "Severe non-infected irritant rash — intensive barrier +/- brief hydrocortisone 0.5–1%"
+      },
+      "rationale": {
+        "fr": "Une fois toute candidose ou infection bactérienne exclue chez >= 1 mois, un court secours d’hydrocortisone <= 1 % (max 3–5 j) peut être discuté; proscrire tout corticoïde fluoré ou puissant.",
+        "en": "Only after ruling out fungal or bacterial infection in infants >= 1 mo, brief hydrocortisone <= 1% (max 3–5 days) may be considered; strictly avoid potent/fluorinated steroids."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_months", "gte": 1 },
+          { "questionId": "severe_noninfected_inflammation", "equals": true }
+        ]
+      },
+      "citationRef": "cps-antifungals"
+    },
+    {
+      "id": "simple-irritant-barrier-care",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": {
+        "fr": "Érythème fessier irritatif simple — hygiène douce, air libre et oxyde de zinc",
+        "en": "Simple irritant diaper rash — gentle hygiene, air exposure, and zinc oxide"
+      },
+      "rationale": {
+        "fr": "En l’absence de lésions satellites ou de drapeaux rouges, les changements fréquents de couches, l’aération et une couche généreuse de pâte à l’oxyde de zinc résolvent la majorité des cas.",
+        "en": "Without satellite lesions or red flags, frequent diaper changes, air-drying, and thick zinc oxide barrier paste resolve most irritant cases."
+      },
+      "when": { "fallback": true },
+      "citationRef": "cps-child-health"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "zinc-oxide-barrier-paste",
+      "line": "first-line",
+      "population": "pediatric",
+      "medicationInn": "Zinc oxide",
+      "route": "Topical",
+      "regimen": {
+        "fr": "Pâte ou onguent protecteur à 15–40 % appliqué en couche épaisse à chaque changement de couche (par-dessus l’antifongique le cas échéant)",
+        "en": "15–40% zinc oxide barrier paste or ointment applied thickly at every diaper change (layered over antifungal when used)"
+      },
+      "duration": {
+        "fr": "À chaque changement jusqu’à guérison et en prévention",
+        "en": "Each diaper change until healed and for prevention"
+      },
+      "cautions": {
+        "fr": "Éponger uniquement les selles superficielles sans frotter la pâte résiduelle propre à chaque change.",
+        "en": "Gently wipe off soiled top layer only without scrubbing away clean residual paste at every change."
+      },
+      "citationRef": "cps-child-health"
+    },
+    {
+      "id": "clotrimazole-1-topical",
+      "line": "first-line",
+      "population": "pediatric",
+      "medicationInn": "Clotrimazole",
+      "route": "Topical",
+      "regimen": {
+        "fr": "Crème topique à 1 % appliquée BID sur peau propre et sèche, avant la pâte à l’oxyde de zinc",
+        "en": "1% topical cream applied BID to clean dry affected skin before applying zinc oxide paste"
+      },
+      "duration": {
+        "fr": "7 à 14 jours (poursuivre 48–72 h après disparition des lésions)",
+        "en": "7 to 14 days (continue 48–72 h after lesion clearance)"
+      },
+      "cautions": {
+        "fr": "Imidazolé de choix en candidose fessière; vérifier la tolérance locale et éviter les formulations combinées avec stéroïde puissant.",
+        "en": "Preferred imidazole for diaper candidiasis; monitor local tolerance and avoid potent steroid combination creams."
+      },
+      "citationRef": "cps-antifungals"
+    },
+    {
+      "id": "miconazole-2-topical",
+      "line": "first-line",
+      "population": "pediatric",
+      "medicationInn": "Miconazole",
+      "route": "Topical",
+      "regimen": {
+        "fr": "Crème topique à 2 % appliquée BID sur la zone atteinte et les lésions satellites, suivie d’oxyde de zinc",
+        "en": "2% topical cream applied BID to affected folds and satellite lesions, followed by zinc oxide paste"
+      },
+      "duration": {
+        "fr": "7 à 14 jours",
+        "en": "7 to 14 days"
+      },
+      "cautions": {
+        "fr": "Alternative imidazolée équivalente au clotrimazole pour Candida albicans.",
+        "en": "Imidazole alternative equivalent to clotrimazole for Candida albicans."
+      },
+      "citationRef": "cps-antifungals"
+    },
+    {
+      "id": "nystatin-topical",
+      "line": "first-line",
+      "population": "pediatric",
+      "medicationInn": "Nystatin",
+      "route": "Topical",
+      "regimen": {
+        "fr": "Crème ou onguent à 100 000 unités/g appliqué BID à QID aux changements de couche",
+        "en": "100,000 units/g cream or ointment applied BID to QID with diaper changes"
+      },
+      "duration": {
+        "fr": "7 à 14 jours",
+        "en": "7 to 14 days"
+      },
+      "cautions": {
+        "fr": "Non absorbée par voie cutanée. Au fédéral (Liste des drogues sur ordonnance), la crème/onguent de nystatine pour usage cutané est exemptée d’ordonnance (annexe II/III hors ordonnance, contrairement à la suspension orale), mais demeure prescriptible sous l’exception Règle 30 pour l’érythème fessier; les imidazolés agissent souvent plus vite.",
+        "en": "Not systemically absorbed. Federally (Health Canada PDL), topical skin nystatin cream/ointment is non-Rx (Schedule II/III behind-the-counter, unlike Rx oral suspension), yet remains eligible for pharmacist prescribing under the named Rule 30 OTC exception for diaper rash; topical imidazoles often clear Candida faster."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "hydrocortisone-low-potency-rescue",
+      "line": "second-line",
+      "population": "pediatric",
+      "medicationInn": "Hydrocortisone",
+      "route": "Topical",
+      "regimen": {
+        "fr": "Crème à 0,5 % (max 1 %) appliquée BID en couche mince sur inflammation non infectée sévère",
+        "en": "0.5% (max 1%) cream applied thinly BID for severe non-infected irritant inflammation"
+      },
+      "duration": {
+        "fr": "Maximum 3 à 5 jours",
+        "en": "Maximum 3 to 5 days"
+      },
+      "maxDose": {
+        "fr": "Ne jamais dépasser 1 % ni 5 jours sous occlusion; corticoïdes fluorés strictement proscrits",
+        "en": "Never exceed 1% strength or 5 days under occlusion; fluorinated steroids strictly prohibited"
+      },
+      "cautions": {
+        "fr": "À éviter en présence de candidose active non traitée; les corticoïdes fluorés ou puissants causent atrophie, vergetures et suppression surrénalienne sous couche.",
+        "en": "Avoid in untreated candidiasis; fluorinated or potent steroids cause skin atrophy, striae, and adrenal suppression under diaper occlusion."
+      },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "frequent-changes-and-air-exposure",
+      "label": {
+        "fr": "Changer la couche toutes les 2 à 3 heures et dès chaque selle; nettoyer doucement à l’eau tiède (sans lingettes parfumées ni alcool), assécher en tamponnant et laisser les fesses à l’air libre plusieurs fois par jour.",
+        "en": "Change diapers every 2 to 3 hours and immediately after stools; cleanse gently with lukewarm water (avoid fragranced or alcohol wipes), pat dry, and allow frequent diaper-free air exposure."
+      },
+      "citationRef": "cps-child-health"
+    },
+    {
+      "id": "avoid-talc-cornstarch-and-occlusion",
+      "label": {
+        "fr": "Éviter les poudres de talc (risque d’inhalation) et la fécule de maïs (peut nourrir Candida), privilégier des couches superabsorbantes respirantes sans culotte de plastique serrée et proscrire tout corticoïde puissant résiduel.",
+        "en": "Avoid talc powder (aspiration hazard) and cornstarch (can worsen Candida), use breathable superabsorbent diapers without tight plastic covers, and never apply leftover potent steroids."
+      },
+      "citationRef": "cps-antifungals"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "fu-48-72h",
+      "timeframe": {
+        "fr": "48 à 72 heures",
+        "en": "48 to 72 hours"
+      },
+      "criteria": {
+        "fr": "Diminution visible de la rougeur, de l’inconfort au change et arrêt d’apparition de pustules satellites.",
+        "en": "Visible reduction in erythema, diaper-change discomfort, and cessation of new satellite pustules."
+      },
+      "actionIfNotImproved": {
+        "fr": "Revoir le diagnostic (surinfection bactérienne ou candidose si non encore traitée) et diriger vers un médecin en cas d’aggravation, de pus ou de fièvre.",
+        "en": "Reassess for untreated Candida or bacterial superinfection and refer to a physician if worsening, purulence, or fever emerges."
+      },
+      "citationRef": "cps-antifungals"
+    },
+    {
+      "id": "fu-7-days",
+      "timeframe": {
+        "fr": "7 jours",
+        "en": "7 days"
+      },
+      "criteria": {
+        "fr": "Guérison complète ou quasi complète de la peau du siège.",
+        "en": "Complete or near-complete healing of diaper-area skin."
+      },
+      "actionIfNotImproved": {
+        "fr": "Référer vers un médecin ou une IPS si l’éruption persiste au-delà de 7 jours malgré l’observance des soins.",
+        "en": "Refer to a physician or NP if rash persists beyond 7 days despite adherent therapy."
+      },
+      "citationRef": "cps-child-health"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "screen-systemic-and-neonate",
+      "label": {
+        "fr": "Écarter fièvre, léthargie, bulles, ulcères, saignement, purulence et vérifier que l’âge >= 1 mois.",
+        "en": "Rule out fever, lethargy, bullae, ulcers, bleeding, purulence, and confirm age >= 1 month."
+      },
+      "citationRef": "cps-child-health"
+    },
+    {
+      "id": "differentiate-irritant-vs-candida",
+      "label": {
+        "fr": "Distinguer l’érythème irritatif convexe de la candidose des plis avec lésions satellites.",
+        "en": "Distinguish convex irritant rash from fold-involving candidiasis with satellite lesions."
+      },
+      "citationRef": "cps-antifungals"
+    },
+    {
+      "id": "verify-no-potent-steroids",
+      "label": {
+        "fr": "Confirmer l’interdiction stricte des corticoïdes fluorés ou puissants sous occlusion.",
+        "en": "Confirm strict prohibition of fluorinated or potent topical steroids under diaper occlusion."
+      },
+      "citationRef": "cps-antifungals"
+    }
+  ],
+  "actionTemplates": [
+    {
+      "id": "record-diaper-assessment",
+      "label": {
+        "fr": "Consigner l’évaluation PL 41/PL 67, l’éducation barrière et la réévaluation à 48–72 h au dossier local.",
+        "en": "Record Bill 41/67 assessment, barrier education, and 48–72 h follow-up plan in local record."
+      }
+    },
+    {
+      "id": "notify-pediatric-prescriber",
+      "label": {
+        "fr": "Transmettre l’avis de prescription antifongique ou de référence médicale au médecin / IPS traitant.",
+        "en": "Send antifungal prescription notice or medical referral summary to treating physician / NP."
+      }
+    }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-erytheme-fessier"
+  ]
+}

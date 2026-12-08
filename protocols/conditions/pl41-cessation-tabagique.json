@@ -1,0 +1,716 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-cessation-tabagique",
+  "title": {
+    "fr": "Cessation tabagique — Évaluation et pharmacothérapie (PL 41 / PL 67)",
+    "en": "Smoking Cessation — Assessment and Pharmacotherapy (Bill 41 / Bill 67)"
+  },
+  "framework": "PL41",
+  "category": "prevention-prophylaxis",
+  "clinicalDomains": ["prevention", "pneumologie", "cardiologie", "sante-mentale"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche préventive structurée pour évaluer la dépendance nicotinique via l’indice HSI, dépister les urgences cardiovasculaires/psychiatriques (911) et la grossesse, prévenir la toxicité par désinduction du CYP1A2 (clozapine, olanzapine, théophylline, warfarine), respecter les contre-indications du bupropion SR et l’ajustement rénal de la varénicline (ClCr < 30), et choisir entre TRN combinée, varénicline, bupropion SR ou cytisine avec suivi à 1–2 et 4–12 semaines.",
+    "en": "Preventive cessation pathway using the Heaviness of Smoking Index (HSI), screening unstable CV/psychiatric crises (911) and pregnancy, preventing CYP1A2 de-induction toxicity (clozapine, olanzapine, theophylline, warfarin), enforcing bupropion SR contraindications and varenicline CrCl < 30 dosing, selecting combination NRT, varenicline, bupropion SR, or cytisine, and scheduling 1–2 wk and 4–12 wk behavioral follow-up."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers l’urgence en présence de douleur thoracique aiguë/SCA instable, déficit neurologique d’AVC ou crise psychiatrique aiguë avec idéation suicidaire imminente.",
+      "en": "Call 911 or send immediately to emergency care for acute chest pain/unstable ACS, acute stroke deficit, or psychiatric crisis with active suicidal intent."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 (ou le volet psychosocial 811) hors des heures d’ouverture pour soutien urgent lors de détresse émotionnelle ou d’effets indésirables préoccupants sans danger vital immédiat.",
+      "en": "Direct to Info-Santé 811 (or 811 psychosocial triage) after hours for distressing withdrawal symptoms or adverse effects without immediate life threat."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from CTFPHC 2025 Tobacco Smoking Cessation Guideline, CAMH CAN-ADAPTT Guideline, Health Canada DPD/NHP monographs (NRT, varenicline, bupropion SR, cytisine), and OPQ Bill 67 guide (2026-10-14).",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-08"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "La loi 41 (2018) autorisait uniquement la prescription autonome des TRN sans ordonnance; dès le 2026-12-09 (PL 67 / Décret 1340-2026 art. 2(3), Règle 31), le pharmacien peut prescrire de façon autonome les TRN ainsi que la varénicline et le bupropion SR (annexe I), recommander la cytisine (PSN) et coordonner la désinduction CYP1A2.",
+      "en": "Bill 41 (2018) covered autonomous prescribing for non-prescription NRT only; effective 2026-12-09 under Bill 67 / Order 1340-2026 s. 2(3) and Rule 31, pharmacists may autonomously prescribe Schedule I varenicline and bupropion SR alongside NRT (or guide NHP cytisine) and coordinate CYP1A2 de-induction."
+    },
+    "prerequisites": [
+      {
+        "id": "adult-motivation-and-hsi-scored",
+        "label": {
+          "fr": "Fumeur âgé de 18 ans ou plus prêt à entreprendre une démarche de cessation ou de réduction vers l’arrêt, avec score HSI et bilan médicamenteux complets.",
+          "en": "Adult smoker (>= 18 years) ready for cessation or reduce-to-quit care, with documented HSI score and full medication reconciliation."
+        },
+        "citationRef": "camh-can-adaptt"
+      },
+      {
+        "id": "cyp1a2-and-contraindication-screen",
+        "label": {
+          "fr": "Vérification préalable des substrats du CYP1A2 (clozapine, olanzapine, théophylline, warfarine), de la fonction rénale (varénicline) et du seuil convulsif (bupropion SR).",
+          "en": "Mandatory pre-quit screen of CYP1A2 substrates (clozapine, olanzapine, theophylline, warfarin), renal function (varenicline), and seizure risk (bupropion SR)."
+        },
+        "citationRef": "health-canada-dpd"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "unstable-acs-stroke-or-psych-crisis",
+        "label": {
+          "fr": "Syndrome coronarien aigu récent/instable (<= 2 semaines), AVC aigu ou crise suicidaire/psychiatrique active -> urgence 911 et prise en charge médicale spécialisée.",
+          "en": "Recent/unstable ACS (<= 2 weeks), acute stroke, or active suicidal/psychiatric crisis -> immediate 911 and specialist medical care."
+        },
+        "citationRef": "camh-can-adaptt"
+      },
+      {
+        "id": "pregnancy-lactation-or-youth",
+        "label": {
+          "fr": "Grossesse, allaitement ou âge < 18 ans : privilégier d’abord l’intervention comportementale intensive et coordonner avec le médecin/obstétricien avant toute pharmacothérapie.",
+          "en": "Pregnancy, lactation, or age < 18 years: prioritize intensive behavioral counseling first and coordinate with physician/obstetrician before pharmacotherapy."
+        },
+        "citationRef": "camh-can-adaptt"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner le score HSI (délai 1re cigarette + cigarettes/jour), la date cible d’arrêt, le dépistage CYP1A2/rénal/neuropsychiatrique, la thérapie amorcée, le plan comportemental (services J’ARRÊTE) et les suivis à 1–2 et 4–12 semaines.",
+        "en": "Document HSI score (TTFC + cigarettes/day), target quit date, CYP1A2/renal/neuropsychiatric screen, selected therapy, quitline/behavioral plan, and 1–2 wk / 4–12 wk follow-ups."
+      },
+      {
+        "fr": "Transmettre sans délai un avis motivé au médecin traitant / psychiatre / clinique d’anticoagulation lorsqu’un substrat du CYP1A2 est présent ou qu’une prescription d’annexe I est émise.",
+        "en": "Send prompt clinical notice to treating physician, psychiatrist, or anticoagulation clinic whenever a CYP1A2 substrate is co-prescribed or Schedule I therapy is initiated."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Entrée en vigueur le 2026-12-09 des décrets 1340-2026 art. 2(3) et 1341-2026 (Règle 31 AQPP-MSSS : exception nommée préventive admissible même pour les TRN annexe II/III). Couverture RAMQ bonifiée dès le 2026-10-22 : 24 semaines (168 jours), consécutives ou non, par période de 12 mois pour TRN et varénicline, et retrait du plafond de 12 sem. pour le bupropion SR.",
+      "en": "Effective 2026-12-09 under Decrees 1340-2026 s. 2(3) & 1341-2026 (AQPP-MSSS Rule 31 named prevention exception, billable even for Schedule II/III NRT). RAMQ coverage expanded effective 2026-10-22: 24 weeks (168 days), consecutive or non-consecutive, per 12-month period for NRT & varenicline, and removal of the 12-week cap for bupropion SR."
+    }
+  },
+  "citations": [
+    {
+      "id": "ctfphc-cessation-2025",
+      "authority": "CTFPHC / GÉCSSP",
+      "title": "Recommendations on interventions for tobacco smoking cessation in adults in Canada (CMAJ 2025;197(8):E846-E861)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/40854602/",
+      "publishedDate": "2025-08-25"
+    },
+    {
+      "id": "camh-can-adaptt",
+      "authority": "CAMH / CAN-ADAPTT",
+      "title": "Canadian Smoking Cessation Clinical Practice Guideline & Pharmacotherapy Tools",
+      "url": "https://www.camh.ca/en/professionals/mental-health-and-addiction-resources/smoking-cessation-resources/tools-and-resources",
+      "publishedDate": "2012-01-01"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) et BDPSNH — TRN, varénicline, bupropion SR et cytisine",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "acute_acs_or_stroke",
+      "type": "boolean",
+      "label": {
+        "fr": "Syndrome coronarien aigu/infarctus récent (<= 2 semaines), angine instable, arythmie grave ou AVC aigu ?",
+        "en": "Recent acute coronary syndrome/MI (<= 2 weeks), unstable angina, severe arrhythmia, or acute stroke?"
+      }
+    },
+    {
+      "id": "acute_psychiatric_crisis",
+      "type": "boolean",
+      "label": {
+        "fr": "Idéation suicidaire active, manie aiguë, psychose décompensée ou crise psychiatrique sévère ?",
+        "en": "Active suicidal ideation, acute mania, decompensated psychosis, or severe psychiatric crisis?"
+      }
+    },
+    {
+      "id": "pregnant_or_lactating",
+      "type": "single-select",
+      "label": {
+        "fr": "Statut de grossesse, projet immédiat de grossesse ou allaitement",
+        "en": "Current pregnancy, immediate pregnancy planning, or breastfeeding status"
+      },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucune grossesse ni allaitement", "en": "Not pregnant or breastfeeding" } },
+        { "value": "pregnant", "label": { "fr": "Grossesse en cours ou projet immédiat", "en": "Currently pregnant or immediate pregnancy planning" } },
+        { "value": "lactating", "label": { "fr": "Allaitement en cours", "en": "Currently breastfeeding" } },
+        { "value": "not-applicable", "label": { "fr": "Non applicable", "en": "Not applicable" } }
+      ]
+    },
+    {
+      "id": "time_to_first_cigarette",
+      "type": "single-select",
+      "label": {
+        "fr": "HSI (1/2) — Délai entre le réveil et la première cigarette",
+        "en": "HSI (1/2) — Time to first cigarette after waking"
+      },
+      "options": [
+        { "value": "within-5-min", "label": { "fr": "Dans les 5 minutes (+3)", "en": "Within 5 minutes (+3)" } },
+        { "value": "6-to-30-min", "label": { "fr": "6 à 30 minutes (+2)", "en": "6 to 30 minutes (+2)" } },
+        { "value": "31-to-60-min", "label": { "fr": "31 à 60 minutes (+1)", "en": "31 to 60 minutes (+1)" } },
+        { "value": "after-60-min", "label": { "fr": "Plus de 60 minutes (0)", "en": "After 60 minutes (0)" } }
+      ]
+    },
+    {
+      "id": "cigarettes_per_day",
+      "type": "number",
+      "unit": "cig/day",
+      "label": {
+        "fr": "HSI (2/2) — Nombre moyen de cigarettes fumées par jour",
+        "en": "HSI (2/2) — Average number of cigarettes smoked per day"
+      }
+    },
+    {
+      "id": "cyp1a2_sensitive_medications",
+      "type": "boolean",
+      "label": {
+        "fr": "Prise actuelle de clozapine, olanzapine, théophylline ou warfarine (risque de toxicité par désinduction du CYP1A2 à l’arrêt) ?",
+        "en": "Currently taking clozapine, olanzapine, theophylline, or warfarin (CYP1A2 de-induction toxicity risk upon quitting)?"
+      }
+    },
+    {
+      "id": "bupropion_contraindications",
+      "type": "boolean",
+      "label": {
+        "fr": "Antécédent de convulsions/épilepsie, trouble alimentaire (boulimie/anorexie), sevrage alcool/benzodiazépines ou IMAO <= 14 jours ?",
+        "en": "History of seizures/epilepsy, eating disorder (bulimia/anorexia), abrupt alcohol/sedative withdrawal, or MAOI within <= 14 days?"
+      }
+    },
+    {
+      "id": "severe_renal_crcl_lt_30",
+      "type": "boolean",
+      "label": {
+        "fr": "Insuffisance rénale sévère (ClCr < 30 mL/min) ou dialyse (ajustement de la varénicline requis) ?",
+        "en": "Severe renal impairment (CrCl < 30 mL/min) or dialysis (varenicline dose adjustment required)?"
+      }
+    },
+    {
+      "id": "stable_psychiatric_history",
+      "type": "boolean",
+      "label": {
+        "fr": "Antécédent psychiatrique stabilisé (dépression, anxiété, schizophrénie) exigeant une surveillance neuropsychiatrique accrue ?",
+        "en": "Stable psychiatric history (depression, anxiety, schizophrenia) requiring closer neuropsychiatric monitoring?"
+      }
+    },
+    {
+      "id": "preferred_cessation_modality",
+      "type": "single-select",
+      "label": {
+        "fr": "Modalité thérapeutique envisagée après discussion partagée",
+        "en": "Preferred cessation modality after shared decision-making"
+      },
+      "options": [
+        { "value": "combination-nrt", "label": { "fr": "TRN combinée (timbre + forme rapide PRN)", "en": "Combination NRT (patch + fast-acting PRN)" } },
+        { "value": "varenicline", "label": { "fr": "Varénicline orale", "en": "Oral varenicline" } },
+        { "value": "bupropion-sr", "label": { "fr": "Bupropion SR oral", "en": "Oral bupropion SR" } },
+        { "value": "cytisine", "label": { "fr": "Cytisine orale (PSN — cure de 25 jours)", "en": "Oral cytisine (NHP — 25-day regimen)" } },
+        { "value": "behavioral-or-single-nrt", "label": { "fr": "Soutien comportemental seul ou TRN simple", "en": "Behavioral counseling alone or single-agent NRT" } }
+      ]
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "unstable-acs-stroke-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Événement cardiovasculaire instable (SCA <= 2 semaines, angine instable, AVC aigu) — appeler le 911 / soins médicaux d’urgence.",
+        "en": "Unstable cardiovascular event (ACS <= 2 weeks, unstable angina, acute stroke) — call 911 / emergency medical care."
+      },
+      "when": { "questionId": "acute_acs_or_stroke", "equals": true },
+      "citationRef": "camh-can-adaptt"
+    },
+    {
+      "code": "psychiatric-crisis-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Crise psychiatrique ou idéation suicidaire active — urgence 911 / évaluation psychiatrique immédiate avant toute démarche.",
+        "en": "Acute psychiatric crisis or active suicidality — call 911 / immediate psychiatric emergency care prior to cessation therapy."
+      },
+      "when": { "questionId": "acute_psychiatric_crisis", "equals": true },
+      "citationRef": "camh-can-adaptt"
+    },
+    {
+      "code": "pregnancy-lactation-referral",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Grossesse ou allaitement : counseling comportemental intensif d’abord; si TRN intermittente nécessaire, coordonner avec le médecin/obstétricien (proscrire varénicline, bupropion, cytisine).",
+        "en": "Pregnancy or lactation: intensive behavioral support first; if intermittent NRT is needed, coordinate with physician/obstetrician (avoid varenicline, bupropion, cytisine)."
+      },
+      "when": { "questionId": "pregnant_or_lactating", "in": ["pregnant", "lactating"] },
+      "citationRef": "camh-can-adaptt"
+    },
+    {
+      "code": "youth-under-18-referral",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Patient de moins de 18 ans — privilégier le counseling comportemental et coordonner avec le médecin pour toute pharmacothérapie hors indication.",
+        "en": "Patient under 18 years — prioritize behavioral counseling and coordinate with physician before any off-label pharmacotherapy."
+      },
+      "when": { "questionId": "age_years", "lte": 17.99 },
+      "citationRef": "camh-can-adaptt"
+    },
+    {
+      "code": "cyp1a2-deinduction-toxicity-alert",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "ALERTE DÉSINDUCTION CYP1A2 : l’arrêt du tabac (même avec TRN/vapotage) augmente en 3–14 jours les taux de clozapine, olanzapine, théophylline et l’INR sous warfarine. Réduire la dose et doser/contrôler dès le jour d’arrêt.",
+        "en": "CRITICAL CYP1A2 DE-INDUCTION ALERT: stopping smoke (even with NRT/vaping) raises clozapine, olanzapine, theophylline levels and warfarin INR within 3–14 days. Coordinate proactive dose reduction and TDM/INR checks."
+      },
+      "when": { "questionId": "cyp1a2_sensitive_medications", "equals": true },
+      "citationRef": "camh-can-adaptt"
+    },
+    {
+      "code": "bupropion-strict-contraindication",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Bupropion SR CONTRE-INDIQUÉ (convulsions, trouble alimentaire, sevrage alcool/BZD ou IMAO <= 14 j) — choisir TRN ou varénicline.",
+        "en": "Bupropion SR CONTRAINDICATED (seizure disorder, eating disorder, alcohol/BZD withdrawal, or MAOI <= 14 d) — select NRT or varenicline."
+      },
+      "when": { "questionId": "bupropion_contraindications", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "varenicline-renal-crcl-lt-30",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "ClCr < 30 mL/min : plafonner la varénicline à 0,5 mg DIE x 3 j puis 0,5 mg BID max (ou 0,5 mg DIE max si dialyse); surveiller nausées et humeur.",
+        "en": "CrCl < 30 mL/min: cap varenicline at 0.5 mg daily x 3 d then max 0.5 mg BID (or max 0.5 mg daily if on dialysis); monitor nausea and mood."
+      },
+      "when": { "questionId": "severe_renal_crcl_lt_30", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "neuropsychiatric-monitoring-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Antécédent psychiatrique : suivi rapproché à 1–2 semaines (agitation, dépression, insomnie ou changement comportemental sous varénicline/bupropion ou sevrage).",
+        "en": "Psychiatric history: arrange closer 1–2 wk monitoring for agitation, depressed mood, insomnia, or behavioral changes during cessation or therapy."
+      },
+      "when": { "questionId": "stable_psychiatric_history", "equals": true },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "heaviness-of-smoking-index",
+      "name": {
+        "fr": "Indice de gravité du tabagisme (HSI — Heaviness of Smoking Index)",
+        "en": "Heaviness of Smoking Index (HSI)"
+      },
+      "description": {
+        "fr": "Mesure validée (0 à 6 points) combinant le délai jusqu’à la première cigarette et le nombre de cigarettes par jour pour guider l’intensité de la pharmacothérapie.",
+        "en": "Validated 0–6 point nicotine-dependence score combining time to first cigarette (TTFC) and cigarettes per day (CPD) to calibrate pharmacotherapy."
+      },
+      "citationRef": "camh-can-adaptt",
+      "items": [
+        {
+          "id": "hsi-ttfc-5min",
+          "questionId": "time_to_first_cigarette",
+          "label": { "fr": "1re cigarette <= 5 min du réveil (+3)", "en": "First cigarette <= 5 min of waking (+3)" },
+          "points": 3,
+          "when": { "questionId": "time_to_first_cigarette", "equals": "within-5-min" }
+        },
+        {
+          "id": "hsi-ttfc-30min",
+          "questionId": "time_to_first_cigarette",
+          "label": { "fr": "1re cigarette 6 à 30 min après réveil (+2)", "en": "First cigarette 6 to 30 min after waking (+2)" },
+          "points": 2,
+          "when": { "questionId": "time_to_first_cigarette", "equals": "6-to-30-min" }
+        },
+        {
+          "id": "hsi-ttfc-60min",
+          "questionId": "time_to_first_cigarette",
+          "label": { "fr": "1re cigarette 31 à 60 min après réveil (+1)", "en": "First cigarette 31 to 60 min after waking (+1)" },
+          "points": 1,
+          "when": { "questionId": "time_to_first_cigarette", "equals": "31-to-60-min" }
+        },
+        {
+          "id": "hsi-ttfc-gt60min",
+          "questionId": "time_to_first_cigarette",
+          "label": { "fr": "1re cigarette > 60 min après réveil (0)", "en": "First cigarette > 60 min after waking (0)" },
+          "points": 0,
+          "when": { "questionId": "time_to_first_cigarette", "equals": "after-60-min" }
+        },
+        {
+          "id": "hsi-cpd-0-10",
+          "questionId": "cigarettes_per_day",
+          "label": { "fr": "<= 10 cigarettes/jour (0)", "en": "<= 10 cigarettes/day (0)" },
+          "points": 0,
+          "when": { "questionId": "cigarettes_per_day", "lte": 10 }
+        },
+        {
+          "id": "hsi-cpd-11-20",
+          "questionId": "cigarettes_per_day",
+          "label": { "fr": "11 à 20 cigarettes/jour (+1)", "en": "11 to 20 cigarettes/day (+1)" },
+          "points": 1,
+          "when": { "questionId": "cigarettes_per_day", "gte": 11, "lte": 20 }
+        },
+        {
+          "id": "hsi-cpd-21-30",
+          "questionId": "cigarettes_per_day",
+          "label": { "fr": "21 à 30 cigarettes/jour (+2)", "en": "21 to 30 cigarettes/day (+2)" },
+          "points": 2,
+          "when": { "questionId": "cigarettes_per_day", "gte": 21, "lte": 30 }
+        },
+        {
+          "id": "hsi-cpd-31plus",
+          "questionId": "cigarettes_per_day",
+          "label": { "fr": ">= 31 cigarettes/jour (+3)", "en": ">= 31 cigarettes/day (+3)" },
+          "points": 3,
+          "when": { "questionId": "cigarettes_per_day", "gte": 31 }
+        }
+      ],
+      "bands": [
+        {
+          "id": "hsi-low-dependence",
+          "minScore": 0,
+          "maxScore": 2,
+          "label": { "fr": "Dépendance nicotinique faible (HSI 0–2)", "en": "Low nicotine dependence (HSI 0–2)" },
+          "recommendation": {
+            "fr": "Soutien comportemental + TRN à action rapide au besoin ou timbre 7–14 mg (ou varénicline/cytisine/bupropion selon préférence).",
+            "en": "Behavioral counseling + PRN fast-acting NRT or 7–14 mg patch (or varenicline/cytisine/bupropion if preferred)."
+          }
+        },
+        {
+          "id": "hsi-moderate-dependence",
+          "minScore": 3,
+          "maxScore": 4,
+          "label": { "fr": "Dépendance nicotinique modérée (HSI 3–4)", "en": "Moderate nicotine dependence (HSI 3–4)" },
+          "recommendation": {
+            "fr": "TRN combinée (timbre 14–21 mg + gomme/pastille/vaporisateur/inhalateur PRN), varénicline, bupropion SR ou cytisine avec suivi structuré.",
+            "en": "Combination NRT (14–21 mg patch + PRN gum/lozenge/spray/inhaler), varenicline, bupropion SR, or cytisine with structured follow-up."
+          }
+        },
+        {
+          "id": "hsi-high-dependence",
+          "minScore": 5,
+          "maxScore": 6,
+          "label": { "fr": "Dépendance nicotinique élevée (HSI 5–6)", "en": "High nicotine dependence (HSI 5–6)" },
+          "recommendation": {
+            "fr": "Privilégier la varénicline 1 mg BID ou la TRN combinée intensive (timbre 21 mg + formes rapides PRN, parfois > 21 mg sous suivi) avec counseling rapproché.",
+            "en": "Prioritize varenicline 1 mg BID or intensive combination NRT (21 mg patch + fast-acting PRN, occasionally > 21 mg under monitoring) with close coaching."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-cv-or-psych-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence immédiate / 911 — SCA instable, AVC ou crise psychiatrique", "en": "Immediate emergency / 911 — Unstable ACS, stroke, or psychiatric crisis" },
+      "rationale": {
+        "fr": "Stabiliser toute urgence cardiovasculaire ou psychiatrique avant d’entreprendre une pharmacothérapie de cessation.",
+        "en": "Stabilize acute cardiovascular or psychiatric emergency before initiating smoking cessation pharmacotherapy."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "camh-can-adaptt"
+    },
+    {
+      "id": "refer-pregnancy-or-youth",
+      "priority": 20,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Counseling intensif + coordination médicale (grossesse, allaitement ou < 18 ans)", "en": "Intensive counseling + medical coordination (pregnancy, lactation, or < 18 yrs)" },
+      "rationale": {
+        "fr": "Approche comportementale en 1re intention; avis médical/obstétrical requis avant toute TRN intermittente et évitement des agents oraux.",
+        "en": "Behavioral counseling first-line; medical/obstetric oversight required before intermittent NRT and oral cessation agents avoided."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-72h" }] },
+      "citationRef": "camh-can-adaptt"
+    },
+    {
+      "id": "cyp1a2-deinduction-coordination",
+      "priority": 30,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Planifier l’arrêt avec réduction proactive des substrats CYP1A2 et suivi TDM/INR", "en": "Coordinate quit plan with proactive CYP1A2 substrate dose reduction & TDM/INR" },
+      "rationale": {
+        "fr": "La désinduction du CYP1A2 dès l’arrêt du tabac augmente fortement la clozapine, l’olanzapine, la théophylline et l’INR de la warfarine (même sous TRN).",
+        "en": "CYP1A2 de-induction upon tobacco cessation sharply increases clozapine, olanzapine, theophylline, and warfarin INR (even with NRT)."
+      },
+      "when": { "all": [{ "questionId": "cyp1a2_sensitive_medications", "equals": true }] },
+      "citationRef": "camh-can-adaptt"
+    },
+    {
+      "id": "bupropion-ci-switch-modality",
+      "priority": 32,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Bupropion SR contre-indiqué — substituer par TRN combinée ou varénicline", "en": "Bupropion SR contraindicated — switch to combination NRT or varenicline" },
+      "rationale": {
+        "fr": "Antécédent de convulsions, trouble alimentaire, sevrage alcool/BZD ou IMAO <= 14 j : proscrire le bupropion SR et choisir la TRN combinée ou la varénicline (selon ClCr).",
+        "en": "Seizure disorder, eating disorder, alcohol/BZD withdrawal, or MAOI <= 14 d: contraindicate bupropion SR and switch to combination NRT or varenicline (per CrCl)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "bupropion_contraindications", "equals": true },
+          { "questionId": "preferred_cessation_modality", "equals": "bupropion-sr" }
+        ]
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "varenicline-renal-crcl-adjustment",
+      "priority": 34,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Varénicline avec ClCr < 30 mL/min — ajustement rénal obligatoire (max 0,5 mg BID)", "en": "Varenicline with CrCl < 30 mL/min — mandatory renal dosing cap (max 0.5 mg BID)" },
+      "rationale": {
+        "fr": "ClCr < 30 mL/min : plafonner la varénicline à 0,5 mg DIE x 3 j puis 0,5 mg BID max (0,5 mg DIE max si dialyse) ou choisir la TRN combinée; valider le dépistage complet.",
+        "en": "CrCl < 30 mL/min: cap varenicline at 0.5 mg daily x 3 d then max 0.5 mg BID (max 0.5 mg daily if on dialysis) or switch to NRT; verify full safety screen."
+      },
+      "when": {
+        "all": [
+          { "questionId": "severe_renal_crcl_lt_30", "equals": true },
+          { "questionId": "preferred_cessation_modality", "equals": "varenicline" }
+        ]
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "initiate-first-line-pharmacotherapy",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer TRN combinée, varénicline, bupropion SR ou cytisine + suivi comportemental", "en": "Initiate combination NRT, varenicline, bupropion SR, or cytisine + coaching" },
+      "rationale": {
+        "fr": "Dépendance modérée à élevée (HSI >= 3) ou demande pharmacologique sans contre-indication majeure : associer pharmacothérapie et suivi à 1–2 et 4–12 semaines.",
+        "en": "Moderate-to-high dependence (HSI >= 3) or pharmacotherapy request without exclusions: pair medication with 1–2 wk and 4–12 wk coaching."
+      },
+      "when": {
+        "all": [
+          { "questionId": "acute_acs_or_stroke", "equals": false },
+          { "questionId": "acute_psychiatric_crisis", "equals": false },
+          { "questionId": "cyp1a2_sensitive_medications", "equals": false },
+          { "questionId": "age_years", "gte": 18 },
+          { "questionId": "pregnant_or_lactating", "in": ["none", "not-applicable"] }
+        ],
+        "any": [
+          { "calculatorId": "heaviness-of-smoking-index", "gte": 3 },
+          { "questionId": "preferred_cessation_modality", "in": ["combination-nrt", "varenicline", "bupropion-sr", "cytisine"] }
+        ]
+      },
+      "citationRef": "ctfphc-cessation-2025"
+    },
+    {
+      "id": "low-hsi-behavioral-and-single-nrt",
+      "priority": 50,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Counseling comportemental, services J’ARRÊTE et TRN ponctuelle si besoin", "en": "Behavioral counseling, Quitline referral, and single/PRN NRT if needed" },
+      "rationale": {
+        "fr": "Dépendance faible confirmée (HSI 0–2) sans drapeau rouge ni demande d’agent oral : soutien comportemental structuré et option de TRN simple au besoin.",
+        "en": "Confirmed low nicotine dependence (HSI 0–2) without exclusions or oral agent request: structured behavioral support with optional PRN/single-agent NRT."
+      },
+      "when": {
+        "all": [
+          { "questionId": "acute_acs_or_stroke", "equals": false },
+          { "questionId": "acute_psychiatric_crisis", "equals": false },
+          { "questionId": "cyp1a2_sensitive_medications", "equals": false },
+          { "questionId": "age_years", "gte": 18 },
+          { "questionId": "pregnant_or_lactating", "in": ["none", "not-applicable"] },
+          { "questionId": "time_to_first_cigarette", "in": ["within-5-min", "6-to-30-min", "31-to-60-min", "after-60-min"] },
+          { "questionId": "cigarettes_per_day", "gte": 0 },
+          { "calculatorId": "heaviness-of-smoking-index", "lte": 2 }
+        ]
+      },
+      "citationRef": "camh-can-adaptt"
+    },
+    {
+      "id": "complete-cessation-screening-first",
+      "priority": 95,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Compléter l’évaluation (âge, SCA/AVC, crise psychiatrique, grossesse, CYP1A2, HSI)", "en": "Complete cessation intake (age, ACS/stroke, psych crisis, pregnancy, CYP1A2, HSI)" },
+      "rationale": {
+        "fr": "Données insuffisantes pour amorcer une pharmacothérapie ou conclure à une faible dépendance : compléter d’abord le score HSI et les dépistages de sécurité.",
+        "en": "Incomplete intake: verify age, acute CV/psychiatric exclusions, pregnancy status, CYP1A2 substrates, and full HSI items before deciding therapy."
+      },
+      "when": { "fallback": true },
+      "citationRef": "camh-can-adaptt"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "combination-nrt-regimen",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Nicotine patch + fast-acting Nicotine (gum / lozenge / inhaler / oral spray)",
+      "route": "Transdermal + Oral/Buccal",
+      "regimen": {
+        "fr": "Timbre 21 mg/24 h (6 sem.) -> 14 mg (2 sem.) -> 7 mg (2 sem.) si >= 10 cig/j (ou début 14 mg si < 10 cig/j) PLUS gomme/pastille 2–4 mg, vaporisateur 1 mg ou inhalateur 10 mg PRN pour envies aiguës",
+        "en": "Patch 21 mg/24 h (6 wk) -> 14 mg (2 wk) -> 7 mg (2 wk) if >= 10 cig/d (or 14 mg start if < 10 cig/d) PLUS PRN gum/lozenge 2–4 mg, spray 1 mg, or inhaler 10 mg for cravings"
+      },
+      "duration": { "fr": "8 à 12 semaines (jusqu’à 24 sem. si besoin)", "en": "8 to 12 weeks (extendable if needed for relapse prevention)" },
+      "cautions": {
+        "fr": "Alterner le site cutané du timbre; retirer au coucher si rêves intenses/insomnie. Pour gomme/pastille : mâcher puis parquer contre la joue, sans café ni jus 15 min avant. La TRN ne maintient pas l’induction du CYP1A2.",
+        "en": "Rotate patch sites daily; remove at bedtime if vivid dreams/insomnia occur. Chew-and-park gum/lozenge; avoid acidic drinks 15 min prior. NRT does NOT maintain CYP1A2 induction."
+      },
+      "citationRef": "camh-can-adaptt"
+    },
+    {
+      "id": "varenicline-regimen",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Varenicline",
+      "route": "PO",
+      "regimen": {
+        "fr": "0,5 mg PO DIE jours 1–3, 0,5 mg BID jours 4–7, puis 1 mg PO BID (arrêt tabagique cible jours 8–14 ou jusqu’à la semaine 5)",
+        "en": "0.5 mg PO daily days 1–3, 0.5 mg BID days 4–7, then 1 mg PO BID (target quit date days 8–14 or flexible quit up to week 5)"
+      },
+      "duration": { "fr": "12 semaines (+ 12 sem. possibles pour consolider l’abstinence)", "en": "12 weeks (optional +12 wk course to prevent relapse)" },
+      "maxDose": {
+        "fr": "Si ClCr < 30 mL/min : 0,5 mg DIE x 3 j puis 0,5 mg BID max (dialyse : 0,5 mg DIE max)",
+        "en": "If CrCl < 30 mL/min: 0.5 mg daily x 3 d then max 0.5 mg BID (hemodialysis: max 0.5 mg daily)"
+      },
+      "cautions": {
+        "fr": "Prendre avec aliments et grand verre d’eau pour limiter les nausées. Surveiller rêves vifs, insomnie et humeur/comportement (suivi 1–2 sem.).",
+        "en": "Take with food and a full glass of water to reduce nausea. Monitor sleep/vivid dreams and neuropsychiatric mood changes (1–2 wk check)."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "bupropion-sr-regimen",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Bupropion hydrochloride SR",
+      "route": "PO",
+      "regimen": {
+        "fr": "150 mg PO DIE x 3 jours, puis 150 mg PO BID (espacés d’au moins 8 h; 2e dose avant 16–17 h pour éviter l’insomnie); arrêt tabagique à 1–2 semaines",
+        "en": "150 mg PO daily x 3 days, then 150 mg PO BID (spaced >= 8 h apart; take 2nd dose late afternoon to avoid insomnia); quit date at 1–2 weeks"
+      },
+      "duration": { "fr": "7 à 12 semaines", "en": "7 to 12 weeks" },
+      "maxDose": { "fr": "300 mg/jour (150 mg BID max; max 150 mg par dose)", "en": "300 mg/day (150 mg BID max; max 150 mg per single dose)" },
+      "cautions": {
+        "fr": "CONTRE-INDIQUÉ si convulsions, trouble alimentaire, sevrage alcool/BZD, tumeur SNC ou IMAO <= 14 j; prudence en HTA non maîtrisée (surveiller la TA). Ne pas écraser ni couper; vérifier CYP2B6/2D6.",
+        "en": "CONTRAINDICATED with seizures, eating disorders, abrupt alcohol/BZD withdrawal, CNS tumor, or MAOI <= 14 d; caution in uncontrolled HTN (monitor BP). Swallow whole; check CYP2B6/2D6."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "cytisine-nhp-regimen",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Cytisine",
+      "route": "PO",
+      "regimen": {
+        "fr": "1,5 mg PO dégressif sur 25 jours : J1–3 (1 caps q2h max 6/j), J4–12 (q2,5h max 5/j), J13–16 (q3h max 4/j), J17–20 (q5h max 3/j), J21–25 (1–2/j); arrêt total <= J5",
+        "en": "1.5 mg PO 25-day step-down: D1–3 (1 cap q2h max 6/d), D4–12 (q2.5h max 5/d), D13–16 (q3h max 4/d), D17–20 (q5h max 3/d), D21–25 (1–2/d); quit completely by day 5"
+      },
+      "duration": { "fr": "25 jours", "en": "25 days" },
+      "cautions": {
+        "fr": "Produit de santé naturel sans ordonnance; éviter en grossesse, allaitement, maladie coronarienne instable, AVC récent ou avec varénicline.",
+        "en": "Authorized NHP (non-prescription); contraindicated in pregnancy/lactation, unstable CVD, recent MI/stroke, or concurrent varenicline."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "pregnancy-intermittent-nrt",
+      "line": "special-population",
+      "population": "pregnancy",
+      "medicationInn": "Nicotine intermittent fast-acting (gum / lozenge / inhaler)",
+      "route": "Buccal / Inhalation",
+      "regimen": {
+        "fr": "Soutien comportemental intensif d’abord; si échec et aval médical/obstétrical, privilégier une TRN intermittente (gomme/pastille 2 mg) plutôt que le timbre 24 h",
+        "en": "Intensive behavioral counseling first; if unsuccessful and cleared by MD/OB, prefer intermittent fast-acting NRT (2 mg gum/lozenge) over 24-hour patch"
+      },
+      "duration": { "fr": "Durée minimale efficace avec réévaluation obstétricale", "en": "Shortest effective duration under obstetric follow-up" },
+      "cautions": {
+        "fr": "Si un timbre est requis pour envies matinales sévères, retirer au coucher (16 h). Éviter varénicline, bupropion SR et cytisine.",
+        "en": "If a patch is required for severe morning cravings, remove at bedtime (16 h). Avoid varenicline, bupropion SR, and cytisine."
+      },
+      "citationRef": "camh-can-adaptt"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "behavioral-5as-and-quitline",
+      "label": {
+        "fr": "Counseling comportemental (5 A), fixation d’une date d’arrêt, gestion des déclencheurs (café, alcool, stress) et orientation vers les services gratuits J’ARRÊTE (ligne, texto, centres d’abandon du tabagisme).",
+        "en": "Behavioral counseling (5 As), formal target quit date, trigger planning (coffee, alcohol, stress), and referral to provincial Quitline services (J’ARRÊTE / Smokers’ Helpline counseling, text, and clinics)."
+      },
+      "citationRef": "camh-can-adaptt"
+    },
+    {
+      "id": "cyp1a2-monitoring-and-relapse-plan",
+      "label": {
+        "fr": "Suivi proactif des interactions CYP1A2 dès les 3 premiers jours d’arrêt et stratégies comportementales anti-rechute (retarder de 10 min, respirer profondément, boire de l’eau, se distraire).",
+        "en": "Proactive CYP1A2 de-induction checks starting within 3 days of quitting and behavioral craving strategies (Delay 10 min, Deep breathe, Drink water, Distract)."
+      },
+      "citationRef": "camh-can-adaptt"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-1-2wk-post-quit",
+      "timeframe": { "fr": "1 à 2 semaines après la date d’arrêt", "en": "1 to 2 weeks after quit date" },
+      "criteria": {
+        "fr": "Maîtrise des symptômes de sevrage, observance et tolérance (nausées, insomnie, irritation cutanée, humeur), et surveillance clinique/biologique CYP1A2 (INR, clozapinémie/effets sédatifs, théophyllinémie).",
+        "en": "Withdrawal control, adherence/tolerability (nausea, insomnia, skin irritation, mood), and CYP1A2 clinical/lab follow-up (INR, clozapine/olanzapine sedation, theophylline levels)."
+      },
+      "actionIfNotImproved": {
+        "fr": "Majorer l’appoint rapide de TRN ou ajuster la posologie/molécule si envies intenses, et aviser sans délai le prescripteur en cas de signes de toxicité CYP1A2 ou de changement d’humeur.",
+        "en": "Intensify PRN NRT support or switch agent for breakthrough cravings, and urgently alert prescriber for any CYP1A2 toxicity signs or mood deterioration."
+      },
+      "citationRef": "camh-can-adaptt"
+    },
+    {
+      "id": "followup-4-12wk-maintenance",
+      "timeframe": { "fr": "4 à 12 semaines", "en": "4 to 12 weeks" },
+      "criteria": {
+        "fr": "Maintien de l’abstinence, sevrage progressif des paliers de timbre ou évaluation d’une prolongation de la thérapie et du maintien de l’ajustement des doses CYP1A2.",
+        "en": "Sustained abstinence, patch taper completion or relapse-prevention extension, and ongoing stability of adjusted CYP1A2 medications."
+      },
+      "actionIfNotImproved": {
+        "fr": "En cas de rechute, déculpabiliser, réévaluer les déclencheurs et proposer une stratégie combinée ou différente sans retard; réajuster les substrats CYP1A2 si reprise du tabagisme actif.",
+        "en": "If relapse occurs, normalize the attempt, review triggers, offer alternative/combined therapy, and notify prescriber if active smoking resumes on CYP1A2-adjusted drugs."
+      },
+      "citationRef": "camh-can-adaptt"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "score-hsi-and-screen-911",
+      "label": { "fr": "Calculer le score HSI et exclure SCA instable, AVC, crise psychiatrique (911) et grossesse.", "en": "Calculate HSI score and screen unstable ACS, stroke, psychiatric crisis (911), and pregnancy." },
+      "citationRef": "camh-can-adaptt"
+    },
+    {
+      "id": "audit-cyp1a2-deinduction",
+      "label": { "fr": "Vérifier clozapine, olanzapine, théophylline et warfarine pour planifier la désinduction du CYP1A2 avant l’arrêt.", "en": "Check clozapine, olanzapine, theophylline, and warfarin to plan CYP1A2 de-induction before quit date." },
+      "citationRef": "camh-can-adaptt"
+    },
+    {
+      "id": "verify-bupropion-and-renal-varenicline",
+      "label": { "fr": "Exclure convulsions/troubles alimentaires/IMAO (bupropion) et ajuster la varénicline si ClCr < 30 mL/min.", "en": "Rule out seizures/eating disorders/MAOI (bupropion) and adjust varenicline if CrCl < 30 mL/min." },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "actionTemplates": [
+    {
+      "id": "record-cessation-plan",
+      "label": { "fr": "Consigner le score HSI, la thérapie, l’alerte CYP1A2 et les rendez-vous de suivi au dossier chiffré local.", "en": "Record HSI score, therapy choice, CYP1A2 plan, and follow-up dates in local encrypted file." }
+    },
+    {
+      "id": "notify-prescriber-cyp1a2",
+      "label": { "fr": "Transmettre l’avis d’amorce et d’ajustement CYP1A2 au médecin traitant / psychiatre / IPS.", "en": "Transmit cessation initiation and CYP1A2 monitoring notice to treating physician / psychiatrist / NP." }
+    }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-cessation-tabagique"
+  ]
+}

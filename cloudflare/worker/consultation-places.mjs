@@ -6,6 +6,7 @@ import { isObject, json } from './util.mjs';
 
 const PLACE_ID = /^[A-Za-z0-9_-]{5,300}$/;
 const SEARCH_LIMIT = 6;
+const HAS_ADDRESS_CUE = /\d|\b(?:rue|boul|boulevard|ave|avenue|ch|chemin|route|rang|pl|place|st|saint|sainte|qc|montreal|quebec|laval|longueuil|gatineau|sherbrooke)\b|[a-z]\d[a-z]/i;
 const DETAIL_FIELD_MASK = [
   'id', 'displayName', 'addressComponents', 'formattedAddress',
   'nationalPhoneNumber', 'internationalPhoneNumber',
@@ -117,6 +118,11 @@ export async function placesSearch(env, body, fetchImpl = fetch, { mode = 'pharm
     if (ac.error) return ac.error;
     if (ac.suggestions.length) return json(200, { ok: true, suggestions: ac.suggestions });
 
+    const foldedQuery = query.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    if (!HAS_ADDRESS_CUE.test(foldedQuery)) {
+      return json(200, { ok: true, suggestions: [] });
+    }
+
     // 2. Typing a street address ("1200 Rue ...") often returns 0 primary-type autocomplete hits;
     // searchText resolves Québec pharmacies located at or near that address/postal code.
     const txt = await textSearchPlaces(env, fetchImpl, {
@@ -158,6 +164,25 @@ function stubAddress(placeId) {
   return placeId === 'stub-pharmacie-sud'
     ? { street: '200 Rue Fictive', city: 'Montréal', province: 'QC', postalCode: 'H2X 1A2' }
     : { street: '100 Rue Fictive', city: 'Montréal', province: 'QC', postalCode: 'H2X 1A1' };
+}
+
+function stubPlace(placeId) {
+  const isPharm = placeId === 'stub-pharmacie-nord' || placeId === 'stub-pharmacie-sud';
+  const name = placeId === 'stub-pharmacie-sud'
+    ? 'Pharmacie Sud Fictive'
+    : placeId === 'stub-pharmacie-nord'
+      ? 'Pharmacie Nord Fictive'
+      : '';
+  return {
+    placeId,
+    name,
+    phone: isPharm ? (placeId === 'stub-pharmacie-sud' ? '5145550200' : '5145550100') : '',
+    formattedPhone: isPharm ? (placeId === 'stub-pharmacie-sud' ? '(514) 555-0200' : '(514) 555-0100') : '',
+    isPharmacy: isPharm,
+    operational: true,
+    businessStatus: 'OPERATIONAL',
+    googleMapsUri: '',
+  };
 }
 
 function parseAddress(result) {
@@ -223,7 +248,9 @@ export async function placesDetail(env, body, fetchImpl = fetch) {
   if (!isObject(body) || typeof body.placeId !== 'string' || !PLACE_ID.test(body.placeId)) {
     return json(400, { ok: false, code: 'request-invalid' });
   }
-  if (env.PLACES_STUB === '1') return json(200, { ok: true, address: stubAddress(body.placeId) });
+  if (env.PLACES_STUB === '1') {
+    return json(200, { ok: true, address: stubAddress(body.placeId), place: stubPlace(body.placeId) });
+  }
   try {
     const fetched = await fetchPlaceById(env, fetchImpl, body.placeId, DETAIL_FIELD_MASK);
     if (fetched.error) return fetched.error;

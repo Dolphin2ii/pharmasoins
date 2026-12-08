@@ -4,7 +4,7 @@ import { runReadiness, trustedOrigin } from '../scripts/readiness.mjs';
 
 const TOKEN = 'synthetic-reader-secret';
 const status = { officialDocuments: 42, sourceSegments: 221, candidateCount: 0, proposals: 0, sharedClinicalReady: false };
-const graph = { contextGraphId: 'aipharmagent', view: 'shared-working-memory', access: 'reader' };
+const graph = { contextGraphId: 'pharmasoins', legacyArchiveContextGraphId: 'aipharmagent', view: 'shared-working-memory', access: 'reader' };
 const item = { id: 'https://aipharmagent.com/ka/synthetic-test', type: 'https://aipharmagent.com/ontology#ClinicalCandidate', reviewStatus: 'reviewed', needsHumanReview: false, claim: 'Synthetic pharmacy reference', topic: 'pharmacy', sourceQuote: 'Synthetic pharmacy reference', sourceDocument: 'https://example.org/source' };
 
 function fixture({ evidence = [item], graphValue = graph, sse = true } = {}) {
@@ -21,7 +21,9 @@ function fixture({ evidence = [item], graphValue = graph, sse = true } = {}) {
       assert.equal(options.headers.authorization, `Bearer ${TOKEN}`);
       const body = JSON.parse(options.body);
       assert(['graph_info', 'search_evidence'].includes(body.params.name));
-      const value = body.params.name === 'graph_info' ? graphValue : { ...graph, evidence };
+      const value = body.params.name === 'graph_info'
+        ? graphValue
+        : { contextGraphId: 'aipharmagent', view: 'shared-working-memory', access: 'reader', evidence };
       const payload = { jsonrpc: '2.0', id: body.id, result: { content: [{ type: 'text', text: JSON.stringify(value) }] } };
       return sse ? new Response(`event: message\ndata: ${JSON.stringify(payload)}\n\n`, { headers: { 'content-type': 'text/event-stream' } }) : Response.json(payload);
     },

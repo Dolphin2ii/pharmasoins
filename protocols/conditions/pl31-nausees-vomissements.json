@@ -1,0 +1,669 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl31-nausees-vomissements",
+  "title": {
+    "fr": "Nausées et vomissements (hors grossesse) (PL 31 / PL 67)",
+    "en": "Nausea and Vomiting (Non-Pregnancy) (Bill 31 / Bill 67)"
+  },
+  "framework": "PL31",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["gastroenterologie", "soins-primaires", "pediatrie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Algorithme de triage clinique des nausées et vomissements aigus hors grossesse : repérage des urgences 911 (hématémèse, déshydratation sévère, abdomen aigu/FID, traumatisme crânien, acidocétose/douleur thoracique), réhydratation par SRO à petites gorgées, critères de Beers du dimenhydrinate, limite <= 5 jours du métoclopramide, dépistage QT (APES) et sérotoninergique de l’ondansétron, et restrictions cardiovasculaires de la dompéridone.",
+    "en": "Clinical triage pathway for acute non-pregnancy nausea and vomiting: screens 911 emergencies (hematemesis, severe dehydration, rigid/RLQ abdomen, head trauma, DKA/chest pain), structures small-sip ORS rehydration, and enforces Beers caution for dimenhydrinate, <= 5-day metoclopramide caps, APES QT/serotonin checks for ondansetron, and domperidone CV limits."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers l’urgence en cas d’hématémèse (sang rouge) ou vomissements marc de café, de déshydratation sévère (oligurie/anurie, confusion, léthargie, syncope), d’abdomen rigide ou douleur en fosse iliaque droite (FID), de traumatisme crânien, de douleur thoracique ou de signes d’acidocétose diabétique.",
+      "en": "Call 911 or send immediately to the emergency department for hematemesis or coffee-ground emesis, severe dehydration (oliguria, altered sensorium, syncope), rigid abdomen or right-lower-quadrant pain, head trauma, chest pain, or diabetic ketoacidosis signs."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour un triage infirmier hors des heures d’ouverture en l’absence de drapeau rouge vital, tout en amorçant de petites gorgées de SRO si tolérées.",
+      "en": "Direct to Info-Santé 811 for after-hours nursing triage when emergency flags are absent, while starting small-sip ORS hydration if tolerated."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from CPS Oral Ondansetron in Acute Gastroenteritis position statement (2018), CPS Caring for Kids / Soins de nos enfants ORS dehydration guidance (2018), APES 2024 QT-interval risk assessment tool, Health Canada DPD safety monographs (domperidone, metoclopramide, ondansetron), and OPQ Bill 31 / Bill 67 practice framework.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL31",
+    "activeLawSummary": {
+      "fr": "En vertu des activités prévues au PL 31 / PL 41 et de la modernisation sous le PL 67, le pharmacien évalue la gravité des nausées et vomissements aigus, amorce la réhydratation orale (SRO) et encadre l’usage sécuritaire des antiémétiques MVL ou prescrits selon les critères cliniques et les ordonnances actives.",
+      "en": "Under Québec Bill 31 / Bill 41 and Bill 67 modernization, pharmacists triage acute nausea and vomiting, initiate oral rehydration solution (ORS) protocols, and ensure safe OTC or prescribed antiemetic selection based on clinical eligibility and active orders."
+    },
+    "prerequisites": [
+      {
+        "id": "age-2-years-and-acute-benign-course",
+        "label": {
+          "fr": "Patient âgé de 2 ans ou plus présentant des nausées ou vomissements aigus (<= 48 h) sans signe chirurgical, neurologique ou métabolique grave.",
+          "en": "Patient aged 2 years or older with acute nausea or vomiting (<= 48 h) without surgical, neurologic, or metabolic warning signs."
+        },
+        "citationRef": "opq-pl67"
+      },
+      {
+        "id": "qt-electrolyte-and-beers-screened",
+        "label": {
+          "fr": "Dépistage systématique du risque d’allongement du QT (outil APES), des pertes électrolytiques, du risque sérotoninergique, des inhibiteurs du CYP3A4 et des critères gériatriques de Beers.",
+          "en": "Systematic screening of QT-prolongation risk (APES tool), electrolyte loss, serotonin interactions, CYP3A4 inhibitors, and geriatric Beers criteria."
+        },
+        "citationRef": "apes-qt-tool"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "infant-under-2-years",
+        "label": {
+          "fr": "Nourrisson ou enfant de moins de 2 ans (déshydratation rapide et diagnostics pédiatriques graves à exclure par un médecin).",
+          "en": "Infant or toddler under 2 years of age (rapid dehydration risk and serious pediatric differentials require physician assessment)."
+        },
+        "citationRef": "opq-pl67"
+      },
+      {
+        "id": "intractable-or-prolonged-48-72h",
+        "label": {
+          "fr": "Vomissements incoercibles > 48 à 72 h, intolérance complète aux liquides > 24 h, vomissements bilieux/fécaloïdes ou perte de poids.",
+          "en": "Intractable vomiting > 48 to 72 h, inability to retain liquids > 24 h, bilious/fecaloid emesis, or weight loss."
+        },
+        "citationRef": "cps-soins-deshydratation"
+      },
+      {
+        "id": "pregnancy-or-drug-toxicity",
+        "label": {
+          "fr": "Grossesse confirmée/suspectée (utiliser le protocole NVP gravidique), chimio/radiothérapie active sans protocole dédié ou intoxication médicamenteuse suspectée.",
+          "en": "Confirmed/suspected pregnancy (route to pregnancy NVP protocol), active chemotherapy without oncology protocol, or suspected drug toxicity."
+        },
+        "citationRef": "health-canada-dpd"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner la durée et la fréquence des vomissements, l’état d’hydratation/diurèse, l’outil QT de l’APES, les interactions CYP3A4/sérotonine, la durée maximale (<= 5 j métoclopramide) et le plan SRO.",
+        "en": "Document emesis duration/frequency, hydration/urine output, APES QT risk check, CYP3A4/serotonin screening, <= 5 d metoclopramide cap, and ORS plan."
+      },
+      {
+        "fr": "Communiquer avec le médecin traitant ou l’IPS lors d’une orientation diagnostique ou d’une prescription/ajustement antiémétique nécessitant un suivi.",
+        "en": "Notify the treating physician or NP when referring for diagnostic evaluation or coordinating prescription antiemetic therapy."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Alignement réglementaire PL 31 / PL 41 -> PL 67 (décrets 1340-2026 et 1341-2026 en vigueur le 2026-12-09) : l’évaluation et la prescription en nausées et vomissements suivent les normes OPQ et les règles RAMQ/AQPP (Règles 30/31 excluant explicitement le mal des transports, « excluant le mal des transports »).",
+      "en": "Regulatory alignment PL 31 / PL 41 -> Bill 67 (Decrees 1340-2026 and 1341-2026 effective 2026-12-09): N&V assessment and prescribing follow OPQ standards and AQPP-MSSS RAMQ Rules 30/31, which explicitly exclude motion sickness (« excluant le mal des transports »)."
+    }
+  },
+  "citations": [
+    {
+      "id": "cps-oral-ondansetron-ge",
+      "authority": "Société canadienne de pédiatrie",
+      "title": "L’utilisation d’ondansétron par voie orale au département d’urgence pour traiter les vomissements aigus liés à la gastroentérite",
+      "url": "https://www.cps.ca/fr/documents/position/ondansetron-par-voie-orale",
+      "publishedDate": "2018-12-19"
+    },
+    {
+      "id": "cps-soins-deshydratation",
+      "authority": "Société canadienne de pédiatrie (Soins de nos enfants)",
+      "title": "La déshydratation et la diarrhée chez l’enfant — Réhydratation orale (SRO)",
+      "url": "https://soinsdenosenfants.cps.ca/handouts/health-conditions-and-treatments/dehydration_and_diarrhea",
+      "publishedDate": "2018-07-01"
+    },
+    {
+      "id": "apes-qt-tool",
+      "authority": "APES",
+      "title": "Outil d’évaluation du risque d’allongement de l’intervalle QT",
+      "url": "https://www.apesquebec.org/system/files/2024-12/20241205_RPECA_outil_QT.pdf",
+      "publishedDate": "2024-12-05"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Avis et monographies d’antiémétiques (dompéridone, métoclopramide, ondansétron)",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "weight_kg",
+      "type": "number",
+      "unit": "kg",
+      "label": { "fr": "Poids du patient (kg)", "en": "Patient weight (kg)" },
+      "showWhen": { "ageMax": 17 }
+    },
+    {
+      "id": "pregnant_or_possible",
+      "type": "boolean",
+      "label": { "fr": "Grossesse confirmée ou suspectée ?", "en": "Confirmed or suspected pregnancy?" },
+      "showWhen": { "sex": ["female", "other", "undisclosed"] }
+    },
+    {
+      "id": "gi_bleed_or_severe_dehydration",
+      "type": "boolean",
+      "label": {
+        "fr": "Hématémèse (sang rouge) ou vomissements marc de café, oligurie/anurie (>= 8–12 h), confusion/léthargie ou syncope ?",
+        "en": "Hematemesis or coffee-ground emesis, oliguria/anuria (>= 8–12 h), confusion/lethargy, or syncope?"
+      }
+    },
+    {
+      "id": "surgical_neuro_dka_cardiac_alarm",
+      "type": "boolean",
+      "label": {
+        "fr": "Ventre rigide/défense ou douleur en fosse iliaque droite (FID), traumatisme crânien récent, raideur cervicale, douleur thoracique ou signes d’acidocétose (DKA) ?",
+        "en": "Rigid abdomen/guarding or right-lower-quadrant (RLQ) pain, recent head trauma, neck stiffness, chest pain, or DKA signs?"
+      }
+    },
+    {
+      "id": "bilious_fecaloid_or_persistent_48_72h",
+      "type": "boolean",
+      "label": {
+        "fr": "Vomissements incoercibles > 48–72 h, incapacité totale à garder les liquides > 24 h ou vomissements bilieux/fécaloïdes ?",
+        "en": "Intractable vomiting > 48–72 h, inability to keep fluids down > 24 h, or bilious/fecaloid emesis?"
+      }
+    },
+    {
+      "id": "high_risk_comorbidity_or_drug_toxicity",
+      "type": "boolean",
+      "label": {
+        "fr": "Toxicité médicamenteuse suspectée (lithium, digoxine, salicylates), diabète instable, chimiothérapie sans protocole ou immunodépression ?",
+        "en": "Suspected drug toxicity (lithium, digoxin, salicylates), unstable diabetes, active chemotherapy without plan, or immunosuppression?"
+      }
+    },
+    {
+      "id": "qt_risk_factors_present",
+      "type": "boolean",
+      "label": {
+        "fr": "Facteurs de risque QT selon l’outil APES (QTc long connu, cardiopathie, bradycardie, hypokaliémie/hypomagnésémie ou médicament allongeant le QT) ?",
+        "en": "APES QT prolongation risk factors (known long QTc, cardiac disease, bradycardia, hypokalemia/hypomagnesemia, or QT-prolonging drug)?"
+      }
+    },
+    {
+      "id": "serotonergic_meds_active",
+      "type": "boolean",
+      "label": {
+        "fr": "Prise d’agents sérotoninergiques (ISRS, IRSN, IMAO, triptans, tramadol, trazodone, lithium, linézolide) ?",
+        "en": "Concomitant serotonergic therapy (SSRI, SNRI, MAOI, triptans, tramadol, trazodone, lithium, linezolid)?"
+      }
+    },
+    {
+      "id": "domperidone_cv_age_cyp3a4_risk",
+      "type": "boolean",
+      "label": {
+        "fr": "Âge > 60 ans, antécédent cardiaque/QT ou prise d’un inhibiteur du CYP3A4 (clarithromycine, fluconazole, diltiazem, vérapamil, amiodarone, ritonavir) ?",
+        "en": "Age > 60 years, cardiac/QT history, or CYP3A4 inhibitor use (clarithromycin, fluconazole, diltiazem, verapamil, amiodarone, ritonavir)?"
+      }
+    },
+    {
+      "id": "metoclopramide_contraindications",
+      "type": "boolean",
+      "label": {
+        "fr": "Âge < 18 ans, maladie de Parkinson, épilepsie, antécédent de dyskinésie/dystonie, phéochromocytome ou suspicion d’occlusion GI ?",
+        "en": "Age < 18 years, Parkinson disease, epilepsy, prior tardive dyskinesia/dystonia, pheochromocytoma, or suspected GI obstruction?"
+      }
+    },
+    {
+      "id": "anticholinergic_or_elderly_risk",
+      "type": "boolean",
+      "label": {
+        "fr": "Âge >= 65 ans (critères de Beers), trouble cognitif/chutes, glaucome à angle fermé ou rétention urinaire/HBP ?",
+        "en": "Age >= 65 years (Beers criteria), cognitive decline/falls, narrow-angle glaucoma, or urinary retention/BPH?"
+      }
+    },
+    {
+      "id": "mild_moderate_uncomplicated_nv",
+      "type": "boolean",
+      "label": {
+        "fr": "Tableau aigu léger à modéré (< 48 h) compatible avec une gastro-entérite virale ou cause bénigne tolérant de petites gorgées de SRO ?",
+        "en": "Acute mild-to-moderate episode (< 48 h) consistent with viral gastroenteritis or benign cause tolerating small ORS sips?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "hematemesis-or-severe-dehydration",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Hématémèse/vomissements marc de café, oligurie/anurie, altération de conscience ou choc — urgence 911 immédiate.",
+        "en": "Hematemesis/coffee-ground emesis, oliguria/anuria, altered sensorium, or hemodynamic shock — immediate 911 emergency."
+      },
+      "when": { "questionId": "gi_bleed_or_severe_dehydration", "equals": true },
+      "citationRef": "cps-soins-deshydratation"
+    },
+    {
+      "code": "acute-abdomen-head-trauma-dka-chest",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Abdomen rigide, douleur FID, traumatisme crânien, raideur cervicale, douleur thoracique ou acidocétose (DKA) — urgence 911.",
+        "en": "Rigid abdomen, RLQ pain, head trauma, neck stiffness, chest pain, or DKA signs — immediate 911 emergency."
+      },
+      "when": { "questionId": "surgical_neuro_dka_cardiac_alarm", "equals": true },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "infant-under-2-years",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Nourrisson/enfant < 2 ans — évaluation médicale urgente requise (risque rapide de déshydratation).",
+        "en": "Infant/child < 2 years — same-day urgent physician assessment required (rapid dehydration risk)."
+      },
+      "when": { "questionId": "age_years", "lte": 1.9 },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "intractable-or-prolonged-48-72h",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Vomissements incoercibles > 48–72 h, intolérance liquidienne > 24 h ou vomissements bilieux/fécaloïdes — référence médicale le jour même.",
+        "en": "Intractable vomiting > 48–72 h, zero fluid tolerance > 24 h, or bilious/fecaloid emesis — same-day medical referral."
+      },
+      "when": { "questionId": "bilious_fecaloid_or_persistent_48_72h", "equals": true },
+      "citationRef": "cps-soins-deshydratation"
+    },
+    {
+      "code": "toxicity-or-high-risk-comorbidity",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Intoxication médicamenteuse suspectée, diabète instable ou immunodépression — évaluation médicale le jour même.",
+        "en": "Suspected drug toxicity, unstable diabetes, or immunosuppression — same-day medical assessment."
+      },
+      "when": { "questionId": "high_risk_comorbidity_or_drug_toxicity", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "pregnancy-nvp-pathway",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Grossesse confirmée ou suspectée — basculer vers le protocole dédié aux nausées et vomissements de la grossesse (PUQE-24).",
+        "en": "Confirmed or suspected pregnancy — switch to the pregnancy-specific NVP protocol (PUQE-24)."
+      },
+      "when": { "questionId": "pregnant_or_possible", "equals": true },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "apes-qt-prolongation-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Risque QT élevé (outil APES) ou hypokaliémie/hypomagnésémie — ÉVITER l’ondansétron et la dompéridone; prioriser la SRO et corriger les électrolytes.",
+        "en": "Elevated APES QT risk or electrolyte depletion — AVOID ondansetron and domperidone; prioritize ORS and electrolyte review."
+      },
+      "when": { "questionId": "qt_risk_factors_present", "equals": true },
+      "citationRef": "apes-qt-tool"
+    },
+    {
+      "code": "serotonin-toxicity-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Médicament sérotoninergique actif — dépister le syndrome sérotoninergique et éviter ou espacer étroitement l’ondansétron.",
+        "en": "Active serotonergic medication — screen for serotonin toxicity risk before considering ondansetron."
+      },
+      "when": { "questionId": "serotonergic_meds_active", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "domperidone-age-cv-cyp3a4-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Âge > 60 ans, trouble cardiaque ou inhibiteur CYP3A4 — dompéridone CONTRE-INDIQUÉE selon Santé Canada (max absolu 30 mg/j si admissible).",
+        "en": "Age > 60 y, cardiac/QT disease, or CYP3A4 inhibitor — domperidone CONTRAINDICATED per Health Canada (max 30 mg/day when eligible)."
+      },
+      "when": { "questionId": "domperidone_cv_age_cyp3a4_risk", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "elderly-beers-anticholinergic-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Âge >= 65 ans (Beers) ou risque anticholinergique — ÉVITER le dimenhydrinate (délirium, sédation, chutes, rétention urinaire).",
+        "en": "Age >= 65 y (Beers Criteria) or anticholinergic risk — AVOID dimenhydrinate (delirium, sedation, falls, urinary retention)."
+      },
+      "when": { "questionId": "anticholinergic_or_elderly_risk", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "metoclopramide-eps-td-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Contre-indication au métoclopramide (< 18 ans, Parkinson, épilepsie, SEP/occlusion) — ne pas prescrire; chez l’adulte admissible, limiter strictement à <= 5 jours.",
+        "en": "Metoclopramide contraindicated (< 18 y, Parkinson disease, epilepsy, prior EPS/TD, GI obstruction) — never exceed <= 5 days in eligible adults."
+      },
+      "when": { "questionId": "metoclopramide_contraindications", "equals": true },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-911-gi-neuro-metabolic",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence immédiate / 911", "en": "Immediate emergency / 911" },
+      "rationale": {
+        "fr": "Hémorragie digestive haute, déshydratation sévère/altération de conscience, abdomen chirurgical, trauma crânien, douleur thoracique ou acidocétose.",
+        "en": "Upper GI hemorrhage, severe dehydration/altered sensorium, acute abdomen, head trauma, chest pain, or diabetic ketoacidosis."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "cps-soins-deshydratation"
+    },
+    {
+      "id": "same-day-medical-referral",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même", "en": "Same-day medical referral" },
+      "rationale": {
+        "fr": "Enfant < 2 ans, vomissements incoercibles > 48–72 h, intolérance liquidienne > 24 h, vomissements bilieux ou suspicion de toxicité/comorbidité instable.",
+        "en": "Child < 2 years, intractable vomiting > 48–72 h, zero liquid intake > 24 h, bilious emesis, or suspected toxicity/unstable comorbidity."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "id": "route-to-pregnancy-nvp",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Basculer vers le protocole NVP de grossesse (PUQE-24)", "en": "Switch to pregnancy NVP protocol (PUQE-24)" },
+      "rationale": {
+        "fr": "Grossesse confirmée ou suspectée : appliquer la stratification PUQE-24 et les choix de première ligne périnataux.",
+        "en": "Confirmed or suspected pregnancy: apply PUQE-24 severity scoring and perinatal-safe first-line antiemetics."
+      },
+      "when": { "all": [{ "questionId": "pregnant_or_possible", "equals": true }] },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "id": "pediatric-ors-supportive-care",
+      "priority": 40,
+      "outcome": "observation-supportive",
+      "label": {
+        "fr": "Protocole SRO pédiatrique à petites gorgées (2 à 17 ans) et surveillance rapprochée",
+        "en": "Pediatric small-sip ORS protocol (2 to 17 years) and close hydration monitoring"
+      },
+      "rationale": {
+        "fr": "Chez l’enfant de >= 2 ans sans drapeau rouge, la SRO en petites gorgées fréquentes est prioritaire; éviter le métoclopramide (< 18 ans) et la dompéridone, et évaluer prudemment un avis médical si vomissements persistants.",
+        "en": "In children >= 2 y without red flags, frequent small-sip ORS is cornerstone therapy; avoid metoclopramide (< 18 y) and domperidone, and refer if oral rehydration fails."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 2, "lte": 17 },
+          { "questionId": "mild_moderate_uncomplicated_nv", "equals": true }
+        ]
+      },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "id": "adult-all-antiemetics-contraindicated-ors-only",
+      "priority": 45,
+      "outcome": "observation-supportive",
+      "label": {
+        "fr": "SRO seule sans antiémétique (contre-indications QT, métoclopramide et Beers/anticholinergique)",
+        "en": "ORS-only supportive care without antiemetics (QT, metoclopramide, and Beers/anticholinergic exclusions)"
+      },
+      "rationale": {
+        "fr": "Lorsque le risque QT (excluant ondansétron/dompéridone), les contre-indications du métoclopramide ET le risque anticholinergique/Beers (excluant dimenhydrinate) coexistent, éviter tout antiémétique et prioriser la SRO à petites gorgées avec avis MD si échec.",
+        "en": "When APES QT risk (excluding ondansetron/domperidone), metoclopramide contraindications, AND Beers/anticholinergic risk (excluding dimenhydrinate) all coexist, withhold antiemetics and manage with small-sip ORS plus MD referral if oral intake fails."
+      },
+      "when": {
+        "all": [
+          { "questionId": "qt_risk_factors_present", "equals": true },
+          { "questionId": "metoclopramide_contraindications", "equals": true },
+          { "questionId": "anticholinergic_or_elderly_risk", "equals": true }
+        ]
+      },
+      "citationRef": "apes-qt-tool"
+    },
+    {
+      "id": "adult-ors-and-safe-antiemetic",
+      "priority": 50,
+      "outcome": "initiate-therapy",
+      "label": {
+        "fr": "Réhydratation SRO + antiémétique adulte sélectionné selon QT (APES), sérotonine, CYP3A4 et Beers",
+        "en": "Adult ORS protocol + targeted antiemetic cleared for APES QT, serotonin, CYP3A4, and Beers risks"
+      },
+      "rationale": {
+        "fr": "Adulte sans drapeau rouge ni risque QT/Beers majeur : combiner SRO à petites gorgées avec dimenhydrinate (si < 65 ans) ou métoclopramide (<= 5 j) / ondansétron (si QT et sérotonine vérifiés).",
+        "en": "Adult without red flags or major QT/Beers barriers: pair small-sip ORS with dimenhydrinate (if < 65 y) or metoclopramide (<= 5 d) / ondansetron (once QT & serotonin cleared)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 18 },
+          { "questionId": "mild_moderate_uncomplicated_nv", "equals": true },
+          { "questionId": "qt_risk_factors_present", "equals": false }
+        ]
+      },
+      "citationRef": "cps-oral-ondansetron-ge"
+    },
+    {
+      "id": "adult-qt-sparing-care",
+      "priority": 60,
+      "outcome": "initiate-therapy",
+      "label": {
+        "fr": "Réhydratation SRO et option épargnant l’intervalle QT (éviter ondansétron et dompéridone)",
+        "en": "ORS hydration and QT-sparing antiemetic pathway (avoid ondansetron and domperidone)"
+      },
+      "rationale": {
+        "fr": "Risque QT positif selon l’outil APES : proscrire ondansétron et dompéridone; privilégier la SRO et envisager métoclopramide <= 5 j (si non contre-indiqué) ou dimenhydrinate si < 65 ans sans risque anticholinergique.",
+        "en": "Positive APES QT risk: avoid ondansetron and domperidone; prioritize ORS and restrict pharmacotherapy to short-course metoclopramide <= 5 d (if eligible) or non-elderly dimenhydrinate."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 18 },
+          { "questionId": "mild_moderate_uncomplicated_nv", "equals": true },
+          { "questionId": "qt_risk_factors_present", "equals": true }
+        ]
+      },
+      "citationRef": "apes-qt-tool"
+    },
+    {
+      "id": "ors-observation-fallback",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": {
+        "fr": "Protocole SRO à petites gorgées, diète douce et réévaluation sous 24–48 h",
+        "en": "Small-sip ORS hydration protocol, bland diet, and 24–48 h reassessment"
+      },
+      "rationale": {
+        "fr": "Symptômes légers ou étiologie encore incertaine sans signe de gravité; privilégier l’hydratation orale fractionnée et consulter un médecin si persistance > 48 h.",
+        "en": "Mild or undifferentiated symptoms without alarm signs; focus on fractionated oral rehydration and refer medically if persisting past 48 h."
+      },
+      "when": { "fallback": true },
+      "citationRef": "opq-pl67"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "oral-rehydration-solution",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Oral rehydration salts (WHO/balanced Na-glucose ORS)",
+      "route": "PO",
+      "regimen": {
+        "fr": "5 à 15 mL toutes les 5 à 10 minutes à la cuillère ou par petites gorgées; augmenter graduellement après 1–2 h sans vomissement (cible ~50–100 mL/kg sur 4 h si déshydratation légère-modérée)",
+        "en": "5 to 15 mL every 5 to 10 minutes via spoon, syringe, or small sips; advance slowly after 1–2 h emesis-free (target ~50–100 mL/kg over 4 h for mild-moderate deficit)"
+      },
+      "duration": { "fr": "Jusqu’à reprise d’une hydratation et alimentation normales", "en": "Until normal hydration and oral intake resume" },
+      "cautions": {
+        "fr": "Éviter les grands verres d’un coup, les jus très sucrés, boissons gazeuses et l’eau pure exclusive lors de pertes digestives importantes (risque d’hyponatrémie).",
+        "en": "Avoid large boluses, high-sugar juices, sodas, or plain water alone during active losses due to hyponatremia/osmotic diarrhea risk."
+      },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "id": "dimenhydrinate-adult-ped",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Dimenhydrinate",
+      "route": "PO / PR",
+      "regimen": {
+        "fr": "Adulte (< 65 ans) : 50 mg PO ou PR q4–6h PRN; Enfant (>= 2 ans) : 1,25 mg/kg/dose q6h PRN (seulement si indispensable en pharmacie)",
+        "en": "Adult (< 65 y): 50 mg PO or PR q4–6h PRN; Child (>= 2 y): 1.25 mg/kg/dose q6h PRN (only if clinically warranted)"
+      },
+      "duration": { "fr": "Courte durée (24 à 48 heures)", "en": "Short term (24 to 48 hours)" },
+      "maxDose": {
+        "fr": "Adulte max 300–400 mg/24 h; enfant max 5 mg/kg/24 h (2–5 ans max 75 mg/j, 6–11 ans max 150 mg/j)",
+        "en": "Adult max 300–400 mg/24 h; child max 5 mg/kg/24 h (2–5 y cap 75 mg/d, 6–11 y cap 150 mg/d)"
+      },
+      "cautions": {
+        "fr": "Critères de Beers : ÉVITER chez les >= 65 ans (délirium, sédation, chutes, effets anticholinergiques). Éviter < 2 ans, glaucome à angle fermé et HBP.",
+        "en": "Beers Criteria: AVOID in adults >= 65 y (delirium, sedation, falls, anticholinergic toxicity). Avoid < 2 y, angle-closure glaucoma, and BPH."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "metoclopramide-adult-short",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Metoclopramide",
+      "route": "PO",
+      "regimen": { "fr": "5 à 10 mg PO TID avant les repas et au coucher PRN", "en": "5 to 10 mg PO TID before meals and at bedtime PRN" },
+      "duration": { "fr": "MAXIMUM STRICT de 5 jours consécutifs", "en": "STRICT MAXIMUM of 5 consecutive days" },
+      "maxDose": { "fr": "Maximum 30 mg/24 h (0,5 mg/kg/jour); réduire de 50 % si ClCr < 40 mL/min", "en": "Maximum 30 mg/24 h (0.5 mg/kg/day); reduce 50% if CrCl < 40 mL/min" },
+      "cautions": {
+        "fr": "Risque de symptômes extrapyramidaux (dystonie aiguë, akathisie) et de dyskinésie tardive irréversible : limiter à <= 5 jours. Contre-indiqué si < 18 ans, Parkinson, épilepsie ou occlusion GI.",
+        "en": "Risk of extrapyramidal symptoms (acute dystonia, akathisia) and irreversible tardive dyskinesia: strictly cap at <= 5 days. Contraindicated in < 18 y, Parkinson disease, epilepsy, or GI obstruction."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "ondansetron-qt-screened",
+      "line": "second-line",
+      "population": "all",
+      "medicationInn": "Ondansetron",
+      "route": "PO / ODT",
+      "regimen": {
+        "fr": "Adulte : 4 à 8 mg PO/ODT q8h PRN; Enfant (>= 6 mois / >= 8 kg sous avis médical) : 0,15 mg/kg dose unique (2 mg si 8–15 kg, 4 mg si 15–30 kg)",
+        "en": "Adult: 4 to 8 mg PO/ODT q8h PRN; Child (>= 6 mo / >= 8 kg with MD clearance): 0.15 mg/kg single dose (2 mg for 8–15 kg, 4 mg for 15–30 kg)"
+      },
+      "duration": { "fr": "Dose unique ou courte durée (24 à 72 heures)", "en": "Single dose or short course (24 to 72 hours)" },
+      "maxDose": {
+        "fr": "Adulte PO/ODT : 4–8 mg q8h, max 8 mg/dose (24 mg/j); enfant >= 6 mois : 0,15 mg/kg dose unique (max 8 mg). Note Santé Canada : la limite de 16 mg vise la dose unique IV (risque QT).",
+        "en": "Adult PO/ODT: 4–8 mg q8h, max 8 mg/dose (24 mg/d); pediatric >= 6 mo: 0.15 mg/kg single dose (max 8 mg). Health Canada note: the 16 mg cap applies to single IV dosing (QT prolongation risk)."
+      },
+      "cautions": {
+        "fr": "Dépister l’allongement du QT (outil APES, hypokaliémie/hypomagnésémie fréquentes lors de vomissements) et les interactions sérotoninergiques (ISRS/IRSN/triptans/tramadol). Surveiller constipation et céphalées.",
+        "en": "Screen QT prolongation (APES tool, plus emesis-induced hypokalemia/hypomagnesemia) and serotonin syndrome risk (SSRIs/SNRIs/triptans/tramadol). Monitor for constipation and headache."
+      },
+      "citationRef": "apes-qt-tool"
+    },
+    {
+      "id": "domperidone-cv-restricted",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Domperidone",
+      "route": "PO",
+      "regimen": { "fr": "10 mg PO jusqu’à TID avant les repas", "en": "10 mg PO up to TID before meals" },
+      "duration": { "fr": "Plus courte durée nécessaire (réévaluation <= 5–7 j)", "en": "Shortest duration possible (reassess <= 5–7 d)" },
+      "maxDose": { "fr": "PLAFOND SANTÉ CANADA : max 30 mg/jour (10 mg TID)", "en": "HEALTH CANADA CAP: max 30 mg/day (10 mg TID)" },
+      "cautions": {
+        "fr": "RESTRICTIONS SANTÉ CANADA : ÉVITER chez > 60 ans, insuffisance cardiaque, QT prolongé, troubles électrolytiques, insuffisance hépatique modérée-sévère ou inhibiteurs CYP3A4 / médicaments QT.",
+        "en": "HEALTH CANADA RESTRICTIONS: AVOID if age > 60 y, heart failure, prolonged QT, electrolyte disturbances, moderate-severe hepatic impairment, or CYP3A4/QT drug interactions."
+      },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "ors-fractionated-protocol",
+      "label": {
+        "fr": "Protocole SRO à petites gorgées : attendre 15–30 minutes après un vomissement, puis administrer 5–15 mL de SRO fraîche toutes les 5–10 minutes à la cuillère ou gorgée avant d’augmenter progressivement.",
+        "en": "Small-sip ORS protocol: rest stomach 15–30 minutes after emesis, then give 5–15 mL chilled ORS every 5–10 minutes by spoon or small sip before gradually increasing volume."
+      },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "id": "bland-refeeding-and-triggers",
+      "label": {
+        "fr": "Reprendre rapidement de petits repas fades (biscottes, riz, bananes, bouillon, compote) dès tolérance; éviter caféine, alcool, laitages gras, aliments frits ou épicés et odeurs fortes.",
+        "en": "Resume small bland meals early once tolerated (crackers, rice, bananas, broth, applesauce); avoid caffeine, alcohol, fatty/fried or spicy foods, and strong odors."
+      },
+      "citationRef": "cps-soins-deshydratation"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "fu-12-24h-hydration",
+      "timeframe": { "fr": "12 à 24 heures", "en": "12 to 24 hours" },
+      "criteria": {
+        "fr": "Capacité à retenir de petites gorgées de SRO, reprise d’une diurèse claire régulière (>= 1 miction q6–8h) et diminution des vomissements.",
+        "en": "Retention of small ORS sips, regular clear urine output (>= 1 void q6–8h), and declining vomiting frequency."
+      },
+      "actionIfNotImproved": {
+        "fr": "Diriger vers l’urgence ou 911 si incapacité totale de boire, oligurie/anurie, somnolence, étourdissements ou apparition de sang/douleur abdominale.",
+        "en": "Refer to emergency / 911 if unable to keep fluids down, oliguria/anuria, lethargy, dizziness, blood, or acute abdominal pain emerges."
+      },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "id": "fu-48-72h-resolution",
+      "timeframe": { "fr": "48 à 72 heures", "en": "48 to 72 hours" },
+      "criteria": {
+        "fr": "Résolution des vomissements et retour progressif à une alimentation solide tolérée; vérifier l’arrêt du métoclopramide <= 5 jours.",
+        "en": "Resolution of vomiting and progressive return to solid intake; confirm metoclopramide stop <= 5 days."
+      },
+      "actionIfNotImproved": {
+        "fr": "Référence médicale obligatoire si persistance > 48–72 h afin d’exclure une cause organique, métabolique, infectieuse ou iatrogène.",
+        "en": "Mandatory medical referral if symptoms persist past 48–72 h to rule out structural, metabolic, infectious, or drug-induced causes."
+      },
+      "citationRef": "cps-soins-deshydratation"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "screen-911-and-infant-exclusions",
+      "label": {
+        "fr": "Écarter hématémèse, déshydratation sévère, abdomen rigide/FID, trauma crânien, DKA, douleur thoracique, grossesse et enfant < 2 ans.",
+        "en": "Exclude hematemesis, severe dehydration, rigid/RLQ abdomen, head trauma, DKA, chest pain, pregnancy, and infant < 2 years."
+      },
+      "citationRef": "cps-soins-deshydratation"
+    },
+    {
+      "id": "run-apes-qt-serotonin-beers",
+      "label": {
+        "fr": "Appliquer l’outil QT de l’APES, dépister les interactions sérotoninergiques/CYP3A4, les critères de Beers (>= 65 ans) et le plafond <= 5 j du métoclopramide.",
+        "en": "Complete APES QT screening, serotonin/CYP3A4 checks, geriatric Beers review (>= 65 y), and <= 5-day metoclopramide cap."
+      },
+      "citationRef": "apes-qt-tool"
+    },
+    {
+      "id": "verify-domperidone-limits-and-ors",
+      "label": {
+        "fr": "Respecter la limite dompéridone <= 30 mg/j (éviter > 60 ans et CYP3A4) et remettre le protocole SRO à petites gorgées.",
+        "en": "Enforce domperidone <= 30 mg/day cap (avoid > 60 y and CYP3A4 inhibitors) and teach small-sip ORS protocol."
+      },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "actionTemplates": [
+    {
+      "id": "record-nv-triage",
+      "label": {
+        "fr": "Consigner l’évaluation clinique, le bilan d’hydratation, l’outil QT de l’APES et les limites posologiques au dossier local.",
+        "en": "Document clinical triage, hydration status, APES QT check, and dosing limits in local encrypted chart."
+      }
+    },
+    {
+      "id": "notify-prescriber-or-refer",
+      "label": {
+        "fr": "Transmettre le compte rendu au médecin traitant ou à l’IPS en cas de prescription antiémétique ou de référence médicale.",
+        "en": "Send clinical summary to the treating physician or NP upon antiemetic prescribing or medical referral."
+      }
+    }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-nausees-et-vomissements"
+  ]
+}

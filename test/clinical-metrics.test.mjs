@@ -6,6 +6,7 @@ import {
   CM_PER_IN,
   KG_PER_LB,
   buildLocalPharmacyCopy,
+  buildPharmacistNoteCopy,
   buildZeroPiiAiBrief,
   calculateBmi,
   calculateBsaMosteller,
@@ -23,6 +24,7 @@ import {
   formatSmartDateInput,
   formatWeightDual,
   formatZeroPiiAiBriefText,
+  inferRelevantCalculators,
   isValidIsoDate,
   parseHeightInput,
   parseWeightInput,
@@ -497,7 +499,7 @@ test('extended clinical scores (IBW/AdjBW, BSA, CKD stage, Non-HDL, MAP, Ca corr
   assert.equal(badCa.value, null);
 });
 
-test('computeDashboardMetrics calculates FRS automatically when clinical inputs + techComplements smoking are present without manual ack', () => {
+test('computeDashboardMetrics requires explicit frsModelAcknowledged and treatedHta boolean, and emits CHD caveat when acknowledged', () => {
   const form = {
     identity: { firstName: 'Luc', lastName: 'Bouchard', dateOfBirth: '1970-01-15', sex: 'male', weightKg: 110, heightCm: 175 },
     answers: { reason: 'Suivi' },
@@ -513,7 +515,20 @@ test('computeDashboardMetrics calculates FRS automatically when clinical inputs 
     ],
     evaluation: { treatedHta: true }, // Note: frsModelAcknowledged omitted!
   };
-  const metrics = computeDashboardMetrics({ form, clinical, now: new Date('2026-12-02T12:00:00Z') });
+  const unacked = computeDashboardMetrics({ form, clinical, now: new Date('2026-12-02T12:00:00Z') });
+  assert.equal(unacked.frs.score, null);
+  assert.deepEqual(unacked.frs.missing, ['model-not-acknowledged']);
+
+  const missingHta = computeDashboardMetrics({
+    form,
+    clinical: { ...clinical, evaluation: { frsModelAcknowledged: true } }, // treatedHta omitted!
+    now: new Date('2026-12-02T12:00:00Z'),
+  });
+  assert.equal(missingHta.frs.score, null);
+  assert.ok(missingHta.frs.missing.includes('hta-treatment-required'));
+
+  const acknowledgedClinical = { ...clinical, evaluation: { treatedHta: true, frsModelAcknowledged: true } };
+  const metrics = computeDashboardMetrics({ form, clinical: acknowledgedClinical, now: new Date('2026-12-02T12:00:00Z') });
   assert.ok(metrics.frs.score > 0);
   assert.equal(metrics.clcrAdjusted.value > 0, true);
   assert.equal(metrics.ckdStage, 'G2');
@@ -521,8 +536,141 @@ test('computeDashboardMetrics calculates FRS automatically when clinical inputs 
   assert.equal(metrics.map.value, 108);
   assert.equal(metrics.eag.value, 8.5);
 
-  const brief = buildZeroPiiAiBrief({ caseCode: 'PS-1111-2222', form, clinical, metrics });
+  const brief = buildZeroPiiAiBrief({ caseCode: 'PS-1111-2222', form, clinical: acknowledgedClinical, metrics });
   assert.equal(brief.answers.smoking, 'yes');
   assert.equal(brief.clinical.allergiesPresent, true);
   assert.doesNotMatch(JSON.stringify(brief), /Bouchard|Luc/);
+
+  const localCopy = buildLocalPharmacyCopy({ caseCode: 'PS-1111-2222', form, clinical: acknowledgedClinical });
+  const pharmNote = buildPharmacistNoteCopy({ caseCode: 'PS-1111-2222', form, clinical: acknowledgedClinical });
+  assert.match(localCopy, /risque coronarien \/ CHD, table transcrite non validée/i);
+  assert.match(pharmNote, /risque coronarien \/ CHD, table transcrite non validée/i);
+});
+
+test('buildLocalPharmacyCopy and buildPharmacistNoteCopy emit clean French ERP copy without enum keys, [object Object], or placeholder noise', () => {
+  const form = {
+    identity: { firstName: 'Marc', lastName: 'Lavoie', dateOfBirth: '1980-05-12', sex: 'male' },
+    answers: {
+      category: 'consultation',
+      forSelf: 'self',
+      reason: 'Mal de gorge',
+      course: 'progressive',
+      dynamicQa: [{ question: 'Fièvre ≥ 38 °C ?', answer: 'Oui' }],
+    },
+  };
+  const soapAssessment = 'S — Subjectif :\nMal de gorge.\n\nO — Objectif :\nT° 38,2 °C.\n\nA — Analyse :\nPharyngite virale probable.\n\nP — Plan d’intervention :\nMesures de confort.';
+  const clinical = {
+    evaluation: { assessment: soapAssessment },
+    intervention: { actType: 'minor-ailment', patientSummary: 'Hydratez-vous bien.' },
+  };
+
+  const localCopy = buildLocalPharmacyCopy({ caseCode: 'PS-9000-0001', form, clinical });
+  assert.doesNotMatch(localCopy, /\[object Object\]/);
+  assert.doesNotMatch(localCopy, /\bforSelf\b/);
+  assert.doesNotMatch(localCopy, /Sexe:\s*male\b/);
+  assert.doesNotMatch(localCopy, /minor-ailment/);
+  assert.doesNotMatch(localCopy, /Non disponible|Aucun\./);
+  assert.match(localCopy, /Sexe:\s*Masculin/);
+  assert.match(localCopy, /Acte:\s*Condition mineure \/ prophylaxie/);
+  assert.match(localCopy, /A — Analyse :/);
+  assert.match(localCopy, /P — Plan d’intervention :/);
+  assert.match(localCopy, /Questions ciblées :/);
+  assert.match(localCopy, /- Fièvre ≥ 38 °C \? : Oui/);
+
+  const pharmCopy = buildPharmacistNoteCopy({ caseCode: 'PS-9000-0001', form, clinical });
+  assert.match(pharmCopy, /^NOTE CLINIQUE/);
+  assert.match(pharmCopy, /A — Analyse :/);
+  assert.match(pharmCopy, /P — Plan d’intervention :/);
+
+  const undraftedCopy = buildPharmacistNoteCopy({
+    caseCode: 'PS-9000-0001',
+    form,
+    clinical: { intervention: { actType: 'minor-ailment', patientSummary: 'Hydratez-vous bien.' } },
+  });
+  const undraftedLocal = buildLocalPharmacyCopy({
+    caseCode: 'PS-9000-0001',
+    form,
+    clinical: { intervention: { actType: 'minor-ailment', patientSummary: 'Hydratez-vous bien.' } },
+  });
+  assert.equal(undraftedCopy, undraftedLocal);
+});
+
+test('inferRelevantCalculators hides irrelevant calculators on acute minor ailments and preserves computed or contextual ones', () => {
+  const acute = inferRelevantCalculators({
+    form: { answers: { category: 'consultation', reason: 'Mal de gorge' } },
+    clinical: {},
+  });
+  assert.deepEqual(acute.visible, []);
+  assert.deepEqual(acute.optional, ['bmi', 'clcr', 'egfr', 'frs']);
+
+  const cou = inferRelevantCalculators({
+    form: { answers: { category: 'cou', reason: 'Contraception orale d’urgence' } },
+    clinical: {},
+  });
+  assert.ok(cou.visible.includes('bmi'));
+
+  const computedBmi = inferRelevantCalculators({
+    form: { identity: { weightKg: 70, heightCm: 175 }, answers: { category: 'consultation', reason: 'Mal de gorge' } },
+    clinical: {},
+    aiRelevantCalculators: [],
+  });
+  assert.deepEqual(computedBmi.visible, ['bmi']);
+
+  const computedRenal = inferRelevantCalculators({
+    form: {
+      identity: { dateOfBirth: '1970-01-15', sex: 'male', weightKg: 80, heightCm: 175 },
+      answers: { category: 'consultation', reason: 'Mal de gorge' },
+    },
+    clinical: {
+      labs: [{ analyte: 'creatinine', value: 90, unit: 'umol/L', collectedOn: '2026-12-01' }],
+    },
+    aiRelevantCalculators: [],
+  });
+  assert.ok(computedRenal.visible.includes('clcr'));
+  assert.ok(computedRenal.visible.includes('egfr'));
+});
+
+test('computeDashboardMetrics & buildZeroPiiAiBrief never coerce empty strings or null labs/vitals to zero', () => {
+  const metrics = computeDashboardMetrics({
+    form: { identity: { dateOfBirth: '1980-05-10', sex: 'female' }, answers: { reason: 'Suivi' } },
+    clinical: {
+      vitals: [{ kind: 'blood-pressure', sbp: '', dbp: null, pulse: null, glycemia: '' }],
+      labs: [
+        { analyte: 'dfge', value: '', unit: 'mL/min/1.73m2', collectedOn: '2026-12-01' },
+        { analyte: 'creatinine', value: 0, availability: 'not-available', unit: 'µmol/L', collectedOn: '2026-12-01' },
+      ],
+    },
+    now: new Date('2026-12-02T12:00:00Z'),
+  });
+  assert.equal(metrics.dfge.value, null);
+  assert.equal(metrics.ckdStage, null);
+
+  const brief = buildZeroPiiAiBrief({
+    form: { identity: { dateOfBirth: '1980-05-10', sex: 'female' }, answers: { reason: 'Suivi' } },
+    clinical: {
+      vitals: [{ kind: 'blood-pressure', sbp: '', dbp: null, pulse: null, glycemia: '' }],
+      labs: [{ analyte: 'creatinine', value: 0, availability: 'not-available', unit: 'µmol/L', collectedOn: '2026-12-01' }],
+    },
+  });
+  assert.deepEqual(brief.vitals, [{ kind: 'blood-pressure' }]);
+  assert.equal('value' in brief.labs[0], false);
+  const text = formatZeroPiiAiBriefText(brief);
+  assert.doesNotMatch(text, /pouls 0|glycémie 0/i);
+});
+
+test('calculateBmi marks pediatric patients (< 18) with pediatric-use-percentile and computeDashboardMetrics passes age', () => {
+  const ped = calculateBmi({ weightKg: 21, heightCm: 115, age: 6 });
+  assert.equal(ped.value, 15.9);
+  assert.equal(ped.category, 'pediatric-use-percentile');
+
+  const dash = computeDashboardMetrics({
+    form: {
+      identity: { dateOfBirth: '2020-05-10', sex: 'female', weightKg: 21, heightCm: 115 },
+      answers: { reason: 'Toux pédiatrique' },
+    },
+    clinical: {},
+    now: new Date('2026-12-07T12:00:00Z'),
+  });
+  assert.equal(dash.age, 6);
+  assert.equal(dash.bmi.category, 'pediatric-use-percentile');
 });

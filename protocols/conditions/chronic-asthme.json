@@ -1,0 +1,739 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "chronic-asthme",
+  "title": {
+    "fr": "Ajustement thérapeutique de l’asthme chronique",
+    "en": "Chronic Asthma Pharmacotherapy Adjustment"
+  },
+  "framework": "chronic-adjustment",
+  "category": "chronic-care",
+  "clinicalDomains": ["pneumologie", "allergie", "pediatrie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche structurée pour évaluer la maîtrise de l’asthme selon les critères SCT/GINA, repérer les signes d’exacerbation grave nécessitant le 911, éliminer la monothérapie par BACA ou sa surutilisation (>= 2 inhalateurs/an), optimiser le traitement par CSI ou budésonide-formotérol et actualiser le plan d’action écrit.",
+    "en": "Structured pathway to evaluate asthma control per CTS/GINA criteria, triage severe exacerbations requiring 911, eliminate SABA monotherapy or overuse (>= 2 canisters/year), optimize ICS or budesonide-formoterol therapy, and update the written asthma action plan."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers l’urgence en présence d’incapacité à prononcer des phrases complètes, SpO2 < 92 %, cyanose, silence auscultatoire, épuisement respiratoire, altération de la vigilance ou bronchospasme réfractaire au BACA de secours.",
+      "en": "Call 911 or go immediately to the emergency department for inability to speak full sentences, SpO2 < 92%, cyanosis, silent chest, respiratory fatigue, altered alertness, or bronchospasm refractory to rescue SABA."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour un triage infirmier hors des heures d’ouverture en cas d’aggravation subaiguë sans signe de détresse vitale.",
+      "en": "Direct to Info-Santé 811 for nurse triage after hours when subacute worsening occurs without life-threatening emergency signs."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from Canadian Thoracic Society (CTS) asthma guidelines, INESSS clinical asthma management tool (2023), Health Canada DPD respiratory monographs, and OPQ Bill 67 practice framework.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "chronic-adjustment",
+    "activeLawSummary": {
+      "fr": "Dans le cadre du projet de loi 67 et des normes de l’OPQ, le pharmacien peut évaluer la maîtrise d’un asthme déjà diagnostiqué chez un patient présentant un faible risque de détérioration à court terme, ajuster ou amorcer un traitement d’entretien approprié et assurer la liaison avec le prescripteur.",
+      "en": "Under Québec Bill 67 and OPQ standards, pharmacists may assess control in previously diagnosed asthma with low short-term deterioration risk, adjust or initiate appropriate controller therapy, and communicate updates to the treating prescriber."
+    },
+    "prerequisites": [
+      {
+        "id": "confirmed-asthma-diagnosis",
+        "label": {
+          "fr": "Diagnostic d’asthme préalablement posé par un professionnel habilité (avec spirométrie ou confirmation clinique au dossier).",
+          "en": "Prior asthma diagnosis established by an authorized clinician (with documented spirometry or clinical confirmation)."
+        },
+        "citationRef": "opq-pl67"
+      },
+      {
+        "id": "low-short-term-deterioration-risk",
+        "label": {
+          "fr": "Absence de crise aiguë menaçante et vérification préalable de l’observance, de la technique d’inhalation et des facteurs déclenchants.",
+          "en": "Absence of life-threatening acute exacerbation plus prior review of adherence, inhaler technique, and triggers."
+        },
+        "citationRef": "inesss-asthme"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "undiagnosed-dyspnea-or-wheeze",
+        "label": {
+          "fr": "Symptômes respiratoires chroniques sans diagnostic d’asthme établi ou doute diagnostique (ex. MPOC, insuffisance cardiaque) — référer au médecin.",
+          "en": "Chronic respiratory symptoms without an established asthma diagnosis or diagnostic uncertainty (e.g., COPD, heart failure) — refer to physician."
+        },
+        "citationRef": "opq-pl67"
+      },
+      {
+        "id": "preschool-or-severe-refractory",
+        "label": {
+          "fr": "Enfant de moins de 6 ans, >= 2 cures de corticostéroïdes oraux (CSO) dans la dernière année ou asthme non maîtrisé sous CSI-BALA à dose modérée/élevée — suivi médical ou pneumologique requis.",
+          "en": "Child under 6 years, >= 2 systemic corticosteroid (OCS) courses in the past year, or uncontrolled asthma despite medium/high-dose ICS-LABA — physician or specialist review required."
+        },
+        "citationRef": "cts-asthma"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner les 4 critères de maîtrise SCT/GINA, le nombre de flacons de BACA/an, l’historique de CSO, la vérification de la technique d’inhalation/chambre d’espacement, l’ajustement prescrit et le plan d’action écrit.",
+        "en": "Document the 4 CTS/GINA control criteria, annual SABA canisters dispensed, OCS history, inhaler/spacer technique check, adjusted regimen, and written asthma action plan."
+      },
+      {
+        "fr": "Transmettre un avis clinique motivé au médecin traitant ou à l’IPS lors de toute modification thérapeutique ou référence.",
+        "en": "Send a clinical summary to the treating physician or NP whenever therapy is modified or a medical referral is initiated."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Les activités élargies issues des décrets 1340-2026 et 1341-2026 entrent en vigueur le 2026-12-09. Vérifier la couverture RAMQ des dispositifs combinés CSI-formotérol et des chambres d’espacement selon les codes en vigueur.",
+      "en": "Expanded pharmacist activities under Orders 1340-2026 and 1341-2026 take effect 2026-12-09. Verify active RAMQ coverage rules for ICS-formoterol combination inhalers and valved holding chambers."
+    }
+  },
+  "citations": [
+    {
+      "id": "cts-asthma",
+      "authority": "Société canadienne de thoracologie (CTS)",
+      "title": "Canadian Thoracic Society Asthma Guidelines & Focused Mild Asthma Update",
+      "url": "https://cts-sct.ca/guidelines",
+      "publishedDate": "2021-08-01"
+    },
+    {
+      "id": "inesss-asthme",
+      "authority": "INESSS",
+      "title": "Prise en charge de l’asthme chez les enfants et les adultes — Outil d’aide à la prise en charge",
+      "url": "https://www.inesss.qc.ca/publications/repertoire-des-publications.html",
+      "publishedDate": "2023-09-25"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Monographies CSI, BALA et BACA",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "weight_kg",
+      "type": "number",
+      "unit": "kg",
+      "label": { "fr": "Poids du patient (kg)", "en": "Patient weight (kg)" },
+      "showWhen": { "ageMax": 17 }
+    },
+    {
+      "id": "confirmed_asthma_diagnosis",
+      "type": "boolean",
+      "label": { "fr": "Diagnostic d’asthme confirmé préalablement par un prescripteur autorisé ?", "en": "Prior asthma diagnosis confirmed by an authorized prescriber?" }
+    },
+    {
+      "id": "severe_exacerbation_signs",
+      "type": "boolean",
+      "label": { "fr": "Incapacité de parler en phrases complètes, SpO2 < 92 %, cyanose, silence auscultatoire ou altération de la vigilance ?", "en": "Unable to speak full sentences, SpO2 < 92%, cyanosis, silent chest, or altered alertness?" }
+    },
+    {
+      "id": "refractory_saba_response",
+      "type": "boolean",
+      "label": { "fr": "Bronchospasme ne répondant pas rapidement au BACA de secours (ou besoin répété aux <= 2 heures) ?", "en": "Bronchospasm failing to respond promptly to rescue SABA (or needed every <= 2 hours)?" }
+    },
+    {
+      "id": "daytime_symptoms_gt_2_days_wk",
+      "type": "boolean",
+      "label": { "fr": "Symptômes diurnes d’asthme > 2 jours/semaine au cours des 4 dernières semaines ?", "en": "Daytime asthma symptoms > 2 days/week over the past 4 weeks?" }
+    },
+    {
+      "id": "nighttime_waking_symptoms",
+      "type": "boolean",
+      "label": { "fr": "Réveils nocturnes ou matinaux précoces dus à l’asthme durant les 4 dernières semaines ?", "en": "Any nighttime or early-morning awakening due to asthma in the past 4 weeks?" }
+    },
+    {
+      "id": "saba_reliever_gt_2_days_wk",
+      "type": "boolean",
+      "label": { "fr": "Recours au bronchodilatateur de secours (BACA) > 2 jours/semaine (hors prévention à l’effort) ?", "en": "Reliever SABA needed > 2 days/week (excluding pre-exercise prophylaxis)?" }
+    },
+    {
+      "id": "activity_limitation",
+      "type": "boolean",
+      "label": { "fr": "Limitation des activités quotidiennes, scolaires, professionnelles ou sportives liée à l’asthme ?", "en": "Any limitation of daily, school, work, or physical activities caused by asthma?" }
+    },
+    {
+      "id": "saba_monotherapy_only",
+      "type": "boolean",
+      "label": { "fr": "Utilisation actuelle d’un BACA en monothérapie sans aucun corticostéroïde inhalé (CSI) ?", "en": "Currently using SABA monotherapy without any inhaled corticosteroid (ICS) controller?" }
+    },
+    {
+      "id": "saba_canisters_past_year",
+      "type": "number",
+      "unit": "canisters/yr",
+      "label": { "fr": "Nombre d’inhalateurs de BACA utilisés ou servis au cours des 12 derniers mois", "en": "Number of SABA canisters used or dispensed in the past 12 months" }
+    },
+    {
+      "id": "ocs_courses_past_year",
+      "type": "number",
+      "unit": "courses/yr",
+      "label": { "fr": "Nombre de cures de corticostéroïdes oraux (ou visites à l’urgence) pour asthme sur 12 mois", "en": "Number of oral corticosteroid courses (or ED visits) for asthma in the past 12 months" }
+    },
+    {
+      "id": "current_controller_regimen",
+      "type": "single-select",
+      "label": { "fr": "Traitement de fond actuel", "en": "Current asthma controller regimen" },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucun contrôleur (BACA seul)", "en": "No controller (SABA alone)" } },
+        { "value": "prn-ics-formoterol", "label": { "fr": "Budésonide-formotérol au besoin (PRN)", "en": "As-needed budesonide-formoterol (PRN)" } },
+        { "value": "low-dose-ics", "label": { "fr": "CSI quotidien à faible dose + BACA PRN", "en": "Daily low-dose ICS + PRN SABA" } },
+        { "value": "med-high-ics-laba", "label": { "fr": "CSI-BALA à dose modérée/élevée ou schéma MART", "en": "Medium/high-dose ICS-LABA or MART regimen" } },
+        { "value": "add-on-lama-or-biologic", "label": { "fr": "Trithérapie inhalée (CSI-BALA-AMPA) ou agent biologique", "en": "Triple inhaled therapy (ICS-LABA-LAMA) or biologic" } }
+      ]
+    },
+    {
+      "id": "inhaler_technique_and_adherence_ok",
+      "type": "boolean",
+      "label": { "fr": "Technique d’inhalation (avec chambre d’espacement si aérosol-doseur), rinçage buccal et observance validés ?", "en": "Proper inhaler technique (with spacer if pMDI), mouth-rinsing, and adherence verified?" }
+    },
+    {
+      "id": "pregnancy_or_lactation",
+      "type": "boolean",
+      "label": { "fr": "Grossesse en cours ou allaitement ?", "en": "Current pregnancy or breastfeeding?" },
+      "showWhen": { "sex": ["female"] }
+    },
+    {
+      "id": "current_smoker_or_trigger_exposure",
+      "type": "boolean",
+      "label": { "fr": "Tabagisme/vapotage actif ou exposition persistante à des déclencheurs (allergènes, AINS, bêtabloquants) ?", "en": "Active smoking/vaping or uncontrolled trigger exposure (allergens, NSAIDs, beta-blockers)?" }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "severe-acute-asthma-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Signes d’exacerbation asthmatique grave (phrases impossibles, SpO2 < 92 %, cyanose, silence auscultatoire) — appeler le 911.",
+        "en": "Severe asthma exacerbation signs (unable to speak sentences, SpO2 < 92%, cyanosis, silent chest) — call 911."
+      },
+      "when": { "questionId": "severe_exacerbation_signs", "equals": true },
+      "citationRef": "cts-asthma"
+    },
+    {
+      "code": "refractory-saba-bronchospasm-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Bronchospasme réfractaire au BACA de secours — orientation immédiate aux urgences (911).",
+        "en": "Bronchospasm refractory to rescue SABA — immediate emergency transport (911)."
+      },
+      "when": { "questionId": "refractory_saba_response", "equals": true },
+      "citationRef": "inesss-asthme"
+    },
+    {
+      "code": "frequent-ocs-exacerbations-refer",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Recours à >= 2 cures de corticostéroïdes oraux sur 12 mois — risque élevé d’exacerbation grave exigeant une réévaluation médicale ou spécialisée.",
+        "en": ">= 2 oral corticosteroid courses in 12 months — high risk of severe exacerbation requiring physician or specialist review."
+      },
+      "when": { "questionId": "ocs_courses_past_year", "gte": 2 },
+      "citationRef": "cts-asthma"
+    },
+    {
+      "code": "unconfirmed-asthma-diagnosis",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Absence de diagnostic d’asthme confirmé — évaluation médicale et spirométrie requises.",
+        "en": "Unconfirmed asthma diagnosis — medical evaluation and spirometry required."
+      },
+      "when": { "questionId": "confirmed_asthma_diagnosis", "equals": false },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "saba-overuse-flag",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Surutilisation du BACA (>= 2 inhalateurs/an) — marqueur majeur de maîtrise insuffisante et de risque d’exacerbation fatale.",
+        "en": "SABA overuse (>= 2 canisters/year) — major marker of poor control and severe exacerbation risk."
+      },
+      "when": { "questionId": "saba_canisters_past_year", "gte": 2 },
+      "citationRef": "cts-asthma"
+    },
+    {
+      "code": "saba-monotherapy-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Monothérapie par BACA sans CSI à éviter : amorcer une stratégie contenant un CSI selon la SCT et l’INESSS.",
+        "en": "SABA monotherapy without ICS should be avoided: initiate an ICS-containing strategy per CTS and INESSS."
+      },
+      "when": { "questionId": "saba_monotherapy_only", "equals": true },
+      "citationRef": "inesss-asthme"
+    },
+    {
+      "code": "pregnancy-asthma-stability",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Grossesse ou allaitement : maintenir la maîtrise de l’asthme et privilégier le budésonide (ne pas réduire le CSI; réévaluer rapidement si aggravation).",
+        "en": "Pregnancy or lactation: maintain tight asthma control and prefer budesonide (avoid stepping down ICS; reassess promptly if worsening)."
+      },
+      "when": { "questionId": "pregnancy_or_lactation", "equals": true },
+      "citationRef": "inesss-asthme"
+    },
+    {
+      "code": "smoking-or-trigger-bronchospasm-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Tabagisme/vapotage ou déclencheurs actifs : vérifier AINS (AAS/ibuprofène) et bêtabloquants (risque de bronchospasme) et soutenir l’évitement/cessation.",
+        "en": "Active smoking/vaping or triggers: screen NSAIDs (ASA/ibuprofen) and beta-blockers for bronchospasm risk and support cessation/avoidance."
+      },
+      "when": { "questionId": "current_smoker_or_trigger_exposure", "equals": true },
+      "citationRef": "cts-asthma"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "cts-gina-asthma-control",
+      "name": {
+        "fr": "Évaluation de la maîtrise de l’asthme (SCT / GINA)",
+        "en": "Asthma Symptom Control Assessment (CTS / GINA)"
+      },
+      "description": {
+        "fr": "Compte les quatre critères cliniques des 4 dernières semaines pour classer l’asthme en bien maîtrisé, partiellement maîtrisé ou non maîtrisé.",
+        "en": "Counts the four symptom-control criteria over the past 4 weeks to classify asthma as well-controlled, partly controlled, or uncontrolled."
+      },
+      "citationRef": "cts-asthma",
+      "items": [
+        {
+          "id": "ctrl-daytime",
+          "questionId": "daytime_symptoms_gt_2_days_wk",
+          "label": { "fr": "Symptômes diurnes > 2 jours/semaine (+1)", "en": "Daytime symptoms > 2 days/week (+1)" },
+          "points": 1,
+          "when": { "questionId": "daytime_symptoms_gt_2_days_wk", "equals": true }
+        },
+        {
+          "id": "ctrl-nocturnal",
+          "questionId": "nighttime_waking_symptoms",
+          "label": { "fr": "Réveil nocturne dû à l’asthme (+1)", "en": "Nighttime waking due to asthma (+1)" },
+          "points": 1,
+          "when": { "questionId": "nighttime_waking_symptoms", "equals": true }
+        },
+        {
+          "id": "ctrl-saba",
+          "questionId": "saba_reliever_gt_2_days_wk",
+          "label": { "fr": "BACA de secours > 2 jours/semaine (+1)", "en": "SABA reliever use > 2 days/week (+1)" },
+          "points": 1,
+          "when": { "questionId": "saba_reliever_gt_2_days_wk", "equals": true }
+        },
+        {
+          "id": "ctrl-activity",
+          "questionId": "activity_limitation",
+          "label": { "fr": "Limitation des activités (+1)", "en": "Activity limitation (+1)" },
+          "points": 1,
+          "when": { "questionId": "activity_limitation", "equals": true }
+        }
+      ],
+      "bands": [
+        {
+          "id": "well-controlled",
+          "minScore": 0,
+          "maxScore": 0,
+          "label": { "fr": "Bien maîtrisé (0 critère)", "en": "Well-controlled (0 criteria)" },
+          "recommendation": {
+            "fr": "Maintenir le traitement de fond contenant un CSI; consolider la technique d’inhalation, l’évitement des déclencheurs et le plan d’action écrit.",
+            "en": "Maintain ICS-containing controller therapy; reinforce inhaler technique, trigger avoidance, and the written asthma action plan."
+          }
+        },
+        {
+          "id": "partly-controlled",
+          "minScore": 1,
+          "maxScore": 2,
+          "label": { "fr": "Partiellement maîtrisé (1 à 2 critères)", "en": "Partly controlled (1 to 2 criteria)" },
+          "recommendation": {
+            "fr": "Vérifier d’abord l’observance, la technique d’inhalation et les déclencheurs; envisager une majoration de palier (CSI ou MART).",
+            "en": "Check adherence, inhaler technique, and triggers first; consider stepping up controller therapy (ICS or MART)."
+          }
+        },
+        {
+          "id": "uncontrolled",
+          "minScore": 3,
+          "maxScore": 4,
+          "label": { "fr": "Non maîtrisé (3 à 4 critères)", "en": "Uncontrolled (3 to 4 criteria)" },
+          "recommendation": {
+            "fr": "Optimiser sans délai le palier thérapeutique après validation de la technique et de l’observance, actualiser le plan d’action et réévaluer rapidement.",
+            "en": "Promptly step up controller therapy after confirming technique and adherence, update the written action plan, and schedule early reassessment."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "asthma-emergency-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence 911 — Exacerbation asthmatique sévère", "en": "Call 911 — Severe asthma exacerbation" },
+      "rationale": {
+        "fr": "Détresse respiratoire aiguë, désaturation < 92 %, incapacité à parler en phrases complètes ou bronchospasme réfractaire au BACA.",
+        "en": "Acute respiratory distress, SpO2 < 92%, inability to speak full sentences, or bronchospasm refractory to rescue SABA."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "cts-asthma"
+    },
+    {
+      "id": "asthma-refer-undiagnosed-or-preschool",
+      "priority": 20,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Référence médicale — Diagnostic à confirmer ou enfant < 6 ans", "en": "Medical referral — Unconfirmed diagnosis or age < 6 years" },
+      "rationale": {
+        "fr": "L’ajustement d’une thérapie chronique sous le PL 67 exige un diagnostic médical établi; les enfants d’âge préscolaire requièrent une supervision médicale.",
+        "en": "Chronic therapy adjustment under Bill 67 requires a confirmed diagnosis; preschool children require physician-directed care."
+      },
+      "when": {
+        "any": [
+          { "questionId": "confirmed_asthma_diagnosis", "equals": false },
+          { "questionId": "age_years", "lte": 5 }
+        ]
+      },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "id": "asthma-refer-frequent-ocs",
+      "priority": 30,
+      "outcome": "refer-specialist",
+      "label": { "fr": "Orientation médicale / pneumologie — Exacerbations répétées (>= 2 CSO/an)", "en": "Physician / specialist referral — Frequent exacerbations (>= 2 OCS/yr)" },
+      "rationale": {
+        "fr": "Deux cures ou plus de corticostéroïdes oraux en 12 mois signalent un asthme à haut risque nécessitant une évaluation médicale ou spécialisée.",
+        "en": "Two or more systemic corticosteroid courses in 12 months indicate high-risk asthma requiring physician or pulmonology assessment."
+      },
+      "when": { "any": [{ "questionId": "ocs_courses_past_year", "gte": 2 }] },
+      "citationRef": "cts-asthma"
+    },
+    {
+      "id": "asthma-refer-refractory-step4-5",
+      "priority": 35,
+      "outcome": "refer-specialist",
+      "label": { "fr": "Référence spécialisée — Asthme non maîtrisé malgré palier élevé", "en": "Specialist referral — Uncontrolled asthma despite high-step therapy" },
+      "rationale": {
+        "fr": "Un asthme demeurant non maîtrisé (>= 3 critères) malgré un CSI-BALA à dose modérée/élevée ou une trithérapie exige un bilan phénotypique spécialisé.",
+        "en": "Asthma remaining uncontrolled (>= 3 criteria) despite medium/high-dose ICS-LABA or triple therapy warrants specialist phenotyping."
+      },
+      "when": {
+        "all": [
+          { "questionId": "current_controller_regimen", "in": ["med-high-ics-laba", "add-on-lama-or-biologic"] },
+          { "calculatorId": "cts-gina-asthma-control", "gte": 3 }
+        ]
+      },
+      "citationRef": "inesss-asthme"
+    },
+    {
+      "id": "asthma-pediatric-6-11-saba-to-daily-ics",
+      "priority": 40,
+      "outcome": "adjust-therapy",
+      "label": {
+        "fr": "6–11 ans : remplacer le BACA seul / surutilisé (>= 2/an) par un CSI quotidien d’entretien",
+        "en": "Ages 6–11 y: transition SABA monotherapy or overuse (>= 2/yr) to daily ICS maintenance"
+      },
+      "rationale": {
+        "fr": "Chez l’enfant de 6 à 11 ans, le budésonide-formotérol 200/6 mcg PRN/MART n’est pas approuvé au Canada : instaurer un CSI quotidien régulier (daily-ics-maintenance) avec BACA PRN et chambre d’espacement.",
+        "en": "In ages 6–11 y, budesonide-formoterol 200/6 mcg PRN/MART is not approved in Canada: transition from SABA monotherapy/overuse to regular daily ICS maintenance (daily-ics-maintenance) plus PRN SABA and spacer."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 6 },
+          { "questionId": "age_years", "lte": 11 }
+        ],
+        "any": [
+          { "questionId": "saba_monotherapy_only", "equals": true },
+          { "questionId": "saba_canisters_past_year", "gte": 2 }
+        ]
+      },
+      "citationRef": "inesss-asthme"
+    },
+    {
+      "id": "asthma-correct-saba-monotherapy-or-overuse",
+      "priority": 42,
+      "outcome": "adjust-therapy",
+      "label": {
+        "fr": ">= 12 ans : remplacer le BACA seul / surutilisé (>= 2/an) par budésonide-formotérol ou CSI",
+        "en": "Ages >= 12 y: replace SABA monotherapy / overuse (>= 2/yr) with budesonide-formoterol or ICS"
+      },
+      "rationale": {
+        "fr": "À partir de 12 ans, la monothérapie par BACA ou >= 2 inhalateurs/an impose un traitement contenant un CSI : budésonide-formotérol 200/6 mcg PRN/MART (approuvé >= 12 ans) ou CSI quotidien + BACA PRN.",
+        "en": "For ages >= 12 y, SABA monotherapy or >= 2 canisters/yr requires ICS-containing therapy: budesonide-formoterol 200/6 mcg PRN/MART (approved >= 12 y in Canada) or daily low-dose ICS + PRN SABA."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 12 }
+        ],
+        "any": [
+          { "questionId": "saba_monotherapy_only", "equals": true },
+          { "questionId": "saba_canisters_past_year", "gte": 2 }
+        ]
+      },
+      "citationRef": "cts-asthma"
+    },
+    {
+      "id": "asthma-optimize-technique-before-stepup",
+      "priority": 50,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Corriger d’abord technique d’inhalation, observance et déclencheurs", "en": "Correct inhaler technique, adherence, and triggers before step-up" },
+      "rationale": {
+        "fr": "Avant d’augmenter le palier d’un patient déjà sous CSI, valider la technique d’inhalation avec chambre d’espacement, le rinçage buccal et la prise régulière.",
+        "en": "Before escalating an existing ICS regimen, address faulty inhaler/spacer technique, mouth-rinsing, non-adherence, and trigger exposures."
+      },
+      "when": {
+        "all": [
+          { "questionId": "inhaler_technique_and_adherence_ok", "equals": false },
+          { "calculatorId": "cts-gina-asthma-control", "gte": 1 }
+        ]
+      },
+      "citationRef": "inesss-asthme"
+    },
+    {
+      "id": "asthma-step-up-controller",
+      "priority": 60,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Majorer le traitement de fond (CSI / MART >= 12 ans / CSI-BALA) et mettre à jour le plan d’action", "en": "Step up controller therapy (ICS / MART >= 12 y / ICS-LABA) and update action plan" },
+      "rationale": {
+        "fr": "Asthme partiellement ou non maîtrisé malgré une technique et une observance adéquates; passer au palier supérieur selon l’âge (6–11 ans : CSI ou CSI-BALA pédiatrique; >= 12 ans : MART ou CSI-BALA).",
+        "en": "Partly controlled or uncontrolled asthma despite verified technique and adherence; step up per age (6–11 y: daily ICS or pediatric ICS-LABA; >= 12 y: MART or ICS-LABA)."
+      },
+      "when": {
+        "all": [
+          { "calculatorId": "cts-gina-asthma-control", "gte": 1 },
+          { "questionId": "inhaler_technique_and_adherence_ok", "equals": true }
+        ]
+      },
+      "citationRef": "inesss-asthme"
+    },
+    {
+      "id": "asthma-pregnancy-stability-caution",
+      "priority": 70,
+      "outcome": "observation-supportive",
+      "label": {
+        "fr": "Grossesse / allaitement — Maintenir le CSI (budésonide privilégié) et surveiller la maîtrise",
+        "en": "Pregnancy / lactation — Maintain ICS (budesonide preferred) and monitor asthma stability"
+      },
+      "rationale": {
+        "fr": "Pendant la grossesse ou l’allaitement, ne pas réduire le CSI d’entretien; privilégier le budésonide si amorce/ajustement et réévaluer rapidement pour prévenir l’hypoxie materno-fœtale.",
+        "en": "During pregnancy or lactation, avoid stepping down ICS maintenance; prefer budesonide if initiating or adjusting and monitor closely to prevent maternal-fetal hypoxia."
+      },
+      "when": {
+        "any": [
+          { "questionId": "pregnancy_or_lactation", "equals": true }
+        ]
+      },
+      "citationRef": "inesss-asthme"
+    },
+    {
+      "id": "asthma-smoking-and-trigger-counseling",
+      "priority": 75,
+      "outcome": "observation-supportive",
+      "label": {
+        "fr": "Tabagisme / déclencheurs — Dépister AINS/bêtabloquants et soutenir la cessation",
+        "en": "Smoking / triggers — Screen NSAIDs/beta-blockers and provide cessation/avoidance counseling"
+      },
+      "rationale": {
+        "fr": "Tabac/vapotage ou déclencheurs actifs réduisent la réponse aux CSI et favorisent les crises : vérifier AINS/bêtabloquants au profil, réduire les allergènes et offrir un soutien à l’arrêt tabagique.",
+        "en": "Smoking/vaping or persistent triggers blunt ICS response and provoke exacerbations: screen profile for NSAIDs/beta-blockers, mitigate allergens, and support cessation."
+      },
+      "when": {
+        "any": [
+          { "questionId": "current_smoker_or_trigger_exposure", "equals": true }
+        ]
+      },
+      "citationRef": "cts-asthma"
+    },
+    {
+      "id": "asthma-well-controlled-maintain",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Asthme bien maîtrisé — poursuivre le traitement et renforcer le plan d’action", "en": "Well-controlled asthma — maintain controller therapy and reinforce action plan" },
+      "rationale": {
+        "fr": "Aucun critère de non-maîtrise ni surutilisation de BACA; maintenir la dose minimale efficace de CSI et revoir le plan d’action périodiquement.",
+        "en": "Zero symptom-control flags and no SABA overuse; maintain lowest effective ICS regimen and periodically review the action plan."
+      },
+      "when": { "fallback": true },
+      "citationRef": "cts-asthma"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "budesonide-formoterol-prn-mart",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Budesonide / Formoterol",
+      "route": "Inhalation",
+      "regimen": {
+        "fr": "12 ans et plus seulement — Asthme léger : 200/6 mcg (160/4,5 mcg délivré) 1 inh PRN; modéré (MART) : 1–2 inh BID + 1 inh PRN",
+        "en": "Ages >= 12 y only — Mild asthma: 200/6 mcg (160/4.5 mcg delivered) 1 puff PRN; moderate (MART): 1–2 puffs BID + 1 puff PRN"
+      },
+      "duration": { "fr": "Entretien chronique (réévaluation aux 4–12 semaines)", "en": "Chronic maintenance (reassess at 4–12 weeks)" },
+      "maxDose": { "fr": "Max 8 inh/jour en routine (jusqu’à 12 inh/jour ponctuellement selon monographie; non approuvé < 12 ans)", "en": "Max 8 puffs/day routine (up to 12 puffs/day short-term per monograph; not approved < 12 y)" },
+      "cautions": {
+        "fr": "Approuvé uniquement >= 12 ans au Canada pour secours/MART (chez 6–11 ans sous BACA seul, préférer daily-ics-maintenance). Rincer/recracher après doses régulières; vérifier QTc et bêtabloquants.",
+        "en": "Approved only for ages >= 12 y in Canada as reliever/MART (for ages 6–11 y on SABA alone, transition to daily-ics-maintenance). Rinse/spit after scheduled doses; check QTc and beta-blockers."
+      },
+      "citationRef": "cts-asthma"
+    },
+    {
+      "id": "daily-ics-maintenance",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Budesonide / Fluticasone propionate / Ciclesonide",
+      "route": "Inhalation",
+      "regimen": {
+        "fr": "6–11 ans (1er choix si BACA seul) ou >= 12 ans : faible dose quotidienne — budésonide 200–400 mcg/j, fluticasone 100–200 mcg/j (6–11 ans) ou 100–250 mcg/j (>= 12 ans), ciclésonide 100–200 mcg/j + BACA PRN",
+        "en": "Ages 6–11 y (first choice over SABA alone) or >= 12 y: low daily dose — budesonide 200–400 mcg/d, fluticasone 100–200 mcg/d (6–11 y) or 100–250 mcg/d (>= 12 y), ciclesonide 100–200 mcg/d + PRN SABA"
+      },
+      "duration": { "fr": "Entretien chronique quotidien", "en": "Daily chronic maintenance" },
+      "maxDose": {
+        "fr": "6–11 ans (plafond modéré SCT/INESSS) : budésonide 800 mcg/j, fluticasone 400 mcg/j, ciclésonide 200–400 mcg/j (200 mcg/j monogr.). >= 12 ans : budésonide 800 mcg/j (max monogr. 2400), fluticasone 500 mcg/j (max 2000), ciclésonide 400 mcg/j (max 800); > modéré = avis spécialisé.",
+        "en": "Ages 6–11 y (CTS/INESSS medium ceiling): budesonide 800 mcg/d, fluticasone 400 mcg/d, ciclesonide 200–400 mcg/d (200 mcg/d monograph). Ages >= 12 y: budesonide 800 mcg/d (monograph max 2400), fluticasone 500 mcg/d (max 2000), ciclesonide 400 mcg/d (max 800); above medium = specialist review."
+      },
+      "cautions": {
+        "fr": "Toujours associer une chambre d’espacement aux aérosols-doseurs (pMDI) et rincer la bouche après chaque dose pour prévenir la candidose orale; surveiller la croissance pédiatrique.",
+        "en": "Always pair pMDIs with a valved holding chamber (spacer) and rinse mouth after every dose to prevent oral thrush; track pediatric growth."
+      },
+      "citationRef": "inesss-asthme"
+    },
+    {
+      "id": "ics-laba-maintenance",
+      "line": "second-line",
+      "population": "all",
+      "medicationInn": "Fluticasone / Salmeterol or Fluticasone furoate / Vilanterol",
+      "route": "Inhalation",
+      "regimen": {
+        "fr": "CSI-BALA quotidien si non maîtrisé sous CSI seul : fluticasone/salmétérol 100/50 mcg BID (4–11 ans) ou 250/50 mcg BID (>= 12 ans), ou fluticasone furoate/vilantérol (>= 18 ans)",
+        "en": "Daily ICS-LABA if uncontrolled on ICS alone: fluticasone/salmeterol 100/50 mcg BID (ages 4–11 y) or 250/50 mcg BID (>= 12 y), or fluticasone furoate/vilanterol (adults >= 18 y)"
+      },
+      "duration": { "fr": "Entretien chronique quotidien", "en": "Daily chronic maintenance" },
+      "cautions": {
+        "fr": "Ne jamais utiliser un BALA sans CSI dans l’asthme (risque d’exacerbation grave); combiner à un BACA PRN si le BALA n’est pas le formotérol.",
+        "en": "Never use LABA without ICS in asthma (severe exacerbation risk); pair with PRN SABA if the LABA is not formoterol."
+      },
+      "citationRef": "cts-asthma"
+    },
+    {
+      "id": "salbutamol-rescue",
+      "line": "supportive",
+      "population": "all",
+      "medicationInn": "Salbutamol",
+      "route": "Inhalation",
+      "regimen": {
+        "fr": "100 mcg/inh : 1 à 2 inhalations PRN aux 4–6 h pour soulagement rapide (ou 15 min avant l’effort), uniquement avec un CSI au dossier",
+        "en": "100 mcg/puff: 1 to 2 puffs PRN q4–6h for symptom relief (or 15 min pre-exercise), only alongside an ICS controller"
+      },
+      "duration": { "fr": "Au besoin", "en": "As needed" },
+      "maxDose": { "fr": "Max 8 inhalations/jour sans réévaluation urgente", "en": "Max 8 puffs/day without urgent clinical reassessment" },
+      "cautions": {
+        "fr": "Tout besoin > 2 j/semaine ou >= 2 inhalateurs/an impose une réévaluation du traitement anti-inflammatoire de fond.",
+        "en": "Use > 2 days/week or >= 2 canisters/year requires stepping up underlying anti-inflammatory controller therapy."
+      },
+      "citationRef": "cts-asthma"
+    },
+    {
+      "id": "budesonide-pregnancy",
+      "line": "special-population",
+      "population": "pregnancy",
+      "medicationInn": "Budesonide",
+      "route": "Inhalation",
+      "regimen": {
+        "fr": "Maintenir ou optimiser le CSI quotidien (budésonide privilégié) pour préserver la maîtrise pendant la grossesse et l’allaitement",
+        "en": "Continue or optimize daily ICS (budesonide preferred) to maintain asthma control throughout pregnancy and lactation"
+      },
+      "duration": { "fr": "Pendant toute la grossesse et l’allaitement", "en": "Throughout pregnancy and lactation" },
+      "cautions": {
+        "fr": "Un asthme mal maîtrisé expose la mère et le fœtus à un risque hypoxique supérieur au traitement inhalé.",
+        "en": "Uncontrolled asthma poses a greater maternal and fetal hypoxic risk than inhaled corticosteroid therapy."
+      },
+      "citationRef": "inesss-asthme"
+    },
+    {
+      "id": "tiotropium-or-montelukast-addon",
+      "line": "second-line",
+      "population": "all",
+      "medicationInn": "Tiotropium or Montelukast",
+      "route": "Inhalation / PO",
+      "regimen": {
+        "fr": "Tiotropium 2,5 mcg 2 inh DIE en ajout au CSI-BALA, ou montélukast 10 mg PO DIE (4–5 mg en pédiatrie) si intolérance/rhinite associée",
+        "en": "Tiotropium 2.5 mcg 2 puffs daily added to ICS-LABA, or montelukast 10 mg PO daily (4–5 mg pediatric) if ICS-intolerant/allergic rhinitis"
+      },
+      "duration": { "fr": "Entretien chronique selon réponse", "en": "Chronic maintenance per response" },
+      "cautions": {
+        "fr": "Surveiller les effets neuropsychiatriques sous montélukast (mise en garde Santé Canada) et les effets anticholinergiques sous tiotropium.",
+        "en": "Screen for neuropsychiatric adverse effects with montelukast (Health Canada advisory) and anticholinergic effects with tiotropium."
+      },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "spacer-and-mouth-rinsing",
+      "label": {
+        "fr": "Démontrer la technique d’inhalation, prescrire une chambre d’espacement pour les aérosols-doseurs (pMDI) et rappeler de se rincer la bouche puis recracher après chaque dose de CSI.",
+        "en": "Demonstrate inhaler technique, provide a valved holding chamber for pMDIs, and counsel patients to rinse and spit after every ICS dose."
+      },
+      "citationRef": "inesss-asthme"
+    },
+    {
+      "id": "written-asthma-action-plan",
+      "label": {
+        "fr": "Remettre et expliquer un plan d’action écrit pour l’asthme précisant les zones verte, jaune et rouge ainsi que les signes exigeant le 911.",
+        "en": "Provide and review a written asthma action plan detailing green, yellow, and red zones plus specific 911 emergency signs."
+      },
+      "citationRef": "inesss-asthme"
+    },
+    {
+      "id": "trigger-avoidance-and-smoking",
+      "label": {
+        "fr": "Soutenir l’arrêt du tabagisme et du vapotage, limiter l’exposition aux allergènes/irritants professionnels et vérifier l’innocuité des AINS ou bêtabloquants.",
+        "en": "Support tobacco and vaping cessation, minimize indoor/occupational allergen exposure, and screen NSAIDs or beta-blockers for bronchospasm risk."
+      },
+      "citationRef": "cts-asthma"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-early-1-2w",
+      "timeframe": { "fr": "1 à 2 semaines si changement récent ou post-exacerbation", "en": "1 to 2 weeks after recent step-up or post-exacerbation" },
+      "criteria": { "fr": "Régression des symptômes nocturnes et baisse du recours au bronchodilatateur de secours.", "en": "Resolution of nocturnal symptoms and declining rescue bronchodilator frequency." },
+      "actionIfNotImproved": { "fr": "Réévaluer l’observance et la technique; orienter rapidement vers un médecin si persistance.", "en": "Recheck adherence and technique; refer promptly to a physician if symptoms persist." },
+      "citationRef": "inesss-asthme"
+    },
+    {
+      "id": "followup-4-12w",
+      "timeframe": { "fr": "4 à 12 semaines après tout ajustement thérapeutique", "en": "4 to 12 weeks after any pharmacotherapy adjustment" },
+      "criteria": { "fr": "Atteinte d’un score de maîtrise SCT/GINA = 0, consommation BACA < 2 inhalateurs/an et bonne tolérance buccale.", "en": "Achievement of CTS/GINA control score = 0, SABA use < 2 canisters/yr, and good local tolerability." },
+      "actionIfNotImproved": { "fr": "Vérifier technique et déclencheurs, ajuster le palier si admissible ou référer au prescripteur.", "en": "Review technique and triggers, adjust therapy if eligible, or refer to the prescriber." },
+      "citationRef": "cts-asthma"
+    },
+    {
+      "id": "followup-3-6m-maintenance",
+      "timeframe": { "fr": "Tous les 3 à 6 mois en entretien stable", "en": "Every 3 to 6 months during stable maintenance" },
+      "criteria": { "fr": "Maintien de la maîtrise sans CSO, suivi de la croissance pédiatrique et mise à jour des vaccins (PIQ).", "en": "Sustained control without OCS, pediatric growth tracking, and updated PIQ immunizations." },
+      "actionIfNotImproved": { "fr": "Reconsidérer l’observance, les comorbidités (rhinite, RGO) ou une révision médicale.", "en": "Reassess adherence, comorbidities (rhinitis, GERD), or coordinate medical reassessment." },
+      "citationRef": "inesss-asthme"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "verify-red-flags", "label": { "fr": "Exclure tout signe d’exacerbation grave (911) et vérifier l’existence d’un diagnostic établi.", "en": "Rule out severe acute exacerbation (911) and verify an established asthma diagnosis." }, "citationRef": "cts-asthma" },
+    { "id": "verify-control-and-saba", "label": { "fr": "Calculer le score SCT/GINA (4 critères) et compter les flacons de BACA et cures de CSO sur 12 mois.", "en": "Score the 4 CTS/GINA control criteria and count 12-month SABA canisters and OCS courses." }, "citationRef": "inesss-asthme" },
+    { "id": "verify-technique-and-plan", "label": { "fr": "Valider la technique avec chambre d’espacement, le rinçage buccal et le plan d’action écrit.", "en": "Verify inhaler/spacer technique, mouth-rinsing, and written asthma action plan." }, "citationRef": "opq-pl67" }
+  ],
+  "actionTemplates": [
+    { "id": "record-clinical-note", "label": { "fr": "Consigner le score de maîtrise SCT, la revue BACA/CSO et l’ajustement au dossier chiffré local.", "en": "Record CTS control score, SABA/OCS history, and therapy adjustment in local encrypted chart." } },
+    { "id": "notify-prescriber", "label": { "fr": "Transmettre le compte rendu d’ajustement ou de référence au médecin traitant / IPS.", "en": "Transmit adjustment or referral summary to treating physician / NP." } }
+  ],
+  "externalCatalogRefs": [
+    "appsq-boite-a-outils-asthme",
+    "societe-canadienne-de-thoracologie-cts-guidelines"
+  ]
+}

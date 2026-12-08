@@ -1,0 +1,705 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-dyspepsie-reflux",
+  "title": {
+    "fr": "Dyspepsie et reflux gastro-œsophagien (RGO) — PL 41 / PL 67",
+    "en": "Dyspepsia and Gastroesophageal Reflux (GERD) — Bill 41 / Bill 67"
+  },
+  "framework": "PL41",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["gastroenterologie", "soins-primaires", "geriatrie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Triage clinique de la dyspepsie et du RGO chez l’adulte afin d’exclure d’emblée un syndrome coronarien aigu (911) et les signaux d’alarme digestifs (dont apparition inaugurale > 55–60 ans), d’encadrer antiacides, alginates, anti-H2 (ajustement ClCr < 50 mL/min) ou IPP de courte durée (revue clopidogrel/CYP2C19 et risques à long terme) et d’amorcer la déprescription selon l’INESSS et Deprescribing.org.",
+    "en": "Clinical triage of adult dyspepsia and GERD to rule out acute coronary syndrome (911) and GI alarm signs (including new onset > 55–60 yr), guide antacids, alginates, H2RAs (famotidine CrCl < 50 adjustment), or short-course PPIs (clopidogrel/CYP2C19 and long-term harm review), and structure PPI deprescribing tapers per INESSS and Deprescribing.org."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers l’urgence en présence de douleur ou oppression thoracique rétrosternale (surtout à l’effort ou irradiant au bras/mâchoire/dos), dyspnée, diaphorèse, syncope, hématémèse, méléna ou vomissements incoercibles.",
+      "en": "Call 911 or refer immediately to emergency care for substernal chest pain/pressure (especially exertional or radiating to arm/jaw/back), dyspnea, diaphoresis, syncope, hematemesis, melena, or intractable vomiting."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour un triage infirmier hors des heures d’ouverture lorsque les signaux d’urgence cardiaque ou hémorragique sont absents.",
+      "en": "Direct to Info-Santé 811 for after-hours nursing triage when acute cardiac or bleeding emergency signs are absent."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from INESSS 2016 report on optimal long-term use of proton pump inhibitors, Deprescribing.org PPI deprescribing algorithm (Farrell et al. 2017), and OPQ Bill 67 / Bill 41 professional framework.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "Issu du cadre PL 41/PL 31 et réconcilié avec le PL 67 et les normes de l’OPQ, ce protocole encadre l’évaluation du reflux et de la dyspepsie bénigne sans drapeau rouge, la prescription ou l’ajustement d’un traitement antisécrétoire ciblé, l’ajustement rénal de la famotidine et la déprescription structurée des IPP.",
+      "en": "Rooted in Bill 41/Bill 31 and aligned with Bill 67 and OPQ standards, this protocol governs benign GERD/dyspepsia triage without alarm signs, targeted acid-suppressive prescribing or step-down, renal famotidine adjustment, and structured PPI deprescribing."
+    },
+    "prerequisites": [
+      {
+        "id": "adult-typical-gerd-or-dyspepsia",
+        "label": {
+          "fr": "Adulte (>= 18 ans) présentant pyrosis typique, régurgitation acide ou inconfort épigastrique sans signe d’alarme cardiovasculaire ni digestif.",
+          "en": "Adult (>= 18 years) with classic heartburn, acid regurgitation, or epigastric discomfort without cardiac or upper-GI alarm features."
+        },
+        "citationRef": "inesss-ipp-2016"
+      },
+      {
+        "id": "ddi-renal-and-indication-screened",
+        "label": {
+          "fr": "Vérification de l’usage d’AINS, d’une interaction clopidogrel/CYP2C19, de la fonction rénale (ClCr < 50 mL/min pour famotidine) et de la pertinence d’une déprescription IPP.",
+          "en": "Review of NSAID exposure, clopidogrel/CYP2C19 interactions, renal clearance (CrCl < 50 mL/min for famotidine), and PPI deprescribing candidacy."
+        },
+        "citationRef": "deprescribing-ppi"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "cardiac-chest-pain-mimic",
+        "label": {
+          "fr": "Douleur thoracique rétrosternale suspecte d’ischémie cardiaque, dyspnée, sueurs froides ou malaise syncopal (urgence 911 — ne jamais présumer un RGO sans bilan).",
+          "en": "Substernal chest pain/pressure suggestive of cardiac ischemia, dyspnea, diaphoresis, or syncope (911 emergency — never treat empirically as reflux)."
+        },
+        "citationRef": "inesss-ipp-2016"
+      },
+      {
+        "id": "upper-gi-alarm-signs",
+        "label": {
+          "fr": "Signaux d’alarme digestifs : dysphagie, odynophagie, hématémèse, méléna, perte de poids involontaire, anémie ferriprive ou vomissements persistants.",
+          "en": "GI alarm features: dysphagia, odynophagia, hematemesis, melena, unintentional weight loss, iron-deficiency anemia, or persistent vomiting."
+        },
+        "citationRef": "inesss-ipp-2016"
+      },
+      {
+        "id": "new-onset-over-55-60",
+        "label": {
+          "fr": "Apparition inaugurale (nouvelle) de dyspepsie ou de reflux non investigué chez un adulte âgé de > 55 à 60 ans (endoscopie / avis médical requis).",
+          "en": "New-onset uninvestigated dyspepsia or reflux in adults > 55 to 60 years of age (endoscopy / medical workup required)."
+        },
+        "citationRef": "inesss-ipp-2016"
+      },
+      {
+        "id": "continuous-ppi-protective-indications",
+        "label": {
+          "fr": "Ne pas déprescrire un IPP en autonomie si œsophage de Barrett, œsophagite sévère (grade C/D), antécédent d’ulcère hémorragique ou prise chronique d’AINS à haut risque.",
+          "en": "Do not independently deprescribe a PPI in Barrett esophagus, severe esophagitis (Grade C/D), prior bleeding GI ulcer, or high-risk chronic NSAID gastroprotection."
+        },
+        "citationRef": "deprescribing-ppi"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner l’exclusion des drapeaux rouges cardiaques et digestifs (> 55–60 ans inaugural), la revue des AINS/clopidogrel, l’ajustement ClCr < 50 mL/min, l’option thérapeutique ou de sevrage IPP et le suivi à 2–4 et 8 semaines.",
+        "en": "Document exclusion of cardiac and GI alarm signs (including new onset > 55–60 yr), NSAID/clopidogrel check, CrCl < 50 adjustment, regimen or PPI taper plan, and 2–4 / 8-week follow-up."
+      },
+      {
+        "fr": "Transmettre l’avis pharmaceutique au médecin traitant ou à l’IPS lors d’une initiation, d’un sevrage IPP ou d’une référence endoscopique.",
+        "en": "Transmit clinical notice to the treating physician or NP when initiating therapy, tapering a PPI, or referring for endoscopy."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Réconciliation PL 41 -> PL 67 (décrets 1340-2026 et 1341-2026 en vigueur le 2026-12-09) : prescription encadrée par les critères OPQ et l’entente AQPP-MSSS (Règle 30 incluant exceptions MVL/annexe II–III admissibles, et Règle 33 « Soutien à la déprescription » pour le sevrage structuré des IPP selon INESSS/Deprescribing.org).",
+      "en": "Bill 41 -> Bill 67 alignment (Decrees 1340-2026 and 1341-2026 effective 2026-12-09): prescribing follows OPQ criteria and AQPP-MSSS RAMQ rules (Rule 30 including eligible OTC/Schedule II–III exceptions, and Rule 33 'Soutien à la déprescription' for structured PPI tapering per INESSS/Deprescribing.org)."
+    }
+  },
+  "citations": [
+    {
+      "id": "inesss-ipp-2016",
+      "authority": "INESSS",
+      "title": "Usage optimal à long terme des inhibiteurs de la pompe à protons — Avis",
+      "url": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Rapports/Medicaments/INESSS_Avis_IPP_2016.pdf",
+      "publishedDate": "2016-05-01"
+    },
+    {
+      "id": "deprescribing-ppi",
+      "authority": "Deprescribing.org",
+      "title": "Algorithme clinique et lignes directrices pour la déprescription des inhibiteurs de la pompe à protons (Farrell et al.)",
+      "url": "https://deprescribing.org/",
+      "publishedDate": "2017-05-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "cardiac_chest_pain_signs",
+      "type": "boolean",
+      "label": {
+        "fr": "Douleur/oppression thoracique rétrosternale (à l’effort ou irradiant au bras/mâchoire/dos), dyspnée, sueurs ou syncope ?",
+        "en": "Substernal chest pain/pressure (exertional or radiating to arm/jaw/back), dyspnea, diaphoresis, or syncope?"
+      }
+    },
+    {
+      "id": "gi_bleeding_or_obstruction",
+      "type": "boolean",
+      "label": {
+        "fr": "Vomissements sanglants / marc de café, selles noires goudronneuses (méléna) ou vomissements persistants ?",
+        "en": "Blood/coffee-ground emesis, black tarry stools (melena), or persistent intractable vomiting?"
+      }
+    },
+    {
+      "id": "gi_alarm_dysphagia_weight_anemia",
+      "type": "boolean",
+      "label": {
+        "fr": "Dysphagie, odynophagie, perte de poids inexpliquée, anémie ferriprive ou antécédent familial de cancer gastrique/œsophagien ?",
+        "en": "Dysphagia, odynophagia, unexplained weight loss, iron-deficiency anemia, or family history of upper-GI malignancy?"
+      }
+    },
+    {
+      "id": "new_onset_symptoms",
+      "type": "boolean",
+      "label": {
+        "fr": "S’agit-il de symptômes nouvellement apparus (non encore investigués médicalement) ?",
+        "en": "Are these newly emerging symptoms not yet medically investigated?"
+      }
+    },
+    {
+      "id": "nsaid_or_ulcerogenic_drugs",
+      "type": "boolean",
+      "label": {
+        "fr": "Prise régulière d’AINS, d’AAS, de corticostéroïdes oraux ou de bisphosphonates ?",
+        "en": "Regular use of oral NSAIDs, ASA, systemic corticosteroids, or bisphosphonates?"
+      }
+    },
+    {
+      "id": "symptom_frequency_profile",
+      "type": "single-select",
+      "label": { "fr": "Profil clinique actuel", "en": "Current clinical profile" },
+      "options": [
+        { "value": "intermittent-mild", "label": { "fr": "Symptômes légers et occasionnels (< 2 jours/semaine)", "en": "Mild intermittent symptoms (< 2 days/week)" } },
+        { "value": "frequent-gerd-or-dyspepsia", "label": { "fr": "Pyrosis/régurgitations ou dyspepsie fréquente (>= 2 jours/semaine)", "en": "Frequent heartburn, regurgitation, or dyspepsia (>= 2 days/week)" } },
+        { "value": "already-on-long-term-ppi", "label": { "fr": "Déjà sous IPP > 4–8 semaines (réévaluation / déprescription)", "en": "Already taking PPI > 4–8 weeks (reassessment / deprescribing review)" } }
+      ]
+    },
+    {
+      "id": "clopidogrel_or_cyp2c19_ddi",
+      "type": "boolean",
+      "label": {
+        "fr": "Prise concomitante de clopidogrel, méthotrexate haute dose, antirétroviraux pH-dépendants ou azolés ?",
+        "en": "Concomitant clopidogrel, high-dose methotrexate, pH-dependent antiretrovirals, or oral azoles?"
+      }
+    },
+    {
+      "id": "renal_impairment_crcl_under_50",
+      "type": "boolean",
+      "label": {
+        "fr": "Insuffisance rénale connue avec ClCr < 50 mL/min ?",
+        "en": "Known renal impairment with CrCl < 50 mL/min?"
+      }
+    },
+    {
+      "id": "barrett_or_severe_esophagitis_exclusion",
+      "type": "boolean",
+      "label": {
+        "fr": "Antécédent documenté d’œsophage de Barrett, œsophagite sévère (grade C/D), ulcère hémorragique ou gastroprotection AINS continue ?",
+        "en": "Documented Barrett esophagus, severe esophagitis (Grade C/D), prior bleeding ulcer, or required chronic NSAID gastroprotection?"
+      }
+    },
+    {
+      "id": "pregnant_or_lactating",
+      "type": "boolean",
+      "label": {
+        "fr": "Grossesse en cours, possibilité de grossesse ou allaitement ?",
+        "en": "Current pregnancy, possible pregnancy, or breastfeeding?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "cardiac-acs-emergency",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Douleur thoracique suspecte de syndrome coronarien aigu — urgence médicale immédiate / 911.",
+        "en": "Chest pain suspicious for acute coronary syndrome — immediate 911 emergency care."
+      },
+      "when": { "questionId": "cardiac_chest_pain_signs", "equals": true },
+      "citationRef": "inesss-ipp-2016"
+    },
+    {
+      "code": "gi-bleed-obstruction-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Hématémèse, méléna ou vomissements persistants — urgence digestive immédiate / 911.",
+        "en": "Hematemesis, melena, or intractable vomiting — immediate emergency evaluation / 911."
+      },
+      "when": { "questionId": "gi_bleeding_or_obstruction", "equals": true },
+      "citationRef": "inesss-ipp-2016"
+    },
+    {
+      "code": "gi-alarm-dysphagia-weight-anemia",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Signaux d’alarme digestifs (dysphagie, odynophagie, amaigrissement, anémie ferriprive) — référence médicale urgente pour endoscopie.",
+        "en": "Upper-GI alarm signs (dysphagia, odynophagia, weight loss, iron-deficiency anemia) — prompt medical referral for endoscopy."
+      },
+      "when": { "questionId": "gi_alarm_dysphagia_weight_anemia", "equals": true },
+      "citationRef": "inesss-ipp-2016"
+    },
+    {
+      "code": "pediatric-under-18",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Patient < 18 ans — la dyspepsie et le RGO pédiatriques exigent une évaluation médicale.",
+        "en": "Patient < 18 years — pediatric dyspepsia and GERD require physician assessment."
+      },
+      "when": { "questionId": "age_years", "lte": 17.9 },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "age-over-55-check-new-onset",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Âge > 55 ans : confirmer qu’il ne s’agit pas de symptômes inauguraux non investigués nécessitant une endoscopie.",
+        "en": "Age > 55 years: confirm symptoms are not new-onset uninvestigated dyspepsia requiring endoscopy."
+      },
+      "when": { "questionId": "age_years", "gte": 56 },
+      "citationRef": "inesss-ipp-2016"
+    },
+    {
+      "code": "clopidogrel-cyp2c19-interaction",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Interaction clopidogrel/CYP2C19 : éviter l’oméprazole et l’ésoméprazole (préférer pantoprazole/rabéprazole ou anti-H2).",
+        "en": "Clopidogrel/CYP2C19 interaction: avoid omeprazole and esomeprazole (prefer pantoprazole/rabeprazole or H2RA)."
+      },
+      "when": { "questionId": "clopidogrel_or_cyp2c19_ddi", "equals": true },
+      "citationRef": "inesss-ipp-2016"
+    },
+    {
+      "code": "renal-famotidine-adjustment",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "ClCr < 50 mL/min : réduire la dose de famotidine de 50 % ou espacer q36–48 h (risque de confusion) et éviter les antiacides Mg/Al en IRC sévère.",
+        "en": "CrCl < 50 mL/min: reduce famotidine dose by 50% or extend interval to q36–48 h (CNS confusion risk) and avoid Mg/Al antacids in severe CKD."
+      },
+      "when": { "questionId": "renal_impairment_crcl_under_50", "equals": true },
+      "citationRef": "inesss-ipp-2016"
+    },
+    {
+      "code": "barrett-or-chronic-nsaid-keep-ppi",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Indication protectrice continue (Barrett, œsophagite grade C/D, ulcère hémorragique ou AINS à risque) : ne pas interrompre l’IPP sans avis médical.",
+        "en": "Continuous protective indication (Barrett, Grade C/D esophagitis, bleeding ulcer, high-risk NSAID): do not deprescribe PPI without specialist/MD review."
+      },
+      "when": { "questionId": "barrett_or_severe_esophagitis_exclusion", "equals": true },
+      "citationRef": "deprescribing-ppi"
+    },
+    {
+      "code": "nsaid-ulcerogenic-exposure-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Prise régulière d’AINS, AAS, corticostéroïde ou bisphosphonate — évaluer l’arrêt d’un AINS non essentiel ou le maintien d’une gastroprotection IPP avant toute déprescription.",
+        "en": "Regular NSAID, ASA, systemic steroid, or bisphosphonate exposure — stop non-essential NSAIDs or confirm whether PPI gastroprotection is required before deprescribing."
+      },
+      "when": { "questionId": "nsaid_or_ulcerogenic_drugs", "equals": true },
+      "citationRef": "inesss-ipp-2016"
+    },
+    {
+      "code": "pregnancy-gerd-stepped-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Grossesse ou allaitement — approche graduée : mesures de vie + carbonate de calcium/alginate -> famotidine -> oméprazole; ÉVITER sous-salicylate de bismuth et bicarbonate de sodium.",
+        "en": "Pregnancy or lactation — stepped GERD approach: lifestyle + calcium carbonate/alginate -> famotidine -> omeprazole; AVOID bismuth subsalicylate and sodium bicarbonate."
+      },
+      "when": { "questionId": "pregnant_or_lactating", "equals": true },
+      "citationRef": "inesss-ipp-2016"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "upper-gi-alarm-and-age-screen",
+      "name": {
+        "fr": "Dépistage des signaux d’alarme et d’âge (> 55–60 ans)",
+        "en": "Upper-GI Alarm & New-Onset Age (> 55–60 yr) Screen"
+      },
+      "description": {
+        "fr": "Évalue la combinaison d’urgence cardiaque/digestive et d’apparition inaugurale après 55 ans exigeant un bilan médical.",
+        "en": "Assesses acute cardiac/GI alarm signs and new-onset symptoms after age 55 requiring medical/endoscopic evaluation."
+      },
+      "citationRef": "inesss-ipp-2016",
+      "items": [
+        {
+          "id": "gi-cardiac",
+          "questionId": "cardiac_chest_pain_signs",
+          "label": { "fr": "Douleur thoracique / suspicion SCA (+6)", "en": "Chest pain / suspected ACS (+6)" },
+          "points": 6,
+          "when": { "questionId": "cardiac_chest_pain_signs", "equals": true }
+        },
+        {
+          "id": "gi-bleed",
+          "questionId": "gi_bleeding_or_obstruction",
+          "label": { "fr": "Hématémèse, méléna ou vomissements (+6)", "en": "Hematemesis, melena, or intractable vomiting (+6)" },
+          "points": 6,
+          "when": { "questionId": "gi_bleeding_or_obstruction", "equals": true }
+        },
+        {
+          "id": "gi-alarm",
+          "questionId": "gi_alarm_dysphagia_weight_anemia",
+          "label": { "fr": "Dysphagie, amaigrissement ou anémie (+5)", "en": "Dysphagia, weight loss, or anemia (+5)" },
+          "points": 5,
+          "when": { "questionId": "gi_alarm_dysphagia_weight_anemia", "equals": true }
+        },
+        {
+          "id": "gi-age56",
+          "questionId": "age_years",
+          "label": { "fr": "Âge > 55 ans (+2)", "en": "Age > 55 years (+2)" },
+          "points": 2,
+          "when": { "questionId": "age_years", "gte": 56 }
+        },
+        {
+          "id": "gi-newonset",
+          "questionId": "new_onset_symptoms",
+          "label": { "fr": "Apparition inaugurale non investiguée (+2)", "en": "Uninvestigated new onset (+2)" },
+          "points": 2,
+          "when": { "questionId": "new_onset_symptoms", "equals": true }
+        }
+      ],
+      "bands": [
+        {
+          "id": "gi-low-risk",
+          "minScore": 0,
+          "maxScore": 3,
+          "label": { "fr": "Faible risque d’alarme (score 0–3)", "en": "Low alarm risk (score 0–3)" },
+          "recommendation": {
+            "fr": "Prise en charge en pharmacie admissible (mesures hygiéno-diététiques, antiacide/alginate, anti-H2 ajusté ClCr ou IPP 4–8 sem / déprescription).",
+            "en": "Eligible for pharmacist-guided care (lifestyle measures, antacid/alginate, renal-adjusted H2RA, or 4–8 wk PPI / deprescribing review)."
+          }
+        },
+        {
+          "id": "gi-age-new-onset",
+          "minScore": 4,
+          "maxScore": 4,
+          "label": { "fr": "Nouvelle dyspepsie/RGO > 55 ans (score 4)", "en": "New-onset dyspepsia/GERD > 55 yr (score 4)" },
+          "recommendation": {
+            "fr": "Orientation médicale prioritaire pour exclure une lésion œsogastrique avant un traitement prolongé.",
+            "en": "Prompt medical referral to exclude upper-GI malignancy prior to prolonged acid suppression."
+          }
+        },
+        {
+          "id": "gi-high-alarm",
+          "minScore": 5,
+          "maxScore": 21,
+          "label": { "fr": "Drapeau rouge cardiaque ou digestif majeur (score >= 5)", "en": "Major cardiac or upper-GI red flag (score >= 5)" },
+          "recommendation": {
+            "fr": "Urgence 911 si douleur thoracique ou saignement; référence médicale immédiate pour endoscopie si dysphagie, amaigrissement ou anémie.",
+            "en": "Call 911 for chest pain or bleeding; prompt medical/endoscopic referral for dysphagia, weight loss, or anemia."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-cardiac-or-gi-bleed-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Orientation immédiate aux urgences / 911 (SCA ou hémorragie digestive)", "en": "Immediate emergency referral / 911 (ACS or GI bleed)" },
+      "rationale": {
+        "fr": "Douleur thoracique évocatrice de syndrome coronarien aigu ou saignement/obstruction digestive haute nécessitant les urgences sans délai.",
+        "en": "Chest pain concerning for acute coronary syndrome or acute upper-GI bleeding/obstruction requiring immediate emergency evaluation."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "inesss-ipp-2016"
+    },
+    {
+      "id": "refer-md-gi-alarm-or-pediatric",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale prioritaire (signaux d’alarme ou < 18 ans)", "en": "Priority medical referral (GI alarm features or < 18 yr)" },
+      "rationale": {
+        "fr": "Dysphagie, odynophagie, amaigrissement, anémie ferriprive ou âge < 18 ans exigeant une évaluation médicale.",
+        "en": "Dysphagia, odynophagia, weight loss, iron-deficiency anemia, or age < 18 years requiring physician evaluation."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "inesss-ipp-2016"
+    },
+    {
+      "id": "refer-md-new-onset-over-55",
+      "priority": 25,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Référence médicale pour symptômes inauguraux > 55–60 ans", "en": "Medical referral for new-onset uninvestigated symptoms > 55–60 yr" },
+      "rationale": {
+        "fr": "Apparition récente de dyspepsie ou de reflux chez un adulte > 55 ans non investigué exigeant d’écarter une pathologie œsogastrique.",
+        "en": "New-onset uninvestigated dyspepsia or reflux in an adult > 55 years requires medical/endoscopic evaluation to exclude malignancy."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 56 },
+          { "questionId": "new_onset_symptoms", "equals": true }
+        ]
+      },
+      "citationRef": "inesss-ipp-2016"
+    },
+    {
+      "id": "ppi-keep-protective-indication",
+      "priority": 32,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Maintien de la gastroprotection IPP et suivi des risques à long terme", "en": "Maintain protective PPI therapy and monitor long-term risks" },
+      "rationale": {
+        "fr": "Présence d’œsophage de Barrett, d’œsophagite grade C/D, d’antécédent d’ulcère hémorragique ou d’exposition chronique aux AINS/ulcérogènes : ne pas déprescrire l’IPP sans avis médical.",
+        "en": "Barrett esophagus, Grade C/D esophagitis, prior bleeding ulcer, or ongoing NSAID/ulcerogenic exposure requires maintaining PPI therapy unless directed otherwise by physician."
+      },
+      "when": {
+        "all": [{ "questionId": "symptom_frequency_profile", "equals": "already-on-long-term-ppi" }],
+        "any": [
+          { "questionId": "barrett_or_severe_esophagitis_exclusion", "equals": true },
+          { "questionId": "nsaid_or_ulcerogenic_drugs", "equals": true }
+        ]
+      },
+      "citationRef": "deprescribing-ppi"
+    },
+    {
+      "id": "ppi-deprescribing-pathway",
+      "priority": 38,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Amorcer un plan de déprescription IPP (réduction de dose, prise au besoin ou arrêt)", "en": "Initiate PPI deprescribing plan (step-down, on-demand, or stop)" },
+      "rationale": {
+        "fr": "Cure IPP >= 4–8 sem complétée après exclusion confirmée de Barrett/grade C-D/ulcère et d’exposition chronique AINS/ulcérogène : appliquer la déprescription (Règle 33) en gérant le rebond acide.",
+        "en": "Completed >= 4–8 wk PPI course with confirmed absence of Barrett/Grade C-D/bleeding ulcer and chronic NSAID/ulcerogenic exposure: initiate PPI taper while managing rebound symptoms."
+      },
+      "when": {
+        "all": [
+          { "questionId": "symptom_frequency_profile", "equals": "already-on-long-term-ppi" },
+          { "questionId": "barrett_or_severe_esophagitis_exclusion", "equals": false },
+          { "questionId": "nsaid_or_ulcerogenic_drugs", "equals": false }
+        ]
+      },
+      "citationRef": "deprescribing-ppi"
+    },
+    {
+      "id": "ppi-verify-indication-before-deprescribing",
+      "priority": 39,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Vérifier l’indication IPP (Barrett, grade C/D, ulcère, AINS) avant toute déprescription", "en": "Verify PPI indication (Barrett, Grade C/D, ulcer, NSAIDs) prior to deprescribing" },
+      "rationale": {
+        "fr": "Sous IPP au long cours avec statut Barrett/œsophagite sévère ou exposition AINS/ulcérogène non documenté : confirmer l’indication initiale avant d’amorcer un sevrage.",
+        "en": "Long-term PPI with unverified Barrett/severe esophagitis or NSAID/ulcerogenic status: confirm original indication before initiating a deprescribing taper."
+      },
+      "when": {
+        "all": [{ "questionId": "symptom_frequency_profile", "equals": "already-on-long-term-ppi" }]
+      },
+      "citationRef": "deprescribing-ppi"
+    },
+    {
+      "id": "pregnancy-gerd-stepped-pathway",
+      "priority": 42,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "RGO de grossesse/allaitement — traitement gradué sécuritaire (CaCO3/alginate -> famotidine -> oméprazole)", "en": "Pregnancy/lactation GERD — stepped care (Ca carbonate/alginate -> famotidine -> omeprazole)" },
+      "rationale": {
+        "fr": "En grossesse/allaitement sans signal d’alarme : mesures hygiéno-diététiques et carbonate de calcium/alginate en 1re ligne, famotidine puis oméprazole si persistance; proscrire bismuth et NaHCO3.",
+        "en": "In pregnancy/lactation without alarm signs: start lifestyle care plus calcium carbonate/alginate, stepping to famotidine then omeprazole if persistent; avoid bismuth and sodium bicarbonate."
+      },
+      "when": {
+        "all": [{ "questionId": "pregnant_or_lactating", "equals": true }],
+        "any": [
+          { "questionId": "symptom_frequency_profile", "equals": "intermittent-mild" },
+          { "questionId": "symptom_frequency_profile", "equals": "frequent-gerd-or-dyspepsia" }
+        ]
+      },
+      "citationRef": "inesss-ipp-2016"
+    },
+    {
+      "id": "initiate-frequent-gerd-dyspepsia",
+      "priority": 45,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer anti-H2 (ajusté ClCr) ou IPP courte durée (4–8 sem) + mesures de vie", "en": "Initiate renal-adjusted H2RA or short-course PPI (4–8 wk) + lifestyle care" },
+      "rationale": {
+        "fr": "Symptômes fréquents (>= 2 j/semaine) sans signal d’alarme; choisir anti-H2 ou IPP 4–8 semaines (pantoprazole/rabéprazole si clopidogrel) avec réévaluation planifiée.",
+        "en": "Frequent symptoms (>= 2 d/week) without alarm flags; select H2RA or 4–8 week PPI (pantoprazole/rabeprazole if on clopidogrel) with scheduled reassessment."
+      },
+      "when": {
+        "all": [{ "questionId": "symptom_frequency_profile", "equals": "frequent-gerd-or-dyspepsia" }]
+      },
+      "citationRef": "inesss-ipp-2016"
+    },
+    {
+      "id": "initiate-intermittent-antacid-alginate",
+      "priority": 55,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Antiacides/alginates ou anti-H2 au besoin et correction des facteurs déclencheurs", "en": "Antacids/alginates or PRN H2RA plus trigger and NSAID optimization" },
+      "rationale": {
+        "fr": "Pyrosis ou dyspepsie occasionnelle (< 2 j/semaine); privilégier un soulagement rapide sans suppression acide continue.",
+        "en": "Mild intermittent heartburn or dyspepsia (< 2 d/week); prioritize rapid symptomatic buffering without continuous acid suppression."
+      },
+      "when": {
+        "all": [{ "questionId": "symptom_frequency_profile", "equals": "intermittent-mild" }]
+      },
+      "citationRef": "inesss-ipp-2016"
+    },
+    {
+      "id": "supportive-lifestyle-fallback",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Mesures hygiéno-diététiques, révision des AINS et suivi à 2–4 semaines", "en": "Lifestyle measures, NSAID review, and 2–4 week reassessment" },
+      "rationale": {
+        "fr": "En l’absence de drapeau rouge, optimiser les mesures non pharmacologiques, cesser tout AINS non essentiel et réévaluer si les symptômes persistent.",
+        "en": "When alarm signs are absent, optimize non-pharmacologic measures, eliminate non-essential OTC NSAIDs, and reassess if symptoms persist."
+      },
+      "when": { "fallback": true },
+      "citationRef": "inesss-ipp-2016"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "antacid-alginate-otc",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Calcium carbonate / Alginates",
+      "route": "PO",
+      "regimen": {
+        "fr": "Antiacide ou complexe alginate-bicarbonate après les repas et au coucher au besoin pour neutralisation rapide et barrière mécanique anti-reflux",
+        "en": "Antacid or alginate-bicarbonate tablet/suspension after meals and at bedtime PRN for rapid buffering and floating raft reflux barrier"
+      },
+      "duration": { "fr": "Au besoin à court terme (réévaluer si > 2 semaines)", "en": "Short-term PRN (reassess if needed > 2 weeks)" },
+      "cautions": {
+        "fr": "Espacer >= 2 h de la lévothyroxine, quinolones, tétracyclines et du fer; éviter les sels de magnésium/aluminium si ClCr < 30 mL/min.",
+        "en": "Separate >= 2 h from levothyroxine, fluoroquinolones, tetracyclines, and iron; avoid magnesium/aluminum salts if CrCl < 30 mL/min."
+      },
+      "citationRef": "inesss-ipp-2016"
+    },
+    {
+      "id": "famotidine-h2ra-renal",
+      "line": "first-line",
+      "population": "renal-adjusted",
+      "medicationInn": "Famotidine",
+      "route": "PO",
+      "regimen": {
+        "fr": "10 à 20 mg PO BID (ou 20 mg au coucher / PRN); si ClCr < 50 mL/min : réduire de 50 % (10–20 mg DIE) ou espacer aux 36 à 48 heures",
+        "en": "10 to 20 mg PO BID (or 20 mg at bedtime / PRN); if CrCl < 50 mL/min: halve dose (10–20 mg daily) or extend interval to every 36–48 hours"
+      },
+      "duration": { "fr": "2 à 4 semaines (ou secours durant sevrage IPP)", "en": "2 to 4 weeks (or rescue during PPI taper)" },
+      "maxDose": { "fr": "Max 40 mg/jour si ClCr >= 50 mL/min; max 20 mg/24–48 h si ClCr < 50 mL/min", "en": "Max 40 mg/day if CrCl >= 50 mL/min; max 20 mg/24–48 h if CrCl < 50 mL/min" },
+      "cautions": {
+        "fr": "Tolérance (tachyphylaxie) possible après quelques semaines d’usage continu; risque de confusion chez l’aîné si dose non ajustée à la fonction rénale.",
+        "en": "Tachyphylaxis may diminish response during continuous daily therapy; CNS confusion risk in older adults if unadjusted for renal impairment."
+      },
+      "citationRef": "inesss-ipp-2016"
+    },
+    {
+      "id": "ppi-short-course-pantoprazole",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Pantoprazole / Rabeprazole / Omeprazole",
+      "route": "PO",
+      "regimen": {
+        "fr": "Pantoprazole 40 mg, rabéprazole 20 mg ou oméprazole 20 mg PO DIE 30–60 min avant le premier repas pour RGO/dyspepsie fréquente",
+        "en": "Pantoprazole 40 mg, rabeprazole 20 mg, or omeprazole 20 mg PO once daily 30–60 min before breakfast for frequent GERD/dyspepsia"
+      },
+      "duration": { "fr": "Cure initiale ciblée de 4 à 8 semaines puis réévaluation", "en": "Targeted 4 to 8 week initial course followed by reassessment" },
+      "cautions": {
+        "fr": "CLOPIDOGREL (CYP2C19) : éviter oméprazole/ésoméprazole et préférer pantoprazole ou rabéprazole. Risques à long terme (INESSS) : hypomagnésémie, carence en B12, diarrhée à C. difficile, fractures osseuses et néphrite interstitielle.",
+        "en": "CLOPIDOGREL (CYP2C19): avoid omeprazole/esomeprazole and prefer pantoprazole or rabeprazole. Long-term risks (INESSS): hypomagnesemia, B12 deficiency, C. difficile infection, fractures, and interstitial nephritis."
+      },
+      "citationRef": "inesss-ipp-2016"
+    },
+    {
+      "id": "ppi-deprescribing-taper",
+      "line": "second-line",
+      "population": "geriatric",
+      "medicationInn": "Proton Pump Inhibitor (Deprescribing Taper)",
+      "route": "PO",
+      "regimen": {
+        "fr": "Après >= 4–8 sem asymptomatiques sans Barrett/grade C-D/AINS à risque : réduire de 50 % ou passer de BID à DIE x 2–4 sem, puis prise au besoin ou arrêt avec anti-H2/antiacide de secours",
+        "en": "After >= 4–8 wk symptom control without Barrett/Grade C-D/high-risk NSAID: step down by 50% or BID to daily x 2–4 wk, transition to on-demand PPI, or stop with H2RA/antacid rescue"
+      },
+      "duration": { "fr": "Suivi à 4 semaines et 12 semaines après réduction/arrêt", "en": "Follow-up at 4 weeks and 12 weeks post-taper/cessation" },
+      "cautions": {
+        "fr": "Prévenir d’un rebond d’acidité transitoire durant les semaines 1–2; ne reprendre la dose antérieure que si les symptômes gênants persistent >= 3–7 jours et réévaluer médicalement.",
+        "en": "Counsel on transient rebound acid hypersecretion in weeks 1–2; resume lowest effective dose only if bothersome symptoms persist >= 3–7 days and refer if refractory."
+      },
+      "citationRef": "deprescribing-ppi"
+    },
+    {
+      "id": "pregnancy-stepped-gerd-care",
+      "line": "special-population",
+      "population": "pregnancy",
+      "medicationInn": "Calcium carbonate / Alginate -> Famotidine -> Omeprazole",
+      "route": "PO",
+      "regimen": {
+        "fr": "Approche graduée en grossesse : 1) carbonate de calcium 500–1000 mg PRN ou alginate (vérifier Na+) -> 2) famotidine 20 mg BID -> 3) oméprazole 20 mg DIE (données gravidiques les plus abondantes) si réfractaire",
+        "en": "Pregnancy stepped GERD care: 1) calcium carbonate 500–1000 mg PRN or alginate (check Na+ load) -> 2) famotidine 20 mg BID -> 3) omeprazole 20 mg daily (most extensive pregnancy data) if refractory"
+      },
+      "duration": { "fr": "Plus courte durée efficace selon les symptômes", "en": "Shortest effective duration guided by symptoms" },
+      "cautions": {
+        "fr": "ÉVITER le sous-salicylate de bismuth (risque hémorragique/fœtal des salicylates) et le bicarbonate de sodium (alcalose/rétention sodée); espacer le calcium >= 2 h du fer prénatal.",
+        "en": "AVOID bismuth subsalicylate (salicylate fetal/bleeding risk) and sodium bicarbonate (fluid overload/alkalosis); separate calcium antacids >= 2 h from prenatal iron."
+      },
+      "citationRef": "inesss-ipp-2016"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "head-of-bed-and-meal-timing",
+      "label": {
+        "fr": "Surélever la tête du lit de 15 à 20 cm (cales sous les pieds ou coin mousse), éviter de s’allonger dans les 2 à 3 heures suivant un repas, fractionner les repas et limiter aliments gras, café, alcool, menthe, chocolat et tabac.",
+        "en": "Elevate the head of the bed by 15 to 20 cm (risers or wedge), avoid lying flat within 2 to 3 hours after meals, eat smaller low-fat meals, and limit coffee, alcohol, peppermint, chocolate, and smoking."
+      },
+      "citationRef": "inesss-ipp-2016"
+    },
+    {
+      "id": "avoid-nsaids-and-tight-clothing",
+      "label": {
+        "fr": "Réduire le surpoids le cas échéant, éviter les vêtements ou ceintures serrés à la taille et cesser tout AINS en vente libre non essentiel.",
+        "en": "Support weight management when indicated, avoid tight waistbands or belts, and discontinue non-essential OTC NSAIDs."
+      },
+      "citationRef": "inesss-ipp-2016"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-2-4-weeks",
+      "timeframe": { "fr": "2 à 4 semaines", "en": "2 to 4 weeks" },
+      "criteria": {
+        "fr": "Contrôle du pyrosis et de la dyspepsie ou tolérance du rebond acide durant les 2 premières semaines de réduction d’IPP.",
+        "en": "Adequate heartburn/dyspepsia control or successful management of transient acid rebound during weeks 1–2 of PPI taper."
+      },
+      "actionIfNotImproved": {
+        "fr": "Référer vers un médecin si échec du traitement symptomatique ou apparition de dysphagie/anémie/perte de poids; ajuster la stratégie de sevrage si rebond >= 3–7 jours.",
+        "en": "Refer to physician if symptomatic therapy fails or alarm features emerge; step back to lowest effective dose if rebound persists >= 3–7 days."
+      },
+      "citationRef": "inesss-ipp-2016"
+    },
+    {
+      "id": "followup-8-weeks-deprescribing",
+      "timeframe": { "fr": "8 semaines (et 12 semaines si sevrage)", "en": "8 weeks (and 12 weeks post-taper)" },
+      "criteria": {
+        "fr": "Réévaluation formelle après 8 semaines d’IPP afin d’éviter une reconduction chronique injustifiée et initier l’algorithme de déprescription si résolu.",
+        "en": "Formal 8-week PPI review to prevent unjustified chronic continuation and initiate Deprescribing.org taper/on-demand plan once asymptomatic."
+      },
+      "actionIfNotImproved": {
+        "fr": "Orienter vers le médecin traitant pour bilan diagnostique (H. pylori, endoscopie) si symptômes réfractaires à 8 semaines ou rechute répétée à l’arrêt.",
+        "en": "Refer to primary care physician for diagnostic workup (H. pylori, endoscopy) if symptoms remain refractory at 8 weeks or repeatedly relapse."
+      },
+      "citationRef": "deprescribing-ppi"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "exclude-911-cardiac-and-gi-alarms", "label": { "fr": "Exclure douleur thoracique cardiaque (911), hématémèse/méléna, dysphagie, amaigrissement, anémie et nouvel épisode > 55–60 ans.", "en": "Rule out 911 cardiac chest pain, hematemesis/melena, dysphagia, weight loss, anemia, and new-onset symptoms > 55–60 yr." }, "citationRef": "inesss-ipp-2016" },
+    { "id": "screen-clopidogrel-and-famotidine-renal", "label": { "fr": "Vérifier clopidogrel/CYP2C19 (éviter oméprazole), ajuster la famotidine si ClCr < 50 mL/min et réviser les AINS.", "en": "Screen clopidogrel/CYP2C19 (avoid omeprazole), adjust famotidine for CrCl < 50 mL/min, and review NSAIDs." }, "citationRef": "inesss-ipp-2016" },
+    { "id": "counsel-long-term-ppi-and-taper", "label": { "fr": "Informer sur les risques IPP au long cours (Mg, B12, C. diff, fractures) et appliquer le sevrage Deprescribing.org après 4–8 sem.", "en": "Counsel on long-term PPI risks (Mg, B12, C. diff, fractures) and apply Deprescribing.org taper after 4–8 wk." }, "citationRef": "deprescribing-ppi" },
+    { "id": "schedule-2-4w-and-8w-review", "label": { "fr": "Enseigner élévation tête de lit/repas tardifs et planifier les suivis à 2–4 semaines et 8 semaines.", "en": "Counsel on head-of-bed elevation/meal timing and schedule 2–4 week and 8-week reassessments." }, "citationRef": "opq-pl67" }
+  ],
+  "actionTemplates": [
+    { "id": "record-gerd-assessment", "label": { "fr": "Consigner l’exclusion cardiaque/alarme, la revue clopidogrel/ClCr et le calendrier de réévaluation 4–8 sem au dossier local.", "en": "Record cardiac/alarm exclusion, clopidogrel/CrCl check, and 4–8 wk review/deprescribing plan in local encrypted file." } },
+    { "id": "notify-prescriber-gerd", "label": { "fr": "Transmettre l’avis de prise en charge, de déprescription IPP ou de référence endoscopique au médecin / IPS.", "en": "Send prescribing, PPI deprescribing, or endoscopy referral summary to treating physician / NP." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-dyspepsie-et-reflux"
+  ]
+}

@@ -95,7 +95,7 @@ test('public pages retain review boundaries without exposing private paths or un
   }
   const html = await fs.readFile(new URL('../site/agent.html', import.meta.url), 'utf8');
   const professional = await fs.readFile(new URL('../site/professionnel.html', import.meta.url), 'utf8');
-  assert.match(html, /contextGraphId vaut exactement aipharmagent/);
+  assert.match(html, /contextGraphId vaut exactement pharmasoins/);
   assert.match(html, /Accès gratuit en lecture seule[\s\S]*sans jeton requis/);
   assert.match(html, /list_topics[\s\S]*search_catalog[\s\S]*get_document[\s\S]*search_products/);
   assert.match(html, /automatically curated; not human verified/);
@@ -131,11 +131,11 @@ test('public branding is Pharmasoins on pharmasoins.ca while the clinical graph 
   }
   const agent = await read('agent.html');
   assert.match(agent, /https:\/\/pharmasoins\.ca\/mcp/);
-  assert.match(agent, /contextGraphId vaut exactement aipharmagent/);
+  assert.match(agent, /contextGraphId vaut exactement pharmasoins/);
   const instructions = await read('llms.txt');
   assert.match(instructions, /^# Pharmasoins/);
   assert.match(instructions, /https:\/\/pharmasoins\.ca\/mcp/);
-  assert.match(instructions, /Graphe attendu : aipharmagent/);
+  assert.match(instructions, /Graphe attendu : pharmasoins/);
   assert.doesNotMatch(instructions, /AI PharmAgent/);
   const intakeScript = await read('intake.js');
   assert.match(intakeScript, /new Notification\('Pharmasoins'/);
@@ -156,7 +156,8 @@ test('the privacy notice names Pharmasoins and its privacy contact without attri
   assert.doesNotMatch(documents, /Familiprix Florence Le Inc\., 2500 Rue Jean-Talon E/);
   assert.doesNotMatch(documents, /514-727-8967/);
   // Local-first pharmacy vault architecture and privacy notices replace legacy relay contact forms.
-  assert.match(documents, /Coffre chiffré local de la pharmacie et sauvegardes/);
+  assert.match(documents, /Dossier local partagé de la pharmacie et sauvegardes/);
+  assert.doesNotMatch(documents, /Resend|coffre/i);
   assert.match(documents, /Compte et accès local de la pharmacie/);
   assert.match(documents, /Aucun fournisseur de messages textes n’est actif actuellement/);
   assert.match(documents, /hébergement privé avec relais optionnel/);
@@ -170,7 +171,7 @@ test('agent workflow keeps patient documents outside the knowledge service and b
   const instructions = await fs.readFile(new URL('../site/llms.txt', import.meta.url), 'utf8');
   assert.match(prompt, /llms\.txt/);
   assert.match(prompt, /aucune donnée patient dans les outils MCP ou le Web/);
-  assert.match(prompt, /contextGraphId vaut exactement aipharmagent; sinon, arrête/);
+  assert.match(prompt, /contextGraphId vaut exactement pharmasoins; sinon, arrête/);
   assert.match(prompt, /N’écris ni dans le graphe ni dans un dossier/);
   assert.match(prompt, /validation du pharmacien/);
   assert.match(html, /\(OCR\) relèvent d’une plateforme séparément autorisée/);
@@ -243,7 +244,10 @@ test('home offers patient and pharmacist choices on the same lane and keeps the 
     const at = patient.indexOf(marker, mainStart);
     assert.ok(at > ctaPos && at < stepsPos, marker);
   }
-  assert.match(patient, /Votre pharmacie n’utilise pas encore Pharmasoins\? Présentez-lui quand même votre code QR/);
+  assert.match(patient, /code-barres/i);
+  assert.match(patient, /espace de travail/i);
+  assert.doesNotMatch(patient, /espace chiffré local/i);
+  assert.match(patient, /id="a11y-text-toggle"/);
   const documents = await read('documents');
   assert.match(documents, /<h1 id="title">Préparer sa consultation\. Comprendre ses références\.<\/h1>/);
   assert.equal((documents.match(/class="doc-card"/g) ?? []).length, 3);
@@ -264,10 +268,10 @@ test('home offers patient and pharmacist choices on the same lane and keeps the 
   assert.match(demoHtml, /form-action 'none'/);
   assert.doesNotMatch(demoHtml, /<(?:form|input)\b|contenteditable/i);
   assert.doesNotMatch(demoJs, /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|localStorage|sessionStorage|indexedDB|sendBeacon)\b/);
-  // The professional entry point opens the local-first pharmacy vault workspace.
-  assert.match(professionnel, /class="button" href="\/connexion">Se connecter</);
-  assert.match(professionnel, /id="register-link" href="\/inscription">Inscrire ma pharmacie</);
-  assert.match(professionnel, /Créez le coffre chiffré local de votre pharmacie ou connectez-vous pour ouvrir le tableau de bord et gérer vos suivis/);
+  // The professional entry point opens the local-first pharmacy vault workspace without an account.
+  assert.match(professionnel, /id="open-workspace-link" href="\/tableau">Ouvrir le dossier de ma pharmacie</);
+  assert.doesNotMatch(professionnel, /href="\/equipe"/);
+  assert.match(professionnel, /Démarrez en 10 secondes/);
   assert.doesNotMatch(professionnel, /L’inscription en ligne n’est pas disponible/);
   assert.doesNotMatch(professionnel, /J’ai déjà un lien d’accès/);
   assert.doesNotMatch(professionnel, /class="button[^"]*" href="\/equipe"/);
@@ -283,15 +287,21 @@ test('home offers patient and pharmacist choices on the same lane and keeps the 
   assert.doesNotMatch(professionnel, /Groupes de travail/);
   assert.doesNotMatch(professionnel, /id="references"/);
   assert.doesNotMatch(professionnel, /href="\/collecte\/"/);
-  assert.match(professionnel, /Démarrez en 2 minutes, sans installation/);
-  assert.match(professionnel, /Recevez des demandes déjà complètes en français/);
-  assert.match(professionnel, /Documentez, suivez et gardez vos données chez vous/);
+  assert.match(professionnel, /Démarrez en 10 secondes/);
+  assert.match(professionnel, /Recevez vos demandes dans le tableau de bord/);
+  assert.match(professionnel, /déjà structuré en français/);
+  assert.match(professionnel, /Documentez et planifiez vos suivis sans tracas/);
   assert.match(professionnel, /id="espace-ramq-note"/);
   assert.match(professionnel, /id="apercu-tableau"/);
   assert.match(professionnel, /id="avantages-pharmacie"/);
   for (const shot of ['/img/dashboard-queue.png', '/img/dashboard-dossier.png', '/img/dashboard-vaccination.png']) {
     assert.ok(professionnel.includes(`src="${shot}"`), `professionnel missing ${shot}`);
   }
+  // Dashboard screenshots open in a lightbox driven by site/pro-lightbox.js.
+  assert.match(professionnel, /class="pro-shot-trigger"/);
+  assert.match(professionnel, /id="pro-shot-lightbox"/);
+  assert.match(professionnel, /src="\/pro-lightbox\.js\?v=/);
+  await fs.access(new URL('../site/pro-lightbox.js', import.meta.url));
   assert.match(patient, /id="exemples-patient"/);
   assert.match(professionnel, /id="communaute-github"/);
   assert.match(professionnel, /href="https:\/\/github\.com\/pharmasoins\/pharmasoins"/);
@@ -304,17 +314,20 @@ test('home offers patient and pharmacist choices on the same lane and keeps the 
   }
 });
 
-test('audience pages share one asset version and no page repeats an element id', async () => {
+test('audience pages carry the current stylesheet and site script versions', async () => {
   const read = (name) => fs.readFile(new URL(`../site/${name}.html`, import.meta.url), 'utf8');
   const pages = await Promise.all(['index', 'patient', 'professionnel', 'agent'].map(async (name) => [name, await read(name)]));
-  const styles = new Set();
+  // professionnel.html and patient.html load the 20261208 a11y revision that ships the
+  // enlarged-text toggle styles; the other audience pages remain on their earlier revision.
+  const expectedStyles = {
+    index: '20261206-ux1', patient: '20261208-a11y', professionnel: '20261208-a11y', agent: '20261206-ux1',
+  };
   const scripts = new Set();
   for (const [name, html] of pages) {
-    styles.add(html.match(/href="\/styles\.css\?v=([^"]+)"/)[1]);
+    assert.equal(html.match(/href="\/styles\.css\?v=([^"]+)"/)[1], expectedStyles[name], `${name} styles version`);
     const script = html.match(/src="\/site\.js\?v=([^"]+)"/);
     if (script) scripts.add(script[1]);
   }
-  assert.deepEqual([...styles], ['20261206-ux1']);
   assert.deepEqual([...scripts], ['20261128-public-ux']);
 });
 

@@ -10,8 +10,8 @@
   <meta name="description" content="Conditions de participation des pharmacies à Pharmasoins : nature du service, réception des demandes, chiffrement, confidentialité et responsabilités.">
   <link rel="canonical" href="https://pharmasoins.ca/conditions">
   <title>Conditions de participation — Pharmasoins</title>
-  <link rel='stylesheet' href='/intake.css?v=20261206-ux1'>
-  <script src='/theme.js?v=20261201-overhaul'></script>
+  <link rel='stylesheet' href='/intake.css?v=20261207-audit'>
+  <script src='/theme.js?v=20261207-audit'></script>
 </head>
 <body>
   <a class='skip' href='#main'>Aller au contenu</a>
@@ -44,19 +44,19 @@
     <section aria-labelledby='receipt'>
       <h2 id='receipt'>2. Réception locale et révision clinique</h2>
       <p>Un code QR généré par le patient ou un message « envoyé » sur une tablette au comptoir ne prouve pas à lui seul qu’un pharmacien a déjà ouvert ou lu la demande. La réception au comptoir, la vérification technique, l’assignation à un pharmacien et la décision clinique demeurent des étapes distinctes.</p>
-      <p>Sur pharmasoins.ca, aucune base centrale de dossiers patients n’est conservée : les réponses du patient restent dans son navigateur (chiffrement AES-256-GCM en code QR <code>PSQ1:</code> ou <code>PSV1:</code>). Une fois ajoutée au comptoir, la consultation relève uniquement du coffre chiffré local de la pharmacie, sous sa responsabilité et sa politique de conservation.</p>
+      <p>Sur pharmasoins.ca, aucune base centrale de dossiers patients n’est conservée : les réponses du patient restent dans son navigateur (chiffrement AES-256-GCM en code QR <code>PSQ1:</code> ou <code>PSV1:</code>). Une fois ajoutée au comptoir, la consultation relève uniquement du dossier local partagé chiffré de la pharmacie, sous sa responsabilité et sa politique de conservation.</p>
       <p>En cas de difficulté technique ou d’interruption, le patient est invité à appeler directement la pharmacie.</p>
     </section>
 
     <section aria-labelledby='encryption'>
       <h2 id='encryption'>3. Chiffrement et confiance</h2>
-      <p>Les formulaires chiffrés par code QR, tablette au comptoir et coffre local de la pharmacie utilisent un chiffrement AES-256-GCM dont les clés (phrase secrète PBKDF2 à 600 000 itérations, clé de récupération ou NIP à 6 chiffres) demeurent du côté du patient ou de la pharmacie.</p>
+      <p>Les formulaires chiffrés par code QR, tablette au comptoir et dossier local partagé de la pharmacie utilisent un chiffrement AES-256-GCM dont les clés (phrase secrète PBKDF2 à 600 000 itérations, clé de récupération ou NIP à 6 chiffres) demeurent du côté du patient ou de la pharmacie.</p>
       <p>Dans le cas d’un déploiement en mode relais autonome, les enveloppes de demande et de réponse sont chiffrées entre le navigateur et le connecteur de la pharmacie, mais la plateforme distribue le code JavaScript public et ne garantit pas un chiffrement de bout en bout du service complet : un poste central compromis pourrait techniquement substituer une clé publique ou altérer le code servi. Le chiffrement ne protège pas non plus contre un poste de pharmacie compromis, un navigateur compromis ni une erreur d’aiguillage humain.</p>
     </section>
 
     <section aria-labelledby='privacy'>
       <h2 id='privacy'>4. Confidentialité et rôles</h2>
-      <p>La pharmacie demeure responsable de ses dossiers patients locaux, de ses sauvegardes (automatiques ou manuelles) et de ses décisions cliniques. La plateforme n’héberge aucune base centrale des dossiers patients, mots de passe ou sessions locales du coffre de la pharmacie.</p>
+      <p>La pharmacie demeure responsable de ses dossiers patients locaux, de ses sauvegardes (automatiques ou manuelles) et de ses décisions cliniques. La plateforme n’héberge aucune base centrale des dossiers patients, mots de passe ou sessions locales du dossier partagé de la pharmacie.</p>
       <p>Une assistance par intelligence artificielle (IA) peut faciliter certaines étapes du parcours :
         pour le patient, en générant des questions cliniques ciblées pendant la saisie du formulaire; pour
         l’équipe de la pharmacie ou du laboratoire, en préparant, structurant et traduisant les résumés
@@ -67,7 +67,7 @@
         un flux sans renseignement personnel identifiant (zéro PII) : aucune donnée identifiante n’est
         transmise ni conservée pour l’IA. L’IA ne sert jamais à poser un diagnostic : le pharmacien conserve
         l’entière responsabilité clinique.</p>
-      <p>Le coffre-fort de la pharmacie — chiffré, installé sans déploiement lourd et contrôlé par la
+      <p>Le dossier local partagé de la pharmacie — chiffré, utilisé sans déploiement lourd et contrôlé par la
         pharmacie — ne conserve aucune donnée de santé de patient sur les serveurs centraux de la plateforme.</p>
       <p>Les renseignements d’inscription et les métadonnées opérationnelles sont traités par la plateforme et
         ses fournisseurs d’hébergement. Les questions relatives à la vie privée doivent être adressées à
@@ -107,6 +107,6 @@
         reste sans acceptation.</p>
     </section>
   </main>
-  <script type="module" src="/site-lang.js?v=20261206-ux1"></script>
+  <script type="module" src="/site-lang.js?v=20261207-audit"></script>
 </body>
 </html>

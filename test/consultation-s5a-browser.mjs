@@ -273,7 +273,8 @@ try {
   assert.equal(await signin.locator('#patient-qr-sheet').getAttribute('data-print-format'), 'receipt');
   const receiptLabel = await signin.locator('#qr-format-group button[data-qr-format="receipt"]').innerText();
   assert.match(receiptLabel, /Reçu Rx/);
-  assert.match(receiptLabel, /Zebra ZD421/);
+  assert.match(receiptLabel, /80 mm/);
+  assert.doesNotMatch(receiptLabel, /Zebra/i);
   await signin.locator('#patient-qr-close').click();
   await signin.locator('#patient-qr-dialog[open]').waitFor({ state: 'detached' });
 
@@ -301,12 +302,15 @@ try {
   await signin.locator('#assisted-last-name').fill('Tableau');
   await signin.locator('#assisted-phone').fill('5145550144');
   assert.equal(await signin.locator('#assisted-phone').inputValue(), '(514) 555-0144');
-  await signin.locator('#assisted-sex').selectOption('female');
+  await signin.locator('#assisted-sex-pills button[data-assisted-sex="female"]').click();
+  assert.equal(await signin.locator('#assisted-sex').inputValue(), 'female');
   await signin.locator('#assisted-dob').fill('1991-04-10');
   await signin.locator('#assisted-extra-id-details summary').click();
   await signin.locator('#assisted-email').fill('camille@example.com');
   await signin.locator('#assisted-address').fill('100 Rue Exemple');
   await signin.locator('#assisted-postal').fill('h2x1y4');
+  assert.equal(await signin.locator('#assisted-intent-pills .category-card').count(), 4);
+  assert.equal(await signin.locator('#assisted-dictate-btn').isVisible(), true);
   await signin.locator('#assisted-intent-pills button[data-assisted-intent="consultation"]').click();
   await signin.locator('#assisted-reason').fill('Collecte tableau unifiée');
   await signin.locator('#assisted-product').fill('Acétaminophène');
@@ -338,9 +342,10 @@ try {
   const railLabels = await signin.evaluate(() => Array.from(document.querySelectorAll('#workflow-progress-list li'))
     .map((li) => li.querySelector('.workflow-step-label')?.childNodes?.[0]?.textContent?.trim() ?? ''));
   assert.deepEqual(railLabels, [
-    'Formulaire patient', 'Vérification Tech / ATP', 'Évaluation pharmacien',
-    'Intervention pharmacien', 'Suivi(s)', 'Terminée',
+    'Formulaire patient', 'Tech / ATP', 'Pharmacien',
+    'Intervention', 'Suivi', 'Terminé',
   ]);
+  assert.equal(await signin.locator('#workflow-progress-list li[data-state="done"] .workflow-step-sub').count(), 0);
   for (const absentId of ['section-documentation', 'section-closure', 'workflow-jump-ai',
     'tech-complements-none-missing', 'patient-link-select']) {
     assert.equal(await signin.locator(`#${absentId}`).count(), 0, `#${absentId} must be absent`);
@@ -369,7 +374,7 @@ try {
   assert.equal(await signin.locator('#ai-explainer-details').evaluate((el) => el.open), false);
 
   await signin.locator('#section-intervention').waitFor({ state: 'visible' });
-  assert.equal((await signin.locator('#intervention-ai-draft-btn').innerText()).trim(), 'Finaliser la note et résumé patient (IA)');
+  assert.equal((await signin.locator('#intervention-ai-draft-btn').innerText()).trim(), 'Affiner résumé (IA)');
   for (const presentId of ['eval-assessment', 'intervention-patient-summary', 'copy-local-btn', 'copy-ai-btn', 'print-case-btn']) {
     assert.equal(await signin.locator(`#${presentId}`).count(), 1, `#${presentId} must exist`);
   }
@@ -383,7 +388,7 @@ try {
   assert.equal(await signin.locator('#workflow-progress-list li').count(), 6);
   assert.equal(await signin.locator('#workflow-progress-list button', { hasText: 'Rouvrir' }).count(), 0);
   const railText = await signin.locator('#workflow-progress-list').innerText();
-  assert.match(railText, /Suivi\(s\)/);
+  assert.match(railText, /\bSuivi\b/);
   assert.doesNotMatch(railText, /si requis/);
   assert.equal((await signin.locator('label[for="case-group"]').innerText()).trim(), 'Filtrer');
   assert.equal(await signin.locator('#case-sort').inputValue(), 'urgency');
@@ -412,11 +417,12 @@ try {
   await signin.locator('#eval-ai-generate-btn').click();
   await signin.waitForFunction(() => /S — Subjectif/.test(document.getElementById('eval-assessment')?.value ?? ''));
   const evalDraft = await signin.locator('#eval-assessment').inputValue();
-  for (const section of ['S — Subjectif :', 'O — Objectif :', 'A — Appréciation :', 'P — Plan :']) {
+  for (const section of ['S — Subjectif :', 'O — Objectif :', 'A — Analyse :', 'P — Plan d’intervention :']) {
     assert.ok(evalDraft.includes(section), `structured SOAP note must include ${section}`);
   }
-  await signin.locator('#intervention-ai-draft-btn').click();
   await signin.waitForFunction(() => (document.getElementById('intervention-patient-summary')?.value ?? '').trim().length > 10);
+  await signin.locator('#intervention-ai-draft-btn').click();
+  await signin.waitForFunction(() => /Résumé patient et acte suggérés/.test(document.getElementById('intervention-message')?.textContent ?? ''));
 
   await signin.locator('#intervention-patient-summary').fill('Conseil patient lecture seule');
   await signin.locator('#intervention-save-btn').click();
@@ -443,18 +449,30 @@ try {
   await signin.locator('button[data-panel="settings"]').click();
   await signin.locator('#pharmacy-profile-section').waitFor({ state: 'visible' });
   assert.equal(await signin.locator('#settings-panel').isVisible(), true);
+  assert.equal(await signin.locator('#opening-hours-section').isVisible(), false);
+  assert.equal(await signin.locator('#settings-tab-storage').isVisible(), false);
+
+  await signin.locator('button[data-settings-tab="stats"]').click();
   await signin.locator('#settings-stats-section').waitFor({ state: 'visible' });
+  assert.equal(await signin.locator('#pharmacy-profile-section').isVisible(), false);
+
+  await signin.locator('button[data-settings-tab="accueil"]').click();
+  await signin.locator('#settings-posters-card').waitFor({ state: 'visible' });
   assert.equal(await signin.locator('#settings-qr-dialog #settings-qr-studio').isVisible(), false);
   await signin.locator('#settings-qr-open').click();
   await signin.locator('#settings-qr-dialog[open]').waitFor();
   assert.equal(await signin.locator('#settings-qr-dialog #settings-qr-studio').isVisible(), true);
   await signin.locator('#settings-qr-close').click();
   await signin.locator('#settings-qr-dialog[open]').waitFor({ state: 'detached' });
+
+  await signin.locator('button[data-settings-tab="pharmacy"]').click();
+  await signin.locator('#pharmacy-profile-section').waitFor({ state: 'visible' });
   assert.equal(await signin.locator('#profile-name').inputValue(), 'Pharmacie Fictive Nord');
   await signin.locator('#profile-name').fill('Pharmacie Fictive Modifiée');
   await signin.locator('#profile-save').click();
   await signin.waitForFunction(() => /enregistrées/i.test(document.getElementById('profile-message')?.textContent ?? ''));
 
+  await signin.locator('button[data-settings-tab="hours"]').click();
   await signin.locator('#opening-hours-section').waitFor({ state: 'visible' });
   await signin.locator('#hours-slot-minutes').selectOption('45');
   await signin.locator('#opening-hours-grid .hours-row input[type="checkbox"]').first().uncheck();
@@ -527,7 +545,9 @@ try {
   await signin.reload();
   await signin.locator('#dashboard').waitFor({ state: 'visible' });
   await signin.locator('button[data-panel="settings"]').click();
+  await signin.locator('button[data-settings-tab="pharmacy"]').click();
   assert.equal(await signin.locator('#profile-name').inputValue(), 'Pharmacie Fictive Modifiée');
+  await signin.locator('button[data-settings-tab="hours"]').click();
   assert.equal(await signin.locator('#hours-slot-minutes').inputValue(), '45');
   await signin.locator('button[data-panel="vaccination"]').click();
   await signin.waitForFunction(() => /Jeanne Shingrix/.test(document.getElementById('vacc-schedule')?.textContent ?? ''));
@@ -561,7 +581,7 @@ try {
   await signin.locator('#rail-patient-link-btn').click();
   await signin.locator('#patient-link-dialog[open]').waitFor();
   assert.equal(await signin.locator('#patient-link-dialog').isVisible(), true);
-  await signin.locator('#patient-link-details summary').click();
+  assert.equal(await signin.locator('#patient-link-details').evaluate((el) => el.open), true);
   await signin.locator('#patient-link-search').fill('Camille');
   await signin.waitForFunction(() => Boolean(document.getElementById('patient-link-results')?.querySelector?.('button[data-case-id]')));
   assert.ok((await signin.locator('#patient-link-results button[data-case-id]').count()) >= 1);

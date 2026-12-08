@@ -1,0 +1,728 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "chronic-tdah",
+  "title": {
+    "fr": "Ajustement et suivi du traitement du TDAH",
+    "en": "ADHD Pharmacotherapy Adjustment and Monitoring"
+  },
+  "framework": "chronic-adjustment",
+  "category": "chronic-care",
+  "clinicalDomains": ["sante-mentale", "neurodeveloppement", "pediatrie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche clinique pour sécuriser le suivi et l’ajustement du TDAH chez l’enfant (>= 6 ans), l’adolescent et l’adulte selon CADDRA : triage des urgences psychiatriques et cardiaques (911), dépistage des contre-indications, surveillance de la TA/FC et de la croissance pédiatrique, choix entre stimulants longue action et non-stimulants (atomoxétine, guanfacine XR) et suivi aux 2–4 semaines.",
+    "en": "Clinical pathway for safe ADHD therapy adjustment and monitoring in children (>= 6 years), adolescents, and adults per CADDRA: triage of psychiatric and cardiac emergencies (911), contraindication screening, BP/HR and pediatric growth monitoring, long-acting stimulants vs non-stimulants (atomoxetine, guanfacine XR), and 2–4 week titration review."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers l’urgence en présence d’idéations suicidaires avec intention ou risque d’automutilation, de psychose ou manie aiguë, de douleur thoracique à l’effort, de syncope inexpliquée ou d’arythmie soutenue.",
+      "en": "Call 911 or send immediately to the emergency department for active suicidal ideation or self-harm risk, acute psychosis or mania, exertional chest pain, unexplained syncope, or sustained arrhythmia."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour un soutien psychosocial ou un triage infirmier rapide hors des heures d’ouverture en l’absence de menace immédiate.",
+      "en": "Direct to Info-Santé 811 for rapid psychosocial support or after-hours nurse triage when immediate physical danger is absent."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from CADDRA Canadian ADHD Practice Guidelines (4.1e ed.), Health Canada DPD monographs (stimulants, atomoxetine, guanfacine XR), and OPQ Bill 67 practice framework.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "chronic-adjustment",
+    "activeLawSummary": {
+      "fr": "Sous le PL 67 (décret 1340-2026) et le Règlement sur les substances désignées (fédéral), le pharmacien peut prolonger, ajuster ou adapter un traitement déjà prescrit pour un TDAH diagnostiqué, mais NE peut PAS amorcer de novo un stimulant de l’annexe I sans ordonnance d’un prescripteur.",
+      "en": "Under Québec Bill 67 (Order 1340-2026) and federal Controlled Substances Regulations, pharmacists may extend, adjust, or adapt previously prescribed ADHD therapy, NOT initiate Schedule I stimulants de novo without a practitioner prescription."
+    },
+    "prerequisites": [
+      {
+        "id": "confirmed-adhd-diagnosis-age-6",
+        "label": {
+          "fr": "Diagnostic de TDAH établi par un clinicien autorisé chez un patient âgé de 6 ans ou plus.",
+          "en": "Confirmed ADHD diagnosis by an authorized clinician in a patient aged 6 years or older."
+        },
+        "citationRef": "caddra-adhd"
+      },
+      {
+        "id": "baseline-vitals-and-cardiac-screen",
+        "label": {
+          "fr": "Tension artérielle, fréquence cardiaque au repos, poids/taille pédiatriques et dépistage des antécédents cardiovasculaires et IMAO documentés.",
+          "en": "Baseline/current resting BP, heart rate, pediatric weight/height, and cardiovascular/MAOI screening documented."
+        },
+        "citationRef": "caddra-adhd"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "undiagnosed-or-under-6",
+        "label": {
+          "fr": "Enfant de moins de 6 ans ou absence de diagnostic formel de TDAH — orientation médicale/psychiatrique requise (interventions comportementales en premier lieu chez les < 6 ans).",
+          "en": "Child under 6 years or unconfirmed ADHD diagnosis — physician/specialist evaluation required (behavioral therapy is first-line under age 6)."
+        },
+        "citationRef": "caddra-adhd"
+      },
+      {
+        "id": "contraindicated-cardiac-or-pregnancy",
+        "label": {
+          "fr": "Cardiopathie structurelle, HTA sévère, glaucome à angle fermé, prise d’IMAO dans les 14 jours ou grossesse/allaitement exigeant une décision médicale partagée spécialisée.",
+          "en": "Structural heart disease, severe HTN, narrow-angle glaucoma, MAOI use within 14 days, or pregnancy/lactation requiring shared specialist medical planning."
+        },
+        "citationRef": "health-canada-dpd"
+      },
+      {
+        "id": "de-novo-schedule-1-initiation",
+        "label": {
+          "fr": "Amorce de novo d’un stimulant de l’annexe I sans ordonnance préalable — exclue en vertu du Règlement sur les substances désignées (fédéral) et du PL 67 / décret 1340-2026 (coordonner avec le prescripteur).",
+          "en": "De novo initiation of a Schedule I stimulant without an existing practitioner prescription — excluded under federal Controlled Substances Regulations and Bill 67 / Order 1340-2026 (coordinate with prescriber)."
+        },
+        "citationRef": "federal-csr"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner la TA, la FC, le poids/taille pédiatrique, l’appétit, la durée du sommeil, les signes psychiatriques/hépatiques, la justification de titration et l’intervalle de suivi (2–4 semaines).",
+        "en": "Document BP, HR, pediatric weight/height, appetite, sleep quality, psychiatric/hepatic screening, titration rationale, and 2–4 week follow-up schedule."
+      },
+      {
+        "fr": "Transmettre un avis écrit au médecin traitant ou au spécialiste (et respecter les règles applicables aux substances désignées lors de modifications de stimulants).",
+        "en": "Send written clinical communication to the treating physician or specialist (and adhere to controlled-substance rules for stimulant changes)."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Le Règlement sur les substances désignées (DORS/2025-242) et les décrets québécois 1340-2026/1341-2026 (2026-12-09) encadrent l’extension et l’adaptation des stimulants déjà prescrits; aucune amorce de novo de stimulant sans ordonnance médicale.",
+      "en": "Federal Controlled Substances Regulations (SOR/2025-242) and Québec Orders 1340-2026/1341-2026 (2026-12-09) permit extending/adapting previously prescribed stimulants within authorized limits; de novo stimulant initiation requires a practitioner prescription."
+    }
+  },
+  "citations": [
+    {
+      "id": "caddra-adhd",
+      "authority": "CADDRA",
+      "title": "Lignes directrices canadiennes sur le TDAH (4.1e éd.) et Guide des traitements pharmacologiques",
+      "url": "https://www.caddra.ca/",
+      "publishedDate": "2020-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Monographies stimulants, atomoxétine et guanfacine XR",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    },
+    {
+      "id": "federal-csr",
+      "authority": "Gouvernement du Canada (Justice Laws)",
+      "title": "Controlled Substances Regulations (SOR/2025-242) — Pharmacist Authorities",
+      "url": "https://laws-lois.justice.gc.ca/eng/regulations/SOR-2025-242/index.html",
+      "publishedDate": "2026-10-01"
+    },
+    {
+      "id": "hypertension-canada",
+      "authority": "Hypertension Canada",
+      "title": "Hypertension Canada Guidelines (Pediatric & Adult Blood Pressure Thresholds)",
+      "url": "https://hypertension.ca/guidelines",
+      "publishedDate": "2025-05-26"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "weight_kg",
+      "type": "number",
+      "unit": "kg",
+      "label": { "fr": "Poids du patient (kg)", "en": "Patient weight (kg)" },
+      "showWhen": { "ageMax": 17 }
+    },
+    {
+      "id": "confirmed_adhd_diagnosis",
+      "type": "boolean",
+      "label": { "fr": "Diagnostic de TDAH confirmé préalablement par un clinicien autorisé ?", "en": "Prior ADHD diagnosis confirmed by an authorized clinician?" }
+    },
+    {
+      "id": "suicidal_ideation_or_self_harm",
+      "type": "boolean",
+      "label": { "fr": "Idéations suicidaires actives, intention d’automutilation ou détérioration comportementale grave ?", "en": "Active suicidal ideation, self-harm intent, or severe behavioral deterioration?" }
+    },
+    {
+      "id": "acute_psychosis_or_mania",
+      "type": "boolean",
+      "label": { "fr": "Symptômes psychotiques aigus (hallucinations, délire) ou épisode maniaque/hypomaniaque ?", "en": "Acute psychotic symptoms (hallucinations, delusions) or manic/hypomanic episode?" }
+    },
+    {
+      "id": "cardiac_red_flags",
+      "type": "boolean",
+      "label": { "fr": "Douleur thoracique à l’effort, syncope inexpliquée, palpitations soutenues ou mort subite familiale < 40 ans ?", "en": "Exertional chest pain, unexplained syncope, sustained palpitations, or family sudden cardiac death < 40 y?" }
+    },
+    {
+      "id": "contraindicated_condition_or_maoi",
+      "type": "boolean",
+      "label": { "fr": "Cardiopathie structurelle, HTA sévère, glaucome à angle fermé, hyperthyroïdie non traitée ou IMAO <= 14 jours ?", "en": "Structural heart disease, severe HTN, narrow-angle glaucoma, untreated hyperthyroidism, or MAOI <= 14 days?" }
+    },
+    {
+      "id": "pregnancy_or_lactation",
+      "type": "boolean",
+      "label": { "fr": "Grossesse actuelle, projet de grossesse ou allaitement ?", "en": "Current pregnancy, pregnancy planning, or breastfeeding?" },
+      "showWhen": { "sex": ["female"] }
+    },
+    {
+      "id": "systolic_bp_mmhg",
+      "type": "number",
+      "unit": "mmHg",
+      "label": { "fr": "Tension artérielle systolique au repos (mmHg)", "en": "Resting systolic blood pressure (mmHg)" }
+    },
+    {
+      "id": "resting_hr_bpm",
+      "type": "number",
+      "unit": "bpm",
+      "label": { "fr": "Fréquence cardiaque au repos (battements/min)", "en": "Resting heart rate (bpm)" }
+    },
+    {
+      "id": "pediatric_growth_faltering",
+      "type": "boolean",
+      "label": { "fr": "Perte de poids notable ou ralentissement de la vélocité de croissance (taille/IMC) ?", "en": "Significant weight loss or deceleration in pediatric height/BMI growth trajectory?" },
+      "showWhen": { "ageMax": 17 }
+    },
+    {
+      "id": "hepatotoxicity_or_jaundice_signs",
+      "type": "boolean",
+      "label": { "fr": "Signes d’atteinte hépatique sous atomoxétine (ictère, urines foncées, douleur QSD, prurit) ?", "en": "Signs of hepatic injury on atomoxetine (jaundice, dark urine, RUQ abdominal pain, pruritus)?" }
+    },
+    {
+      "id": "abrupt_guanfacine_stop_risk",
+      "type": "boolean",
+      "label": { "fr": "Arrêt brusque ou oublis multiples de guanfacine XR exposant à une HTA rebond ?", "en": "Abrupt discontinuation or multiple missed doses of guanfacine XR risking rebound hypertension?" }
+    },
+    {
+      "id": "current_adhd_medication",
+      "type": "single-select",
+      "label": { "fr": "Traitement pharmacologique actuel du TDAH", "en": "Current ADHD pharmacotherapy" },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucun traitement actif", "en": "No active medication" } },
+        { "value": "long-acting-methylphenidate", "label": { "fr": "Méthylphénidate à libération prolongée (OROS / ER / MLR)", "en": "Long-acting methylphenidate (OROS / ER / MLR)" } },
+        { "value": "long-acting-amphetamine", "label": { "fr": "Lisdexamfétamine ou sels mixtes d’amphétamine XR", "en": "Lisdexamfetamine or mixed amphetamine salts XR" } },
+        { "value": "atomoxetine", "label": { "fr": "Atomoxétine", "en": "Atomoxetine" } },
+        { "value": "guanfacine-xr", "label": { "fr": "Guanfacine à libération prolongée (XR)", "en": "Guanfacine extended-release (XR)" } },
+        { "value": "short-acting-stimulant", "label": { "fr": "Stimulant à courte action uniquement", "en": "Short-acting stimulant only" } }
+      ]
+    },
+    {
+      "id": "symptom_control_and_duration_status",
+      "type": "single-select",
+      "label": { "fr": "Efficacité clinique et tolérance actuelles", "en": "Current symptom control and tolerability" },
+      "options": [
+        { "value": "well-controlled", "label": { "fr": "Maîtrise satisfaisante sur la journée et bonne tolérance", "en": "Satisfactory daytime control with good tolerability" } },
+        { "value": "suboptimal-or-wear-off", "label": { "fr": "Maîtrise insuffisante ou effet rebond / fin de dose précoce", "en": "Suboptimal symptom control or early wear-off / rebound" } },
+        { "value": "intolerable-side-effects", "label": { "fr": "Effets indésirables limitants (insomnie, anorexie, anxiété, sédation)", "en": "Dose-limiting side effects (insomnia, anorexia, anxiety, sedation)" } }
+      ]
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "suicidal-ideation-emergency",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Idéations suicidaires actives ou risque d’automutilation — intervention de crise immédiate / 911.",
+        "en": "Active suicidal ideation or self-harm risk — immediate crisis care / 911."
+      },
+      "when": { "questionId": "suicidal_ideation_or_self_harm", "equals": true },
+      "citationRef": "caddra-adhd"
+    },
+    {
+      "code": "acute-psychosis-or-mania-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Psychose aiguë ou manie émergente — suspendre le stimulant et diriger vers l’urgence / 911.",
+        "en": "Emergent psychosis or mania — hold stimulant and direct to emergency care / 911."
+      },
+      "when": { "questionId": "acute_psychosis_or_mania", "equals": true },
+      "citationRef": "caddra-adhd"
+    },
+    {
+      "code": "cardiac-exertional-emergency",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Douleur thoracique à l’effort, syncope ou arythmie suspectée — suspendre le traitement et appeler le 911.",
+        "en": "Exertional chest pain, syncope, or suspected arrhythmia — hold medication and call 911."
+      },
+      "when": { "questionId": "cardiac_red_flags", "equals": true },
+      "citationRef": "caddra-adhd"
+    },
+    {
+      "code": "atomoxetine-hepatotoxicity-alert",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Suspicion de toxicité hépatique sous atomoxétine (ictère, urines foncées, douleur QSD) — cesser immédiatement et référer le jour même.",
+        "en": "Suspected atomoxetine hepatotoxicity (jaundice, dark urine, RUQ pain) — stop immediately and refer same day."
+      },
+      "when": { "questionId": "hepatotoxicity_or_jaundice_signs", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "guanfacine-abrupt-rebound-htn",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Arrêt brusque de guanfacine XR : risque d’hypertension rebond et d’encéphalopathie hypertensive — évaluation urgente et sevrage graduel requis.",
+        "en": "Abrupt guanfacine XR cessation: risk of rebound hypertension and encephalopathy — urgent medical guidance and gradual taper needed."
+      },
+      "when": { "questionId": "abrupt_guanfacine_stop_risk", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "contraindicated-cardiac-glaucoma-maoi",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Contre-indication majeure présente (cardiopathie structurelle, IMAO <= 14 j, glaucome à angle fermé, HTA sévère) — avis médical le jour même.",
+        "en": "Major contraindication present (structural heart disease, MAOI <= 14 d, narrow-angle glaucoma, severe HTN) — same-day medical referral."
+      },
+      "when": { "questionId": "contraindicated_condition_or_maoi", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "severe-bp-elevation",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Tension artérielle systolique >= 160 mmHg (ou >= 130–140 mmHg si <= 17 ans) — suspendre toute majoration et référer pour évaluation médicale urgente.",
+        "en": "Severe systolic BP elevation (>= 160 mmHg in adults; urgent age-adjusted concern if >= 130–140 mmHg in age <= 17 y) — hold escalation and refer urgently."
+      },
+      "when": { "questionId": "systolic_bp_mmhg", "gte": 160 },
+      "citationRef": "hypertension-canada"
+    },
+    {
+      "code": "pediatric-or-stage1-bp-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "PAS 130–159 mmHg : seuil d’HTA ajusté à l’âge chez les <= 17 ans (>= 130–140 mmHg) ou HTA non maîtrisée chez l’adulte (>= 140 mmHg) — recontrôler au repos et suspendre la titration.",
+        "en": "SBP 130–159 mmHg: meets pediatric/adolescent age-adjusted HTN threshold (<= 17 y, >= 130–140 mmHg) or adult elevation (>= 140 mmHg) — recheck at rest and defer titration."
+      },
+      "when": { "questionId": "systolic_bp_mmhg", "gte": 130, "lte": 159 },
+      "citationRef": "hypertension-canada"
+    },
+    {
+      "code": "resting-tachycardia-severe",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Tachycardie marquée au repos (FC >= 120 bpm) — suspendre toute majoration de stimulant et référer pour évaluation cardiovasculaire le jour même.",
+        "en": "Marked resting tachycardia (HR >= 120 bpm) — defer stimulant escalation and refer for same-day cardiovascular evaluation."
+      },
+      "when": { "questionId": "resting_hr_bpm", "gte": 120 },
+      "citationRef": "caddra-adhd"
+    },
+    {
+      "code": "resting-tachycardia-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Fréquence cardiaque élevée au repos (110–119 bpm) — confirmer au calme selon les normes pédiatriques/adultes et éviter toute augmentation de stimulant si persistante.",
+        "en": "Elevated resting heart rate (110–119 bpm) — recheck at rest against age norms and avoid stimulant dose escalation if sustained."
+      },
+      "when": { "questionId": "resting_hr_bpm", "gte": 110, "lte": 119 },
+      "citationRef": "caddra-adhd"
+    },
+    {
+      "code": "resting-bradycardia-guanfacine",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Bradycardie au repos (< 50 bpm; alerte critique sous guanfacine XR) — vérifier étourdissements/hypotension, ne pas cesser la guanfacine brusquement et référer le jour même.",
+        "en": "Resting bradycardia (< 50 bpm; critical caution on guanfacine XR) — check dizziness/hypotension, never stop guanfacine abruptly, and refer same day."
+      },
+      "when": { "questionId": "resting_hr_bpm", "lte": 49 },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "pediatric-growth-deceleration",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Ralentissement de la croissance staturo-pondérale pédiatrique — réévaluation médicale, nutritionnelle et posologique requise.",
+        "en": "Pediatric weight or height growth deceleration — medical, nutritional, and dose reassessment required."
+      },
+      "when": { "questionId": "pediatric_growth_faltering", "equals": true },
+      "citationRef": "caddra-adhd"
+    },
+    {
+      "code": "pregnancy-lactation-adhd-planning",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Grossesse ou allaitement — planification thérapeutique partagée avec le médecin traitant ou spécialiste requise.",
+        "en": "Pregnancy or lactation — shared risk-benefit planning with treating physician or specialist required."
+      },
+      "when": { "questionId": "pregnancy_or_lactation", "equals": true },
+      "citationRef": "caddra-adhd"
+    },
+    {
+      "code": "unconfirmed-adhd-diagnosis",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Absence de diagnostic formel de TDAH — évaluation clinique complète requise avant traitement.",
+        "en": "No confirmed ADHD diagnosis — comprehensive medical assessment required before pharmacotherapy."
+      },
+      "when": { "questionId": "confirmed_adhd_diagnosis", "equals": false },
+      "citationRef": "opq-pl67"
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "tdah-emergency-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence 911 — Crise psychiatrique ou alerte cardiovasculaire", "en": "Call 911 — Psychiatric crisis or cardiac warning sign" },
+      "rationale": {
+        "fr": "Présence d’idéations suicidaires, de psychose/manie aiguë ou de symptômes cardiaques à l’effort exigeant une prise en charge urgente.",
+        "en": "Presence of active suicidality, acute psychosis/mania, or exertional cardiac symptoms requiring immediate emergency care."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "caddra-adhd"
+    },
+    {
+      "id": "tdah-same-day-safety-referral",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même — Contre-indication, toxicité ou alerte TA/FC critique", "en": "Same-day medical referral — Contraindication, acute toxicity, or critical BP/HR alert" },
+      "rationale": {
+        "fr": "Contre-indication cardiaque/IMAO/glaucome, suspicion d’hépatotoxicité à l’atomoxétine, TAS >= 160 mmHg, FC >= 120 bpm ou < 50 bpm (guanfacine), ou arrêt brusque de guanfacine XR.",
+        "en": "Cardiac/MAOI/glaucoma contraindication, suspected atomoxetine liver injury, SBP >= 160 mmHg, HR >= 120 bpm or < 50 bpm (guanfacine), or abrupt guanfacine XR stop."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "tdah-pediatric-severe-bp-referral",
+      "priority": 22,
+      "outcome": "refer-md-same-day",
+      "label": {
+        "fr": "HTA sévère ajustée à l’âge (<= 17 ans, PAS >= 140 mmHg) — Suspendre titration et référer le jour même",
+        "en": "Pediatric/adolescent severe BP (<= 17 y, SBP >= 140 mmHg) — Hold titration and refer same day"
+      },
+      "rationale": {
+        "fr": "Chez l’enfant ou l’adolescent (<= 17 ans), une PAS >= 140 mmHg correspond à une HTA de stade 2 : ne pas majorer le stimulant et coordonner une évaluation médicale le jour même.",
+        "en": "In children or adolescents (<= 17 y), SBP >= 140 mmHg meets pediatric Stage 2 HTN: defer stimulant escalation and arrange same-day medical review."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "lte": 17 },
+          { "questionId": "systolic_bp_mmhg", "gte": 140 }
+        ]
+      },
+      "citationRef": "hypertension-canada"
+    },
+    {
+      "id": "tdah-pediatric-elevated-bp",
+      "priority": 24,
+      "outcome": "refer-md-72h",
+      "label": {
+        "fr": "TA élevée ajustée à l’âge (<= 17 ans, PAS >= 130 mmHg) — Suspendre majoration et réévaluer",
+        "en": "Age-adjusted elevated BP (<= 17 y, SBP >= 130 mmHg) — Hold escalation and refer"
+      },
+      "rationale": {
+        "fr": "Chez <= 17 ans, une PAS >= 130 mmHg dépasse les seuils pédiatriques/adolescents : recontrôler avec brassard adapté, suspendre la hausse du stimulant et aviser le médecin.",
+        "en": "In ages <= 17 y, SBP >= 130 mmHg meets pediatric/adolescent HTN thresholds: recheck with properly sized cuff, hold stimulant escalation, and notify prescriber."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "lte": 17 },
+          { "questionId": "systolic_bp_mmhg", "gte": 130 }
+        ]
+      },
+      "citationRef": "hypertension-canada"
+    },
+    {
+      "id": "tdah-adult-hypertension-defer-titration",
+      "priority": 25,
+      "outcome": "refer-md-72h",
+      "label": {
+        "fr": "HTA adulte non maîtrisée (PAS >= 140 mmHg) — Différer l’augmentation de stimulant",
+        "en": "Uncontrolled adult hypertension (SBP >= 140 mmHg) — Defer stimulant titration and refer"
+      },
+      "rationale": {
+        "fr": "Chez l’adulte (>= 18 ans) avec PAS >= 140 mmHg, valider la TA au repos et coordonner la prise en charge tensionnelle avec le médecin avant toute majoration de stimulant.",
+        "en": "In adults (>= 18 y) with SBP >= 140 mmHg, recheck resting BP and coordinate hypertension management with the physician prior to increasing stimulant dose."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 18 },
+          { "questionId": "systolic_bp_mmhg", "gte": 140 }
+        ]
+      },
+      "citationRef": "hypertension-canada"
+    },
+    {
+      "id": "tdah-sustained-tachycardia-review",
+      "priority": 26,
+      "outcome": "refer-md-72h",
+      "label": {
+        "fr": "Tachycardie au repos (FC >= 110 bpm) — Vérifier au calme et différer la titration",
+        "en": "Resting tachycardia (HR >= 110 bpm) — Recheck at rest and defer titration"
+      },
+      "rationale": {
+        "fr": "Une fréquence cardiaque au repos >= 110 bpm justifie une reprise au calme (selon l’âge pédiatrique/adulte), le report de toute hausse posologique et un avis médical.",
+        "en": "A resting HR >= 110 bpm warrants calm recheck against age norms, deferring dose increases, and coordinating medical review (or same-day if >= 120 bpm)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "resting_hr_bpm", "gte": 110 }
+        ]
+      },
+      "citationRef": "caddra-adhd"
+    },
+    {
+      "id": "tdah-refer-undiagnosed-or-under6",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Référence médicale — Diagnostic requis ou enfant < 6 ans", "en": "Medical referral — Diagnosis needed or child < 6 years" },
+      "rationale": {
+        "fr": "Sous 6 ans, les thérapies comportementales priment et la pharmacothérapie relève d’une expertise spécialisée; l’ajustement PL 67 requiert un diagnostic établi.",
+        "en": "Under age 6, behavioral therapy is first-line and medications require specialist care; Bill 67 adjustment requires a confirmed diagnosis."
+      },
+      "when": {
+        "any": [
+          { "questionId": "confirmed_adhd_diagnosis", "equals": false },
+          { "questionId": "age_years", "lte": 5 }
+        ]
+      },
+      "citationRef": "caddra-adhd"
+    },
+    {
+      "id": "tdah-refer-pregnancy-or-growth",
+      "priority": 40,
+      "outcome": "refer-specialist",
+      "label": { "fr": "Planification médicale partagée — Grossesse/allaitement ou croissance pédiatrique", "en": "Shared specialist planning — Pregnancy/lactation or pediatric growth" },
+      "rationale": {
+        "fr": "La grossesse, l’allaitement et le ralentissement staturo-pondéral chez l’enfant exigent une coordination médicale étroite.",
+        "en": "Pregnancy, lactation, and pediatric growth faltering require close physician or specialist coordination."
+      },
+      "when": {
+        "any": [
+          { "questionId": "pregnancy_or_lactation", "equals": true },
+          { "questionId": "pediatric_growth_faltering", "equals": true }
+        ]
+      },
+      "citationRef": "caddra-adhd"
+    },
+    {
+      "id": "tdah-titrate-or-optimize",
+      "priority": 50,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Ajuster ou adapter le traitement déjà prescrit (dose, horaire ou forme)", "en": "Adjust or adapt previously prescribed therapy (dose, timing, or formulation)" },
+      "rationale": {
+        "fr": "TDAH diagnostiqué avec paramètres TA/FC sécuritaires et couverture insuffisante ou tolérance sous-optimale : ajuster dans les limites du Règlement fédéral (CSR) et du PL 67 / décret 1340-2026 avec suivi aux 2–4 semaines.",
+        "en": "Confirmed ADHD with safe BP/HR and suboptimal coverage or tolerability: adjust/adapt previously prescribed therapy within federal CSR and Bill 67 / Order 1340-2026 limits; review in 2–4 weeks."
+      },
+      "when": {
+        "all": [
+          { "questionId": "current_adhd_medication", "in": ["long-acting-methylphenidate", "long-acting-amphetamine", "atomoxetine", "guanfacine-xr", "short-acting-stimulant"] },
+          { "questionId": "symptom_control_and_duration_status", "in": ["suboptimal-or-wear-off", "intolerable-side-effects"] }
+        ]
+      },
+      "citationRef": "caddra-adhd"
+    },
+    {
+      "id": "tdah-initiate-guidance",
+      "priority": 60,
+      "outcome": "refer-md-72h",
+      "label": {
+        "fr": "Coordination avec le prescripteur pour amorce — Aucune amorce de novo de stimulant par le pharmacien",
+        "en": "Prescriber initiation coordination — Pharmacist cannot initiate Schedule I stimulants de novo"
+      },
+      "rationale": {
+        "fr": "Sous le Règlement sur les substances désignées (fédéral) et le PL 67 / décret 1340-2026 (2026-12-09), le pharmacien peut prolonger/ajuster un stimulant déjà prescrit, mais PAS l’amorcer de novo sans ordonnance médicale; référer pour amorce (CADDRA : stimulant LA en 1re ligne).",
+        "en": "Under federal CSR and Québec Bill 67 / Order 1340-2026 (2026-12-09), pharmacists may extend/adjust previously prescribed Schedule I stimulants, NOT initiate them de novo; coordinate prescriber initiation (CADDRA favors first-line LA stimulants)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "current_adhd_medication", "equals": "none" },
+          { "questionId": "confirmed_adhd_diagnosis", "equals": true }
+        ]
+      },
+      "citationRef": "federal-csr"
+    },
+    {
+      "id": "tdah-stable-monitoring",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "TDAH maîtrisé — Poursuivre la thérapie, mesures non pharmacologiques et suivi TA/FC", "en": "Stable ADHD — Maintain therapy, behavioral supports, and BP/HR monitoring" },
+      "rationale": {
+        "fr": "Efficacité adéquate, signes vitaux et croissance stables; maintenir le traitement, optimiser l’alimentation/sommeil et planifier le suivi.",
+        "en": "Adequate symptom control with stable vitals and growth; continue regimen, support sleep/nutrition routines, and schedule routine review."
+      },
+      "when": { "fallback": true },
+      "citationRef": "caddra-adhd"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "methylphenidate-long-acting",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Methylphenidate (OROS / ER / MLR)",
+      "route": "PO",
+      "regimen": {
+        "fr": "OROS : amorcer 18 mg PO DIE le matin (MLR : 10–20 mg DIE); ajuster par paliers hebdomadaires de 10–18 mg selon réponse et tolérance",
+        "en": "OROS: start 18 mg PO daily each morning (MLR: 10–20 mg daily); titrate weekly by 10–18 mg based on response and tolerability"
+      },
+      "duration": { "fr": "Traitement chronique continu (revue titration aux 2–4 sem.)", "en": "Ongoing chronic therapy (2–4 wk titration review)" },
+      "maxDose": { "fr": "54–72 mg/jour en pédiatrie selon produit (jusqu’à 72–108 mg/j chez l’adulte CADDRA)", "en": "54–72 mg/day pediatric by product (up to 72–108 mg/day adult per CADDRA)" },
+      "cautions": {
+        "fr": "Contre-indiqué avec IMAO (<= 14 j), glaucome, HTA sévère, cardiopathie symptomatique et sténose GI sévère (OROS). Surveiller TA, FC, appétit, sommeil et croissance.",
+        "en": "Contraindicated with MAOIs (<= 14 d), glaucoma, severe HTN, symptomatic CVD, and severe GI narrowing (OROS). Monitor BP, HR, appetite, sleep, and growth."
+      },
+      "citationRef": "caddra-adhd"
+    },
+    {
+      "id": "lisdexamfetamine-first-line",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Lisdexamfetamine",
+      "route": "PO",
+      "regimen": {
+        "fr": "Amorcer 20 à 30 mg PO DIE le matin; augmenter par paliers de 10–20 mg à intervalles >= 7 jours",
+        "en": "Start 20 to 30 mg PO once daily in the morning; titrate by 10–20 mg at >= 7-day intervals"
+      },
+      "duration": { "fr": "Traitement chronique continu", "en": "Ongoing chronic therapy" },
+      "maxDose": {
+        "fr": "60 mg/j (jusqu’à 70 mg/j CADDRA); max 50 mg/j si ClCr 15–29 mL/min; max 30 mg/j si ClCr < 15 mL/min ou dialyse",
+        "en": "60 mg/day (up to 70 mg/day CADDRA); max 50 mg/day if CrCl 15–29 mL/min; max 30 mg/day if CrCl < 15 mL/min or dialysis"
+      },
+      "cautions": {
+        "fr": "Promédicament longue durée; mêmes contre-indications IMAO (<= 14 j)/cardiaques/glaucome. Insuffisance rénale sévère (ClCr 15–29 mL/min) : max 50 mg/j; dialyse / ClCr < 15 : réduire à max 30 mg/j (non dialysable). Surveiller TA/FC, poids et humeur.",
+        "en": "Long-acting prodrug; apply MAOI (<= 14 d)/cardiac/glaucoma contraindications. Severe renal impairment (CrCl 15–29 mL/min): max 50 mg/day; dialysis / CrCl < 15: reduce to max 30 mg/day (non-dialyzable). Monitor BP/HR, weight, and mood."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "mixed-amphetamine-salts-xr",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Mixed amphetamine salts XR",
+      "route": "PO",
+      "regimen": {
+        "fr": "Enfant : amorcer 5–10 mg PO DIE le matin; adulte : 10–20 mg PO DIE le matin; augmenter de 5–10 mg/semaine selon besoin",
+        "en": "Pediatric: start 5–10 mg PO daily each morning; adult: 10–20 mg PO daily each morning; titrate by 5–10 mg weekly as needed"
+      },
+      "duration": { "fr": "Traitement chronique continu", "en": "Ongoing chronic therapy" },
+      "maxDose": { "fr": "30 mg/jour en pédiatrie; 40–60 mg/jour chez l’adulte (CADDRA)", "en": "30 mg/day pediatric; 40–60 mg/day adult (CADDRA)" },
+      "cautions": {
+        "fr": "Éviter les jus acides ou fortes doses de vitamine C autour de la prise (diminuent l’absorption); dépister IMAO, glaucome et troubles cardiovasculaires.",
+        "en": "Avoid acidic juices or high-dose vitamin C near dosing (reduces absorption); screen MAOIs, glaucoma, and cardiovascular disease."
+      },
+      "citationRef": "caddra-adhd"
+    },
+    {
+      "id": "atomoxetine-second-line",
+      "line": "second-line",
+      "population": "all",
+      "medicationInn": "Atomoxetine",
+      "route": "PO",
+      "regimen": {
+        "fr": "Amorcer à 0,5 mg/kg/jour (ou 40 mg/j si >= 70 kg) x >= 7 jours, puis viser 1,2 mg/kg/jour (ou 80 mg/j) DIE ou divisé BID",
+        "en": "Start 0.5 mg/kg/day (or 40 mg/day if >= 70 kg) for >= 7 days, then target 1.2 mg/kg/day (or 80 mg/day) once daily or divided BID"
+      },
+      "duration": { "fr": "Traitement chronique continu (plein effet en 4–8 semaines)", "en": "Ongoing chronic therapy (full effect takes 4–8 weeks)" },
+      "maxDose": {
+        "fr": "Max 1,4 mg/kg/j ou 100 mg/j; réduire si inhibiteur puissant CYP2D6; Child-Pugh B : 50 % de la dose; Child-Pugh C : 25 % de la dose",
+        "en": "Max 1.4 mg/kg/day or 100 mg/day; reduce with strong CYP2D6 inhibitors; Child-Pugh B: 50% dose; Child-Pugh C: 25% dose"
+      },
+      "cautions": {
+        "fr": "CONTRE-INDIQUÉ avec IMAO (<= 14 j) et glaucome à angle fermé. Réduire la dose à 50 % (Child-Pugh B) ou 25 % (Child-Pugh C) et avec inhibiteurs du CYP2D6 (fluoxétine/paroxétine/bupropion). Alertes Santé Canada : suicidalité précoce et hépatotoxicité grave.",
+        "en": "CONTRAINDICATED with MAOIs (<= 14 d) and narrow-angle glaucoma. Reduce initial/target dose to 50% (Child-Pugh B) or 25% (Child-Pugh C) and with strong CYP2D6 inhibitors. Health Canada warnings: early suicidality and rare severe liver injury."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "guanfacine-xr-second-line",
+      "line": "second-line",
+      "population": "pediatric",
+      "medicationInn": "Guanfacine extended-release",
+      "route": "PO",
+      "regimen": {
+        "fr": "Amorcer 1 mg PO DIE (matin ou soir); augmenter d’au plus 1 mg/semaine selon la réponse (monothérapie ou ajout au stimulant de 6 à 17 ans)",
+        "en": "Start 1 mg PO daily (morning or evening); titrate by max 1 mg/week based on response (monotherapy or stimulant adjunct for ages 6–17)"
+      },
+      "duration": { "fr": "Traitement chronique continu (avaler entier sans repas riche en gras)", "en": "Ongoing chronic therapy (swallow whole; avoid high-fat meals)" },
+      "maxDose": {
+        "fr": "4 mg/j (6–12 ans ou ajout au stimulant); 7 mg/j (13–17 ans monothérapie); max 0,12 mg/kg/j",
+        "en": "4 mg/day (ages 6–12 y or stimulant adjunct); 7 mg/day (ages 13–17 y monotherapy); max 0.12 mg/kg/day"
+      },
+      "cautions": {
+        "fr": "Réduire la dose de 50 % avec inhibiteur puissant/modéré du CYP3A4; ajuster à la hausse si inducteur du CYP3A4 (réduire à l’arrêt) et réduire en insuffisance rénale ou hépatique. Surveiller sédation/bradycardie/hypotension; NE JAMAIS cesser brusquement (sevrage <= 1 mg/3–7 j).",
+        "en": "Reduce dose by 50% with strong/moderate CYP3A4 inhibitors; adjust upward with CYP3A4 inducers (re-taper on stop) and reduce dose in renal or hepatic impairment. Monitor sedation/bradycardia/hypotension; NEVER stop abruptly (taper <= 1 mg q3–7d)."
+      },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "appetite-and-sleep-scheduling",
+      "label": {
+        "fr": "Administrer les stimulants tôt le matin pour préserver l’endormissement, servir un déjeuner protéiné avant le pic d’anorexie et offrir une collation nutritive en soirée.",
+        "en": "Administer stimulants early morning to protect sleep onset, pair with a protein-rich breakfast before peak appetite suppression, and offer a nutrient-dense evening snack."
+      },
+      "citationRef": "caddra-adhd"
+    },
+    {
+      "id": "vitals-and-growth-tracking",
+      "label": {
+        "fr": "Mesurer systématiquement la TA et la FC au repos ainsi que le poids et la taille pédiatriques avant l’amorce, lors des titrations et tous les 3 à 6 mois.",
+        "en": "Measure resting BP and HR alongside pediatric weight and height at baseline, during titration, and every 3 to 6 months."
+      },
+      "citationRef": "caddra-adhd"
+    },
+    {
+      "id": "behavioral-and-school-supports",
+      "label": {
+        "fr": "Combiner la pharmacothérapie à des interventions comportementales, un encadrement scolaire/organisationnel, une hygiène du sommeil stricte et de l’activité physique régulière.",
+        "en": "Pair pharmacotherapy with behavioral strategies, academic/workplace accommodations, consistent sleep hygiene, and regular physical exercise."
+      },
+      "citationRef": "caddra-adhd"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-2-4w-titration",
+      "timeframe": { "fr": "2 à 4 semaines après amorce ou ajustement de dose", "en": "2 to 4 weeks after initiation or dose titration" },
+      "criteria": { "fr": "Amélioration fonctionnelle durant les heures cibles, TA/FC stables, appétit/sommeil gérables et absence d’idées suicidaires ou de sédation excessive.", "en": "Functional symptom improvement across target hours, stable BP/HR, manageable appetite/sleep, and absence of suicidality or excessive sedation." },
+      "actionIfNotImproved": { "fr": "Ajuster l’horaire, optimiser la dose ou changer de formulation/classe en coordination avec le prescripteur.", "en": "Adjust dose timing, optimize titration, or switch formulation/class in collaboration with the prescriber." },
+      "citationRef": "caddra-adhd"
+    },
+    {
+      "id": "followup-3-6m-maintenance",
+      "timeframe": { "fr": "Tous les 3 à 6 mois en entretien stable", "en": "Every 3 to 6 months during maintenance" },
+      "criteria": { "fr": "Maintien de la courbe de croissance pédiatrique, stabilité cardiovasculaire, observance et absence de mésusage ou de signes hépatiques sous atomoxétine.", "en": "Preserved pediatric growth trajectory, stable BP/HR, adherence, and absence of diversion or hepatic warning signs on atomoxetine." },
+      "actionIfNotImproved": { "fr": "Référer au médecin ou spécialiste pour réévaluer le schéma ou explorer les comorbidités (anxiété, dépression, tics).", "en": "Refer to physician or specialist to reassess the regimen or evaluate comorbidities (anxiety, depression, tics)." },
+      "citationRef": "caddra-adhd"
+    },
+    {
+      "id": "followup-annual-review",
+      "timeframe": { "fr": "Révision annuelle globale", "en": "Annual comprehensive review" },
+      "criteria": { "fr": "Pertinence continue du traitement, bilan cardiovasculaire annuel et réévaluation fonctionnelle scolaire ou professionnelle.", "en": "Continued need for medication, annual cardiovascular review, and academic or occupational functional reassessment." },
+      "actionIfNotImproved": { "fr": "Planifier une consultation médicale structurée pour révision diagnostique ou transition de soins.", "en": "Arrange structured physician review for regimen re-evaluation or care transition." },
+      "citationRef": "caddra-adhd"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "verify-red-flags", "label": { "fr": "Exclure tout drapeau rouge suicidaire, psychotique ou cardiovasculaire (911) et vérifier les contre-indications.", "en": "Rule out suicidality, psychosis/mania, or cardiac red flags (911) and screen major contraindications." }, "citationRef": "caddra-adhd" },
+    { "id": "verify-vitals-and-growth", "label": { "fr": "Documenter la TA, la FC au repos, le poids et la taille pédiatriques avant tout ajustement.", "en": "Document resting BP, HR, and pediatric weight/height prior to any dose adjustment." }, "citationRef": "caddra-adhd" },
+    { "id": "verify-class-warnings", "label": { "fr": "Vérifier CYP2D6/foie/suicidalité (atomoxétine), sevrage graduel (guanfacine XR) et règles des substances désignées.", "en": "Check CYP2D6/liver/suicidality (atomoxetine), gradual taper rule (guanfacine XR), and controlled-drug compliance." }, "citationRef": "health-canada-dpd" }
+  ],
+  "actionTemplates": [
+    { "id": "record-clinical-note", "label": { "fr": "Consigner TA, FC, poids/taille, tolérance et plan de titration (2–4 sem.) au dossier chiffré local.", "en": "Record BP, HR, weight/height, tolerability, and 2–4 week titration plan in local encrypted chart." } },
+    { "id": "notify-prescriber", "label": { "fr": "Transmettre le compte rendu d’ajustement ou de référence au médecin traitant / spécialiste.", "en": "Transmit adjustment or referral summary to treating physician / specialist." } }
+  ],
+  "externalCatalogRefs": [
+    "appsq-boite-a-outils-tdah",
+    "caddra-lignes-directrices-canadiennes-sur-le-tdah"
+  ]
+}

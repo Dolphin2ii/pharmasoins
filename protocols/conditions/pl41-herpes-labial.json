@@ -1,0 +1,677 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-herpes-labial",
+  "title": {
+    "fr": "Herpès labial récidivant — feu sauvage (PL 41 / PL 67)",
+    "en": "Recurrent Herpes Labialis — Cold Sore (Bill 41 / Bill 67)"
+  },
+  "framework": "PL41",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["dermatologie", "infectiologie", "soins-primaires"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Algorithme de triage de l’herpès labial récidivant visant à écarter l’atteinte oculaire, l’eczéma herpeticum, l’immunosuppression et le risque néonatal, à amorcer un antiviral oral dans la fenêtre < 48 h (valacyclovir ou famciclovir avec ajustement selon CrCl) ou une option topique, et à encadrer la protection UV et la référence si non-guérison à 7–10 jours.",
+    "en": "Triage workflow for recurrent cold sores to rule out ocular HSV, eczema herpeticum, immunocompromise, and neonatal risk, initiate oral antivirals within the < 48 h window (valacyclovir or famciclovir with CrCl renal adjustment) or topical options, and guide UV lip prophylaxis and 7–10 day non-healing referral."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer le 911 ou diriger d’urgence en ophtalmologie/hôpital en présence de photophobie, douleur oculaire, trouble visuel, vésicules périoculaires ou sur le nez, d’éruption vésiculaire rapide sur eczéma (eczéma herpeticum) avec fièvre, ou de signes d’infection chez un nouveau-né exposé.",
+      "en": "Call 911 or seek emergency eye/hospital care for photophobia, eye pain, vision changes, periocular/nasal vesicles, rapidly spreading vesicles over eczema (eczema herpeticum) with fever, or illness in an exposed newborn."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour triage infirmier hors heures d’ouverture en l’absence de signes oculaires, neurologiques ou d’eczéma herpeticum.",
+      "en": "Direct to Info-Santé 811 for after-hours nursing triage when ocular, neurologic, or eczema herpeticum alarm signs are absent."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from MedSask minor ailment cold sore guidelines, Health Canada DPD antiviral product monographs, and OPQ PL 41 / PL 67 standards.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "Sous le projet de loi 41 (et l’élargissement du projet de loi 67), le pharmacien peut évaluer un herpès labial récidivant non compliqué et amorcer un traitement antiviral oral ou topique précoce chez le patient admissible exempt de drapeaux rouges.",
+      "en": "Under Québec Bill 41 (and expanded Bill 67 authority), community pharmacists may assess uncomplicated recurrent herpes labialis and initiate early oral or topical antiviral therapy in eligible patients free of red flags."
+    },
+    "prerequisites": [
+      {
+        "id": "recurrent-prodrome-within-48h",
+        "label": {
+          "fr": "Prodrome typique (picotement, brûlure, démangeaison) ou vésicules labiales précoces apparues depuis moins de 48 heures (idéalement < 24 h) pour un bénéfice optimal du traitement oral.",
+          "en": "Typical prodrome (tingling, burning, itching) or early lip vesicles within 48 hours of onset (ideally < 24 h) for meaningful oral antiviral benefit."
+        },
+        "citationRef": "medsask-minor-ailments"
+      },
+      {
+        "id": "immunocompetent-age-12-plus",
+        "label": {
+          "fr": "Patient immunocompétent âgé de 12 ans ou plus pour les schémas oraux à haute dose selon les monographies canadiennes.",
+          "en": "Immunocompetent patient aged 12 years or older for high-dose oral regimens per Canadian monographs."
+        },
+        "citationRef": "health-canada-dpd"
+      },
+      {
+        "id": "pl41-prior-cold-sore-dx",
+        "label": {
+          "fr": "Sous PL 41, confirmation d’un diagnostic médical ou d’une ordonnance antérieure d’herpès labial au dossier (condition levée lors de l’entrée en vigueur du PL 67).",
+          "en": "Under PL 41, verification of prior physician diagnosis or prescription for herpes labialis (prior-diagnosis barrier removed upon PL 67 implementation)."
+        },
+        "citationRef": "opq-pl67"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "ocular-or-periocular-hsv",
+        "label": {
+          "fr": "Photophobie, douleur oculaire, baisse visuelle ou vésicules périoculaires (risque de kératite herpétique -> urgence ophtalmique).",
+          "en": "Photophobia, eye pain, blurred vision, or periocular vesicles (herpes keratitis risk -> urgent ophthalmology)."
+        },
+        "citationRef": "medsask-minor-ailments"
+      },
+      {
+        "id": "eczema-herpeticum-or-systemic",
+        "label": {
+          "fr": "Dissémination vésiculaire sur dermatite atopique/eczéma (eczéma herpeticum), fièvre élevée ou gingivostomatite sévère empêchant l’hydratation.",
+          "en": "Vesicular spread across atopic dermatitis/eczema (eczema herpeticum), high fever, or severe stomatitis impairing oral hydration."
+        },
+        "citationRef": "medsask-minor-ailments"
+      },
+      {
+        "id": "immunocompromised-or-extensive-lesions",
+        "label": {
+          "fr": "Immunosuppression, lésions étendues ou atypiques, >= 6 épisodes/an justifiant une prophylaxie médicale ou lésion non guérie > 10 jours.",
+          "en": "Immunocompromise, extensive/atypical lesions, >= 6 recurrences/year needing medical suppression review, or lesion unhealed > 10 days."
+        },
+        "citationRef": "medsask-minor-ailments"
+      },
+      {
+        "id": "child-under-12-systemic-ban",
+        "label": {
+          "fr": "Enfant de moins de 12 ans nécessitant évaluation médicale avant toute prescription antivirale systémique.",
+          "en": "Child under 12 years requiring physician assessment prior to systemic oral antiviral therapy."
+        },
+        "citationRef": "health-canada-dpd"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner le délai depuis le prodrome (< 48 h), l’absence d’atteinte oculaire/eczéma herpeticum, l’allergie antivirale, la CrCl si antiviral oral prescrit, les précautions néonatales et le suivi à 7–10 jours.",
+        "en": "Document hours since onset (< 48 h), ocular/eczema herpeticum screening, antiviral allergy, CrCl if oral antiviral prescribed, neonatal precautions, and 7–10 day referral criteria."
+      },
+      {
+        "fr": "Transmettre l’avis d’ordonnance ou de référence médicale au médecin / IPS traitant selon les normes OPQ.",
+        "en": "Transmit prescription notice or medical referral communication to the treating physician / NP per OPQ standards."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Alignement réglementaire PL 41 vers PL 67 : les décrets 1340-2026 et 1341-2026 entrent en vigueur le 2026-12-09 (Guide OPQ du 2026-10-14), permettant l’évaluation et la prescription autonome des antiviraux en herpès labial sans diagnostic préalable selon les modalités RAMQ/AQPP.",
+      "en": "Regulatory transition from Bill 41 to Bill 67: Decrees 1340-2026 and 1341-2026 take effect 2026-12-09 (OPQ Guide 2026-10-14), enabling autonomous cold sore antiviral assessment and prescribing without prior medical diagnosis under active RAMQ/AQPP rules."
+    }
+  },
+  "citations": [
+    {
+      "id": "medsask-minor-ailments",
+      "authority": "MedSask",
+      "title": "Minor Ailment and Self-Care Guidelines — Herpes Labialis (Cold Sores)",
+      "url": "https://medsask.usask.ca/professional-practice/minor-ailment-guidelines.php",
+      "publishedDate": "2024-07-29"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Monographies valacyclovir, famciclovir, acyclovir et docosanol",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "ocular_symptoms_or_periocular",
+      "type": "boolean",
+      "label": {
+        "fr": "Photophobie, douleur oculaire, vision floue, rougeur oculaire ou vésicules près de l’œil/paupière ?",
+        "en": "Photophobia, eye pain, blurred vision, red eye, or vesicles near the eye/eyelid?"
+      }
+    },
+    {
+      "id": "eczema_herpeticum_or_systemic",
+      "type": "boolean",
+      "label": {
+        "fr": "Vésicules étendues sur peau eczémateuse, fièvre, malaise marqué ou stomatite empêchant de boire ?",
+        "en": "Widespread vesicles over eczematous skin, fever, systemic malaise, or severe oral pain preventing fluids?"
+      }
+    },
+    {
+      "id": "immunocompromised_or_extensive",
+      "type": "boolean",
+      "label": {
+        "fr": "Immunosuppression (chimiothérapie, VIH, greffe, biothérapie) ou lésions faciales très étendues/atypiques ?",
+        "en": "Immunocompromised state (chemotherapy, HIV, transplant, biologics) or extensive/atypical facial lesions?"
+      }
+    },
+    {
+      "id": "hours_since_onset",
+      "type": "number",
+      "unit": "hours",
+      "label": {
+        "fr": "Délai depuis le début du prodrome ou des premières lésions (heures)",
+        "en": "Hours since prodrome or first lesion onset"
+      }
+    },
+    {
+      "id": "symptom_days",
+      "type": "number",
+      "unit": "days",
+      "label": {
+        "fr": "Durée totale de l’épisode actuel si déjà évolué (jours)",
+        "en": "Total duration of current cold sore episode (days)"
+      }
+    },
+    {
+      "id": "frequent_recurrences_6plus",
+      "type": "boolean",
+      "label": {
+        "fr": "Six épisodes ou plus par année (évaluation d’une thérapie suppressive médicale indiquée) ?",
+        "en": "Six or more outbreaks per year (candidate for physician-managed suppressive therapy)?"
+      }
+    },
+    {
+      "id": "neonate_contact",
+      "type": "boolean",
+      "label": {
+        "fr": "Contact rapproché avec un nouveau-né ou nourrisson de moins de 1 mois ?",
+        "en": "Close household or caregiving contact with a newborn infant under 1 month?"
+      }
+    },
+    {
+      "id": "pregnant_or_lactating",
+      "type": "boolean",
+      "label": {
+        "fr": "Grossesse en cours, possibilité de grossesse ou allaitement ?",
+        "en": "Current pregnancy, possible pregnancy, or breastfeeding?"
+      }
+    },
+    {
+      "id": "antiviral_hypersensitivity",
+      "type": "boolean",
+      "label": {
+        "fr": "Antécédent d’allergie ou d’hypersensibilité au valacyclovir, à l’acyclovir ou au famciclovir ?",
+        "en": "History of allergy or hypersensitivity to valacyclovir, acyclovir, or famciclovir?"
+      }
+    },
+    {
+      "id": "renal_function_crcl",
+      "type": "single-select",
+      "label": {
+        "fr": "Fonction rénale estimée (CrCl / DFGe)",
+        "en": "Estimated renal function (CrCl / eGFR)"
+      },
+      "options": [
+        { "value": "crcl-gte-60", "label": { "fr": "CrCl >= 60 mL/min (normale)", "en": "CrCl >= 60 mL/min (normal)" } },
+        { "value": "crcl-50-59", "label": { "fr": "CrCl 50 à 59 mL/min", "en": "CrCl 50 to 59 mL/min" } },
+        { "value": "crcl-40-49", "label": { "fr": "CrCl 40 à 49 mL/min", "en": "CrCl 40 to 49 mL/min" } },
+        { "value": "crcl-30-39", "label": { "fr": "CrCl 30 à 39 mL/min", "en": "CrCl 30 to 39 mL/min" } },
+        { "value": "crcl-20-29", "label": { "fr": "CrCl 20 à 29 mL/min", "en": "CrCl 20 to 29 mL/min" } },
+        { "value": "crcl-10-19", "label": { "fr": "CrCl 10 à 19 mL/min", "en": "CrCl 10 to 19 mL/min" } },
+        { "value": "crcl-lt-10-or-hd", "label": { "fr": "CrCl < 10 mL/min ou hémodialyse", "en": "CrCl < 10 mL/min or hemodialysis" } },
+        { "value": "unknown", "label": { "fr": "Inconnue (dépister les facteurs de néphropathie)", "en": "Unknown (screen renal risk factors)" } }
+      ]
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "ocular-hsv-emergency",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Symptômes oculaires (photophobie, douleur, baisse visuelle) ou vésicules périoculaires — urgence ophtalmique / 911.",
+        "en": "Ocular symptoms (photophobia, eye pain, vision change) or periocular vesicles — urgent ophthalmology / 911."
+      },
+      "when": { "questionId": "ocular_symptoms_or_periocular", "equals": true },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "code": "eczema-herpeticum-emergency",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Suspicion d’eczéma herpeticum ou toxicité systémique — urgence médicale immédiate / 911.",
+        "en": "Suspected eczema herpeticum or systemic toxicity — immediate emergency medical care / 911."
+      },
+      "when": { "questionId": "eczema_herpeticum_or_systemic", "equals": true },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "code": "immunocompromised-or-extensive",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Terrain immunodéprimé ou lésions étendues/atypiques — évaluation médicale le jour même requise.",
+        "en": "Immunocompromised host or extensive/atypical lesions — same-day medical evaluation required."
+      },
+      "when": { "questionId": "immunocompromised_or_extensive", "equals": true },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "code": "non-healing-10-days",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Lésion labiale non guérie après 7 à 10 jours — orienter vers un médecin pour écarter surinfection ou lésion néoplasique.",
+        "en": "Cold sore unhealed after 7 to 10 days — refer to physician to exclude secondary infection or alternative pathology."
+      },
+      "when": { "questionId": "symptom_days", "gte": 10 },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "code": "pediatric-under-12-oral",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Âge < 12 ans — avis médical requis avant antiviral oral; privilégier mesures de soutien.",
+        "en": "Age < 12 years — medical evaluation required prior to oral antivirals; prioritize supportive measures."
+      },
+      "when": { "questionId": "age_years", "lte": 11.9 },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "neonate-transmission-warning",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Contact avec un nouveau-né : risque grave d’herpès néonatal — interdire les baisers, couvrir la lésion et laver les mains rigoureusement.",
+        "en": "Newborn contact present: severe neonatal HSV risk — prohibit kissing, cover lesion if possible, and enforce strict hand hygiene."
+      },
+      "when": { "questionId": "neonate_contact", "equals": true },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "code": "pregnancy-lactation-antiviral-choice",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Grossesse ou allaitement — privilégier le valacyclovir (ou l’acyclovir) si un antiviral oral est requis et éviter le famciclovir faute de données humaines suffisantes.",
+        "en": "Pregnancy or lactation — prefer valacyclovir (or acyclovir) if oral antiviral therapy is needed, and avoid famciclovir due to limited human safety data."
+      },
+      "when": { "questionId": "pregnant_or_lactating", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "antiviral-hypersensitivity-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Allergie aux antiviraux nucléosidiques — proscrire valacyclovir, famciclovir et acyclovir; privilégier le docosanol 10 % ou les mesures de soutien (ou avis médical).",
+        "en": "Nucleoside antiviral allergy — avoid valacyclovir, famciclovir, and acyclovir; favor topical docosanol 10% or supportive care (or medical review)."
+      },
+      "when": { "questionId": "antiviral_hypersensitivity", "equals": true },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-ocular-or-eczema-herpeticum",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": {
+        "fr": "Urgence ophtalmique ou hospitalière immédiate / 911",
+        "en": "Immediate emergency eye or hospital referral / 911"
+      },
+      "rationale": {
+        "fr": "Risque de kératite herpétique menaçant la vue ou d’eczéma herpeticum nécessitant un traitement antiviral intraveineux/spécialisé urgent.",
+        "en": "Sight-threatening herpes keratitis risk or eczema herpeticum requiring urgent specialist or intravenous antiviral therapy."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "same-day-immunocompromised-referral",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": {
+        "fr": "Référence médicale le jour même (immunosuppression / atteinte étendue)",
+        "en": "Same-day medical referral (immunocompromised / extensive lesions)"
+      },
+      "rationale": {
+        "fr": "L’herpès labial chez l’hôte immunodéprimé ou les lésions étendues exigent une prise en charge médicale prolongée et adaptée.",
+        "en": "Herpes labialis in immunocompromised hosts or extensive facial disease requires physician-directed systemic regimens."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "refer-nonhealing-pediatric-or-frequent",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": {
+        "fr": "Orientation médicale (non-guérison 7–10 j, < 12 ans ou >= 6 épisodes/an)",
+        "en": "Medical referral (non-healing 7–10 d, age < 12 yr, or >= 6 episodes/yr)"
+      },
+      "rationale": {
+        "fr": "Persistance au-delà de 10 jours, âge < 12 ans pour thérapie systémique ou récidives fréquentes (>= 6/an) relevant d’une prophylaxie suppressive.",
+        "en": "Non-healing beyond 10 days, age < 12 years for oral therapy, or >= 6 recurrences/year warranting suppressive therapy review."
+      },
+      "when": {
+        "any": [
+          { "redFlagSeverity": "refer-md-72h" },
+          { "questionId": "frequent_recurrences_6plus", "equals": true }
+        ]
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "early-oral-antiviral-renal-adjusted",
+      "priority": 40,
+      "outcome": "adjust-therapy",
+      "label": {
+        "fr": "Antiviral oral <= 48 h avec réduction posologique rénale (CrCl < 60 mL/min)",
+        "en": "Oral antiviral <= 48 h with renal dose reduction (CrCl < 60 mL/min)"
+      },
+      "rationale": {
+        "fr": "En insuffisance rénale (CrCl < 50 pour valacyclovir ou < 60 pour famciclovir), réduire impérativement la dose selon le palier de CrCl pour prévenir la neurotoxicité.",
+        "en": "In renal impairment (CrCl < 50 for valacyclovir or < 60 for famciclovir), adjust dosage by CrCl tier to avoid drug accumulation and neurotoxicity."
+      },
+      "when": {
+        "all": [
+          { "questionId": "hours_since_onset", "lte": 48 },
+          {
+            "questionId": "renal_function_crcl",
+            "in": ["crcl-50-59", "crcl-40-49", "crcl-30-39", "crcl-20-29", "crcl-10-19", "crcl-lt-10-or-hd"]
+          }
+        ]
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "early-oral-antiviral-standard",
+      "priority": 50,
+      "outcome": "initiate-therapy",
+      "label": {
+        "fr": "Amorcer valacyclovir ou famciclovir oral précoce (< 48 h) ou topique",
+        "en": "Initiate early oral valacyclovir or famciclovir (< 48 h) or topical option"
+      },
+      "rationale": {
+        "fr": "Traitement initié au prodrome ou < 48 h : valacyclovir 2 g PO q12h x 1 j ou famciclovir 1500 mg x 1 dose (préférer valacyclovir si grossesse/allaitement; docosanol/acyclovir topique si voie orale refusée).",
+        "en": "Initiated at prodrome or < 48 h: valacyclovir 2 g PO q12h x 1 day or famciclovir 1500 mg x 1 dose (prefer valacyclovir in pregnancy/lactation; topical docosanol/acyclovir if oral declined)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "hours_since_onset", "lte": 48 },
+          { "questionId": "renal_function_crcl", "equals": "crcl-gte-60" }
+        ]
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "antiviral-allergy-topical-or-supportive",
+      "priority": 35,
+      "outcome": "adjust-therapy",
+      "label": {
+        "fr": "Allergie antivirale — éviter valacyclovir/famciclovir/acyclovir; docosanol 10 % ou soutien",
+        "en": "Antiviral allergy — avoid valacyclovir/famciclovir/acyclovir; docosanol 10% or supportive care"
+      },
+      "rationale": {
+        "fr": "En présence d’hypersensibilité aux antiviraux nucléosidiques, ne pas initier valacyclovir, famciclovir ou acyclovir; recommander docosanol 10 % topique (si >= 12 ans), soins de soutien ou avis médical.",
+        "en": "With nucleoside antiviral hypersensitivity, avoid valacyclovir, famciclovir, and acyclovir; use topical docosanol 10% (if >= 12 yr), supportive care, or medical review."
+      },
+      "when": { "all": [{ "questionId": "antiviral_hypersensitivity", "equals": true }] },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "early-oral-antiviral-verify-crcl",
+      "priority": 55,
+      "outcome": "test-then-treat",
+      "label": {
+        "fr": "Vérifier CrCl / DFGe avant d’amorcer valacyclovir 2 g q12h ou famciclovir",
+        "en": "Verify CrCl / eGFR before initiating high-dose valacyclovir 2 g q12h or famciclovir"
+      },
+      "rationale": {
+        "fr": "Fonction rénale inconnue (< 48 h) : évaluer les facteurs de néphropathie/âge et confirmer la CrCl avant une haute dose orale (ou amorcer docosanol 10 % topique en attendant).",
+        "en": "Unknown renal function (< 48 h): screen CKD risk factors/age and confirm CrCl before high-dose oral antiviral therapy (or start topical docosanol 10% meanwhile)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "hours_since_onset", "lte": 48 },
+          { "questionId": "renal_function_crcl", "equals": "unknown" }
+        ]
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "late-presentation-supportive",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": {
+        "fr": "Présentation > 48 h — soins de soutien, prévention UV et hygiène néonatale",
+        "en": "Presentation > 48 h — supportive care, UV protection, and neonate precautions"
+      },
+      "rationale": {
+        "fr": "Au-delà de 48 heures ou au stade croûteux, les antiviraux apportent un gain clinique minime; prioriser analgésie, hydratation labiale, FPS >= 30 et suivi à 7–10 jours.",
+        "en": "Beyond 48 hours or once crusted, antivirals add minimal benefit; prioritize comfort care, SPF >= 30 lip balm, contagion precautions, and 7–10 day check."
+      },
+      "when": { "fallback": true },
+      "citationRef": "medsask-minor-ailments"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "valacyclovir-cold-sore-standard",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Valacyclovir",
+      "route": "PO",
+      "regimen": {
+        "fr": "2000 mg PO aux 12 heures pour 1 journée (2 doses au total), amorcé au prodrome (< 48 h)",
+        "en": "2000 mg PO every 12 hours for 1 day (2 doses total), started at prodrome (< 48 h)"
+      },
+      "duration": { "fr": "1 jour (2 doses)", "en": "1 day (2 doses)" },
+      "maxDose": { "fr": "4000 mg/jour si CrCl >= 50 mL/min", "en": "4000 mg/day if CrCl >= 50 mL/min" },
+      "cautions": {
+        "fr": "Réduire la dose si CrCl < 50 mL/min; assurer une bonne hydratation; option orale privilégiée si traitement requis en grossesse ou allaitement.",
+        "en": "Reduce dose if CrCl < 50 mL/min; maintain hydration; preferred oral option if treatment is needed during pregnancy or lactation."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "valacyclovir-cold-sore-renal",
+      "line": "special-population",
+      "population": "renal-adjusted",
+      "medicationInn": "Valacyclovir",
+      "route": "PO",
+      "regimen": {
+        "fr": "CrCl >= 50 : 2000 mg q12h x 1 j; CrCl 30–49 : 1000 mg q12h x 1 j; CrCl 10–29 : 500 mg q12h x 1 j; CrCl < 10 / hémodialyse : 500 mg dose unique (après dialyse)",
+        "en": "CrCl >= 50: 2000 mg q12h x 1 d; CrCl 30–49: 1000 mg q12h x 1 d; CrCl 10–29: 500 mg q12h x 1 d; CrCl < 10 / HD: 500 mg single dose (post-dialysis)"
+      },
+      "duration": { "fr": "1 jour (ou dose unique si CrCl < 10)", "en": "1 day (or single dose if CrCl < 10)" },
+      "cautions": {
+        "fr": "Un surdosage rénal expose à une confusion, somnolence ou néphrotoxicité cristalline.",
+        "en": "Unadjusted renal dosing risks encephalopathy, confusion, or crystalline nephropathy."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "famciclovir-cold-sore-standard",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Famciclovir",
+      "route": "PO",
+      "regimen": {
+        "fr": "1500 mg PO en dose unique dès le prodrome ou < 48 h (alternative : 750 mg PO q12h x 1 jour)",
+        "en": "1500 mg PO as a single dose at prodrome or < 48 h (alternative: 750 mg PO q12h x 1 day)"
+      },
+      "duration": { "fr": "Dose unique (1 jour)", "en": "Single dose (1 day)" },
+      "maxDose": { "fr": "1500 mg/jour si CrCl >= 60 mL/min", "en": "1500 mg/day if CrCl >= 60 mL/min" },
+      "cautions": {
+        "fr": "Ajuster si CrCl < 60 mL/min; éviter en grossesse ou allaitement par manque de données cliniques humaines.",
+        "en": "Adjust if CrCl < 60 mL/min; avoid in pregnancy or lactation due to limited human safety data."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "famciclovir-cold-sore-renal",
+      "line": "special-population",
+      "population": "renal-adjusted",
+      "medicationInn": "Famciclovir",
+      "route": "PO",
+      "regimen": {
+        "fr": "CrCl >= 60 : 1500 mg dose unique; CrCl 40–59 : 750 mg dose unique; CrCl 20–39 : 500 mg dose unique; CrCl < 20 / hémodialyse : 250 mg dose unique (après dialyse)",
+        "en": "CrCl >= 60: 1500 mg single dose; CrCl 40–59: 750 mg single dose; CrCl 20–39: 500 mg single dose; CrCl < 20 / HD: 250 mg single dose (post-dialysis)"
+      },
+      "duration": { "fr": "Dose unique", "en": "Single dose" },
+      "cautions": {
+        "fr": "Vérifier l’absence de grossesse/allaitement et administrer après la séance chez le patient hémodialysé.",
+        "en": "Verify pregnancy/lactation status and dose after hemodialysis sessions."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "docosanol-10-topical",
+      "line": "second-line",
+      "population": "all",
+      "medicationInn": "Docosanol",
+      "route": "Topical",
+      "regimen": {
+        "fr": "Crème à 10 % en vente libre appliquée 5 fois par jour dès les premiers picotements",
+        "en": "OTC 10% cream applied 5 times daily starting at first prodrome tingling"
+      },
+      "duration": { "fr": "Jusqu’à guérison (max 10 jours)", "en": "Until healed (max 10 days)" },
+      "cautions": {
+        "fr": "Âge >= 12 ans; raccourcit modestement la durée (~0,5 à 1 jour) comparé aux antiviraux oraux; appliquer avec un coton-tige propre.",
+        "en": "Age >= 12 years; modest healing gain (~0.5–1 day) compared with oral antivirals; apply with clean cotton swab."
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "acyclovir-5-topical",
+      "line": "second-line",
+      "population": "all",
+      "medicationInn": "Acyclovir",
+      "route": "Topical",
+      "regimen": {
+        "fr": "Crème ou onguent topique à 5 % appliqué 5 fois par jour (aux 4 h éveillé) dès le prodrome",
+        "en": "5% topical cream or ointment applied 5 times daily (every 4 h while awake) at prodrome"
+      },
+      "duration": { "fr": "4 à 5 jours", "en": "4 to 5 days" },
+      "cautions": {
+        "fr": "Efficacité clinique inférieure aux antiviraux oraux; privilégier la voie orale dans les 48 h lorsque admissible.",
+        "en": "Lower clinical efficacy than oral antivirals; prefer oral therapy within 48 h when eligible."
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "uv-lip-balm-and-analgesia",
+      "line": "supportive",
+      "population": "all",
+      "medicationInn": "Zinc oxide / SPF 30 lip balm + Acetaminophen",
+      "route": "Topical / PO",
+      "regimen": {
+        "fr": "Baume labial FPS >= 30 en prophylaxie solaire + gelée de pétrole sur croûtes + acétaminophène/ibuprofène au besoin pour douleur locale",
+        "en": "SPF >= 30 UV lip balm prophylaxis + plain petrolatum on crusts + acetaminophen or ibuprofen PRN for local pain"
+      },
+      "duration": { "fr": "Continu (FPS) / PRN (analgésie)", "en": "Ongoing (SPF) / PRN (analgesia)" },
+      "citationRef": "medsask-minor-ailments"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "neonate-and-ocular-hygiene",
+      "label": {
+        "fr": "Éviter tout baiser ou contact buccal avec un nouveau-né jusqu’à guérison complète des croûtes; se laver les mains après chaque application ou contact avec la lèvre et éviter de se frotter les yeux.",
+        "en": "Avoid kissing or mouth contact with newborns until crusts fully heal; wash hands after touching lesions or applying cream and avoid rubbing eyes."
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "uv-prophylaxis-and-no-sharing",
+      "label": {
+        "fr": "Utiliser un baume solaire labial (FPS >= 30) avant toute exposition au soleil ou au grand froid, et ne jamais partager verres, ustensiles, baumes, serviettes ou rasoirs.",
+        "en": "Apply SPF >= 30 lip sunscreen before UV or cold wind exposure, and never share utensils, cups, lip balms, towels, or razors."
+      },
+      "citationRef": "medsask-minor-ailments"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "fu-48-72h-complications",
+      "timeframe": { "fr": "48 à 72 heures", "en": "48 to 72 hours" },
+      "criteria": {
+        "fr": "Absence de progression vésiculaire extensive, de douleur oculaire, de photophobie ou de fièvre.",
+        "en": "No extensive vesicular spread, eye pain, photophobia, or fever."
+      },
+      "actionIfNotImproved": {
+        "fr": "Orientation immédiate aux urgences/ophtalmologie si signes oculaires ou eczéma herpeticum.",
+        "en": "Immediate emergency or eye referral if ocular signs or eczema herpeticum develop."
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "fu-7-10d-healing",
+      "timeframe": { "fr": "7 à 10 jours", "en": "7 to 10 days" },
+      "criteria": {
+        "fr": "Assèchement complet et cicatrisation de la lésion labiale sans surinfection purulente.",
+        "en": "Complete drying and healing of lip lesion without purulent superinfection."
+      },
+      "actionIfNotImproved": {
+        "fr": "Référer vers un médecin si la lésion persiste ou saigne au-delà de 7 à 10 jours (impétiginisation ou autre diagnostic à exclure).",
+        "en": "Refer to a physician if lesion remains unhealed beyond 7 to 10 days to rule out secondary bacterial infection or other pathology."
+      },
+      "citationRef": "medsask-minor-ailments"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "exclude-ocular-and-eczema-herpeticum",
+      "label": {
+        "fr": "Exclure tout symptôme oculaire, eczéma herpeticum, immunosuppression et risque néonatal.",
+        "en": "Rule out ocular symptoms, eczema herpeticum, immunocompromise, and neonatal exposure."
+      },
+      "citationRef": "medsask-minor-ailments"
+    },
+    {
+      "id": "verify-48h-window-and-crcl",
+      "label": {
+        "fr": "Valider le délai <= 48 h, l’absence d’allergie antivirale et la CrCl (valacyclovir préféré en grossesse) avant la prescription orale.",
+        "en": "Verify <= 48 h onset window, antiviral allergy status, and CrCl (valacyclovir preferred in pregnancy) before oral dosing."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "counsel-uv-and-7-10d-referral",
+      "label": {
+        "fr": "Remettre les conseils de prophylaxie UV (FPS >= 30) et le seuil de référence à 7–10 jours.",
+        "en": "Provide SPF >= 30 UV prevention advice and 7–10 day non-healing referral criteria."
+      },
+      "citationRef": "medsask-minor-ailments"
+    }
+  ],
+  "actionTemplates": [
+    {
+      "id": "record-cold-sore-assessment",
+      "label": {
+        "fr": "Consigner l’évaluation PL 41/PL 67, la CrCl et les consignes de contagion au dossier chiffré local.",
+        "en": "Document Bill 41/67 evaluation, CrCl check, and contagion guidance in local encrypted file."
+      }
+    },
+    {
+      "id": "notify-prescriber",
+      "label": {
+        "fr": "Transmettre l’avis de prescription antivirale ou de référence au médecin traitant / IPS.",
+        "en": "Transmit antiviral prescription or medical referral notice to treating physician / NP."
+      }
+    }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-herpes-labial"
+  ]
+}

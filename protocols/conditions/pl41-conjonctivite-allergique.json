@@ -1,0 +1,501 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-conjonctivite-allergique",
+  "title": {
+    "fr": "Conjonctivite allergique (PL 41 / PL 67)",
+    "en": "Allergic Conjunctivitis (Bill 41 / Bill 67)"
+  },
+  "framework": "PL41",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["ophtalmologie", "allergologie", "pediatrie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche de triage ophtalmique pour différencier la conjonctivite allergique (prurit bilatéral et larmoiement) des urgences oculaires (baisse visuelle, photophobie, douleur profonde, traumatisme, kératite sur lentilles cornéennes, écoulement unilatéral mucopurulent), amorcer un collyre à double action (olopatadine, kétotifène) avec larmes sans conservateur et prévenir le rebond aux vasoconstricteurs ou l’usage non supervisé de corticoïdes.",
+    "en": "Ocular triage pathway separating allergic conjunctivitis (bilateral itching and watery tearing) from eye emergencies (vision loss, photophobia, deep pain, trauma, contact-lens keratitis, unilateral mucopurulent discharge), initiating dual-action antihistamine/mast-cell stabilizer drops (olopatadine, ketotifen) plus preservative-free tears, and preventing vasoconstrictor rebound redness or unsupervised ophthalmic steroids."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers l’urgence ophtalmologique en cas de perte/baisse visuelle aiguë, photophobie sévère, douleur oculaire profonde, brûlure chimique, traumatisme pénétrant, éruption vésiculaire périoculaire (zona) ou céphalée avec nausées.",
+      "en": "Call 911 or send immediately to emergency eye care for acute vision loss, severe photophobia, deep eye pain, chemical burn, penetrating trauma, periocular vesicles (zoster), or headache with nausea."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 hors des heures d’ouverture pour un triage infirmier lors d’une rougeur oculaire sans perte visuelle, sans douleur profonde ni port de lentilles cornéennes.",
+      "en": "Direct to Info-Santé 811 after hours for nurse triage when eye redness occurs without vision loss, deep pain, or contact-lens risk."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from CDC conjunctivitis clinical guidance, AAFP 2024 conjunctivitis review, Health Canada DPD ophthalmic monographs, and the OPQ Bill 67 practice guide (2026-10-14).",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "Sous la loi 41 (2018), le pharmacien pouvait prescrire un traitement ophtalmique antiallergique avec diagnostic préalable et ordonnance <= 5 ans. Sous les décrets PL 67 (en vigueur le 2026-12-09), la conjonctivite allergique relève de la prescription autonome pour problèmes courants selon les critères cliniques.",
+      "en": "Under legacy Bill 41 (2018), pharmacists could prescribe ophthalmic anti-allergy drops with prior diagnosis and Rx <= 5 years. Under Bill 67 decrees (effective 2026-12-09), allergic conjunctivitis qualifies for autonomous common-ailment assessment and prescribing."
+    },
+    "prerequisites": [
+      {
+        "id": "bilateral-pruritic-presentation",
+        "label": {
+          "fr": "Prurit oculaire bilatéral prédominant avec rougeur conjonctivale diffuse et larmoiement clair/filamenteux, sans baisse visuelle ni douleur.",
+          "en": "Predominant bilateral ocular itching with diffuse conjunctival injection and watery/mucoid tearing, without visual loss or pain."
+        },
+        "citationRef": "aafp-conjunctivitis-2024"
+      },
+      {
+        "id": "age-2-years-minimum",
+        "label": {
+          "fr": "Patient âgé de 2 ans ou plus (vérifier l’âge minimal autorisé selon la concentration : >= 2 ans olopatadine 0,7 %, >= 3 ans olopatadine 0,1 % et kétotifène 0,025 %, >= 16 ans olopatadine 0,2 %).",
+          "en": "Patient aged 2 years or older (verify product-specific age cutoff: >= 2 y olopatadine 0.7%, >= 3 y olopatadine 0.1% and ketotifen 0.025%, >= 16 y olopatadine 0.2%)."
+        },
+        "citationRef": "health-canada-dpd"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "vision-pain-photophobia-trauma",
+        "label": {
+          "fr": "Baisse d’acuité visuelle, photophobie, douleur oculaire profonde, traumatisme/brûlure chimique ou suspicion de zona ophtalmique -> urgence immédiate 911.",
+          "en": "Decreased visual acuity, photophobia, deep ocular pain, trauma/chemical exposure, or suspected ophthalmic zoster -> immediate 911 emergency."
+        },
+        "citationRef": "cdc-conjunctivitis"
+      },
+      {
+        "id": "contact-lens-keratitis-exclusion",
+        "label": {
+          "fr": "Porteur de lentilles cornéennes avec œil rouge aigu, douleur ou sécrétions : suspendre les lentilles et diriger d’urgence en optométrie/ophtalmologie pour écarter une kératite.",
+          "en": "Contact lens wearer with acute red eye, pain, or discharge: remove lenses immediately and refer urgently to optometry/ophthalmology to exclude keratitis."
+        },
+        "citationRef": "aafp-conjunctivitis-2024"
+      },
+      {
+        "id": "unilateral-mucopurulent-or-under-2",
+        "label": {
+          "fr": "Atteinte unilatérale, sécrétions mucopurulentes épaisses ou enfant < 2 ans -> orientation médicale ou vers le protocole de conjonctivite bactérienne.",
+          "en": "Unilateral presentation, thick mucopurulent discharge, or child < 2 years -> refer medically or route to bacterial conjunctivitis assessment."
+        },
+        "citationRef": "cdc-conjunctivitis"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner l’absence de drapeaux rouges visuels/cornéens, le caractère bilatéral prurigineux, le statut de port de lentilles cornéennes, le collyre choisi et les consignes sur l’évitement des corticoïdes/vasoconstricteurs.",
+        "en": "Document screening of visual/corneal alarms, bilateral itching profile, contact lens status, chosen eye drop, and warnings against steroids and vasoconstrictors."
+      },
+      {
+        "fr": "Transmettre l’avis de prescription ou de référence au médecin traitant / optométriste selon les exigences de l’OPQ.",
+        "en": "Transmit prescription notice or referral summary to treating physician or optometrist per OPQ standards."
+      }
+    ],
+    "physicianCommunicationRequired": false,
+    "regulatoryNotes": {
+      "fr": "Réconciliation PL 41 -> PL 67 (décrets 1340-2026 et 1341-2026 du 2026-12-09, Guide OPQ 2026-10-14) : la conjonctivite allergique est l’une des 17 exceptions nommées à la Règle 30 de l’entente AQPP-MSSS, même si le kétotifène (MVL / annexe II–III) est choisi; l’olopatadine demeure à l’annexe I (ordonnance requise) au Canada.",
+      "en": "Bill 41 -> Bill 67 reconciliation (Decrees 1340-2026 & 1341-2026 effective 2026-12-09, OPQ Guide 2026-10-14): allergic conjunctivitis is one of 17 named Rule 30 exceptions under the AQPP-MSSS agreement even when OTC/Schedule II–III ketotifen is chosen; olopatadine remains Schedule I (prescription-only) in Canada."
+    }
+  },
+  "citations": [
+    {
+      "id": "cdc-conjunctivitis",
+      "authority": "CDC",
+      "title": "Conjunctivitis (Pink Eye) — Clinical Guidance and Treatment",
+      "url": "https://www.cdc.gov/conjunctivitis/treatment/index.html",
+      "publishedDate": "2024-04-15"
+    },
+    {
+      "id": "aafp-conjunctivitis-2024",
+      "authority": "AAFP",
+      "title": "Conjunctivitis: Diagnosis and Management (Am Fam Physician 2024;110(2):134-144)",
+      "url": "https://www.aafp.org/pubs/afp/issues/2024/0800/conjunctivitis.html",
+      "publishedDate": "2024-08-15"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Collyres olopatadine et kétotifène",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "vision_loss_photophobia_deep_pain",
+      "type": "boolean",
+      "label": {
+        "fr": "Baisse ou perte visuelle, photophobie marquée ou douleur oculaire/orbitaire modérée à sévère ?",
+        "en": "Vision loss/blurring not clearing with blink, marked photophobia, or moderate-to-severe eye pain?"
+      }
+    },
+    {
+      "id": "ocular_trauma_chemical_or_zoster",
+      "type": "boolean",
+      "label": {
+        "fr": "Traumatisme oculaire, corps étranger, éclaboussure chimique ou vésicules périoculaires (zona) ?",
+        "en": "Ocular trauma, foreign body, chemical splash, or periocular vesicular rash (zoster)?"
+      }
+    },
+    {
+      "id": "contact_lens_keratitis_signs",
+      "type": "boolean",
+      "label": {
+        "fr": "Porteur de lentilles cornéennes avec rougeur aiguë unilatérale/marquée, douleur ou intolérance aux lentilles (risque de kératite) ?",
+        "en": "Contact lens wearer with acute unilateral/marked redness, pain, or lens intolerance (keratitis risk)?"
+      }
+    },
+    {
+      "id": "unilateral_or_mucopurulent_discharge",
+      "type": "boolean",
+      "label": {
+        "fr": "Atteinte strictement unilatérale ou sécrétions mucopurulentes épaisses collant les paupières ?",
+        "en": "Strictly unilateral eye involvement or thick mucopurulent discharge matting eyelids?"
+      }
+    },
+    {
+      "id": "bilateral_itching_watery_tearing",
+      "type": "boolean",
+      "label": {
+        "fr": "Prurit oculaire bilatéral prédominant avec rougeur conjonctivale et larmoiement clair/muqueux ?",
+        "en": "Predominant bilateral eye itching with conjunctival redness and watery/stringy tearing?"
+      }
+    },
+    {
+      "id": "wears_contact_lenses",
+      "type": "boolean",
+      "label": {
+        "fr": "Porte habituellement des lentilles cornéennes (même sans signe de kératite) ?",
+        "en": "Habitual contact lens wearer (even without keratitis signs)?"
+      }
+    },
+    {
+      "id": "prior_vasoconstrictor_or_steroid_drops",
+      "type": "boolean",
+      "label": {
+        "fr": "Usage récent de collyre vasoconstricteur (naphazoline/tétrahydrozoline) ou présence de corticostéroïde ophtalmique antérieur ?",
+        "en": "Recent OTC vasoconstrictor eye drop use (naphazoline/tetrahydrozoline) or leftover ophthalmic corticosteroid?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "vision-pain-photophobia-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Baisse visuelle, photophobie ou douleur oculaire profonde — urgence ophtalmologique immédiate / 911.",
+        "en": "Vision loss, photophobia, or deep eye pain — immediate emergency ophthalmic evaluation / 911."
+      },
+      "when": { "questionId": "vision_loss_photophobia_deep_pain", "equals": true },
+      "citationRef": "aafp-conjunctivitis-2024"
+    },
+    {
+      "code": "trauma-chemical-zoster-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Traumatisme, brûlure chimique ou zona ophtalmique suspecté — urgence immédiate / 911 (rincer abondamment si chimique).",
+        "en": "Ocular trauma, chemical splash, or suspected herpes zoster ophthalmicus — immediate emergency / 911 (irrigate immediately if chemical)."
+      },
+      "when": { "questionId": "ocular_trauma_chemical_or_zoster", "equals": true },
+      "citationRef": "cdc-conjunctivitis"
+    },
+    {
+      "code": "contact-lens-keratitis-urgent",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Risque de kératite sur lentilles cornéennes — retirer les lentilles immédiatement et examen urgent à la lampe à fente (optométriste/ophtalmologiste).",
+        "en": "Contact-lens keratitis risk — remove lenses immediately and obtain urgent slit-lamp exam (optometry/ophthalmology)."
+      },
+      "when": { "questionId": "contact_lens_keratitis_signs", "equals": true },
+      "citationRef": "aafp-conjunctivitis-2024"
+    },
+    {
+      "code": "unilateral-or-mucopurulent-differential",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Tableau unilatéral ou mucopurulent atypique pour une allergie — évaluer étiologie bactérienne, virale ou cornéenne le jour même.",
+        "en": "Unilateral or mucopurulent presentation atypical for allergy — assess same day for bacterial, viral, or corneal pathology."
+      },
+      "when": { "questionId": "unilateral_or_mucopurulent_discharge", "equals": true },
+      "citationRef": "cdc-conjunctivitis"
+    },
+    {
+      "code": "pediatric-under-2-referral",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Enfant de moins de 2 ans — évaluation médicale requise.",
+        "en": "Child under 2 years of age — medical assessment required."
+      },
+      "when": { "questionId": "age_years", "lte": 1.99 },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "vasoconstrictor-and-steroid-warning",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Cesser les collyres vasoconstricteurs (hyperémie rebond / conjonctivite médicamenteuse) et proscrire tout corticoïde ophtalmique sans examen à la lampe à fente.",
+        "en": "Stop topical vasoconstrictor drops (rebound redness / conjunctivitis medicamentosa) and strictly avoid ophthalmic corticosteroids without slit-lamp exam."
+      },
+      "when": { "questionId": "prior_vasoconstrictor_or_steroid_drops", "equals": true },
+      "citationRef": "aafp-conjunctivitis-2024"
+    },
+    {
+      "code": "contact-lens-allergy-pause",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Suspendre le port des lentilles cornéennes durant les symptômes aigus (ou attendre >= 15 min après un collyre avec conservateur; privilégier les larmes sans conservateur).",
+        "en": "Pause contact lens wear during active allergy symptoms (or wait >= 15 min after preserved drops; prefer preservative-free artificial tears)."
+      },
+      "when": { "questionId": "wears_contact_lenses", "equals": true },
+      "citationRef": "aafp-conjunctivitis-2024"
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-ocular-emergency-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence ophtalmique immédiate / 911", "en": "Immediate ophthalmic emergency / 911" },
+      "rationale": {
+        "fr": "Baisse visuelle, photophobie, douleur profonde, traumatisme, brûlure ou zona mettant en jeu le pronostic visuel.",
+        "en": "Vision change, photophobia, deep pain, trauma, chemical burn, or zoster risking permanent vision loss."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "aafp-conjunctivitis-2024"
+    },
+    {
+      "id": "urgent-optometry-contact-lens-keratitis",
+      "priority": 20,
+      "outcome": "refer-optometrist-urgent",
+      "label": { "fr": "Référence urgente en optométrie / ophtalmologie (lentilles cornéennes)", "en": "Urgent optometry / ophthalmology referral (contact lenses)" },
+      "rationale": {
+        "fr": "Tout œil rouge douloureux ou inhabituel chez un porteur de lentilles cornéennes exige d’exclure d’urgence un ulcère ou une kératite infectieuse.",
+        "en": "Acute red or painful eye in a contact lens wearer requires urgent slit-lamp exclusion of infectious keratitis or corneal ulcer."
+      },
+      "when": { "all": [{ "questionId": "contact_lens_keratitis_signs", "equals": true }] },
+      "citationRef": "aafp-conjunctivitis-2024"
+    },
+    {
+      "id": "refer-md-atypical-or-infant",
+      "priority": 30,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Évaluation médicale le jour même (tableau non allergique ou < 2 ans)", "en": "Same-day medical evaluation (non-allergic profile or < 2 years)" },
+      "rationale": {
+        "fr": "Présentation unilatérale, mucopurulente ou enfant < 2 ans nécessitant d’écarter une infection bactérienne, virale ou autre cause.",
+        "en": "Unilateral or mucopurulent findings, or age < 2 years, warrant excluding bacterial, viral, or alternative ocular causes."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "cdc-conjunctivitis"
+    },
+    {
+      "id": "initiate-dual-action-eye-drops",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer un collyre à double action + larmes sans conservateur", "en": "Initiate dual-action anti-allergy drops + preservative-free tears" },
+      "rationale": {
+        "fr": "Conjonctivite allergique bilatérale typique sans alarme : olopatadine ou kétotifène topique en 1re intention avec compresses froides.",
+        "en": "Classic bilateral allergic conjunctivitis without alarm signs: first-line topical olopatadine or ketotifen plus cold compresses."
+      },
+      "when": {
+        "all": [
+          { "questionId": "bilateral_itching_watery_tearing", "equals": true },
+          { "questionId": "age_years", "gte": 2 },
+          { "questionId": "vision_loss_photophobia_deep_pain", "equals": false },
+          { "questionId": "ocular_trauma_chemical_or_zoster", "equals": false },
+          { "questionId": "contact_lens_keratitis_signs", "equals": false },
+          { "questionId": "unilateral_or_mucopurulent_discharge", "equals": false }
+        ]
+      },
+      "citationRef": "aafp-conjunctivitis-2024"
+    },
+    {
+      "id": "fallback-tears-and-reassessment",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Larmes artificielles sans conservateur, compresses froides et réévaluation", "en": "Preservative-free artificial tears, cold compresses, and reassessment" },
+      "rationale": {
+        "fr": "Lorsque le prurit bilatéral allergique est incertain, soutenir la surface oculaire et réévaluer rapidement en optométrie si persistance.",
+        "en": "When bilateral allergic itching is equivocal, flush and soothe the ocular surface and refer to optometry if symptoms persist."
+      },
+      "when": { "fallback": true },
+      "citationRef": "cdc-conjunctivitis"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "olopatadine-ophthalmic-drops",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Olopatadine",
+      "route": "Ophthalmic drops",
+      "regimen": {
+        "fr": "Olopatadine 0,1 % (1 goutte BID, >= 3 ans), 0,2 % (1 goutte DIE, >= 16 ans) ou 0,7 % (1 goutte DIE, >= 2 ans) dans chaque œil atteint",
+        "en": "Olopatadine 0.1% (1 drop BID, >= 3 y), 0.2% (1 drop daily, >= 16 y), or 0.7% (1 drop daily, >= 2 y) into each affected eye"
+      },
+      "duration": { "fr": "Pendant la saison allergique ou jusqu’à résolution", "en": "Throughout allergen exposure or until symptom resolution" },
+      "cautions": {
+        "fr": "Médicament d’annexe I (sur ordonnance au Canada); antihistaminique H1 + stabilisateur des mastocytes à action rapide. Retirer les lentilles cornéennes avant l’instillation et attendre >= 10–15 min (mieux : pause des lentilles durant la poussée).",
+        "en": "Schedule I (prescription-only in Canada); rapid-acting dual H1-antihistamine and mast-cell stabilizer. Remove contact lenses before instillation and wait >= 10–15 min (ideally pause lenses during active flare)."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "ketotifen-ophthalmic-drops",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Ketotifen",
+      "route": "Ophthalmic drops",
+      "regimen": {
+        "fr": "Kétotifène fumarate 0,025 % solution ophtalmique : 1 goutte dans chaque œil aux 8 à 12 heures (BID), dès 3 ans",
+        "en": "Ketotifen fumarate 0.025% ophthalmic solution: 1 drop in each affected eye every 8 to 12 hours (BID), ages >= 3 years"
+      },
+      "duration": { "fr": "Durant l’exposition allergique; réévaluer si aucune amélioration à 48–72 h ou si usage > 2 semaines", "en": "During allergen exposure; reassess if no improvement at 48–72 h or if used > 2 weeks" },
+      "cautions": {
+        "fr": "Option à double action accessible sans ordonnance (annexe II/III) mais admissible à la Règle 30 en conjonctivite allergique. Contient du BAK : retirer les lentilles avant l’usage.",
+        "en": "Accessible dual-action option; still eligible under Rule 30 for allergic conjunctivitis. Contains BAK preservative: remove contact lenses prior to instillation."
+      },
+      "citationRef": "aafp-conjunctivitis-2024"
+    },
+    {
+      "id": "preservative-free-artificial-tears",
+      "line": "supportive",
+      "population": "contact-lens",
+      "medicationInn": "Preservative-free artificial tears (Carboxymethylcellulose / Hyaluronic acid)",
+      "route": "Ophthalmic drops",
+      "regimen": {
+        "fr": "1 à 2 gouttes QID à au besoin dans chaque œil (fioles unidose ou flacon sans agent de conservation, réfrigérées au besoin)",
+        "en": "1 to 2 drops QID to PRN in each eye (single-use vials or preservative-free bottle, optionally chilled in fridge)"
+      },
+      "duration": { "fr": "En continu selon le confort oculaire", "en": "Ongoing as needed for ocular comfort" },
+      "cautions": {
+        "fr": "Rince et dilue mécaniquement les allergènes sans toxicité épithéliale; espacer d’au moins 5–10 min des gouttes médicamenteuses. Sûr en grossesse, allaitement et pédiatrie.",
+        "en": "Mechanically flushes allergens without preservative toxicity; separate by at least 5–10 min from medicated drops. Safe in pregnancy, lactation, and pediatrics."
+      },
+      "citationRef": "aafp-conjunctivitis-2024"
+    },
+    {
+      "id": "second-gen-oral-antihistamine-if-rhinitis",
+      "line": "second-line",
+      "population": "all",
+      "medicationInn": "Cetirizine / Loratadine / Bilastine",
+      "route": "PO",
+      "regimen": {
+        "fr": "Antihistaminique oral de 2e génération DIE (ex. cétirizine 10 mg, loratadine 10 mg, bilastine 20 mg) uniquement si rhinite allergique concomitante",
+        "en": "Second-generation oral antihistamine daily (e.g., cetirizine 10 mg, loratadine 10 mg, bilastine 20 mg) only if concomitant allergic rhinitis is present"
+      },
+      "duration": { "fr": "Durant la poussée rhino-conjonctivale", "en": "During combined nasal-ocular allergy flare" },
+      "cautions": {
+        "fr": "Moins efficace et plus lent que les collyres pour les symptômes oculaires isolés; peut assécher le film lacrymal et majorer l’irritation sans larmes artificielles.",
+        "en": "Less effective and slower than topical eye drops for isolated ocular symptoms; may dry the tear film unless paired with artificial tears."
+      },
+      "citationRef": "aafp-conjunctivitis-2024"
+    },
+    {
+      "id": "avoid-vasoconstrictors-and-steroids",
+      "line": "supportive",
+      "population": "all",
+      "medicationInn": "Avoid Naphazoline / Tetrahydrozoline / Unsupervised Ophthalmic Steroids",
+      "route": "Ophthalmic drops (counseling)",
+      "regimen": {
+        "fr": "Proscrire l’usage prolongé de vasoconstricteurs (<= 3 j max ou à éviter) et ne jamais initier de corticoïde ophtalmique sans examen à la lampe à fente",
+        "en": "Avoid vasoconstrictor drops (strictly <= 3 d or avoid entirely) and never use ophthalmic corticosteroids without slit-lamp evaluation"
+      },
+      "duration": { "fr": "Règle de sécurité permanente", "en": "Permanent safety precaution" },
+      "cautions": {
+        "fr": "Les vasoconstricteurs induisent une hyperémie rebond sévère (conjonctivite médicamenteuse); les corticoïdes non supervisés exposent au glaucome, cataracte et aggravation d’ulcère herpétique.",
+        "en": "Topical vasoconstrictors trigger severe rebound hyperemia (conjunctivitis medicamentosa); unsupervised steroids risk elevated IOP/glaucoma, cataract, and herpetic keratitis perforation."
+      },
+      "citationRef": "aafp-conjunctivitis-2024"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "cold-compresses-and-no-rubbing",
+      "label": {
+        "fr": "Appliquer des compresses froides propres sur les paupières fermées (5–10 min) et éviter absolument de se frotter les yeux (le frottement aggrave la dégranulation mastocytaire et le risque cornéen).",
+        "en": "Apply clean cold compresses over closed eyelids (5–10 min) and strictly avoid eye rubbing (rubbing worsens mast-cell degranulation and keratoconus risk)."
+      },
+      "citationRef": "cdc-conjunctivitis"
+    },
+    {
+      "id": "allergen-and-lens-hygiene",
+      "label": {
+        "fr": "Retirer les lentilles cornéennes jusqu’à résolution, se laver les mains et le visage après exposition au pollen/animaux, changer souvent les taies d’oreiller et ne pas partager les flacons.",
+        "en": "Suspend contact lens wear until resolved, wash hands/face after pollen or pet exposure, launder pillowcases frequently, and never share eye drop bottles."
+      },
+      "citationRef": "aafp-conjunctivitis-2024"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-48-72h-ocular",
+      "timeframe": { "fr": "48 à 72 heures", "en": "48 to 72 hours" },
+      "criteria": {
+        "fr": "Diminution nette du prurit et de la rougeur sans apparition de douleur, photophobie ni sécrétions purulentes.",
+        "en": "Clear relief of itching and redness without new pain, photophobia, or purulent discharge."
+      },
+      "actionIfNotImproved": {
+        "fr": "Orientation urgente vers un optométriste ou un médecin pour examen à la lampe à fente et révision diagnostique.",
+        "en": "Urgent optometry or medical referral for slit-lamp examination and diagnostic reassessment."
+      },
+      "citationRef": "aafp-conjunctivitis-2024"
+    },
+    {
+      "id": "followup-2wk-persistent",
+      "timeframe": { "fr": "2 semaines", "en": "2 weeks" },
+      "criteria": {
+        "fr": "Tolérance du collyre, reprise sécuritaire éventuelle des lentilles et besoin d’un traitement saisonnier continu.",
+        "en": "Drop tolerability, safe return to contact lenses if applicable, and ongoing seasonal allergen strategy."
+      },
+      "actionIfNotImproved": {
+        "fr": "Référer en optométrie/allergologie si symptômes réfractaires (kérato-conjonctivite vernale ou atopique à exclure).",
+        "en": "Refer to optometry/allergist if refractory (rule out vernal or atopic keratoconjunctivitis)."
+      },
+      "citationRef": "cdc-conjunctivitis"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "screen-vision-pain-lenses",
+      "label": { "fr": "Exclure baisse visuelle, photophobie, douleur profonde, traumatisme (911) et kératite sur lentilles cornéennes.", "en": "Rule out vision loss, photophobia, deep pain, trauma (911), and contact-lens keratitis." },
+      "citationRef": "aafp-conjunctivitis-2024"
+    },
+    {
+      "id": "verify-bilateral-itch-vs-bacterial",
+      "label": { "fr": "Confirmer le prurit bilatéral avec larmoiement et écarter une conjonctivite unilatérale/mucopurulente.", "en": "Confirm bilateral itching/watery tearing and exclude unilateral or mucopurulent bacterial disease." },
+      "citationRef": "cdc-conjunctivitis"
+    },
+    {
+      "id": "prevent-rebound-and-steroids",
+      "label": { "fr": "Avertir contre le rebond des vasoconstricteurs et proscrire tout corticoïde ophtalmique sans lampe à fente.", "en": "Warn against vasoconstrictor rebound redness and avoid ophthalmic steroids without slit-lamp exam." },
+      "citationRef": "aafp-conjunctivitis-2024"
+    }
+  ],
+  "actionTemplates": [
+    {
+      "id": "record-allergic-eye-assessment",
+      "label": { "fr": "Consigner le triage oculaire, le port de lentilles et le collyre prescrit au dossier chiffré local.", "en": "Record ocular triage, contact lens status, and prescribed drop in local encrypted file." }
+    },
+    {
+      "id": "notify-eye-or-primary-clinician",
+      "label": { "fr": "Transmettre l’avis de prescription ou d’orientation urgente à l’optométriste / médecin traitant.", "en": "Transmit prescription notice or urgent referral summary to optometrist / treating physician." }
+    }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-conjonctivite-allergique"
+  ]
+}

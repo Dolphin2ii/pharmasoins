@@ -1,0 +1,667 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-contraception-hormonale",
+  "title": {
+    "fr": "Contraception hormonale et transition post-COU (PL 41 / PL 67)",
+    "en": "Hormonal Contraception & Post-EC Transition (Bill 41 / Bill 67)"
+  },
+  "framework": "PL41",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["sante-sexuelle", "gynecologie", "prevention"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche structurée pour évaluer l’admissibilité à une contraception hormonale (combinée ou à progestatif seul), dépister les signes d’urgence thrombotique/hypertensive (ACHES), appliquer les contre-indications de catégorie 4 (INSPQ/OMS), gérer le délai de 5 jours post-ulipristal vs l’amorce rapide post-lévonorgestrel et encadrer le suivi de la pression artérielle à 3 mois.",
+    "en": "Structured pathway to evaluate hormonal contraception eligibility (combined or progestin-only), screen ACHES/thrombotic/hypertensive emergencies, apply WHO/INSPQ Category 4 estrogen contraindications, manage the 5-day post-ulipristal delay versus quick-start after levonorgestrel EC, and schedule 3-month blood pressure follow-up."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer le 911 ou diriger immédiatement vers l’urgence devant tout signe ACHES ou vasculaire aigu : douleur abdominale intense, douleur thoracique/dyspnée/hémoptysie (embolie pulmonaire), céphalée brutale ou déficit neurologique/visuel (AVC), œdème/douleur unilatérale du mollet (TVP) ou crise hypertensive (PA >= 180/120 mmHg).",
+      "en": "Call 911 or refer immediately to the emergency department for acute ACHES or vascular signs: severe abdominal pain, chest pain/dyspnea/hemoptysis (PE), sudden severe headache or focal neurologic/visual deficit (stroke), unilateral leg swelling/pain (DVT), or hypertensive crisis (BP >= 180/120 mmHg)."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour triage infirmier hors des heures d’ouverture en présence d’effets indésirables modérés ou de saignements inhabituels sans signe d’alarme aigu.",
+      "en": "Direct to Info-Santé 811 for after-hours nursing triage if moderate side effects or unexpected bleeding occur without acute alarm signs."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from INSPQ Protocole de contraception du Québec (2024), SOGC Canadian Contraception Consensus guidelines, Health Canada DPD monographs, and OPQ Bill 67 practice guide (2026-10-14).",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "Sous l’ancien cadre PL 41, le pharmacien pouvait prescrire une contraception hormonale à la suite d’une contraception orale d’urgence (max. 6 mois). Sous le PL 67 (décrets en vigueur le 2026-12-09), le pharmacien peut prescrire la contraception hormonale de façon autonome sans COU préalable jusqu’à 6 mois (plus prolongation jusqu’à 6 mois).",
+      "en": "Under prior Bill 41 rules, pharmacists could prescribe hormonal contraception following emergency contraception (up to 6 months). Under Bill 67 (decrees effective 2026-12-09), pharmacists may autonomously prescribe hormonal contraception without prior EC for up to 6 months initially plus up to 6 months renewal."
+    },
+    "prerequisites": [
+      {
+        "id": "pregnancy-excluded-and-counseling",
+        "label": {
+          "fr": "Grossesse raisonnablement exclue (ou protocole d’amorce rapide avec contraception barrière et test à 3 semaines post-rapport non protégé).",
+          "en": "Pregnancy reasonably excluded (or quick-start protocol with barrier backup and pregnancy test 3 weeks after unprotected intercourse)."
+        },
+        "citationRef": "inspq-contraception-2024"
+      },
+      {
+        "id": "bp-documented-for-chc",
+        "label": {
+          "fr": "Mesure et consignation récente de la pression artérielle obligatoires avant toute prescription de contraceptif hormonal combiné (CHC) contenant un estrogène.",
+          "en": "Recent blood pressure measurement and documentation required before prescribing any estrogen-containing combined hormonal contraceptive (CHC)."
+        },
+        "citationRef": "inspq-contraception-2024"
+      },
+      {
+        "id": "cat4-contraindication-screen",
+        "label": {
+          "fr": "Vérification exhaustive des critères d’admissibilité médicale OMS/INSPQ (catégories 3 et 4) et des interactions inductrices enzymatiques avant la sélection de la méthode.",
+          "en": "Comprehensive screening of WHO/INSPQ Medical Eligibility Criteria (Categories 3 and 4) and enzyme-inducing drug interactions prior to method selection."
+        },
+        "citationRef": "sogc-contraception"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "cat4-estrogen-contraindications",
+        "label": {
+          "fr": "Contre-indications absolues (catégorie 4) aux CHC : migraine avec aura, tabagisme >= 15 cig/j à >= 35 ans, PA >= 160/100 mmHg ou maladie vasculaire, antécédent de TEV/EP ou thrombophilie, post-partum < 21 j (prudence jusqu’à 42 j), cancer du sein, tumeur hépatique ou cirrhose décompensée.",
+          "en": "Absolute CHC contraindications (Category 4): migraine with aura, age >= 35 smoking >= 15 cig/day, BP >= 160/100 mmHg or vascular disease, VTE/PE or thrombophilia history, < 21 d postpartum (caution to 42 d), breast cancer, liver tumor, or severe cirrhosis."
+        },
+        "citationRef": "inspq-contraception-2024"
+      },
+      {
+        "id": "cat4-all-hormonal-methods",
+        "label": {
+          "fr": "Cancer du sein actuel ou antérieur, maladie hépatique sévère décompensée, tumeur hépatique ou saignement vaginal anormal non investigué : éviter toute contraception hormonale et référer au médecin.",
+          "en": "Current or past breast cancer, severe decompensated liver disease, hepatic tumor, or unexplained abnormal vaginal bleeding: avoid all hormonal methods and refer to physician."
+        },
+        "citationRef": "inspq-contraception-2024"
+      },
+      {
+        "id": "post-ulipristal-immediate-block",
+        "label": {
+          "fr": "Ne pas débuter ni reprendre un contraceptif progestatif (CHC, PPS ou DMPA) dans les 5 jours suivant la prise d’acétate d’ulipristal 30 mg (antagonisme pharmacologique réduisant l’efficacité de la COU).",
+          "en": "Do not initiate or resume progestin-containing contraception (CHC, POP, or DMPA) within 5 days after ulipristal acetate 30 mg (receptor competition reduces EC efficacy)."
+        },
+        "citationRef": "inspq-contraception-2024"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner la PA mesurée, l’exclusion de grossesse, la revue des critères de catégorie 3/4, le choix thérapeutique (CHC, PPS, DMPA ou orientation DIU), les règles d’oubli et le délai post-COU.",
+        "en": "Document measured BP, pregnancy screen, Category 3/4 checklist, selected method (CHC, POP, DMPA, or IUD referral), missed-dose rules, and post-EC timing."
+      },
+      {
+        "fr": "Transmettre l’avis de prescription ou de référence au médecin traitant / IPS et fixer le suivi de pression artérielle et de tolérance à 3 mois.",
+        "en": "Transmit prescription or referral notice to treating physician/NP and schedule 3-month BP and tolerability follow-up."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Transition PL 41 -> PL 67 (décrets 1340-2026 et 1341-2026, 2026-12-09) : l’exigence d’une COU préalable est levée pour l’amorce autonome jusqu’à 6 mois (+ 6 mois de prolongation), mais le triage post-COU (5 j post-ulipristal) reste critique. Entente AQPP–MSSS 2025–2030 : la Règle 31 encadre la prescription préventive d’annexe I.",
+      "en": "Regulatory transition Bill 41 -> Bill 67 (Decrees 1340-2026 and 1341-2026, 2026-12-09): prior EC prerequisite is removed for autonomous prescribing up to 6 months (+ 6 months renewal), while post-EC bridging rules (5-day ulipristal delay) remain essential. Under the 2025–2030 AQPP–MSSS agreement, Rule 31 governs preventive Schedule I prescribing."
+    }
+  },
+  "citations": [
+    {
+      "id": "inspq-contraception-2024",
+      "authority": "INSPQ",
+      "title": "Protocole de contraception du Québec (mise à jour 2024)",
+      "url": "https://www.inspq.qc.ca/sites/default/files/2024-05/3277-protocole-contraception-quebec-2024.pdf",
+      "publishedDate": "2024-05-01"
+    },
+    {
+      "id": "sogc-contraception",
+      "authority": "SOGC",
+      "title": "SOGC Clinical Practice Guideline No. 329 — Canadian Contraception Consensus (Part 4 of 4): Combined Hormonal Contraception",
+      "url": "https://doi.org/10.1016/j.jogc.2016.10.005",
+      "publishedDate": "2017-04-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Contraceptifs hormonaux et acétate d’ulipristal",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge de la patiente (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "aches_or_thrombotic_emergency",
+      "type": "boolean",
+      "label": {
+        "fr": "Signes ACHES ou vasculaires aigus (douleur abdominale/thoracique intense, dyspnée, hémoptysie, céphalée sévère brutale, trouble visuel/neurologique, douleur/œdème unilatéral d’une jambe ou PA >= 180/120) ?",
+        "en": "Acute ACHES or vascular alarm signs (severe abdominal/chest pain, dyspnea, hemoptysis, sudden severe headache, visual/neurologic deficit, unilateral leg pain/swelling, or BP >= 180/120)?"
+      }
+    },
+    {
+      "id": "suspected_pregnancy_or_unexplained_bleeding",
+      "type": "boolean",
+      "label": {
+        "fr": "Grossesse connue/suspectée ou saignement vaginal anormal inexpliqué nécessitant une investigation ?",
+        "en": "Known/suspected pregnancy or unexplained abnormal vaginal bleeding requiring medical investigation?"
+      }
+    },
+    {
+      "id": "breast_cancer_or_severe_liver_disease",
+      "type": "boolean",
+      "label": {
+        "fr": "Antécédent ou présence de cancer du sein, tumeur hépatique (adénome/carcinome), hépatite aiguë active ou cirrhose décompensée sévère ?",
+        "en": "Current or prior breast cancer, hepatic tumor (adenoma/carcinoma), active acute hepatitis, or severe decompensated cirrhosis?"
+      }
+    },
+    {
+      "id": "chc_cat4_estrogen_contraindications",
+      "type": "multi-select",
+      "label": {
+        "fr": "Contre-indications de catégorie 4 aux estrogènes (CHC) selon INSPQ/OMS",
+        "en": "WHO/INSPQ Category 4 estrogen (CHC) contraindications"
+      },
+      "options": [
+        { "value": "migraine-with-aura", "label": { "fr": "Migraine avec aura (tout âge)", "en": "Migraine with aura (any age)" } },
+        { "value": "smoker-35-plus-15-cig", "label": { "fr": "Âge >= 35 ans et tabagisme >= 15 cigarettes/jour", "en": "Age >= 35 years smoking >= 15 cigarettes/day" } },
+        { "value": "bp-160-100-or-vascular", "label": { "fr": "PA >= 160/100 mmHg, cardiopathie ischémique, AVC ou atteinte vasculaire", "en": "BP >= 160/100 mmHg, ischemic heart disease, stroke, or vascular disease" } },
+        { "value": "vte-pe-thrombophilia", "label": { "fr": "Antécédent de TVP/EP ou thrombophilie connue", "en": "Prior DVT/PE or known thrombophilia" } },
+        { "value": "postpartum-under-21-to-42d", "label": { "fr": "Post-partum < 21 jours (ou 21–42 jours avec allaitement/facteur de risque TEV)", "en": "Postpartum < 21 days (or 21–42 days with breastfeeding/VTE risk factors)" } },
+        { "value": "none", "label": { "fr": "Aucune de ces contre-indications aux estrogènes", "en": "None of these estrogen contraindications" } }
+      ]
+    },
+    {
+      "id": "recent_emergency_contraception",
+      "type": "single-select",
+      "label": {
+        "fr": "Prise récente d’une contraception orale d’urgence (COU)",
+        "en": "Recent emergency contraception (EC) use"
+      },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucune COU récente", "en": "No recent EC" } },
+        { "value": "ulipristal-within-5d", "label": { "fr": "Acétate d’ulipristal (30 mg) pris depuis <= 5 jours", "en": "Ulipristal acetate (30 mg) taken <= 5 days ago" } },
+        { "value": "levonorgestrel-recent", "label": { "fr": "Lévonorgestrel (1,5 mg) pris récemment", "en": "Levonorgestrel (1.5 mg) taken recently" } }
+      ]
+    },
+    {
+      "id": "enzyme_inducer_or_lamotrigine",
+      "type": "boolean",
+      "label": {
+        "fr": "Prise d’un inducteur enzymatique (rifampine, carbamazépine, phénytoïne, phénobarbital, millepertuis, éfavirenz) ou de lamotrigine ?",
+        "en": "Taking an enzyme inducer (rifampin, carbamazepine, phenytoin, phenobarbital, St. John's wort, efavirenz) or lamotrigine?"
+      }
+    },
+    {
+      "id": "baseline_bp_documented",
+      "type": "boolean",
+      "label": {
+        "fr": "Pression artérielle mesurée et documentée < 140/90 mmHg (requise avant l’amorce d’un CHC) ?",
+        "en": "Blood pressure measured and documented < 140/90 mmHg (required before starting CHC)?"
+      }
+    },
+    {
+      "id": "preferred_method_class",
+      "type": "single-select",
+      "label": {
+        "fr": "Méthode contraceptive privilégiée après counseling",
+        "en": "Preferred contraceptive class after counseling"
+      },
+      "options": [
+        { "value": "chc-pill-patch-ring", "label": { "fr": "Contraceptif hormonal combiné (pilule, timbre ou anneau)", "en": "Combined hormonal contraceptive (pill, patch, or ring)" } },
+        { "value": "progestin-only-pop-dmpa", "label": { "fr": "Méthode sans estrogène (pilule à progestatif seul ou injection DMPA)", "en": "Estrogen-free method (progestin-only pill or DMPA injection)" } },
+        { "value": "larc-copper-or-lng-iud", "label": { "fr": "Orientation vers un DIU (cuivre ou lévonorgestrel) ou implant", "en": "Referral for IUD (copper or levonorgestrel) or implant" } }
+      ]
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "aches-or-vte-crisis",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Signe ACHES, soupçon de TVP/EP/AVC ou crise hypertensive — cesser immédiatement tout estroprogestatif et appeler le 911 / urgence.",
+        "en": "ACHES alarm sign, suspected DVT/PE/stroke, or hypertensive crisis — stop estrogen immediately and call 911 / emergency."
+      },
+      "when": { "questionId": "aches_or_thrombotic_emergency", "equals": true },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "code": "pregnancy-or-unexplained-bleeding",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Grossesse suspectée ou saignement vaginal inexpliqué — ne pas amorcer de contraception hormonale; orienter pour évaluation médicale.",
+        "en": "Suspected pregnancy or unexplained vaginal bleeding — withhold hormonal contraception and refer for medical assessment."
+      },
+      "when": { "questionId": "suspected_pregnancy_or_unexplained_bleeding", "equals": true },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "code": "breast-cancer-or-liver-cat4",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Cancer du sein, tumeur hépatique ou cirrhose sévère (catégorie 4 pour toute méthode hormonale) — référer pour option non hormonale (DIU au cuivre).",
+        "en": "Breast cancer, hepatic tumor, or severe cirrhosis (Category 4 for all hormonal methods) — refer for non-hormonal option (copper IUD)."
+      },
+      "when": { "questionId": "breast_cancer_or_severe_liver_disease", "equals": true },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "code": "migraine-aura-chc-cat4",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Migraine avec aura : CHC contre-indiqué (catégorie 4 — risque d’AVC). Opter pour une méthode sans estrogène (PPS, DMPA ou DIU).",
+        "en": "Migraine with aura: CHC contraindicated (Category 4 — stroke risk). Select an estrogen-free option (POP, DMPA, or IUD)."
+      },
+      "when": { "questionId": "chc_cat4_estrogen_contraindications", "includes": "migraine-with-aura" },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "code": "smoker-35-plus-chc-cat4",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Tabagisme >= 15 cig/j à >= 35 ans : CHC contre-indiqué (catégorie 4). Privilégier PPS, DMPA ou DIU et soutenir la cessation tabagique.",
+        "en": "Smoking >= 15 cig/day at age >= 35: CHC contraindicated (Category 4). Choose POP, DMPA, or IUD and offer smoking cessation."
+      },
+      "when": { "questionId": "chc_cat4_estrogen_contraindications", "includes": "smoker-35-plus-15-cig" },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "code": "htn-160-100-or-vascular-cat4",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "PA >= 160/100 mmHg ou maladie vasculaire : CHC formellement contre-indiqué (catégorie 4); évaluation médicale de l’HTA et méthode sans estrogène requises.",
+        "en": "BP >= 160/100 mmHg or vascular disease: CHC strictly contraindicated (Category 4); medical HTN assessment and estrogen-free option required."
+      },
+      "when": { "questionId": "chc_cat4_estrogen_contraindications", "includes": "bp-160-100-or-vascular" },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "code": "vte-thrombophilia-chc-cat4",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Antécédent de TEV/EP ou thrombophilie : CHC contre-indiqué (catégorie 4). Privilégier PPS, DMPA ou DIU après validation du risque thrombotique.",
+        "en": "History of VTE/PE or thrombophilia: CHC contraindicated (Category 4). Use POP, DMPA, or IUD after thrombotic risk review."
+      },
+      "when": { "questionId": "chc_cat4_estrogen_contraindications", "includes": "vte-pe-thrombophilia" },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "code": "postpartum-vte-chc-cat4",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Post-partum < 21–42 jours : risque thromboembolique et d’allaitement contre-indiquant le CHC; amorcer plutôt PPS (ou DIU/DMPA selon moment).",
+        "en": "Postpartum < 21–42 days: VTE and lactation constraints contraindicate CHC; initiate POP instead (or IUD/DMPA per timing)."
+      },
+      "when": { "questionId": "chc_cat4_estrogen_contraindications", "includes": "postpartum-under-21-to-42d" },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "code": "enzyme-inducer-or-lamotrigine-interaction",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Interaction majeure : les inducteurs enzymatiques réduisent l’efficacité des CHC/PPS (préférer DMPA 150 mg IM ou DIU); les estrogènes diminuent les taux de lamotrigine (éviter CHC).",
+        "en": "Major interaction: enzyme inducers reduce CHC/POP efficacy (prefer DMPA 150 mg IM or IUD); estrogens significantly lower lamotrigine levels (avoid CHC)."
+      },
+      "when": { "questionId": "enzyme_inducer_or_lamotrigine", "equals": true },
+      "citationRef": "sogc-contraception"
+    },
+    {
+      "code": "pediatric-menarche-specialist-check",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Âge <= 13,9 ans : vérifier la ménarche, la confidentialité/consentement aux soins (14 ans au Québec) et assurer un suivi pédiatrique ou médical rapproché.",
+        "en": "Age <= 13.9 years: verify menarche status, consent/confidentiality rules (age 14 threshold in Québec), and arrange closer pediatric/medical follow-up."
+      },
+      "when": { "questionId": "age_years", "lte": 13.9 },
+      "citationRef": "sogc-contraception"
+    },
+    {
+      "code": "perimenopause-vte-cv-review",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Âge >= 50 ans : réévaluer le risque cardiovasculaire et thromboembolique lié aux estrogènes, les critères de périménopause et le passage vers une option sans estrogène ou l’arrêt contraceptif.",
+        "en": "Age >= 50 years: reassess age-related cardiovascular and VTE risk with estrogens, perimenopause status, and transition to an estrogen-free option or contraceptive cessation."
+      },
+      "when": { "questionId": "age_years", "gte": 50 },
+      "citationRef": "sogc-contraception"
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-911-aches-vascular",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence médicale immédiate / 911 (signes ACHES / TEV / crise hypertensive)", "en": "Immediate emergency referral / 911 (ACHES / VTE / hypertensive crisis)" },
+      "rationale": {
+        "fr": "Présence de symptômes évocateurs de thromboembolie veineuse, d’AVC, de complication hépatique ou d’urgence hypertensive.",
+        "en": "Signs suggestive of venous thromboembolism, stroke, hepatic emergency, or hypertensive crisis."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "id": "refer-pregnancy-or-bleeding-same-day",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale (grossesse suspectée ou saignement inexpliqué)", "en": "Medical referral (suspected pregnancy or unexplained bleeding)" },
+      "rationale": {
+        "fr": "La contraception hormonale doit être suspendue jusqu’à l’exclusion d’une grossesse ou l’investigation du saignement utérin.",
+        "en": "Hormonal contraception must be withheld until pregnancy is excluded or abnormal bleeding is investigated."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "id": "refer-breast-liver-or-severe-htn",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Orientation médicale (cancer du sein, atteinte hépatique sévère ou PA >= 160/100)", "en": "Medical referral (breast cancer, severe liver disease, or BP >= 160/100)" },
+      "rationale": {
+        "fr": "Contre-indication absolue à toute méthode hormonale (sein/foie) ou nécessité d’évaluation médicale de l’hypertension sévère tout en évitant les estrogènes.",
+        "en": "Absolute contraindication to all hormonal methods (breast/liver) or severe hypertension requiring medical evaluation while avoiding estrogens."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-72h" }] },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "id": "delay-5-days-post-ulipristal",
+      "priority": 35,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Différer l’amorce hormonale de 5 jours après l’acétate d’ulipristal", "en": "Delay hormonal start for 5 days after ulipristal acetate EC" },
+      "rationale": {
+        "fr": "Pour préserver l’efficacité de l’ulipristal 30 mg, attendre au moins 5 jours (120 h) avant de débuter un CHC, une PPS ou le DMPA; utiliser des condoms durant ce délai et la période de protection initiale (7 j) puis faire un test de grossesse à 3 semaines.",
+        "en": "To preserve ulipristal 30 mg efficacy, wait at least 5 full days (120 h) before starting CHC, POP, or DMPA; use condoms throughout the 5-day delay and initial backup window (7 d) and test for pregnancy at 3 weeks."
+      },
+      "when": { "all": [{ "questionId": "recent_emergency_contraception", "equals": "ulipristal-within-5d" }] },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "id": "refer-larc-preferred",
+      "priority": 40,
+      "outcome": "refer-specialist",
+      "label": { "fr": "Orientation pour pose de DIU (cuivre ou hormonal) ou implant", "en": "Referral for copper/hormonal IUD or subdermal implant" },
+      "rationale": {
+        "fr": "Méthode réversible de longue durée (LARC) privilégiée par la patiente ou indiquée en urgence (DIU au cuivre <= 7 jours post-rapport non protégé); assurer une méthode pont sécuritaire en attendant le rendez-vous.",
+        "en": "Long-acting reversible contraception (LARC) preferred or indicated (copper IUD <= 7 days post-unprotected intercourse); provide safe interim bridging until insertion."
+      },
+      "when": { "all": [{ "questionId": "preferred_method_class", "equals": "larc-copper-or-lng-iud" }] },
+      "citationRef": "sogc-contraception"
+    },
+    {
+      "id": "enzyme-inducer-prefer-dmpa-or-iud",
+      "priority": 42,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Inducteur CYP3A4 ou lamotrigine : privilégier DMPA 150 mg IM ou DIU (PPS possible si lamotrigine seule)", "en": "CYP3A4 inducer or lamotrigine: prefer DMPA 150 mg IM or IUD (POP possible if lamotrigine alone)" },
+      "rationale": {
+        "fr": "Les inducteurs enzymatiques forts du CYP3A4 réduisent l’efficacité des CHC et des PPS : recommander DMPA 150 mg IM q12–13 sem. ou un DIU. Si lamotrigine seule sans inducteur CYP3A4, éviter les estrogènes et opter pour PPS, DMPA ou DIU.",
+        "en": "Strong CYP3A4 enzyme inducers reduce CHC and POP efficacy: recommend DMPA 150 mg IM q12–13 wks or an IUD. For lamotrigine alone without CYP3A4 inducers, avoid estrogens and select POP, DMPA, or IUD."
+      },
+      "when": {
+        "all": [
+          { "questionId": "aches_or_thrombotic_emergency", "equals": false },
+          { "questionId": "suspected_pregnancy_or_unexplained_bleeding", "equals": false },
+          { "questionId": "breast_cancer_or_severe_liver_disease", "equals": false },
+          { "questionId": "recent_emergency_contraception", "in": ["none", "levonorgestrel-recent"] },
+          { "questionId": "enzyme_inducer_or_lamotrigine", "equals": true }
+        ]
+      },
+      "citationRef": "sogc-contraception"
+    },
+    {
+      "id": "estrogen-free-for-cat4-or-inducer",
+      "priority": 45,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Prescrire une méthode sans estrogène (PPS ou DMPA) — CHC contre-indiqué ou PPS/DMPA souhaitée", "en": "Prescribe estrogen-free method (POP or DMPA) — CHC contraindicated or estrogen-free preferred" },
+      "rationale": {
+        "fr": "Contre-indication de catégorie 4 aux estrogènes (migraine avec aura, tabac >= 35 ans, antécédent TEV/EP ou post-partum récent) ou préférence sans estrogène (sans inducteur CYP3A4) : sélectionner PPS (noréthindrone/drospirénone) ou DMPA 150 mg IM.",
+        "en": "Estrogen Category 4 contraindication (migraine with aura, smoker >= 35 y, VTE/PE history, or early postpartum) or estrogen-free preference (no enzyme inducer): select POP (norethindrone/drospirenone) or DMPA 150 mg IM."
+      },
+      "when": {
+        "all": [
+          { "questionId": "aches_or_thrombotic_emergency", "equals": false },
+          { "questionId": "suspected_pregnancy_or_unexplained_bleeding", "equals": false },
+          { "questionId": "breast_cancer_or_severe_liver_disease", "equals": false },
+          { "questionId": "recent_emergency_contraception", "in": ["none", "levonorgestrel-recent"] },
+          { "questionId": "enzyme_inducer_or_lamotrigine", "equals": false }
+        ],
+        "any": [
+          { "questionId": "chc_cat4_estrogen_contraindications", "includes": "migraine-with-aura" },
+          { "questionId": "chc_cat4_estrogen_contraindications", "includes": "smoker-35-plus-15-cig" },
+          { "questionId": "chc_cat4_estrogen_contraindications", "includes": "vte-pe-thrombophilia" },
+          { "questionId": "chc_cat4_estrogen_contraindications", "includes": "postpartum-under-21-to-42d" },
+          { "questionId": "preferred_method_class", "equals": "progestin-only-pop-dmpa" }
+        ]
+      },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "id": "measure-bp-before-chc",
+      "priority": 50,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Mesurer et documenter la pression artérielle avant d’amorcer un CHC", "en": "Measure and document blood pressure before initiating CHC" },
+      "rationale": {
+        "fr": "La prise de PA est un prérequis sécuritaire obligatoire avant la prescription d’estrogènes (CHC); une PPS peut être envisagée si la mesure ne peut être obtenue immédiatement.",
+        "en": "BP verification is a mandatory safety prerequisite prior to prescribing estrogen-containing CHC; POP may be considered if immediate BP measurement is unavailable."
+      },
+      "when": { "all": [{ "questionId": "baseline_bp_documented", "equals": false }] },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "id": "quickstart-post-lng-ec",
+      "priority": 55,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorce immédiate (Quick-Start) post-lévonorgestrel + condoms 7 jours", "en": "Immediate quick-start after levonorgestrel EC + 7-day barrier backup" },
+      "rationale": {
+        "fr": "Contrairement à l’ulipristal, la contraception hormonale peut débuter le jour même après le lévonorgestrel 1,5 mg avec utilisation rigoureuse du condom pendant 7 jours et test de grossesse 3 semaines après le rapport non protégé.",
+        "en": "Unlike ulipristal, hormonal contraception can start immediately after levonorgestrel 1.5 mg with strict 7-day condom backup and a pregnancy test 3 weeks after unprotected intercourse."
+      },
+      "when": {
+        "all": [
+          { "questionId": "aches_or_thrombotic_emergency", "equals": false },
+          { "questionId": "suspected_pregnancy_or_unexplained_bleeding", "equals": false },
+          { "questionId": "breast_cancer_or_severe_liver_disease", "equals": false },
+          { "questionId": "chc_cat4_estrogen_contraindications", "includes": "none" },
+          { "questionId": "enzyme_inducer_or_lamotrigine", "equals": false },
+          { "questionId": "baseline_bp_documented", "equals": true },
+          { "questionId": "recent_emergency_contraception", "equals": "levonorgestrel-recent" }
+        ]
+      },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "id": "initiate-chc-eligible",
+      "priority": 90,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer le contraceptif hormonal combiné (durée <= 6 mois, suivi à 3 mois)", "en": "Initiate combined hormonal contraceptive (up to 6 months, 3-month follow-up)" },
+      "rationale": {
+        "fr": "Aucune contre-indication de catégorie 3/4 identifiée et PA documentée conforme; remettre la méthode choisie (pilule, timbre ou anneau) avec explication de l’amorce rapide (7 j de condoms) ou au jour 1 des règles et des règles d’oubli.",
+        "en": "No Category 3/4 contraindications and acceptable documented BP; dispense selected CHC (pill, patch, or ring) with quick-start (7-day backup) or day-1 start instructions and missed-dose counseling."
+      },
+      "when": {
+        "all": [
+          { "questionId": "aches_or_thrombotic_emergency", "equals": false },
+          { "questionId": "suspected_pregnancy_or_unexplained_bleeding", "equals": false },
+          { "questionId": "breast_cancer_or_severe_liver_disease", "equals": false },
+          { "questionId": "chc_cat4_estrogen_contraindications", "includes": "none" },
+          { "questionId": "enzyme_inducer_or_lamotrigine", "equals": false },
+          { "questionId": "baseline_bp_documented", "equals": true },
+          { "questionId": "recent_emergency_contraception", "in": ["none", "levonorgestrel-recent"] }
+        ]
+      },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "id": "complete-chc-screening-before-initiating",
+      "priority": 95,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Compléter le dépistage (PA, grossesse/saignement, catégories 3/4 OMS/INSPQ) avant d’amorcer un CHC", "en": "Complete screening (BP, pregnancy/bleeding, WHO/INSPQ Category 3/4 criteria) before initiating CHC" },
+      "rationale": {
+        "fr": "Données préalables incomplètes : documenter la pression artérielle, exclure une grossesse ou un saignement inexpliqué et vérifier les contre-indications aux estrogènes et interactions médicamenteuses avant toute prescription hormonale.",
+        "en": "Baseline screening incomplete: document blood pressure, rule out pregnancy or unexplained bleeding, and verify estrogen contraindications and drug interactions prior to prescribing hormonal contraception."
+      },
+      "when": { "fallback": true },
+      "citationRef": "inspq-contraception-2024"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "chc-combined-oral-low-dose",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Ethinyl estradiol / Levonorgestrel (or Desogestrel / Norgestimate / Drospirenone)",
+      "route": "PO",
+      "regimen": {
+        "fr": "1 comprimé PO à heure fixe chaque jour (schéma 21/7, 24/4 ou continu selon le produit et les objectifs cliniques)",
+        "en": "1 tablet PO once daily at the same time (21/7, 24/4, or extended/continuous regimen per product and clinical goals)"
+      },
+      "duration": {
+        "fr": "Prescription initiale max. 6 mois (+ prolongation jusqu’à 6 mois sous PL 67)",
+        "en": "Initial prescription up to 6 months (+ up to 6 months renewal under Bill 67)"
+      },
+      "cautions": {
+        "fr": "Réservé aux patientes sans contre-indication de catégorie 4 aux estrogènes et avec PA < 140/90 mmHg. Amorce rapide : condoms x 7 jours (attendre 5 jours si ulipristal récent).",
+        "en": "Only for patients without Category 4 estrogen contraindications and BP < 140/90 mmHg. Quick-start requires 7-day barrier backup (wait 5 days after recent ulipristal)."
+      },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "id": "chc-transdermal-patch-or-ring",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Ethinyl estradiol / Norelgestromin patch or Ethinyl estradiol / Etonogestrel vaginal ring",
+      "route": "Transdermal / Vaginal",
+      "regimen": {
+        "fr": "Timbre : 1 timbre/semaine x 3 semaines puis 1 semaine sans timbre; Anneau vaginal : 1 anneau pendant 21 jours puis 7 jours de retrait",
+        "en": "Patch: 1 patch weekly x 3 weeks then 1 patch-free week; Vaginal ring: 1 ring for 21 days then 7-day ring-free interval"
+      },
+      "duration": {
+        "fr": "Jusqu’à 6 mois (avec suivi à 3 mois)",
+        "en": "Up to 6 months (with 3-month check)"
+      },
+      "cautions": {
+        "fr": "Mêmes contre-indications de catégorie 4 que les COC; efficacité réduite du timbre rapportée à >= 90 kg; enseigner la conduite en cas de décollement ou d’expulsion.",
+        "en": "Same Category 4 contraindications as oral CHC; reduced patch efficacy reported at >= 90 kg; counsel on detachment or ring-expulsion rules."
+      },
+      "citationRef": "sogc-contraception"
+    },
+    {
+      "id": "pop-norethindrone-or-drospirenone",
+      "line": "first-line",
+      "population": "lactation",
+      "medicationInn": "Norethindrone 0.35 mg or Drospirenone 4 mg (Progestin-Only Pill)",
+      "route": "PO",
+      "regimen": {
+        "fr": "Noréthindrone 0,35 mg PO DIE en continu (sans pause) OU drospirénone 4 mg PO DIE (schéma 24/4)",
+        "en": "Norethindrone 0.35 mg PO daily continuously (no pill-free interval) OR drospirenone 4 mg PO daily (24/4 schedule)"
+      },
+      "duration": {
+        "fr": "Jusqu’à 6 mois (+ prolongation PL 67)",
+        "en": "Up to 6 months (+ Bill 67 renewal)"
+      },
+      "cautions": {
+        "fr": "Option de choix si migraine avec aura, tabagisme >= 35 ans, post-partum/allaitement ou antécédent TEV. Fenêtre d’oubli très stricte de 3 h pour la noréthindrone (condoms 48 h si > 3 h) vs 24 h pour la drospirénone (condoms 7 j si retard > 24 h); vérifier K+ si drospirénone avec risques d’hyperkaliémie.",
+        "en": "Preferred option for migraine with aura, age >= 35 smoker, postpartum/breastfeeding, or VTE history. Strict 3-hour missed-pill window for norethindrone (48 h backup if > 3 h) vs 24 hours for drospirenone (7 d backup if > 24 h late); screen hyperkalemia risk with drospirenone."
+      },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "id": "dmpa-depot-injection",
+      "line": "special-population",
+      "population": "adult",
+      "medicationInn": "Medroxyprogesterone acetate (DMPA)",
+      "route": "IM",
+      "regimen": {
+        "fr": "150 mg IM toutes les 12 à 13 semaines (fenêtre maximale de 14 semaines avant exclusion de grossesse et méthode d’appoint)",
+        "en": "150 mg IM every 12 to 13 weeks (maximum 14-week window before pregnancy exclusion and barrier backup)"
+      },
+      "duration": {
+        "fr": "Renouvellement trimestriel (attestation d’administration OPQ requise si injecté en pharmacie)",
+        "en": "Every 3 months (OPQ injection attestation required if administered by pharmacist)"
+      },
+      "cautions": {
+        "fr": "Non affecté par les inducteurs enzymatiques hépatiques; attendre 5 jours après ulipristal avant l’injection; informer du retour parfois retardé de la fertilité et de la réversibilité de la baisse de densité minérale osseuse.",
+        "en": "Unaffected by hepatic enzyme inducers; delay 5 days after ulipristal before injecting; counsel on potentially delayed return to fertility and reversible bone mineral density changes."
+      },
+      "citationRef": "sogc-contraception"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "post-ec-timing-and-backup",
+      "label": {
+        "fr": "Règle post-COU : après ulipristal 30 mg, attendre 5 jours complets avant toute hormone puis utiliser des condoms 7 jours; après lévonorgestrel 1,5 mg, amorcer dès le jour même avec condoms 7 jours. Faire un test de grossesse 3 semaines après le rapport non protégé.",
+        "en": "Post-EC rule: after ulipristal 30 mg, wait 5 full days before starting hormones plus 7-day barrier backup; after levonorgestrel 1.5 mg, quick-start immediately with 7-day condoms. Perform pregnancy test 3 weeks after unprotected sex."
+      },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "id": "missed-pill-counseling",
+      "label": {
+        "fr": "Oubli de COC : 1 comprimé (< 24–48 h) -> prendre dès que possible sans méthode d’appoint; >= 2 comprimés ou >= 48 h de retard -> prendre le dernier comprimé oublié, poursuivre le boîtier, condoms x 7 jours, envisager COU si rapport récent et sauter la pause si semaine 3. PPS noréthindrone > 3 h : condoms 48 h.",
+        "en": "Missed COC rule: 1 pill (< 24–48 h) -> take ASAP, usually no backup; >= 2 pills or >= 48 h late -> take most recent missed pill, continue pack, condoms x 7 days, assess EC if recent UPSI, and skip placebo if week 3. Norethindrone POP > 3 h late: 48 h condoms."
+      },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "id": "sti-prevention-and-aches-counseling",
+      "label": {
+        "fr": "Rappeler que la contraception hormonale ne protège pas contre les ITSS (promouvoir le condom et le dépistage) et remettre les signes d’alerte ACHES justifiant un arrêt immédiat et une consultation d’urgence.",
+        "en": "Counsel that hormonal contraception does not protect against STIs (promote condoms and screening) and provide written ACHES red-flag warnings requiring immediate cessation and urgent care."
+      },
+      "citationRef": "sogc-contraception"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "fu-3-weeks-post-ec-pregnancy-test",
+      "timeframe": { "fr": "3 semaines après la COU ou retard menstruel > 7 jours", "en": "3 weeks post-EC or if menses delayed > 7 days" },
+      "criteria": { "fr": "Test de grossesse urinaire négatif confirmant l’efficacité de la COU et l’absence de grossesse avant la poursuite.", "en": "Negative urine pregnancy test confirming EC efficacy and absence of pregnancy during quick-start." },
+      "actionIfNotImproved": { "fr": "Si test positif ou douteux, cesser immédiatement les hormones et orienter rapidement vers un suivi obstétrical ou clinique.", "en": "If positive or equivocal, discontinue hormones immediately and refer promptly for medical/obstetric evaluation." },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "id": "fu-3-months-bp-and-tolerance",
+      "timeframe": { "fr": "3 mois après l’initiation", "en": "3 months after initiation" },
+      "criteria": {
+        "fr": "Mesure de contrôle de la pression artérielle (< 140/90 mmHg sous CHC), vérification de l’adhésion, disparition des métrorragies d’adaptation et absence de céphalées/aura ou signes ACHES.",
+        "en": "Follow-up blood pressure measurement (< 140/90 mmHg on CHC), adherence review, resolution of breakthrough spotting, and absence of new migraine aura or ACHES signs."
+      },
+      "actionIfNotImproved": {
+        "fr": "Cesser le CHC et référer si PA >= 160/100 ou nouvelle migraine avec aura; ajuster le progestatif/dosage ou basculer vers PPS/DIU en cas d’intolérance persistante.",
+        "en": "Stop CHC and refer if BP >= 160/100 or new migraine with aura emerges; adjust formulation or transition to POP/IUD for persistent intolerance."
+      },
+      "citationRef": "inspq-contraception-2024"
+    },
+    {
+      "id": "fu-6-months-renewal-and-screening",
+      "timeframe": { "fr": "6 mois (renouvellement PL 67) puis annuellement", "en": "6 months (Bill 67 renewal) then annually" },
+      "criteria": { "fr": "Réévaluation des critères de catégorie 3/4, mesure de PA annuelle, mise à jour du dépistage ITSS/col utérin et prolongation jusqu’à 6 mois additionnels si stable.", "en": "Reassessment of Category 3/4 criteria, annual BP measurement, STI/cervical screening check, and up to 6-month renewal if stable." },
+      "actionIfNotImproved": { "fr": "Orienter vers le médecin ou l’IPS si apparition d’un nouveau facteur de risque cardiovasculaire ou désir de LARC.", "en": "Refer to physician or NP if new cardiovascular risk factors develop or if patient desires LARC." },
+      "citationRef": "opq-pl67"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "screen-aches-and-cat4", "label": { "fr": "Exclure signes ACHES, grossesse et contre-indications catégorie 4 aux estrogènes.", "en": "Exclude ACHES alarms, pregnancy, and WHO/INSPQ Category 4 estrogen contraindications." }, "citationRef": "inspq-contraception-2024" },
+    { "id": "verify-bp-and-interactions", "label": { "fr": "Documenter la PA avant tout CHC et dépister inducteurs enzymatiques / lamotrigine.", "en": "Document BP before any CHC and check enzyme inducers / lamotrigine interactions." }, "citationRef": "sogc-contraception" },
+    { "id": "counsel-post-ec-missed-and-3m-fu", "label": { "fr": "Appliquer le délai de 5 j post-ulipristal (vs 7 j condoms post-LNG), remettre règles d’oubli et planifier suivi PA à 3 mois.", "en": "Enforce 5-day post-ulipristal delay (vs 7-day condoms post-LNG), counsel missed-pill rules, and set 3-month BP follow-up." }, "citationRef": "opq-pl67" }
+  ],
+  "actionTemplates": [
+    { "id": "record-contraception-assessment", "label": { "fr": "Consigner la PA, la grille catégorie 4, le délai post-COU et le suivi à 3 mois au dossier chiffré local.", "en": "Record BP, Category 4 checklist, post-EC timing, and 3-month follow-up in local encrypted file." } },
+    { "id": "notify-prescriber", "label": { "fr": "Transmettre l’avis de prescription contraceptive ou de référence DIU/HTA au médecin traitant / IPS.", "en": "Transmit contraception prescribing notice or IUD/HTN referral to treating physician / NP." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-contraception-hormonale-a-la-suite-dune-prescription-dun-medi"
+  ]
+}

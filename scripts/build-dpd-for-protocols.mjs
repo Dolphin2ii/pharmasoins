@@ -1,0 +1,587 @@
+// Build Health Canada DPD ProductMetadata records (OGL-Canada v2.0) matched to Pharmasoins protocol medicationInn entries.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  DPD_LICENCE_MANIFEST,
+  buildDpdProductUrl,
+  fetchDpdProduct,
+  validateDpdLicenceManifest,
+} from './health-canada-dpd.mjs';
+import { USER_AGENT } from './official-http.mjs';
+import { robotsPermits } from './robots.mjs';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const DPD_API_BASE = 'https://health-products.canada.ca/api/drug';
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function normalizeToken(value) {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+const SALT_AND_FORM_STOPWORDS = new Set([
+  'acid', 'acide', 'sodium', 'sodique', 'calcium', 'potassium', 'magnesium',
+  'hydrochloride', 'chlorhydrate', 'acetate', 'phosphate', 'sulfate', 'fumarate',
+  'alafenamide', 'disoproxil', 'maleate', 'tartrate', 'succinate', 'citrate',
+  'monohydrate', 'propionate', 'valerate', 'furoate', 'acetonide', 'etexilate',
+  'tromethamine', 'axetil', 'salts', 'sels', 'oral', 'orale', 'intranasal',
+  'intravaginal', 'topical', 'topique', 'patch', 'timbre', 'ring', 'anneau',
+  'spray', 'cream', 'creme', 'extended', 'release', 'double', 'dose', 'high',
+  'low', 'short', 'term', 'tier', 'adult', 'pediatric', 'single', 'standard',
+  'plus', 'only', 'prefer', 'preferred', 'strictly', 'pregnant', 'non',
+  'multivitamin', 'prenatal', 'inhaler', 'fast', 'acting', 'gum', 'lozenge',
+  'monohydrate', 'macrocrystals', 'microsphere', 'replacement', 'therapy',
+  'inhibitor', 'pump', 'proton', 'corticosteroid', 'inhaled', 'ics', 'xr', 'sr',
+  'mr', 'er', 'mlr', 'oros', 'dmpa', 'iud', 'bic', 'ftc', 'taf', 'tdf', 'rzv',
+]);
+
+const INN_SYNONYM_GROUPS = [
+  ['acetaminophen', 'acetaminophene'],
+  ['ibuprofen', 'ibuprofene'],
+  ['naproxen', 'naproxene'],
+  ['diclofenac'],
+  ['mefenamic', 'mefenamique'],
+  ['celecoxib'],
+  ['amoxicillin', 'amoxicilline'],
+  ['clavulanic', 'clavulanate', 'clavulanique'],
+  ['ampicillin', 'ampicilline'],
+  ['penicillin v', 'phenoxymethylpenicillin', 'phenoxymethylpenicilline', 'penicilline v'],
+  ['cefadroxil'],
+  ['cephalexin', 'cefalexin', 'cephalexine', 'cefalexine'],
+  ['cefuroxime'],
+  ['cefixime'],
+  ['ceftriaxone'],
+  ['clindamycin', 'clindamycine'],
+  ['azithromycin', 'azithromycine'],
+  ['clarithromycin', 'clarithromycine'],
+  ['doxycycline'],
+  ['mupirocin', 'mupirocine'],
+  ['fusidic', 'fusidique'],
+  ['ozenoxacin', 'ozenoxacine'],
+  ['acyclovir'],
+  ['valacyclovir'],
+  ['famciclovir'],
+  ['docosanol'],
+  ['metronidazole'],
+  ['fluconazole'],
+  ['terbinafine'],
+  ['itraconazole'],
+  ['ciclopirox'],
+  ['efinaconazole'],
+  ['ketoconazole'],
+  ['terconazole'],
+  ['nitrofurantoin', 'nitrofurantoine'],
+  ['fosfomycin', 'fosfomycine'],
+  ['trimethoprim', 'trimethoprime'],
+  ['sulfamethoxazole'],
+  ['ciprofloxacin', 'ciprofloxacine'],
+  ['levofloxacin', 'levofloxacine'],
+  ['moxifloxacin', 'moxifloxacine'],
+  ['oseltamivir'],
+  ['zanamivir'],
+  ['salbutamol'],
+  ['budesonide'],
+  ['fluticasone'],
+  ['ciclesonide'],
+  ['mometasone'],
+  ['formoterol'],
+  ['salmeterol'],
+  ['vilanterol'],
+  ['tiotropium'],
+  ['umeclidinium'],
+  ['glycopyrronium'],
+  ['olodaterol'],
+  ['montelukast'],
+  ['epinephrine'],
+  ['dexamethasone'],
+  ['prednisone'],
+  ['hydrocortisone'],
+  ['betamethasone'],
+  ['triamcinolone'],
+  ['desonide'],
+  ['tacrolimus'],
+  ['pimecrolimus'],
+  ['pantoprazole'],
+  ['omeprazole'],
+  ['esomeprazole'],
+  ['rabeprazole'],
+  ['lansoprazole'],
+  ['famotidine'],
+  ['misoprostol'],
+  ['metformin', 'metformine'],
+  ['empagliflozin', 'empagliflozine'],
+  ['dapagliflozin', 'dapagliflozine'],
+  ['canagliflozin', 'canagliflozine'],
+  ['semaglutide'],
+  ['dulaglutide'],
+  ['liraglutide'],
+  ['gliclazide'],
+  ['sitagliptin', 'sitagliptine'],
+  ['linagliptin', 'linagliptine'],
+  ['glargine', 'degludec', 'insuline'],
+  ['finerenone'],
+  ['atorvastatin', 'atorvastatine'],
+  ['rosuvastatin', 'rosuvastatine'],
+  ['ezetimibe'],
+  ['fenofibrate'],
+  ['icosapent'],
+  ['evolocumab'],
+  ['alirocumab'],
+  ['ramipril'],
+  ['perindopril'],
+  ['losartan'],
+  ['candesartan'],
+  ['irbesartan'],
+  ['valsartan'],
+  ['telmisartan'],
+  ['amlodipine'],
+  ['nifedipine'],
+  ['labetalol'],
+  ['methyldopa'],
+  ['hydrochlorothiazide'],
+  ['indapamide'],
+  ['chlorthalidone'],
+  ['bisoprolol'],
+  ['metoprolol'],
+  ['propranolol'],
+  ['spironolactone'],
+  ['levothyroxine'],
+  ['apixaban'],
+  ['rivaroxaban'],
+  ['edoxaban'],
+  ['dabigatran'],
+  ['warfarin', 'warfarine'],
+  ['sumatriptan'],
+  ['rizatriptan'],
+  ['eletriptan'],
+  ['zolmitriptan'],
+  ['amitriptyline'],
+  ['topiramate'],
+  ['erenumab'],
+  ['fremanezumab'],
+  ['galcanezumab'],
+  ['atogepant'],
+  ['rimegepant'],
+  ['ubrogepant'],
+  ['lisdexamfetamine'],
+  ['methylphenidate'],
+  ['amphetamine', 'dextroamphetamine'],
+  ['atomoxetine'],
+  ['guanfacine'],
+  ['levonorgestrel'],
+  ['ulipristal'],
+  ['ethinyl', 'ethinylestradiol'],
+  ['norethindrone'],
+  ['norelgestromin'],
+  ['etonogestrel'],
+  ['desogestrel'],
+  ['norgestimate'],
+  ['drospirenone'],
+  ['medroxyprogesterone'],
+  ['permethrin', 'permethrine'],
+  ['pyrethrins', 'pyrethrin', 'pyrethrine'],
+  ['piperonyl'],
+  ['dimethicone'],
+  ['nystatin', 'nystatine'],
+  ['clotrimazole'],
+  ['miconazole'],
+  ['adapalene'],
+  ['tretinoine', 'tretinoin'],
+  ['isotretinoin'],
+  ['benzoyl', 'benzoyle'],
+  ['azelaic', 'azelaique'],
+  ['salicylic', 'salicylique'],
+  ['cetirizine'],
+  ['loratadine'],
+  ['desloratadine'],
+  ['bilastine'],
+  ['fexofenadine'],
+  ['rupatadine'],
+  ['olopatadine'],
+  ['azelastine'],
+  ['ketotifen', 'ketotifene'],
+  ['varenicline'],
+  ['bupropion'],
+  ['nicotine'],
+  ['cytisine'],
+  ['doxylamine'],
+  ['pyridoxine'],
+  ['ondansetron'],
+  ['metoclopramide'],
+  ['domperidone'],
+  ['dimenhydrinate'],
+  ['diphenhydramine'],
+  ['loperamide'],
+  ['bismuth'],
+  ['polyethylene', 'macrogol'],
+  ['acetazolamide'],
+  ['atovaquone'],
+  ['proguanil'],
+  ['chloroquine'],
+  ['mefloquine'],
+  ['primaquine'],
+  ['sildenafil'],
+  ['tadalafil'],
+  ['vardenafil'],
+  ['emtricitabine'],
+  ['tenofovir'],
+  ['bictegravir'],
+  ['dolutegravir'],
+  ['raltegravir'],
+  ['cabotegravir'],
+  ['lidocaine'],
+  ['benzydamine'],
+  ['pramoxine'],
+  ['hydroxyzine'],
+  ['folic', 'folique'],
+  ['polymyxin', 'polymyxine'],
+  ['gramicidin', 'gramicidine'],
+  ['bacitracin', 'bacitracine'],
+  ['erythromycin', 'erythromycine'],
+  ['tobramycin', 'tobramycine'],
+  ['oxymetazoline'],
+  ['xylometazoline'],
+  ['phenylephrine'],
+  ['phenazopyridine'],
+  ['methocarbamol'],
+  ['cyclobenzaprine'],
+  ['glucagon'],
+  ['dextrose'],
+  ['shingrix', 'zoster'],
+];
+
+const INN_SYNONYMS = new Map();
+for (const group of INN_SYNONYM_GROUPS) {
+  for (const term of group) {
+    const existing = INN_SYNONYMS.get(term) ?? [];
+    INN_SYNONYMS.set(term, [...new Set([...existing, ...group])]);
+  }
+}
+
+const NON_DRUG_ADVISORY_RE = /(?:^avoid\b|^eviter\b|^none$|^aucun|^non[- ]pharm|oral rehydration|rehydratation|clinical surveillance|confirmatory bacterial|copper intrauterine|hair conditioner|rapid gas|preservative free|ceramide|calcium carbonate|sodium chloride|ginger|psyllium|zinc oxide|deprescribing)/i;
+
+/**
+ * Extract unique medicationInn strings across authored clinical protocols.
+ */
+export function collectProtocolInns(root = ROOT) {
+  const condDir = path.join(root, 'protocols', 'conditions');
+  const inns = new Set();
+  if (!fs.existsSync(condDir)) return [];
+
+  for (const file of fs.readdirSync(condDir).filter((f) => f.endsWith('.json') && !f.endsWith('.template.json')).sort()) {
+    const proto = JSON.parse(fs.readFileSync(path.join(condDir, file), 'utf8'));
+    for (const opt of proto.therapeuticOptions ?? []) {
+      if (typeof opt?.medicationInn === 'string' && opt.medicationInn.trim()) {
+        inns.add(opt.medicationInn.trim());
+      }
+    }
+  }
+  return [...inns].sort((a, b) => a.localeCompare(b));
+}
+
+function innSearchCandidates(inn) {
+  const norm = normalizeToken(inn);
+  if (!norm || NON_DRUG_ADVISORY_RE.test(norm)) return [];
+
+  const out = [];
+  const pushUnique = (token) => {
+    if (token && token.length >= 4 && !SALT_AND_FORM_STOPWORDS.has(token) && !out.includes(token)) {
+      out.push(token);
+    }
+  };
+
+  if (INN_SYNONYMS.has(norm)) {
+    for (const s of INN_SYNONYMS.get(norm)) pushUnique(s);
+  }
+
+  const parts = String(inn)
+    .split(/[/+,;\-]|->|\bou\b|\bet\b|\bor\b|\band\b/i)
+    .map((s) => normalizeToken(s))
+    .filter((s) => s.length >= 4);
+
+  for (const part of parts) {
+    if (INN_SYNONYMS.has(part)) {
+      for (const s of INN_SYNONYMS.get(part)) pushUnique(s);
+    }
+    const words = part.split(/\s+/).filter((w) => w.length >= 4 && !SALT_AND_FORM_STOPWORDS.has(w));
+    for (const w of words) {
+      if (INN_SYNONYMS.has(w)) {
+        for (const s of INN_SYNONYMS.get(w)) pushUnique(s);
+      }
+      pushUnique(w);
+    }
+    if (!part.includes(' ')) pushUnique(part);
+  }
+
+  return out.length ? out : [norm];
+}
+
+function matchInnsForText(text, protocolInns) {
+  const normText = ` ${normalizeToken(text)} `;
+  if (!normText.trim()) return [];
+  const matches = [];
+  for (const inn of protocolInns) {
+    const candidates = innSearchCandidates(inn);
+    if (candidates.some((cand) => cand.length >= 4 && normText.includes(` ${cand} `))) {
+      matches.push(inn);
+    }
+  }
+  return matches;
+}
+
+async function fetchDpdJson(url, { fetchImpl = fetch, timeoutMs = 12000 } = {}) {
+  const res = await fetchImpl(url, {
+    redirect: 'error',
+    signal: AbortSignal.timeout(timeoutMs),
+    headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+  });
+  if (res.status === 429 || res.status === 403) {
+    await res.body?.cancel?.().catch(() => {});
+    const err = new Error(`DPD HTTP ${res.status} for ${url}`);
+    err.status = res.status;
+    err.rateLimited = true;
+    throw err;
+  }
+  if (!res.ok) {
+    await res.body?.cancel?.().catch(() => {});
+    const err = new Error(`DPD HTTP ${res.status} for ${url}`);
+    err.status = res.status;
+    throw err;
+  }
+  return res.json();
+}
+
+function formatIngredients(rows) {
+  if (!Array.isArray(rows) || rows.length === 0) return '';
+  return rows
+    .map((r) => {
+      const name = String(r?.ingredient_name ?? '').trim();
+      const strength = String(r?.strength ?? '').trim();
+      const unit = String(r?.strength_unit ?? '').trim();
+      return [name, [strength, unit].filter(Boolean).join(' ')].filter(Boolean).join(' ');
+    })
+    .filter(Boolean)
+    .join('; ');
+}
+
+function formatSingleField(rows, field) {
+  if (!rows) return '';
+  const list = Array.isArray(rows) ? rows : [rows];
+  return [...new Set(list.map((r) => String(r?.[field] ?? '').trim()).filter(Boolean))].join(', ');
+}
+
+async function enrichDrugCode(drugCode, seedMeta, protocolInns, { fetchImpl = fetch } = {}) {
+  const rec = await fetchDpdProduct({
+    drugCode,
+    manifest: DPD_LICENCE_MANIFEST,
+    fetchImpl,
+    robotsImpl: async () => true,
+  });
+  if (rec.scopeStatus !== 'human') return null;
+
+  const [ingRows, formRows, routeRows, statusRow] = await Promise.all([
+    fetchDpdJson(`${DPD_API_BASE}/activeingredient/?id=${drugCode}&lang=fr&type=json`, { fetchImpl }).catch(() => []),
+    fetchDpdJson(`${DPD_API_BASE}/form/?id=${drugCode}&lang=fr&type=json`, { fetchImpl }).catch(() => []),
+    fetchDpdJson(`${DPD_API_BASE}/route/?id=${drugCode}&lang=fr&type=json`, { fetchImpl }).catch(() => []),
+    fetchDpdJson(`${DPD_API_BASE}/status/?id=${drugCode}&lang=fr&type=json`, { fetchImpl }).catch(() => null),
+  ]);
+
+  const activeIngredients = formatIngredients(ingRows);
+  const dosageForm = formatSingleField(formRows, 'pharmaceutical_form_name');
+  const route = formatSingleField(routeRows, 'route_of_administration_name');
+  const productStatus = typeof statusRow?.status === 'string' ? statusRow.status.trim() : '';
+
+  const matchCorpus = `${rec.brandName} ${activeIngredients} ${seedMeta?.brandName ?? ''}`;
+  const matchedInns = matchInnsForText(matchCorpus, protocolInns);
+
+  return {
+    drugCode: rec.drugCode,
+    din: rec.din,
+    brandName: rec.brandName,
+    ...(activeIngredients ? { activeIngredients } : {}),
+    ...(dosageForm ? { dosageForm } : {}),
+    ...(route ? { route } : {}),
+    companyName: rec.companyName,
+    ...(productStatus ? { productStatus } : {}),
+    sourceUrl: buildDpdProductUrl(rec.drugCode),
+    matchedInns,
+  };
+}
+
+/**
+ * Query Santé Canada DPD REST endpoints respectfully to build OGL-Canada 2.0 records linked to protocol INNs.
+ */
+export async function buildDpdRecordsForProtocols({
+  root = ROOT,
+  outFile = path.join(ROOT, 'data', 'dkg-compiled', 'dpd-records.json'),
+  delayMs = 150,
+  maxSeed = 60,
+  maxExtraInns = 35,
+  fetchImpl = fetch,
+  robotsImpl = robotsPermits,
+} = {}) {
+  validateDpdLicenceManifest(DPD_LICENCE_MANIFEST);
+  const seed = JSON.parse(fs.readFileSync(path.join(root, 'health-canada-dpd-seed.json'), 'utf8'));
+  const protocolInns = collectProtocolInns(root);
+
+  const probeUrls = [
+    `${DPD_API_BASE}/drugproduct/?id=26905&lang=fr&type=json`,
+    `${DPD_API_BASE}/activeingredient/?id=26905&lang=fr&type=json`,
+    `${DPD_API_BASE}/form/?id=26905&lang=fr&type=json`,
+    `${DPD_API_BASE}/route/?id=26905&lang=fr&type=json`,
+    `${DPD_API_BASE}/status/?id=26905&lang=fr&type=json`,
+  ];
+  for (const url of probeUrls) {
+    const ok = await robotsImpl(url, { fetchImpl });
+    if (!ok) {
+      throw new Error(`Robots policy refused DPD endpoint: ${url}`);
+    }
+  }
+
+  const byDrugCode = new Map();
+  const stats = {
+    protocolInnsTotal: protocolInns.length,
+    seedTotal: seed.products.length,
+    seedFetched: 0,
+    seedErrors: [],
+    extraInnLookups: 0,
+    extraDrugCodesFetched: 0,
+    rateLimitedAborted: false,
+  };
+
+  for (const item of seed.products.slice(0, maxSeed)) {
+    const drugCode = Number(item?.drugCode);
+    if (!Number.isSafeInteger(drugCode) || drugCode < 1) continue;
+    if (stats.seedFetched > 0) await sleep(delayMs);
+    try {
+      const record = await enrichDrugCode(drugCode, item, protocolInns, { fetchImpl });
+      if (!record) continue;
+      byDrugCode.set(record.drugCode, record);
+      stats.seedFetched += 1;
+    } catch (err) {
+      stats.seedErrors.push({ drugCode, din: item?.din, message: err.message });
+      if (err?.rateLimited || err?.status === 429 || err?.category === 'dpd-rate-limited') {
+        stats.rateLimitedAborted = true;
+        break;
+      }
+    }
+  }
+
+  const coveredInns = new Set();
+  for (const rec of byDrugCode.values()) {
+    for (const inn of rec.matchedInns ?? []) coveredInns.add(inn);
+  }
+
+  if (!stats.rateLimitedAborted && maxExtraInns > 0) {
+    const uncovered = protocolInns.filter((inn) => !coveredInns.has(inn));
+    for (const inn of uncovered) {
+      if (coveredInns.has(inn)) continue;
+      if (stats.extraInnLookups >= maxExtraInns) break;
+      const tokensToTry = innSearchCandidates(inn)
+        .filter((t) => t && !t.includes(' ') && t.length >= 4)
+        .slice(0, 2);
+      if (tokensToTry.length === 0) continue;
+
+      let rows = [];
+      for (const token of tokensToTry) {
+        if (stats.extraInnLookups >= maxExtraInns) break;
+        const capitalized = token.charAt(0).toUpperCase() + token.slice(1);
+        await sleep(delayMs);
+        stats.extraInnLookups += 1;
+        try {
+          const found = await fetchDpdJson(
+            `${DPD_API_BASE}/activeingredient/?lang=fr&type=json&ingredientname=${encodeURIComponent(capitalized)}`,
+            { fetchImpl },
+          );
+          if (Array.isArray(found) && found.length > 0) {
+            rows = found;
+            break;
+          }
+        } catch (err) {
+          if (err?.rateLimited || err?.status === 429 || err?.category === 'dpd-rate-limited') {
+            stats.rateLimitedAborted = true;
+            break;
+          }
+        }
+      }
+      if (stats.rateLimitedAborted) break;
+      if (!Array.isArray(rows) || rows.length === 0) continue;
+
+      try {
+        const seenCodes = new Set();
+        const candidateCodes = [];
+        for (let idx = rows.length - 1; idx >= 0 && candidateCodes.length < 5; idx -= 1) {
+          const code = Number(rows[idx]?.drug_code);
+          if (!Number.isSafeInteger(code) || code < 1 || seenCodes.has(code) || byDrugCode.has(code)) continue;
+          seenCodes.add(code);
+          candidateCodes.push(code);
+        }
+        let chosenRec = null;
+        for (const candidateCode of candidateCodes) {
+          await sleep(delayMs);
+          try {
+            const rec = await enrichDrugCode(candidateCode, null, protocolInns, { fetchImpl });
+            if (!rec) continue;
+            if (!chosenRec) chosenRec = rec;
+            if (/commercialis|marketed/i.test(rec.productStatus ?? '')) {
+              chosenRec = rec;
+              break;
+            }
+          } catch (innerErr) {
+            if (innerErr?.rateLimited || innerErr?.status === 429 || innerErr?.category === 'dpd-rate-limited') {
+              throw innerErr;
+            }
+          }
+        }
+        if (!chosenRec) continue;
+        if (!chosenRec.matchedInns.includes(inn)) chosenRec.matchedInns.push(inn);
+        chosenRec.matchedInns.sort();
+        byDrugCode.set(chosenRec.drugCode, chosenRec);
+        for (const m of chosenRec.matchedInns) coveredInns.add(m);
+        stats.extraDrugCodesFetched += 1;
+      } catch (err) {
+        if (err?.rateLimited || err?.status === 429 || err?.category === 'dpd-rate-limited') {
+          stats.rateLimitedAborted = true;
+          break;
+        }
+      }
+    }
+  }
+
+  const records = [...byDrugCode.values()].sort((a, b) => a.drugCode - b.drugCode);
+  const unmatchedInns = protocolInns.filter((inn) => !coveredInns.has(inn));
+  fs.mkdirSync(path.dirname(outFile), { recursive: true });
+  fs.writeFileSync(outFile, `${JSON.stringify(records, null, 2)}\n`, 'utf8');
+
+  return {
+    outFile,
+    recordCount: records.length,
+    matchedProtocolInnsCount: coveredInns.size,
+    unmatchedProtocolInnsCount: unmatchedInns.length,
+    unmatchedProtocolInns: unmatchedInns,
+    stats,
+  };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  let outFile = path.join(ROOT, 'data', 'dkg-compiled', 'dpd-records.json');
+  let maxSeed = 60;
+  let maxExtraInns = 35;
+  const argv = process.argv.slice(2);
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--out' && argv[i + 1]) outFile = path.resolve(argv[++i]);
+    else if (argv[i] === '--max-seed' && argv[i + 1]) maxSeed = Number(argv[++i]);
+    else if (argv[i] === '--max-extra' && argv[i + 1]) maxExtraInns = Number(argv[++i]);
+  }
+  const summary = await buildDpdRecordsForProtocols({ outFile, maxSeed, maxExtraInns });
+  console.log(JSON.stringify(summary, null, 2));
+}

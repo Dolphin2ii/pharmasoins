@@ -1,0 +1,562 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-vaginite-levure",
+  "title": {
+    "fr": "Candidose vulvovaginale — vaginite à levures (PL 41 / PL 67)",
+    "en": "Vulvovaginal Candidiasis — Yeast Vaginitis (Bill 41 / Bill 67)"
+  },
+  "framework": "PL41",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["gynecologie", "infectiologie", "sante-feminine"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche structurée pour évaluer la vaginite à levures (prurit vulvaire et pertes blanches caillebotées sans odeur de poisson), repérer les signes d’AIP ou de grossesse ectopique (911), écarter âge < 12 ans, postménopause inaugurale, CVV récidivante (>= 4/an), diabète mal maîtrisé et ITSS, imposer la voie vaginale 7 jours en grossesse (proscrire le fluconazole oral) et vérifier les interactions du fluconazole et les incompatibilités latex.",
+    "en": "Structured pathway for vulvovaginal candidiasis (vulvar pruritus and thick curdy odorless discharge): screen out PID or ectopic pregnancy (911), exclude age < 12 yr, new-onset postmenopausal onset, RVVC (>= 4/yr), uncontrolled diabetes, and STI risk; enforce 7-day intravaginal azoles ONLY in pregnancy (avoid oral fluconazole); and screen fluconazole QT/CYP interactions and oil-based latex warnings."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer le 911 ou diriger immédiatement vers l’urgence devant une douleur abdominale ou pelvienne aiguë intense, fièvre élevée avec frissons, malaise hémodynamique ou suspicion de grossesse ectopique ou d’abcès pelvien.",
+      "en": "Call 911 or send immediately to the emergency department for severe acute abdominal or pelvic pain, high fever with rigors, hemodynamic instability, or suspected ectopic pregnancy or pelvic abscess."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour triage infirmier hors des heures d’ouverture en présence d’inconfort vulvovaginal sans douleur pelvienne, fièvre ni saignement anormal.",
+      "en": "Direct to Info-Santé 811 for after-hours nursing triage when vulvovaginal discomfort arises without pelvic pain, fever, or abnormal bleeding."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from INESSS Protocole médical national — Pertes vaginales inhabituelles, PHAC Canadian STI Guidelines (vulvovaginal candidiasis), Health Canada DPD monographs, and OPQ Bill 67 practice guide (2026-10-14).",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "Sous la loi 41, le pharmacien pouvait prescrire un antifongique sur ordonnance (ex. fluconazole oral ou terconazole) si la patiente avait un diagnostic et une ordonnance <= 5 ans, tandis que clotrimazole et miconazole intravaginaux demeurent accessibles sans ordonnance. Sous le PL 67 (2026-12-09), la prescription autonome s’applique sans exiger d’ordonnance antérieure lorsque les critères cliniques sont remplis.",
+      "en": "Under Bill 41, pharmacists could prescribe Rx antifungals (e.g., oral fluconazole or terconazole) with a prior MD diagnosis and Rx <= 5 years, while intravaginal clotrimazole and miconazole remained OTC. Under Bill 67 (2026-12-09), autonomous prescribing applies without prior Rx when clinical criteria are met."
+    },
+    "prerequisites": [
+      {
+        "id": "typical-vvc-12-to-premenopause",
+        "label": {
+          "fr": "Patiente âgée de >= 12 ans (post-ménarche et préménopausée, ou déjà investiguée après ménopause) avec prurit vulvaire et leucorrhées blanches épaisses sans mauvaise odeur.",
+          "en": "Patient >= 12 years (post-menarche and premenopausal, or previously evaluated postmenopausally) with vulvar itching and thick white odorless discharge."
+        },
+        "citationRef": "inesss-pertes-vaginales"
+      },
+      {
+        "id": "uncomplicated-non-recurrent",
+        "label": {
+          "fr": "Épisode non compliqué (< 4 épisodes en 12 mois), glycémie contrôlée, absence d’immunosuppression et absence de signe d’AIP, de métrorragie ou d’ITSS.",
+          "en": "Uncomplicated episode (< 4 episodes in 12 months), controlled blood glucose, immunocompetent host, and absence of PID, abnormal bleeding, or STI risk."
+        },
+        "citationRef": "phac-sti-vvc"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "age-under-12-or-new-postmenopausal",
+        "label": {
+          "fr": "Âge < 12 ans (prépubertaire) ou premier épisode inaugural après la ménopause : examen médical obligatoire pour écarter carence estrogénique, dermatose ou néoplasie.",
+          "en": "Age < 12 years (prepubertal) or new-onset symptoms after menopause: physician examination mandatory to exclude atrophy, dermatosis, or malignancy."
+        },
+        "citationRef": "phac-sti-vvc"
+      },
+      {
+        "id": "rvvc-uncontrolled-dm-or-immune",
+        "label": {
+          "fr": "Candidose vulvovaginale récidivante (>= 4 épisodes/an), diabète mal maîtrisé ou immunosuppression (VIH, chimiothérapie, corticoïdes systémiques) : culture fongique et suivi médical requis.",
+          "en": "Recurrent vulvovaginal candidiasis (>= 4 episodes/yr), uncontrolled diabetes, or immunosuppression: fungal culture (non-albicans screen) and physician care required."
+        },
+        "citationRef": "phac-sti-vvc"
+      },
+      {
+        "id": "pid-bleeding-or-sti-suspicion",
+        "label": {
+          "fr": "Douleur pelvienne, dyspareunie profonde, fièvre, saignement vaginal inexpliqué, ulcérations génitales ou suspicion d’ITSS / vaginose bactérienne / trichomonase : orientation médicale.",
+          "en": "Pelvic pain, deep dyspareunia, fever, unexplained vaginal bleeding, genital ulcers, or suspected STI / bacterial vaginosis / trichomoniasis: medical referral."
+        },
+        "citationRef": "inesss-pertes-vaginales"
+      },
+      {
+        "id": "oral-fluconazole-banned-in-pregnancy",
+        "label": {
+          "fr": "Grossesse : le fluconazole oral est strictement déconseillé/contre-indiqué (risque tératogène et d’avortement spontané); utiliser UNIQUEMENT un azolé topique intravaginal pendant 7 jours (avec avis prénatal si doute).",
+          "en": "Pregnancy: oral fluconazole is strictly avoided (teratogenicity and miscarriage risk); use ONLY a 7-day topical intravaginal azole (with prenatal evaluation if diagnostic uncertainty)."
+        },
+        "citationRef": "inesss-pertes-vaginales"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner l’âge, le statut ménopausique et de grossesse, les caractéristiques des pertes, l’exclusion de diabète non maîtrisé/RVVC/ITSS/AIP, le dépistage QT/CYP du fluconazole ou l’avertissement latex et le suivi à 7 jours.",
+        "en": "Document age, menopausal and pregnancy status, discharge features, exclusion of uncontrolled DM/RVVC/STI/PID, fluconazole QT/CYP checks or latex warning, and 7-day follow-up."
+      },
+      {
+        "fr": "Transmettre l’avis de prescription ou de référence au médecin traitant / IPS selon les exigences de l’OPQ.",
+        "en": "Transmit prescription notice or medical referral to treating physician/NP per OPQ requirements."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Réconciliation PL 41 -> PL 67 (décrets 1340-2026 et 1341-2026 du 2026-12-09) : le PL 67 remplace l’ordonnance préalable <= 5 ans pour fluconazole 150 mg ou terconazole. La vaginite à levure est une exception nommée à la Règle 30 (évaluation payable même si topique MVL clotrimazole/miconazole choisi); fluconazole oral proscrit en grossesse.",
+      "en": "Bill 41 -> Bill 67 reconciliation (Decrees 1340-2026 and 1341-2026, 2026-12-09): Bill 67 replaces the 5-year prior-Rx requirement for fluconazole 150 mg or terconazole. Yeast vaginitis (vaginite à levure) is a named Rule 30 exception (billable assessment even if OTC clotrimazole/miconazole chosen); oral fluconazole stays strictly avoided in pregnancy."
+    }
+  },
+  "citations": [
+    {
+      "id": "inesss-pertes-vaginales",
+      "authority": "INESSS",
+      "title": "Protocole médical national — Pertes vaginales inhabituelles : mesures diagnostiques et traitement pharmacologique",
+      "url": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Ordonnances_collectives/Vaginite/INESSS_Protocole_medical_national_pertes-vaginales-inhabituelles_Final.pdf",
+      "publishedDate": "2025-01-01"
+    },
+    {
+      "id": "phac-sti-vvc",
+      "authority": "ASPC / PHAC",
+      "title": "PHAC STBBI Guides for Health Professionals — STI-associated syndromes: Vaginitis",
+      "url": "https://www.canada.ca/en/public-health/services/infectious-diseases/sexual-health-sexually-transmitted-infections/canadian-guidelines/stbbi-associated-syndromes/vaginitis.html",
+      "publishedDate": "2024-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Fluconazole, clotrimazole, miconazole et terconazole",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge de la patiente (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "postmenopausal_new_onset",
+      "type": "boolean",
+      "label": {
+        "fr": "S’agit-il d’un premier épisode inaugural survenant après la ménopause (sans diagnostic médical préalable) ?",
+        "en": "Is this a new-onset episode occurring after menopause without prior physician diagnosis?"
+      }
+    },
+    {
+      "id": "acute_pelvic_pain_or_fever",
+      "type": "boolean",
+      "label": {
+        "fr": "Douleur abdominale ou pelvienne aiguë intense, fièvre (> 38 °C), frissons ou suspicion de grossesse ectopique ?",
+        "en": "Severe acute abdominal/pelvic pain, fever (> 38 °C), rigors, or suspected ectopic pregnancy?"
+      }
+    },
+    {
+      "id": "unexplained_bleeding_or_sti_risk",
+      "type": "boolean",
+      "label": {
+        "fr": "Saignement vaginal inexpliqué (intermenstruel/post-coïtal), ulcères génitaux, dyspareunie profonde ou suspicion d’ITSS ?",
+        "en": "Unexplained vaginal bleeding (intermenstrual/postcoital), genital ulcers, deep dyspareunia, or STI suspicion?"
+      }
+    },
+    {
+      "id": "recurrent_rvvc_4_per_year",
+      "type": "boolean",
+      "label": {
+        "fr": "4 épisodes ou plus au cours des 12 derniers mois (CVV récidivante) ou échec récent à un traitement azolé ?",
+        "en": "4 or more episodes in the past 12 months (RVVC) or recent failure of azole therapy?"
+      }
+    },
+    {
+      "id": "uncontrolled_dm_or_immune",
+      "type": "boolean",
+      "label": {
+        "fr": "Diabète mal maîtrisé, immunosuppression (VIH, chimiothérapie, greffe) ou corticothérapie systémique prolongée ?",
+        "en": "Uncontrolled diabetes mellitus, immunosuppression (HIV, chemotherapy, transplant), or chronic systemic steroids?"
+      }
+    },
+    {
+      "id": "pregnant_or_possible",
+      "type": "boolean",
+      "label": {
+        "fr": "Grossesse confirmée ou possible ?",
+        "en": "Confirmed or possible pregnancy?"
+      },
+      "showWhen": { "sex": ["female", "other", "undisclosed"] }
+    },
+    {
+      "id": "classic_yeast_symptoms",
+      "type": "boolean",
+      "label": {
+        "fr": "Prurit/brûlure vulvaire et pertes blanches épaisses caillebotées sans odeur nauséabonde de poisson ni mousse jaune-vert ?",
+        "en": "Vulvar itching/soreness and thick white curdy discharge without fishy odor or frothy yellow-green secretions?"
+      }
+    },
+    {
+      "id": "oral_fluconazole_cyp_qt_risk",
+      "type": "boolean",
+      "label": {
+        "fr": "Risque d’allongement du QT ou interaction CYP2C9/CYP3A4 (warfarine, amiodarone, citalopram, statines métabolisées par CYP3A4, sulfonylurées, hépatopathie) ?",
+        "en": "QT prolongation risk or CYP2C9/CYP3A4 interaction (warfarin, amiodarone, citalopram, CYP3A4 statins, sulfonylureas, liver disease)?"
+      }
+    },
+    {
+      "id": "uses_latex_barriers",
+      "type": "boolean",
+      "label": {
+        "fr": "Utilisation actuelle de condoms en latex ou de diaphragme ?",
+        "en": "Current use of latex condoms or diaphragm?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "acute-pelvic-emergency",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Douleur pelvienne intense, fièvre ou suspicion d’AIP compliquée / grossesse ectopique — urgence 911 / hôpital.",
+        "en": "Severe pelvic pain, fever, or suspected complicated PID / ectopic pregnancy — call 911 / emergency department."
+      },
+      "when": { "questionId": "acute_pelvic_pain_or_fever", "equals": true },
+      "citationRef": "inesss-pertes-vaginales"
+    },
+    {
+      "code": "under-12-prepubertal",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Âge < 12 ans — vaginite prépubertaire nécessitant une évaluation pédiatrique médicale.",
+        "en": "Age < 12 years — prepubertal vaginitis requiring pediatric medical evaluation."
+      },
+      "when": { "questionId": "age_years", "lte": 11.99 },
+      "citationRef": "phac-sti-vvc"
+    },
+    {
+      "code": "postmenopausal-new-onset",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Apparition inaugurale après la ménopause — examen médical requis pour exclure atrophie, lichen ou néoplasie.",
+        "en": "New postmenopausal onset — medical exam required to rule out atrophy, dermatosis, or malignancy."
+      },
+      "when": { "questionId": "postmenopausal_new_onset", "equals": true },
+      "citationRef": "phac-sti-vvc"
+    },
+    {
+      "code": "unexplained-bleeding-or-sti",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Saignement vaginal inexpliqué, ulcérations génitales ou suspicion d’ITSS — examen pelvien et dépistage TAAN requis.",
+        "en": "Unexplained vaginal bleeding, genital ulcers, or STI suspicion — pelvic exam and NAAT screening required."
+      },
+      "when": { "questionId": "unexplained_bleeding_or_sti_risk", "equals": true },
+      "citationRef": "inesss-pertes-vaginales"
+    },
+    {
+      "code": "recurrent-vvc-4-or-more",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "CVV récidivante (>= 4 épisodes/an) ou échec récent — culture vaginale (espèces non albicans) et schéma médical prolongé requis.",
+        "en": "Recurrent VVC (>= 4 episodes/yr) or recent failure — vaginal fungal culture (non-albicans) and extended MD regimen needed."
+      },
+      "when": { "questionId": "recurrent_rvvc_4_per_year", "equals": true },
+      "citationRef": "phac-sti-vvc"
+    },
+    {
+      "code": "uncontrolled-diabetes-or-immune",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Diabète mal maîtrisé ou immunosuppression — évaluation médicale pour bilan métabolique et durée adaptée (7–14 j).",
+        "en": "Uncontrolled diabetes or immunosuppression — medical review for glycemic control and extended therapy (7–14 d)."
+      },
+      "when": { "questionId": "uncontrolled_dm_or_immune", "equals": true },
+      "citationRef": "phac-sti-vvc"
+    },
+    {
+      "code": "pregnancy-topical-only-warning",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Grossesse : PROSCRIRE le fluconazole oral; employer EXCLUSIVEMENT un azolé topique intravaginal pendant 7 jours (clotrimazole ou miconazole).",
+        "en": "Pregnancy: STRICTLY AVOID oral fluconazole; use ONLY a 7-day topical intravaginal azole (clotrimazole or miconazole)."
+      },
+      "when": { "questionId": "pregnant_or_possible", "equals": true },
+      "citationRef": "inesss-pertes-vaginales"
+    },
+    {
+      "code": "fluconazole-qt-cyp-interaction",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Risque QT ou interaction CYP2C9/CYP3A4 (warfarine, amiodarone, statines, sulfonylurées) — éviter le fluconazole oral et choisir un azolé intravaginal.",
+        "en": "QT risk or CYP2C9/CYP3A4 interaction (warfarin, amiodarone, statins, sulfonylureas) — avoid oral fluconazole and select intravaginal azole."
+      },
+      "when": { "questionId": "oral_fluconazole_cyp_qt_risk", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "oil-based-cream-latex-warning",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Les crèmes et ovules intravaginaux à base d’huile fragilisent les condoms en latex et diaphragmes durant le traitement et 3 à 5 jours après (opter pour fluconazole oral hors grossesse/interaction ou autre contraception).",
+        "en": "Oil-based intravaginal creams and suppositories weaken latex condoms and diaphragms during use and for 3 to 5 days afterward (use oral fluconazole if non-pregnant/safe or backup barrier)."
+      },
+      "when": { "questionId": "uses_latex_barriers", "equals": true },
+      "citationRef": "phac-sti-vvc"
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-pelvic-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence immédiate / 911 — Douleur pelvienne aiguë, fièvre ou ectopique", "en": "Immediate emergency / 911 — Acute pelvic pain, fever, or ectopic risk" },
+      "rationale": {
+        "fr": "Douleur pelvienne intense ou fièvre évoquant une atteinte inflammatoire pelvienne ou une grossesse ectopique.",
+        "en": "Severe pelvic pain or fever suggesting pelvic inflammatory disease or ectopic pregnancy."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "inesss-pertes-vaginales"
+    },
+    {
+      "id": "same-day-age-postmenopause-bleeding-sti",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même (< 12 ans, postménopause inaugurale, saignement ou ITSS)", "en": "Same-day medical referral (< 12 yr, new postmenopausal, bleeding, or STI)" },
+      "rationale": {
+        "fr": "Exclusion clinique nécessitant un examen gynécologique/pédiatrique et des prélèvements microbiologiques.",
+        "en": "Clinical exclusion requiring gynecologic/pediatric examination and microbiological testing."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "phac-sti-vvc"
+    },
+    {
+      "id": "refer-rvvc-dm-immune",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Référence médicale (CVV récidivante >= 4/an, diabète non maîtrisé ou immunosuppression)", "en": "Medical referral (RVVC >= 4/yr, uncontrolled diabetes, or immunosuppression)" },
+      "rationale": {
+        "fr": "Nécessite une culture fongique (espèce non albicans) et un schéma thérapeutique prolongé ou d’entretien.",
+        "en": "Requires fungal culture (non-albicans screening) and extended or suppressive medical regimen."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-72h" }] },
+      "citationRef": "phac-sti-vvc"
+    },
+    {
+      "id": "pregnancy-topical-azole-7d-only",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Grossesse : azolé intravaginal topique 7 jours UNIQUEMENT (proscrire fluconazole oral)", "en": "Pregnancy: 7-day topical intravaginal azole ONLY (avoid oral fluconazole)" },
+      "rationale": {
+        "fr": "Chez la femme enceinte présentant une candidose typique sans signe d’alarme, seuls les imidazolés topiques intravaginaux x 7 jours (clotrimazole ou miconazole) sont sécuritaires; le fluconazole oral est strictement évité.",
+        "en": "In pregnancy with typical uncomplicated VVC, only 7-day intravaginal topical imidazoles (clotrimazole or miconazole) are safe; oral fluconazole must be strictly avoided."
+      },
+      "when": {
+        "all": [
+          { "questionId": "acute_pelvic_pain_or_fever", "equals": false },
+          { "questionId": "postmenopausal_new_onset", "equals": false },
+          { "questionId": "unexplained_bleeding_or_sti_risk", "equals": false },
+          { "questionId": "recurrent_rvvc_4_per_year", "equals": false },
+          { "questionId": "uncontrolled_dm_or_immune", "equals": false },
+          { "questionId": "pregnant_or_possible", "equals": true },
+          { "questionId": "classic_yeast_symptoms", "equals": true },
+          { "questionId": "age_years", "gte": 12 }
+        ]
+      },
+      "citationRef": "inesss-pertes-vaginales"
+    },
+    {
+      "id": "nonpregnant-topical-when-cyp-qt-risk",
+      "priority": 50,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Azolé intravaginal (clotrimazole, miconazole ou terconazole) — éviter fluconazole oral (QT/CYP)", "en": "Intravaginal azole (clotrimazole, miconazole, or terconazole) — avoid oral fluconazole (QT/CYP)" },
+      "rationale": {
+        "fr": "En présence d’interaction CYP2C9/CYP3A4 (ex. warfarine) ou de risque d’allongement du QT, privilégier un antifongique intravaginal avec avertissement latex si crème/ovule huileux.",
+        "en": "When CYP2C9/CYP3A4 interactions (e.g., warfarin) or QT prolongation risk exist, select an intravaginal azole with oil-based latex barrier counseling."
+      },
+      "when": {
+        "all": [
+          { "questionId": "acute_pelvic_pain_or_fever", "equals": false },
+          { "questionId": "postmenopausal_new_onset", "equals": false },
+          { "questionId": "unexplained_bleeding_or_sti_risk", "equals": false },
+          { "questionId": "recurrent_rvvc_4_per_year", "equals": false },
+          { "questionId": "uncontrolled_dm_or_immune", "equals": false },
+          { "questionId": "pregnant_or_possible", "equals": false },
+          { "questionId": "oral_fluconazole_cyp_qt_risk", "equals": true },
+          { "questionId": "classic_yeast_symptoms", "equals": true },
+          { "questionId": "age_years", "gte": 12 }
+        ]
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "nonpregnant-uncomplicated-oral-or-topical",
+      "priority": 60,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Traiter la CVV non compliquée (fluconazole 150 mg PO x 1 ou azolé intravaginal)", "en": "Treat uncomplicated VVC (oral fluconazole 150 mg x 1 or intravaginal azole)" },
+      "rationale": {
+        "fr": "Patiente non enceinte sans interaction QT/CYP ni exclusion : efficacité équivalente entre fluconazole 150 mg PO x 1 (compatible latex) et les azolés intravaginaux (clotrimazole, miconazole ou terconazole).",
+        "en": "Non-pregnant patient without QT/CYP interactions or exclusions: equivalent cure rates between oral fluconazole 150 mg x 1 (latex-safe) and intravaginal azoles (clotrimazole, miconazole, or terconazole)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "acute_pelvic_pain_or_fever", "equals": false },
+          { "questionId": "postmenopausal_new_onset", "equals": false },
+          { "questionId": "unexplained_bleeding_or_sti_risk", "equals": false },
+          { "questionId": "recurrent_rvvc_4_per_year", "equals": false },
+          { "questionId": "uncontrolled_dm_or_immune", "equals": false },
+          { "questionId": "pregnant_or_possible", "equals": false },
+          { "questionId": "oral_fluconazole_cyp_qt_risk", "equals": false },
+          { "questionId": "classic_yeast_symptoms", "equals": true },
+          { "questionId": "age_years", "gte": 12 }
+        ]
+      },
+      "citationRef": "inesss-pertes-vaginales"
+    },
+    {
+      "id": "differential-assessment-fallback",
+      "priority": 90,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Préciser le diagnostic (vaginose bactérienne, trichomonase ou ITSS à écarter)", "en": "Clarify diagnosis (exclude bacterial vaginosis, trichomoniasis, or STI)" },
+      "rationale": {
+        "fr": "Tableau atypique ou dépistage incomplet : écarter une vaginose bactérienne (odeur de poisson) ou une ITSS avant de traiter empiriquement contre Candida.",
+        "en": "Atypical features or incomplete screening: rule out bacterial vaginosis (fishy odor) or STI prior to empiric yeast treatment."
+      },
+      "when": { "fallback": true },
+      "citationRef": "inesss-pertes-vaginales"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "pregnancy-clotrimazole-or-miconazole-7d",
+      "line": "special-population",
+      "population": "pregnancy",
+      "medicationInn": "Clotrimazole / Miconazole (intravaginal 7 days)",
+      "route": "Intravaginal",
+      "regimen": {
+        "fr": "Clotrimazole crème 1 % (ou miconazole crème 2 % / ovule 100 mg) : 1 applicateur/ovule intravaginal au coucher",
+        "en": "Clotrimazole 1% cream (or miconazole 2% cream / 100 mg ovule): 1 applicator/ovule intravaginally at bedtime"
+      },
+      "duration": { "fr": "7 jours (schéma complet de 7 jours obligatoire en grossesse)", "en": "7 days (full 7-day regimen mandatory in pregnancy)" },
+      "cautions": {
+        "fr": "SEULE classe recommandée durant la grossesse; proscrire formellement le fluconazole oral. Prudence avec l’applicateur profond en fin de grossesse (appliquer doucement); éviter la voie orale.",
+        "en": "ONLY recommended class during pregnancy; strictly avoid oral fluconazole. Insert applicator gently in late pregnancy; never substitute oral azoles."
+      },
+      "citationRef": "inesss-pertes-vaginales"
+    },
+    {
+      "id": "fluconazole-po-150mg-single",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Fluconazole",
+      "route": "PO",
+      "regimen": { "fr": "150 mg PO en dose unique (patiente non enceinte uniquement)", "en": "150 mg PO single dose (non-pregnant patients only)" },
+      "duration": { "fr": "1 dose unique (effet clinique maximal en 48–72 h ad 7 j)", "en": "Single dose (symptom relief peaks over 48–72 h up to 7 d)" },
+      "cautions": {
+        "fr": "PROSCRIRE en grossesse; compatible à dose unique de 150 mg durant l’allaitement (éviter doses répétées/prolongées; préférer topique si doute). Dépister QT, hépatopathie et interactions CYP2C9/CYP3A4 (warfarine, statines, sulfonylurées, amiodarone). Compatible avec le latex.",
+        "en": "STRICTLY AVOID in pregnancy; single 150 mg dose is compatible during lactation (avoid repeated/high doses; prefer topical if cautious). Screen QT prolongation, liver disease, and CYP2C9/CYP3A4 interactions (warfarin, statins, sulfonylureas, amiodarone). Latex-safe."
+      },
+      "citationRef": "inesss-pertes-vaginales"
+    },
+    {
+      "id": "clotrimazole-intravaginal-nonpregnant",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Clotrimazole",
+      "route": "Intravaginal",
+      "regimen": {
+        "fr": "Crème 1 % x 6–7 j, crème 2 % x 3 j, crème 10 % x 1 dose, ou comprimés vaginaux 200 mg HS x 3 j / 500 mg x 1 dose (+ crème externe PRN max 7 j)",
+        "en": "1% cream x 6–7 d, 2% cream x 3 d, 10% cream x 1 dose, or vaginal tablets 200 mg HS x 3 d / 500 mg x 1 dose (+ external cream PRN up to 7 d)"
+      },
+      "duration": { "fr": "1 à 7 jours selon la concentration", "en": "1 to 7 days depending on strength" },
+      "cautions": {
+        "fr": "Les véhicules huileux fragilisent les condoms en latex et diaphragmes pendant le traitement et au moins 3 à 5 jours après. Option sûre si interaction fluconazole/QT.",
+        "en": "Oil-based vehicles weaken latex condoms and diaphragms during therapy and for 3 to 5 days afterward. Safe alternative when fluconazole QT/CYP risks exist."
+      },
+      "citationRef": "inesss-pertes-vaginales"
+    },
+    {
+      "id": "miconazole-intravaginal",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Miconazole",
+      "route": "Intravaginal",
+      "regimen": {
+        "fr": "Crème 2 % x 7 j, crème 4 % x 3 j, ou ovules 100 mg HS x 7 j / 400 mg HS x 3 j / 1200 mg x 1 dose",
+        "en": "2% cream x 7 d, 4% cream x 3 d, or ovules 100 mg HS x 7 d / 400 mg HS x 3 d / 1200 mg x 1 dose"
+      },
+      "duration": { "fr": "1 à 7 jours selon la teneur", "en": "1 to 7 days depending on strength" },
+      "cautions": {
+        "fr": "Base huileuse incompatible avec le latex (condoms/diaphragmes); très faible absorption systémique, mais prudence théorique sur le RNI avec warfarine si muqueuse très lésée.",
+        "en": "Oil-based formulation damages latex condoms/diaphragms; minimal systemic absorption, though monitor INR if used with warfarin on severely abraded mucosa."
+      },
+      "citationRef": "inesss-pertes-vaginales"
+    },
+    {
+      "id": "terconazole-intravaginal-rx",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Terconazole",
+      "route": "Intravaginal",
+      "regimen": {
+        "fr": "Crème vaginale 0,4 % : 1 applicateur HS x 7 j (ou crème 0,8 % / ovule 80 mg HS x 3 j)",
+        "en": "0.4% vaginal cream: 1 applicatorful HS x 7 d (or 0.8% cream / 80 mg suppository HS x 3 d)"
+      },
+      "duration": { "fr": "3 à 7 jours", "en": "3 to 7 days" },
+      "cautions": {
+        "fr": "Hors grossesse (éviter en grossesse et au 1er trimestre; privilégier clotrimazole/miconazole 7 j si enceinte; faible passage systémique en allaitement). Avertir de la fragilisation des condoms/diaphragmes en latex durant 3 à 5 j post-application.",
+        "en": "Non-pregnant option (avoid in pregnancy and 1st trimester; use 7-day clotrimazole/miconazole if pregnant; minimal systemic transfer in lactation). Counsel on latex condom/diaphragm weakening for 3 to 5 days after use."
+      },
+      "citationRef": "inesss-pertes-vaginales"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "vulvar-hygiene-and-cotton",
+      "label": {
+        "fr": "Porter des sous-vêtements en coton ample, éviter les douches vaginales, savons parfumés, protège-dessous occlusifs et vêtements synthétiques humides.",
+        "en": "Wear loose cotton underwear and avoid vaginal douching, scented soaps, occlusive panty liners, and damp synthetic clothing."
+      },
+      "citationRef": "phac-sti-vvc"
+    },
+    {
+      "id": "intercourse-and-latex-precaution",
+      "label": {
+        "fr": "Éviter les rapports vaginaux jusqu’à résolution complète des symptômes (ou utiliser une méthode non-latex pendant et 3–5 j après toute crème/ovule huileux); traiter le partenaire uniquement s’il est symptomatique (balanite).",
+        "en": "Avoid vaginal intercourse until symptoms resolve (or use non-latex barriers during and 3–5 d after oil-based creams/ovules); partner treatment is unnecessary unless symptomatic (balanitis)."
+      },
+      "citationRef": "phac-sti-vvc"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "fu-7-days-resolution",
+      "timeframe": { "fr": "7 jours après l’amorce", "en": "7 days after initiation" },
+      "criteria": {
+        "fr": "Disparition complète ou quasi complète du prurit vulvaire, de l’irritation et des pertes épaisses.",
+        "en": "Complete or near-complete resolution of vulvar pruritus, irritation, and thick discharge."
+      },
+      "actionIfNotImproved": {
+        "fr": "Référer vers un médecin ou une IPS pour examen pelvien, microscopie/pH, culture fongique (espèces non albicans comme C. glabrata) et dépistage ITSS/diabète.",
+        "en": "Refer to physician or NP for pelvic exam, microscopy/pH, fungal culture (non-albicans species such as C. glabrata), and STI/diabetes screening."
+      },
+      "citationRef": "inesss-pertes-vaginales"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "exclude-pid-bleeding-rvvc-dm", "label": { "fr": "Écarter AIP/ectopique (911), âge < 12 ans, postménopause inaugurale, RVVC (>= 4/an), diabète mal maîtrisé et ITSS.", "en": "Rule out PID/ectopic (911), age < 12 yr, new postmenopausal onset, RVVC (>= 4/yr), uncontrolled DM, and STI risk." }, "citationRef": "phac-sti-vvc" },
+    { "id": "enforce-pregnancy-topical-only", "label": { "fr": "En grossesse, proscrire le fluconazole oral et sélectionner uniquement un azolé topique intravaginal x 7 jours.", "en": "In pregnancy, strictly avoid oral fluconazole and prescribe/recommend only a 7-day topical intravaginal azole." }, "citationRef": "inesss-pertes-vaginales" },
+    { "id": "screen-qt-cyp-and-latex", "label": { "fr": "Vérifier QT/CYP2C9/CYP3A4 avant fluconazole oral, avertir du risque latex sous crème/ovule huileux et fixer le suivi à 7 jours.", "en": "Screen QT/CYP2C9/CYP3A4 before oral fluconazole, warn on latex weakening with oil-based creams/ovules, and set 7-day follow-up." }, "citationRef": "opq-pl67" }
+  ],
+  "actionTemplates": [
+    { "id": "record-yeast-vaginitis-care", "label": { "fr": "Consigner le triage grossesse/RVVC/ITSS, le dépistage QT/CYP ou latex, le traitement et le suivi à 7 j au dossier local chiffré.", "en": "Record pregnancy/RVVC/STI triage, QT/CYP or latex screen, therapy, and 7-d follow-up in local encrypted record." } },
+    { "id": "notify-prescriber-vvc", "label": { "fr": "Transmettre l’avis de prescription ou de référence (culture/RVVC) au médecin traitant ou à l’IPS.", "en": "Transmit prescription notice or referral summary (culture/RVVC) to treating physician or NP." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-vaginite-a-levure"
+  ]
+}

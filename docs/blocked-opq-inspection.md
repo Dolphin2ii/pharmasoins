@@ -29,7 +29,7 @@ Diagnostic scans emitted page numbers/categories/blank status only; they did not
 
 ## Small manual selected-page workflow
 
-`scripts/opq-excerpts.mjs` reuses existing `ingest`, `INTAKE_PHI`, the diagnostic-only `phiCategories` helper, and the form-feed pagination pattern already used by `scripts/aqpp-agreement.mjs`. No generic selected-page mechanism was available: AQPP's wrapper is hardcoded to its own hash, page count, source URN and five-page batches. Intake and collector are unchanged.
+`scripts/opq-excerpts.mjs` reuses existing `ingest`, `INTAKE_PHI`, the diagnostic-only `phiCategories` helper, and the form-feed pagination pattern used by the agreement staging script. No generic selected-page mechanism was available: that agreement wrapper is hardcoded to its own hash, page count, source URN and five-page batches. Intake and collector are unchanged.
 
 ```sh
 # Default: download/inspect and validate selected text-layer excerpts; no WM writes.

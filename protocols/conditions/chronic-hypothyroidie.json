@@ -1,0 +1,607 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "chronic-hypothyroidie",
+  "title": {
+    "fr": "Suivi et ajustement de l’hypothyroïdie chronique",
+    "en": "Chronic Hypothyroidism Monitoring and Dose Adjustment"
+  },
+  "framework": "chronic-adjustment",
+  "category": "chronic-care",
+  "clinicalDomains": ["endocrinologie", "soins-chroniques", "perinatalite", "geriatrie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche structurée pour réviser la lévothyroxine selon la TSH et la tolérance clinique : repérage du coma myxœdémateux et des signes cardiaques urgents, hausse empirique en grossesse, titration prudente chez l’aîné ou coronarien, gestion des interactions d’absorption et interférence de la biotine.",
+    "en": "Structured workflow for reviewing levothyroxine therapy using TSH and clinical status: screening for myxedema coma and cardiac red flags, empiric pregnancy dose escalation, slow titration in older adults or CAD, absorption-timing optimization, and biotin assay interference checks."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers l’urgence devant des signes de coma myxœdémateux (hypothermie, bradycardie sévère, confusion, léthargie, hyponatrémie) ou une douleur thoracique aiguë / arythmie instable.",
+      "en": "Call 911 or send immediately to the emergency department for suspected myxedema coma (hypothermia, severe bradycardia, confusion, lethargy, hyponatremia) or acute chest pain / unstable arrhythmia."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour un triage infirmier hors des heures d’ouverture en l’absence de signe critique.",
+      "en": "Direct to Info-Santé 811 for after-hours nurse triage when critical emergency features are absent."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from American Thyroid Association (ATA) 2014 hypothyroidism and 2017 pregnancy thyroid guidelines, Alberta Medical Association TOP thyroid guidance, biotin immunoassay safety literature, and OPQ Bill 67 pharmacy practice standards.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "chronic-adjustment",
+    "activeLawSummary": {
+      "fr": "En vertu de la Loi sur la pharmacie du Québec (PL 31 et PL 67), le pharmacien peut ajuster la dose de lévothyroxine selon la TSH cible ou la tolérance clinique, prescrire des analyses de TSH/T4L de suivi et assurer la coordination médicale.",
+      "en": "Under the Québec Pharmacy Act (Bill 31 and Bill 67), pharmacists may adjust levothyroxine dosing to reach target TSH or address tolerability, order monitoring TSH/free T4 labs, and coordinate with the prescriber."
+    },
+    "prerequisites": [
+      {
+        "id": "confirmed-primary-hypothyroidism",
+        "label": {
+          "fr": "Diagnostic préalable d’hypothyroïdie primaire établi par un médecin ou une IPS avec ordonnance active de lévothyroxine.",
+          "en": "Prior physician or NP diagnosis of primary hypothyroidism with an active levothyroxine prescription."
+        },
+        "citationRef": "ata-hypothyroidism-2014"
+      },
+      {
+        "id": "adherence-and-lab-validity",
+        "label": {
+          "fr": "Vérification de l’observance, du délai de prise à jeun, des co-administrations et d’un résultat de TSH datant d’au moins 6 à 8 semaines après la dernière modification.",
+          "en": "Verification of adherence, fasting administration timing, interacting co-medications, and a TSH result drawn >= 6–8 weeks after the last dose change."
+        },
+        "citationRef": "ama-top-cpg"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "central-hypothyroidism-or-cancer-suppression",
+        "label": {
+          "fr": "Hypothyroïdie centrale (hypophysaire/hypothalamique), antécédent de cancer différencié de la thyroïde exigeant une suppression de TSH, ou masse/nodule thyroïdien suspect — suivi spécialisé requis.",
+          "en": "Central (pituitary/hypothalamic) hypothyroidism, differentiated thyroid cancer requiring TSH suppression, or suspicious thyroid mass/nodule — specialist follow-up required."
+        },
+        "citationRef": "ata-hypothyroidism-2014"
+      },
+      {
+        "id": "pediatric-or-subclinical-untreated",
+        "label": {
+          "fr": "Hypothyroïdie congénitale ou pédiatrique, ou élévation subclinique isolée jamais traitée ni évaluée médicalement.",
+          "en": "Congenital or pediatric hypothyroidism, or newly detected untreated subclinical elevation without prior medical assessment."
+        },
+        "citationRef": "opq-pl67"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner la valeur et la date de TSH (et T4 libre au besoin), le statut de grossesse, l’historique cardiaque, les interactions (fer, calcium, IPP, biotine), la nouvelle dose hebdomadaire et la date du prochain contrôle.",
+        "en": "Record TSH value and date (plus free T4 if relevant), pregnancy status, cardiac history, absorption/biotin interactions, adjusted weekly dose, and planned repeat lab date."
+      },
+      {
+        "fr": "Transmettre un avis écrit au médecin ou à l’IPS traitant lors de toute modification posologique, hausse empirique en grossesse ou référence clinique.",
+        "en": "Send written notification to the treating physician or NP for any dose adjustment, empiric pregnancy step-up, or clinical referral."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Les activités élargies des décrets 1340-2026 et 1341-2026 entrent en vigueur le 2026-12-09; l’ajustement thérapeutique et la demande d’analyses de laboratoire suivent les normes de l’OPQ et les modalités RAMQ/AQPP applicables.",
+      "en": "Expanded activities under Orders in Council 1340-2026 and 1341-2026 take effect 2026-12-09; therapy adjustment and lab ordering follow OPQ standards and active RAMQ/AQPP rules."
+    }
+  },
+  "citations": [
+    {
+      "id": "ata-pregnancy-2017",
+      "authority": "American Thyroid Association",
+      "title": "2017 Guidelines of the American Thyroid Association for the Diagnosis and Management of Thyroid Disease During Pregnancy and the Postpartum (Alexander et al., Thyroid 2017;27(3):315-389)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/28056690/",
+      "publishedDate": "2017-03-01"
+    },
+    {
+      "id": "ata-hypothyroidism-2014",
+      "authority": "American Thyroid Association",
+      "title": "Guidelines for the Treatment of Hypothyroidism (Jonklaas et al., Thyroid 2014;24(12):1670-1751)",
+      "url": "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4267409/",
+      "publishedDate": "2014-12-01"
+    },
+    {
+      "id": "biotin-thyroid-interference-2020",
+      "authority": "Medicine (Baltimore) / PubMed",
+      "title": "Assessment of biotin interference in thyroid function tests across automated immunoassays (Medicine 2020; PMID 32118725)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/32118725/",
+      "publishedDate": "2020-02-01"
+    },
+    {
+      "id": "ama-top-cpg",
+      "authority": "Alberta Medical Association",
+      "title": "Toward Optimized Practice (TOP) Clinical Practice Guidelines — Primary Thyroid Dysfunction",
+      "url": "https://www.albertadoctors.org/practice/clinical-resources/clinical-practice-guidelines/",
+      "publishedDate": "2014-04-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "myxedema_or_acute_cardiac_emergency",
+      "type": "boolean",
+      "label": {
+        "fr": "Signes de coma myxœdémateux (hypothermie, bradycardie marquée, confusion/somnolence, hyponatrémie) ou douleur thoracique aiguë / arythmie instable ?",
+        "en": "Signs of myxedema coma (hypothermia, marked bradycardia, confusion/lethargy, hyponatremia) or acute chest pain / unstable arrhythmia?"
+      }
+    },
+    {
+      "id": "thyrotoxic_or_angina_symptoms",
+      "type": "boolean",
+      "label": {
+        "fr": "Signes de surdosage ou d’ischémie (palpitations, fibrillation auriculaire nouvelle, tremblements, intolérance à la chaleur, angine d’effort) ?",
+        "en": "Signs of over-replacement or ischemia (palpitations, new atrial fibrillation, tremor, heat intolerance, exertional angina)?"
+      }
+    },
+    {
+      "id": "central_or_cancer_exclusion",
+      "type": "boolean",
+      "label": {
+        "fr": "Hypothyroïdie centrale (hypophysaire), antécédent de cancer thyroïdien avec cible de suppression ou nodule cervical évolutif ?",
+        "en": "Central (pituitary) hypothyroidism, thyroid cancer history requiring TSH suppression, or growing neck nodule?"
+      }
+    },
+    {
+      "id": "pregnant_status",
+      "type": "boolean",
+      "label": {
+        "fr": "Grossesse confirmée ou fortement suspectée ?",
+        "en": "Confirmed or strongly suspected pregnancy?"
+      },
+      "showWhen": { "sex": ["female", "other", "undisclosed"] }
+    },
+    {
+      "id": "already_pregnancy_adjusted",
+      "type": "boolean",
+      "label": {
+        "fr": "Si enceinte : majoration empirique initiale déjà effectuée pour cette grossesse (suivi TSH aux 4 semaines en cours) ?",
+        "en": "If pregnant: initial empiric pregnancy dose increase already applied (currently on 4-week TSH monitoring)?"
+      },
+      "showWhen": { "sex": ["female", "other", "undisclosed"] }
+    },
+    {
+      "id": "elderly_or_cad",
+      "type": "boolean",
+      "label": {
+        "fr": "Âge >= 65 ans, coronaropathie connue, insuffisance cardiaque ou antécédent d’arythmie ?",
+        "en": "Age >= 65 years, known coronary artery disease, heart failure, or arrhythmia history?"
+      }
+    },
+    {
+      "id": "tsh_result_status",
+      "type": "single-select",
+      "label": {
+        "fr": "Statut récent de la TSH (>= 6–8 semaines après la dernière modification)",
+        "en": "Recent TSH status (>= 6–8 weeks after last dose adjustment)"
+      },
+      "options": [
+        { "value": "in-target", "label": { "fr": "Dans la cible thérapeutique (usuelle 0,4–4,0 mUI/L; ou cible trimestrielle en grossesse)", "en": "Within target range (usual 0.4–4.0 mIU/L; or pregnancy trimester target)" } },
+        { "value": "mild-elevated-frail-acceptable", "label": { "fr": "Légèrement élevée (4–6 mUI/L) dans la cible assouplie de l’aîné fragile (>= 75–80 ans)", "en": "Mildly elevated (4–6 mIU/L) within relaxed frail-elderly target (>= 75–80 yrs)" } },
+        { "value": "elevated-above-target", "label": { "fr": "Élevée au-dessus de la cible (sous-dosage ou malabsorption)", "en": "Elevated above target (under-replacement or malabsorption)" } },
+        { "value": "suppressed-below-target", "label": { "fr": "Abaissée ou supprimée (< 0,4 mUI/L)", "en": "Low or suppressed (< 0.4 mIU/L)" } },
+        { "value": "pending-or-overdue", "label": { "fr": "Non disponible, trop précoce (< 6 sem.) ou due pour suivi", "en": "Unavailable, drawn < 6 weeks post-change, or overdue" } }
+      ]
+    },
+    {
+      "id": "high_dose_biotin_before_lab",
+      "type": "boolean",
+      "label": {
+        "fr": "Prise de biotine à dose élevée (ex. suppléments cheveux/ongles) dans les 48–72 h précédant le bilan thyroïdien ?",
+        "en": "High-dose biotin supplement intake (e.g., hair/nail formulas) within 48–72 h prior to thyroid blood draw?"
+      }
+    },
+    {
+      "id": "absorption_or_adherence_issue",
+      "type": "boolean",
+      "label": {
+        "fr": "Oublis fréquents, prise avec aliments, espacement < 4 h avec calcium/fer/magnésium/aluminium/IPP/sucralfate/séquestrants biliaires, ou changement de marque récent ?",
+        "en": "Missed doses, taking with food, < 4 h separation from calcium/iron/magnesium/aluminum/PPIs/sucralfate/bile acid sequestrants, or recent brand switch?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "myxedema-coma-or-acs",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Coma myxœdémateux suspecté (hypothermie, bradycardie, confusion, hyponatrémie) ou douleur thoracique aiguë — appeler le 911.",
+        "en": "Suspected myxedema coma (hypothermia, bradycardia, confusion, hyponatremia) or acute chest pain — call 911."
+      },
+      "when": { "questionId": "myxedema_or_acute_cardiac_emergency", "equals": true },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "code": "thyrotoxicosis-or-angina",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Symptômes thyrotoxiques, palpitations, nouvelle FA ou angine d’effort — évaluation médicale rapide requise.",
+        "en": "Thyrotoxic symptoms, palpitations, new AFib, or exertional angina — prompt medical evaluation required."
+      },
+      "when": { "questionId": "thyrotoxic_or_angina_symptoms", "equals": true },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "code": "central-or-oncology-exclusion",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Hypothyroïdie centrale, antécédent de cancer thyroïdien ou nodule suspect — ajustement relevant du spécialiste ou médecin traitant.",
+        "en": "Central hypothyroidism, thyroid cancer suppression history, or suspicious nodule — specialist or physician management required."
+      },
+      "when": { "questionId": "central_or_cancer_exclusion", "equals": true },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "code": "pediatric-age-exclusion",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Patient de moins de 18 ans — l’ajustement pédiatrique exige une supervision médicale spécialisée.",
+        "en": "Patient under 18 years — pediatric levothyroxine titration requires physician/specialist oversight."
+      },
+      "when": { "questionId": "age_years", "lte": 17 },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "pregnancy-urgent-coordination",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Grossesse confirmée : hausse empirique de ~20–30 % (si non encore faite et TSH non supprimée), dosage urgent TSH/T4L et suivi obstétrical aux 4 semaines (cible 1er trimestre < 2,5 mUI/L).",
+        "en": "Confirmed pregnancy: ~20–30% empiric step-up (unless already adjusted or TSH suppressed), urgent TSH/FT4 testing, and 4-weekly obstetric follow-up (1st-trimester target < 2.5 mIU/L)."
+      },
+      "when": { "questionId": "pregnant_status", "equals": true },
+      "citationRef": "ata-pregnancy-2017"
+    },
+    {
+      "code": "biotin-assay-artifact",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Biotine à forte dose avant prise de sang : peut faussement abaisser la TSH et élever la T4L. Cesser >= 48–72 h et répéter le bilan avant de réduire la dose.",
+        "en": "High-dose biotin before blood draw: may cause falsely suppressed TSH and falsely elevated free T4. Hold >= 48–72 h and repeat labs before reducing dose."
+      },
+      "when": { "questionId": "high_dose_biotin_before_lab", "equals": true },
+      "citationRef": "biotin-thyroid-interference-2020"
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-myxedema-or-cardiac-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence immédiate 911 — coma myxœdémateux ou syndrome coronarien aigu", "en": "Immediate 911 emergency — myxedema coma or acute cardiac event" },
+      "rationale": {
+        "fr": "L’hypothermie, la bradycardie sévère, la confusion, l’hyponatrémie ou une douleur thoracique aiguë constituent une urgence vitale nécessitant une prise en charge hospitalière.",
+        "en": "Hypothermia, severe bradycardia, confusion, hyponatremia, or acute chest pain represent life-threatening emergencies requiring hospital care."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "same-day-medical-referral",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale rapide — thyrotoxicose, angine ou exclusion clinique", "en": "Prompt medical referral — thyrotoxicosis, angina, or clinical exclusion" },
+      "rationale": {
+        "fr": "Présence de signes thyrotoxiques/ischémiques, d’une hypothyroïdie centrale/oncologique ou d’un patient pédiatrique exclu du protocole.",
+        "en": "Presence of thyrotoxic/ischemic signs, central/oncology thyroid exclusion, or pediatric age outside autonomous adjustment scope."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "pregnancy-already-adjusted-on-target",
+      "priority": 22,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Grossesse déjà majorée et TSH dans la cible — maintenir et suivre aux 4 semaines", "en": "Pregnancy dose already escalated and TSH at target — maintain and monitor q4wk" },
+      "rationale": {
+        "fr": "La majoration empirique de grossesse a déjà été effectuée et la TSH atteint la cible trimestrielle (< 2,5 mUI/L au 1er trimestre); poursuivre la dose et recontrôler aux 4 semaines.",
+        "en": "Initial empiric pregnancy escalation is already in place and TSH meets trimester target (< 2.5 mIU/L in 1st trimester); maintain current dose and recheck every 4 weeks."
+      },
+      "when": {
+        "all": [
+          { "questionId": "pregnant_status", "equals": true },
+          { "questionId": "already_pregnancy_adjusted", "equals": true },
+          { "questionId": "tsh_result_status", "equals": "in-target" }
+        ]
+      },
+      "citationRef": "ata-pregnancy-2017"
+    },
+    {
+      "id": "pregnancy-already-adjusted-titrate",
+      "priority": 23,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Grossesse déjà majorée mais TSH élevée — titration fine (12,5–25 mcg/j) et avis obstétrical", "en": "Pregnancy already escalated but TSH elevated — fine-tune (+12.5–25 mcg/day) with OB review" },
+      "rationale": {
+        "fr": "Après la hausse empirique initiale, une TSH demeurant au-dessus de la cible trimestrielle (< 2,5 mUI/L au 1er trimestre) justifie un ajustement ciblé de 12,5–25 mcg/j et un contrôle à 4 semaines.",
+        "en": "When TSH remains above trimester target (< 2.5 mIU/L in 1st trimester) despite prior pregnancy escalation, make a targeted +12.5–25 mcg/day adjustment and retest in 4 weeks."
+      },
+      "when": {
+        "all": [
+          { "questionId": "pregnant_status", "equals": true },
+          { "questionId": "already_pregnancy_adjusted", "equals": true },
+          { "questionId": "tsh_result_status", "equals": "elevated-above-target" }
+        ]
+      },
+      "citationRef": "ata-pregnancy-2017"
+    },
+    {
+      "id": "pregnancy-empiric-escalation",
+      "priority": 25,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Grossesse : majoration empirique immédiate + TSH urgente et avis médical", "en": "Pregnancy: immediate empiric dose increase plus urgent TSH and MD coordination" },
+      "rationale": {
+        "fr": "Les besoins en lévothyroxine augmentent tôt en grossesse; en l’absence de TSH supprimée, majorer empiriquement de ~20–30 % (ex. +2 comprimés/semaine), prescrire TSH urgente et viser < 2,5 mUI/L au 1er trimestre.",
+        "en": "Levothyroxine demand rises early in pregnancy; provided TSH is not suppressed, empirically raise weekly dose by ~20–30% (e.g., +2 tablets/week), order urgent TSH, and target 1st-trimester TSH < 2.5 mIU/L."
+      },
+      "when": {
+        "all": [
+          { "questionId": "pregnant_status", "equals": true },
+          { "questionId": "tsh_result_status", "in": ["in-target", "elevated-above-target", "pending-or-overdue"] }
+        ]
+      },
+      "citationRef": "ata-pregnancy-2017"
+    },
+    {
+      "id": "recheck-after-biotin-washout",
+      "priority": 28,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Interférence possible de la biotine — suspendre >= 48–72 h et retester la TSH", "en": "Suspected biotin assay interference — hold >= 48–72 h and repeat TSH" },
+      "rationale": {
+        "fr": "La biotine à forte dose fausse les immunoessais thyroïdiens (TSH faussement basse, T4L élevée); valider les analyses après arrêt de >= 48–72 h avant de modifier la dose.",
+        "en": "High-dose biotin distorts streptavidin-biotin thyroid immunoassays (falsely low TSH, high free T4); repeat labs after >= 48–72 h washout before changing therapy."
+      },
+      "when": { "all": [{ "questionId": "high_dose_biotin_before_lab", "equals": true }] },
+      "citationRef": "biotin-thyroid-interference-2020"
+    },
+    {
+      "id": "pregnancy-suppressed-tsh-review",
+      "priority": 29,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Grossesse avec TSH abaissée/supprimée — PAS de hausse empirique; révision T4L et baisse si surdosage", "en": "Pregnancy with suppressed TSH — DO NOT escalate; urgent FT4 review and step-down if over-replaced" },
+      "rationale": {
+        "fr": "TSH < 0,4 mUI/L en grossesse : ne pas appliquer la hausse de +20–30 %. Exclure la biotine, vérifier rapidement la T4L et distinguer thyrotoxicose gestationnelle vs surdosage (réduire de 12,5–25 mcg/j avec avis médical).",
+        "en": "TSH < 0.4 mIU/L in pregnancy: withhold +20–30% empiric escalation. Exclude biotin, review free T4 promptly with MD/OB to distinguish gestational transient thyrotoxicosis from over-replacement, and step down by 12.5–25 mcg/day if iatrogenic."
+      },
+      "when": {
+        "all": [
+          { "questionId": "pregnant_status", "equals": true },
+          { "questionId": "tsh_result_status", "equals": "suppressed-below-target" }
+        ]
+      },
+      "citationRef": "ata-pregnancy-2017"
+    },
+    {
+      "id": "correct-absorption-before-escalation",
+      "priority": 35,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Corriger l’observance ou l’absorption et recontrôler la TSH à 6–8 semaines", "en": "Optimize administration/absorption first and recheck TSH in 6–8 weeks" },
+      "rationale": {
+        "fr": "Avant d’augmenter la dose devant une TSH élevée, corriger la prise à jeun, l’espacement de 4 h des cations/IPP et la constance de marque, puis recontrôler la TSH dans 6 à 8 semaines.",
+        "en": "When TSH is elevated alongside fasting, interaction, or brand-switch issues, correct administration and 4 h divalent-cation/PPI spacing before escalating, then recheck TSH in 6–8 weeks."
+      },
+      "when": {
+        "all": [
+          { "questionId": "tsh_result_status", "equals": "elevated-above-target" },
+          { "questionId": "absorption_or_adherence_issue", "equals": true }
+        ]
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "order-or-await-tsh",
+      "priority": 40,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Demander ou attendre une TSH à >= 6–8 semaines post-ajustement", "en": "Order or await TSH drawn >= 6–8 weeks after any prior change" },
+      "rationale": {
+        "fr": "La longue demi-vie de la lévothyroxine (~7 jours) exige un délai d’au moins 6 à 8 semaines pour atteindre l’état d’équilibre avant d’interpréter la TSH.",
+        "en": "Levothyroxine’s ~7-day half-life requires >= 6–8 weeks to reach steady state before TSH accurately reflects a given dose."
+      },
+      "when": { "all": [{ "questionId": "tsh_result_status", "equals": "pending-or-overdue" }] },
+      "citationRef": "ama-top-cpg"
+    },
+    {
+      "id": "frail-elderly-relaxed-tsh-target",
+      "priority": 45,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Aîné fragile (>= 75–80 ans) avec TSH 4–6 mUI/L — cible assouplie atteinte, ne pas hausser", "en": "Frail older adult (>= 75–80 yrs) with TSH 4–6 mIU/L — relaxed target met, avoid escalation" },
+      "rationale": {
+        "fr": "Chez l’adulte très âgé ou fragile (>= 75–80 ans), une TSH de 4 à 6 mUI/L est généralement acceptable selon l’ATA; maintenir la dose actuelle pour éviter fibrillation auriculaire, angine ou perte osseuse.",
+        "en": "In frail adults >= 75–80 years, a slightly relaxed TSH target of 4–6 mIU/L is appropriate per ATA guidance; maintain current dose to avoid AFib, angina, or bone-loss risk from over-treatment."
+      },
+      "when": { "all": [{ "questionId": "tsh_result_status", "equals": "mild-elevated-frail-acceptable" }] },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "cautious-step-up-elderly-cad",
+      "priority": 50,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Majoration prudente (+12,5 mcg/j) — sujet âgé >= 65 ans ou coronarien", "en": "Low-and-slow levothyroxine step-up (+12.5 mcg/day) — older adult >= 65 yrs or CAD" },
+      "rationale": {
+        "fr": "TSH au-dessus de la cible (en excluant une cible assouplie 4–6 mUI/L chez l’aîné fragile >= 75–80 ans) chez un patient >= 65 ans ou coronarien : augmenter strictement par palier de 12,5 mcg/j pour prévenir angine ou arythmie, puis recontrôler à 6–8 sem.",
+        "en": "TSH above individualized target (excluding relaxed 4–6 mIU/L in frail adults >= 75–80 yrs) with age >= 65 or CAD: increase conservatively by 12.5 mcg/day steps to prevent ischemia or arrhythmia, with 6–8 wk TSH recheck."
+      },
+      "when": {
+        "all": [
+          { "questionId": "tsh_result_status", "equals": "elevated-above-target" },
+          { "questionId": "elderly_or_cad", "equals": true }
+        ]
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "standard-step-up-adult",
+      "priority": 55,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Majoration standard adulte (+25 mcg/j ou +10–20 %/sem.) selon TSH élevée", "en": "Standard adult levothyroxine dose increase (+25 mcg/day or ~10–20%/wk) for elevated TSH" },
+      "rationale": {
+        "fr": "Chez l’adulte < 65 ans sans coronaropathie avec bonne observance et prise à jeun adéquate, augmenter la dose de 25 mcg/j (ou 12,5–25 mcg/j selon l’écart de TSH) et recontrôler à 6–8 semaines.",
+        "en": "In adults < 65 yrs without CAD who have confirmed adherence and fasting intake, increase levothyroxine by 25 mcg/day (or 12.5–25 mcg/day for mild elevation) and recheck TSH in 6–8 weeks."
+      },
+      "when": { "all": [{ "questionId": "tsh_result_status", "equals": "elevated-above-target" }] },
+      "citationRef": "ama-top-cpg"
+    },
+    {
+      "id": "step-down-suppressed-tsh",
+      "priority": 60,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Diminution de la lévothyroxine (12,5–25 mcg/j) — TSH abaissée", "en": "Levothyroxine step-down (12.5–25 mcg/day) — suppressed TSH" },
+      "rationale": {
+        "fr": "Une TSH abaissée (< 0,4 mUI/L) sans indication de suppression accroît le risque de fibrillation auriculaire et d’ostéoporose; réduire de 12,5–25 mcg/j et retester à 6–8 semaines.",
+        "en": "Suppressed TSH (< 0.4 mIU/L) outside oncology targets increases atrial fibrillation and bone-loss risk; step down by 12.5–25 mcg/day and retest in 6–8 weeks."
+      },
+      "when": { "all": [{ "questionId": "tsh_result_status", "equals": "suppressed-below-target" }] },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "maintain-euthyroid-dose",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Maintenir la dose actuelle — TSH dans la cible", "en": "Maintain current dose — TSH within target range" },
+      "rationale": {
+        "fr": "Patient cliniquement euthyroïdien avec TSH dans la plage cible : poursuivre la même marque et posologie, puis planifier un contrôle annuel de la TSH.",
+        "en": "Clinically euthyroid patient with target TSH: continue same brand and dose, and schedule routine annual TSH monitoring."
+      },
+      "when": { "fallback": true },
+      "citationRef": "ama-top-cpg"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "levothyroxine-adult-titration",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Levothyroxine sodium",
+      "route": "PO",
+      "regimen": {
+        "fr": "Ajuster par paliers de 12,5 à 25 mcg/jour (ou ~10–20 %/semaine) selon la TSH; dose d’entretien usuelle ~1,6 mcg/kg/jour",
+        "en": "Titrate in 12.5–25 mcg/day steps (or ~10–20% weekly) to TSH target; typical full replacement ~1.6 mcg/kg/day"
+      },
+      "duration": { "fr": "Traitement chronique continu; réévaluation TSH aux 6–8 semaines après chaque changement", "en": "Continuous chronic therapy; recheck TSH 6–8 weeks after any adjustment" },
+      "cautions": {
+        "fr": "Administrer à jeun 30–60 min avant le déjeuner avec de l’eau; conserver la même marque commerciale (bioéquivalence étroite).",
+        "en": "Take on empty stomach 30–60 min before breakfast with water; maintain consistent brand/manufacturer due to narrow therapeutic index."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "levothyroxine-elderly-cad-cautious",
+      "line": "special-population",
+      "population": "geriatric",
+      "medicationInn": "Levothyroxine sodium",
+      "route": "PO",
+      "regimen": {
+        "fr": "Approche prudente : débuter à 12,5–25 mcg/jour et augmenter par paliers de 12,5 mcg/jour toutes les 6–8 semaines",
+        "en": "Low-and-slow approach: initiate 12.5–25 mcg/day and titrate in 12.5 mcg/day steps every 6–8 weeks"
+      },
+      "duration": { "fr": "Traitement chronique; surveiller tolérance cardiaque et angine", "en": "Chronic therapy; monitor cardiac tolerance and angina" },
+      "cautions": {
+        "fr": "Éviter les hausses rapides pouvant déclencher une ischémie myocardique ou une FA; chez l’aîné très âgé (> 75–80 ans), une TSH légèrement plus haute (4–6 mUI/L) peut être acceptable.",
+        "en": "Avoid rapid titration that may trigger myocardial ischemia or AFib; in frail adults > 75–80 years, a slightly higher TSH target (4–6 mIU/L) may be appropriate."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "levothyroxine-pregnancy-escalation",
+      "line": "special-population",
+      "population": "pregnancy",
+      "medicationInn": "Levothyroxine sodium",
+      "route": "PO",
+      "regimen": {
+        "fr": "Hausse empirique immédiate de ~20–30 % (ex. +2 comprimés/semaine ou +25–50 mcg/j selon dose) dès confirmation de grossesse si TSH non supprimée, puis ajuster selon TSH",
+        "en": "Immediate empiric ~20–30% increase (e.g., +2 extra tablets/week or +25–50 mcg/day depending on baseline) on pregnancy confirmation unless TSH is suppressed, then refine by TSH"
+      },
+      "duration": { "fr": "TSH urgente puis aux 4 semaines jusqu’à mi-grossesse; retour graduel à la dose pré-grossesse en post-partum", "en": "Urgent TSH then every 4 weeks through mid-pregnancy; step back toward pre-pregnancy dose postpartum" },
+      "cautions": {
+        "fr": "Espacer de >= 4 heures les vitamines prénatales contenant du fer ou du calcium; viser les cibles trimestrielles (TSH < 2,5 mUI/L au 1er trimestre).",
+        "en": "Separate prenatal vitamins containing iron or calcium by >= 4 hours; target trimester-specific ranges (1st trimester TSH < 2.5 mIU/L)."
+      },
+      "citationRef": "ata-pregnancy-2017"
+    },
+    {
+      "id": "levothyroxine-overreplacement-stepdown",
+      "line": "second-line",
+      "population": "all",
+      "medicationInn": "Levothyroxine sodium",
+      "route": "PO",
+      "regimen": {
+        "fr": "Réduire de 12,5 à 25 mcg/jour si TSH abaissée (< 0,4 mUI/L) après exclusion d’une interférence par la biotine",
+        "en": "Decrease by 12.5–25 mcg/day when TSH is suppressed (< 0.4 mIU/L) after excluding biotin assay artifact"
+      },
+      "duration": { "fr": "Recontrôler TSH et T4L dans 6 à 8 semaines", "en": "Recheck TSH and free T4 in 6 to 8 weeks" },
+      "cautions": {
+        "fr": "Confirmer l’absence de cible de suppression pour cancer thyroïdien avant toute réduction.",
+        "en": "Confirm absence of thyroid cancer TSH-suppression target before reducing dose."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "empty-stomach-timing-and-interactions",
+      "label": {
+        "fr": "Prendre la lévothyroxine à jeun avec un grand verre d’eau 30 à 60 minutes avant le déjeuner (ou au coucher >= 3–4 h après le dernier repas). Espacer d’au moins 4 heures : calcium, fer, magnésium, antiacides aluminiques, IPP/sucralfate, cholestyramine/colestipol et produits de soya.",
+        "en": "Take levothyroxine on an empty stomach with water 30–60 minutes before breakfast (or at bedtime >= 3–4 h after dinner). Separate by >= 4 hours from calcium, iron, magnesium, aluminum antacids, PPIs/sucralfate, bile acid sequestrants, and high-soy/fiber meals."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "brand-consistency-and-biotin-stop",
+      "label": {
+        "fr": "Maintenir la même marque de lévothyroxine (ou recontrôler la TSH 6–8 sem. après un changement de fabricant) et cesser les suppléments de biotine à haute dose au moins 48 à 72 heures avant tout prélèvement thyroïdien.",
+        "en": "Keep the same levothyroxine manufacturer/brand consistently (or recheck TSH 6–8 weeks after any brand change) and pause high-dose biotin supplements for >= 48–72 hours prior to thyroid lab testing."
+      },
+      "citationRef": "biotin-thyroid-interference-2020"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-pregnancy-4wk",
+      "timeframe": { "fr": "Immédiat puis toutes les 4 semaines (grossesse)", "en": "Immediate then every 4 weeks (pregnancy)" },
+      "criteria": { "fr": "Atteinte des cibles de TSH par trimestre et tolérance maternelle.", "en": "Achievement of trimester-specific TSH targets and maternal tolerability." },
+      "actionIfNotImproved": { "fr": "Ajuster avec le médecin/obstétricien et vérifier l’espacement des vitamines prénatales (fer/calcium).", "en": "Adjust with physician/obstetrician and verify >= 4 h spacing from prenatal iron/calcium." },
+      "citationRef": "ata-pregnancy-2017"
+    },
+    {
+      "id": "followup-post-adjustment-6-8wk",
+      "timeframe": { "fr": "6 à 8 semaines après tout ajustement ou changement de marque", "en": "6 to 8 weeks after any dose adjustment or brand switch" },
+      "criteria": { "fr": "Normalisation de la TSH dans la cible et amélioration des symptômes hypothyroïdiens ou disparition des signes de surdosage.", "en": "TSH within target range with clinical euthyroidism and absence of over-replacement signs." },
+      "actionIfNotImproved": { "fr": "Réévaluer observance, interactions médicamenteuses/alimentaires ou malabsorption (cœliaquie, H. pylori); ajuster par palier de 12,5–25 mcg ou référer.", "en": "Reassess adherence, drug/food interactions, or malabsorption (celiac, H. pylori); adjust by 12.5–25 mcg/day or refer medically." },
+      "citationRef": "ama-top-cpg"
+    },
+    {
+      "id": "followup-annual-stable",
+      "timeframe": { "fr": "Annuellement une fois stabilisé", "en": "Annually once stable" },
+      "criteria": { "fr": "TSH stable dans la cible sous dose inchangée.", "en": "Stable target TSH on unchanged dose." },
+      "actionIfNotImproved": { "fr": "Contrôler plus tôt si variation importante de poids, début/arrêt d’œstrogènes oraux, amiodarone, lithium ou grossesse.", "en": "Test sooner for major weight shifts, starting/stopping oral estrogens, amiodarone, lithium, or pregnancy." },
+      "citationRef": "ama-top-cpg"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "screen-myxedema-angina", "label": { "fr": "Exclure coma myxœdémateux, angine nouvelle et thyrotoxicose.", "en": "Rule out myxedema coma, new angina, and thyrotoxicosis." }, "citationRef": "ata-hypothyroidism-2014" },
+    { "id": "verify-pregnancy-elderly", "label": { "fr": "Vérifier statut de grossesse, âge >= 65 ans et coronaropathie.", "en": "Verify pregnancy status, age >= 65 yrs, and coronary artery disease." }, "citationRef": "ata-pregnancy-2017" },
+    { "id": "audit-spacing-brand-biotin", "label": { "fr": "Vérifier prise à jeun, espacement >= 4 h, constance de marque et biotine.", "en": "Confirm empty-stomach dosing, >= 4 h spacing, brand consistency, and biotin washout." }, "citationRef": "ata-hypothyroidism-2014" },
+    { "id": "plan-6-8wk-tsh-notify-md", "label": { "fr": "Planifier la TSH à 6–8 sem. (ou 4 sem. en grossesse) et aviser le prescripteur.", "en": "Schedule 6–8 wk TSH (4 wk in pregnancy) and notify prescriber." }, "citationRef": "opq-pl67" }
+  ],
+  "actionTemplates": [
+    { "id": "record-tsh-adjustment", "label": { "fr": "Consigner la TSH, l’ajustement de lévothyroxine et les conseils d’absorption au dossier local.", "en": "Document TSH, levothyroxine dose change, and absorption counseling in local chart." } },
+    { "id": "notify-prescriber-lab", "label": { "fr": "Transmettre l’avis d’ajustement et la requête de TSH de contrôle au médecin / IPS.", "en": "Send dose adjustment notice and follow-up TSH plan to physician / NP." } }
+  ],
+  "externalCatalogRefs": [
+    "appsq-boite-a-outils-hypot4"
+  ]
+}

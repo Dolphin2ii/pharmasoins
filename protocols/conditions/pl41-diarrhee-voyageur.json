@@ -1,0 +1,712 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-diarrhee-voyageur",
+  "title": {
+    "fr": "Diarrhée du voyageur — Prévoyage et prise en charge (PL 41 / PL 67)",
+    "en": "Travellers' Diarrhea — Standby Therapy & Management (Bill 41 / Bill 67)"
+  },
+  "framework": "PL41",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["medecine-des-voyages", "gastroenterologie", "infectiologie", "prevention"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche clinique en santé-voyage pour trier les signes de gravité (dysenterie, fièvre >= 38,5 °C, déshydratation sévère/choc, durée > 14 jours), prescrire le traitement de réserve prévoyage ou prendre en charge la diarrhée légère à modérée non compliquée : réhydratation orale (SRO), précautions du lopéramide et du sous-salicylate de bismuth, et choix entre azithromycine et ciprofloxacine selon la résistance régionale.",
+    "en": "Travel-health clinical pathway for triaging severe alarm signs (dysentery, fever >= 38.5 °C, severe dehydration/shock, > 14 days duration), prescribing pre-travel standby kits or treating uncomplicated mild-to-moderate illness: oral rehydration salts (ORS), loperamide and bismuth subsalicylate contraindications, and azithromycin vs ciprofloxacin selection based on regional resistance."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers l’urgence en présence de déshydratation sévère (anurie, hypotension, syncope orthostatique, confusion/léthargie, incapacité totale à boire), de diarrhée sanglante abondante avec instabilité ou de fièvre élevée avec prostration.",
+      "en": "Call 911 or refer immediately to the emergency department for severe dehydration (anuria, hypotension, orthostatic syncope, confusion/lethargy, inability to keep fluids down), profuse bloody stools with instability, or high fever with toxicity."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 hors des heures d’ouverture si l’hydratation orale est tolérée sans instabilité hémodynamique ou pour planifier une évaluation médicale post-voyage.",
+      "en": "Direct to Info-Santé 811 after hours when oral hydration is tolerated without hemodynamic instability or to arrange non-urgent post-travel medical follow-up."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from CATMAT Statement on Travellers' Diarrhea (CCDR 2015), INSPQ Santé-Voyage Guide, Health Canada fluoroquinolone safety notices, and OPQ Bill 67 practice guide (2026-10-14).",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-08"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "Dans le prolongement de la loi 41 et du projet de loi 67 (OPQ), le pharmacien peut évaluer le voyageur avant le départ ou au retour et prescrire une antibiothérapie de réserve ou ciblée ainsi que des mesures de réhydratation et de soutien lorsque les critères d’exclusion sont absents.",
+      "en": "Continuing Bill 41 into Québec Bill 67 (OPQ), pharmacists may assess travelers pre-departure or upon return and prescribe standby or targeted antibiotic therapy alongside oral rehydration and supportive care when exclusion criteria are absent."
+    },
+    "prerequisites": [
+      {
+        "id": "travel-risk-or-uncomplicated-td-verified",
+        "label": {
+          "fr": "Voyage prévu vers une destination à risque intermédiaire/élevé (trousse de réserve) ou diarrhée aiguë non sanglante et afébrile (<= 14 jours) sans signe de gravité.",
+          "en": "Planned travel to an intermediate/high-risk destination (standby kit) or acute non-bloody, afebrile post-travel diarrhea (<= 14 days) without alarm features."
+        },
+        "citationRef": "catmat-td-2015"
+      },
+      {
+        "id": "resistance-and-safety-screened",
+        "label": {
+          "fr": "Vérification de la destination (Asie du Sud/Sud-Est -> résistance aux fluoroquinolones), de l’âge, de la grossesse, des allergies et des interactions médicamenteuses (QT, cations, anticoagulants).",
+          "en": "Destination resistance profile (South/SE Asia fluoroquinolone resistance), age, pregnancy, allergies, and drug interactions (QT interval, divalent cations, anticoagulants) screened."
+        },
+        "citationRef": "inspq-sante-voyage"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "active-dysentery-high-fever-or-dehydration",
+        "label": {
+          "fr": "Dysenterie active (selles sanglantes/mucopurulentes), fièvre >= 38,5 °C ou déshydratation sévère/instabilité : évaluation médicale immédiate ou urgence requise; proscrire le lopéramide.",
+          "en": "Active dysentery (bloody/mucoid stools), fever >= 38.5 °C, or severe dehydration/instability: urgent medical or ED evaluation required; strictly withhold loperamide."
+        },
+        "citationRef": "catmat-td-2015"
+      },
+      {
+        "id": "persistent-over-14d-or-infant-under-2",
+        "label": {
+          "fr": "Diarrhée persistant > 14 jours post-voyage (bilan parasitaire/coproculture requis) ou enfant < 2 ans (risque de déshydratation rapide et contre-indication du lopéramide) : orientation médicale.",
+          "en": "Diarrhea persisting > 14 days post-travel (requires parasitic/stool workup) or child < 2 years (rapid dehydration risk and strict loperamide contraindication): medical referral required."
+        },
+        "citationRef": "inspq-sante-voyage"
+      },
+      {
+        "id": "post-travel-malaria-endemic-fever",
+        "label": {
+          "fr": "Fièvre au retour d’une zone impaludée (< 3 mois) : considérer comme une urgence médicale pour éliminer d’abord un paludisme grave.",
+          "en": "Fever after returning from a malaria-endemic area (< 3 months): treat as a medical emergency to rule out falciparum malaria first."
+        },
+        "citationRef": "inspq-sante-voyage"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner le contexte (prévoyage vs retour), la destination, l’absence de fièvre >= 38,5 °C/sang/déshydratation/durée > 14 j, la stratification grossesse/âge/allergie/QT et les consignes strictes d’usage des antibiotiques et du lopéramide.",
+        "en": "Document consultation context (pre-travel vs return), destination, absence of fever >= 38.5 °C/blood/dehydration/> 14 d duration, pregnancy/age/allergy/QT screen, and strict antibiotic/loperamide instructions."
+      },
+      {
+        "fr": "Remettre un plan écrit de réhydratation orale (SRO) et les critères d’arrêt du lopéramide ou de consultation médicale d’urgence à l’étranger ou au retour.",
+        "en": "Provide written ORS hydration plan and clear criteria for stopping loperamide or seeking urgent medical care abroad or upon return."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Réconciliation PL 41 -> PL 67 (Décrets 1340-2026 et 1341-2026 en vigueur le 2026-12-09; Guide OPQ 2026-10-14) : régime à double exception nommée MVL — Règle 30 (17 exceptions — traitement actif au retour) et Règle 31 (4 exceptions — trousse préventive prévoyage).",
+      "en": "Bill 41 -> Bill 67 reconciliation (Decrees 1340-2026 and 1341-2026 effective 2026-12-09; OPQ Guide 2026-10-14): dual named OTC exceptions — Rule 30 (17 exceptions — active post-travel care) and Rule 31 (4 exceptions — preventive pre-travel standby)."
+    }
+  },
+  "citations": [
+    {
+      "id": "catmat-td-2015",
+      "authority": "CCMTMV / ASPC",
+      "title": "Déclaration sur la diarrhée du voyageur — Comité consultatif de la médecine tropicale et de la médecine des voyages",
+      "url": "https://www.canada.ca/en/public-health/services/reports-publications/canada-communicable-disease-report-ccdr/monthly-issue/2015-41/ccdr-volume-41-11-november-5-2015/ccdr-volume-41-11-november-5-2015-statement-travellers-diarrhea.html",
+      "publishedDate": "2015-11-05"
+    },
+    {
+      "id": "inspq-sante-voyage",
+      "authority": "INSPQ",
+      "title": "Guide d’intervention santé-voyage — Diarrhée du voyageur",
+      "url": "https://www.inspq.qc.ca/sante-voyage/guide",
+      "publishedDate": "2025-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "weight_kg",
+      "type": "number",
+      "unit": "kg",
+      "label": { "fr": "Poids pédiatrique (kg)", "en": "Pediatric weight (kg)" },
+      "showWhen": { "ageMax": 17 }
+    },
+    {
+      "id": "consultation_context",
+      "type": "single-select",
+      "label": { "fr": "Contexte de la consultation", "en": "Consultation context" },
+      "options": [
+        { "value": "pre-travel-standby", "label": { "fr": "Prévoyage — évaluation pour trousse de réserve avant le départ", "en": "Pre-travel — assessment for standby travel kit" } },
+        { "value": "active-post-travel", "label": { "fr": "Diarrhée active en cours ou au retour de voyage", "en": "Active diarrhea during or after travel" } }
+      ]
+    },
+    {
+      "id": "post_travel_malaria_exposure_fever",
+      "type": "boolean",
+      "label": {
+        "fr": "Fièvre au retour d’une zone endémique du paludisme (< 3 mois) exigeant d’éliminer d’abord un paludisme à P. falciparum ?",
+        "en": "Fever after returning from a malaria-endemic zone (< 3 months) requiring immediate exclusion of P. falciparum malaria?"
+      }
+    },
+    {
+      "id": "severe_dehydration_or_shock",
+      "type": "boolean",
+      "label": {
+        "fr": "Signes de déshydratation sévère ou de choc (hypotension, syncope, confusion/léthargie, anurie, vomissements incoercibles empêchant l’hydratation orale) ?",
+        "en": "Signs of severe dehydration or shock (hypotension, syncope, confusion/lethargy, anuria, intractable vomiting preventing oral intake)?"
+      }
+    },
+    {
+      "id": "active_dysentery_or_high_fever",
+      "type": "boolean",
+      "label": {
+        "fr": "Épisode actif avec selles sanglantes/mucopurulentes (dysenterie) OU fièvre élevée >= 38,5 °C ?",
+        "en": "Active episode with bloody/mucoid stools (dysentery) OR high fever >= 38.5 °C?"
+      }
+    },
+    {
+      "id": "persistent_diarrhea_over_14d",
+      "type": "boolean",
+      "label": {
+        "fr": "Diarrhée persistant depuis plus de 14 jours (ou chronique au retour de voyage) ?",
+        "en": "Diarrhea persisting for more than 14 days (or chronic post-travel symptoms)?"
+      }
+    },
+    {
+      "id": "td_functional_severity",
+      "type": "single-select",
+      "label": { "fr": "Sévérité fonctionnelle (pour épisode actif ou seuil d’utilisation de la trousse)", "en": "Functional severity (active episode or standby trigger threshold)" },
+      "options": [
+        { "value": "mild-tolerable", "label": { "fr": "Légère — tolérable, n’empêche pas les activités prévues", "en": "Mild — tolerable, does not interfere with planned activities" } },
+        { "value": "moderate-distressing", "label": { "fr": "Modérée — incommodante, perturbe les activités", "en": "Moderate — distressing, interferes with planned activities" } },
+        { "value": "severe-incapacitating", "label": { "fr": "Sévère — incapacitante, force l’arrêt des activités", "en": "Severe — incapacitating, prevents planned activities" } }
+      ]
+    },
+    {
+      "id": "travel_region_south_se_asia",
+      "type": "boolean",
+      "label": {
+        "fr": "Destination en Asie du Sud ou du Sud-Est (prévalence élevée de Campylobacter résistant aux fluoroquinolones) ?",
+        "en": "Travel to South or Southeast Asia (high prevalence of fluoroquinolone-resistant Campylobacter)?"
+      }
+    },
+    {
+      "id": "pregnant_or_lactating",
+      "type": "single-select",
+      "label": { "fr": "Statut de grossesse ou d’allaitement", "en": "Pregnancy or lactation status" },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucune grossesse ni allaitement", "en": "Neither pregnant nor lactating" } },
+        { "value": "pregnant", "label": { "fr": "Grossesse en cours ou planifiée", "en": "Currently or planning pregnancy" } },
+        { "value": "lactating", "label": { "fr": "Allaitement en cours", "en": "Currently breastfeeding" } },
+        { "value": "not-applicable", "label": { "fr": "Non applicable", "en": "Not applicable" } }
+      ]
+    },
+    {
+      "id": "asa_allergy_or_reye_or_anticoagulant",
+      "type": "boolean",
+      "label": {
+        "fr": "Allergie à l’AAS/salicylés, prise d’anticoagulant/méthotrexate, insuffisance rénale grave ou âge < 18 ans (contre-indiquant le sous-salicylate de bismuth) ?",
+        "en": "ASA/salicylate allergy, anticoagulant/methotrexate use, severe renal impairment, or age < 18 years (contraindicating bismuth subsalicylate)?"
+      }
+    },
+    {
+      "id": "macrolide_allergy_or_qt_risk",
+      "type": "boolean",
+      "label": {
+        "fr": "Allergie aux macrolides ou allongement connu de l’intervalle QT / comédication à risque de torsades de pointes ?",
+        "en": "Macrolide allergy or known QT prolongation / concomitant torsades-risk medications?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "post-travel-malaria-fever-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Fièvre au retour d’une zone impaludée (< 3 mois) — URGENCE 911 / hôpital pour frottis sanguin immédiat afin d’éliminer un paludisme à P. falciparum.",
+        "en": "Fever returning from a malaria-endemic zone (< 3 months) — 911 / ED EMERGENCY for immediate blood smear to exclude P. falciparum malaria."
+      },
+      "when": { "questionId": "post_travel_malaria_exposure_fever", "equals": true },
+      "citationRef": "inspq-sante-voyage"
+    },
+    {
+      "code": "severe-dehydration-or-shock-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Déshydratation sévère, hypotension, confusion, anurie ou vomissements incoercibles — urgence 911 / hôpital immédiate.",
+        "en": "Severe dehydration, hypotension, confusion, anuria, or intractable vomiting — immediate 911 / ED referral."
+      },
+      "when": { "questionId": "severe_dehydration_or_shock", "equals": true },
+      "citationRef": "catmat-td-2015"
+    },
+    {
+      "code": "active-dysentery-or-high-fever",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Selles sanglantes (dysenterie) ou fièvre >= 38,5 °C — évaluation médicale le jour même (exclure paludisme si zone endémique) et INTERDICTION STRICTE du lopéramide.",
+        "en": "Bloody stools (dysentery) or fever >= 38.5 °C — same-day medical evaluation (rule out malaria if endemic travel) and STRICTLY AVOID loperamide."
+      },
+      "when": { "questionId": "active_dysentery_or_high_fever", "equals": true },
+      "citationRef": "catmat-td-2015"
+    },
+    {
+      "code": "infant-under-2-diarrhea",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Enfant de moins de 2 ans — évaluation médicale rapide requise; le lopéramide et le sous-salicylate de bismuth sont strictement contre-indiqués.",
+        "en": "Child under 2 years of age — prompt medical evaluation required; both loperamide and bismuth subsalicylate are strictly contraindicated."
+      },
+      "when": { "questionId": "age_years", "lte": 1.99 },
+      "citationRef": "inspq-sante-voyage"
+    },
+    {
+      "code": "persistent-diarrhea-over-14d",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Diarrhée persistant > 14 jours post-voyage — référence médicale pour recherche de parasites (Giardia, Cryptosporidium, Entamoeba) et coproculture.",
+        "en": "Diarrhea persisting > 14 days post-travel — medical referral for parasitic stool testing (Giardia, Cryptosporidium, Entamoeba) and enteric culture."
+      },
+      "when": { "questionId": "persistent_diarrhea_over_14d", "equals": true },
+      "citationRef": "catmat-td-2015"
+    },
+    {
+      "code": "bismuth-salicylate-contraindication",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Éviter le sous-salicylate de bismuth (grossesse, < 18 ans / risque de syndrome de Reye, allergie AAS ou anticoagulant).",
+        "en": "Avoid bismuth subsalicylate (pregnancy, < 18 years / Reye syndrome risk, ASA allergy, or anticoagulant therapy)."
+      },
+      "when": { "questionId": "asa_allergy_or_reye_or_anticoagulant", "equals": true },
+      "citationRef": "catmat-td-2015"
+    },
+    {
+      "code": "macrolide-allergy-qt-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Allergie aux macrolides ou risque d’allongement QT : éviter l’azithromycine; évaluer la ciprofloxacine (si adulte non enceinte hors Asie du Sud/Sud-Est) ou le bismuth/SRO, sinon référer.",
+        "en": "Macrolide allergy or QT-prolongation risk: avoid azithromycin; evaluate ciprofloxacin (if non-pregnant adult outside South/SE Asia) or bismuth/ORS, otherwise refer medically."
+      },
+      "when": { "questionId": "macrolide_allergy_or_qt_risk", "equals": true },
+      "citationRef": "catmat-td-2015"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "catmat-td-severity-and-antibiotic-index",
+      "name": {
+        "fr": "Indice CCMTMV de sévérité et d’indication antibiotique (Diarrhée du voyageur)",
+        "en": "CATMAT Travellers' Diarrhea Severity & Antibiotic Selection Index"
+      },
+      "description": {
+        "fr": "Stratifie l’impact fonctionnel, les signes invasifs (sang/fièvre) et la résistance régionale (Asie du Sud/Sud-Est) pour guider l’hydratation, le lopéramide et l’antibiothérapie.",
+        "en": "Stratifies functional impairment, invasive features (blood/fever), and regional resistance (South/SE Asia) to guide hydration, loperamide safety, and antibiotic selection."
+      },
+      "citationRef": "catmat-td-2015",
+      "items": [
+        {
+          "id": "td-impact-moderate",
+          "questionId": "td_functional_severity",
+          "label": { "fr": "Impact modéré sur les activités (+2)", "en": "Moderate impact on travel activities (+2)" },
+          "points": 2,
+          "when": { "questionId": "td_functional_severity", "equals": "moderate-distressing" }
+        },
+        {
+          "id": "td-impact-severe",
+          "questionId": "td_functional_severity",
+          "label": { "fr": "Impact sévère / incapacitant (+4)", "en": "Severe / incapacitating impact (+4)" },
+          "points": 4,
+          "when": { "questionId": "td_functional_severity", "equals": "severe-incapacitating" }
+        },
+        {
+          "id": "td-invasive-blood-fever",
+          "questionId": "active_dysentery_or_high_fever",
+          "label": { "fr": "Selles sanglantes ou fièvre >= 38,5 °C (+3)", "en": "Bloody stools or fever >= 38.5 °C (+3)" },
+          "points": 3,
+          "when": { "questionId": "active_dysentery_or_high_fever", "equals": true }
+        },
+        {
+          "id": "td-south-se-asia-fq-res",
+          "questionId": "travel_region_south_se_asia",
+          "label": { "fr": "Asie du Sud / Sud-Est : azithromycine obligatoire (+1)", "en": "South / Southeast Asia: azithromycin mandatory (+1)" },
+          "points": 1,
+          "when": { "questionId": "travel_region_south_se_asia", "equals": true }
+        }
+      ],
+      "bands": [
+        {
+          "id": "td-mild-band",
+          "minScore": 0,
+          "maxScore": 1,
+          "label": { "fr": "Forme légère (score 0 à 1)", "en": "Mild illness (score 0 to 1)" },
+          "recommendation": {
+            "fr": "SRO en priorité; lopéramide (si >= 2 ans et sans fièvre/sang) ou sous-salicylate de bismuth (si adulte sans contre-indication). Antibiotique non requis.",
+            "en": "Prioritize ORS; consider loperamide (if >= 2 yr and afebrile/non-bloody) or bismuth subsalicylate (if eligible adult). Antibiotics not needed."
+          }
+        },
+        {
+          "id": "td-moderate-standby-band",
+          "minScore": 2,
+          "maxScore": 3,
+          "label": { "fr": "Forme modérée (score 2 à 3)", "en": "Moderate illness (score 2 to 3)" },
+          "recommendation": {
+            "fr": "SRO + antibiothérapie ciblée ou de réserve (azithromycine préférée, surtout en Asie du Sud/Sud-Est) +/- lopéramide si non sanglante et afébrile.",
+            "en": "ORS + standby/targeted antibiotic (azithromycin preferred, mandatory in South/SE Asia) +/- loperamide only if non-bloody and afebrile."
+          }
+        },
+        {
+          "id": "td-severe-invasive-band",
+          "minScore": 4,
+          "maxScore": 10,
+          "label": { "fr": "Forme sévère ou invasive (score >= 4)", "en": "Severe or invasive presentation (score >= 4)" },
+          "recommendation": {
+            "fr": "Azithromycine privilégiée + SRO; évaluation médicale rapide si épisode actif, et INTERDICTION du lopéramide si fièvre >= 38,5 °C ou sang dans les selles.",
+            "en": "Azithromycin preferred + ORS; prompt medical assessment if active illness, and STRICTLY NO loperamide if fever >= 38.5 °C or bloody stools."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-911-shock-dehydration",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence 911 — déshydratation sévère, choc ou fièvre post-voyage en zone palustre", "en": "911 emergency — severe dehydration, shock, or post-travel malaria-zone fever" },
+      "rationale": {
+        "fr": "Instabilité hémodynamique, anurie, confusion ou fièvre au retour d’une zone impaludée (< 3 mois) : urgence hospitalière immédiate (réanimation IV / frottis palustre).",
+        "en": "Hemodynamic instability, anuria, confusion, or fever returning from a malaria-endemic zone (< 3 months): immediate emergency care (IV resuscitation / STAT malaria smear)."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "catmat-td-2015"
+    },
+    {
+      "id": "refer-active-dysentery-fever-or-infant",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même (dysenterie, fièvre >= 38,5 °C ou âge < 2 ans)", "en": "Same-day medical referral (dysentery, fever >= 38.5 °C, or age < 2 yr)" },
+      "rationale": {
+        "fr": "Infection entérique invasive potentielle, besoin d’exclure un paludisme si fièvre au retour d’une zone à risque, ou risque élevé de déshydratation pédiatrique; proscrire le lopéramide.",
+        "en": "Potential invasive enteric infection, need to exclude malaria if febrile post-travel, or pediatric dehydration risk; strictly avoid loperamide."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "catmat-td-2015"
+    },
+    {
+      "id": "refer-persistent-diarrhea-over-14d",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Référence médicale — diarrhée persistante > 14 jours (bilan parasitaire)", "en": "Medical referral — persistent diarrhea > 14 days (parasitic workup)" },
+      "rationale": {
+        "fr": "Au-delà de 14 jours, une parasitose (Giardia, Cryptosporidium, amibiase), une colite post-antibiotique ou une malabsorption post-infectieuse doit être explorée par coproculture et examen ovules/parasites.",
+        "en": "Beyond 14 days, parasitic infection (Giardia, Cryptosporidium, amebiasis), C. difficile, or post-infectious enteropathy requires stool ova/parasites and medical workup."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-72h" }] },
+      "citationRef": "inspq-sante-voyage"
+    },
+    {
+      "id": "refer-macrolide-allergy-high-risk",
+      "priority": 35,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Référence médicale — allergie macrolide / QT avec Asie du Sud/Sud-Est, grossesse ou < 18 ans", "en": "Medical referral — macrolide allergy / QT risk in South/SE Asia, pregnancy, or age < 18 yr" },
+      "rationale": {
+        "fr": "L’azithromycine est contre-indiquée alors que les fluoroquinolones sont inefficaces (Asie du Sud/Sud-Est) ou contre-indiquées (grossesse, < 18 ans) : coordination médicale requise.",
+        "en": "Azithromycin is contraindicated while fluoroquinolones are ineffective (South/SE Asia) or contraindicated (pregnancy, < 18 yr): physician coordination required."
+      },
+      "when": {
+        "all": [
+          { "questionId": "macrolide_allergy_or_qt_risk", "equals": true }
+        ],
+        "any": [
+          { "questionId": "travel_region_south_se_asia", "equals": true },
+          { "questionId": "pregnant_or_lactating", "equals": "pregnant" },
+          { "questionId": "age_years", "lte": 17.99 }
+        ]
+      },
+      "citationRef": "catmat-td-2015"
+    },
+    {
+      "id": "supportive-mild-td",
+      "priority": 36,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Diarrhée légère non compliquée — SRO et traitement symptomatique sans antibiotique", "en": "Uncomplicated mild TD — ORS and symptomatic care without antibiotics" },
+      "rationale": {
+        "fr": "La diarrhée du voyageur légère guérit spontanément en 3 à 5 jours; l’antibiotique n’est pas requis. Privilégier SRO et lopéramide (ou sous-salicylate de bismuth si adulte éligible).",
+        "en": "Mild TD is self-limiting within 3 to 5 days; antibiotics are unnecessary. Prioritize ORS and loperamide (or bismuth subsalicylate if eligible adult)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "consultation_context", "equals": "active-post-travel" },
+          { "questionId": "td_functional_severity", "equals": "mild-tolerable" },
+          { "questionId": "active_dysentery_or_high_fever", "equals": false },
+          { "questionId": "severe_dehydration_or_shock", "equals": false },
+          { "questionId": "persistent_diarrhea_over_14d", "equals": false },
+          { "questionId": "post_travel_malaria_exposure_fever", "equals": false },
+          { "questionId": "age_years", "gte": 2 }
+        ]
+      },
+      "citationRef": "catmat-td-2015"
+    },
+    {
+      "id": "macrolide-allergy-non-asia-adult-alternative",
+      "priority": 37,
+      "outcome": "adjust-therapy",
+      "label": { "fr": "Allergie macrolide / QT (adulte hors Asie, non enceinte) — alternative ciprofloxacine ou bismuth", "en": "Macrolide allergy / QT (non-Asia, non-pregnant adult) — ciprofloxacin or bismuth alternative" },
+      "rationale": {
+        "fr": "Chez l’adulte >= 18 ans non enceinte voyageant hors Asie du Sud/Sud-Est : substituer l’azithromycine par ciprofloxacine (après vérification QT/tendon/allaitement) ou sous-salicylate de bismuth + SRO.",
+        "en": "In non-pregnant adults >= 18 yr outside South/SE Asia: substitute azithromycin with ciprofloxacin (after QT/tendon/lactation safety check) or bismuth subsalicylate + ORS."
+      },
+      "when": {
+        "all": [
+          { "questionId": "macrolide_allergy_or_qt_risk", "equals": true },
+          { "questionId": "travel_region_south_se_asia", "equals": false },
+          { "questionId": "pregnant_or_lactating", "in": ["none", "lactating", "not-applicable"] },
+          { "questionId": "age_years", "gte": 18 },
+          { "questionId": "active_dysentery_or_high_fever", "equals": false },
+          { "questionId": "severe_dehydration_or_shock", "equals": false },
+          { "questionId": "persistent_diarrhea_over_14d", "equals": false },
+          { "questionId": "post_travel_malaria_exposure_fever", "equals": false },
+          { "questionId": "consultation_context", "in": ["pre-travel-standby", "active-post-travel"] }
+        ]
+      },
+      "citationRef": "catmat-td-2015"
+    },
+    {
+      "id": "prescribe-pretravel-standby-kit",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Prescrire la trousse de réserve prévoyage (SRO + azithromycine +/- lopéramide/bismuth)", "en": "Prescribe pre-travel standby kit (ORS + azithromycin +/- loperamide/bismuth)" },
+      "rationale": {
+        "fr": "Évaluation prévoyage sans drapeau rouge ni allergie macrolide : fournir SRO, azithromycine de réserve et conseils d’amorce uniquement si diarrhée modérée à sévère.",
+        "en": "Pre-travel assessment without exclusions or macrolide allergy: supply ORS, standby azithromycin, and clear self-treatment criteria for moderate-to-severe TD."
+      },
+      "when": {
+        "all": [
+          { "questionId": "consultation_context", "equals": "pre-travel-standby" },
+          { "questionId": "active_dysentery_or_high_fever", "equals": false },
+          { "questionId": "severe_dehydration_or_shock", "equals": false },
+          { "questionId": "persistent_diarrhea_over_14d", "equals": false },
+          { "questionId": "post_travel_malaria_exposure_fever", "equals": false },
+          { "questionId": "age_years", "gte": 2 },
+          { "questionId": "macrolide_allergy_or_qt_risk", "equals": false }
+        ]
+      },
+      "citationRef": "catmat-td-2015"
+    },
+    {
+      "id": "treat-active-moderate-noninvasive-td",
+      "priority": 50,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Traiter une diarrhée active modérée/sévère non sanglante et afébrile (SRO + azithromycine)", "en": "Treat active moderate/severe afebrile non-bloody TD (ORS + azithromycin)" },
+      "rationale": {
+        "fr": "Diarrhée active <= 14 j perturbant les activités sans fièvre >= 38,5 °C, sang ni allergie macrolide : réhydratation orale et cure courte d’azithromycine.",
+        "en": "Active TD <= 14 d impairing activities without fever >= 38.5 °C, blood, or macrolide allergy: initiate ORS and short-course azithromycin."
+      },
+      "when": {
+        "all": [
+          { "questionId": "consultation_context", "equals": "active-post-travel" },
+          { "questionId": "active_dysentery_or_high_fever", "equals": false },
+          { "questionId": "severe_dehydration_or_shock", "equals": false },
+          { "questionId": "persistent_diarrhea_over_14d", "equals": false },
+          { "questionId": "post_travel_malaria_exposure_fever", "equals": false },
+          { "questionId": "age_years", "gte": 2 },
+          { "questionId": "macrolide_allergy_or_qt_risk", "equals": false },
+          { "questionId": "td_functional_severity", "in": ["moderate-distressing", "severe-incapacitating"] }
+        ]
+      },
+      "citationRef": "catmat-td-2015"
+    },
+    {
+      "id": "complete-td-triage-before-prescribing",
+      "priority": 95,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Compléter le triage (contexte, drapeaux rouges, destination et âge) avant de prescrire", "en": "Complete TD triage (context, red flags, destination, and age) before prescribing" },
+      "rationale": {
+        "fr": "Évaluation incomplète : vérifier le contexte (prévoyage vs retour), exclure sang/fièvre >= 38,5 °C/déshydratation sévère/durée > 14 j et valider la destination avant toute prescription.",
+        "en": "Incomplete assessment: verify consultation context, rule out bloody stools/fever >= 38.5 °C/severe dehydration/> 14 d duration, and confirm destination resistance before prescribing."
+      },
+      "when": { "fallback": true },
+      "citationRef": "catmat-td-2015"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "ors-oral-rehydration-salts",
+      "line": "supportive",
+      "population": "all",
+      "medicationInn": "Oral rehydration salts (WHO low-osmolarity ORS)",
+      "route": "PO",
+      "regimen": {
+        "fr": "Reconstituer 1 sachet selon le mode d’emploi dans 1 L d’eau potable/embouteillée; boire à petites gorgées fréquentes après chaque selle liquide",
+        "en": "Dissolve 1 packet per label instructions in 1 L safe/bottled water; sip small frequent volumes after every loose stool"
+      },
+      "duration": { "fr": "Toute la durée de la diarrhée", "en": "Throughout diarrheal illness" },
+      "cautions": {
+        "fr": "Mesure essentielle à tout âge, particulièrement chez le jeune enfant, la femme enceinte et l’aîné; jeter la solution après 24 h (ou 12 h à température ambiante).",
+        "en": "Cornerstone at all ages, especially in young children, pregnancy, and older adults; discard prepared solution after 24 h (12 h unrefrigerated)."
+      },
+      "citationRef": "catmat-td-2015"
+    },
+    {
+      "id": "azithromycin-adult-td",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Azithromycin",
+      "route": "PO",
+      "regimen": {
+        "fr": "500 mg PO DIE x 3 jours OU dose unique de 1 000 mg PO x 1 (fractionnée si nausées; privilégier 3 j si dysenterie/fièvre en voyage)",
+        "en": "500 mg PO once daily x 3 days OR single dose 1,000 mg PO x 1 (split if nausea; prefer 3-day course for febrile/dysenteric standby)"
+      },
+      "duration": { "fr": "1 à 3 jours", "en": "1 to 3 days" },
+      "maxDose": { "fr": "1 000 mg dose unique ou 500 mg/jour x 3 j", "en": "1,000 mg single dose or 500 mg/day x 3 d" },
+      "cautions": {
+        "fr": "Premier choix absolu pour l’Asie du Sud/Sud-Est (résistance du Campylobacter aux fluoroquinolones) et option privilégiée durant la grossesse si antibiothérapie requise; vérifier l’intervalle QT.",
+        "en": "Mandatory first choice for South/Southeast Asia (fluoroquinolone-resistant Campylobacter) and preferred option in pregnancy when antibiotic needed; screen QT prolongation."
+      },
+      "citationRef": "catmat-td-2015"
+    },
+    {
+      "id": "azithromycin-pediatric-td",
+      "line": "first-line",
+      "population": "pediatric",
+      "medicationInn": "Azithromycin",
+      "route": "PO",
+      "regimen": {
+        "fr": "10 mg/kg/jour PO DIE x 3 jours (>= 6 mois)",
+        "en": "10 mg/kg/day PO once daily x 3 days (>= 6 months)"
+      },
+      "duration": { "fr": "3 jours", "en": "3 days" },
+      "maxDose": { "fr": "Max 500 mg par jour", "en": "Max 500 mg per day" },
+      "cautions": {
+        "fr": "Option antibiotique privilégiée en pédiatrie; orienter rapidement vers un médecin si l’enfant est âgé de < 2 ans, très léthargique ou présente du sang/fièvre.",
+        "en": "Preferred pediatric antibiotic choice; seek immediate medical care if child is < 2 years, lethargic, or has bloody stools/fever."
+      },
+      "citationRef": "inspq-sante-voyage"
+    },
+    {
+      "id": "ciprofloxacin-adult-alternative-td",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Ciprofloxacin",
+      "route": "PO",
+      "regimen": {
+        "fr": "500 mg PO BID x 1 à 3 jours (ou 750 mg PO dose unique) — HORS Asie du Sud/Sud-Est uniquement",
+        "en": "500 mg PO twice daily x 1 to 3 days (or 750 mg PO single dose) — OUTSIDE South/Southeast Asia only"
+      },
+      "duration": { "fr": "1 à 3 jours", "en": "1 to 3 days" },
+      "cautions": {
+        "fr": "MISES EN GARDE SANTÉ CANADA : tendinopathie/rupture tendineuse, neuropathie périphérique, effets SNC, allongement QT, dysglycémie et photosensibilité; CONTRE-INDIQUÉ durant la grossesse et < 18 ans; espacer des cations (fer, calcium, magnésium, bismuth).",
+        "en": "HEALTH CANADA WARNINGS: tendinopathy/tendon rupture, peripheral neuropathy, CNS toxicity, QT prolongation, dysglycemia, and photosensitivity; CONTRAINDICATED in pregnancy and < 18 yr; separate from iron/calcium/magnesium/bismuth."
+      },
+      "citationRef": "catmat-td-2015"
+    },
+    {
+      "id": "loperamide-symptomatic-td",
+      "line": "supportive",
+      "population": "adult",
+      "medicationInn": "Loperamide",
+      "route": "PO",
+      "regimen": {
+        "fr": "4 mg PO initialement, puis 2 mg PO après chaque selle liquide (max 8 mg/jour en automédication; max 16 mg/jour si prescrit) pendant <= 48 h",
+        "en": "4 mg PO initially, then 2 mg PO after each loose stool (max 8 mg/day OTC or 16 mg/day supervised) for <= 48 h"
+      },
+      "duration": { "fr": "Max 48 heures", "en": "Max 48 hours" },
+      "maxDose": { "fr": "Max 8 à 16 mg/jour", "en": "Max 8 to 16 mg/day" },
+      "cautions": {
+        "fr": "CONTRE-INDICATION ABSOLUE si fièvre >= 38,5 °C, selles sanglantes/dysenterie ou enfant < 2 ans; éviter chez < 12 ans sans avis médical. Cesser si aucune amélioration après 48 h ou douleur abdominale intense.",
+        "en": "STRICTLY CONTRAINDICATED if fever >= 38.5 °C, bloody stools/dysentery, or child < 2 yr; avoid in children < 12 yr without MD advice. Stop if unimproved after 48 h or severe abdominal pain occurs."
+      },
+      "citationRef": "catmat-td-2015"
+    },
+    {
+      "id": "bismuth-subsalicylate-td",
+      "line": "supportive",
+      "population": "adult",
+      "medicationInn": "Bismuth subsalicylate",
+      "route": "PO",
+      "regimen": {
+        "fr": "Traitement léger : 524 mg (2 comprimés) PO q30–60 min PRN (max 8 doses/j); Prévention courte (< 3 sem.) : 524 mg PO QID aux repas et coucher",
+        "en": "Mild relief: 524 mg (2 tablets) PO q30–60 min PRN (max 8 doses/day); Short prevention (< 3 wk): 524 mg PO QID with meals & bedtime"
+      },
+      "duration": { "fr": "Max 2 jours (traitement) ou <= 3 semaines (prévention)", "en": "Max 2 days (treatment) or <= 3 weeks (prevention)" },
+      "cautions": {
+        "fr": "ÉVITER durant la grossesse, chez les < 18 ans (syndrome de Reye), en allergie à l’AAS/salicylés, sous anticoagulants ou en IR grave. Prévenir de la coloration noire bénigne des selles/langue (à distinguer d’un véritable méléna); espacer des fluoroquinolones.",
+        "en": "AVOID in pregnancy, < 18 yr (Reye syndrome), ASA/salicylate allergy, anticoagulants, or severe renal failure. Warn about harmless black tongue/stools (distinguish from true melena GI bleeding); separate from fluoroquinolones."
+      },
+      "citationRef": "catmat-td-2015"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "safe-food-and-water-hygiene",
+      "label": {
+        "fr": "Hygiène alimentaire et hydrique (« bouillir, cuire, peler ou oublier ») : consommer uniquement de l’eau embouteillée scellée ou bouillie, éviter glaçons, crudités non pelées et laitages non pasteurisés, et laver les mains fréquemment.",
+        "en": "Food and water precautions ('boil it, cook it, peel it, or forget it'): drink sealed bottled or boiled water only, avoid ice cubes, unpeeled produce, and unpasteurized dairy, and wash hands often."
+      },
+      "citationRef": "inspq-sante-voyage"
+    },
+    {
+      "id": "rehydration-and-gentle-diet",
+      "label": {
+        "fr": "Prioriser la réhydratation orale précoce (SRO); reprendre progressivement une alimentation légère (riz, bananes, craquelins, bouillons) tout en évitant alcool, caféine et produits très gras ou laitiers en phase aiguë.",
+        "en": "Start oral rehydration early (ORS); resume bland foods gradually (rice, bananas, crackers, broth) while limiting alcohol, caffeine, and greasy or dairy-heavy foods acutely."
+      },
+      "citationRef": "catmat-td-2015"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-48h-active-td",
+      "timeframe": { "fr": "24 à 48 heures après le début du traitement", "en": "24 to 48 hours after initiating therapy" },
+      "criteria": {
+        "fr": "Diminution de la fréquence des selles, tolérance adéquate des liquides oraux et apyrexie.",
+        "en": "Reduced stool frequency, adequate oral fluid retention, and absence of fever."
+      },
+      "actionIfNotImproved": {
+        "fr": "Consulter un médecin sans délai si aggravation, apparition de sang/fièvre >= 38,5 °C, signes de déshydratation ou persistance > 48 h malgré l’antibiothérapie.",
+        "en": "Seek prompt medical assessment if symptoms worsen, blood or fever >= 38.5 °C develops, dehydration worsens, or diarrhea persists > 48 h despite antibiotics."
+      },
+      "citationRef": "catmat-td-2015"
+    },
+    {
+      "id": "followup-post-travel-14d",
+      "timeframe": { "fr": "Au retour ou si durée > 14 jours", "en": "Upon return or if duration exceeds 14 days" },
+      "criteria": {
+        "fr": "Résolution complète des symptômes digestifs et absence de fièvre dans les 3 mois suivant le retour d’une zone tropicale.",
+        "en": "Complete resolution of GI symptoms and absence of fever within 3 months after tropical travel."
+      },
+      "actionIfNotImproved": {
+        "fr": "Orientation médicale pour examen des selles (parasites/culture) si > 14 jours; urgence immédiate si fièvre post-voyage en zone impaludée.",
+        "en": "Medical referral for stool ova/parasites and culture if > 14 days; immediate emergency care for fever after malaria-zone travel."
+      },
+      "citationRef": "inspq-sante-voyage"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "exclude-dysentery-fever-14d-under2",
+      "label": { "fr": "Exclure selles sanglantes, fièvre >= 38,5 °C, déshydratation sévère, durée > 14 j et enfant < 2 ans.", "en": "Screen out bloody stools, fever >= 38.5 °C, severe dehydration, duration > 14 d, and child < 2 yr." },
+      "citationRef": "catmat-td-2015"
+    },
+    {
+      "id": "select-antibiotic-by-resistance-and-cautions",
+      "label": { "fr": "Privilégier l’azithromycine (obligatoire en Asie du Sud/Sud-Est) et vérifier les alertes des fluoroquinolones.", "en": "Prioritize azithromycin (mandatory in South/SE Asia) and review fluoroquinolone safety cautions." },
+      "citationRef": "catmat-td-2015"
+    },
+    {
+      "id": "counsel-loperamide-bismuth-and-ors",
+      "label": { "fr": "Insister sur la SRO, proscrire le lopéramide si fièvre/sang/< 2 ans et vérifier les CI du bismuth (Reye/grossesse/AAS).", "en": "Emphasize ORS, forbid loperamide if fever/blood/< 2 yr, and screen bismuth CI (Reye/pregnancy/ASA)." },
+      "citationRef": "inspq-sante-voyage"
+    }
+  ],
+  "actionTemplates": [
+    { "id": "record-td-travel-assessment", "label": { "fr": "Consigner la destination, les facteurs de gravité et la prescription au dossier chiffré local.", "en": "Document travel itinerary, alarm-sign screen, and prescription in local encrypted chart." } },
+    { "id": "provide-standby-action-card", "label": { "fr": "Remettre la fiche écrite d’auto-traitement en voyage (SRO, seuil antibiotique et interdiction du lopéramide si fièvre/sang).", "en": "Provide written travel self-treatment action card (ORS, antibiotic triggers, and loperamide fever/blood bans)." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-diarrhee-du-voyageur"
+  ]
+}

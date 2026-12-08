@@ -1,0 +1,672 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-prophylaxie-cytoprotectrice-ains",
+  "title": {
+    "fr": "Prophylaxie cytoprotectrice chez les patients à risque sous AINS (PL 41 / PL 67)",
+    "en": "Gastroprotective Prophylaxis in High-Risk NSAID Patients (Bill 41 / Bill 67)"
+  },
+  "framework": "PL41",
+  "category": "prevention-prophylaxis",
+  "clinicalDomains": ["gastroenterologie", "prevention", "rhumatologie", "geriatrie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Évaluation et prévention des complications gastro-intestinales induites par les AINS selon l’INESSS : dépistage d’urgence 911 d’hémorragie digestive (hématémèse, méléna, syncope), exclusion des AINS si ulcère actif, DFGe < 30 mL/min ou grossesse >= 20 semaines, stratification déterministe du risque GI, choix d’IPP (pantoprazole si clopidogrel / CYP2C19), contre-indication absolue du misoprostol en grossesse et réévaluation vers la déprescription.",
+    "en": "INESSS-grounded evaluation and prevention of NSAID-induced GI complications: 911 emergency detection of acute GI bleeding (hematemesis, melena, syncope), NSAID avoidance in active PUD, eGFR < 30 mL/min, or pregnancy >= 20 weeks, deterministic GI risk stratification, PPI selection (pantoprazole over omeprazole with clopidogrel / CYP2C19), strict misoprostol pregnancy ban, and NSAID/PPI minimization."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers l’urgence devant tout signe d’hémorragie digestive aiguë (hématémèse / vomissements marc de café, méléna / selles noires goudronneuses, rectorragie, syncope, hypotension ou douleur épigastrique brutale transfixiante).",
+      "en": "Call 911 or send immediately to the emergency department for any acute GI bleeding sign (hematemesis / coffee-ground emesis, melena / black tarry stools, hematochezia, syncope, hypotension, or sudden severe epigastric pain)."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 hors des heures d’ouverture en l’absence de saignement ou de douleur aiguë grave afin d’obtenir un triage infirmier.",
+      "en": "Direct to Info-Santé 811 after hours when acute bleeding or severe pain is absent for interim nurse triage."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from INESSS/CdM NSAID Optimal Use Algorithm, INESSS/CdM PPI Optimal Use Principles, Health Canada pregnancy NSAID safety communication (>= 20 weeks), and OPQ Bill 67 practice guide (2026-10-14).",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-08"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "Dans le prolongement de la loi 41 et du cadre élargi du projet de loi 67 (OPQ), le pharmacien peut prescrire une prophylaxie cytoprotectrice par IPP chez un patient admissible exposé à un AINS (ou optimiser le schéma vers un IPP sécuritaire) après exclusion des saignements actifs et contre-indications.",
+      "en": "Continuing Bill 41 into Québec Bill 67 (OPQ), pharmacists may prescribe PPI gastroprotection for eligible at-risk NSAID patients (or adjust gastroprotection for CYP2C19 safety) after ruling out active GI bleeding and contraindications."
+    },
+    "prerequisites": [
+      {
+        "id": "verified-nsaid-or-low-dose-asa-exposure",
+        "label": {
+          "fr": "Exposition actuelle ou prévue à un AINS systémique (ou combinaison à risque GI élevé) ne pouvant être remplacée d’emblée par l’acétaminophène ou un traitement topique/non pharmacologique.",
+          "en": "Active or planned systemic NSAID therapy (or high-risk antiplatelet combination) that cannot immediately be replaced by acetaminophen, topical NSAIDs, or non-pharmacologic therapy."
+        },
+        "citationRef": "inesss-ains-algo"
+      },
+      {
+        "id": "gi-risk-and-interaction-stratified",
+        "label": {
+          "fr": "Stratification des facteurs de risque GI (âge >= 65 ans, ulcère antérieur, dose élevée d’AINS, AAS/antiplaquettaire, anticoagulant, corticostéroïde, ISRS), du risque CV et de l’interaction clopidogrel-CYP2C19.",
+          "en": "Stratification of GI risk factors (age >= 65 yr, prior ulcer, high-dose NSAID, ASA/antiplatelet, anticoagulant, corticosteroid, SSRI), CV risk, and clopidogrel-CYP2C19 interaction."
+        },
+        "citationRef": "inesss-principes-ipp"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "active-gi-bleed-or-active-pud",
+        "label": {
+          "fr": "Saignement digestif actif (urgence 911) ou ulcère gastroduodénal actif non guéri : proscrire tout AINS et orienter immédiatement vers un médecin.",
+          "en": "Active GI hemorrhage (911 emergency) or unhealed active peptic ulcer disease: strictly stop all NSAIDs and refer medically."
+        },
+        "citationRef": "inesss-ains-algo"
+      },
+      {
+        "id": "ckd-egfr-under-30-or-pregnancy-20w",
+        "label": {
+          "fr": "Insuffisance rénale grave (DFGe < 30 mL/min) ou grossesse >= 20 semaines : les AINS systémiques sont contre-indiqués/à éviter et le misoprostol est formellement proscrit pendant toute la grossesse.",
+          "en": "Severe CKD (eGFR < 30 mL/min) or pregnancy >= 20 weeks: avoid systemic NSAIDs, and strictly forbid misoprostol throughout all trimesters of pregnancy."
+        },
+        "citationRef": "inesss-ains-algo"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner l’indication de l’AINS, les tentatives d’alternative/minimisation, le score de risque GI, l’absence de saignement/ulcère actif/grossesse/IR grave, le dépistage clopidogrel-CYP2C19, l’IPP prescrit et la date de réévaluation pour déprescription.",
+        "en": "Document NSAID indication, deprescribing/alternative review, GI risk score, exclusion of active bleed/PUD/pregnancy/CKD, clopidogrel-CYP2C19 check, prescribed PPI, and planned deprescribing reassessment date."
+      },
+      {
+        "fr": "Transmettre au médecin traitant ou à l’IPS l’avis de gastroprotection amorcée ou la recommandation d’arrêt de l’AINS chez un patient à risque.",
+        "en": "Notify treating physician or NP of initiated PPI gastroprotection or recommendation to discontinue/replace NSAID in high-risk patients."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Réconciliation PL 41 -> PL 67 (Décrets 1340-2026 et 1341-2026 en vigueur le 2026-12-09; Guide OPQ 2026-10-14) : Règle 31 (prophylaxie cytoprotectrice par IPP), Règle 38 (substitution RGAM oméprazole -> pantoprazole sous clopidogrel) et Règle 33 (déprescription d’IPP à l’arrêt de l’AINS).",
+      "en": "Bill 41 -> Bill 67 reconciliation (Decrees 1340-2026 & 1341-2026 effective 2026-12-09; OPQ Guide 2026-10-14): Rule 31 (preventive PPI initiation), Rule 38 (RGAM omeprazole -> pantoprazole switch with clopidogrel), and Rule 33 (PPI deprescribing once NSAID stops)."
+    }
+  },
+  "citations": [
+    {
+      "id": "inesss-ains-algo",
+      "authority": "INESSS",
+      "title": "Algorithme d’utilisation des anti-inflammatoires non stéroïdiens (AINS)",
+      "url": "https://www.inesss.qc.ca/publications/repertoire-des-publications/publication/algorithme-dutilisation-des-anti-inflammatoires-non-steroidiens.html",
+      "publishedDate": "2010-03-31"
+    },
+    {
+      "id": "inesss-principes-ipp",
+      "authority": "INESSS",
+      "title": "Principes d’usage optimal des inhibiteurs de la pompe à protons (IPP)",
+      "url": "https://www.inesss.qc.ca/publications/repertoire-des-publications/publication/usage-optimal-a-long-terme-des-inhibiteurs-de-la-pompe-a-protons.html",
+      "publishedDate": "2010-03-31"
+    },
+    {
+      "id": "health-canada-nsaid-pregnancy-20w",
+      "authority": "Santé Canada",
+      "title": "Labelling update regarding the use of non-steroidal anti-inflammatory drugs (NSAIDs) beyond 20 weeks of pregnancy",
+      "url": "https://recalls-rappels.canada.ca/en/alert-recall/labelling-update-regarding-use-non-steroidal-anti-inflammatory-drugs-nsaids-beyond-20",
+      "publishedDate": "2021-06-08"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "acute_gi_bleed_symptoms",
+      "type": "boolean",
+      "label": {
+        "fr": "Signes d’hémorragie digestive aiguë (hématémèse, méléna/selles noires goudronneuses, syncope, hypotension ou douleur épigastrique sévère) ?",
+        "en": "Signs of acute GI bleed (hematemesis, melena/black tarry stools, syncope, hypotension, or sudden severe epigastric pain)?"
+      }
+    },
+    {
+      "id": "active_pud_or_severe_ckd",
+      "type": "boolean",
+      "label": {
+        "fr": "Ulcère gastroduodénal actif, insuffisance rénale grave (DFGe < 30 mL/min) ou insuffisance cardiaque décompensée (contre-indiquant les AINS) ?",
+        "en": "Active peptic ulcer disease, severe CKD (eGFR < 30 mL/min), or decompensated heart failure (contraindicating NSAIDs)?"
+      }
+    },
+    {
+      "id": "pregnancy_status",
+      "type": "single-select",
+      "label": { "fr": "Statut de grossesse ou potentiel de grossesse", "en": "Pregnancy or childbearing potential status" },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucune grossesse", "en": "Not pregnant" } },
+        { "value": "under-20w", "label": { "fr": "Grossesse < 20 semaines (misoprostol proscrit; éviter AINS)", "en": "Pregnancy < 20 weeks (misoprostol strictly banned; avoid NSAIDs)" } },
+        { "value": "ge-20w", "label": { "fr": "Grossesse >= 20 semaines (AINS systémiques et misoprostol proscrits)", "en": "Pregnancy >= 20 weeks (systemic NSAIDs and misoprostol strictly contraindicated)" } },
+        { "value": "not-applicable", "label": { "fr": "Non applicable", "en": "Not applicable" } }
+      ]
+    },
+    {
+      "id": "moderate_ckd_or_triple_whammy",
+      "type": "boolean",
+      "label": {
+        "fr": "IRC modérée (DFGe 30–59 mL/min), « triple whammy » (AINS + IECA/ARA + diurétique), lithium, méthotrexate ou HTA non maîtrisée ?",
+        "en": "Moderate CKD (eGFR 30–59 mL/min), 'triple whammy' (NSAID + ACEi/ARB + diuretic), lithium, methotrexate, or uncontrolled HTN?"
+      }
+    },
+    {
+      "id": "prior_ulcer_history",
+      "type": "single-select",
+      "label": { "fr": "Antécédent d’ulcère gastroduodénal", "en": "Prior history of peptic ulcer disease" },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucun antécédent d’ulcère", "en": "No prior ulcer" } },
+        { "value": "uncomplicated", "label": { "fr": "Ulcère antérieur non compliqué", "en": "Prior uncomplicated ulcer" } },
+        { "value": "complicated", "label": { "fr": "Ulcère antérieur compliqué (hémorragie ou perforation)", "en": "Prior complicated ulcer (bleed or perforation)" } }
+      ]
+    },
+    {
+      "id": "high_dose_or_dual_nsaid",
+      "type": "boolean",
+      "label": {
+        "fr": "AINS à dose élevée (ou prise concomitante de plus d’un AINS incluant l’AAS anti-inflammatoire) ?",
+        "en": "High-dose NSAID regimen (or concurrent use of multiple NSAIDs)?"
+      }
+    },
+    {
+      "id": "concurrent_asa_or_antiplatelet",
+      "type": "boolean",
+      "label": {
+        "fr": "Prise concomitante d’AAS à faible dose ou d’un antiplaquettaire (clopidogrel, prasugrel, ticagrélor) ?",
+        "en": "Concurrent low-dose ASA or antiplatelet agent (clopidogrel, prasugrel, ticagrelor)?"
+      }
+    },
+    {
+      "id": "concurrent_clopidogrel",
+      "type": "boolean",
+      "label": {
+        "fr": "Le patient prend-il spécifiquement du CLOPIDOGREL (exigeant d’éviter oméprazole/ésoméprazole via CYP2C19) ?",
+        "en": "Is the patient specifically taking CLOPIDOGREL (requiring avoidance of omeprazole/esomeprazole via CYP2C19)?"
+      }
+    },
+    {
+      "id": "concurrent_anticoagulant",
+      "type": "boolean",
+      "label": {
+        "fr": "Prise concomitante d’un anticoagulant oral (warfarine, apixaban, rivaroxaban, dabigatran, édoxaban) ou héparine ?",
+        "en": "Concurrent oral anticoagulant (warfarin, apixaban, rivaroxaban, dabigatran, edoxaban) or heparin?"
+      }
+    },
+    {
+      "id": "concurrent_corticosteroid",
+      "type": "boolean",
+      "label": {
+        "fr": "Prise concomitante d’un corticostéroïde systémique (ex. prednisone) ?",
+        "en": "Concurrent systemic corticosteroid (e.g., prednisone)?"
+      }
+    },
+    {
+      "id": "concurrent_ssri",
+      "type": "boolean",
+      "label": {
+        "fr": "Prise concomitante d’un ISRS ou IRSN (citalopram, sertraline, venlafaxine, etc.) ?",
+        "en": "Concurrent SSRI or SNRI (citalopram, sertraline, venlafaxine, etc.)?"
+      }
+    },
+    {
+      "id": "low_cardiovascular_risk",
+      "type": "boolean",
+      "label": {
+        "fr": "Risque cardiovasculaire faible (absence de coronaropathie, AVC/ICT, MAP ou IC, permettant d’envisager le célécoxib si très haut risque GI) ?",
+        "en": "Low cardiovascular risk (no CAD, stroke/TIA, PAD, or HF, allowing consideration of celecoxib if very high GI risk)?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "acute-gi-bleed-911",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Hémorragie digestive aiguë suspectée (hématémèse, méléna, syncope, choc) — urgence 911 immédiate et arrêt immédiat de tout AINS.",
+        "en": "Suspected acute GI bleed (hematemesis, melena, syncope, shock) — immediate 911 emergency and stop all NSAIDs immediately."
+      },
+      "when": { "questionId": "acute_gi_bleed_symptoms", "equals": true },
+      "citationRef": "inesss-ains-algo"
+    },
+    {
+      "code": "active-pud-or-ckd-egfr-under-30",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Ulcère actif ou DFGe < 30 mL/min / IC décompensée — proscrire tout AINS systémique et orienter vers le médecin pour prise en charge et analgésie sécuritaire.",
+        "en": "Active PUD or eGFR < 30 mL/min / decompensated HF — strictly avoid all systemic NSAIDs and refer to physician for safe analgesia and ulcer management."
+      },
+      "when": { "questionId": "active_pud_or_severe_ckd", "equals": true },
+      "citationRef": "inesss-ains-algo"
+    },
+    {
+      "code": "pregnancy-20w-nsaid-avoidance",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Grossesse >= 20 semaines — AINS systémiques (toxicité rénale fœtale/oligohydramnios/canal artériel) et misoprostol (abortif) formellement contre-indiqués.",
+        "en": "Pregnancy >= 20 weeks — systemic NSAIDs (fetal renal toxicity/oligohydramnios/ductus closure) and misoprostol (abortifacient) strictly contraindicated."
+      },
+      "when": { "questionId": "pregnancy_status", "equals": "ge-20w" },
+      "citationRef": "health-canada-nsaid-pregnancy-20w"
+    },
+    {
+      "code": "pregnancy-under-20w-misoprostol-ban",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Grossesse < 20 semaines — MISOPROSTOL STRICTEMENT CONTRE-INDIQUÉ; éviter aussi les AINS systémiques et orienter vers le médecin/obstétricien pour analgésie sécuritaire.",
+        "en": "Pregnancy < 20 weeks — MISOPROSTOL STRICTLY CONTRAINDICATED; avoid systemic NSAIDs and refer to physician/obstetrician for pregnancy-safe analgesia."
+      },
+      "when": { "questionId": "pregnancy_status", "equals": "under-20w" },
+      "citationRef": "health-canada-nsaid-pregnancy-20w"
+    },
+    {
+      "code": "moderate-ckd-triple-whammy-htn-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "ALERTE RÉNAL/CV (DFGe 30–59, « triple whammy » AINS + IECA/ARA + diurétique, lithium, méthotrexate ou HTA non maîtrisée) : éviter l’AINS systémique et aviser le médecin.",
+        "en": "RENAL/CV ALERT (eGFR 30–59, 'triple whammy' NSAID + ACEi/ARB + diuretic, lithium, methotrexate, or uncontrolled HTN): avoid systemic NSAID and notify physician."
+      },
+      "when": { "questionId": "moderate_ckd_or_triple_whammy", "equals": true },
+      "citationRef": "inesss-ains-algo"
+    },
+    {
+      "code": "clopidogrel-cyp2c19-ppi-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Prise de clopidogrel : ÉVITER l’oméprazole et l’ésoméprazole (inhibition CYP2C19 diminuant l’activation du clopidogrel); prescrire plutôt le pantoprazole.",
+        "en": "Concurrent clopidogrel: AVOID omeprazole and esomeprazole (CYP2C19 inhibition impairs clopidogrel activation); prescribe pantoprazole instead."
+      },
+      "when": { "questionId": "concurrent_clopidogrel", "equals": true },
+      "citationRef": "inesss-principes-ipp"
+    },
+    {
+      "code": "anticoagulant-nsaid-bleed-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Anticoagulant + AINS : risque majeur d’hémorragie digestive et systémique — éviter l’AINS si possible; si indispensable, associer obligatoirement un IPP et aviser le médecin.",
+        "en": "Anticoagulant + NSAID: major GI and systemic bleeding hazard — avoid NSAIDs whenever possible; if unavoidable, mandatory PPI gastroprotection and MD notification."
+      },
+      "when": { "questionId": "concurrent_anticoagulant", "equals": true },
+      "citationRef": "inesss-ains-algo"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "inesss-nsaid-gi-risk",
+      "name": {
+        "fr": "Score déterministe de risque gastro-intestinal sous AINS (INESSS)",
+        "en": "Deterministic NSAID Gastrointestinal Risk Stratifier (INESSS)"
+      },
+      "description": {
+        "fr": "Additionne les facteurs de risque GI : âge >= 65 ans (+1), dose élevée/double AINS (+1), AAS/antiplaquettaire (+1), anticoagulant (+1), corticostéroïde (+1), ISRS (+1), ulcère non compliqué (+1) et ulcère compliqué (+2). Risque élevé = ulcère compliqué ou >= 2 facteurs.",
+        "en": "Sums GI risk factors: age >= 65 yr (+1), high-dose/dual NSAID (+1), ASA/antiplatelet (+1), anticoagulant (+1), corticosteroid (+1), SSRI (+1), uncomplicated ulcer (+1), and complicated ulcer (+2). High risk = prior complicated ulcer OR >= 2 risk factors."
+      },
+      "citationRef": "inesss-ains-algo",
+      "items": [
+        {
+          "id": "gi-age-65-plus",
+          "questionId": "age_years",
+          "label": { "fr": "Âge >= 65 ans (+1)", "en": "Age >= 65 years (+1)" },
+          "points": 1,
+          "when": { "questionId": "age_years", "gte": 65 }
+        },
+        {
+          "id": "gi-high-dose-nsaid",
+          "questionId": "high_dose_or_dual_nsaid",
+          "label": { "fr": "Dose élevée d’AINS ou double AINS (+1)", "en": "High-dose NSAID or dual NSAID (+1)" },
+          "points": 1,
+          "when": { "questionId": "high_dose_or_dual_nsaid", "equals": true }
+        },
+        {
+          "id": "gi-asa-antiplatelet",
+          "questionId": "concurrent_asa_or_antiplatelet",
+          "label": { "fr": "AAS faible dose ou antiplaquettaire concomitant (+1)", "en": "Concurrent low-dose ASA or antiplatelet (+1)" },
+          "points": 1,
+          "when": { "questionId": "concurrent_asa_or_antiplatelet", "equals": true }
+        },
+        {
+          "id": "gi-anticoagulant",
+          "questionId": "concurrent_anticoagulant",
+          "label": { "fr": "Anticoagulant oral concomitant (+1)", "en": "Concurrent oral anticoagulant (+1)" },
+          "points": 1,
+          "when": { "questionId": "concurrent_anticoagulant", "equals": true }
+        },
+        {
+          "id": "gi-corticosteroid",
+          "questionId": "concurrent_corticosteroid",
+          "label": { "fr": "Corticostéroïde systémique concomitant (+1)", "en": "Concurrent systemic corticosteroid (+1)" },
+          "points": 1,
+          "when": { "questionId": "concurrent_corticosteroid", "equals": true }
+        },
+        {
+          "id": "gi-ssri",
+          "questionId": "concurrent_ssri",
+          "label": { "fr": "ISRS / IRSN concomitant (+1)", "en": "Concurrent SSRI / SNRI (+1)" },
+          "points": 1,
+          "when": { "questionId": "concurrent_ssri", "equals": true }
+        },
+        {
+          "id": "gi-prior-uncomplicated-ulcer",
+          "questionId": "prior_ulcer_history",
+          "label": { "fr": "Antécédent d’ulcère non compliqué (+1)", "en": "Prior uncomplicated ulcer (+1)" },
+          "points": 1,
+          "when": { "questionId": "prior_ulcer_history", "equals": "uncomplicated" }
+        },
+        {
+          "id": "gi-prior-complicated-ulcer",
+          "questionId": "prior_ulcer_history",
+          "label": { "fr": "Antécédent d’ulcère compliqué — hémorragie/perforation (+2)", "en": "Prior complicated ulcer — bleed/perforation (+2)" },
+          "points": 2,
+          "when": { "questionId": "prior_ulcer_history", "equals": "complicated" }
+        }
+      ],
+      "bands": [
+        {
+          "id": "gi-risk-low",
+          "minScore": 0,
+          "maxScore": 0,
+          "label": { "fr": "Risque GI faible (0 facteur)", "en": "Low GI risk (0 risk factors)" },
+          "recommendation": {
+            "fr": "Prophylaxie par IPP non requise de routine; utiliser l’AINS à la dose minimale efficace pour la plus courte durée possible et viser la déprescription.",
+            "en": "Routine PPI prophylaxis not required; use NSAID at lowest effective dose for shortest duration and reassess for deprescribing."
+          }
+        },
+        {
+          "id": "gi-risk-moderate",
+          "minScore": 1,
+          "maxScore": 1,
+          "label": { "fr": "Risque GI modéré (1 facteur de risque)", "en": "Moderate GI risk (1 risk factor)" },
+          "recommendation": {
+            "fr": "Envisager d’abord le remplacement de l’AINS; si l’AINS demeure requis, amorcer une gastroprotection par IPP (pantoprazole 20–40 mg ou oméprazole 20 mg DIE sauf clopidogrel) ou célécoxib si faible risque CV.",
+            "en": "First attempt NSAID replacement/minimization; if NSAID stays essential, start PPI gastroprotection (pantoprazole 20–40 mg or omeprazole 20 mg daily unless on clopidogrel) or celecoxib if low CV risk."
+          }
+        },
+        {
+          "id": "gi-risk-high",
+          "minScore": 2,
+          "maxScore": 10,
+          "label": { "fr": "Risque GI élevé (ulcère compliqué ou >= 2 facteurs)", "en": "High GI risk (complicated ulcer or >= 2 factors)" },
+          "recommendation": {
+            "fr": "ÉVITER les AINS non sélectifs; remplacer par acétaminophène/topique ou, si indispensable et risque CV faible, célécoxib + IPP. Si MCV établie, IC ou HTA non maîtrisée : proscrire TOUT AINS systémique.",
+            "en": "AVOID non-selective NSAIDs; substitute acetaminophen/topical or, if essential and low CV risk, celecoxib + PPI. In established CVD, HF, or uncontrolled HTN, avoid ALL systemic NSAIDs."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-911-gi-bleed",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence 911 — hémorragie digestive aiguë suspectée", "en": "911 emergency — suspected acute GI hemorrhage" },
+      "rationale": {
+        "fr": "Hématémèse, méléna, syncope ou douleur épigastrique aiguë grave : cesser immédiatement l’AINS et appeler le 911.",
+        "en": "Hematemesis, melena, syncope, or acute severe epigastric pain: discontinue NSAID immediately and call 911."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "inesss-ains-algo"
+    },
+    {
+      "id": "refer-active-pud-ckd-or-pregnancy-20w",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même et éviction des AINS (ulcère actif, DFGe < 30 ou grossesse >= 20 sem.)", "en": "Same-day medical referral & NSAID avoidance (active PUD, eGFR < 30, or pregnancy >= 20 wk)" },
+      "rationale": {
+        "fr": "Contre-indication absolue aux AINS systémiques; cessez l’AINS, proscrire le misoprostol si grossesse et orienter vers le médecin pour alternative sécuritaire et prise en charge.",
+        "en": "Absolute contraindication to systemic NSAIDs; stop NSAID, strictly forbid misoprostol in pregnancy, and refer for safe analgesia and ulcer/obstetric management."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "inesss-ains-algo"
+    },
+    {
+      "id": "refer-pregnancy-under-20w",
+      "priority": 25,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Référence médicale — grossesse < 20 sem. (éviter AINS, misoprostol proscrit)", "en": "Medical referral — pregnancy < 20 wk (avoid NSAIDs, misoprostol strictly banned)" },
+      "rationale": {
+        "fr": "En grossesse < 20 semaines, privilégier les alternatives sans AINS et obtenir une révision médicale/obstétricale plutôt que d’amorcer célécoxib + IPP; misoprostol formellement proscrit.",
+        "en": "In pregnancy < 20 weeks, avoid initiating celecoxib + PPI and refer for physician/obstetric analgesic review; misoprostol is strictly contraindicated."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-72h" }] },
+      "citationRef": "health-canada-nsaid-pregnancy-20w"
+    },
+    {
+      "id": "high-gi-risk-celecoxib-ppi-or-deprescribe",
+      "priority": 30,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Risque GI élevé (>= 2 ou ulcère compliqué) — IPP obligatoire (pantoprazole si clopidogrel) + célécoxib si CV faible / déprescrire l’AINS", "en": "High GI risk (>= 2 or complicated ulcer) — mandatory PPI (pantoprazole if clopidogrel) + celecoxib if low CV risk / deprescribe NSAID" },
+      "rationale": {
+        "fr": "Risque GI élevé : privilégier l’arrêt de l’AINS; si indispensable et faible risque CV, célécoxib + IPP (pantoprazole si clopidogrel). Si MCV, IC ou HTA non maîtrisée : éviter TOUT AINS systémique.",
+        "en": "High GI risk: prioritize stopping NSAID; if essential and low CV risk, celecoxib + PPI (pantoprazole with clopidogrel). If established CVD, HF, or uncontrolled HTN: avoid ALL systemic NSAIDs."
+      },
+      "when": {
+        "all": [
+          { "calculatorId": "inesss-nsaid-gi-risk", "gte": 2 },
+          { "questionId": "acute_gi_bleed_symptoms", "equals": false },
+          { "questionId": "active_pud_or_severe_ckd", "equals": false },
+          { "questionId": "pregnancy_status", "in": ["none", "not-applicable"] },
+          { "questionId": "age_years", "gte": 18 },
+          { "questionId": "concurrent_clopidogrel", "in": [true, false] },
+          { "questionId": "low_cardiovascular_risk", "in": [true, false] }
+        ]
+      },
+      "citationRef": "inesss-ains-algo"
+    },
+    {
+      "id": "moderate-gi-risk-ppi-gastroprotection",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Risque GI modéré (1 facteur) — prescrire la gastroprotection par IPP (pantoprazole/oméprazole) et minimiser l’AINS", "en": "Moderate GI risk (1 factor) — prescribe PPI gastroprotection (pantoprazole/omeprazole) and minimize NSAID" },
+      "rationale": {
+        "fr": "Présence d’un facteur de risque GI modéré : prescrire pantoprazole 20–40 mg DIE (obligatoire si clopidogrel) ou oméprazole 20 mg DIE durant la prise de l’AINS tout en visant la dose minimale.",
+        "en": "One moderate GI risk factor present: initiate pantoprazole 20–40 mg daily (mandatory if on clopidogrel) or omeprazole 20 mg daily during NSAID therapy while minimizing NSAID dose/duration."
+      },
+      "when": {
+        "all": [
+          { "calculatorId": "inesss-nsaid-gi-risk", "equals": 1 },
+          { "questionId": "acute_gi_bleed_symptoms", "equals": false },
+          { "questionId": "active_pud_or_severe_ckd", "equals": false },
+          { "questionId": "pregnancy_status", "in": ["none", "not-applicable"] },
+          { "questionId": "age_years", "gte": 18 },
+          { "questionId": "concurrent_clopidogrel", "in": [true, false] },
+          { "questionId": "low_cardiovascular_risk", "in": [true, false] }
+        ]
+      },
+      "citationRef": "inesss-principes-ipp"
+    },
+    {
+      "id": "low-gi-risk-nsaid-minimization",
+      "priority": 50,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Risque GI faible (0 facteur) — IPP non requis; minimisation et déprescription de l’AINS", "en": "Low GI risk (0 factors) — PPI not required; NSAID dose minimization and deprescribing" },
+      "rationale": {
+        "fr": "Aucun facteur de risque GI identifié : éviter la surprescription d’IPP; maintenir l’AINS à la dose minimale efficace pour une durée brève et substituer par acétaminophène ou topique dès que possible.",
+        "en": "No GI risk factors identified: avoid unnecessary PPI therapy; keep NSAID at lowest effective dose for shortest duration and step down to acetaminophen or topical options when feasible."
+      },
+      "when": {
+        "all": [
+          { "questionId": "acute_gi_bleed_symptoms", "equals": false },
+          { "questionId": "active_pud_or_severe_ckd", "equals": false },
+          { "questionId": "pregnancy_status", "in": ["none", "not-applicable"] },
+          { "questionId": "concurrent_clopidogrel", "in": [true, false] },
+          { "questionId": "low_cardiovascular_risk", "in": [true, false] },
+          { "questionId": "prior_ulcer_history", "equals": "none" },
+          { "questionId": "high_dose_or_dual_nsaid", "equals": false },
+          { "questionId": "concurrent_asa_or_antiplatelet", "equals": false },
+          { "questionId": "concurrent_anticoagulant", "equals": false },
+          { "questionId": "concurrent_corticosteroid", "equals": false },
+          { "questionId": "concurrent_ssri", "equals": false },
+          { "questionId": "age_years", "gte": 18 },
+          { "questionId": "age_years", "lte": 64.99 }
+        ]
+      },
+      "citationRef": "inesss-principes-ipp"
+    },
+    {
+      "id": "complete-gi-bleed-and-risk-screening",
+      "priority": 95,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Compléter le dépistage (saignement GI, DFGe/ulcère, grossesse, facteurs de risque et clopidogrel)", "en": "Complete GI bleeding, renal/PUD, pregnancy, risk-factor, and clopidogrel screening" },
+      "rationale": {
+        "fr": "Évaluation incomplète : exclure tout saignement actif, ulcère actif, DFGe < 30 mL/min et grossesse, puis recueillir l’ensemble des facteurs de risque GI avant de prescrire un IPP.",
+        "en": "Incomplete screening: rule out active GI bleed, active PUD, eGFR < 30 mL/min, and pregnancy, and complete all GI risk items plus clopidogrel check before prescribing."
+      },
+      "when": { "fallback": true },
+      "citationRef": "inesss-ains-algo"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "pantoprazole-ppi-gastroprotection",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Pantoprazole",
+      "route": "PO",
+      "regimen": {
+        "fr": "20 mg à 40 mg PO DIE (30 à 60 minutes avant le déjeuner)",
+        "en": "20 mg to 40 mg PO once daily (30 to 60 minutes before breakfast)"
+      },
+      "duration": { "fr": "Strictement limitée à la durée de l’exposition à l’AINS", "en": "Strictly limited to duration of NSAID exposure" },
+      "maxDose": { "fr": "40 mg/jour en prophylaxie AINS", "en": "40 mg/day for NSAID prophylaxis" },
+      "cautions": {
+        "fr": "IPP privilégié chez les patients sous CLOPIDOGREL (inhibition CYP2C19 minimale comparée à l’oméprazole). Réévaluer pour déprescrire dès l’arrêt de l’AINS.",
+        "en": "Preferred PPI in patients taking CLOPIDOGREL (minimal CYP2C19 inhibition vs omeprazole). Reassess and deprescribe once NSAID therapy ends."
+      },
+      "citationRef": "inesss-principes-ipp"
+    },
+    {
+      "id": "omeprazole-ppi-gastroprotection",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Omeprazole",
+      "route": "PO",
+      "regimen": {
+        "fr": "20 mg PO DIE (30 à 60 minutes avant le déjeuner)",
+        "en": "20 mg PO once daily (30 to 60 minutes before breakfast)"
+      },
+      "duration": { "fr": "Durée de la prise d’AINS uniquement", "en": "Duration of NSAID therapy only" },
+      "maxDose": { "fr": "20 mg/jour en prophylaxie AINS", "en": "20 mg/day for NSAID prophylaxis" },
+      "cautions": {
+        "fr": "PROSCRIRE en association avec le CLOPIDOGREL (inhibition du CYP2C19 réduisant l’effet antiplaquettaire; utiliser plutôt le pantoprazole). Espacer les sels de fer/vitamine B12 si usage prolongé.",
+        "en": "AVOID with CLOPIDOGREL (CYP2C19 inhibition impairs clopidogrel activation; switch to pantoprazole). Monitor B12/magnesium/iron absorption with prolonged courses."
+      },
+      "citationRef": "inesss-principes-ipp"
+    },
+    {
+      "id": "celecoxib-plus-ppi-high-gi-low-cv",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Celecoxib + Pantoprazole",
+      "route": "PO",
+      "regimen": {
+        "fr": "Célécoxib 100 mg PO BID (ou 200 mg DIE) + pantoprazole 40 mg PO DIE — si très haut risque GI ET faible risque CV",
+        "en": "Celecoxib 100 mg PO BID (or 200 mg daily) + pantoprazole 40 mg PO daily — if very high GI risk AND low CV risk"
+      },
+      "duration": { "fr": "Durée la plus courte possible avec réévaluation périodique", "en": "Shortest possible duration with periodic reassessment" },
+      "cautions": {
+        "fr": "Contre-indiqué si allergie aux sulfamidés, MCV établie/AVC/IC/HTA non maîtrisée (éviter TOUT AINS systémique en haut risque CV), DFGe < 30 mL/min ou grossesse >= 20 sem. L’ajout d’AAS annule l’épargne GI.",
+        "en": "Contraindicated in sulfonamide allergy, established CVD/stroke/HF/uncontrolled HTN (avoid ALL systemic NSAIDs at high CV risk), eGFR < 30 mL/min, or pregnancy >= 20 wk. Concurrent ASA negates COX-2 GI sparing."
+      },
+      "citationRef": "inesss-ains-algo"
+    },
+    {
+      "id": "misoprostol-non-pregnant-caution",
+      "line": "special-population",
+      "population": "adult",
+      "medicationInn": "Misoprostol (strictly non-pregnant; PPI preferred)",
+      "route": "PO",
+      "regimen": {
+        "fr": "200 mcg PO BID à QID avec aliments (rarement utilisé en raison des diarrhées/crampes; IPP nettement mieux toléré)",
+        "en": "200 mcg PO BID to QID with food (rarely preferred due to diarrhea/cramps; PPIs far better tolerated)"
+      },
+      "duration": { "fr": "Durée de l’AINS chez un patient non susceptible d’être enceint", "en": "Duration of NSAID in patients with zero pregnancy potential" },
+      "cautions": {
+        "fr": "CONTRE-INDICATION ABSOLUE EN GROSSESSE (agent abortif/utérotonique et malformations fœtales) et chez toute personne en âge de procréer sans contraception hautement efficace confirmée.",
+        "en": "ABSOLUTE CONTRAINDICATION IN PREGNANCY (abortifacient/uterotonic and fetal malformation hazard) and in anyone of childbearing potential lacking verified reliable contraception."
+      },
+      "citationRef": "inesss-ains-algo"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "nsaid-minimization-and-deprescribing",
+      "label": {
+        "fr": "Minimisation et déprescription : privilégier d’abord l’acétaminophène, les topiques (diclofénac gel) et la physiothérapie/exercice; cesser l’AINS et l’IPP prophylactique dès que la douleur aiguë est résolue.",
+        "en": "Stewardship and deprescribing: favor acetaminophen, topical NSAIDs (diclofenac gel), and physiotherapy/exercise first; stop both the NSAID and preventive PPI once acute pain resolves."
+      },
+      "citationRef": "inesss-principes-ipp"
+    },
+    {
+      "id": "gi-bleed-symptom-counseling",
+      "label": {
+        "fr": "Éviter l’automédication par d’autres AINS en vente libre (ibuprofène, naproxène, AAS), limiter l’alcool et consulter d’urgence en cas de selles noires, vomissements sanglants ou douleur gastrique persistante.",
+        "en": "Avoid adding OTC NSAIDs (ibuprofen, naproxen, ASA), limit alcohol, and seek emergency care immediately for black stools, bloody emesis, or persistent epigastric pain."
+      },
+      "citationRef": "inesss-ains-algo"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-gi-tolerance-2-4w",
+      "timeframe": { "fr": "2 à 4 semaines après l’amorce de la gastroprotection", "en": "2 to 4 weeks after initiating gastroprotection" },
+      "criteria": {
+        "fr": "Absence de dyspepsie, de douleur épigastrique ou de signe de saignement digestif, et observance à l’IPP.",
+        "en": "Absence of dyspepsia, epigastric pain, or occult/overt GI bleeding, with verified PPI adherence."
+      },
+      "actionIfNotImproved": {
+        "fr": "Suspendre l’AINS et référer au médecin si symptômes gastriques persistants; composer le 911 si méléna ou hématémèse.",
+        "en": "Hold NSAID and refer to physician for persistent dyspepsia; call 911 immediately for melena or hematemesis."
+      },
+      "citationRef": "inesss-ains-algo"
+    },
+    {
+      "id": "followup-ppi-deprescribing-nsaid-stop",
+      "timeframe": { "fr": "À l’arrêt de l’AINS (ou tous les 3 à 6 mois si traitement chronique)", "en": "Upon NSAID discontinuation (or every 3–6 months if chronic)" },
+      "criteria": {
+        "fr": "Réévaluation de la nécessité de poursuivre l’AINS et arrêt ou sevrage de l’IPP en l’absence d’autre indication.",
+        "en": "Reassessment of ongoing NSAID necessity and stopping or tapering the PPI if no independent indication exists."
+      },
+      "actionIfNotImproved": {
+        "fr": "Envisager un sevrage progressif (demi-dose ou aux 2 jours pendant 2–4 semaines) si l’IPP était pris > 8 semaines pour éviter l’hyperacidité rebond.",
+        "en": "Consider gradual PPI taper (step-down or alternate-day for 2–4 weeks) if used > 8 weeks to avoid rebound acid hypersecretion."
+      },
+      "citationRef": "inesss-principes-ipp"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "exclude-bleed-pud-ckd-pregnancy20",
+      "label": { "fr": "Exclure hémorragie digestive active (911), ulcère actif, DFGe < 30 mL/min et grossesse >= 20 sem.", "en": "Rule out active GI bleed (911), active PUD, eGFR < 30 mL/min, and pregnancy >= 20 wk." },
+      "citationRef": "inesss-ains-algo"
+    },
+    {
+      "id": "calculate-gi-risk-and-screen-clopidogrel",
+      "label": { "fr": "Stratifier le score GI (haut risque = ulcère compliqué ou >= 2 facteurs) et éviter l’oméprazole sous clopidogrel.", "en": "Calculate GI risk score (high = complicated ulcer or >= 2 factors) and avoid omeprazole with clopidogrel." },
+      "citationRef": "inesss-principes-ipp"
+    },
+    {
+      "id": "enforce-misoprostol-ban-and-deprescribing",
+      "label": { "fr": "Rappeler l’interdiction absolue du misoprostol en grossesse et planifier la déprescription de l’AINS/IPP.", "en": "Enforce strict misoprostol pregnancy ban and plan NSAID/PPI minimization and deprescribing." },
+      "citationRef": "inesss-ains-algo"
+    }
+  ],
+  "actionTemplates": [
+    { "id": "record-gi-prophylaxis-plan", "label": { "fr": "Consigner le score GI, l’absence de clopidogrel/grossesse et l’IPP choisi au dossier chiffré local.", "en": "Record GI risk score, clopidogrel/pregnancy checks, and selected PPI regimen in local encrypted chart." } },
+    { "id": "notify-prescriber-ains-ipp", "label": { "fr": "Transmettre l’avis de gastroprotection (ou de retrait de l’AINS) au médecin traitant / IPS.", "en": "Send gastroprotection notice (or NSAID discontinuation alert) to treating physician / NP." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-prophylaxie-cytoprotectrice-chez-les-partients-a-risque"
+  ]
+}

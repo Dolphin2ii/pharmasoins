@@ -1,0 +1,571 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl67-prophylaxie-pre-exposition-vih",
+  "title": {
+    "fr": "Prophylaxie préexposition au VIH — PrEP (PL 67)",
+    "en": "HIV Pre-Exposure Prophylaxis — PrEP (Bill 67)"
+  },
+  "framework": "PL67",
+  "category": "prevention-prophylaxis",
+  "clinicalDomains": ["infectiologie", "prevention", "sante-sexuelle"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Démarche structurée pour évaluer l’admissibilité à la prophylaxie préexposition au VIH (PrEP), repérer toute exposition récente < 72 h exigeant plutôt une prophylaxie postexposition d’urgence (PPE) ou une primo-infection aiguë, prescrire les bilans biologiques préalables et encadrer le TDF/FTC, le TAF/FTC ou le cabotégravir sous le projet de loi 67.",
+    "en": "Structured pathway to evaluate HIV pre-exposure prophylaxis (PrEP) eligibility, detect recent < 72 h exposures requiring urgent post-exposure prophylaxis (PEP) or acute HIV seroconversion, order baseline laboratory prerequisites, and manage TDF/FTC, TAF/FTC, or cabotegravir under Bill 67."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer le 911 ou diriger immédiatement vers l’urgence en cas d’agression sexuelle aiguë, de syndrome méningé ou de toxicité systémique grave. Pour toute exposition à haut risque datant de moins de 72 heures, orienter sans délai le jour même vers une urgence ou une clinique désignée pour amorcer une PPE.",
+      "en": "Call 911 or go immediately to the emergency department for acute sexual assault trauma, meningeal signs, or severe systemic toxicity. For any high-risk exposure within 72 hours, arrange immediate same-day ED or designated clinic evaluation for urgent PEP."
+    },
+    "infoSanteGuidance": {
+      "fr": "Contacter Info-Santé 811 hors des heures d’ouverture pour localiser une clinique ou une urgence offrant rapidement l’évaluation de la PPE (< 72 h) ou du dépistage ITSS.",
+      "en": "Contact Info-Santé 811 after hours to locate rapid access to urgent PEP (< 72 h) or STI assessment services."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from MSSS Québec PrEP guide (2019) and 2025 PEP guide, CMAJ 2025 Canadian HIV PrEP/PEP guideline update, BC-CfE October 2025 PrEP guidance, CATIE resources, Health Canada PrEP product monographs, and OPQ Bill 67 standards.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL67",
+    "activeLawSummary": {
+      "fr": "Dans le cadre des activités élargies du projet de loi 67, le pharmacien peut évaluer le risque d’acquisition du VIH, prescrire les analyses de laboratoire préalables obligatoires, amorcer et assurer le suivi de la PrEP chez l’adulte séronégatif admissible après vérification de résultats conformes.",
+      "en": "Under Québec Bill 67 expanded activities, pharmacists may assess HIV acquisition risk, order required baseline screening labs, and initiate and monitor PrEP in eligible HIV-negative adults once baseline results are verified."
+    },
+    "prerequisites": [
+      {
+        "id": "adult-hiv-negative-verified",
+        "label": {
+          "fr": "Adulte (>= 18 ans) ayant un statut VIH négatif confirmé par test de 4e génération récent et aucune symptomatologie de primo-infection.",
+          "en": "Adult (>= 18 years) with confirmed negative 4th-generation HIV antigen/antibody test and no acute seroconversion symptoms."
+        },
+        "citationRef": "cmaj-prep-pep-2025"
+      },
+      {
+        "id": "baseline-renal-hbv-sti-labs",
+        "label": {
+          "fr": "Bilan initial complet validé avant la remise : créatinine/DFGe, sérologies hépatite B (Ag HBs, Ac anti-HBs, Ac anti-HBc), VHA/VHC, ITSS (syphilis, chlamydia, gonorrhée), FSC/ALT et test de grossesse si pertinent.",
+          "en": "Baseline lab panel verified prior to dispensing: creatinine/eGFR, HBV serology (HBsAg, anti-HBs, anti-HBc), HAV/HCV, STIs (syphilis, chlamydia, gonorrhea), CBC/ALT, and pregnancy test if applicable."
+        },
+        "citationRef": "msss-prep-2019"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "hiv-positive-or-acute-seroconversion",
+        "label": {
+          "fr": "Séropositivité au VIH ou symptômes compatibles avec une infection aiguë par le VIH dans les 12 dernières semaines (risque de résistance antirétrovirale).",
+          "en": "Known HIV infection or acute seroconversion symptoms within 12 weeks (antiretroviral resistance risk; requires HIV RNA and specialist care)."
+        },
+        "citationRef": "cmaj-prep-pep-2025"
+      },
+      {
+        "id": "recent-exposure-under-72h",
+        "label": {
+          "fr": "Exposition à haut risque dans les 72 dernières heures — la PPE d’urgence prime sur la PrEP, qui pourra être réévaluée ensuite.",
+          "en": "High-risk exposure within the past 72 hours — urgent PEP takes priority over PrEP, with transition to PrEP evaluated afterward."
+        },
+        "citationRef": "msss-ppe-2025"
+      },
+      {
+        "id": "special-populations-requiring-md",
+        "label": {
+          "fr": "Âge < 18 ans, hépatite B aiguë ou chronique connue (Ag HBs+), grossesse/allaitement ou ClCr < 60 mL/min pour le TDF/FTC (< 30 mL/min pour le TAF/FTC) nécessitant un suivi médical spécialisé.",
+          "en": "Age < 18 years, known acute/chronic hepatitis B (HBsAg+), pregnancy/lactation, or CrCl < 60 mL/min for TDF/FTC (< 30 mL/min for TAF/FTC) requiring specialist medical supervision."
+        },
+        "citationRef": "bccfe-prep-2025"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner l’évaluation du risque, l’exclusion d’exposition < 72 h et de primo-infection, la revue des résultats de laboratoire (VIH 4e gén., VHB, DFGe, ITSS), le schéma retenu et le calendrier de suivi.",
+        "en": "Document risk assessment, exclusion of < 72 h exposure and acute HIV, baseline lab verification (4th-gen HIV, HBV, eGFR, STIs), selected regimen, and monitoring schedule."
+      },
+      {
+        "fr": "Assurer la communication collaborative avec le médecin traitant ou la clinique ITSS/VIH et vérifier la couverture vaccinale selon le PIQ (VHA, VHB, VPH).",
+        "en": "Maintain collaborative communication with the treating physician or STI/HIV clinic and check immunization status per Québec PIQ (HAV, HBV, HPV)."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Entrée en vigueur le 2026-12-09 : l’administration IM du cabotégravir requiert les attestations d’administration et de réanimation de l’OPQ (Décret 1340-2026, art. 10–11), avec distinctions de couverture publique prévues au Décret 1341-2026 art. 60.1(b). Servir 1 mois initial pour valider la tolérance et les tests à 1 mois avant le suivi trimestriel.",
+      "en": "Effective 2026-12-09: IM cabotegravir administration requires OPQ drug-administration and resuscitation attestations (Order 1340-2026, ss. 10–11), with public service coverage distinctions under Order 1341-2026 s. 60.1(b). Dispense an initial 1-month supply for tolerability and 1-month testing before quarterly follow-up."
+    }
+  },
+  "citations": [
+    {
+      "id": "msss-prep-2019",
+      "authority": "MSSS",
+      "title": "La prophylaxie préexposition au virus de l’immunodéficience humaine : Guide pour les professionnels de la santé du Québec",
+      "url": "https://publications.msss.gouv.qc.ca/msss/fichiers/2018/18-334-02W.pdf",
+      "publishedDate": "2019-01-01"
+    },
+    {
+      "id": "msss-ppe-2025",
+      "authority": "MSSS",
+      "title": "Guide pour la prophylaxie et le suivi après une exposition au VIH, au VHB et au VHC",
+      "url": "https://publications.msss.gouv.qc.ca/msss/fichiers/2024/24-338-01W.pdf",
+      "publishedDate": "2025-02-10"
+    },
+    {
+      "id": "cmaj-prep-pep-2025",
+      "authority": "CMAJ / CTN+",
+      "title": "Canadian guideline on HIV pre- and postexposure prophylaxis: 2025 update",
+      "url": "https://doi.org/10.1503/cmaj.250511-f",
+      "publishedDate": "2025-11-30"
+    },
+    {
+      "id": "bccfe-prep-2025",
+      "authority": "BC-CfE",
+      "title": "Guidance for the Use of Pre-Exposure Prophylaxis (PrEP) for the Prevention of HIV Acquisition in British Columbia",
+      "url": "https://bccfe.ca/wp-content/uploads/2020/06/prep_guidelines_09-oct-2025.pdf",
+      "publishedDate": "2025-10-09"
+    },
+    {
+      "id": "catie-prep-2026",
+      "authority": "CATIE",
+      "title": "Lignes directrices canadiennes sur la PrEP au VIH, le dépistage, le traitement et les soins",
+      "url": "https://www.catie.ca/fr/point-de-mire-sur-la-prevention/lignes-directrices-canadiennes-sur-la-prep-au-vih-le-depistage-le",
+      "publishedDate": "2026-02-11"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Monographies PrEP (TDF/FTC, TAF/FTC, cabotégravir)",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Ordre des pharmaciens du Québec — Guide d’exercice : Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "severe_acute_illness_or_meningitis",
+      "type": "boolean",
+      "label": {
+        "fr": "Signes d’urgence (méningite aseptique, agression sexuelle récente avec besoin de soins urgents ou atteinte systémique sévère) ?",
+        "en": "Emergency warning signs (aseptic meningitis, acute sexual assault care need, or severe systemic toxicity)?"
+      }
+    },
+    {
+      "id": "high_risk_exposure_within_72h",
+      "type": "boolean",
+      "label": {
+        "fr": "Exposition sexuelle ou sanguine à risque élevé de VIH au cours des 72 dernières heures ?",
+        "en": "High-risk sexual or parenteral HIV exposure within the past 72 hours?"
+      }
+    },
+    {
+      "id": "acute_hiv_seroconversion_symptoms",
+      "type": "boolean",
+      "label": {
+        "fr": "Symptômes évoquant une primo-infection au VIH dans les 12 dernières semaines (fièvre, éruption cutanée, ulcères buccaux, pharyngite, adénopathies, myalgies/troubles digestifs) ?",
+        "en": "Symptoms compatible with acute HIV seroconversion in the past 12 weeks (fever, rash, oral ulcers, pharyngitis, lymphadenopathy, myalgia/GI symptoms)?"
+      }
+    },
+    {
+      "id": "hiv_status",
+      "type": "single-select",
+      "label": { "fr": "Statut sérologique VIH documenté (test de 4e génération)", "en": "Documented HIV status (4th-generation assay)" },
+      "options": [
+        { "value": "negative-recent", "label": { "fr": "Négatif récent confirmé", "en": "Confirmed recent negative" } },
+        { "value": "missing-or-outdated", "label": { "fr": "Non disponible ou périmé (> 7–30 j selon exposition)", "en": "Missing or outdated" } },
+        { "value": "positive", "label": { "fr": "Positif / indéterminé", "en": "Positive / indeterminate" } }
+      ]
+    },
+    {
+      "id": "baseline_labs_complete",
+      "type": "boolean",
+      "label": {
+        "fr": "Bilan initial complet et conforme (créatinine/DFGe, sérologies VHB/VHA/VHC, chlamydia, gonorrhée, syphilis, FSC/ALT et test de grossesse si pertinent) ?",
+        "en": "Complete acceptable baseline labs available (creatinine/eGFR, HBV/HAV/HCV serologies, chlamydia, gonorrhea, syphilis, CBC/ALT, and pregnancy test if applicable)?"
+      }
+    },
+    {
+      "id": "hbv_active_or_pregnant_or_lactating",
+      "type": "boolean",
+      "label": {
+        "fr": "Hépatite B aiguë ou chronique connue (Ag HBs+), grossesse ou allaitement en cours ?",
+        "en": "Known acute or chronic hepatitis B (HBsAg+), pregnancy, or current breastfeeding?"
+      }
+    },
+    {
+      "id": "crcl_ml_min",
+      "type": "number",
+      "unit": "mL/min",
+      "label": { "fr": "Clairance de la créatinine / DFGe estimé (mL/min)", "en": "Estimated creatinine clearance / eGFR (mL/min)" }
+    },
+    {
+      "id": "weight_under_35kg",
+      "type": "boolean",
+      "label": {
+        "fr": "Poids corporel inférieur à 35 kg (seuil minimal requis pour TDF/FTC et cabotégravir) ?",
+        "en": "Body weight under 35 kg (minimum weight threshold for TDF/FTC and cabotegravir)?"
+      }
+    },
+    {
+      "id": "ugt_inducer_or_chronic_nsaid",
+      "type": "boolean",
+      "label": {
+        "fr": "Prise d’un inducteur puissant UGT1A1/UGT1A9 (rifampine, carbamazépine, oxcarbazépine, phénytoïne, phénobarbital, millepertuis) ou d’AINS chroniques/à haute dose ?",
+        "en": "Concomitant strong UGT1A1/UGT1A9 inducer (rifampin, carbamazepine, oxcarbazepine, phenytoin, phenobarbital, St. John’s wort) or chronic/high-dose NSAIDs?"
+      }
+    },
+    {
+      "id": "prep_exposure_context",
+      "type": "single-select",
+      "label": { "fr": "Contexte d’indication et type d’exposition visé", "en": "Indication context and primary exposure route" },
+      "options": [
+        { "value": "gbmsm-anal-daily-or-211", "label": { "fr": "HARSAH / femme trans : exposition anale (quotidien ou 2-1-1; prise quotidienne préférée au 2-1-1 sous estradiol)", "en": "GBMSM / trans woman: anal exposure (daily or 2-1-1; daily PrEP preferred over 2-1-1 if on estradiol)" } },
+        { "value": "vaginal-or-pwid-daily-only", "label": { "fr": "Exposition vaginale/frontale ou partage de matériel d’injection (schéma quotidien requis; 2-1-1 et TAF/FTC non indiqués)", "en": "Vaginal/frontal exposure or injection drug sharing (daily TDF/FTC or CAB-LA required; 2-1-1 and TAF/FTC not indicated)" } },
+        { "value": "patient-request-low-baseline", "label": { "fr": "Demande explicite d’un adulte après évaluation des risques (CMAJ 2025)", "en": "Adult requesting PrEP after risk assessment (CMAJ 2025)" } },
+        { "value": "no-ongoing-risk-or-uu", "label": { "fr": "Aucun risque continu (ex. partenaire unique avec charge virale < 200 copies/mL >= 6 mois)", "en": "No ongoing risk (e.g., monogamous partner with suppressed viral load < 200 copies/mL >= 6 months)" } }
+      ]
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "meningitic-or-assault-emergency",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Tableau méningé aigu, toxicité systémique grave ou agression sexuelle nécessitant soins d’urgence — appeler le 911 / urgence.",
+        "en": "Acute aseptic meningitis, severe systemic toxicity, or acute sexual assault emergency — call 911 / emergency department."
+      },
+      "when": { "questionId": "severe_acute_illness_or_meningitis", "equals": true },
+      "citationRef": "msss-ppe-2025"
+    },
+    {
+      "code": "urgent-pep-window-under-72h",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Exposition à haut risque < 72 heures — NE PAS amorcer la PrEP; référer d’urgence le jour même pour une prophylaxie postexposition (PPE).",
+        "en": "High-risk exposure < 72 hours — DO NOT start PrEP; refer urgently same day for HIV post-exposure prophylaxis (PEP)."
+      },
+      "when": { "questionId": "high_risk_exposure_within_72h", "equals": true },
+      "citationRef": "msss-ppe-2025"
+    },
+    {
+      "code": "suspected-acute-hiv-seroconversion",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Symptômes de primo-infection au VIH — suspendre toute PrEP et obtenir rapidement un test VIH 4e gén. + ARN VIH plasmatique.",
+        "en": "Suspected acute HIV seroconversion — withhold PrEP and arrange urgent 4th-gen HIV plus HIV RNA testing."
+      },
+      "when": { "questionId": "acute_hiv_seroconversion_symptoms", "equals": true },
+      "citationRef": "cmaj-prep-pep-2025"
+    },
+    {
+      "code": "known-hiv-positive",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Statut VIH positif ou indéterminé — PrEP contre-indiquée; orienter vers une prise en charge antirétrovirale complète.",
+        "en": "HIV positive or indeterminate status — PrEP contraindicated; link promptly to full antiretroviral therapy."
+      },
+      "when": { "questionId": "hiv_status", "equals": "positive" },
+      "citationRef": "cmaj-prep-pep-2025"
+    },
+    {
+      "code": "under-18-specialist-review",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Âge < 18 ans — la PrEP peut être envisagée chez l’adolescent à risque, mais requiert un suivi médical spécialisé.",
+        "en": "Age < 18 years — PrEP may benefit at-risk adolescents, but requires pediatric or specialist physician management."
+      },
+      "when": { "questionId": "age_years", "lte": 17 },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "hbv-or-pregnancy-specialist",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Hépatite B active (risque de rebond hépatique à l’arrêt du ténofovir), grossesse ou allaitement — suivi médical collaboratif requis.",
+        "en": "Active hepatitis B (tenofovir withdrawal flare risk), pregnancy, or lactation — collaborative physician supervision required."
+      },
+      "when": { "questionId": "hbv_active_or_pregnant_or_lactating", "equals": true },
+      "citationRef": "bccfe-prep-2025"
+    },
+    {
+      "code": "renal-impairment-tdf-contraindication",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "ClCr < 60 mL/min — TDF/FTC contre-indiqué; évaluer TAF/FTC (si ClCr >= 30 et exposition anale) ou cabotégravir LA avec le médecin.",
+        "en": "CrCl < 60 mL/min — TDF/FTC contraindicated; evaluate TAF/FTC (if CrCl >= 30 and anal exposure) or cabotegravir LA with physician."
+      },
+      "when": { "questionId": "crcl_ml_min", "lte": 59 },
+      "citationRef": "bccfe-prep-2025"
+    },
+    {
+      "code": "weight-under-35kg-exclusion",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Poids < 35 kg — en deçà du seuil pondéral homologué pour le TDF/FTC et le cabotégravir; évaluation médicale spécialisée requise.",
+        "en": "Body weight < 35 kg — below the approved >= 35 kg weight threshold for TDF/FTC and cabotegravir; specialist medical evaluation required."
+      },
+      "when": { "questionId": "weight_under_35kg", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "ugt-inducer-or-chronic-nsaid-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Interaction majeure : les inducteurs puissants UGT1A1/UGT1A9 contre-indiquent le cabotégravir; les AINS chroniques ou à haute dose augmentent le risque de néphrotoxicité sous TDF/FTC (surveiller créatinine/DFGe).",
+        "en": "Major interaction: strong UGT1A1/UGT1A9 inducers contraindicate cabotegravir; chronic or high-dose NSAIDs increase TDF/FTC nephrotoxicity risk (monitor creatinine/eGFR closely)."
+      },
+      "when": { "questionId": "ugt_inducer_or_chronic_nsaid", "equals": true },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-911-assault-or-meningitis",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence médicale immédiate / 911", "en": "Immediate emergency referral / 911" },
+      "rationale": {
+        "fr": "Symptômes méningés sévères ou besoin de soins d’urgence suite à une agression sexuelle.",
+        "en": "Severe meningeal symptoms or urgent post-assault medical care."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "msss-ppe-2025"
+    },
+    {
+      "id": "urgent-pep-or-acute-hiv-referral",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence urgente le jour même (PPE < 72 h, primo-infection ou VIH+)", "en": "Urgent same-day referral (PEP < 72 h, acute HIV, or HIV+)" },
+      "rationale": {
+        "fr": "Une exposition < 72 h requiert une PPE immédiate, et toute primo-infection suspectée ou sérologie positive contre-indique l’amorce de PrEP.",
+        "en": "Exposure < 72 h requires urgent PEP, while suspected acute HIV or positive HIV status contraindicates PrEP initiation."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "msss-ppe-2025"
+    },
+    {
+      "id": "specialist-referral-hbv-pregnancy-renal-pediatric",
+      "priority": 30,
+      "outcome": "refer-specialist",
+      "label": { "fr": "Orientation médicale spécialisée (< 18 ans, VHB+, grossesse ou ClCr < 60)", "en": "Specialist medical coordination (< 18 yrs, HBV+, pregnancy, or CrCl < 60)" },
+      "rationale": {
+        "fr": "Ces populations peuvent être admissibles à la PrEP (TDF/FTC, TAF/FTC si ClCr 30–59 ou cabotégravir LA), mais exigent un encadrement médical spécialisé.",
+        "en": "These populations may still receive PrEP (TDF/FTC, TAF/FTC if CrCl 30–59, or cabotegravir LA) under collaborative specialist care."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-72h" }] },
+      "citationRef": "bccfe-prep-2025"
+    },
+    {
+      "id": "order-baseline-labs-before-prep",
+      "priority": 40,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Prescrire et vérifier les bilans de base avant toute remise de PrEP", "en": "Order and verify baseline lab prerequisites before dispensing PrEP" },
+      "rationale": {
+        "fr": "Un test VIH de 4e génération négatif récent, la créatinine/DFGe, les sérologies VHB/VHA/VHC et le dépistage ITSS sont obligatoires avant d’initier.",
+        "en": "Recent negative 4th-gen HIV, creatinine/eGFR, HBV/HAV/HCV serologies, and STI screening are mandatory prior to PrEP initiation."
+      },
+      "when": {
+        "any": [
+          { "questionId": "hiv_status", "equals": "missing-or-outdated" },
+          { "questionId": "baseline_labs_complete", "equals": false }
+        ]
+      },
+      "citationRef": "msss-prep-2019"
+    },
+    {
+      "id": "initiate-prep-verified",
+      "priority": 50,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer la PrEP (1 mois initial puis suivi trimestriel)", "en": "Initiate HIV PrEP (initial 1-month supply + quarterly monitoring)" },
+      "rationale": {
+        "fr": "Bilans conformes et indication établie (ou demande éclairée selon CMAJ 2025); choisir TDF/FTC quotidien, schéma 2-1-1 (HARSAH/femmes trans, anal uniquement), TAF/FTC ou cabotégravir LA.",
+        "en": "Verified negative baseline labs and established indication (or adult request per CMAJ 2025); select daily TDF/FTC, 2-1-1 on-demand (GBMSM/trans women anal sex only), TAF/FTC, or CAB-LA."
+      },
+      "when": {
+        "all": [
+          { "questionId": "hiv_status", "equals": "negative-recent" },
+          { "questionId": "baseline_labs_complete", "equals": true },
+          {
+            "in": [
+              "gbmsm-anal-daily-or-211",
+              "vaginal-or-pwid-daily-only",
+              "patient-request-low-baseline"
+            ],
+            "questionId": "prep_exposure_context"
+          }
+        ]
+      },
+      "citationRef": "cmaj-prep-pep-2025"
+    },
+    {
+      "id": "low-risk-prevention-counseling",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Conseils de prévention (I=I, condoms, vaccination PIQ et dépistage ITSS)", "en": "Prevention counseling (U=U, condoms, PIQ vaccines, STI screening)" },
+      "rationale": {
+        "fr": "Risque continu négligeable (ex. partenaire unique avec charge virale < 200 copies/mL maintenue >= 6 mois sous traitement optimal); maintenir dépistage ITSS et réduction des méfaits.",
+        "en": "Negligible ongoing HIV risk (e.g., monogamous partner maintaining viral load < 200 copies/mL >= 6 months); maintain STI testing and harm reduction."
+      },
+      "when": { "fallback": true },
+      "citationRef": "catie-prep-2026"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "tdf-ftc-daily-prep",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Tenofovir disoproxil fumarate / Emtricitabine",
+      "route": "PO",
+      "regimen": { "fr": "300 mg / 200 mg : 1 comprimé PO DIE", "en": "300 mg / 200 mg: 1 tablet PO once daily" },
+      "duration": { "fr": "1er mois (30 j) puis renouvellements aux 3 mois selon suivis", "en": "Initial 30 days, then up to 3-month refills with quarterly labs" },
+      "cautions": {
+        "fr": "Prérequis poids >= 35 kg et ClCr >= 60 mL/min; délai de protection ~7 j (anal) et ~21 j (cervico-vaginal). Éviter les AINS chroniques/à haute dose (néphrotoxicité additive). Prise quotidienne préférée au 2-1-1 chez les femmes transgenres sous estradiol (CMAJ 2025).",
+        "en": "Requires body weight >= 35 kg and CrCl >= 60 mL/min; optimal protection takes ~7 d (anal) and ~21 d (cervicovaginal). Avoid chronic/high-dose NSAIDs (nephrotoxicity risk). Daily PrEP preferred over 2-1-1 in transgender women on estradiol (CMAJ 2025)."
+      },
+      "citationRef": "cmaj-prep-pep-2025"
+    },
+    {
+      "id": "tdf-ftc-211-on-demand",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Tenofovir disoproxil fumarate / Emtricitabine",
+      "route": "PO",
+      "regimen": {
+        "fr": "Schéma 2-1-1 : 2 comprimés 2 à 24 h avant le rapport, puis 1 comprimé 24 h et 48 h après la dose d’attaque (poursuivre 1 co DIE ad 48 h après le dernier rapport)",
+        "en": "2-1-1 event-driven: 2 tablets 2–24 h before sex, then 1 tablet at 24 h and 48 h after loading dose (continue daily until 48 h after last sex)"
+      },
+      "duration": { "fr": "À la demande (selon les épisodes d’exposition)", "en": "Event-driven per exposure episode" },
+      "cautions": {
+        "fr": "Poids >= 35 kg et ClCr >= 60 mL/min requis; validé pour expositions anales chez HARSAH/femmes trans (CMAJ 2025 préfère toutefois la prise quotidienne au 2-1-1 sous estradiol). NE PAS utiliser pour exposition vaginale ni en VHB chronique; éviter AINS chroniques/haute dose.",
+        "en": "Requires weight >= 35 kg and CrCl >= 60 mL/min; validated for anal sex in GBMSM/trans women, though CMAJ 2025 prefers daily PrEP over 2-1-1 in transgender women on estradiol. DO NOT use for vaginal sex or chronic HBV; avoid chronic/high-dose NSAIDs."
+      },
+      "citationRef": "cmaj-prep-pep-2025"
+    },
+    {
+      "id": "taf-ftc-daily-renal-bone",
+      "line": "second-line",
+      "population": "renal-adjusted",
+      "medicationInn": "Tenofovir alafenamide / Emtricitabine",
+      "route": "PO",
+      "regimen": { "fr": "25 mg / 200 mg : 1 comprimé PO DIE (uniquement en prise quotidienne)", "en": "25 mg / 200 mg: 1 tablet PO once daily (daily dosing only)" },
+      "duration": { "fr": "Continu avec suivi trimestriel", "en": "Continuous with quarterly monitoring" },
+      "cautions": {
+        "fr": "Utilisable dès ClCr >= 30 mL/min (poids >= 35 kg) ou en cas d’atteinte osseuse/rénale sous TDF; indiqué chez les HARSAH/femmes trans (exposition anale), non recommandé pour exposition vaginale.",
+        "en": "Usable with CrCl >= 30 mL/min (weight >= 35 kg) or TDF renal/bone toxicity; indicated for GBMSM/trans women (anal sex), not recommended for receptive vaginal exposure."
+      },
+      "citationRef": "bccfe-prep-2025"
+    },
+    {
+      "id": "cabotegravir-la-im",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Cabotegravir",
+      "route": "IM",
+      "regimen": {
+        "fr": "600 mg/3 mL IM fessier à l’initiation (jour 1) et 1 mois plus tard (mois 2), puis tous les 2 mois (+/- 7 j). Amorce ou pont oral : 30 mg PO DIE (pont oral jusqu’à 2 mois si retard prévu)",
+        "en": "600 mg/3 mL gluteal IM at initiation (Day 1) and 1 month later (Month 2), then every 2 months (+/- 7 d window). Optional lead-in or oral bridging: 30 mg PO daily (up to 2 months)"
+      },
+      "duration": {
+        "fr": "Continu (test VIH avant chaque dose, incluant mois 2). Retard > 7 j à <= 1 mois : injecter dès que possible et reprendre q2m; > 1 mois : test VIH négatif + reprendre les 2 doses de charge.",
+        "en": "Continuous (HIV test before every injection, including Month 2). Delay > 7 d to <= 1 mo: inject ASAP and resume q2m; > 1 mo: negative HIV test + reload initial 2-dose schedule."
+      },
+      "maxDose": {
+        "fr": "600 mg IM par dose (poids >= 35 kg; pont oral max 30 mg/j ad 2 mois); manque de données en insuffisance hépatique sévère (Child-Pugh C).",
+        "en": "600 mg IM per injection (weight >= 35 kg; oral bridging max 30 mg/d up to 2 months); insufficient data in severe hepatic impairment (Child-Pugh C)."
+      },
+      "cautions": {
+        "fr": "Contre-indiqué avec inducteurs puissants UGT1A1/UGT1A9 (rifampine, carbamazépine, oxcarbazépine, phénytoïne, phénobarbital, millepertuis). Queue PK >= 12 mois à l’arrêt (risque de résistance VIH sans relai oral). Administration IM exige attestations OPQ (Décret 1340-2026 art. 10–11).",
+        "en": "Contraindicated with strong UGT1A1/UGT1A9 inducers (rifampin, carbamazepine, oxcarbazepine, phenytoin, phenobarbital, St. John’s wort). Prolonged >= 12-month PK tail (HIV resistance warning without oral bridge). IM requires OPQ attestations (Order 1340-2026 ss. 10–11)."
+      },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "missed-dose-and-pep-rule",
+      "label": {
+        "fr": "Gestion des oublis : pour TDF/FTC quotidien, prendre la dose si retard < 18 h sinon sauter sans doubler; si < 4 doses/7 j (risque anal) ou < 6 doses/7 j (risque vaginal) ou écart au 2-1-1 avec exposition < 72 h, évaluer immédiatement une PPE et tester le VIH.",
+        "en": "Missed-dose rule: on daily oral PrEP, take if < 18 h late otherwise skip without doubling; if < 4 doses/7 d (anal) or < 6 doses/7 d (vaginal) or 2-1-1 lapse with < 72 h exposure, assess urgently for PEP and HIV test."
+      },
+      "citationRef": "bccfe-prep-2025"
+    },
+    {
+      "id": "condoms-harm-reduction-and-vaccines",
+      "label": {
+        "fr": "Combiner avec condoms, matériel d’injection stérile, dépistage ITSS régulier et vaccination selon le PIQ (hépatite A, hépatite B, VPH et mpox selon l’éligibilité).",
+        "en": "Combine with condoms, sterile injection supplies, regular STI screening, and Québec PIQ immunizations (hepatitis A, hepatitis B, HPV, and mpox when eligible)."
+      },
+      "citationRef": "msss-prep-2019"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "fu-7-days-adherence",
+      "timeframe": { "fr": "7 jours après l’amorce", "en": "7 days after initiation" },
+      "criteria": { "fr": "Bonne tolérance initiale (nausées/céphalées transitoires du syndrome de démarrage) et compréhension de la prise.", "en": "Initial tolerability (mild transient start-up nausea/headache) and correct dosing adherence." },
+      "actionIfNotImproved": { "fr": "Soutenir la prise avec aliments ou au coucher; si intolérance persistante ou suspicion de primo-infection, réévaluer médicalement.", "en": "Advise taking with food or at bedtime; arrange medical review if intolerance persists or acute HIV signs appear." },
+      "citationRef": "msss-prep-2019"
+    },
+    {
+      "id": "fu-1-month-control",
+      "timeframe": { "fr": "1 mois (avant le 1er renouvellement oral)", "en": "1 month (prior to first oral refill)" },
+      "criteria": { "fr": "Test VIH de 4e génération négatif, créatinine/DFGe stable et adhésion adéquate.", "en": "Negative 4th-generation HIV test, stable creatinine/eGFR, and reliable adherence." },
+      "actionIfNotImproved": { "fr": "Ne pas renouveler si VIH positif/douteux ou déclin rénal significatif; référer rapidement au médecin ou à la clinique ITSS.", "en": "Hold refill if HIV reactive/indeterminate or significant renal decline; refer promptly to physician or STI clinic." },
+      "citationRef": "msss-prep-2019"
+    },
+    {
+      "id": "fu-month-2-cabotegravir-loading",
+      "timeframe": { "fr": "Mois 2 (1 mois après l’amorce — 2e injection de charge cabotégravir)", "en": "Month 2 (1 month after initiation — 2nd cabotegravir loading injection)" },
+      "criteria": {
+        "fr": "Test VIH de 4e génération négatif obligatoire (+/- ARN VIH si indiqué) avant l’administration de la 2e injection de charge de cabotégravir (fenêtre cible +/- 7 j).",
+        "en": "Mandatory negative 4th-generation HIV test (+/- HIV RNA if indicated) prior to administering the 2nd cabotegravir loading injection (+/- 7 d target window)."
+      },
+      "actionIfNotImproved": {
+        "fr": "Suspendre l’injection si test VIH réactif, indéterminé ou manquant; si retard > 7 j à <= 1 mois injecter dès que possible et poursuivre q2m, si > 1 mois test VIH négatif + reprendre la charge.",
+        "en": "Withhold injection if HIV test is reactive, indeterminate, or missing; if > 7 d to <= 1 mo late inject ASAP and resume q2m, if > 1 mo late confirm negative HIV test and reload."
+      },
+      "citationRef": "cmaj-prep-pep-2025"
+    },
+    {
+      "id": "fu-quarterly-3-months",
+      "timeframe": { "fr": "Tous les 3 mois (PrEP orale) ou aux 2 mois (cabotégravir)", "en": "Every 3 months (oral PrEP) or every 2 months (cabotegravir)" },
+      "criteria": {
+        "fr": "Test VIH de 4e génération négatif, DFGe/créatinine (PrEP orale), dépistage chlamydia/gonorrhée/syphilis, test de grossesse si pertinent et VHC/analyse d’urine annuels.",
+        "en": "Negative 4th-generation HIV test, eGFR/creatinine (oral PrEP), chlamydia/gonorrhea/syphilis screening, pregnancy test if indicated, and annual HCV/urinalysis."
+      },
+      "actionIfNotImproved": {
+        "fr": "Traiter toute ITSS détectée, évaluer TAF/FTC ou cabotégravir si baisse rénale, ou basculer vers PPE si rupture d’adhésion avec exposition < 72 h (ou pont oral cabotégravir 30 mg/j ad 2 mois).",
+        "en": "Treat detected STIs, evaluate switching to TAF/FTC or cabotegravir if renal function declines, or arrange PEP if adherence lapses with < 72 h exposure (or 30 mg/d oral bridge up to 2 mo)."
+      },
+      "citationRef": "cmaj-prep-pep-2025"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "exclude-pep-and-acute-hiv", "label": { "fr": "Vérifier l’absence d’exposition < 72 h (PPE) et de symptômes de primo-infection (12 sem.).", "en": "Rule out < 72 h exposure (needs PEP) and acute HIV symptoms (12 wks)." }, "citationRef": "msss-ppe-2025" },
+    { "id": "verify-baseline-labs", "label": { "fr": "Confirmer VIH 4e gén. négatif, VHB, DFGe/créatinine et dépistage ITSS avant de servir.", "en": "Verify negative 4th-gen HIV, HBV, eGFR/creatinine, and STI tests before dispensing." }, "citationRef": "msss-prep-2019" },
+    { "id": "confirm-regimen-route-eligibility", "label": { "fr": "Confirmer poids >= 35 kg, interactions UGT/AINS, préférence quotidienne sous estradiol (2-1-1/TAF anal seul), test VIH au mois 2 (CAB) et attestations OPQ IM.", "en": "Confirm weight >= 35 kg, UGT/NSAID checks, daily preference on estradiol (2-1-1/TAF anal only), Month 2 HIV test (CAB), and OPQ IM attestations." }, "citationRef": "cmaj-prep-pep-2025" }
+  ],
+  "actionTemplates": [
+    { "id": "record-prep-labs-and-plan", "label": { "fr": "Consigner les résultats de laboratoire, l’évaluation du risque, la vaccination PIQ et l’échéancier trimestriel au dossier local.", "en": "Record baseline labs, risk evaluation, PIQ vaccine status, and quarterly schedule in local chart." } },
+    { "id": "notify-collaborating-clinic", "label": { "fr": "Transmettre le suivi PrEP ou l’avis d’orientation PPE/VHB au médecin traitant ou à la clinique ITSS.", "en": "Transmit PrEP follow-up or urgent PEP/HBV referral notice to collaborating physician or STI clinic." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-pl67-prophylaxie-pre-exposition-vih",
+    "inspq-protocole-d-immunisation-du-quebec-piq"
+  ]
+}

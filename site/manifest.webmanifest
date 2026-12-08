@@ -1,0 +1,15 @@
+{
+  "name": "Pharmasoins",
+  "short_name": "Pharmasoins",
+  "start_url": "/tableau",
+  "display": "standalone",
+  "background_color": "#f6f9fc",
+  "theme_color": "#086b65",
+  "icons": [
+    {
+      "src": "/favicon.svg?v=20261204-logo",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

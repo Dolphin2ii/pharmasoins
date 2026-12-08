@@ -34,7 +34,7 @@ test('donation config, Stripe-only monthly-default copy, Apache 2.0, contact ema
   const html = await fs.readFile(new URL('../site/don.html', import.meta.url), 'utf8');
   assert.match(html, /<html lang="fr-CA">/);
   assert.match(html, /styles\.css\?v=20261206-ux1/);
-  assert.match(html, /theme\.js\?v=20261130-s5a-r4/);
+  assert.match(html, /theme\.js\?v=20261207-audit/);
   assert.match(html, /don\.js\?v=20261203-v4/);
   assert.match(html, /id="site-lang-toggle"/);
   assert.doesNotMatch(html, /don-lang-fr|don-lang-en/);

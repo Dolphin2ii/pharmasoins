@@ -40,6 +40,8 @@ AGENTS.md.backup-*
 
 # Local tool state, SQLite sidecars, Wrangler state and temp backups.
 .wrangler/
+.codegraph/
+.tmp-*/
 .claude/
 .openbot/
 .agents/

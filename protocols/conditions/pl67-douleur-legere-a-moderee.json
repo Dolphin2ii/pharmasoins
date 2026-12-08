@@ -1,0 +1,866 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl67-douleur-legere-a-moderee",
+  "title": {
+    "fr": "Douleur aiguë légère à modérée (PL 67)",
+    "en": "Acute Mild-to-Moderate Pain (Bill 67)"
+  },
+  "framework": "PL67",
+  "category": "minor-ailment-pl67",
+  "clinicalDomains": ["gestion-douleur", "rhumatologie-msk", "pediatrie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Triage clinique de la douleur aiguë bénigne (< 14 jours) afin d’exclure les urgences traumatiques, neurovasculaires et le syndrome de la queue de cheval, stratifier le risque gastro-intestinal, cardiovasculaire et rénal des AINS selon l’INESSS et intégrer l’approche PEACE & LOVE.",
+    "en": "Clinical triage for acute benign pain (< 14 days) to rule out trauma, neurovascular emergencies, and cauda equina syndrome, stratify GI/CV/renal NSAID risk per INESSS, and pair analgesia with PEACE & LOVE non-pharmacologic care."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers l’urgence en présence de signes de compression médullaire ou queue de cheval (anesthésie en selle, rétention/incontinence urinaire ou fécale, faiblesse motrice aiguë), membre froid/pâle sans pouls, traumatisme majeur, fracture ouverte ou céphalée en coup de tonnerre.",
+      "en": "Call 911 or send immediately to the emergency department for cauda equina/spinal cord signs (saddle numbness, bladder/bowel incontinence or retention, acute weakness), cold/pale/pulseless limb, major trauma, suspected fracture, or thunderclap headache."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour un triage infirmier si la pharmacie est fermée en l’absence de signe d’urgence aiguë.",
+      "en": "Direct to Info-Santé 811 for nurse triage after hours when acute emergency signs are absent."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from INESSS NSAID risk algorithm, AAFP 2021 acute pain pharmacology review, BC Guidelines Pain Management Part 2 (2022), Health Canada product monographs / NSAID >= 20-week safety advisories, and OPQ Bill 67 framework.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-07"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL67",
+    "activeLawSummary": {
+      "fr": "En vertu du projet de loi 67 et des normes de l’OPQ, le pharmacien peut évaluer une douleur aiguë légère à modérée bénigne et prescrire un analgésique, un AINS topique ou oral (avec gastroprotection au besoin) ou un adjuvant musculaire ciblé pour une courte durée.",
+      "en": "Under Québec Bill 67 and OPQ standards, pharmacists may assess benign acute mild-to-moderate pain and prescribe short-course analgesics, topical or oral NSAIDs (with gastroprotection when indicated), or selected muscle relaxants."
+    },
+    "prerequisites": [
+      {
+        "id": "age-2-years-and-acute-onset",
+        "label": {
+          "fr": "Patient âgé de 2 ans ou plus présentant une douleur aiguë légère à modérée évoluant depuis 14 jours ou moins.",
+          "en": "Patient aged 2 years or older with acute mild-to-moderate pain lasting 14 days or less."
+        },
+        "citationRef": "aafp-acute-pain-2021"
+      },
+      {
+        "id": "cardiorenal-and-gi-risk-screened",
+        "label": {
+          "fr": "Évaluation systématique des risques gastro-intestinal, cardiovasculaire, rénal et hépatique avant tout choix d’AINS ou d’acétaminophène.",
+          "en": "Systematic assessment of GI, cardiovascular, renal, and hepatic risks prior to selecting any NSAID or acetaminophen regimen."
+        },
+        "citationRef": "inesss-ains-algo"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "child-under-2-years",
+        "label": {
+          "fr": "Enfant âgé de moins de 2 ans — évaluation médicale requise.",
+          "en": "Child under 2 years of age — physician evaluation required."
+        },
+        "citationRef": "opq-pl67"
+      },
+      {
+        "id": "chronic-severe-or-unexplained-visceral-pain",
+        "label": {
+          "fr": "Douleur > 14 jours, douleur sévère, limitation fonctionnelle majeure, déformation articulaire ou douleur abdominale/pelvienne inexpliquée.",
+          "en": "Pain > 14 days, severe pain, major functional limitation, visible joint deformity, or unexplained abdominal/pelvic pain."
+        },
+        "citationRef": "bc-pain-part2-2022"
+      },
+      {
+        "id": "neuropathic-or-crps-alarm",
+        "label": {
+          "fr": "Symptômes neurologiques, allodynie ou suspicion de syndrome douloureux régional complexe nécessitant une référence médicale rapide.",
+          "en": "Neurologic symptoms, allodynia, or suspected complex regional pain syndrome requiring prompt medical referral."
+        },
+        "citationRef": "bc-pain-part2-2022"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Documenter l’intensité (0–10), l’étiologie probable, la stratification GI/CV/rénale (et l’ajout d’un IPP le cas échéant), la posologie maximale et le plan PEACE & LOVE.",
+        "en": "Document pain score (0–10), suspected etiology, GI/CV/renal risk stratification (plus PPI if added), daily max dose, and PEACE & LOVE plan."
+      }
+    ],
+    "physicianCommunicationRequired": false,
+    "regulatoryNotes": {
+      "fr": "Entrée en vigueur le 2026-12-09 (décrets 1340-2026/1341-2026). Viser la plus petite dose efficace pendant la plus courte durée possible (<= 5 j chez l’enfant, <= 10–14 j chez l’adulte) et consigner le code de gastroprotection RAMQ applicable.",
+      "en": "Effective 2026-12-09 (Orders 1340-2026/1341-2026). Target the lowest effective dose for the shortest duration (<= 5 d pediatric, <= 10–14 d adult) and apply appropriate RAMQ gastroprotection coding when relevant."
+    }
+  },
+  "citations": [
+    {
+      "id": "inesss-ains-algo",
+      "authority": "INESSS",
+      "title": "Algorithme d’utilisation des anti-inflammatoires non stéroïdiens (AINS)",
+      "url": "https://www.inesss.qc.ca/publications/repertoire-des-publications/publication/algorithme-dutilisation-des-anti-inflammatoires-non-steroidiens.html",
+      "publishedDate": "2010-03-01"
+    },
+    {
+      "id": "aafp-acute-pain-2021",
+      "authority": "AAFP",
+      "title": "Pharmacologic Therapy for Acute Pain (Am Fam Physician 2021;104(1):63-72)",
+      "url": "https://www.aafp.org/pubs/afp/issues/2021/0700/p63.pdf",
+      "publishedDate": "2021-07-01"
+    },
+    {
+      "id": "bc-pain-part2-2022",
+      "authority": "BC Guidelines",
+      "title": "Managing Patients with Pain in Primary Care — Part 2",
+      "url": "https://www2.gov.bc.ca/assets/gov/health/practitioner-pro/bc-guidelines/managing_pain_part2_2022_v2.pdf",
+      "publishedDate": "2022-02-23"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Monographies canadiennes et innocuité AINS >= 20 semaines",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Ordre des pharmaciens du Québec — Guide d’exercice : Les activités professionnelles des pharmaciens (PL 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années)", "en": "Patient age (years)" }
+    },
+    {
+      "id": "weight_kg",
+      "type": "number",
+      "unit": "kg",
+      "label": { "fr": "Poids du patient (kg)", "en": "Patient weight (kg)" },
+      "showWhen": { "ageMax": 17 }
+    },
+    {
+      "id": "pain_score_0_10",
+      "type": "number",
+      "unit": "/10",
+      "label": { "fr": "Intensité actuelle de la douleur (échelle de 0 à 10)", "en": "Current pain intensity (0 to 10 scale)" }
+    },
+    {
+      "id": "symptom_days",
+      "type": "number",
+      "unit": "days",
+      "label": { "fr": "Durée des symptômes depuis l’apparition (jours)", "en": "Days since pain onset" }
+    },
+    {
+      "id": "cauda_equina_or_vascular_trauma",
+      "type": "boolean",
+      "label": {
+        "fr": "Anesthésie en selle, trouble vésical/sphinctérien, déficit moteur aigu, membre froid/pâle, traumatisme majeur ou céphalée explosive ?",
+        "en": "Saddle numbness, bladder/bowel changes, acute motor deficit, cold/pale limb, major trauma, or thunderclap headache?"
+      }
+    },
+    {
+      "id": "neurologic_or_crps_features",
+      "type": "boolean",
+      "label": {
+        "fr": "Engourdissements, dysesthésies, allodynie marquée (douleur au frôlement) ou étourdissements associés ?",
+        "en": "Numbness, dysesthesia, marked allodynia (pain from light touch), or associated dizziness?"
+      }
+    },
+    {
+      "id": "systemic_severe_or_visceral",
+      "type": "boolean",
+      "label": {
+        "fr": "Fièvre, perte de poids involontaire, vomissements, déformation articulaire visible, incapacité de mise en charge ou douleur abdominale/pelvienne inexpliquée ?",
+        "en": "Fever, unexplained weight loss, vomiting, visible joint deformity, inability to bear weight, or unexplained abdominal/pelvic pain?"
+      }
+    },
+    {
+      "id": "pain_site_profile",
+      "type": "single-select",
+      "label": { "fr": "Profil anatomique de la douleur", "en": "Anatomic pain profile" },
+      "options": [
+        { "value": "localized-peripheral-msk", "label": { "fr": "Musculosquelettique périphérique localisée (entorse, tendon, genou/main)", "en": "Localized peripheral musculoskeletal (sprain, tendon, knee/hand)" } },
+        { "value": "axial-or-diffuse", "label": { "fr": "Rachidienne (lombaire/cervicale) ou diffuse", "en": "Axial spine (low back/neck) or diffuse" } },
+        { "value": "headache-or-dental", "label": { "fr": "Céphalée de tension bénigne, douleur dentaire ou ORL", "en": "Benign tension headache, dental, or ENT pain" } }
+      ]
+    },
+    {
+      "id": "pregnancy_gestation_status",
+      "type": "single-select",
+      "label": { "fr": "Statut de grossesse et âge gestationnel", "en": "Pregnancy status and gestational age" },
+      "showWhen": { "sex": ["female", "other", "undisclosed"] },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucune grossesse", "en": "Not pregnant" } },
+        { "value": "under-20-weeks", "label": { "fr": "Grossesse < 20 semaines", "en": "Pregnant < 20 weeks" } },
+        { "value": "20-to-27-weeks", "label": { "fr": "Grossesse de 20 à 27 semaines (risque rénal fœtal / oligohydramnios)", "en": "Pregnant 20 to 27 weeks (fetal renal / oligohydramnios risk)" } },
+        { "value": "28-plus-weeks", "label": { "fr": "Grossesse >= 28 semaines / 3e trimestre (fermeture du canal artériel)", "en": "Pregnant >= 28 weeks / 3rd trimester (ductus arteriosus closure)" } }
+      ]
+    },
+    {
+      "id": "lactating_status",
+      "type": "boolean",
+      "label": { "fr": "Allaitement en cours ?", "en": "Currently breastfeeding?" },
+      "showWhen": { "sex": ["female", "other", "undisclosed"] }
+    },
+    {
+      "id": "asa_nsaid_or_sulfa_allergy",
+      "type": "single-select",
+      "label": { "fr": "Hypersensibilité à l’AAS, aux AINS ou aux sulfamidés", "en": "ASA, NSAID, or sulfonamide hypersensitivity" },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucune allergie AAS / AINS / sulfamidés", "en": "No ASA / NSAID / sulfonamide allergy" } },
+        { "value": "asa-nsaid-triad", "label": { "fr": "Allergie AAS/AINS ou triade respiratoire (asthme, polypes, urticaire)", "en": "ASA/NSAID allergy or respiratory triad (asthma, polyps, urticaria)" } },
+        { "value": "sulfonamide-allergy", "label": { "fr": "Allergie aux sulfamidés (contre-indique le célécoxib)", "en": "Sulfonamide allergy (contraindicates celecoxib)" } },
+        { "value": "both", "label": { "fr": "Allergie AAS/AINS et sulfamidés", "en": "Both ASA/NSAID and sulfonamide allergy" } }
+      ]
+    },
+    {
+      "id": "acetaminophen_hypersensitivity",
+      "type": "boolean",
+      "label": {
+        "fr": "Hypersensibilité documentée à l’acétaminophène ou hépatopathie aiguë sévère ?",
+        "en": "Documented acetaminophen hypersensitivity or severe active liver failure?"
+      }
+    },
+    {
+      "id": "nsaid_absolute_contraindication",
+      "type": "boolean",
+      "label": {
+        "fr": "Contre-indication organique absolue aux AINS (ulcère actif/hémorragie GI, MII active, ClCr < 30 mL/min, IC NYHA III-IV, HTA non contrôlée, cirrhose sévère ou pontage coronarien récent) ?",
+        "en": "Absolute organ NSAID contraindication (active GI ulcer/bleeding, active IBD, CrCl < 30 mL/min, NYHA III-IV HF, uncontrolled HTN, severe cirrhosis, or recent CABG)?"
+      }
+    },
+    {
+      "id": "nsaid_cv_or_renal_caution",
+      "type": "boolean",
+      "label": {
+        "fr": "Maladie cardiovasculaire établie, HTA, ClCr 30–59 mL/min ou prise d’IECA/ARA/diurétique ?",
+        "en": "Established CV disease, hypertension, CrCl 30–59 mL/min, or concomitant ACEi/ARB/diuretic?"
+      }
+    },
+    {
+      "id": "prior_ulcer_history",
+      "type": "single-select",
+      "label": { "fr": "Antécédent d’ulcère gastroduodénal", "en": "History of peptic ulcer disease" },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucun antécédent", "en": "None" } },
+        { "value": "uncomplicated", "label": { "fr": "Ulcère non compliqué antérieur", "en": "Prior uncomplicated ulcer" } },
+        { "value": "complicated", "label": { "fr": "Ulcère hémorragique ou compliqué antérieur", "en": "Prior bleeding or complicated ulcer" } }
+      ]
+    },
+    {
+      "id": "concomitant_gi_bleed_meds",
+      "type": "single-select",
+      "label": { "fr": "Médicaments augmentant le risque de saignement GI", "en": "Concomitant medications raising GI bleeding risk" },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucun", "en": "None" } },
+        { "value": "antiplatelet-ssri-steroid", "label": { "fr": "Antiplaquettaire, ISRS ou corticostéroïde systémique", "en": "Antiplatelet, SSRI, or systemic corticosteroid" } },
+        { "value": "anticoagulant", "label": { "fr": "Warfarine ou anticoagulant oral direct (AOD)", "en": "Warfarin or direct oral anticoagulant (DOAC)" } }
+      ]
+    },
+    {
+      "id": "persistent_despite_adequate_tx",
+      "type": "boolean",
+      "label": {
+        "fr": "Douleur inchangée ou croissante malgré un traitement adéquat (> 3 jours chez l’enfant ou > 7 jours chez l’adulte) ?",
+        "en": "Pain persistent or worsening despite adequate treatment (> 3 days in child or > 7 days in adult)?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "cauda-equina-vascular-or-major-trauma",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Signe de queue de cheval, ischémie de membre, traumatisme majeur ou céphalée brutale — urgence 911 immédiate.",
+        "en": "Cauda equina sign, limb ischemia, major trauma, or sudden severe headache — immediate 911 emergency."
+      },
+      "when": { "questionId": "cauda_equina_or_vascular_trauma", "equals": true },
+      "citationRef": "bc-pain-part2-2022"
+    },
+    {
+      "code": "neuropathic-or-crps-alarm",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Signe neurologique ou allodynie évoquant une radiculopathie ou un syndrome douloureux régional complexe — référence médicale rapide.",
+        "en": "Neurologic deficit or allodynia suggesting radiculopathy or complex regional pain syndrome — prompt medical referral."
+      },
+      "when": { "questionId": "neurologic_or_crps_features", "equals": true },
+      "citationRef": "bc-pain-part2-2022"
+    },
+    {
+      "code": "systemic-or-structural-alarm",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Signes systémiques, déformation articulaire ou douleur abdominale/pelvienne — évaluation médicale le jour même.",
+        "en": "Systemic warning signs, joint deformity, or abdominal/pelvic pain — same-day medical evaluation."
+      },
+      "when": { "questionId": "systemic_severe_or_visceral", "equals": true },
+      "citationRef": "aafp-acute-pain-2021"
+    },
+    {
+      "code": "severe-pain-threshold",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Douleur sévère (>= 7/10) dépassant le cadre d’une douleur légère à modérée — évaluation médicale requise.",
+        "en": "Severe pain (>= 7/10) outside mild-to-moderate scope — medical assessment required."
+      },
+      "when": { "questionId": "pain_score_0_10", "gte": 7 },
+      "citationRef": "aafp-acute-pain-2021"
+    },
+    {
+      "code": "child-under-2-exclusion",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Enfant de moins de 2 ans — examen médical requis.",
+        "en": "Child under 2 years of age — physician exam required."
+      },
+      "when": { "questionId": "age_years", "lte": 1 },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "code": "chronic-pain-over-14-days",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Douleur présente depuis plus de 14 jours — bilan diagnostique médical pour douleur subaiguë/chronique.",
+        "en": "Pain persisting beyond 14 days — medical diagnostic evaluation for subacute/chronic pain."
+      },
+      "when": { "questionId": "symptom_days", "gte": 15 },
+      "citationRef": "bc-pain-part2-2022"
+    },
+    {
+      "code": "pregnancy-ge-20-weeks-nsaid-avoidance",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Grossesse >= 20 semaines — ÉVITER tout AINS systémique (avis Santé Canada : atteinte rénale fœtale/oligohydramnios dès 20 sem., et fermeture du canal artériel au 3e trimestre >= 28 sem.). Privilégier acétaminophène et avis obstétrical.",
+        "en": "Pregnancy >= 20 weeks — AVOID all systemic NSAIDs (Health Canada fetal renal/oligohydramnios warning from week 20, plus 3rd-trimester >= 28 wk ductus arteriosus closure). Use acetaminophen and obstetric review."
+      },
+      "when": { "questionId": "pregnancy_gestation_status", "in": ["20-to-27-weeks", "28-plus-weeks"] },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "pregnancy-under-20-weeks-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Grossesse < 20 semaines — acétaminophène en 1re intention; éviter les AINS systémiques sans avis obstétrical.",
+        "en": "Pregnancy < 20 weeks — acetaminophen is preferred first-line; avoid routine systemic NSAIDs without obstetric clearance."
+      },
+      "when": { "questionId": "pregnancy_gestation_status", "equals": "under-20-weeks" },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "lactation-analgesia-preference",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Allaitement — privilégier l’ibuprofène ou l’acétaminophène (passage lacté minimal); éviter le célécoxib, le naproxène prolongé et les relaxants musculaires.",
+        "en": "Lactation — ibuprofen and acetaminophen are preferred (minimal breast milk transfer); avoid celecoxib, prolonged naproxen, and muscle relaxants."
+      },
+      "when": { "questionId": "lactating_status", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "asa-nsaid-triad-allergy",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Allergie AAS/AINS ou triade respiratoire — tous les AINS oraux et topiques sont contre-indiqués; utiliser l’acétaminophène (si toléré) et PEACE & LOVE.",
+        "en": "ASA/NSAID allergy or respiratory triad — all oral and topical NSAIDs are contraindicated; use acetaminophen (if tolerated) and PEACE & LOVE."
+      },
+      "when": { "questionId": "asa_nsaid_or_sulfa_allergy", "in": ["asa-nsaid-triad", "both"] },
+      "citationRef": "inesss-ains-algo"
+    },
+    {
+      "code": "celecoxib-sulfonamide-allergy",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Allergie aux sulfamidés — le célécoxib est contre-indiqué.",
+        "en": "Sulfonamide allergy — celecoxib is contraindicated."
+      },
+      "when": { "questionId": "asa_nsaid_or_sulfa_allergy", "in": ["sulfonamide-allergy", "both"] },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "acetaminophen-hypersensitivity-warning",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Hypersensibilité à l’acétaminophène ou hépatopathie aiguë — proscrire tout produit contenant de l’acétaminophène.",
+        "en": "Acetaminophen hypersensitivity or severe acute liver failure — strictly avoid all acetaminophen-containing products."
+      },
+      "when": { "questionId": "acetaminophen_hypersensitivity", "equals": true },
+      "citationRef": "aafp-acute-pain-2021"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "nsaid-gi-risk",
+      "name": {
+        "fr": "Stratification du risque GI sous AINS (INESSS)",
+        "en": "NSAID Gastrointestinal Risk Score (INESSS)"
+      },
+      "description": {
+        "fr": "Évalue le risque de complication gastro-intestinale selon l’âge, les antécédents d’ulcère et la comédication afin de décider d’une gastroprotection par IPP ou d’éviter les AINS oraux.",
+        "en": "Estimates GI complication risk from age, ulcer history, and concomitant medications to guide PPI gastroprotection or systemic NSAID avoidance."
+      },
+      "citationRef": "inesss-ains-algo",
+      "items": [
+        {
+          "id": "gi-age-65-74",
+          "questionId": "age_years",
+          "label": { "fr": "Âge de 65 à 74 ans (+1)", "en": "Age 65 to 74 years (+1)" },
+          "points": 1,
+          "when": { "questionId": "age_years", "gte": 65, "lte": 74 }
+        },
+        {
+          "id": "gi-age-75-plus",
+          "questionId": "age_years",
+          "label": { "fr": "Âge de 75 ans et plus (+2)", "en": "Age 75 years or older (+2)" },
+          "points": 2,
+          "when": { "questionId": "age_years", "gte": 75 }
+        },
+        {
+          "id": "gi-ulcer-uncomplicated",
+          "questionId": "prior_ulcer_history",
+          "label": { "fr": "Antécédent d’ulcère non compliqué (+1)", "en": "Prior uncomplicated ulcer (+1)" },
+          "points": 1,
+          "when": { "questionId": "prior_ulcer_history", "equals": "uncomplicated" }
+        },
+        {
+          "id": "gi-ulcer-complicated",
+          "questionId": "prior_ulcer_history",
+          "label": { "fr": "Antécédent d’ulcère compliqué (+2)", "en": "Prior complicated ulcer (+2)" },
+          "points": 2,
+          "when": { "questionId": "prior_ulcer_history", "equals": "complicated" }
+        },
+        {
+          "id": "gi-med-moderate",
+          "questionId": "concomitant_gi_bleed_meds",
+          "label": { "fr": "Antiplaquettaire, ISRS ou corticostéroïde (+1)", "en": "Antiplatelet, SSRI, or corticosteroid (+1)" },
+          "points": 1,
+          "when": { "questionId": "concomitant_gi_bleed_meds", "equals": "antiplatelet-ssri-steroid" }
+        },
+        {
+          "id": "gi-med-anticoag",
+          "questionId": "concomitant_gi_bleed_meds",
+          "label": { "fr": "Anticoagulant oral / warfarine (+2)", "en": "Oral anticoagulant / warfarin (+2)" },
+          "points": 2,
+          "when": { "questionId": "concomitant_gi_bleed_meds", "equals": "anticoagulant" }
+        }
+      ],
+      "bands": [
+        {
+          "id": "gi-risk-low",
+          "minScore": 0,
+          "maxScore": 0,
+          "label": { "fr": "Risque GI faible (0)", "en": "Low GI risk (0)" },
+          "recommendation": {
+            "fr": "AINS non sélectif possible à la dose minimale efficace pour une courte durée en l’absence de contre-indication CV ou rénale.",
+            "en": "Short-course non-selective NSAID acceptable at lowest effective dose if CV and renal risks are absent."
+          }
+        },
+        {
+          "id": "gi-risk-moderate",
+          "minScore": 1,
+          "maxScore": 1,
+          "label": { "fr": "Risque GI modéré (1)", "en": "Moderate GI risk (1)" },
+          "recommendation": {
+            "fr": "Privilégier l’acétaminophène ou un AINS topique; si un AINS oral est requis, associer un IPP (ex. pantoprazole 40 mg ou oméprazole 20 mg DIE) ou utiliser le célécoxib.",
+            "en": "Favor acetaminophen or topical NSAID; if oral NSAID is needed, add a PPI (e.g., pantoprazole 40 mg or omeprazole 20 mg daily) or consider celecoxib."
+          }
+        },
+        {
+          "id": "gi-risk-high",
+          "minScore": 2,
+          "maxScore": 10,
+          "label": { "fr": "Risque GI élevé (>= 2)", "en": "High GI risk (>= 2)" },
+          "recommendation": {
+            "fr": "Éviter les AINS oraux; opter pour acétaminophène, topiques et PEACE & LOVE (célécoxib + IPP ex. pantoprazole 40 mg DIE seulement si indispensable et risque CV faible).",
+            "en": "Avoid oral NSAIDs; select acetaminophen, topical therapy, and PEACE & LOVE (celecoxib + PPI e.g. pantoprazole 40 mg daily only if essential and low CV risk)."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-neurovascular-or-trauma-911",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence immédiate / 911", "en": "Immediate emergency / 911" },
+      "rationale": {
+        "fr": "Signe de syndrome de la queue de cheval, ischémie aiguë, traumatisme majeur ou céphalée explosive.",
+        "en": "Signs of cauda equina syndrome, acute limb ischemia, major trauma, or sudden thunderclap headache."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "bc-pain-part2-2022"
+    },
+    {
+      "id": "same-day-medical-referral",
+      "priority": 20,
+      "outcome": "refer-md-same-day",
+      "label": { "fr": "Référence médicale le jour même", "en": "Same-day medical referral" },
+      "rationale": {
+        "fr": "Douleur sévère (>= 7/10), symptôme neuropathique/SDRC, fièvre/signes systémiques, enfant < 2 ans ou douleur abdominale/pelvienne.",
+        "en": "Severe pain (>= 7/10), neuropathic/CRPS signs, systemic warning signs, child < 2 years, or abdominal/pelvic pain."
+      },
+      "when": { "any": [{ "redFlagSeverity": "refer-md-same-day" }] },
+      "citationRef": "aafp-acute-pain-2021"
+    },
+    {
+      "id": "subacute-or-unresponsive-referral",
+      "priority": 30,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Référence médicale (douleur > 14 j ou échec au traitement initial)", "en": "Medical referral (> 14 days or inadequate response)" },
+      "rationale": {
+        "fr": "Douleur chronique (> 14 jours) ou persistante malgré un traitement adéquat (> 3 j enfant, > 7 j adulte).",
+        "en": "Duration > 14 days or persistent pain despite adequate treatment (> 3 d pediatric, > 7 d adult)."
+      },
+      "when": {
+        "any": [
+          { "redFlagSeverity": "refer-md-72h" },
+          { "questionId": "persistent_despite_adequate_tx", "equals": true }
+        ]
+      },
+      "citationRef": "bc-pain-part2-2022"
+    },
+    {
+      "id": "dual-analgesic-contraindication-referral",
+      "priority": 35,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Référence médicale (contre-indication conjointe acétaminophène et AINS)", "en": "Medical referral (dual acetaminophen and NSAID contraindication)" },
+      "rationale": {
+        "fr": "Hypersensibilité à l’acétaminophène combinée à une contre-indication ou précaution majeure aux AINS (organique, triade AAS/AINS, grossesse >= 20 sem., atteinte cardiorénale ou risque GI >= 2) — plan analgésique médical requis en plus de PEACE & LOVE.",
+        "en": "Acetaminophen hypersensitivity combined with NSAID contraindication or major caution (organ, ASA triad, pregnancy >= 20 wks, cardiorenal caution, or GI risk >= 2) — physician analgesia plan required alongside PEACE & LOVE."
+      },
+      "when": {
+        "all": [
+          { "questionId": "acetaminophen_hypersensitivity", "equals": true }
+        ],
+        "any": [
+          { "questionId": "nsaid_absolute_contraindication", "equals": true },
+          { "questionId": "asa_nsaid_or_sulfa_allergy", "in": ["asa-nsaid-triad", "both"] },
+          { "questionId": "pregnancy_gestation_status", "in": ["20-to-27-weeks", "28-plus-weeks"] },
+          { "questionId": "nsaid_cv_or_renal_caution", "equals": true },
+          { "calculatorId": "nsaid-gi-risk", "gte": 2 }
+        ]
+      },
+      "citationRef": "aafp-acute-pain-2021"
+    },
+    {
+      "id": "strict-nsaid-avoidance-acetaminophen",
+      "priority": 38,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Acétaminophène seul et PEACE & LOVE (AINS contre-indiqués)", "en": "Acetaminophen only and PEACE & LOVE (NSAIDs contraindicated)" },
+      "rationale": {
+        "fr": "Contre-indication organique absolue, allergie/triade AAS-AINS ou grossesse >= 20 semaines (risque rénal fœtal/oligohydramnios et canal artériel) — proscrire tout AINS systémique ou topique.",
+        "en": "Absolute organ contraindication, ASA/NSAID triad allergy, or pregnancy >= 20 weeks (fetal renal/oligohydramnios and ductus arteriosus risk) — avoid oral and topical NSAIDs."
+      },
+      "when": {
+        "all": [
+          { "questionId": "acetaminophen_hypersensitivity", "equals": false }
+        ],
+        "any": [
+          { "questionId": "nsaid_absolute_contraindication", "equals": true },
+          { "questionId": "asa_nsaid_or_sulfa_allergy", "in": ["asa-nsaid-triad", "both"] },
+          { "questionId": "pregnancy_gestation_status", "in": ["20-to-27-weeks", "28-plus-weeks"] }
+        ]
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "acetaminophen-allergy-nsaid-pathway",
+      "priority": 39,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Allergie à l’acétaminophène — AINS ciblé (+/- IPP) et PEACE & LOVE", "en": "Acetaminophen allergy — targeted NSAID (+/- PPI) and PEACE & LOVE" },
+      "rationale": {
+        "fr": "Acétaminophène proscrit; confirmer l’absence de contre-indication aux AINS et employer un AINS topique (16 ans+) ou oral à dose minimale (avec IPP si score GI >= 1) en plus de PEACE & LOVE.",
+        "en": "Acetaminophen avoided; confirm absence of NSAID contraindications and select topical NSAID (16+ yrs) or lowest-dose oral NSAID (with PPI if GI risk >= 1) alongside PEACE & LOVE."
+      },
+      "when": {
+        "all": [
+          { "questionId": "acetaminophen_hypersensitivity", "equals": true }
+        ]
+      },
+      "citationRef": "aafp-acute-pain-2021"
+    },
+    {
+      "id": "localized-msk-topical-or-acetaminophen",
+      "priority": 40,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Diclofénac topique (16 ans+) ou acétaminophène et PEACE & LOVE", "en": "Topical diclofenac (16+ yrs) or acetaminophen and PEACE & LOVE" },
+      "rationale": {
+        "fr": "Atteinte MSK périphérique localisée chez un patient >= 16 ans sans contre-indication AINS : gel 1,16 % (16 ans+, max 16 g/j) ou 2,32 % (18 ans+, max 4 g/j) avec exposition systémique minime.",
+        "en": "Localized peripheral MSK pain aged >= 16 yrs without NSAID contraindications: 1.16% gel (16+ yrs, max 16 g/d) or 2.32% gel (18+ yrs, max 4 g/d) yields strong local relief."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 16 },
+          { "questionId": "pain_site_profile", "equals": "localized-peripheral-msk" },
+          { "questionId": "nsaid_absolute_contraindication", "equals": false }
+        ]
+      },
+      "citationRef": "aafp-acute-pain-2021"
+    },
+    {
+      "id": "nsaid-sparing-acetaminophen-pathway",
+      "priority": 50,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Analgésie épargnant les AINS oraux (acétaminophène +/- topique 16 ans+)", "en": "Oral-NSAID-sparing analgesia (acetaminophen +/- topical 16+ yrs)" },
+      "rationale": {
+        "fr": "Prudence cardiorénale ou risque GI élevé (>= 2); éviter les AINS oraux et favoriser l’acétaminophène (+/- diclofénac topique si >= 16 ans et sans allergie).",
+        "en": "Cardiorenal caution or high GI risk (>= 2); avoid systemic oral NSAIDs and select acetaminophen (+/- topical diclofenac if >= 16 yrs and non-allergic)."
+      },
+      "when": {
+        "any": [
+          { "questionId": "nsaid_cv_or_renal_caution", "equals": true },
+          { "calculatorId": "nsaid-gi-risk", "gte": 2 }
+        ]
+      },
+      "citationRef": "inesss-ains-algo"
+    },
+    {
+      "id": "localized-msk-pediatric-under-16",
+      "priority": 55,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Douleur MSK localisée (< 16 ans) — acétaminophène ou ibuprofène et PEACE & LOVE", "en": "Pediatric localized MSK pain (< 16 yrs) — acetaminophen or ibuprofen and PEACE & LOVE" },
+      "rationale": {
+        "fr": "Chez l’enfant de 2 à 15 ans, le diclofénac topique n’est pas homologué; privilégier acétaminophène (10–15 mg/kg) ou ibuprofène (5–10 mg/kg) et PEACE & LOVE.",
+        "en": "In children aged 2 to 15 years, topical diclofenac is unapproved; use weight-based acetaminophen or ibuprofen alongside PEACE & LOVE."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 2, "lte": 15 },
+          { "questionId": "pain_site_profile", "equals": "localized-peripheral-msk" },
+          { "questionId": "nsaid_absolute_contraindication", "equals": false }
+        ]
+      },
+      "citationRef": "aafp-acute-pain-2021"
+    },
+    {
+      "id": "moderate-gi-risk-gastroprotection",
+      "priority": 60,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Acétaminophène prioritaire, ou AINS + IPP (risque GI modéré = 1)", "en": "Acetaminophen first, or NSAID + PPI (moderate GI risk = 1)" },
+      "rationale": {
+        "fr": "Avec un facteur de risque GI (score >= 1), associer un IPP (ex. pantoprazole 40 mg ou oméprazole 20 mg DIE) à tout AINS oral, ou choisir le célécoxib si aucun antécédent CV ni allergie aux sulfamidés.",
+        "en": "With moderate GI risk (score >= 1), co-prescribe a PPI (e.g., pantoprazole 40 mg or omeprazole 20 mg daily) with any oral NSAID, or use celecoxib if low CV risk and no sulfa allergy."
+      },
+      "when": { "all": [{ "calculatorId": "nsaid-gi-risk", "equals": 1 }] },
+      "citationRef": "inesss-ains-algo"
+    },
+    {
+      "id": "standard-acute-analgesia",
+      "priority": 70,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Analgésie aiguë de 1re ligne (acétaminophène ou AINS courte durée) + PEACE & LOVE", "en": "First-line acute analgesia (acetaminophen or short-course NSAID) + PEACE & LOVE" },
+      "rationale": {
+        "fr": "Douleur légère à modérée sans drapeau rouge ni risque GI/CV/rénal élevé; employer la dose minimale efficace pour la plus courte durée.",
+        "en": "Mild-to-moderate pain without red flags or elevated GI/CV/renal risk; use lowest effective dose for shortest duration."
+      },
+      "when": { "all": [{ "questionId": "pain_score_0_10", "gte": 1 }] },
+      "citationRef": "aafp-acute-pain-2021"
+    },
+    {
+      "id": "nonpharm-observation-fallback",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Mesures non pharmacologiques PEACE & LOVE et surveillance", "en": "PEACE & LOVE non-pharmacologic care and monitoring" },
+      "rationale": {
+        "fr": "Douleur minime ou contexte où l’éducation, la réassurance et la mobilisation graduelle suffisent sans médicament systémique.",
+        "en": "Minimal pain or context suited to education, reassurance, and graded loading without systemic medication."
+      },
+      "when": { "fallback": true },
+      "citationRef": "bc-pain-part2-2022"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "acetaminophen-adult",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Acetaminophen",
+      "route": "PO",
+      "regimen": { "fr": "500 à 1000 mg PO q4-6h PRN", "en": "500 to 1000 mg PO q4-6h PRN" },
+      "duration": { "fr": "Maximum 10 à 14 jours", "en": "Maximum 10 to 14 days" },
+      "maxDose": {
+        "fr": "Max 4000 mg/24 h toutes sources confondues (réduire à <= 2000–3000 mg/j si hépatopathie, dénutrition ou alcool)",
+        "en": "Max 4000 mg/24 h from all sources (reduce to <= 2000–3000 mg/d in liver disease, malnutrition, or heavy alcohol use)"
+      },
+      "citationRef": "aafp-acute-pain-2021"
+    },
+    {
+      "id": "acetaminophen-pediatric",
+      "line": "first-line",
+      "population": "pediatric",
+      "medicationInn": "Acetaminophen",
+      "route": "PO",
+      "regimen": { "fr": "10 à 15 mg/kg/dose PO q4-6h PRN", "en": "10 to 15 mg/kg/dose PO q4-6h PRN" },
+      "duration": { "fr": "Maximum 3 à 5 jours", "en": "Maximum 3 to 5 days" },
+      "maxDose": { "fr": "Max 5 doses/jour ou 75 mg/kg/jour (max 4000 mg/j)", "en": "Max 5 doses/day or 75 mg/kg/day (cap 4000 mg/day)" },
+      "citationRef": "aafp-acute-pain-2021"
+    },
+    {
+      "id": "diclofenac-topical-adult",
+      "line": "first-line",
+      "population": "adult",
+      "medicationInn": "Diclofenac",
+      "route": "Topical gel",
+      "regimen": {
+        "fr": "Gel 1,16 % (16 ans+) : 2–4 g TID-QID PRN; Gel 2,32 % (18 ans+) : 2 g BID PRN sur la zone périphérique",
+        "en": "1.16% gel (16+ yrs): 2–4 g TID-QID PRN; 2.32% gel (18+ yrs): 2 g BID PRN on peripheral joint/site"
+      },
+      "duration": { "fr": "Maximum 7 à 14 jours", "en": "Maximum 7 to 14 days" },
+      "maxDose": {
+        "fr": "Gel 1,16 % : max 16 g/jour (>= 16 ans); Gel 2,32 % : max 4 g/jour (>= 18 ans). Ne pas cumuler avec un AINS oral.",
+        "en": "1.16% gel: max 16 g/day (>= 16 yrs); 2.32% gel: max 4 g/day (>= 18 yrs). Never combine with oral NSAIDs."
+      },
+      "cautions": {
+        "fr": "Éviter la chaleur locale/pansement occlusif (brûlure), la peau lésée, l’allergie AAS/AINS et la grossesse >= 20 semaines; se laver les mains après application.",
+        "en": "Avoid external heat/occlusive wraps (burn risk), broken skin, ASA/NSAID allergy, and pregnancy >= 20 weeks; wash hands after application."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "ibuprofen-all-ages",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Ibuprofen",
+      "route": "PO",
+      "regimen": {
+        "fr": "Adulte : 200 à 400 mg PO q6h PRN (max 600 mg/dose); Enfant (2 ans+) : 5 à 10 mg/kg/dose q6-8h PRN (cible ~7,5 mg/kg)",
+        "en": "Adult: 200–400 mg PO q6h PRN (max 600 mg/dose); Child (2+ yrs): 5–10 mg/kg/dose q6-8h PRN (~7.5 mg/kg target)"
+      },
+      "duration": { "fr": "Adulte max 10–14 j; enfant max 3–5 j", "en": "Adult max 10–14 d; child max 3–5 d" },
+      "maxDose": { "fr": "Adulte max 2400 mg/j (1200 mg/j MVL); enfant max 40 mg/kg/j et 400 mg/dose", "en": "Adult max 2400 mg/d (1200 mg/d OTC); child max 40 mg/kg/d and 400 mg/dose" },
+      "cautions": {
+        "fr": "AINS pédiatrique privilégié; effet plafond analgésique vers 400 mg. Préféré durant l’allaitement; éviter en grossesse >= 20 sem. (oligohydramnios/canal artériel); IPP si score GI >= 1.",
+        "en": "Preferred pediatric NSAID; analgesic ceiling near 400 mg. Compatible with lactation; avoid in pregnancy >= 20 wks (oligohydramnios/ductus arteriosus); add PPI if GI score >= 1."
+      },
+      "citationRef": "inesss-ains-algo"
+    },
+    {
+      "id": "naproxen-all-ages",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Naproxen",
+      "route": "PO",
+      "regimen": {
+        "fr": "12 ans+ et adulte : MVL 220 mg PO q8-12h PRN; sur ordonnance 250 mg q6-8h ou 500 mg q12h PRN (préférer l’ibuprofène 5–10 mg/kg q6-8h chez < 12 ans)",
+        "en": "12+ yrs & adult: OTC 220 mg PO q8-12h PRN; Rx 250 mg q6-8h or 500 mg q12h PRN (prefer ibuprofen 5–10 mg/kg q6-8h, max 40 mg/kg/d in children < 12 yrs)"
+      },
+      "duration": { "fr": "Adulte/12 ans+ max 10–14 j (MVL <= 5 j sans avis)", "en": "Adult/12+ yrs max 10–14 d (OTC <= 5 d without review)" },
+      "maxDose": { "fr": "MVL (>= 12 ans) : max 660 mg/jour; Ordonnance adulte : max 1000 à 1250 mg/jour", "en": "OTC (>= 12 yrs): max 660 mg/day; Rx adult: max 1000 to 1250 mg/day" },
+      "cautions": {
+        "fr": "Profil CV souvent préféré parmi les AINS oraux (INESSS). Ajouter un IPP (ex. pantoprazole 40 mg ou oméprazole 20 mg DIE) si score GI >= 1; éviter en grossesse >= 20 sem.",
+        "en": "Often favored CV profile among oral NSAIDs (INESSS). Co-prescribe PPI (e.g., pantoprazole 40 mg or omeprazole 20 mg daily) if GI risk >= 1; avoid in pregnancy >= 20 wks."
+      },
+      "citationRef": "inesss-ains-algo"
+    },
+    {
+      "id": "celecoxib-gi-sparing",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Celecoxib",
+      "route": "PO",
+      "regimen": {
+        "fr": "Douleur aiguë adulte : 400 mg initial (+ 200 mg PRN au jour 1), puis 200 mg PO BID PRN (ajouter IPP ex. pantoprazole 40 mg ou oméprazole 20 mg DIE si score GI >= 1)",
+        "en": "Adult acute pain: 400 mg initial (+ 200 mg PRN Day 1), then 200 mg PO BID PRN (add PPI e.g. pantoprazole 40 mg or omeprazole 20 mg daily if GI risk >= 1)"
+      },
+      "duration": { "fr": "Plus courte durée (<= 7 jours au schéma aigu 400 mg/j)", "en": "Shortest duration (<= 7 days at acute 400 mg/day dosing)" },
+      "maxDose": { "fr": "Max 400 mg/jour (jusqu’à 600 mg au jour 1; 200 mg/j si risque CV limite)", "en": "Max 400 mg/day (up to 600 mg Day 1; 200 mg/day if borderline CV risk)" },
+      "cautions": {
+        "fr": "Contre-indiqué si allergie aux sulfamidés, triade AAS/AINS, pontage coronarien récent, MCV ischémique, IC/IRC sévère ou grossesse >= 20 sem.; associer IPP si score GI >= 1.",
+        "en": "Contraindicated in sulfonamide allergy, ASA/NSAID triad, recent CABG, ischemic CVD, severe HF/CKD, or pregnancy >= 20 wks; add PPI when GI score >= 1."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "muscle-relaxant-adjunct",
+      "line": "second-line",
+      "population": "adult",
+      "medicationInn": "Methocarbamol / Cyclobenzaprine",
+      "route": "PO",
+      "regimen": {
+        "fr": "Méthocarbamol (co 500/750 mg) : 500–1500 mg PO QID PRN (16 ans+); ou cyclobenzaprine 5–10 mg PO HS ou TID PRN (15 ans+)",
+        "en": "Methocarbamol (500/750 mg tabs): 500–1500 mg PO QID PRN (16+ yrs); or cyclobenzaprine 5–10 mg PO QHS or TID PRN (15+ yrs)"
+      },
+      "duration": { "fr": "Courte durée (<= 7 jours)", "en": "Short course (<= 7 days)" },
+      "maxDose": {
+        "fr": "Méthocarbamol max 6000 mg/jour; cyclobenzaprine max 30 mg/jour (débuter à 5 mg; éviter si > 65 ans)",
+        "en": "Methocarbamol max 6000 mg/day; cyclobenzaprine max 30 mg/day (start 5 mg; avoid in older adults)"
+      },
+      "cautions": {
+        "fr": "Somnolence/prudence conduite automobile; cyclobenzaprine : effets anticholinergiques/chutes chez l’aîné et risque sérotoninergique avec ISRS/IRSN/IMAO (contre-indiqué avec IMAO). Vérifier les associations (acétaminophène/ibuprofène).",
+        "en": "Sedation/driving caution; cyclobenzaprine carries anticholinergic/fall risk in older adults and serotonergic risk with SSRIs/SNRIs/MAOIs (contraindicated with MAOIs). Check combo tablets for acetaminophen/ibuprofen."
+      },
+      "citationRef": "aafp-acute-pain-2021"
+    },
+    {
+      "id": "lactation-analgesia-preferred",
+      "line": "special-population",
+      "population": "lactation",
+      "medicationInn": "Acetaminophen / Ibuprofen",
+      "route": "PO",
+      "regimen": {
+        "fr": "Allaitement : acétaminophène 500–1000 mg q4-6h PRN (max 4 g/j) ou ibuprofène 200–400 mg q6h PRN (max 1200–2400 mg/j)",
+        "en": "Lactation: acetaminophen 500–1000 mg q4-6h PRN (max 4 g/d) or ibuprofen 200–400 mg q6h PRN (max 1200–2400 mg/d)"
+      },
+      "duration": { "fr": "Plus courte durée (<= 7–10 jours)", "en": "Shortest duration (<= 7–10 days)" },
+      "cautions": {
+        "fr": "Options privilégiées durant l’allaitement grâce à un très faible passage dans le lait maternel; éviter le célécoxib et les relaxants musculaires.",
+        "en": "Preferred analgesics during breastfeeding due to minimal transfer into breast milk; avoid celecoxib and skeletal muscle relaxants."
+      },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "peace-acute-phase",
+      "label": {
+        "fr": "Phase aiguë (PEACE) : Protéger la zone blessée, Élever le membre enflé, éviter les AINS non essentiels (Allow tissue healing), Compresser légèrement et Éduquer pour éviter la surmédicalisation.",
+        "en": "Acute phase (PEACE): Protect injured site, Elevate swollen limb, Avoid unnecessary anti-inflammatories, Compress gently, and Educate to avoid over-medicalization."
+      },
+      "citationRef": "bc-pain-part2-2022"
+    },
+    {
+      "id": "love-recovery-phase",
+      "label": {
+        "fr": "Récupération (LOVE) : Remise en charge graduelle (Load), Optimisme, activités cardiovasculaires sans douleur (Vascularisation) et Exercices progressifs de mobilité et de force.",
+        "en": "Recovery phase (LOVE): Gradual pain-guided Load, Optimism, pain-free aerobic Vascularisation, and progressive mobility/strength Exercises."
+      },
+      "citationRef": "bc-pain-part2-2022"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "fu-pediatric-72h",
+      "timeframe": { "fr": "72 heures (pédiatrie)", "en": "72 hours (pediatric)" },
+      "criteria": { "fr": "Régression de la douleur chez l’enfant et reprise graduelle des activités usuelles.", "en": "Pain reduction in child and gradual return to usual activity." },
+      "actionIfNotImproved": { "fr": "Référer vers un médecin ou une IPS si la douleur persiste ou s’aggrave au-delà de 3 jours.", "en": "Refer to physician or NP if pain persists or worsens beyond 3 days." },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "id": "fu-adult-5-7d",
+      "timeframe": { "fr": "5 à 7 jours (adulte)", "en": "5 to 7 days (adult)" },
+      "criteria": { "fr": "Soulagement fonctionnel acceptable (l’objectif est le fonctionnement quotidien, pas nécessairement zéro douleur) et bonne tolérance GI/rénale.", "en": "Acceptable functional pain relief (goal is restoring function rather than zero pain) and good GI/renal tolerability." },
+      "actionIfNotImproved": { "fr": "Référer vers un médecin si amélioration insuffisante après 7 jours, incapacité de mise en charge ou évolution dépassant 14 jours.", "en": "Refer to physician if insufficient relief at 7 days, inability to bear weight, or duration exceeding 14 days." },
+      "citationRef": "bc-pain-part2-2022"
+    }
+  ],
+  "pl67Checklist": [
+    { "id": "screen-neuro-trauma-redflags", "label": { "fr": "Exclure queue de cheval, ischémie, fracture, allodynie/SDRC, grossesse >= 20 sem. et allergies (AAS/AINS, sulfamidés, acétaminophène).", "en": "Rule out cauda equina, limb ischemia, fracture, CRPS, pregnancy >= 20 wks, and ASA/NSAID, sulfa, or acetaminophen allergy." }, "citationRef": "health-canada-dpd" },
+    { "id": "stratify-nsaid-gi-cv-renal", "label": { "fr": "Stratifier les risques GI, CV et rénaux avant tout AINS et associer un IPP (ex. pantoprazole 40 mg DIE) si score GI >= 1.", "en": "Stratify GI, CV, and renal risks before any NSAID and add PPI (e.g., pantoprazole 40 mg daily) when GI score >= 1." }, "citationRef": "inesss-ains-algo" },
+    { "id": "check-combo-max-dose", "label": { "fr": "Vérifier l’absence de cumul, respecter les âges/doses max (diclofénac 1,16 %/2,32 %, naproxène 12 ans+) et enseigner PEACE & LOVE.", "en": "Check cumulative max across combo products, enforce age/max caps (topical diclofenac, naproxen >= 12 yrs), and counsel PEACE & LOVE." }, "citationRef": "aafp-acute-pain-2021" }
+  ],
+  "actionTemplates": [
+    { "id": "record-pain-stratification", "label": { "fr": "Consigner le score de douleur, la stratification AINS/IPP et la durée maximale au dossier local.", "en": "Document pain score, NSAID/PPI risk stratification, and max duration in local record." } }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-pl67-douleur-legere-a-moderee",
+    "abcpq-algo-prophylaxie-cytoprotectrice-chez-les-partients-a-risque"
+  ]
+}

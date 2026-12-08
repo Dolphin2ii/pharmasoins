@@ -7,14 +7,22 @@ import {
   OPENCODE_GO_DEFAULT_MODEL,
   scrubTextForAi,
   scrubClinicalPayloadForAi,
+  extractBannedTokens,
   sanitizeImages,
   parseClinicalTextOffline,
-  callOpenCodeGo,
+  computeClinicalReasoningEffort,
+  invokeClinicalAi,
+  localAiMeta,
   detectConsultationTopic,
   gatherCandidateCatalogReferences,
 } from './ai-clinical.mjs';
-import { AQPP_DISCLAIMER, matchAqppClaimabilityRules } from './aqpp-claimability-data.mjs';
+import {
+  AQPP_DISCLAIMER,
+  buildCompactDecisionTreeGuidance,
+  matchAqppClaimabilityRules,
+} from './aqpp-claimability-data.mjs';
 import { SUPPORTED_LOCALES, translateProtocolQaItem } from './cou-questions-i18n.mjs';
+import { fetchClinicalKnowledgeContext } from './dkg-rag.mjs';
 
 export { parseClinicalTextOffline, sanitizeImages };
 
@@ -34,6 +42,16 @@ const FOLLOWUP_TYPES = new Set(['suivi-clinique', 'vaccination', 'labo', 'autre'
 
 function isObj(v) {
   return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+}
+
+function strictFiniteNum(val, { positive = false, min = -Infinity, max = Infinity } = {}) {
+  if (val === null || val === undefined || typeof val === 'boolean') return null;
+  if (typeof val === 'string' && !val.trim()) return null;
+  const n = Number(typeof val === 'string' ? val.replace(',', '.') : val);
+  if (!Number.isFinite(n)) return null;
+  if (positive && n <= 0) return null;
+  if (n < min || n > max) return null;
+  return n;
 }
 
 function cleanLine(val, max = 300) {
@@ -68,18 +86,6 @@ function scrubMultilineText(value, max = 4500, bannedTokens = []) {
     .slice(0, max);
 }
 
-function extractBannedTokens(input = {}) {
-  const src = isObj(input) ? input : {};
-  const form = isObj(src.form) ? src.form : {};
-  const id = isObj(src.identity) ? src.identity : (isObj(form.identity) ? form.identity : {});
-  return [...new Set(
-    [id.firstName, id.lastName, id.fullName, src.firstName, src.lastName]
-      .flatMap((v) => String(v ?? '').split(/\s+/))
-      .map((s) => s.trim())
-      .filter((s) => s.length >= 3),
-  )];
-}
-
 function sanitizeExtraContext(input = {}, scrubbed, bannedTokens = []) {
   const src = isObj(input) ? input : {};
   const clin = isObj(src.clinical) ? src.clinical : {};
@@ -89,11 +95,17 @@ function sanitizeExtraContext(input = {}, scrubbed, bannedTokens = []) {
 
   const metricsSrc = isObj(src.metrics) ? src.metrics : {};
   const safeMetrics = {
-    ageYears: Number.isFinite(Number(metricsSrc.ageYears)) ? Number(metricsSrc.ageYears) : scrubbed.ageYears,
-    bmi: metricsSrc.bmi?.value ?? null,
-    egfr: metricsSrc.egfr?.value ?? null,
-    crcl: metricsSrc.crcl?.value ?? null,
-    frs10Pct: metricsSrc.frs10?.riskPct ?? null,
+    ageYears: strictFiniteNum(metricsSrc.ageYears ?? metricsSrc.age, { min: 0, max: 120 }) ?? scrubbed.ageYears,
+    bmi: strictFiniteNum(metricsSrc.bmi?.value ?? metricsSrc.bmi, { min: 5, max: 120 }),
+    egfr: strictFiniteNum(
+      metricsSrc.egfrCkdEpi?.value ?? metricsSrc.dfge?.value ?? metricsSrc.egfr?.value ?? metricsSrc.egfr,
+      { min: 1, max: 250 },
+    ),
+    crcl: strictFiniteNum(metricsSrc.clcr?.value ?? metricsSrc.crcl?.value ?? metricsSrc.crcl, { min: 1, max: 300 }),
+    frs10Pct: strictFiniteNum(
+      metricsSrc.frs?.score ?? metricsSrc.frs10?.riskPct ?? metricsSrc.frs10Pct,
+      { min: 0, max: 100 },
+    ),
   };
 
   const notesArr = Array.isArray(src.notes)
@@ -132,10 +144,6 @@ function scrubAllStrings(obj, bannedTokens = []) {
     return out;
   }
   return obj;
-}
-
-function modelLabel(env) {
-  return String(env?.OPENCODE_GO_MODEL || OPENCODE_GO_DEFAULT_MODEL).trim() || OPENCODE_GO_DEFAULT_MODEL;
 }
 
 function clampInt(value, fallback, min, max) {
@@ -209,7 +217,7 @@ function buildFallbackTechGuidance(scrubbed, topic, extra) {
 /**
  * Guide Tech/ATP on whether vitals or labs should be collected before pharmacist handoff.
  */
-export async function generateTechGuidance(input = {}, { env = null, fetchImpl = fetch } = {}) {
+export async function generateTechGuidance(input = {}, { env = null, userAi = null, fetchImpl = fetch } = {}) {
   const bannedTokens = extractBannedTokens(input);
   const scrubbed = scrubClinicalPayloadForAi(input);
   const topic = detectConsultationTopic(scrubbed.motif, scrubbed.category);
@@ -220,8 +228,18 @@ export async function generateTechGuidance(input = {}, { env = null, fetchImpl =
     ? 'You assist a Quebec pharmacy technician (ATP/tech) doing initial triage. From strictly de-identified clinical context, output STRICT JSON: { needsCollection: boolean, summary: string (max 160 chars), suggestedVitals: string[] (max 4), suggestedLabs: string[] (max 4), rationale: string (max 220 chars) }. Never request or emit patient identifiers.'
     : 'Tu aides un technicien / ATP en pharmacie au Québec. À partir de faits cliniques dépersonnalisés, réponds en JSON STRICT uniquement : { "needsCollection": boolean, "summary": string (max 160 car.), "suggestedVitals": string[] (max 4), "suggestedLabs": string[] (max 4), "rationale": string (max 220 car.) }. Indique clairement si des signes vitaux ou laboratoires du DSQ sont pertinents avant l’évaluation pharmacien.';
 
-  const aiReply = await callOpenCodeGo({
+  const effortRes = computeClinicalReasoningEffort({
+    task: 'tech-guidance',
+    scrubbed,
+    extra,
+    userPreference: userAi?.reasoningMode,
+  });
+  const aiRes = await invokeClinicalAi({
     env,
+    userAi,
+    task: 'tech-guidance',
+    reasoningEffort: effortRes.effort,
+    reasoningReasons: effortRes.reasons,
     fetchImpl,
     maxTokens: 3500,
     messages: [
@@ -229,6 +247,7 @@ export async function generateTechGuidance(input = {}, { env = null, fetchImpl =
       { role: 'user', content: JSON.stringify({ clinicalFacts: scrubbed, topic, metrics: extra.metrics }) },
     ],
   });
+  const aiReply = aiRes?.data ?? null;
 
   if (aiReply && typeof aiReply.summary === 'string' && aiReply.summary.trim()) {
     const suggestedVitals = Array.isArray(aiReply.suggestedVitals)
@@ -242,8 +261,9 @@ export async function generateTechGuidance(input = {}, { env = null, fetchImpl =
       : (suggestedVitals.length > 0 || suggestedLabs.length > 0);
     return {
       ok: true,
-      source: 'opencode-go',
-      model: modelLabel(env),
+      source: aiRes.source,
+      model: aiRes.model,
+      aiMeta: aiRes.aiMeta,
       privacyNotice: AI_PRIVACY_NOTICE,
       needsCollection,
       summary: scrubTextForAi(aiReply.summary, 180, bannedTokens) || fallback.summary,
@@ -257,6 +277,7 @@ export async function generateTechGuidance(input = {}, { env = null, fetchImpl =
     ok: true,
     source: 'protocol-local',
     model: 'protocol-qc-v1',
+    aiMeta: localAiMeta(effortRes, aiRes?.aiMeta),
     privacyNotice: AI_PRIVACY_NOTICE,
     ...scrubAllStrings(fallback, bannedTokens),
   };
@@ -284,16 +305,16 @@ function summarizeClinicalLines(scrubbed, extra) {
 const SOAP_CANONICAL_LABELS = {
   S: 'S — Subjectif :',
   O: 'O — Objectif :',
-  A: 'A — Appréciation :',
-  P: 'P — Plan :',
+  A: 'A — Analyse :',
+  P: 'P — Plan d’intervention :',
 };
 
 function soapKeyForLabel(label) {
-  const f = fold(label);
+  const f = fold(label).replace(/\s+/g, ' ').trim();
   if (/^(subjectif|subjective)$/.test(f)) return 'S';
   if (/^(objectif|objective)$/.test(f)) return 'O';
-  if (/^(appréciation|appreciation|assessment|évaluation|evaluation)$/.test(f)) return 'A';
-  if (/^plan$/.test(f)) return 'P';
+  if (/^(analyse|analysis|appreciation|assessment|evaluation)$/.test(f)) return 'A';
+  if (/^plan(?:\s+d['’]?\s*intervention)?$/.test(f)) return 'P';
   return '';
 }
 
@@ -307,11 +328,11 @@ export function formatStructuredClinicalNote(text, template = 'soap') {
   if (template !== 'soap') return raw;
 
   let working = raw;
-  const markerRe = /\b([SOAP])\b[ \t]*(?:[—–\-:(]+[ \t]*)?(Subjectif|Subjective|Objectif|Objective|Appréciation|Appreciation|Assessment|Plan)\b[ \t)—–\-:]*/gi;
+  const markerRe = /\b([SOAP])\b[ \t]*(?:[—–\-:(]+[ \t]*)?(Subjectif|Subjective|Objectif|Objective|Analyse|Analysis|Appr[ée]ciation|Appreciation|Assessment|[ÉE]valuation|Evaluation|Plan[ \t]+d['’]?[ \t]*intervention|Plan)\b[ \t)—–\-:]*/gi;
   working = working.replace(markerRe, (_m, letter, label) => `\n@@${soapKeyForLabel(label) || String(letter).toUpperCase()}@@\n`);
 
   if (!/@@[SOAP]@@/.test(working)) {
-    const labelOnlyRe = /\b(Subjectif|Subjective|Objectif|Objective|Appréciation|Appreciation|Assessment|Plan)\b\s*[:—–-]\s*/gi;
+    const labelOnlyRe = /\b(Subjectif|Subjective|Objectif|Objective|Analyse|Analysis|Appr[ée]ciation|Appreciation|Assessment|[ÉE]valuation|Evaluation|Plan[ \t]+d['’]?[ \t]*intervention|Plan)\b\s*[:—–-]\s*/gi;
     working = working.replace(labelOnlyRe, (_m, label) => `\n@@${soapKeyForLabel(label) || 'S'}@@\n`);
   }
   if (!/@@[SOAP]@@/.test(working)) {
@@ -388,29 +409,84 @@ function buildFallbackEvaluationDraft(scrubbed, topic, aqppTop, extra) {
     ].join('\n\n');
   }
   return [
-    `S (Subjectif) : ${motif}.${qaLines ? ` ${qaLines}.` : ''}${clar ? ` Précision pharmacien : ${clar}.` : ''}`,
-    `O (Objectif) : ${contextParts.join(' · ')}.`,
-    `A (Appréciation) : Tableau compatible avec prise en charge pharmaceutique sécuritaire après vérification du DSQ (${aqppLine}).`,
-    `P (Plan) :\n${planLines}`,
+    `S — Subjectif :\n${motif}.${qaLines ? ` ${qaLines}.` : ''}${clar ? ` Précision pharmacien : ${clar}.` : ''}`,
+    `O — Objectif :\n${contextParts.join(' · ')}.`,
+    `A — Analyse :\nTableau compatible avec prise en charge pharmaceutique sécuritaire après vérification du DSQ (${aqppLine}).`,
+    `P — Plan d’intervention :\n${planLines}`,
   ].join('\n\n');
 }
 
+function buildPatientSummaryFallback(scrubbed, extra) {
+  const planText = extra.selectedPlan.length
+    ? extra.selectedPlan.join(' ; ')
+    : (extra.interventionNotes ? 'les mesures convenues avec votre pharmacien' : 'les mesures discutées avec votre pharmacien');
+  return simplifyPatientLanguage([
+    `Voici le résumé de votre rencontre en pharmacie au sujet de : ${scrubbed.motif || 'votre demande'}.`,
+    `Ce qui a été décidé : ${planText}.`,
+    'Ce que vous devez faire : suivez les indications remises et prenez vos médicaments comme convenu avec votre pharmacien.',
+    'Quand nous rappeler : si les symptômes s’aggravent, ne s’améliorent pas après 48 à 72 h, ou en cas d’urgence composez le 811 ou le 911.',
+  ].join('\n'));
+}
+
+function buildDkgExtraContext(scrubbed, extra) {
+  return {
+    conditionsText: [extra.conditionsText, ...(scrubbed.conditions || [])].filter(Boolean).join(', '),
+    medsText: extra.medsText,
+    evalNotes: extra.evalNotes,
+    interventionNotes: extra.interventionNotes,
+  };
+}
+
 /**
- * Generate structured editable Évaluation clinique text using de-identified clinical data.
+ * Generate structured editable Évaluation clinique text plus plain-language patientSummary using de-identified clinical data.
  */
-export async function generateEvaluationDraft(input = {}, { env = null, fetchImpl = fetch } = {}) {
+export async function generateEvaluationDraft(input = {}, { env = null, userAi = null, fetchImpl = fetch } = {}) {
   const bannedTokens = extractBannedTokens(input);
   const scrubbed = scrubClinicalPayloadForAi(input);
   const topic = detectConsultationTopic(scrubbed.motif, scrubbed.category);
   const extra = sanitizeExtraContext(input, scrubbed, bannedTokens);
   const aqppMatches = matchAqppClaimabilityRules(scrubbed, topic);
   const aqppTop = aqppMatches[0] ?? null;
+  const pl67DecisionGuidance = aqppTop
+    ? {
+        rule: aqppTop.rule,
+        title: aqppTop.title,
+        coverageRegime: aqppTop.coverageRegime || '',
+        decisionTreeId: aqppTop.decisionTreeId || '',
+        decisionSteps: (aqppTop.decisionSteps ?? []).slice(0, 4),
+        exclusions: (aqppTop.exclusions ?? []).slice(0, 3),
+        trees: buildCompactDecisionTreeGuidance([aqppTop.decisionTreeId || aqppTop.rule]),
+      }
+    : null;
   const fallbackText = buildFallbackEvaluationDraft(scrubbed, topic, aqppTop, extra);
-
-  const systemPrompt = 'Tu es pharmacien clinicien au Québec. Rédige une ébauche concise, structurée et modifiable de l’évaluation clinique en français selon le gabarit demandé (soap, plan-de-soins, dap, condition-mineure, ou ajustement). Pour le gabarit SOAP, sépare OBLIGATOIREMENT les sections par des sauts de ligne avec les en-têtes « S — Subjectif : », « O — Objectif : », « A — Appréciation : » et « P — Plan : »; n’écris jamais un paragraphe unique. Intègre proprement biométrie, signes vitaux, laboratoires (dont DFGe/IMC/FRS), médicaments et précisions du pharmacien. STRICT ZÉRO PII : n’invente ni n’inclus AUCUN nom, RAMQ, téléphone, DDN ou adresse (utilise [Patient] au besoin). Réponds en JSON STRICT uniquement : { "template": string, "text": string }.';
-
-  const aiReply = await callOpenCodeGo({
+  const inferredAct = inferActTypeFallback(scrubbed, topic, extra);
+  const patientFallback = buildPatientSummaryFallback(scrubbed, extra);
+  const dkgContext = await fetchClinicalKnowledgeContext({
     env,
+    scrubbed,
+    extra: buildDkgExtraContext(scrubbed, extra),
+    task: 'evaluation',
+    fetchImpl,
+  });
+
+  const baseSystemPrompt = 'Tu es pharmacien clinicien au Québec. Rédige (1) une ébauche concise, structurée et modifiable de la note clinique en français selon le gabarit demandé (par défaut `soap`, ou `plan-de-soins`, `dap`, `condition-mineure`, `ajustement`), ET (2) un résumé patient (`patientSummary`) simple, chaleureux et sans jargon latin/abréviations (ce qui a été décidé, quoi faire/prendre, quand reconsulter ou appeler le 811/911), ainsi que le meilleur `actType` parmi ["consultation","adaptation","prolongation","minor-ailment","otc-recommendation","referral","vaccination","other"]. Pour le gabarit SOAP, sépare OBLIGATOIREMENT les sections par des sauts de ligne avec les en-têtes exacts « S — Subjectif : », « O — Objectif : », « A — Analyse : » et « P — Plan d’intervention : »; n’écris jamais un paragraphe unique. Intègre proprement biométrie, signes vitaux, laboratoires (dont DFGe/IMC/FRS), médicaments et précisions du pharmacien. STRICT ZÉRO PII : n’invente ni n’inclus AUCUN nom, RAMQ, téléphone, DDN ou adresse (utilise [Patient] au besoin). Réponds en JSON STRICT uniquement : { "template": string, "text": string, "patientSummary": string, "actType": string }.';
+  const systemPrompt = dkgContext?.promptBlock
+    ? `${baseSystemPrompt} Lorsque \`dkgKnowledgeContext\` est fourni, appuie l’analyse clinique et le plan sur les protocoles DKG Pharmasoins pertinents sans inclure de PII.`
+    : baseSystemPrompt;
+
+  const effortRes = computeClinicalReasoningEffort({
+    task: 'evaluation',
+    scrubbed,
+    extra,
+    aqppCandidates: aqppMatches,
+    userPreference: userAi?.reasoningMode,
+  });
+  const aiRes = await invokeClinicalAi({
+    env,
+    userAi,
+    task: 'evaluation',
+    reasoningEffort: effortRes.effort,
+    reasoningReasons: effortRes.reasons,
     fetchImpl,
     maxTokens: 4000,
     messages: [
@@ -423,10 +499,13 @@ export async function generateEvaluationDraft(input = {}, { env = null, fetchImp
           metrics: extra.metrics,
           selectedPlan: extra.selectedPlan,
           aqppRule: aqppTop ? { rule: aqppTop.rule, title: aqppTop.title } : null,
+          ...(pl67DecisionGuidance ? { pl67DecisionGuidance } : {}),
+          ...(dkgContext?.promptBlock ? { dkgKnowledgeContext: dkgContext.promptBlock } : {}),
         }),
       },
     ],
   });
+  const aiReply = aiRes?.data ?? null;
 
   if (aiReply && typeof aiReply.text === 'string' && aiReply.text.trim()) {
     const resolvedTemplate = VALID_TEMPLATES.has(String(aiReply.template ?? '')) ? String(aiReply.template) : extra.template;
@@ -435,13 +514,22 @@ export async function generateEvaluationDraft(input = {}, { env = null, fetchImp
     if (resolvedTemplate === 'soap' && countSoapSections(formatted) < 2) {
       formatted = formatStructuredClinicalNote(fallbackText, 'soap');
     }
+    const actType = VALID_ACT_TYPES.has(String(aiReply.actType ?? '').trim()) ? String(aiReply.actType).trim() : inferredAct;
+    const rawPatient = typeof aiReply.patientSummary === 'string' && aiReply.patientSummary.trim()
+      ? simplifyPatientLanguage(scrubTextForAi(aiReply.patientSummary, 1600, bannedTokens))
+      : patientFallback;
     return {
       ok: true,
-      source: 'opencode-go',
-      model: modelLabel(env),
+      source: aiRes.source,
+      model: aiRes.model,
+      aiMeta: aiRes.aiMeta,
       privacyNotice: AI_PRIVACY_NOTICE,
       template: resolvedTemplate,
+      actType,
+      actLabel: ACT_LABELS[actType],
       text: formatted || fallbackText,
+      patientSummary: rawPatient || patientFallback,
+      ...(dkgContext?.knowledgeMeta ? { knowledgeMeta: dkgContext.knowledgeMeta } : {}),
     };
   }
 
@@ -449,9 +537,14 @@ export async function generateEvaluationDraft(input = {}, { env = null, fetchImp
     ok: true,
     source: 'protocol-local',
     model: 'protocol-qc-v1',
+    aiMeta: localAiMeta(effortRes, aiRes?.aiMeta),
     privacyNotice: AI_PRIVACY_NOTICE,
     template: extra.template,
+    actType: inferredAct,
+    actLabel: ACT_LABELS[inferredAct],
     text: formatStructuredClinicalNote(cleanMultiline(scrubMultilineText(fallbackText, 4000, bannedTokens), 4000), extra.template),
+    patientSummary: scrubTextForAi(patientFallback, 1600, bannedTokens) || patientFallback,
+    ...(dkgContext?.knowledgeMeta ? { knowledgeMeta: dkgContext.knowledgeMeta } : {}),
   };
 }
 
@@ -498,30 +591,44 @@ function buildFallbackFinalizedNote(scrubbed, topic, extra, aqppTop) {
  * Infer intervention act type, polish the structured SOAP note, preserve optional
  * pharmacist notes, and draft a plain-language patient summary.
  */
-export async function generateInterventionDraft(input = {}, { env = null, fetchImpl = fetch } = {}) {
+export async function generateInterventionDraft(input = {}, { env = null, userAi = null, fetchImpl = fetch } = {}) {
   const bannedTokens = extractBannedTokens(input);
   const scrubbed = scrubClinicalPayloadForAi(input);
   const topic = detectConsultationTopic(scrubbed.motif, scrubbed.category);
   const extra = sanitizeExtraContext(input, scrubbed, bannedTokens);
   const inferredAct = inferActTypeFallback(scrubbed, topic, extra);
-  const aqppTop = matchAqppClaimabilityRules(scrubbed, topic)[0] ?? null;
+  const aqppMatches = matchAqppClaimabilityRules(scrubbed, topic);
+  const aqppTop = aqppMatches[0] ?? null;
   const internalFallback = extra.interventionNotes
     || (extra.selectedPlan.length ? extra.selectedPlan.map((p) => `• ${p}`).join('\n') : `Acte réalisé pour : ${scrubbed.motif || 'motif clinique'}. Dossier et allergies vérifiés.`);
   const finalizedFallback = buildFallbackFinalizedNote(scrubbed, topic, extra, aqppTop);
-  const planText = extra.selectedPlan.length
-    ? extra.selectedPlan.join(' ; ')
-    : (extra.interventionNotes ? 'les mesures convenues avec votre pharmacien' : 'les mesures discutées avec votre pharmacien');
-  const patientFallback = [
-    `Voici le résumé de votre rencontre en pharmacie au sujet de : ${scrubbed.motif || 'votre demande'}.`,
-    `Ce qui a été décidé : ${planText}.`,
-    'Ce que vous devez faire : suivez les indications remises et prenez vos médicaments comme convenu avec votre pharmacien.',
-    'Quand nous rappeler : si les symptômes s’aggravent, ne s’améliorent pas après 48 à 72 h, ou en cas d’urgence composez le 811 ou le 911.',
-  ].join('\n');
-
-  const systemPrompt = 'Tu assistes un pharmacien du Québec à l’étape Intervention. À partir des notes cliniques dépersonnalisées et du brouillon SOAP, (1) finalise la note clinique (`finalizedNote`) en conservant clairement les sections « S — Subjectif : », « O — Objectif : », « A — Appréciation : » et « P — Plan : » (surtout le Plan P), et (2) rédige un résumé patient (`patientSummary`) simple, chaleureux et sans jargon latin/ERP : ce qui a été décidé, ce qu’il doit prendre ou ajuster, et les signes d’alerte. Déduis aussi le meilleur `actType` parmi ["consultation","adaptation","prolongation","minor-ailment","otc-recommendation","referral","vaccination","other"]. SANS aucune PII. Réponds en JSON STRICT : { "actType": string, "finalizedNote": string, "internalNotes": string, "patientSummary": string }.';
-
-  const aiReply = await callOpenCodeGo({
+  const patientFallback = buildPatientSummaryFallback(scrubbed, extra);
+  const dkgContext = await fetchClinicalKnowledgeContext({
     env,
+    scrubbed,
+    extra: buildDkgExtraContext(scrubbed, extra),
+    task: 'intervention',
+    fetchImpl,
+  });
+
+  const baseSystemPrompt = 'Tu assistes un pharmacien du Québec à l’étape Intervention. À partir des notes cliniques dépersonnalisées et du brouillon SOAP, (1) finalise la note clinique (`finalizedNote`) selon le gabarit demandé (par défaut SOAP avec les sections « S — Subjectif : », « O — Objectif : », « A — Analyse : » et « P — Plan d’intervention : »), et (2) rédige un résumé patient (`patientSummary`) simple, chaleureux et sans jargon latin/ERP : ce qui a été décidé, ce qu’il doit prendre ou ajuster, et les signes d’alerte. Déduis aussi le meilleur `actType` parmi ["consultation","adaptation","prolongation","minor-ailment","otc-recommendation","referral","vaccination","other"]. SANS aucune PII. Réponds en JSON STRICT : { "actType": string, "finalizedNote": string, "internalNotes": string, "patientSummary": string }.';
+  const systemPrompt = dkgContext?.promptBlock
+    ? `${baseSystemPrompt} Lorsque \`dkgKnowledgeContext\` est fourni, appuie la note finalisée et les consignes patient sur les protocoles DKG Pharmasoins pertinents sans inclure de PII.`
+    : baseSystemPrompt;
+
+  const effortRes = computeClinicalReasoningEffort({
+    task: 'intervention',
+    scrubbed,
+    extra,
+    aqppCandidates: aqppMatches,
+    userPreference: userAi?.reasoningMode,
+  });
+  const aiRes = await invokeClinicalAi({
+    env,
+    userAi,
+    task: 'intervention',
+    reasoningEffort: effortRes.effort,
+    reasoningReasons: effortRes.reasons,
     fetchImpl,
     maxTokens: 4000,
     messages: [
@@ -534,10 +641,12 @@ export async function generateInterventionDraft(input = {}, { env = null, fetchI
           existingNote: extra.finalNoteExisting.slice(0, 1600),
           optionalPharmacistNotes: extra.interventionNotes,
           selectedPlan: extra.selectedPlan,
+          ...(dkgContext?.promptBlock ? { dkgKnowledgeContext: dkgContext.promptBlock } : {}),
         }),
       },
     ],
   });
+  const aiReply = aiRes?.data ?? null;
 
   const hasAiReply = Boolean(aiReply) && ['patientSummary', 'finalizedNote', 'internalNotes']
     .some((key) => typeof aiReply[key] === 'string' && aiReply[key].trim());
@@ -552,14 +661,16 @@ export async function generateInterventionDraft(input = {}, { env = null, fetchI
     }
     return {
       ok: true,
-      source: 'opencode-go',
-      model: modelLabel(env),
+      source: aiRes.source,
+      model: aiRes.model,
+      aiMeta: aiRes.aiMeta,
       privacyNotice: AI_PRIVACY_NOTICE,
       actType,
       actLabel: ACT_LABELS[actType],
       finalizedNote: finalizedNote || finalizedFallback,
       internalNotes: cleanMultiline(scrubTextForAi(aiReply.internalNotes || internalFallback, 2500, bannedTokens), 2500) || internalFallback,
       patientSummary: simplifyPatientLanguage(scrubTextForAi(aiReply.patientSummary || patientFallback, 1600, bannedTokens)) || patientFallback,
+      ...(dkgContext?.knowledgeMeta ? { knowledgeMeta: dkgContext.knowledgeMeta } : {}),
     };
   }
 
@@ -567,24 +678,27 @@ export async function generateInterventionDraft(input = {}, { env = null, fetchI
     ok: true,
     source: 'protocol-local',
     model: 'protocol-qc-v1',
+    aiMeta: localAiMeta(effortRes, aiRes?.aiMeta),
     privacyNotice: AI_PRIVACY_NOTICE,
     actType: inferredAct,
     actLabel: ACT_LABELS[inferredAct],
     finalizedNote: finalizedFallback,
     internalNotes: cleanMultiline(scrubTextForAi(internalFallback, 2500, bannedTokens), 2500),
     patientSummary: simplifyPatientLanguage(scrubTextForAi(patientFallback, 1600, bannedTokens)),
+    ...(dkgContext?.knowledgeMeta ? { knowledgeMeta: dkgContext.knowledgeMeta } : {}),
   };
 }
 
 /**
  * Generate a complete, ready-to-copy-paste ERP documentation note with neutral [Patient] header.
  */
-export async function generateDocumentationDraft(input = {}, { env = null, fetchImpl = fetch } = {}) {
+export async function generateDocumentationDraft(input = {}, { env = null, userAi = null, fetchImpl = fetch } = {}) {
   const bannedTokens = extractBannedTokens(input);
   const scrubbed = scrubClinicalPayloadForAi(input);
   const topic = detectConsultationTopic(scrubbed.motif, scrubbed.category);
   const extra = sanitizeExtraContext(input, scrubbed, bannedTokens);
   const aqppTop = matchAqppClaimabilityRules(scrubbed, topic)[0] ?? null;
+  const dkgContext = await fetchClinicalKnowledgeContext({ env, scrubbed, extra, task: 'documentation', fetchImpl });
 
   const headerBits = ['[Patient]'];
   if (scrubbed.ageYears !== null) headerBits.push(`${scrubbed.ageYears} ans`);
@@ -593,8 +707,19 @@ export async function generateDocumentationDraft(input = {}, { env = null, fetch
   const evalBlock = extra.evalNotes || 'Évaluation clinique complétée avec validation DSQ et allergies.';
   const intBlock = extra.interventionNotes || 'Intervention complétée et consignes remises au patient.';
   const aqppLine = aqppTop
-    ? `${aqppTop.rule} — ${aqppTop.title} (${aqppTop.defaultStatus === 'non-claimable' ? 'Non réclamable RGAM' : 'Critères à valider au comptoir'})`
+    ? `${aqppTop.rule} — ${aqppTop.title} (${aqppTop.defaultStatus === 'non-claimable' ? 'Non admissible à la facturation (service assuré à 0 $ si applicable)' : 'Critères à valider au comptoir'})`
     : 'À valider au comptoir';
+  const pl67DecisionGuidance = aqppTop
+    ? {
+        rule: aqppTop.rule,
+        title: aqppTop.title,
+        defaultStatus: aqppTop.defaultStatus,
+        coverageRegime: aqppTop.coverageRegime || '',
+        decisionTreeId: aqppTop.decisionTreeId || '',
+        decisionSteps: (aqppTop.decisionSteps ?? []).slice(0, 4),
+        exclusions: (aqppTop.exclusions ?? []).slice(0, 3),
+      }
+    : null;
   const followUpLine = extra.followUpsCount > 0
     ? `${extra.followUpsCount} suivi(s) planifié(s) au dossier.`
     : 'Réévaluation au besoin si aggravation ou persistance (48-72 h).';
@@ -605,14 +730,20 @@ export async function generateDocumentationDraft(input = {}, { env = null, fetch
     `PROFIL / SÉCURITÉ : ${summarizeClinicalLines(scrubbed, extra).join(' · ')}`,
     `ÉVALUATION :\n${evalBlock}`,
     `INTERVENTION (${actLabel}) :\n${intBlock}`,
-    `RÉCLAMABILITÉ AQPP/RAMQ : ${aqppLine}. ${AQPP_DISCLAIMER}`,
+    `RÉCLAMABILITÉ PL 67 / RAMQ : ${aqppLine}. ${AQPP_DISCLAIMER}`,
     `SUIVI : ${followUpLine}`,
   ].join('\n\n');
 
-  const systemPrompt = 'Tu génères une note clinique finale prête à copier-coller dans le logiciel de pharmacie (ERP québécois). Utilise STRICTEMENT `[Patient]` en en-tête sans JAMAIS inclure de nom, RAMQ, DDN, téléphone, courriel ou adresse. Structure claire : MOTIF, PROFIL/SÉCURITÉ, ÉVALUATION, INTERVENTION, RÉCLAMABILITÉ AQPP/RAMQ À VALIDER, SUIVI. Réponds en JSON STRICT : { "finalNote": string }.';
+  const baseDocPrompt = 'Tu génères une note clinique finale prête à copier-coller dans le logiciel de pharmacie (ERP québécois). Utilise STRICTEMENT `[Patient]` en en-tête sans JAMAIS inclure de nom, RAMQ, DDN, téléphone, courriel ou adresse. Structure claire : MOTIF, PROFIL/SÉCURITÉ, ÉVALUATION, INTERVENTION, RÉCLAMABILITÉ PL 67 / RAMQ À VALIDER, SUIVI. Réponds en JSON STRICT : { "finalNote": string }.';
+  const systemPrompt = dkgContext?.promptBlock
+    ? `${baseDocPrompt} Lorsque \`dkgKnowledgeContext\` est fourni, appuie la documentation requise et les critères de suivi ou de réclamabilité PL 67 sur les protocoles et arbres fournis.`
+    : baseDocPrompt;
 
-  const aiReply = await callOpenCodeGo({
+  const aiRes = await invokeClinicalAi({
     env,
+    userAi,
+    task: 'documentation',
+    reasoningEffort: 'low',
     fetchImpl,
     maxTokens: 4500,
     messages: [
@@ -625,18 +756,23 @@ export async function generateDocumentationDraft(input = {}, { env = null, fetch
           evaluation: evalBlock,
           intervention: { actLabel, notes: intBlock, patientSummary: extra.interventionPatientSummary },
           aqppTop: aqppTop ? { rule: aqppTop.rule, title: aqppTop.title, defaultStatus: aqppTop.defaultStatus } : null,
+          ...(pl67DecisionGuidance ? { pl67DecisionGuidance } : {}),
+          ...(dkgContext?.promptBlock ? { dkgKnowledgeContext: dkgContext.promptBlock } : {}),
           followUpsCount: extra.followUpsCount,
         }),
       },
     ],
   });
+  const aiReply = aiRes?.data ?? null;
 
   if (aiReply && typeof aiReply.finalNote === 'string' && aiReply.finalNote.trim()) {
     return {
       ok: true,
-      source: 'opencode-go',
-      model: modelLabel(env),
+      source: aiRes.source,
+      model: aiRes.model,
+      aiMeta: aiRes.aiMeta,
       privacyNotice: AI_PRIVACY_NOTICE,
+      ...(dkgContext?.knowledgeMeta ? { knowledgeMeta: dkgContext.knowledgeMeta } : {}),
       finalNote: cleanMultiline(scrubTextForAi(aiReply.finalNote, 6000, bannedTokens), 6000) || fallbackNote,
     };
   }
@@ -645,7 +781,9 @@ export async function generateDocumentationDraft(input = {}, { env = null, fetch
     ok: true,
     source: 'protocol-local',
     model: 'protocol-qc-v1',
+    aiMeta: localAiMeta(null, aiRes?.aiMeta),
     privacyNotice: AI_PRIVACY_NOTICE,
+    ...(dkgContext?.knowledgeMeta ? { knowledgeMeta: dkgContext.knowledgeMeta } : {}),
     finalNote: cleanMultiline(scrubTextForAi(fallbackNote, 6000, bannedTokens), 6000),
   };
 }
@@ -967,7 +1105,7 @@ function fallbackFollowUpItem(result) {
  * A `naturalRequest` (free-text pharmacist instruction) is parsed deterministically
  * offline, and the same instruction is forwarded to the LLM which may return `items`.
  */
-export async function generateFollowUpSuggestion(input = {}, { env = null, fetchImpl = fetch } = {}) {
+export async function generateFollowUpSuggestion(input = {}, { env = null, userAi = null, fetchImpl = fetch } = {}) {
   const bannedTokens = extractBannedTokens(input);
   const scrubbed = scrubClinicalPayloadForAi(input);
   const topic = detectConsultationTopic(scrubbed.motif, scrubbed.category);
@@ -979,15 +1117,32 @@ export async function generateFollowUpSuggestion(input = {}, { env = null, fetch
   const naturalRequest = rawNaturalRequest ? scrubTextForAi(rawNaturalRequest, 600, bannedTokens) : '';
   const parsedNatural = naturalRequest ? parseNaturalFollowUpText(naturalRequest, scrubbed) : null;
   const naturalHandled = Boolean(parsedNatural && (parsedNatural.negated || parsedNatural.items.length));
+  if (parsedNatural?.negated === true) {
+    return {
+      ok: true,
+      source: 'protocol-local',
+      model: 'protocol-qc-v1',
+      aiMeta: localAiMeta(null),
+      privacyNotice: AI_PRIVACY_NOTICE,
+      ...scrubAllStrings(parsedNatural, bannedTokens),
+    };
+  }
   const fallback = naturalHandled ? parsedNatural : buildFallbackFollowUp(scrubbed, topic, extra);
+  const dkgContext = await fetchClinicalKnowledgeContext({ env, scrubbed, extra, task: 'followup', fetchImpl });
 
   let systemPrompt = 'Tu assistes un pharmacien du Québec pour planifier le suivi clinique. À partir de la note SOAP finalisée, de l’intervention, des laboratoires et des signes vitaux dépersonnalisés, déduis le type d’acte de suivi, le délai et la fréquence. Réponds en JSON STRICT : { "recommended": boolean, "actType": "suivi-clinique"|"vaccination"|"labo"|"autre", "firstDueInDays": number (1..180), "intervalDays": number (1..180), "plannedCount": number (1..6), "note": string (max 300 car.), "rationale": string (max 240 car.), "items": [{ "label": string, "note": string, "actType": "suivi-clinique"|"vaccination"|"labo"|"autre", "firstDueInDays": number (1..180), "intervalDays": number (1..180), "plannedCount": number (1..6) }] }.';
   if (naturalRequest) {
     systemPrompt += ' Respecte la demande naturelle du pharmacien (`naturalRequest`) : chaque cadence distincte devient un élément de `items` (max 4), sans fusionner deux suivis différents. Une négation explicite (aucun suivi / pas de suivi / no follow-up) doit donner recommended: false et items: [].';
   }
+  if (dkgContext?.promptBlock) {
+    systemPrompt += ' Lorsque `dkgKnowledgeContext` est présent, appuie les délais et critères de suivi sur `followUpPlan` et les drapeaux rouges des protocoles fournis.';
+  }
 
-  const aiReply = await callOpenCodeGo({
+  const aiRes = await invokeClinicalAi({
     env,
+    userAi,
+    task: 'followup',
+    reasoningEffort: 'low',
     fetchImpl,
     maxTokens: 3500,
     messages: [
@@ -1002,10 +1157,12 @@ export async function generateFollowUpSuggestion(input = {}, { env = null, fetch
           labs: scrubbed.labs,
           vitals: scrubbed.vitals,
           ...(naturalRequest ? { naturalRequest } : {}),
+          ...(dkgContext?.promptBlock ? { dkgKnowledgeContext: dkgContext.promptBlock } : {}),
         }),
       },
     ],
   });
+  const aiReply = aiRes?.data ?? null;
 
   const aiItems = normalizeFollowUpItems(aiReply?.items, bannedTokens);
   const aiHasSingleReply = !naturalHandled && typeof aiReply?.note === 'string' && aiReply.note.trim();
@@ -1022,9 +1179,11 @@ export async function generateFollowUpSuggestion(input = {}, { env = null, fetch
       || fallback.note;
     return {
       ok: true,
-      source: 'opencode-go',
-      model: modelLabel(env),
+      source: aiRes.source,
+      model: aiRes.model,
+      aiMeta: aiRes.aiMeta,
       privacyNotice: AI_PRIVACY_NOTICE,
+      ...(dkgContext?.knowledgeMeta ? { knowledgeMeta: dkgContext.knowledgeMeta } : {}),
       recommended,
       actType,
       firstDueInDays: first?.firstDueInDays ?? clampInt(aiReply.firstDueInDays, fallback.firstDueInDays, 1, 365),
@@ -1041,7 +1200,9 @@ export async function generateFollowUpSuggestion(input = {}, { env = null, fetch
       ok: true,
       source: 'protocol-local',
       model: 'protocol-qc-v1',
+      aiMeta: localAiMeta(null, aiRes?.aiMeta),
       privacyNotice: AI_PRIVACY_NOTICE,
+      ...(dkgContext?.knowledgeMeta ? { knowledgeMeta: dkgContext.knowledgeMeta } : {}),
       ...scrubAllStrings(parsedNatural, bannedTokens),
     };
   }
@@ -1051,7 +1212,9 @@ export async function generateFollowUpSuggestion(input = {}, { env = null, fetch
     ok: true,
     source: 'protocol-local',
     model: 'protocol-qc-v1',
+    aiMeta: localAiMeta(null, aiRes?.aiMeta),
     privacyNotice: AI_PRIVACY_NOTICE,
+    ...(dkgContext?.knowledgeMeta ? { knowledgeMeta: dkgContext.knowledgeMeta } : {}),
     ...local,
     items: fallbackFollowUpItem(local),
   };
@@ -1118,7 +1281,7 @@ function localProtocolTranslate(item, targetLocale) {
  * Translate a pharmacy clinical summary into English or French without ever sending PII.
  * Prefers exact local protocol translations and only calls OpenCode Go for genuine free text.
  */
-export async function translateClinicalSummary(input = {}, { env = null, fetchImpl = fetch } = {}) {
+export async function translateClinicalSummary(input = {}, { env = null, userAi = null, fetchImpl = fetch } = {}) {
   const src = isObj(input) ? input : {};
   const bannedTokens = extractBannedTokens(src);
   const rawLocale = String(src.sourceLocale ?? src.locale ?? 'fr').trim();
@@ -1182,6 +1345,7 @@ export async function translateClinicalSummary(input = {}, { env = null, fetchIm
       ...base,
       translated: true,
       source: 'protocol-local',
+      aiMeta: localAiMeta(null),
       motif: scrubTextForAi(translatedMotif, 1000, bannedTokens),
       dynamicQa: localQa,
     };
@@ -1191,6 +1355,7 @@ export async function translateClinicalSummary(input = {}, { env = null, fetchIm
     ...base,
     translated: anyProtocolMatched,
     source: anyProtocolMatched ? 'protocol-local' : 'noop',
+    aiMeta: localAiMeta(null),
     motif: scrubTextForAi(translatedMotif, 1000, bannedTokens),
     dynamicQa: localQa,
   };
@@ -1209,8 +1374,11 @@ export async function translateClinicalSummary(input = {}, { env = null, fetchIm
   try {
     const targetLanguage = targetLocale === 'en' ? 'English' : 'French (Quebec)';
     const systemPrompt = `You are a professional medical translator for a Quebec community pharmacy. Translate ONLY the supplied clinical text into ${targetLanguage}. Respond with STRICT JSON only using this exact shape: {"motif": string, "dynamicQa": [{"index": number, "question": string, "answer": string}], "clinicalTexts": {${TRANSLATION_TEXT_KEYS.map((key) => `"${key}": string`).join(', ')}}}. Translate accurately, keep medication names, numbers, units and clinical meaning exact, and never add explanations or invent content. Never include patient identifiers.`;
-    const aiReply = await callOpenCodeGo({
+    const aiRes = await invokeClinicalAi({
       env,
+      userAi,
+      task: 'translate',
+      reasoningEffort: 'low',
       fetchImpl,
       maxTokens: 4000,
       messages: [
@@ -1228,7 +1396,8 @@ export async function translateClinicalSummary(input = {}, { env = null, fetchIm
         },
       ],
     });
-    if (!aiReply) return fallback;
+    const aiReply = aiRes?.data ?? null;
+    if (!aiReply) return { ...fallback, aiMeta: localAiMeta(null, aiRes?.aiMeta) };
 
     let changed = false;
     const finalTexts = { ...clinicalTexts };
@@ -1278,12 +1447,13 @@ export async function translateClinicalSummary(input = {}, { env = null, fetchIm
       }
     }
 
-    if (!changed) return fallback;
+    if (!changed) return { ...fallback, aiMeta: localAiMeta(null, aiRes?.aiMeta) };
     return {
       ...base,
       translated: true,
-      source: 'opencode-go',
-      model: modelLabel(env),
+      source: aiRes.source,
+      model: aiRes.model,
+      aiMeta: aiRes.aiMeta,
       motif: scrubTextForAi(finalMotif, 1000, bannedTokens),
       dynamicQa: finalQa,
       clinicalTexts: finalTexts,
@@ -1303,10 +1473,10 @@ function normalizeIngestVitals(list, date) {
     if (!kind) continue;
     out.push({
       kind,
-      sbp: Number.isFinite(Number(v.sbp)) ? Number(v.sbp) : null,
-      dbp: Number.isFinite(Number(v.dbp)) ? Number(v.dbp) : null,
-      pulse: Number.isFinite(Number(v.pulse)) ? Number(v.pulse) : null,
-      glucose: Number.isFinite(Number(v.glucose)) ? Number(v.glucose) : null,
+      sbp: strictFiniteNum(v.sbp, { positive: true, min: 40, max: 300 }),
+      dbp: strictFiniteNum(v.dbp, { positive: true, min: 20, max: 200 }),
+      pulse: strictFiniteNum(v.pulse, { positive: true, min: 20, max: 250 }),
+      glucose: strictFiniteNum(v.glucose, { positive: true, min: 0.5, max: 60 }),
       measuredOn: /^\d{4}-\d{2}-\d{2}$/.test(String(v.measuredOn ?? '')) ? String(v.measuredOn) : date,
       note: cleanLine(v.note || '', 120),
     });
@@ -1349,14 +1519,14 @@ function mergeIngestExtraction(offline, aiReply, bannedTokens, date) {
     if (!duplicate) labs.push(l);
   }
 
-  const aiWeight = Number(aiReply?.extractedBiometrics?.weightKg);
-  const aiHeight = Number(aiReply?.extractedBiometrics?.heightCm);
+  const aiWeight = strictFiniteNum(aiReply?.extractedBiometrics?.weightKg, { positive: true, min: 1, max: 400 });
+  const aiHeight = strictFiniteNum(aiReply?.extractedBiometrics?.heightCm, { positive: true, min: 30, max: 260 });
   const weightKg = offline.extractedBiometrics.weightKg !== null
     ? offline.extractedBiometrics.weightKg
-    : (Number.isFinite(aiWeight) ? aiWeight : null);
+    : aiWeight;
   const heightCm = offline.extractedBiometrics.heightCm !== null
     ? offline.extractedBiometrics.heightCm
-    : (Number.isFinite(aiHeight) ? aiHeight : null);
+    : aiHeight;
 
   const aiConditions = Array.isArray(aiReply?.extractedConditions)
     ? aiReply.extractedConditions.map((c) => scrubTextForAi(String(c), 120, bannedTokens)).filter(Boolean)
@@ -1378,15 +1548,15 @@ function mergeIngestExtraction(offline, aiReply, bannedTokens, date) {
  * Ingest a tech/pharmacist clinical case (text + optional screenshots) into structured
  * vitals, labs, biometrics, conditions and medications. Zero PII, offline-safe fallback.
  */
-export async function ingestClinicalData(input = {}, { env = null, fetchImpl = fetch } = {}) {
-  const src = isObj(input) ? input : {};
-  const bannedTokens = extractBannedTokens(src);
-  const scrubbed = scrubClinicalPayloadForAi(src);
-  const images = sanitizeImages(src.images);
-  const role = String(src.role ?? '').trim().toLowerCase() === 'pharmacist' ? 'pharmacist' : 'tech';
-  const measuredDate = /^\d{4}-\d{2}-\d{2}$/.test(String(src.measuredDate ?? ''))
-    ? String(src.measuredDate)
+export async function ingestClinicalData(input = {}, { env = null, userAi = null, fetchImpl = fetch } = {}) {
+  const bannedTokens = extractBannedTokens(input);
+  const scrubbed = scrubClinicalPayloadForAi(input);
+  const images = sanitizeImages(input.images ?? input?.clinical?.images);
+  const role = String(input?.role ?? '').trim().toLowerCase() === 'pharmacist' ? 'pharmacist' : 'tech';
+  const measuredDate = /^\d{4}-\d{2}-\d{2}$/.test(String(input?.measuredDate ?? ''))
+    ? String(input.measuredDate)
     : new Date().toISOString().slice(0, 10);
+  const src = isObj(input) ? input : {};
   const rawText = [
     src.text,
     src.pharmacistClarification,
@@ -1406,6 +1576,7 @@ export async function ingestClinicalData(input = {}, { env = null, fetchImpl = f
   const systemPrompt = 'Tu aides un professionnel de pharmacie au Québec à structurer un dossier clinique (rôle tech ou pharmacien) à partir d’un texte dépersonnalisé et, si fournies, de captures DSQ. Réponds en JSON STRICT uniquement, SANS aucune PII : { "summaryNote": string (résumé clinique concis, zéro PII), "extractedVitals": [{ "kind": "blood-pressure"|"glycemia"|"heart-rate"|"temperature", "sbp": number|null, "dbp": number|null, "pulse": number|null, "glucose": number|null, "measuredOn": "YYYY-MM-DD", "note": string }], "extractedLabs": [{ "key": string, "name": string, "value": string, "unit": string, "date": "YYYY-MM-DD" }], "extractedBiometrics": { "weightKg": number|null, "heightCm": number|null }, "extractedConditions": string[], "extractedMeds": string[] }. Extrais tension artérielle, pouls/FC, glycémie, température, poids/taille et les laboratoires DSQ usuels (créatinine, DFGe, K+, Na+, HbA1c, glycémie à jeun, LDL, HDL, cholestérol total, triglycérides, TSH, RIN/INR, ALT, AST, hémoglobine). Convertis proprement les unités impériales en unités métriques pour `extractedBiometrics` : lb/lbs/livres -> weightKg (÷ 2,2046, 1 décimale) et pi/po/ft/in ou mètres -> heightCm (1 pi = 30,48 cm ; 1 po = 2,54 cm ; m × 100). N’invente aucune valeur absente.';
   const payload = JSON.stringify({ role, text: safeText || '—', hasImages: images.length > 0 });
 
+  let aiRes = null;
   let aiReply = null;
   if (safeText || images.length) {
     const withImages = images.length
@@ -1414,8 +1585,11 @@ export async function ingestClinicalData(input = {}, { env = null, fetchImpl = f
           ...images.map((url) => ({ type: 'image_url', image_url: { url } })),
         ]
       : payload;
-    aiReply = await callOpenCodeGo({
+    aiRes = await invokeClinicalAi({
       env,
+      userAi,
+      task: 'ingest-data',
+      reasoningEffort: 'low',
       fetchImpl,
       maxTokens: 4000,
       messages: [
@@ -1423,10 +1597,19 @@ export async function ingestClinicalData(input = {}, { env = null, fetchImpl = f
         { role: 'user', content: withImages },
       ],
     });
-    // Vision unsupported / upstream failure: retry text-only before falling back offline.
-    if (!aiReply && images.length) {
-      aiReply = await callOpenCodeGo({
+    aiReply = aiRes?.data ?? null;
+    // Vision unsupported / provider error: retry text-only once, but skip on timeout/rate-limit/auth/ZDR block.
+    const failureCode = aiRes?.aiMeta?.lastFailureCode;
+    const skipTextRetry = aiRes?.aiMeta?.zdrFallbackBlocked === true
+      || failureCode === 'timeout'
+      || failureCode === 'rate-limit'
+      || failureCode === 'auth';
+    if (!aiReply && images.length && safeText && !skipTextRetry) {
+      aiRes = await invokeClinicalAi({
         env,
+        userAi,
+        task: 'ingest-data',
+        reasoningEffort: 'low',
         fetchImpl,
         maxTokens: 4000,
         messages: [
@@ -1434,6 +1617,7 @@ export async function ingestClinicalData(input = {}, { env = null, fetchImpl = f
           { role: 'user', content: payload },
         ],
       });
+      aiReply = aiRes?.data ?? null;
     }
   }
 
@@ -1442,8 +1626,9 @@ export async function ingestClinicalData(input = {}, { env = null, fetchImpl = f
 
   return {
     ok: true,
-    source: aiReply ? 'opencode-go' : 'protocol-local',
-    model: aiReply ? modelLabel(env) : 'protocol-qc-v1',
+    source: aiReply ? aiRes.source : 'protocol-local',
+    model: aiReply ? aiRes.model : 'protocol-qc-v1',
+    aiMeta: aiReply ? aiRes.aiMeta : localAiMeta(null, aiRes?.aiMeta),
     privacyNotice: AI_PRIVACY_NOTICE,
     summaryNote,
     ...extraction,

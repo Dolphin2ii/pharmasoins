@@ -1,0 +1,731 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v2",
+  "id": "pl41-acne-mineure",
+  "title": {
+    "fr": "Acné vulgaire mineure (comédonienne ou mixte légère sans nodule ni kyste) — PL 41 -> PL 67",
+    "en": "Mild Acne Vulgaris (Comedonal or Mild Mixed Without Nodules or Cysts) — Bill 41 -> Bill 67"
+  },
+  "framework": "PL41",
+  "category": "minor-ailment-pl41-pl31",
+  "clinicalDomains": ["dermatologie", "medecine-generale", "pediatrie"],
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-07",
+  "summary": {
+    "fr": "Algorithme de triage et de prise en charge topique de l’acné comédonienne ou mixte légère sans nodule, kyste ni cicatrice (transition PL 41 -> PL 67 / Décret 1340-2026), intégrant le dépistage prépubertaire (< 8 ans), la compatibilité BPO/rétinoïdes/dapsone, l’épargne antibiotique et le Programme de prévention de la grossesse pour l’isotrétinoïne.",
+    "en": "Triage and topical care pathway for mild comedonal or mild mixed acne without nodules, cysts, or scarring (Bill 41 -> Bill 67 / Decree 1340-2026), covering prepubertal (< 8 yr) endocrine screening, BPO/retinoid/dapsone compatibility, antibiotic stewardship, pregnancy retinoid avoidance, and isotretinoin PPP referral."
+  },
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers l’urgence en cas d’anaphylaxie médicamenteuse (angio-œdème, urticaire généralisée, dyspnée) ou d’acné fulminans fébrile avec ulcérations nécrotiques et arthralgies sévères.",
+      "en": "Call 911 or refer to emergency care immediately for severe drug hypersensitivity (angioedema, generalized urticaria, dyspnea) or acne fulminans presenting with high fever, necrotic ulceration, and severe arthralgias."
+    },
+    "infoSanteGuidance": {
+      "fr": "Orienter vers Info-Santé 811 pour triage infirmier hors des heures d’ouverture en présence d’irritation cutanée intense ou de poussée douloureuse sans signe d’alarme systémique.",
+      "en": "Direct to Info-Santé 811 for after-hours nurse triage if marked cutaneous irritation or painful inflammatory flaring occurs without systemic alarm features."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Authored clean-room from CMAJ 2016 Canadian clinical practice guideline for acne management (Asai et al.), Health Canada Drug Product Database monographs and isotretinoin risk-management guidance, and OPQ Bill 67 practice framework.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-08"
+  },
+  "regulatoryEligibility": {
+    "framework": "PL41",
+    "activeLawSummary": {
+      "fr": "À compter du 2026-12-09 (Décret 1340-2026, PL 67), le pharmacien évalue et prescrit de façon autonome pour l’acné mineure sans exiger le diagnostic ni l’ordonnance <= 5 ans de l’ancien règlement PL 41 (2018), toujours applicables en transition avant le 2026-12-09; l’acné mineure est une exception nommée à la Règle 30.",
+      "en": "Effective 2026-12-09 (Decree 1340-2026, Bill 67), pharmacists autonomously assess and prescribe for mild acne without the legacy 2018 Bill 41 prior MD diagnosis or <= 5-year Rx gate (still required pre-2026-12-09); mild acne is a named Rule 30 OTC exception."
+    },
+    "prerequisites": [
+      {
+        "id": "mild-comedonal-without-nodules",
+        "label": {
+          "fr": "Présentation limitée aux comédons ouverts/fermés et papules superficielles légères, sans nodule profond, kyste ni cicatrice.",
+          "en": "Presentation limited to open/closed comedones and mild superficial papules without deep nodules, cysts, or scarring."
+        },
+        "citationRef": "cmaj-acne-2016"
+      },
+      {
+        "id": "pl67-autonomous-scope-and-age",
+        "label": {
+          "fr": "Admissibilité autonome dès le 2026-12-09 sans ordonnance antérieure <= 5 ans (transition <= 5 ans avant le 2026-12-09); respecter l’âge minimal >= 12 ans des monographies canadiennes et exclure < 8 ans.",
+          "en": "Autonomous prescribing effective 2026-12-09 removes the <= 5-year prior-Rx gate (applicable pre-2026-12-09); respect >= 12 yr Canadian topical monograph age and refer < 8 yr."
+        },
+        "citationRef": "opq-pl67"
+      }
+    ],
+    "legalExclusions": [
+      {
+        "id": "nodulocystic-or-scarring-acne",
+        "label": {
+          "fr": "Acné modérée à sévère, nodulokystique (nodules > 5 mm), cicatricielle, conglobata ou réfractaire — référence médicale ou dermatologique requise.",
+          "en": "Moderate-to-severe, nodulocystic (nodules > 5 mm), scarring, conglobate, or refractory acne requiring physician or dermatology evaluation."
+        },
+        "citationRef": "cmaj-acne-2016"
+      },
+      {
+        "id": "prepubertal-under-8yr-endocrine",
+        "label": {
+          "fr": "Acné prépubertaire (< 8 ans) nécessitant un bilan endocrinien (puberté précoce, hyperplasie surrénalienne); entre 8 et 11 ans, les topiques sur ordonnance sont hors monographie (< 12 ans).",
+          "en": "Prepubertal acne (< 8 years) requiring endocrine workup (precocious puberty, adrenal hyperplasia); ages 8–11 yr fall below Canadian >= 12 yr Rx topical labels."
+        },
+        "citationRef": "health-canada-dpd"
+      },
+      {
+        "id": "isotretinoin-or-pregnancy-retinoid",
+        "label": {
+          "fr": "Grossesse ou projet de grossesse (contre-indication des rétinoïdes topiques/tazarotène) ou prise/indication d’isotrétinoïne orale encadrée par un programme de prévention.",
+          "en": "Pregnancy or pregnancy planning (topical retinoids/tazarotene contraindicated) or oral isotretinoin use/candidacy requiring Pregnancy Prevention Program oversight."
+        },
+        "citationRef": "health-canada-dpd"
+      }
+    ],
+    "documentationRequired": [
+      {
+        "fr": "Consigner le grade lésionnel (comédonien vs papulopustuleux, absence de nodules/cicatrices), la vérification de grossesse, l’historique d’ordonnance, le schéma topique et le suivi à 8–12 semaines.",
+        "en": "Document lesion grade (comedonal vs mild papules, absence of nodules/scarring), pregnancy screen, prior prescription history, topical regimen, and 8–12 week follow-up."
+      },
+      {
+        "fr": "Transmettre l’avis de prescription ou de référence au médecin traitant / IPS conformément aux standards de pratique de l’OPQ.",
+        "en": "Transmit prescription notice or referral summary to the treating physician or NP per OPQ practice standards."
+      }
+    ],
+    "physicianCommunicationRequired": true,
+    "regulatoryNotes": {
+      "fr": "Décrets 1340-2026 et 1341-2026 (2026-12-09, Guide OPQ 2026-10-14) : l’exigence PL 41 de 2018 (diagnostic préalable et ordonnance <= 5 ans) est supprimée à compter du 2026-12-09 (applicable en transition avant cette date). L’acné mineure est une exception nommée à la Règle 30 (AQPP-MSSS), couvrant même le recours au BPO MVL.",
+      "en": "Decrees 1340-2026 & 1341-2026 (2026-12-09, OPQ Guide 2026-10-14): the legacy 2018 Bill 41 prior diagnosis and <= 5-year Rx requirement is removed effective 2026-12-09 (still applies in pre-Dec 9, 2026 transition). Mild acne is a named AQPP-MSSS Rule 30 exception even when OTC benzoyl peroxide is chosen."
+    }
+  },
+  "citations": [
+    {
+      "id": "cmaj-acne-2016",
+      "authority": "CMAJ",
+      "title": "Management of acne: Canadian clinical practice guideline (Asai Y et al., CMAJ 2016;188(2):118-126)",
+      "url": "https://www.cmaj.ca/content/188/2/118",
+      "publishedDate": "2016-02-02"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — Rétinoïdes, peroxyde de benzoyle et prévention de la grossesse sous isotrétinoïne",
+      "url": "https://health-products.canada.ca/dpd-bdpp",
+      "publishedDate": "2026-01-01"
+    },
+    {
+      "id": "opq-pl67",
+      "authority": "OPQ",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "age_years",
+      "type": "number",
+      "unit": "years",
+      "label": { "fr": "Âge du patient (années; référer si < 8 ans; topiques Rx >= 12 ans)", "en": "Patient age (years; refer if < 8 yr; Canadian Rx topicals labeled >= 12 yr)" }
+    },
+    {
+      "id": "acute_allergy_or_fulminans",
+      "type": "boolean",
+      "label": {
+        "fr": "Angio-œdème, urticaire ou dyspnée après un produit anti-acnéique, ou poussée ulcérative fébrile aiguë (acné fulminans) ?",
+        "en": "Angioedema, hives, or dyspnea after an acne product, or acute febrile ulcerative flare with arthralgias (acne fulminans)?"
+      }
+    },
+    {
+      "id": "nodules_cysts_or_scarring",
+      "type": "boolean",
+      "label": {
+        "fr": "Présence de nodules profonds douloureux (> 5 mm), kystes, pustules étendues ou cicatrices atrophiques/chéloïdes ?",
+        "en": "Presence of deep painful nodules (> 5 mm), cysts, widespread pustules, or atrophic/keloid scarring?"
+      }
+    },
+    {
+      "id": "isotretinoin_current_or_candidate",
+      "type": "boolean",
+      "label": {
+        "fr": "Traitement actuel par isotrétinoïne orale ou besoin d’orientation pour évaluation à l’isotrétinoïne ?",
+        "en": "Currently taking oral isotretinoin or requiring referral for systemic isotretinoin evaluation?"
+      }
+    },
+    {
+      "id": "pregnant_planning_or_lactating",
+      "type": "single-select",
+      "label": {
+        "fr": "Statut reproductif (grossesse, projet de grossesse ou allaitement)",
+        "en": "Reproductive status (pregnancy, planning pregnancy, or lactation)"
+      },
+      "options": [
+        { "value": "no", "label": { "fr": "Non enceinte / sans objet", "en": "Not pregnant / not applicable" } },
+        { "value": "pregnant-or-planning", "label": { "fr": "Grossesse en cours ou projet de grossesse", "en": "Pregnant or planning pregnancy" } },
+        { "value": "lactating", "label": { "fr": "Allaitement en cours", "en": "Currently breastfeeding" } }
+      ]
+    },
+    {
+      "id": "prior_dx_and_rx_window",
+      "type": "single-select",
+      "label": {
+        "fr": "Historique diagnostique/ordonnance (requis uniquement avant le 2026-12-09; levé dès le 2026-12-09)",
+        "en": "Prior MD/NP diagnosis/Rx history (required only pre-2026-12-09; removed effective 2026-12-09)"
+      },
+      "options": [
+        { "value": "within-5yr", "label": { "fr": "Diagnostic confirmé et ordonnance <= 5 ans", "en": "Confirmed prior diagnosis and Rx <= 5 years" } },
+        { "value": "over-5yr-or-none", "label": { "fr": "Aucun diagnostic/ordonnance <= 5 ans (admissible dès 2026-12-09 sous PL 67)", "en": "No prior Rx/diagnosis <= 5 yr (eligible effective 2026-12-09 under Bill 67)" } }
+      ]
+    },
+    {
+      "id": "acne_product_allergy",
+      "type": "single-select",
+      "label": {
+        "fr": "Antécédent d’allergie ou d’hypersensibilité aux topiques anti-acnéiques",
+        "en": "Baseline allergy or hypersensitivity screen for topical acne products"
+      },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucune allergie connue aux topiques anti-acnéiques", "en": "No known allergy to topical acne agents" } },
+        { "value": "bpo-allergy", "label": { "fr": "Allergie / dermatite de contact confirmée au peroxyde de benzoyle (BPO)", "en": "Confirmed allergy / contact dermatitis to benzoyl peroxide (BPO)" } },
+        { "value": "retinoid-or-clindamycin-allergy", "label": { "fr": "Allergie connue aux rétinoïdes topiques ou à la clindamycine", "en": "Known allergy to topical retinoids or clindamycin" } },
+        { "value": "multiple-topical-allergies", "label": { "fr": "Allergies multiples empêchant les options de 1re ligne", "en": "Multiple topical allergies precluding standard first-line options" } }
+      ]
+    },
+    {
+      "id": "hyperandrogenism_or_drug_induced",
+      "type": "boolean",
+      "label": {
+        "fr": "Signes d’hyperandrogénie (hirsutisme, oligoménorrhée) ou acné induite par médicament (corticostéroïdes, lithium) ?",
+        "en": "Signs of hyperandrogenism (hirsutism, irregular menses) or suspected drug-induced acne (corticosteroids, lithium)?"
+      }
+    },
+    {
+      "id": "lesion_morphology",
+      "type": "single-select",
+      "label": {
+        "fr": "Morphologie prédominante des lésions cutanées",
+        "en": "Predominant cutaneous lesion morphology"
+      },
+      "options": [
+        { "value": "comedonal-only", "label": { "fr": "Comédons ouverts/fermés sans inflammation", "en": "Open/closed comedones without inflammation" } },
+        { "value": "mild-mixed-papular", "label": { "fr": "Comédons avec quelques papules superficielles", "en": "Comedones with few superficial papules" } },
+        { "value": "moderate-to-severe-inflammatory", "label": { "fr": "Lésions inflammatoires étendues ou tronc très atteint", "en": "Widespread inflammatory lesions or extensive truncal involvement" } }
+      ]
+    },
+    {
+      "id": "current_topicals_compatibility",
+      "type": "single-select",
+      "label": {
+        "fr": "Interaction ou incompatibilité topique actuelle détectée au dossier",
+        "en": "Current topical regimen compatibility or stewardship issue"
+      },
+      "options": [
+        { "value": "none", "label": { "fr": "Aucune incompatibilité identifiée", "en": "No incompatibility identified" } },
+        { "value": "non-microsphere-tretinoin", "label": { "fr": "Trétinoïne classique (non microsphère) + BPO simultanés", "en": "Concurrent standard non-microsphere tretinoin + BPO" } },
+        { "value": "topical-dapsone", "label": { "fr": "Dapsone topique appliquée conjointement avec BPO", "en": "Topical dapsone applied concurrently with BPO" } },
+        { "value": "topical-antibiotic-mono", "label": { "fr": "Monothérapie par antibiotique topique (clindamycine/érythromycine)", "en": "Topical antibiotic monotherapy (clindamycin/erythromycin)" } }
+      ]
+    },
+    {
+      "id": "treatment_failure_12wk",
+      "type": "boolean",
+      "label": {
+        "fr": "Échec clinique malgré 8 à 12 semaines de traitement topique adhérent ?",
+        "en": "Inadequate improvement despite 8 to 12 weeks of adherent topical therapy?"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "anaphylaxis-or-acne-fulminans",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Signes d’anaphylaxie ou d’acné fulminans systémique — composer le 911 / urgence immédiate.",
+        "en": "Anaphylaxis or systemic acne fulminans signs — call 911 / immediate emergency evaluation."
+      },
+      "when": { "questionId": "acute_allergy_or_fulminans", "equals": true },
+      "citationRef": "cmaj-acne-2016"
+    },
+    {
+      "code": "prepubertal-acne-under-8",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Acné prépubertaire chez un enfant < 8 ans — référence médicale/endocrinienne requise (puberté précoce, hyperplasie surrénalienne).",
+        "en": "Prepubertal acne in a child < 8 years — medical/endocrine referral required (precocious puberty, adrenal hyperplasia)."
+      },
+      "when": { "questionId": "age_years", "lte": 7.9 },
+      "citationRef": "cmaj-acne-2016"
+    },
+    {
+      "code": "pediatric-8-to-11-monograph-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Enfant < 12 ans : les monographies canadiennes des rétinoïdes topiques et de clindamycine/BPO ciblent les >= 12 ans; privilégier BPO 2,5 % doux ou avis médical.",
+        "en": "Child < 12 yr: Canadian monographs for topical retinoids and clindamycin/BPO target ages >= 12 yr; favor gentle BPO 2.5% or MD guidance."
+      },
+      "when": { "questionId": "age_years", "lte": 11.9 },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "multiple-acne-topical-allergy",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Allergies multiples aux agents topiques de 1re ligne — orientation médicale/dermatologique requise.",
+        "en": "Multiple allergies to first-line topical acne agents — physician or dermatology referral required."
+      },
+      "when": { "questionId": "acne_product_allergy", "equals": "multiple-topical-allergies" },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "single-acne-topical-allergy-caution",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Allergie topique documentée (BPO, rétinoïde ou clindamycine) : éviter formellement l’agent en cause et choisir une alternative sécuritaire.",
+        "en": "Documented topical allergy (BPO, retinoid, or clindamycin): strictly avoid culprit class and choose safe non-cross-reactive therapy."
+      },
+      "when": { "questionId": "acne_product_allergy", "in": ["bpo-allergy", "retinoid-or-clindamycin-allergy"] },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "nodulocystic-or-scarring-referral",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Acné nodulokystique, cicatricielle ou à pustules profondes — référence médicale/dermatologique rapide pour prévenir les cicatrices permanentes.",
+        "en": "Nodulocystic, scarring, or deep pustular acne — prompt physician/dermatology referral to prevent permanent scarring."
+      },
+      "when": { "questionId": "nodules_cysts_or_scarring", "equals": true },
+      "citationRef": "cmaj-acne-2016"
+    },
+    {
+      "code": "isotretinoin-ppp-oversight",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Isotrétinoïne orale : exigence stricte du Programme de prévention de la grossesse (2 tests négatifs initiaux, 2 contraceptions efficaces, suivi mensuel, aucun don de sang) — gestion médicale.",
+        "en": "Oral isotretinoin: strict Canadian Pregnancy Prevention Program requirements (baseline/monthly negative pregnancy tests, dual contraception 1 month pre/during/post, no blood donation) — MD oversight."
+      },
+      "when": { "questionId": "isotretinoin_current_or_candidate", "equals": true },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "hyperandrogenism-or-secondary",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Suspicion de SOPK/hyperandrogénie ou d’acné médicamenteuse — évaluation médicale indiquée.",
+        "en": "Suspected PCOS/hyperandrogenism or drug-induced acne — physician evaluation indicated."
+      },
+      "when": { "questionId": "hyperandrogenism_or_drug_induced", "equals": true },
+      "citationRef": "cmaj-acne-2016"
+    },
+    {
+      "code": "refractory-12-weeks",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Absence de réponse après 8 à 12 semaines d’observance adéquate — référence médicale pour escalade thérapeutique.",
+        "en": "Inadequate response after 8 to 12 weeks of adherent topical therapy — refer to physician for step-up therapy."
+      },
+      "when": { "questionId": "treatment_failure_12wk", "equals": true },
+      "citationRef": "cmaj-acne-2016"
+    },
+    {
+      "code": "pregnancy-retinoid-contraindication",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Grossesse ou projet de grossesse : tous les rétinoïdes topiques (trétinoïne, adapalène, tazarotène) sont contre-indiqués ou évités; privilégier acide azélaïque ou BPO <= 5 %.",
+        "en": "Pregnancy or planning pregnancy: avoid all topical retinoids (tretinoin, adapalene, tazarotene); select azelaic acid or BPO <= 5%."
+      },
+      "when": { "questionId": "pregnant_planning_or_lactating", "equals": "pregnant-or-planning" },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "bpo-tretinoin-oxidation",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Le BPO oxyde la trétinoïne classique (non microsphère) et réduit son efficacité : appliquer le BPO le matin et la trétinoïne au coucher, ou choisir adapalène / trétinoïne en microsphères.",
+        "en": "BPO oxidizes standard non-microsphere tretinoin: apply BPO in the morning and tretinoin at bedtime, or use compatible adapalene or microsphere tretinoin."
+      },
+      "when": { "questionId": "current_topicals_compatibility", "equals": "non-microsphere-tretinoin" },
+      "citationRef": "cmaj-acne-2016"
+    },
+    {
+      "code": "bpo-dapsone-staining",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "L’application simultanée de BPO et de dapsone topique colore temporairement la peau/les poils en jaune-orangé : nettoyer la peau et espacer matin/soir.",
+        "en": "Co-applying BPO and topical dapsone causes temporary yellow-orange skin/hair discoloration: cleanse between applications and space AM/PM."
+      },
+      "when": { "questionId": "current_topicals_compatibility", "equals": "topical-dapsone" },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "code": "avoid-antibiotic-monotherapy",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Éviter toute monothérapie d’antibiotique topique (risque de résistance de Cutibacterium acnes) : toujours associer au BPO et cesser l’antibiotique une fois l’inflammation résolue.",
+        "en": "Avoid topical antibiotic monotherapy due to Cutibacterium acnes resistance: always pair with BPO and discontinue antibiotic once inflammation resolves."
+      },
+      "when": { "questionId": "current_topicals_compatibility", "equals": "topical-antibiotic-mono" },
+      "citationRef": "cmaj-acne-2016"
+    }
+  ],
+  "clinicalCalculators": [
+    {
+      "id": "acne-severity-triage",
+      "name": {
+        "fr": "Indice de gravité et d’admissibilité en pharmacie",
+        "en": "Acne Severity & Pharmacist Eligibility Screen"
+      },
+      "description": {
+        "fr": "Distingue l’acné comédonienne ou papuleuse légère admissible aux topiques de l’acné modérée/sévère relevant d’une référence médicale.",
+        "en": "Separates mild comedonal or mild mixed acne eligible for topical care from moderate-to-severe or scarring disease requiring physician referral."
+      },
+      "citationRef": "cmaj-acne-2016",
+      "items": [
+        {
+          "id": "acne-mild-papules",
+          "questionId": "lesion_morphology",
+          "label": { "fr": "Comédons avec quelques papules superficielles (+1)", "en": "Comedones with mild superficial papules (+1)" },
+          "points": 1,
+          "when": { "questionId": "lesion_morphology", "equals": "mild-mixed-papular" }
+        },
+        {
+          "id": "acne-mod-severe",
+          "questionId": "lesion_morphology",
+          "label": { "fr": "Atteinte inflammatoire modérée à étendue (+4)", "en": "Moderate-to-extensive inflammatory disease (+4)" },
+          "points": 4,
+          "when": { "questionId": "lesion_morphology", "equals": "moderate-to-severe-inflammatory" }
+        },
+        {
+          "id": "acne-nodules-scars",
+          "questionId": "nodules_cysts_or_scarring",
+          "label": { "fr": "Nodules, kystes ou cicatrices (+5)", "en": "Nodules, cysts, or scarring (+5)" },
+          "points": 5,
+          "when": { "questionId": "nodules_cysts_or_scarring", "equals": true }
+        },
+        {
+          "id": "acne-12wk-fail",
+          "questionId": "treatment_failure_12wk",
+          "label": { "fr": "Échec à 8–12 semaines (+3)", "en": "8–12 week treatment failure (+3)" },
+          "points": 3,
+          "when": { "questionId": "treatment_failure_12wk", "equals": true }
+        },
+        {
+          "id": "acne-under-8",
+          "questionId": "age_years",
+          "label": { "fr": "Âge prépubertaire < 8 ans (+4)", "en": "Prepubertal age < 8 years (+4)" },
+          "points": 4,
+          "when": { "questionId": "age_years", "lte": 7.9 }
+        },
+        {
+          "id": "acne-isotret",
+          "questionId": "isotretinoin_current_or_candidate",
+          "label": { "fr": "Contexte d’isotrétinoïne orale (+5)", "en": "Oral isotretinoin context (+5)" },
+          "points": 5,
+          "when": { "questionId": "isotretinoin_current_or_candidate", "equals": true }
+        }
+      ],
+      "bands": [
+        {
+          "id": "mild-topical-candidate",
+          "minScore": 0,
+          "maxScore": 1,
+          "label": { "fr": "Acné mineure (score 0 à 1)", "en": "Mild acne (score 0 to 1)" },
+          "recommendation": {
+            "fr": "Privilégier un rétinoïde topique, du peroxyde de benzoyle <= 5 % ou une association fixe adaptée, avec soins cutanés doux.",
+            "en": "Favor topical retinoid, benzoyl peroxide <= 5%, or fixed-dose combination with gentle non-comedogenic skin care."
+          }
+        },
+        {
+          "id": "refer-moderate-severe",
+          "minScore": 2,
+          "maxScore": 20,
+          "label": { "fr": "Atteinte modérée, sévère ou réfractaire (score >= 2)", "en": "Moderate, severe, or refractory acne (score >= 2)" },
+          "recommendation": {
+            "fr": "Diriger vers un médecin ou dermatologue pour antibiothérapie orale associée, hormonothérapie ou isotrétinoïne.",
+            "en": "Refer to a physician or dermatologist for systemic antibiotic combination, hormonal therapy, or oral isotretinoin."
+          }
+        }
+      ]
+    }
+  ],
+  "decisionTree": [
+    {
+      "id": "urgent-allergy-fulminans",
+      "priority": 10,
+      "outcome": "urgent-911",
+      "label": { "fr": "Urgence immédiate / 911", "en": "Immediate emergency referral / 911" },
+      "rationale": {
+        "fr": "Suspicion de réaction allergique grave ou d’acné fulminans fébrile.",
+        "en": "Suspected severe systemic hypersensitivity or febrile acne fulminans."
+      },
+      "when": { "any": [{ "redFlagSeverity": "urgent-911" }] },
+      "citationRef": "cmaj-acne-2016"
+    },
+    {
+      "id": "refer-md-severe-or-isotretinoin",
+      "priority": 20,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Référence médicale ou dermatologique / endocrinienne", "en": "Physician, dermatology, or endocrine referral" },
+      "rationale": {
+        "fr": "Acné prépubertaire (< 8 ans), nodules/kystes/cicatrices, atteinte inflammatoire modérée à sévère, allergies multiples, suspicion hormonale, isotrétinoïne ou échec à 8–12 sem.",
+        "en": "Prepubertal age (< 8 yr), nodules/cysts/scarring, moderate-to-severe inflammation, multiple allergies, hyperandrogenism, isotretinoin, or 8–12 wk failure."
+      },
+      "when": {
+        "any": [
+          { "redFlagSeverity": "refer-md-72h" },
+          { "calculatorId": "acne-severity-triage", "gte": 2 }
+        ]
+      },
+      "citationRef": "cmaj-acne-2016"
+    },
+    {
+      "id": "initiate-pl67-topical-acne",
+      "priority": 30,
+      "outcome": "initiate-therapy",
+      "label": { "fr": "Amorcer un traitement topique anti-acnéique ciblé (PL 67 >= 12 ans)", "en": "Initiate targeted topical acne therapy (Bill 67 >= 12 yr)" },
+      "rationale": {
+        "fr": "Acné comédonienne ou mixte légère sans nodule (>= 12 ans) : dès le 2026-12-09 (Décret 1340-2026), l’exigence d’ordonnance <= 5 ans est levée (avant le 2026-12-09, limiter au BPO MVL Règle 30 sans ordonnance <= 5 ans).",
+        "en": "Mild comedonal or mild mixed non-nodular acne (>= 12 yr): effective 2026-12-09 (Decree 1340-2026), the 5-yr prior-Rx gate is removed (pre-Dec 9 without <= 5 yr Rx, limit to OTC BPO Rule 30)."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 12 },
+          { "questionId": "lesion_morphology", "in": ["comedonal-only", "mild-mixed-papular"] },
+          { "calculatorId": "acne-severity-triage", "lte": 1 }
+        ]
+      },
+      "citationRef": "cmaj-acne-2016"
+    },
+    {
+      "id": "otc-bpo-8-to-11-or-pre-dec9",
+      "priority": 40,
+      "outcome": "observation-supportive",
+      "label": { "fr": "BPO <= 5 % MVL (Règle 30), soins doux et évaluation médicale (8–11 ans ou transition)", "en": "OTC BPO <= 5% (Rule 30), gentle care, and MD review (ages 8–11 or transition)" },
+      "rationale": {
+        "fr": "Entre 8 et 11 ans (< 12 ans des monographies Rx) ou en transition sans ordonnance <= 5 ans avant le 2026-12-09, privilégier le BPO 2,5–5 % MVL (exception Règle 30) et un avis médical au besoin.",
+        "en": "For ages 8–11 yr (below >= 12 yr Rx monograph threshold) or pre-Dec 9 transition without <= 5 yr Rx, favor OTC BPO 2.5–5% (Rule 30 OTC exception) and medical review if needed."
+      },
+      "when": {
+        "all": [
+          { "questionId": "age_years", "gte": 8 },
+          { "questionId": "age_years", "lte": 11.9 },
+          { "questionId": "lesion_morphology", "in": ["comedonal-only", "mild-mixed-papular"] }
+        ]
+      },
+      "citationRef": "opq-pl67"
+    },
+    {
+      "id": "fallback-supportive-acne",
+      "priority": 90,
+      "outcome": "observation-supportive",
+      "label": { "fr": "Soins cutanés non comédogènes et réévaluation à 8–12 semaines", "en": "Non-comedogenic skin care and 8–12 week review" },
+      "rationale": {
+        "fr": "Privilégier le nettoyage doux, l’hydratation sans huile et le suivi clinique structuré.",
+        "en": "Maintain gentle cleansing, oil-free hydration, and structured clinical follow-up."
+      },
+      "when": { "fallback": true },
+      "citationRef": "cmaj-acne-2016"
+    }
+  ],
+  "therapeuticOptions": [
+    {
+      "id": "benzoyl-peroxide-5-or-less",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Benzoyl peroxide",
+      "route": "Topical gel, wash, or lotion",
+      "regimen": {
+        "fr": "Peroxyde de benzoyle 2,5 % à 5 % DIE (matin) ou BID en couche mince sur toute la zone atteinte",
+        "en": "Benzoyl peroxide 2.5% to 5% once daily (AM) or BID in a thin layer over entire affected region"
+      },
+      "duration": { "fr": "8 à 12 semaines puis maintien au besoin", "en": "8 to 12 weeks then maintenance as needed" },
+      "cautions": {
+        "fr": "Limiter à <= 5 % (efficacité égale à 10 % avec moins d’irritation). Décolore textiles et cheveux. Compatible avec adapalène/trétinoïne microsphères; espacer de la trétinoïne classique (oxydation) et de la dapsone (teinte jaune-orangé).",
+        "en": "Cap strength at <= 5% (equal efficacy to 10% with less irritation). Bleaches fabrics/hair. Compatible with adapalene/microsphere tretinoin; separate AM/PM from non-microsphere tretinoin (oxidation) and dapsone (yellow-orange staining)."
+      },
+      "citationRef": "cmaj-acne-2016"
+    },
+    {
+      "id": "adapalene-or-microsphere-tretinoin",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Adapalene / Tretinoin microsphere",
+      "route": "Topical gel or cream",
+      "regimen": {
+        "fr": "Adapalène 0,1 % gel/crème ou trétinoïne en microsphères 0,04–0,1 % gel DIE au coucher (1 soir sur 2 les 2 premières semaines si peau sensible)",
+        "en": "Adapalene 0.1% gel/cream or microsphere tretinoin 0.04–0.1% gel once nightly (alternate nights first 2 weeks if sensitive)"
+      },
+      "duration": { "fr": "8 à 12 semaines (poursuite en maintien)", "en": "8 to 12 weeks (continue for maintenance)" },
+      "cautions": {
+        "fr": "Monographies canadiennes : >= 12 ans (innocuité < 12 ans non établie). Contre-indiqué en grossesse ou projet de grossesse. L’adapalène et la trétinoïne en microsphères résistent à l’oxydation par le BPO et sont photostables.",
+        "en": "Canadian monographs: >= 12 years (safety < 12 yr not established). Contraindicated in pregnancy or planned pregnancy. Adapalene and microsphere tretinoin resist BPO oxidation and photodegradation."
+      },
+      "citationRef": "cmaj-acne-2016"
+    },
+    {
+      "id": "adapalene-bpo-fixed-combo",
+      "line": "first-line",
+      "population": "all",
+      "medicationInn": "Adapalene / Benzoyl peroxide",
+      "route": "Topical gel",
+      "regimen": {
+        "fr": "Adapalène 0,1 % + peroxyde de benzoyle 2,5 % gel en mince couche DIE au coucher sur peau sèche",
+        "en": "Adapalene 0.1% + benzoyl peroxide 2.5% gel thin layer once nightly onto dry skin"
+      },
+      "duration": { "fr": "8 à 12 semaines", "en": "8 to 12 weeks" },
+      "cautions": {
+        "fr": "Monographies canadiennes : >= 12 ans (non indiqué < 12 ans). Association fixe stable de 1re intention contre comédons et papules légères. Contre-indiquée en grossesse; hydrater pour limiter la xérodermie.",
+        "en": "Canadian monographs: >= 12 years (not established < 12 yr). Chemically stable first-line combo for comedones and mild papules. Contraindicated in pregnancy; pair with non-comedogenic moisturizer."
+      },
+      "citationRef": "cmaj-acne-2016"
+    },
+    {
+      "id": "clindamycin-bpo-combo-no-mono",
+      "line": "second-line",
+      "population": "all",
+      "medicationInn": "Clindamycin / Benzoyl peroxide",
+      "route": "Topical gel",
+      "regimen": {
+        "fr": "Clindamycine 1 % + peroxyde de benzoyle 5 % gel DIE si papulopustules légères associées",
+        "en": "Clindamycin 1% + benzoyl peroxide 5% gel once daily if mild inflammatory papules are present"
+      },
+      "duration": { "fr": "Maximum 8 à 12 semaines puis relai sans antibiotique", "en": "Up to 8 to 12 weeks then step down to non-antibiotic maintenance" },
+      "cautions": {
+        "fr": "Monographies canadiennes : >= 12 ans (innocuité < 12 ans non établie). Ne jamais prescrire clindamycine ou érythromycine topique en monothérapie ni avec un antibiotique oral (résistance). Cesser dès amélioration.",
+        "en": "Canadian monographs: >= 12 years (not established < 12 yr). Never prescribe topical clindamycin or erythromycin alone or alongside oral antibiotics (bacterial resistance). Stop once inflammation clears."
+      },
+      "citationRef": "cmaj-acne-2016"
+    },
+    {
+      "id": "pregnancy-azelaic-or-bpo",
+      "line": "special-population",
+      "population": "pregnancy",
+      "medicationInn": "Azelaic acid / Benzoyl peroxide",
+      "route": "Topical gel",
+      "regimen": {
+        "fr": "Acide azélaïque 15 % gel BID ou peroxyde de benzoyle 2,5–5 % DIE-BID sur surfaces limitées",
+        "en": "Azelaic acid 15% gel BID or benzoyl peroxide 2.5–5% once to twice daily on limited skin areas"
+      },
+      "duration": { "fr": "8 à 12 semaines selon tolérance", "en": "8 to 12 weeks as tolerated" },
+      "cautions": {
+        "fr": "Options privilégiées durant la grossesse (rétinoïdes/tazarotène proscrits) et chez les >= 12 ans selon l’usage clinique (monographies acné >= 12 ans; acide azélaïque non étudié < 12 ans). Éviter l’acide salicylique étendu.",
+        "en": "Preferred in pregnancy (retinoids/tazarotene contraindicated); clinical acne labeling >= 12 years (azelaic acid safety < 12 yr not established). Avoid extensive topical salicylic acid."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "isotretinoin-md-ppp-reference",
+      "line": "special-population",
+      "population": "all",
+      "medicationInn": "Isotretinoin",
+      "route": "PO",
+      "regimen": {
+        "fr": "Référence médicale/dermatologique pour acné nodulokystique ou cicatricielle (schéma spécialisé)",
+        "en": "Physician/dermatologist referral only for nodulocystic or scarring acne"
+      },
+      "duration": { "fr": "16 à 24 semaines (suivi mensuel médical)", "en": "16 to 24 weeks (monthly medical monitoring)" },
+      "cautions": {
+        "fr": "Tératogène majeur : Programme de prévention de la grossesse obligatoire au Canada (2 tests négatifs avant, contraception double efficace 1 mois avant/pendant/1 mois après, test mensuel, aucun don de sang).",
+        "en": "Severe human teratogen: mandatory Canadian Pregnancy Prevention Program (2 baseline negative pregnancy tests, dual effective contraception 1 mo prior/during/1 mo post, monthly testing, no blood donation)."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "salicylic-acid-supportive",
+      "line": "supportive",
+      "population": "all",
+      "medicationInn": "Salicylic acid",
+      "route": "Topical cleanser or leave-on",
+      "regimen": {
+        "fr": "Nettoyant à l’acide salicylique 0,5–2 % DIE si intolérance au BPO et aux rétinoïdes",
+        "en": "Salicylic acid 0.5–2% cleanser once daily if intolerant to BPO and retinoids"
+      },
+      "duration": { "fr": "8 à 12 semaines", "en": "8 to 12 weeks" },
+      "cautions": {
+        "fr": "Efficacité moindre que les rétinoïdes/BPO; éviter chez les < 2 ans et limiter la surface chez l’enfant (risque de salicylisme).",
+        "en": "Lower efficacy than retinoids/BPO; avoid in children < 2 years and limit surface area in children to prevent salicylate toxicity."
+      },
+      "citationRef": "cmaj-acne-2016"
+    }
+  ],
+  "nonPharmacologic": [
+    {
+      "id": "gentle-cleansing-and-moisturizer",
+      "label": {
+        "fr": "Laver le visage BID avec un nettoyant doux sans savon ni parfum, attendre 10–15 minutes que la peau soit sèche avant d’appliquer le topique, et hydrater avec une crème légère non comédogène aux céramides.",
+        "en": "Cleanse gently BID with a fragrance-free soapless cleanser, wait 10–15 minutes until completely dry before applying medication, and apply a lightweight non-comedogenic ceramide moisturizer."
+      },
+      "citationRef": "cmaj-acne-2016"
+    },
+    {
+      "id": "sun-protection-and-trauma-avoidance",
+      "label": {
+        "fr": "Appliquer un écran solaire non comédogène (FPS >= 30) le matin, éviter de manipuler ou percer les lésions (prévention des cicatrices) et réduire la friction mécanique (casques, mentonnières).",
+        "en": "Use daily non-comedogenic sunscreen (SPF >= 30), avoid picking or squeezing lesions to prevent scarring, and minimize mechanical friction from helmets or chinstraps."
+      },
+      "citationRef": "cmaj-acne-2016"
+    }
+  ],
+  "followUpPlan": [
+    {
+      "id": "followup-1-2wk-irritation",
+      "timeframe": { "fr": "1 à 2 semaines", "en": "1 to 2 weeks" },
+      "criteria": {
+        "fr": "Évaluation précoce de la tolérance cutanée (érythème, desquamation, brûlure) et rappel d’une possible poussée transitoire initiale.",
+        "en": "Early check of local tolerability (erythema, peeling, stinging) and reassurance regarding transient early purging flares."
+      },
+      "actionIfNotImproved": {
+        "fr": "Espacer à 1 soir sur 2, utiliser une crème hydratante non comédogène ou passer à une formule crème/aqueuse moins irritante.",
+        "en": "Reduce frequency to alternate nights, add non-comedogenic barrier moisturizer, or switch to a milder cream/aqueous vehicle."
+      },
+      "citationRef": "cmaj-acne-2016"
+    },
+    {
+      "id": "followup-8-12wk-efficacy",
+      "timeframe": { "fr": "8 à 12 semaines", "en": "8 to 12 weeks" },
+      "criteria": {
+        "fr": "Réduction attendue des comédons et papules superficielles après un cycle complet de renouvellement folliculaire de 8 à 12 semaines.",
+        "en": "Expected meaningful reduction in comedones and superficial inflammatory lesions after a full 8 to 12 week follicular cycle."
+      },
+      "actionIfNotImproved": {
+        "fr": "Vérifier l’observance et l’application sur toute la zone (pas seulement ponctuelle); référer vers un médecin/dermatologue en cas d’échec ou d’apparition de nodules/cicatrices.",
+        "en": "Verify adherence and full-field application; refer to a physician or dermatologist if unresponsive or if nodules or scarring develop."
+      },
+      "citationRef": "cmaj-acne-2016"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "exclude-nodules-and-scarring",
+      "label": { "fr": "Exclure nodules, kystes, cicatrices et acné fulminans avant toute prescription topique.", "en": "Rule out nodules, cysts, scarring, and acne fulminans prior to topical prescribing." },
+      "citationRef": "cmaj-acne-2016"
+    },
+    {
+      "id": "check-pregnancy-isotretinoin",
+      "label": { "fr": "Vérifier grossesse/contraception (éviter rétinoïdes en grossesse; programme PPP pour isotrétinoïne).", "en": "Screen pregnancy/contraception (avoid topical retinoids in pregnancy; verify isotretinoin PPP if systemic)." },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "check-bpo-compatibility-stewardship",
+      "label": { "fr": "Vérifier BPO <= 5 %, espacement dapsone/trétinoïne classique et absence de monothérapie antibiotique.", "en": "Confirm BPO <= 5%, AM/PM separation from dapsone/classic tretinoin, and no antibiotic monotherapy." },
+      "citationRef": "cmaj-acne-2016"
+    },
+    {
+      "id": "verify-pl41-pl67-prior-rx",
+      "label": { "fr": "Confirmer la levée du délai de 5 ans sous le Décret 1340-2026 (PL 67 dès 2026-12-09), l’âge >= 12 ans et la Règle 30.", "en": "Apply Decree 1340-2026 removal of the 5-yr prior-Rx gate (effective 2026-12-09), >= 12 yr label check, and Rule 30." },
+      "citationRef": "opq-pl67"
+    }
+  ],
+  "actionTemplates": [
+    {
+      "id": "record-acne-assessment",
+      "label": { "fr": "Consigner le bilan cutané, la vérification grossesse/compatibilité et le suivi à 8–12 sem. au dossier chiffré local.", "en": "Document acne assessment, pregnancy/compatibility checks, and 8–12 wk follow-up in local encrypted file." }
+    },
+    {
+      "id": "notify-prescriber-acne",
+      "label": { "fr": "Transmettre l’avis de prescription ou de référence dermatologique au médecin traitant / IPS.", "en": "Transmit prescription notice or dermatology referral summary to treating physician / NP." }
+    }
+  ],
+  "externalCatalogRefs": [
+    "abcpq-algo-acne-mineure-sans-nodule-ni-pustule"
+  ]
+}
