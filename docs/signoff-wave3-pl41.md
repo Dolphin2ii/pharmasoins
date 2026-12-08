@@ -14,7 +14,7 @@
      --notes "Revue clinique complète vs guides INESSS/OPQ" \
      --apply \
      --confirm-human-pharmacist-review \
-     --push-ssh miniclaw
+     --push-ssh <dkg-ssh-host>
    ```
    The script re-validates the protocol schema (`validateClinicalProtocol`), updates `protocols/conditions/<protocol-id>.json`, checks off the row in `docs/pharmasoins-cg-build-report.md`, and optionally recompiles + clean-replaces the single knowledge asset on the live `pharmasoins` DKG context graph.
 
@@ -155,7 +155,7 @@
 node scripts/signoff-protocol.mjs --id pl41-acne-mineure
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-acne-mineure --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-acne-mineure --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -257,7 +257,7 @@ node scripts/signoff-protocol.mjs --id pl41-acne-mineure --reviewer "Prénom Nom
 node scripts/signoff-protocol.mjs --id pl41-aphtes-buccaux
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-aphtes-buccaux --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-aphtes-buccaux --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -360,7 +360,7 @@ node scripts/signoff-protocol.mjs --id pl41-aphtes-buccaux --reviewer "Prénom N
 node scripts/signoff-protocol.mjs --id pl41-candidose-cutanee
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-candidose-cutanee --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-candidose-cutanee --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -466,7 +466,7 @@ node scripts/signoff-protocol.mjs --id pl41-candidose-cutanee --reviewer "Préno
 node scripts/signoff-protocol.mjs --id pl41-candidose-orale
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-candidose-orale --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-candidose-orale --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -568,7 +568,7 @@ node scripts/signoff-protocol.mjs --id pl41-candidose-orale --reviewer "Prénom 
 node scripts/signoff-protocol.mjs --id pl41-cessation-tabagique
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-cessation-tabagique --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-cessation-tabagique --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -663,7 +663,7 @@ node scripts/signoff-protocol.mjs --id pl41-cessation-tabagique --reviewer "Pré
 node scripts/signoff-protocol.mjs --id pl41-conjonctivite-allergique
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-conjonctivite-allergique --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-conjonctivite-allergique --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -769,7 +769,7 @@ node scripts/signoff-protocol.mjs --id pl41-conjonctivite-allergique --reviewer 
 node scripts/signoff-protocol.mjs --id pl41-contraception-hormonale
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-contraception-hormonale --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-contraception-hormonale --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -867,7 +867,7 @@ node scripts/signoff-protocol.mjs --id pl41-contraception-hormonale --reviewer "
 node scripts/signoff-protocol.mjs --id pl41-contraception-orale-urgence
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-contraception-orale-urgence --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-contraception-orale-urgence --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -967,7 +967,7 @@ node scripts/signoff-protocol.mjs --id pl41-contraception-orale-urgence --review
 node scripts/signoff-protocol.mjs --id pl41-dermatite-atopique
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-dermatite-atopique --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-dermatite-atopique --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -1070,7 +1070,7 @@ node scripts/signoff-protocol.mjs --id pl41-dermatite-atopique --reviewer "Prén
 node scripts/signoff-protocol.mjs --id pl41-dermatite-contact
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-dermatite-contact --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-dermatite-contact --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -1173,7 +1173,7 @@ node scripts/signoff-protocol.mjs --id pl41-dermatite-contact --reviewer "Préno
 node scripts/signoff-protocol.mjs --id pl41-diarrhee-voyageur
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-diarrhee-voyageur --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-diarrhee-voyageur --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -1271,7 +1271,7 @@ node scripts/signoff-protocol.mjs --id pl41-diarrhee-voyageur --reviewer "Préno
 node scripts/signoff-protocol.mjs --id pl41-dysmenorrhee-primaire
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-dysmenorrhee-primaire --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-dysmenorrhee-primaire --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -1378,7 +1378,7 @@ node scripts/signoff-protocol.mjs --id pl41-dysmenorrhee-primaire --reviewer "Pr
 node scripts/signoff-protocol.mjs --id pl41-dyspepsie-reflux
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-dyspepsie-reflux --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-dyspepsie-reflux --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -1475,7 +1475,7 @@ node scripts/signoff-protocol.mjs --id pl41-dyspepsie-reflux --reviewer "Prénom
 node scripts/signoff-protocol.mjs --id pl41-erytheme-fessier
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-erytheme-fessier --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-erytheme-fessier --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -1575,7 +1575,7 @@ node scripts/signoff-protocol.mjs --id pl41-erytheme-fessier --reviewer "Prénom
 node scripts/signoff-protocol.mjs --id pl41-hemorroides
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-hemorroides --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-hemorroides --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -1677,7 +1677,7 @@ node scripts/signoff-protocol.mjs --id pl41-hemorroides --reviewer "Prénom Nom,
 node scripts/signoff-protocol.mjs --id pl41-herpes-labial
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-herpes-labial --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-herpes-labial --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -1780,7 +1780,7 @@ node scripts/signoff-protocol.mjs --id pl41-herpes-labial --reviewer "Prénom No
 node scripts/signoff-protocol.mjs --id pl41-infection-urinaire-femme
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-infection-urinaire-femme --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-infection-urinaire-femme --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -1882,7 +1882,7 @@ node scripts/signoff-protocol.mjs --id pl41-infection-urinaire-femme --reviewer 
 node scripts/signoff-protocol.mjs --id pl41-mal-aigu-montagnes
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-mal-aigu-montagnes --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-mal-aigu-montagnes --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -1981,7 +1981,7 @@ node scripts/signoff-protocol.mjs --id pl41-mal-aigu-montagnes --reviewer "Prén
 node scripts/signoff-protocol.mjs --id pl41-muguet-pediatrique
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-muguet-pediatrique --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-muguet-pediatrique --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -2087,7 +2087,7 @@ node scripts/signoff-protocol.mjs --id pl41-muguet-pediatrique --reviewer "Prén
 node scripts/signoff-protocol.mjs --id pl41-nausees-vomissements-grossesse
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-nausees-vomissements-grossesse --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-nausees-vomissements-grossesse --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -2183,7 +2183,7 @@ node scripts/signoff-protocol.mjs --id pl41-nausees-vomissements-grossesse --rev
 node scripts/signoff-protocol.mjs --id pl41-pediculose
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-pediculose --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-pediculose --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -2286,7 +2286,7 @@ node scripts/signoff-protocol.mjs --id pl41-pediculose --reviewer "Prénom Nom, 
 node scripts/signoff-protocol.mjs --id pl41-prophylaxie-antibiotique-valve
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-prophylaxie-antibiotique-valve --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-prophylaxie-antibiotique-valve --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -2385,7 +2385,7 @@ node scripts/signoff-protocol.mjs --id pl41-prophylaxie-antibiotique-valve --rev
 node scripts/signoff-protocol.mjs --id pl41-prophylaxie-cytoprotectrice-ains
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-prophylaxie-cytoprotectrice-ains --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-prophylaxie-cytoprotectrice-ains --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -2487,7 +2487,7 @@ node scripts/signoff-protocol.mjs --id pl41-prophylaxie-cytoprotectrice-ains --r
 node scripts/signoff-protocol.mjs --id pl41-prophylaxie-paludisme
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-prophylaxie-paludisme --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-prophylaxie-paludisme --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -2586,7 +2586,7 @@ node scripts/signoff-protocol.mjs --id pl41-prophylaxie-paludisme --reviewer "Pr
 node scripts/signoff-protocol.mjs --id pl41-rhinite-allergique
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-rhinite-allergique --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-rhinite-allergique --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -2681,7 +2681,7 @@ node scripts/signoff-protocol.mjs --id pl41-rhinite-allergique --reviewer "Prén
 node scripts/signoff-protocol.mjs --id pl41-supplementation-vitaminique-perinatalite
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-supplementation-vitaminique-perinatalite --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-supplementation-vitaminique-perinatalite --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -2780,7 +2780,7 @@ node scripts/signoff-protocol.mjs --id pl41-supplementation-vitaminique-perinata
 node scripts/signoff-protocol.mjs --id pl41-vaginite-levure
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl41-vaginite-levure --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl41-vaginite-levure --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---

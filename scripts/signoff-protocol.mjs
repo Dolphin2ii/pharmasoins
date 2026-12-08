@@ -341,7 +341,7 @@ function renderProtocolSection(p, index) {
   lines.push(`node scripts/signoff-protocol.mjs --id ${p.id}`);
   lines.push('');
   lines.push(`# Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:`);
-  lines.push(`node scripts/signoff-protocol.mjs --id ${p.id} --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw`);
+  lines.push(`node scripts/signoff-protocol.mjs --id ${p.id} --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>`);
   lines.push('```');
   lines.push('');
   lines.push('---');
@@ -372,7 +372,7 @@ export function generateSignoffPacket({ root = ROOT, wave = 'wave1' } = {}) {
   out.push('     --notes "Revue clinique complète vs guides INESSS/OPQ" \\');
   out.push('     --apply \\');
   out.push('     --confirm-human-pharmacist-review \\');
-  out.push('     --push-ssh miniclaw');
+  out.push('     --push-ssh <dkg-ssh-host>');
   out.push('   ```');
   out.push('   The script re-validates the protocol schema (`validateClinicalProtocol`), updates `protocols/conditions/<protocol-id>.json`, checks off the row in `docs/pharmasoins-cg-build-report.md`, and optionally recompiles + clean-replaces the single knowledge asset on the live `pharmasoins` DKG context graph.');
   out.push('');
@@ -444,7 +444,7 @@ async function runCli() {
       'Usage:',
       '  node scripts/signoff-protocol.mjs --status',
       '  node scripts/signoff-protocol.mjs --generate-packet <wave1|wave2|wave3|wave3-pl31|wave3-pl41|all> [--out docs/signoff-wave1-pl67.md]',
-      '  node scripts/signoff-protocol.mjs --id <protocol-id> [--reviewer "Name OPQ #..."] [--date YYYY-MM-DD] [--notes "..."] [--apply --confirm-human-pharmacist-review] [--push-ssh miniclaw]',
+      '  node scripts/signoff-protocol.mjs --id <protocol-id> [--reviewer "Name OPQ #..."] [--date YYYY-MM-DD] [--notes "..."] [--apply --confirm-human-pharmacist-review] [--push-ssh <dkg-ssh-host>]',
     ].join('\n'));
     return;
   }

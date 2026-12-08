@@ -14,7 +14,7 @@
      --notes "Revue clinique complète vs guides INESSS/OPQ" \
      --apply \
      --confirm-human-pharmacist-review \
-     --push-ssh miniclaw
+     --push-ssh <dkg-ssh-host>
    ```
    The script re-validates the protocol schema (`validateClinicalProtocol`), updates `protocols/conditions/<protocol-id>.json`, checks off the row in `docs/pharmasoins-cg-build-report.md`, and optionally recompiles + clean-replaces the single knowledge asset on the live `pharmasoins` DKG context graph.
 
@@ -144,7 +144,7 @@
 node scripts/signoff-protocol.mjs --id chronic-anticoagulotherapie
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id chronic-anticoagulotherapie --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id chronic-anticoagulotherapie --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -251,7 +251,7 @@ node scripts/signoff-protocol.mjs --id chronic-anticoagulotherapie --reviewer "P
 node scripts/signoff-protocol.mjs --id chronic-asthme
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id chronic-asthme --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id chronic-asthme --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -369,7 +369,7 @@ node scripts/signoff-protocol.mjs --id chronic-asthme --reviewer "Prénom Nom, p
 node scripts/signoff-protocol.mjs --id chronic-diabete-type-2
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id chronic-diabete-type-2 --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id chronic-diabete-type-2 --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -480,7 +480,7 @@ node scripts/signoff-protocol.mjs --id chronic-diabete-type-2 --reviewer "Préno
 node scripts/signoff-protocol.mjs --id chronic-dyslipidemie
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id chronic-dyslipidemie --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id chronic-dyslipidemie --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -596,7 +596,7 @@ node scripts/signoff-protocol.mjs --id chronic-dyslipidemie --reviewer "Prénom 
 node scripts/signoff-protocol.mjs --id chronic-hypertension-arterielle
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id chronic-hypertension-arterielle --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id chronic-hypertension-arterielle --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -699,7 +699,7 @@ node scripts/signoff-protocol.mjs --id chronic-hypertension-arterielle --reviewe
 node scripts/signoff-protocol.mjs --id chronic-hypothyroidie
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id chronic-hypothyroidie --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id chronic-hypothyroidie --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -797,7 +797,7 @@ node scripts/signoff-protocol.mjs --id chronic-hypothyroidie --reviewer "Prénom
 node scripts/signoff-protocol.mjs --id chronic-migraine
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id chronic-migraine --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id chronic-migraine --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -907,7 +907,7 @@ node scripts/signoff-protocol.mjs --id chronic-migraine --reviewer "Prénom Nom,
 node scripts/signoff-protocol.mjs --id chronic-mpoc
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id chronic-mpoc --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id chronic-mpoc --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -1017,7 +1017,7 @@ node scripts/signoff-protocol.mjs --id chronic-mpoc --reviewer "Prénom Nom, pha
 node scripts/signoff-protocol.mjs --id chronic-tdah
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id chronic-tdah --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id chronic-tdah --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---

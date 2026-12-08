@@ -18,8 +18,8 @@ For an opted-in private network address, keep the local certificate and private 
 
 ```powershell
 $env:LOCAL_PREVIEW_TLS_DIR = (Resolve-Path ../local-consultation-preview/data).Path
-node scripts/local-preview.mjs start --lan-host 192.168.7.190
-node scripts/local-preview.mjs stop --lan-host 192.168.7.190
+node scripts/local-preview.mjs start --lan-host 192.168.1.50
+node scripts/local-preview.mjs stop --lan-host 192.168.1.50
 ```
 
 HTTPS on port 8789 forwards to the running loopback instance. It uses the same temporary D1 and changes QR links to the HTTPS origin. Stopping HTTPS leaves loopback active.

@@ -14,7 +14,7 @@
      --notes "Revue clinique complète vs guides INESSS/OPQ" \
      --apply \
      --confirm-human-pharmacist-review \
-     --push-ssh miniclaw
+     --push-ssh <dkg-ssh-host>
    ```
    The script re-validates the protocol schema (`validateClinicalProtocol`), updates `protocols/conditions/<protocol-id>.json`, checks off the row in `docs/pharmasoins-cg-build-report.md`, and optionally recompiles + clean-replaces the single knowledge asset on the live `pharmasoins` DKG context graph.
 
@@ -128,7 +128,7 @@
 node scripts/signoff-protocol.mjs --id pl67-conjonctivite-bacterienne
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl67-conjonctivite-bacterienne --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl67-conjonctivite-bacterienne --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -243,7 +243,7 @@ node scripts/signoff-protocol.mjs --id pl67-conjonctivite-bacterienne --reviewer
 node scripts/signoff-protocol.mjs --id pl67-douleur-legere-a-moderee
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl67-douleur-legere-a-moderee --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl67-douleur-legere-a-moderee --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -346,7 +346,7 @@ node scripts/signoff-protocol.mjs --id pl67-douleur-legere-a-moderee --reviewer 
 node scripts/signoff-protocol.mjs --id pl67-dysfonction-erectile
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl67-dysfonction-erectile --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl67-dysfonction-erectile --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -447,7 +447,7 @@ node scripts/signoff-protocol.mjs --id pl67-dysfonction-erectile --reviewer "Pr�
 node scripts/signoff-protocol.mjs --id pl67-impetigo
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl67-impetigo --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl67-impetigo --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -553,7 +553,7 @@ node scripts/signoff-protocol.mjs --id pl67-impetigo --reviewer "Prénom Nom, ph
 node scripts/signoff-protocol.mjs --id pl67-morsures-cutanees
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl67-morsures-cutanees --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl67-morsures-cutanees --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -655,7 +655,7 @@ node scripts/signoff-protocol.mjs --id pl67-morsures-cutanees --reviewer "Préno
 node scripts/signoff-protocol.mjs --id pl67-onychomycose
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl67-onychomycose --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl67-onychomycose --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -759,7 +759,7 @@ node scripts/signoff-protocol.mjs --id pl67-onychomycose --reviewer "Prénom Nom
 node scripts/signoff-protocol.mjs --id pl67-pharyngite-streptocoque
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl67-pharyngite-streptocoque --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl67-pharyngite-streptocoque --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -861,7 +861,7 @@ node scripts/signoff-protocol.mjs --id pl67-pharyngite-streptocoque --reviewer "
 node scripts/signoff-protocol.mjs --id pl67-prophylaxie-pre-exposition-vih
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl67-prophylaxie-pre-exposition-vih --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl67-prophylaxie-pre-exposition-vih --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -967,7 +967,7 @@ node scripts/signoff-protocol.mjs --id pl67-prophylaxie-pre-exposition-vih --rev
 node scripts/signoff-protocol.mjs --id pl67-sinusite-bacterienne-aigue
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl67-sinusite-bacterienne-aigue --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl67-sinusite-bacterienne-aigue --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
@@ -1069,7 +1069,7 @@ node scripts/signoff-protocol.mjs --id pl67-sinusite-bacterienne-aigue --reviewe
 node scripts/signoff-protocol.mjs --id pl67-vaginose-bacterienne
 
 # Apply sign-off after manual clinical review & publish updated KA to pharmasoins SWM:
-node scripts/signoff-protocol.mjs --id pl67-vaginose-bacterienne --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh miniclaw
+node scripts/signoff-protocol.mjs --id pl67-vaginose-bacterienne --reviewer "Prénom Nom, pharmacien(ne) OPQ #XXXXX" --apply --confirm-human-pharmacist-review --push-ssh <dkg-ssh-host>
 ```
 
 ---
