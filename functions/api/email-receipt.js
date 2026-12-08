@@ -1,30 +1,33 @@
 // Cloudflare Pages Function: Zero-PHI QR & tracking link email sender (`suivi@pharmasoins.ca`).
-// Accepts only a validated destination email, a same-origin /remise link (#case=, #r=, #q=, or #v=),
+// Accepts only a validated destination email, a same-origin /remise link (#case= or #r=),
 // an opaque case code, and a UI locale. Never accepts or logs PINs or clinical/patient fields.
 import { emailConfigured, emailFrom, sendOpaqueLinkEmail } from '../../cloudflare/worker/consultation-email.mjs';
 import {
-  API_SECURITY_HEADERS,
+  apiJson,
   checkSameOriginPost,
   clientIpFromRequest,
+  constantTimeStringEqual,
+  describeRateLimitBackend,
   enforceTurnstileIfConfigured,
+  isLoopbackHost,
   readBoundedJsonWithSize,
   releaseDurableRateLimit,
   sha256Hex,
   takeDurableRateLimit,
 } from '../../cloudflare/worker/pages-guard.mjs';
 
-const SECURITY_HEADERS = API_SECURITY_HEADERS;
 const MAX_BODY_BYTES = 4096;
 const ALLOWED_LOCALES = new Set(['fr', 'en', 'vi', 'es', 'el', 'it', 'zh-Hans', 'zh-Hant']);
-const ALLOWED_HASH = /^#(?:case=[a-f0-9]{64}|r=[a-f0-9]{64}|q=(?:PSQ1(?::|%3[Aa]))?[A-Za-z0-9_-]{8,}|v=(?:PSV1(?::|%3[Aa]))?[A-Za-z0-9_-]{8,})$/;
+const ALLOWED_HASH = /^#(?:case=[a-f0-9]{64}|r=[a-f0-9]{64})$/;
 const ALLOWED_BODY_KEYS = new Set(['email', 'url', 'locale', 'caseCode', 'turnstileToken']);
 const EMAIL_BASIC = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-function json(status, payload, extraHeaders = {}) {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: { 'content-type': 'application/json; charset=utf-8', ...SECURITY_HEADERS, ...extraHeaders },
-  });
+function bearerTokenFrom(request) {
+  const direct = (request.headers.get('x-ps-email-receipt-token') ?? '').trim();
+  if (direct) return direct;
+  const auth = (request.headers.get('authorization') ?? '').trim();
+  const match = /^Bearer\s+(.+)$/i.exec(auth);
+  return match ? match[1].trim() : '';
 }
 
 function validRemiseUrl(rawUrl, expectedOrigin) {
@@ -44,43 +47,62 @@ function validRemiseUrl(rawUrl, expectedOrigin) {
 
 export const onRequest = async ({ request, env = {}, fetchImpl = fetch }) => {
   if (request.method !== 'POST') {
-    return json(405, { ok: false, code: 'method-not-allowed' });
+    return apiJson(405, { ok: false, code: 'method-not-allowed' });
   }
   const originCheck = checkSameOriginPost(request);
   if (!originCheck.ok) {
-    return json(403, { ok: false, code: originCheck.code });
+    return apiJson(403, { ok: false, code: originCheck.code });
   }
   const reqUrl = new URL(request.url);
   let body;
   try {
     ({ data: body } = await readBoundedJsonWithSize(request, MAX_BODY_BYTES));
   } catch (err) {
-    return json(err?.message === 'body-too-large' ? 413 : 400, { ok: false, code: err?.message || 'request-invalid' });
+    return apiJson(err?.message === 'body-too-large' ? 413 : 400, { ok: false, code: err?.message || 'request-invalid' });
   }
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return json(400, { ok: false, code: 'request-invalid' });
+    return apiJson(400, { ok: false, code: 'request-invalid' });
   }
   if (!Object.keys(body).every((k) => ALLOWED_BODY_KEYS.has(k))) {
-    return json(400, { ok: false, code: 'request-invalid' });
+    return apiJson(400, { ok: false, code: 'request-invalid' });
   }
   if (body.turnstileToken !== undefined && body.turnstileToken !== null && typeof body.turnstileToken !== 'string') {
-    return json(400, { ok: false, code: 'request-invalid' });
+    return apiJson(400, { ok: false, code: 'request-invalid' });
   }
   const safeUrl = validRemiseUrl(body.url, reqUrl.origin);
   if (!safeUrl) {
-    return json(400, { ok: false, code: 'url-invalid' });
+    return apiJson(400, { ok: false, code: 'url-invalid' });
   }
   const cleanEmail = typeof body.email === 'string' ? body.email.trim() : '';
   if (!cleanEmail || cleanEmail.length > 254 || !EMAIL_BASIC.test(cleanEmail)) {
-    return json(400, { ok: false, code: 'email-invalid' });
+    return apiJson(400, { ok: false, code: 'email-invalid' });
   }
   const liveEmailReady = Boolean(emailConfigured(env) && emailFrom(env));
   if (!liveEmailReady && env?.CONSULTATION_PHARMACY_MODE !== 'isolated-fixtures') {
-    return json(503, { ok: false, code: 'email-unavailable' });
+    return apiJson(503, { ok: false, code: 'email-unavailable' });
   }
-  const turnstile = await enforceTurnstileIfConfigured(request, env, body.turnstileToken, { fetchImpl });
-  if (!turnstile.ok) {
-    return json(403, { ok: false, code: turnstile.code });
+
+  const liveStrict = !isLoopbackHost(reqUrl.hostname)
+    && env?.CONSULTATION_PHARMACY_MODE !== 'isolated-fixtures';
+  if (liveStrict) {
+    const turnstileSecret = String(env?.TURNSTILE_SECRET_KEY ?? '').trim();
+    const authToken = String(env?.EMAIL_RECEIPT_AUTH_TOKEN ?? '').trim();
+    if (turnstileSecret) {
+      const turnstile = await enforceTurnstileIfConfigured(request, env, body.turnstileToken, { fetchImpl });
+      if (!turnstile.ok) {
+        return apiJson(403, { ok: false, code: turnstile.code || 'auth-required' });
+      }
+    } else if (authToken) {
+      const presented = bearerTokenFrom(request);
+      if (!constantTimeStringEqual(presented, authToken)) {
+        return apiJson(403, { ok: false, code: 'auth-required' });
+      }
+    } else {
+      return apiJson(403, { ok: false, code: 'auth-required' });
+    }
+    if (describeRateLimitBackend(env) === 'memory') {
+      return apiJson(503, { ok: false, code: 'rate-limit-backend-required' });
+    }
   }
 
   const now = Date.now();
@@ -107,7 +129,7 @@ export const onRequest = async ({ request, env = {}, fetchImpl = fetch }) => {
     });
     if (!res.allowed) {
       await rollback();
-      return json(
+      return apiJson(
         429,
         { ok: false, code: check.code, retryAfterSec: res.retryAfterSec },
         { 'retry-after': String(res.retryAfterSec) },
@@ -129,9 +151,9 @@ export const onRequest = async ({ request, env = {}, fetchImpl = fetch }) => {
   if (!sent.ok) {
     await rollback();
     const status = sent.code === 'email-invalid' ? 400 : (sent.code === 'email-unavailable' ? 503 : 502);
-    return json(status, { ok: false, code: sent.code });
+    return apiJson(status, { ok: false, code: sent.code });
   }
-  return json(200, {
+  return apiJson(200, {
     ok: true,
     sent: true,
     simulated: sent.simulated === true,

@@ -81,19 +81,19 @@
         <details class="faq-item">
           <summary data-faq="q5">Comment envoyer ou présenter ma demande avec Pharmasoins ?</summary>
           <div class="faq-answer">
-            <p data-faq="a5">Ouvrez l’espace Patient ou scannez le code QR affiché à votre pharmacie, remplissez le formulaire étape par étape sur votre téléphone ou votre ordinateur, puis présentez votre code QR chiffré et son NIP au comptoir. Vous pouvez aussi vous envoyer un lien sécurisé par courriel pour le retrouver facilement : ce courriel ne contient jamais vos données de santé ni votre NIP.</p>
+            <p data-faq="a5">Ouvrez l’espace Patient ou scannez le code QR affiché à votre pharmacie, remplissez le formulaire étape par étape sur votre téléphone ou votre ordinateur, puis présentez votre code QR chiffré et son code d’accès aléatoire à 12 caractères (valide 7 jours) au comptoir — ce code n’est jamais dessiné sur les images PNG téléchargées. Vous pouvez aussi vous envoyer un lien de rappel par courriel pour le retrouver facilement : ce courriel ne contient jamais vos données de santé ni votre code d’accès, et le service d’envoi ne reçoit que des liens de suivi opaques relayés par le serveur (<code>#case=</code> ou <code>#r=</code>), jamais les charges QR chiffrées hors ligne (<code>#q=</code> ou <code>#v=</code>).</p>
           </div>
         </details>
         <details class="faq-item">
           <summary data-faq="q6">Ma pharmacie n’utilise pas encore Pharmasoins : puis-je quand même lui présenter mon code QR ?</summary>
           <div class="faq-answer">
-            <p data-faq="a6">Oui. Même si votre pharmacie n’a pas encore de compte Pharmasoins, elle peut lire votre demande directement à l’écran en entrant votre NIP, ou créer gratuitement son dossier local partagé chiffré en quelques minutes pour assurer le suivi.</p>
+            <p data-faq="a6">Oui. Même si votre pharmacie n’a pas encore de compte Pharmasoins, elle peut lire votre demande directement à l’écran en entrant votre code d’accès à 12 caractères, ou créer gratuitement son dossier local partagé chiffré en quelques minutes pour assurer le suivi.</p>
           </div>
         </details>
         <details class="faq-item">
           <summary data-faq="q7">Dois-je créer un compte ou retenir un mot de passe ?</summary>
           <div class="faq-answer">
-            <p data-faq="a7">Non. Les patients n’ont ni compte à créer ni mot de passe à retenir. Le formulaire génère un code QR chiffré (et un NIP à 6 chiffres) directement dans votre navigateur.</p>
+            <p data-faq="a7">Non. Les patients n’ont ni compte à créer ni mot de passe à retenir. Le formulaire génère un code QR chiffré et un code d’accès aléatoire à 12 caractères (valide 7 jours) directement dans votre navigateur ; ce code n’est jamais dessiné sur les images PNG téléchargées.</p>
           </div>
         </details>
         <details class="faq-item">
@@ -165,7 +165,7 @@
         <details class="faq-item">
           <summary data-faq="q15">Comment mes renseignements sont-ils protégés selon la Loi 25 du Québec ?</summary>
           <div class="faq-answer">
-            <p data-faq="a15">Pharmasoins applique le principe de minimisation dès la conception : les données patients demeurent dans leur navigateur (code QR chiffré en AES-256-GCM) et les dossiers des pharmacies demeurent chiffrés localement sur leurs propres appareils avec leurs propres clés, sans base de données centrale de patients sur nos serveurs. Consultez notre politique pour connaître le détail de nos pratiques et vos droits.</p>
+            <p data-faq="a15">Pharmasoins applique la minimisation dès la conception et une architecture locale par défaut (local-first) : les réponses des patients demeurent dans leur navigateur (code QR chiffré en AES-256-GCM) et les dossiers des pharmacies restent chiffrés localement dans leur propre dossier partagé ou serveur LAN (ou un miroir distant chiffré à connaissance nulle, facultatif), sous leurs propres clés, sans base de données centrale de patients sur nos serveurs. Certaines fonctions d’assistance par IA envoient du texte filtré au préalable : les identifiants structurés et motifs connus sont retirés, mais le pharmacien doit vérifier les noms non détectés dans les champs de texte libre. Ces requêtes peuvent être traitées hors Québec/Canada par des fournisseurs divulgués, conformément à la Loi 25 (art. 17). Les captures d’écran ne sont pas nettoyées automatiquement au-delà des métadonnées EXIF : l’analyse d’images exige la clé API de la pharmacie (BYOK) et la confirmation que les identifiants (nom, DDN, NAM/RAMQ, adresse, téléphone) ont été rognés ou masqués. Consultez notre politique pour le détail de nos pratiques, des fournisseurs et de vos droits.</p>
             <div class="faq-inline-actions">
               <a class="button secondary small-button" href="/documents.html#confidentialite" data-faq="btnPrivacyPolicy">Lire la politique de confidentialité</a>
             </div>

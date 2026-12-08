@@ -1557,7 +1557,18 @@ function mergeIngestExtraction(offline, aiReply, bannedTokens, date) {
 export async function ingestClinicalData(input = {}, { env = null, userAi = null, fetchImpl = fetch } = {}) {
   const bannedTokens = extractBannedTokens(input);
   const scrubbed = scrubClinicalPayloadForAi(input);
-  const images = sanitizeImages(input.images ?? input?.clinical?.images);
+  const rawImages = sanitizeImages(input?.images ?? input?.clinical?.images);
+  const managedVisionAllowed = env?.ALLOW_MANAGED_VISION === 'true';
+  const visionByokOk = Boolean(userAi || managedVisionAllowed);
+  const visionConfirmed = input?.imagesDeidentifiedConfirmed === true;
+  const visionAllowed = rawImages.length > 0 && visionByokOk && visionConfirmed;
+  const images = visionAllowed ? rawImages : [];
+  const visionBlockedFields = rawImages.length > 0 && !visionAllowed
+    ? {
+        visionBlocked: true,
+        visionBlockedReason: !visionByokOk ? 'vision-byok-required' : 'vision-crop-confirmation-required',
+      }
+    : {};
   const role = String(input?.role ?? '').trim().toLowerCase() === 'pharmacist' ? 'pharmacist' : 'tech';
   const measuredDate = /^\d{4}-\d{2}-\d{2}$/.test(String(input?.measuredDate ?? ''))
     ? String(input.measuredDate)
@@ -1636,6 +1647,7 @@ export async function ingestClinicalData(input = {}, { env = null, userAi = null
     model: aiReply ? aiRes.model : 'protocol-qc-v1',
     aiMeta: aiReply ? aiRes.aiMeta : localAiMeta(null, aiRes?.aiMeta),
     privacyNotice: AI_PRIVACY_NOTICE,
+    ...visionBlockedFields,
     summaryNote,
     ...extraction,
   };

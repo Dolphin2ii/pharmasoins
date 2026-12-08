@@ -52,6 +52,22 @@ export function isLoopbackHost(hostname) {
   return h === '127.0.0.1' || h === 'localhost' || h === '::1' || h === '[::1]';
 }
 
+export function constantTimeStringEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || !a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+export function describeRateLimitBackend(env) {
+  const db = env?.RATE_LIMIT_DB || env?.REMOTE_VAULT_DB || env?.CONSULTATION_DB;
+  if (typeof db?.prepare === 'function') return 'd1';
+  if (typeof env?.RL?.limit === 'function') return 'cf-ratelimit';
+  return 'memory';
+}
+
 export function checkSameOriginPost(request) {
   const reqOrigin = request.headers.get('origin');
   const urlOrigin = new URL(request.url).origin;
@@ -67,10 +83,17 @@ export function checkSameOriginPost(request) {
 
 export function clientIpFromRequest(request) {
   const url = new URL(request.url);
-  if (isLoopbackHost(url.hostname)) return '127.0.0.1';
   const cfIp = request.headers.get('cf-connecting-ip');
   if (cfIp && /^[0-9a-fA-F:.]{2,64}$/.test(cfIp.trim())) {
     return cfIp.trim();
+  }
+  if (isLoopbackHost(url.hostname)) {
+    const xff = request.headers.get('x-forwarded-for');
+    if (xff) {
+      const first = xff.split(',')[0]?.trim() ?? '';
+      if (first && /^[0-9a-fA-F:.]{2,64}$/.test(first)) return first;
+    }
+    return '127.0.0.1';
   }
   return 'unknown';
 }
@@ -121,18 +144,6 @@ export async function takeDurableRateLimit(env, bucketName, key, { limit, window
   const winMs = Math.max(1000, Number(windowMs) || 60_000);
   const normKey = normalizeRateKey(key);
 
-  if (typeof env?.RL?.limit === 'function') {
-    try {
-      const res = await env.RL.limit({ key: `${bucketName}:${normKey}` });
-      const allowed = Boolean(res?.success);
-      return {
-        allowed,
-        retryAfterSec: allowed ? 0 : Math.max(1, Math.ceil(winMs / 1000)),
-        backend: 'cf-ratelimit',
-      };
-    } catch { /* fall through to D1 / memory */ }
-  }
-
   const db = env?.RATE_LIMIT_DB || env?.REMOTE_VAULT_DB || env?.CONSULTATION_DB;
   if (typeof db?.prepare === 'function') {
     try {
@@ -161,6 +172,18 @@ export async function takeDurableRateLimit(env, bucketName, key, { limit, window
         throw err;
       }
     }
+  }
+
+  if (typeof env?.RL?.limit === 'function') {
+    try {
+      const res = await env.RL.limit({ key: `${bucketName}:${normKey}` });
+      const allowed = Boolean(res?.success);
+      return {
+        allowed,
+        retryAfterSec: allowed ? 0 : Math.max(1, Math.ceil(winMs / 1000)),
+        backend: 'cf-ratelimit',
+      };
+    } catch { /* fall through to memory */ }
   }
 
   return { ...takeRateLimit(bucketName, normKey, { limit: maxHits, windowMs: winMs, now }), backend: 'memory' };

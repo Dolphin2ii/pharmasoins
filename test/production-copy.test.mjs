@@ -27,7 +27,7 @@ test('public copy never exposes development-environment wording', async () => {
 
   const documents = await read('documents.html');
   assert.match(documents, /Aucun fournisseur de messages textes n’est actif actuellement\./);
-  assert.match(documents, /Aucune donnée réelle n’est utilisée sur ce site\./);
+  assert.match(documents, /Aucune donnée patient réelle n’est conservée sur les serveurs de pharmasoins\.ca/);
 
   const llms = await read('llms.txt');
   assert.match(llms, /Aucune pharmacie réelle n’est activée pour les patients sur ce site/);

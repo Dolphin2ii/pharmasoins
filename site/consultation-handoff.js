@@ -16,14 +16,30 @@ function safeHref(value) {
 const root = '/relay/v1/handoff/';
 const text = () => handoffCopy(document.documentElement.lang);
 
+// Display-only formatting for the patient-held access code: 12-char Base32 codes group
+// as XXXX-XXXX-XXXX, legacy 6-digit PINs as XXX XXX. Never used for encryption.
+const ACCESS_CODE_RE = /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]+$/;
+function formatHandoffPin(raw) {
+  const value = String(raw ?? '').trim();
+  const compact = value.replace(/[\s-]+/g, '').toUpperCase();
+  if (/^\d{6}$/.test(compact)) return `${compact.slice(0, 3)} ${compact.slice(3, 6)}`;
+  if (compact.length === 12 && ACCESS_CODE_RE.test(compact)) {
+    return `${compact.slice(0, 4)}-${compact.slice(4, 8)}-${compact.slice(8, 12)}`;
+  }
+  if (compact.length === 10 && ACCESS_CODE_RE.test(compact)) {
+    return `${compact.slice(0, 5)}-${compact.slice(5, 10)}`;
+  }
+  return value;
+}
+
 const RECEIPT_EXTRA = {
   fr: {
     directSentHeading: 'Demande transmise directement à la pharmacie',
     directSentNote: 'Votre dossier confidentiel a été transmis à {pharmacy}.',
     directSentCode: 'Référence : {code}',
-    pinQrHeading: 'Présentez ce code QR et ce NIP au comptoir',
+    pinQrHeading: 'Présentez ce code QR et le code d’accès au comptoir',
     vaultQrHeading: 'Présentez ce code QR au comptoir',
-    pinQrExpiry: 'Code chiffré avec votre NIP.',
+    pinQrExpiry: 'Le code d’accès est valide 7 jours et doit être conservé séparément de l’image.',
     vaultQrExpiry: 'Pour {pharmacy}.',
     defaultPharmacy: 'votre pharmacie',
     copyEncrypted: 'Copier le code chiffré',
@@ -33,9 +49,9 @@ const RECEIPT_EXTRA = {
     directSentHeading: 'Request sent directly to your pharmacy',
     directSentNote: 'Your confidential dossier was delivered to {pharmacy}.',
     directSentCode: 'Reference: {code}',
-    pinQrHeading: 'Present this QR code and PIN at the counter',
+    pinQrHeading: 'Present this QR code and the access code at the counter',
     vaultQrHeading: 'Present this QR code at the counter',
-    pinQrExpiry: 'Code encrypted with your PIN.',
+    pinQrExpiry: 'The access code is valid for 7 days and must be kept separately from the image.',
     vaultQrExpiry: 'For {pharmacy}.',
     defaultPharmacy: 'your pharmacy',
     copyEncrypted: 'Copy encrypted code',
@@ -45,9 +61,9 @@ const RECEIPT_EXTRA = {
     directSentHeading: 'Yêu cầu đã được gửi trực tiếp đến nhà thuốc',
     directSentNote: 'Hồ sơ bảo mật của bạn đã được chuyển đến {pharmacy}.',
     directSentCode: 'Mã tham chiếu: {code}',
-    pinQrHeading: 'Xuất trình mã QR và mã PIN này tại quầy',
+    pinQrHeading: 'Xuất trình mã QR và mã truy cập này tại quầy',
     vaultQrHeading: 'Xuất trình mã QR này tại quầy',
-    pinQrExpiry: 'Mã được mã hóa bằng mã PIN của bạn.',
+    pinQrExpiry: 'Mã truy cập có hiệu lực 7 ngày và phải được giữ riêng khỏi hình ảnh.',
     vaultQrExpiry: 'Dành cho {pharmacy}.',
     defaultPharmacy: 'nhà thuốc của bạn',
     copyEncrypted: 'Sao chép mã đã mã hóa',
@@ -57,9 +73,9 @@ const RECEIPT_EXTRA = {
     directSentHeading: 'Solicitud enviada directamente a la farmacia',
     directSentNote: 'Su expediente confidencial se ha enviado a {pharmacy}.',
     directSentCode: 'Referencia: {code}',
-    pinQrHeading: 'Presente este código QR y este PIN en el mostrador',
+    pinQrHeading: 'Presente este código QR y el código de acceso en el mostrador',
     vaultQrHeading: 'Presente este código QR en el mostrador',
-    pinQrExpiry: 'Código cifrado con su PIN.',
+    pinQrExpiry: 'El código de acceso es válido durante 7 días y debe conservarse por separado de la imagen.',
     vaultQrExpiry: 'Para {pharmacy}.',
     defaultPharmacy: 'su farmacia',
     copyEncrypted: 'Copiar código cifrado',
@@ -69,9 +85,9 @@ const RECEIPT_EXTRA = {
     directSentHeading: 'Το αίτημα στάλθηκε απευθείας στο φαρμακείο',
     directSentNote: 'Ο εμπιστευτικός σας φάκελος διαβιβάστηκε στο {pharmacy}.',
     directSentCode: 'Αναφορά: {code}',
-    pinQrHeading: 'Παρουσιάστε αυτόν τον κωδικό QR και το PIN στο ταμείο',
+    pinQrHeading: 'Παρουσιάστε αυτόν τον κωδικό QR και τον κωδικό πρόσβασης στο ταμείο',
     vaultQrHeading: 'Παρουσιάστε αυτόν τον κωδικό QR στο ταμείο',
-    pinQrExpiry: 'Κωδικός κρυπτογραφημένος με το PIN σας.',
+    pinQrExpiry: 'Ο κωδικός πρόσβασης ισχύει για 7 ημέρες και πρέπει να φυλάσσεται χωριστά από την εικόνα.',
     vaultQrExpiry: 'Για {pharmacy}.',
     defaultPharmacy: 'το φαρμακείο σας',
     copyEncrypted: 'Αντιγραφή κρυπτογραφημένου κωδικού',
@@ -81,9 +97,9 @@ const RECEIPT_EXTRA = {
     directSentHeading: 'Richiesta inviata direttamente alla farmacia',
     directSentNote: 'Il suo fascicolo riservato è stato trasmesso a {pharmacy}.',
     directSentCode: 'Riferimento: {code}',
-    pinQrHeading: 'Presenti questo codice QR e questo PIN al banco',
+    pinQrHeading: 'Presenti questo codice QR e il codice di accesso al banco',
     vaultQrHeading: 'Presenti questo codice QR al banco',
-    pinQrExpiry: 'Codice cifrato con il suo PIN.',
+    pinQrExpiry: 'Il codice di accesso è valido 7 giorni e deve essere conservato separatamente dall’immagine.',
     vaultQrExpiry: 'Per {pharmacy}.',
     defaultPharmacy: 'la sua farmacia',
     copyEncrypted: 'Copia codice cifrato',
@@ -93,9 +109,9 @@ const RECEIPT_EXTRA = {
     directSentHeading: '请求已直接发送至药房',
     directSentNote: '您的保密档案已发送至 {pharmacy}。',
     directSentCode: '参考编号：{code}',
-    pinQrHeading: '请在柜台出示此二维码和 PIN 码',
+    pinQrHeading: '请在柜台出示此二维码和访问码',
     vaultQrHeading: '请在柜台出示此二维码',
-    pinQrExpiry: '已使用您的 PIN 码加密。',
+    pinQrExpiry: '访问码有效期为 7 天，请与图片分开保存。',
     vaultQrExpiry: '致 {pharmacy}。',
     defaultPharmacy: '您的药房',
     copyEncrypted: '复制加密代码',
@@ -105,9 +121,9 @@ const RECEIPT_EXTRA = {
     directSentHeading: '請求已直接傳送至藥局',
     directSentNote: '您的機密檔案已傳送至 {pharmacy}。',
     directSentCode: '參考編號：{code}',
-    pinQrHeading: '請在櫃台出示此 QR 碼和 PIN 碼',
+    pinQrHeading: '請在櫃台出示此 QR 碼和存取碼',
     vaultQrHeading: '請在櫃台出示此 QR 碼',
-    pinQrExpiry: '已使用您的 PIN 碼加密。',
+    pinQrExpiry: '存取碼有效期為 7 天，請與圖片分開保存。',
     vaultQrExpiry: '致 {pharmacy}。',
     defaultPharmacy: '您的藥局',
     copyEncrypted: '複製加密代碼',
@@ -375,13 +391,22 @@ export function downloadQrPng(canvas, fileName = 'pharmasoins-qr.png', meta = {}
   }
 
   let y = boxY + boxSize + 34;
-  const pin = String(meta.pin ?? '').replace(/\s+/g, '');
-  if (pin) {
+  // The access code must never be baked into a downloadable image: the QR alone is useless
+  // without it (PSQ1 offline brute-force mitigation), so print a neutral reminder instead.
+  const hasPinSecret = meta.hasPinSecret === true || Boolean(String(meta.pin ?? '').trim());
+  if (hasPinSecret) {
+    const locale = String(meta.locale || document.documentElement?.lang || 'fr').toLowerCase();
+    const reminder = locale.startsWith('fr') || !locale
+      ? 'Code d’accès requis séparément (non inclus sur cette image).'
+      : 'Access code required separately (not included on this image).';
     pen.textAlign = 'center';
     pen.fillStyle = '#192f40';
-    pen.font = `600 20px ${FONT}`;
-    pen.fillText(`NIP : ${pin.replace(/^(\d{3})(\d{3})$/, '$1 $2')}`, width / 2, y);
-    y += 30;
+    pen.font = `600 18px ${FONT}`;
+    for (const line of wrapText(pen, reminder, width - 96)) {
+      pen.fillText(line, width / 2, y);
+      y += 24;
+    }
+    y += 6;
   }
   const expiry = String(meta.expiryText ?? '').trim();
   if (expiry) {
@@ -565,7 +590,7 @@ export function bindHandoff({
         $('qr-result').hidden = false;
         if ($('handoff-pin-box')) $('handoff-pin-box').hidden = receipt.kind !== 'pin-qr';
         if (receipt.kind === 'pin-qr' && $('handoff-pin-code')) {
-          $('handoff-pin-code').textContent = String(receipt.pin ?? '').replace(/^(\d{3})(\d{3})$/, '$1 $2');
+          $('handoff-pin-code').textContent = formatHandoffPin(receipt.pin);
         }
         if ($('kiosk-qr-actions')) $('kiosk-qr-actions').hidden = !(receipt.kind === 'vault-qr' && receipt.kioskTablet);
         if ($('handoff-download-qr')) $('handoff-download-qr').hidden = Boolean(receipt.kioskTablet);
@@ -718,7 +743,7 @@ export function bindHandoff({
       withLogo: receipt?.kind !== 'pin-qr' && receipt?.kind !== 'vault-qr',
       locale: document.documentElement.lang,
       expiryText: $('receipt-qr-expiry')?.textContent || '',
-      pin: receipt?.pin || '',
+      hasPinSecret: receipt?.kind === 'pin-qr',
     });
   });
   $('handoff-copy').addEventListener('click', async () => {

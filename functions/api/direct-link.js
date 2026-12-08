@@ -5,21 +5,20 @@
 import { sendDirectLinkEmail, emailConfigured, emailFrom } from '../../cloudflare/worker/consultation-email.mjs';
 import { sendDirectLinkSms, smsConfigured, normalizeSmsDestination } from '../../cloudflare/worker/consultation-sms.mjs';
 import {
+  API_SECURITY_HEADERS,
+  apiJson,
+  checkSameOriginPost,
+  clientIpFromRequest,
+  constantTimeStringEqual,
+  describeRateLimitBackend,
+  isLoopbackHost,
   normalizeRateKey,
+  readBoundedJsonWithSize,
   releaseDurableRateLimit,
   sha256Hex,
   takeDurableRateLimit,
   verifyTurnstile,
 } from '../../cloudflare/worker/pages-guard.mjs';
-
-const SECURITY_HEADERS = {
-  'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
-  'cache-control': 'no-store',
-  'x-content-type-options': 'nosniff',
-  'x-frame-options': 'DENY',
-  'referrer-policy': 'no-referrer',
-  'strict-transport-security': 'max-age=31536000',
-};
 
 const MAX_BODY_BYTES = 4096;
 const MAX_URL_LENGTH = 1024;
@@ -50,50 +49,11 @@ const destSendLog = new Map();
 const ipSendLog = new Map();
 const globalSendLog = new Map();
 
-function json(status, payload, extraHeaders = {}) {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: {
-      'content-type': 'application/json; charset=utf-8',
-      ...SECURITY_HEADERS,
-      ...extraHeaders,
-    },
-  });
-}
-
-function isLoopbackHost(hostname) {
-  const h = String(hostname ?? '').trim().toLowerCase();
-  return h === '127.0.0.1' || h === 'localhost' || h === '::1' || h === '[::1]';
-}
-
-function constantTimeStringEqual(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string' || !a || a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i += 1) {
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  }
-  return diff === 0;
-}
-
 function hasLiveAuthGate(env) {
   return Boolean(
     (typeof env?.DIRECT_LINK_AUTH_TOKEN === 'string' && env.DIRECT_LINK_AUTH_TOKEN.trim())
     || (typeof env?.TURNSTILE_SECRET_KEY === 'string' && env.TURNSTILE_SECRET_KEY.trim()),
   );
-}
-
-function clientIpOf(request, isLoopback) {
-  const cfIp = request.headers.get('cf-connecting-ip');
-  if (cfIp && cfIp.trim()) return cfIp.trim();
-  if (isLoopback) {
-    const xff = request.headers.get('x-forwarded-for');
-    if (xff && xff.trim()) {
-      const first = xff.split(',')[0].trim();
-      if (first) return first;
-    }
-    return '127.0.0.1';
-  }
-  return 'public';
 }
 
 function pruneRateMap(map, windowMs, now) {
@@ -122,33 +82,6 @@ function removeMarker(map, key, marker) {
   const idx = list.indexOf(marker);
   if (idx >= 0) list.splice(idx, 1);
   if (list.length === 0) map.delete(key);
-}
-
-async function readBoundedJson(request, limit) {
-  const len = Number(request.headers.get('content-length') ?? 0);
-  if (Number.isFinite(len) && len > limit) throw new Error('body-too-large');
-  if (!request.body) throw new Error('request-invalid');
-  const reader = request.body.getReader();
-  const chunks = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > limit) {
-      try { await reader.cancel(); } catch { /* ignore */ }
-      throw new Error('body-too-large');
-    }
-    chunks.push(value);
-  }
-  if (!total) throw new Error('request-invalid');
-  const buf = new Uint8Array(total);
-  let off = 0;
-  for (const chunk of chunks) {
-    buf.set(chunk, off);
-    off += chunk.byteLength;
-  }
-  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(buf));
 }
 
 function validUniqueQuery(searchParams, allowedKeys) {
@@ -248,7 +181,7 @@ export const onRequest = async ({ request, env = {}, fetchImpl = fetch }) => {
     const smsMode = smsReady
       ? (liveAllowed ? 'live' : 'auth-required')
       : (simulatedFallback ? 'simulated' : 'unavailable');
-    return json(200, {
+    return apiJson(200, {
       ok: true,
       email: { ready: emailMode === 'live' || emailMode === 'simulated', mode: emailMode },
       sms: { ready: smsMode === 'live' || smsMode === 'simulated', mode: smsMode },
@@ -256,44 +189,43 @@ export const onRequest = async ({ request, env = {}, fetchImpl = fetch }) => {
   }
 
   if (request.method !== 'POST') {
-    return json(405, { ok: false, code: 'method-not-allowed' }, { allow: 'GET, POST' });
+    return apiJson(405, { ok: false, code: 'method-not-allowed' }, { allow: 'GET, POST' });
   }
 
-  const reqOrigin = request.headers.get('origin');
-  const fetchSite = request.headers.get('sec-fetch-site');
-  if (reqOrigin !== reqUrl.origin || (fetchSite && fetchSite !== 'same-origin')) {
-    return json(403, { ok: false, code: 'origin-refused' });
+  const originCheck = checkSameOriginPost(request);
+  if (!originCheck.ok) {
+    return apiJson(403, { ok: false, code: originCheck.code });
   }
 
   let body;
   try {
-    body = await readBoundedJson(request, MAX_BODY_BYTES);
+    ({ data: body } = await readBoundedJsonWithSize(request, MAX_BODY_BYTES));
   } catch (err) {
-    return json(err?.message === 'body-too-large' ? 413 : 400, {
+    return apiJson(err?.message === 'body-too-large' ? 413 : 400, {
       ok: false,
       code: err?.message === 'body-too-large' ? 'body-too-large' : 'request-invalid',
     });
   }
 
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return json(400, { ok: false, code: 'request-invalid' });
+    return apiJson(400, { ok: false, code: 'request-invalid' });
   }
   if (!Object.keys(body).every((k) => ALLOWED_BODY_KEYS.has(k))) {
-    return json(400, { ok: false, code: 'request-invalid' });
+    return apiJson(400, { ok: false, code: 'request-invalid' });
   }
   if (body.pharmacyName !== undefined && body.pharmacyName !== null && typeof body.pharmacyName !== 'string') {
-    return json(400, { ok: false, code: 'request-invalid' });
+    return apiJson(400, { ok: false, code: 'request-invalid' });
   }
   if (body.locale !== undefined && body.locale !== null && typeof body.locale !== 'string') {
-    return json(400, { ok: false, code: 'request-invalid' });
+    return apiJson(400, { ok: false, code: 'request-invalid' });
   }
   if (body.turnstileToken !== undefined && body.turnstileToken !== null && typeof body.turnstileToken !== 'string') {
-    return json(400, { ok: false, code: 'request-invalid' });
+    return apiJson(400, { ok: false, code: 'request-invalid' });
   }
 
   const channel = body.channel === 'sms' || body.channel === 'email' ? body.channel : null;
   if (!channel) {
-    return json(400, { ok: false, code: 'channel-invalid' });
+    return apiJson(400, { ok: false, code: 'channel-invalid' });
   }
 
   const rawDest = typeof body.destination === 'string' ? body.destination.trim() : '';
@@ -301,28 +233,28 @@ export const onRequest = async ({ request, env = {}, fetchImpl = fetch }) => {
   if (channel === 'email') {
     const lowered = rawDest.toLowerCase();
     if (!lowered || lowered.length > 254 || !EMAIL_BASIC.test(lowered)) {
-      return json(400, { ok: false, code: 'email-invalid' });
+      return apiJson(400, { ok: false, code: 'email-invalid' });
     }
     normalizedDest = lowered;
   } else {
     normalizedDest = normalizeSmsDestination(rawDest);
     if (!normalizedDest) {
-      return json(400, { ok: false, code: 'phone-invalid' });
+      return apiJson(400, { ok: false, code: 'phone-invalid' });
     }
   }
 
   const safeUrl = validDirectLinkUrl(body.url, reqUrl.origin, channel === 'sms' ? MAX_SMS_URL_LENGTH : MAX_URL_LENGTH);
   if (!safeUrl) {
-    return json(400, { ok: false, code: 'url-invalid' });
+    return apiJson(400, { ok: false, code: 'url-invalid' });
   }
 
   const channelLiveConfigured = channel === 'sms'
     ? Boolean(smsConfigured(env))
     : Boolean(emailConfigured(env) && emailFrom(env));
   if (!channelLiveConfigured && env?.CONSULTATION_PHARMACY_MODE !== 'isolated-fixtures') {
-    return json(503, { ok: false, code: channel === 'sms' ? 'sms-unavailable' : 'email-unavailable' });
+    return apiJson(503, { ok: false, code: channel === 'sms' ? 'sms-unavailable' : 'email-unavailable' });
   }
-  const rawIp = normalizeRateKey(clientIpOf(request, loopback));
+  const rawIp = normalizeRateKey(clientIpFromRequest(request));
   if (channelLiveConfigured && !loopback) {
     const expectedToken = typeof env?.DIRECT_LINK_AUTH_TOKEN === 'string' ? env.DIRECT_LINK_AUTH_TOKEN.trim() : '';
     const presentedToken = request.headers.get('x-ps-direct-link-token')?.trim() ?? '';
@@ -331,8 +263,13 @@ export const onRequest = async ({ request, env = {}, fetchImpl = fetch }) => {
       ? await verifyTurnstile(env.TURNSTILE_SECRET_KEY, body.turnstileToken, rawIp, fetchImpl)
       : false;
     if (!tokenOk && !turnstileOk) {
-      return json(403, { ok: false, code: 'direct-link-auth-required' });
+      return apiJson(403, { ok: false, code: 'direct-link-auth-required' });
     }
+  }
+
+  if (!loopback && env?.CONSULTATION_PHARMACY_MODE !== 'isolated-fixtures'
+      && describeRateLimitBackend(env) === 'memory') {
+    return apiJson(503, { ok: false, code: 'rate-limit-backend-required' });
   }
 
   const now = Date.now();
@@ -375,7 +312,7 @@ export const onRequest = async ({ request, env = {}, fetchImpl = fetch }) => {
       usedDurable = true;
       if (!check.allowed) {
         await rollbackDurable();
-        return json(
+        return apiJson(
           429,
           { ok: false, code: tier.code, retryAfterSec: check.retryAfterSec },
           { 'retry-after': String(check.retryAfterSec) },
@@ -397,12 +334,12 @@ export const onRequest = async ({ request, env = {}, fetchImpl = fetch }) => {
       const latest = recentDest[recentDest.length - 1].ts;
       if (latest > now - DEST_COOLDOWN_MS) {
         const retryAfterSec = Math.max(1, Math.ceil((latest + DEST_COOLDOWN_MS - now) / 1000));
-        return json(429, { ok: false, code: 'recipient-rate-limited', retryAfterSec }, { 'retry-after': String(retryAfterSec) });
+        return apiJson(429, { ok: false, code: 'recipient-rate-limited', retryAfterSec }, { 'retry-after': String(retryAfterSec) });
       }
       if (recentDest.length >= DEST_WINDOW_LIMIT) {
         const oldest = recentDest[0].ts;
         const retryAfterSec = Math.max(1, Math.ceil((oldest + DEST_WINDOW_MS - now) / 1000));
-        return json(429, { ok: false, code: 'recipient-rate-limited', retryAfterSec }, { 'retry-after': String(retryAfterSec) });
+        return apiJson(429, { ok: false, code: 'recipient-rate-limited', retryAfterSec }, { 'retry-after': String(retryAfterSec) });
       }
     }
 
@@ -410,14 +347,14 @@ export const onRequest = async ({ request, env = {}, fetchImpl = fetch }) => {
     if (recentIp.length >= hourlyLimit) {
       const oldest = recentIp[0].ts;
       const retryAfterSec = Math.max(1, Math.ceil((oldest + IP_WINDOW_MS - now) / 1000));
-      return json(429, { ok: false, code: 'pharmacy-rate-limited', retryAfterSec }, { 'retry-after': String(retryAfterSec) });
+      return apiJson(429, { ok: false, code: 'pharmacy-rate-limited', retryAfterSec }, { 'retry-after': String(retryAfterSec) });
     }
 
     const recentGlobal = (globalSendLog.get(channel) ?? []).filter((entry) => entry.ts > now - IP_WINDOW_MS);
     if (recentGlobal.length >= globalLimit) {
       const oldest = recentGlobal[0].ts;
       const retryAfterSec = Math.max(1, Math.ceil((oldest + IP_WINDOW_MS - now) / 1000));
-      return json(429, { ok: false, code: 'pharmacy-rate-limited', retryAfterSec }, { 'retry-after': String(retryAfterSec) });
+      return apiJson(429, { ok: false, code: 'pharmacy-rate-limited', retryAfterSec }, { 'retry-after': String(retryAfterSec) });
     }
 
     memMarker = { ts: now };
@@ -445,10 +382,10 @@ export const onRequest = async ({ request, env = {}, fetchImpl = fetch }) => {
     }
     const code = String(sendResult?.code || `${channel}-failed`);
     const status = code.endsWith('-unavailable') ? 503 : (code.endsWith('-invalid') ? 400 : 502);
-    return json(status, { ok: false, code });
+    return apiJson(status, { ok: false, code });
   }
 
-  return json(200, {
+  return apiJson(200, {
     ok: true,
     sent: true,
     channel,

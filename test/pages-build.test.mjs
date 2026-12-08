@@ -304,12 +304,14 @@ test('the MCP and status proxies answer 503 without an origin and stream through
   const mcp = await import('../functions/mcp.js');
   const status = await import('../functions/status.js');
   const request = new Request('https://pharmasoins.ca/mcp', { method: 'POST', headers: { authorization: 'Bearer t', accept: 'application/json, text/event-stream' }, body: '{}' });
-  for (const response of [
-    await mcp.onRequest({ request, env: {} }),
-    await status.onRequest({ env: {} }),
-  ]) {
-    assert.equal(response.status, 503);
-    assert.deepEqual(await response.json(), { ok: false, code: 'mcp-unavailable' });
+  const mcpResponse = await mcp.onRequest({ request, env: {} });
+  const statusResponse = await status.onRequest({ env: {} });
+  assert.equal(mcpResponse.status, 503);
+  assert.deepEqual(await mcpResponse.json(), { ok: false, code: 'mcp-unavailable' });
+  assert.equal(statusResponse.status, 503);
+  assert.deepEqual(await statusResponse.json(), { ok: false, code: 'mcp-unavailable', rateLimitBackend: 'memory' });
+  assert.equal(statusResponse.headers.get('x-ps-rate-limit-backend'), 'memory');
+  for (const response of [mcpResponse, statusResponse]) {
     for (const [name, value] of [['cache-control', 'no-store'], ['x-content-type-options', 'nosniff'], ['x-frame-options', 'DENY'], ['referrer-policy', 'no-referrer']]) {
       assert.equal(response.headers.get(name), value, name);
     }
@@ -321,7 +323,8 @@ test('the MCP and status proxies answer 503 without an origin and stream through
     assert.equal(live.status, 200);
     assert.equal(live.headers.get('x-frame-options'), 'DENY');
     assert.equal(live.headers.get('referrer-policy'), 'no-referrer');
-    assert.deepEqual(await live.json(), { ok: true, clinical: false });
+    assert.deepEqual(await live.json(), { ok: true, clinical: false, rateLimitBackend: 'memory' });
+    assert.equal(live.headers.get('x-ps-rate-limit-backend'), 'memory');
     globalThis.fetch = async () => { throw new Error('offline'); };
     assert.equal((await mcp.onRequest({ request, env: { MCP_ORIGIN: 'https://mcp.pharmasoins.ca' } })).status, 503);
   } finally {

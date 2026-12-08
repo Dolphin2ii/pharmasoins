@@ -123,7 +123,7 @@ test('sources classées : extraits publiés, cibles de collecte et références 
 test('mission et parcours patient restent sans base centrale de patients', () => {
   assert.match(page, /Architecture locale et zéro base centrale de patients/);
   assert.match(page, /préparer une demande structurée/);
-  assert.match(page, /Aucune donnée réelle n’est utilisée sur ce site\./);
+  assert.match(page, /Aucune donnée patient réelle n’est conservée sur les serveurs de pharmasoins\.ca/);
   assert.match(page, /Dossier local partagé de la pharmacie et sauvegardes/);
   assert.doesNotMatch(page, /Resend|coffre/i);
 });

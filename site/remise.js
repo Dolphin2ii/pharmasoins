@@ -809,7 +809,7 @@ function showPinQrApercu(qrValue, nav, { allowVault = false } = {}) {
   $('apercu-pin-unlock').onclick = async () => {
     const pin = ($('apercu-pin-input')?.value ?? '').trim();
     if (!pin) {
-      $('apercu-pin-status').textContent = 'Entrez le NIP à 6 chiffres fourni par le patient.';
+      $('apercu-pin-status').textContent = 'Entrez le code d’accès fourni par le patient.';
       return;
     }
     $('apercu-pin-unlock').disabled = true;
@@ -831,8 +831,10 @@ function showPinQrApercu(qrValue, nav, { allowVault = false } = {}) {
           breastfeeding: form.identity?.breastfeeding ?? null,
         },
       }, qrValue, 'q', { allowVault });
-    } catch {
-      $('apercu-pin-status').textContent = 'NIP invalide ou code QR illisible.';
+    } catch (err) {
+      $('apercu-pin-status').textContent = err?.message === 'pin-qr-expired'
+        ? 'Ce code QR a expiré (validité 7 jours). Demandez au patient de préparer une nouvelle demande.'
+        : 'Code d’accès invalide ou code QR illisible.';
     } finally {
       if ($('apercu-pin-unlock')) $('apercu-pin-unlock').disabled = false;
     }
@@ -904,7 +906,7 @@ async function openLocalReceipt(localId) {
     if (!entry) { say('invalid'); return; }
     $('local-receipt').hidden = false;
     $('local-heading').textContent = entry.kind === 'pin-qr'
-      ? 'Présentez ce code QR et ce NIP au comptoir'
+      ? 'Présentez ce code QR et le code d’accès au comptoir'
       : 'Présentez ce code QR au comptoir';
     const stamp = whenText(entry.createdAt);
     $('local-meta').textContent = [entry.reason, stamp, entry.pharmacyName].filter(Boolean).join(' · ');
@@ -914,7 +916,12 @@ async function openLocalReceipt(localId) {
     $('local-qr').setAttribute('aria-label', copy.qrLabel);
     if (entry.kind === 'pin-qr' && entry.pin) {
       $('local-pin-box').hidden = false;
-      $('local-pin-code').textContent = String(entry.pin).replace(/^(\d{3})(\d{3})$/, '$1 $2');
+      const compact = String(entry.pin).replace(/[\s-]+/g, '').toUpperCase();
+      $('local-pin-code').textContent = /^\d{6}$/.test(compact)
+        ? `${compact.slice(0, 3)} ${compact.slice(3, 6)}`
+        : (/^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{12}$/.test(compact)
+          ? `${compact.slice(0, 4)}-${compact.slice(4, 8)}-${compact.slice(8, 12)}`
+          : String(entry.pin));
     } else {
       $('local-pin-box').hidden = true;
     }
@@ -943,7 +950,7 @@ async function openLocalReceipt(localId) {
     if (entry.url || qrTarget) {
       try {
         const parsedUrl = new URL(entry.url || qrTarget, location.origin);
-        if (parsedUrl.pathname === '/remise' && /^#(?:case=[a-f0-9]{64}|r=[a-f0-9]{64}|q=(?:PSQ1(?::|%3[Aa]))?[A-Za-z0-9_-]{8,}|v=(?:PSV1(?::|%3[Aa]))?[A-Za-z0-9_-]{8,})$/.test(parsedUrl.hash)) {
+        if (parsedUrl.pathname === '/remise' && /^#(?:case=[a-f0-9]{64}|r=[a-f0-9]{64})$/.test(parsedUrl.hash)) {
           resolvedEmailUrl = parsedUrl.href;
         }
       } catch { resolvedEmailUrl = ''; }
@@ -984,7 +991,7 @@ async function openLocalReceipt(localId) {
         matrix: localQr.rows,
         withLogo: false,
         locale,
-        pin: entry.kind === 'pin-qr' ? entry.pin : '',
+        hasPinSecret: entry.kind === 'pin-qr',
       });
     };
     $('local-copy').onclick = async () => {
@@ -1014,7 +1021,7 @@ async function openScan(scanRef) {
   if (nav !== navigation) return;
   if (!config.ok) {
     $('message').textContent = config.localFirst
-      ? 'Mode local chiffré actif : demandez au patient son code QR chiffré (NIP) ou utilisez le code QR affiché à la pharmacie.'
+      ? 'Mode local chiffré actif : demandez au patient son code QR chiffré ou utilisez le code QR affiché à la pharmacie.'
       : copy.professionalClosed;
     $('message').focus?.();
     return;

@@ -5,7 +5,9 @@ repository, not a participating pharmacy's own systems or clinical practice.
 
 ## Reporting a vulnerability
 
-Report privately to the repository owner, who is also the project's privacy contact:
+GitHub Private Vulnerability Reporting is active. Use the repository Security tab, then "Report a
+vulnerability". You may also report privately to the repository owner, who is also the project's
+privacy contact:
 
 - GitHub private vulnerability reporting (repository **Security** tab → **Report a vulnerability**), or
 - `info@pharmasoins.ca` with a short description and reproduction steps.
@@ -21,8 +23,14 @@ of any deployment.
 
 ## Scope notes
 
-- The public site and relay are nonclinical infrastructure. Clinical production is disabled in the
-  current code: there is no authorized real-patient service to test against.
+- `pharmasoins.ca` is live for community pharmacies, but in a **local-folder-first** model: the site
+  hosts no central patient clinical database. Real patient records reside solely inside each
+  participating pharmacy's own encrypted local folder or LAN server (or an optional zero-knowledge
+  encrypted mirror controlled by that pharmacy), under keys the pharmacy holds.
+- Security researchers must test exclusively against synthetic data and local/staging setups. Never
+  target a real pharmacy, a real deployment, or real patient data.
+- The public site and relay are nonclinical infrastructure. Central clinical production remains
+  disabled in the current code; a relay sees only encrypted envelopes and metadata.
 - A relay cannot read an encrypted envelope by design, but a compromised relay or hosting provider can
   observe metadata and may be able to influence delivered code. Do not assume cryptographic
   impossibility of access.

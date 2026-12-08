@@ -36,6 +36,39 @@ box in this file is not legal approval and is not evidence that a contract or as
 - [ ] Decide whether a privacy impact assessment must be updated before real-patient activation.
 - [ ] Record the decision, date, owner and review date.
 
+## Loi 25 art. 17 — EFVP : transferts hors Québec des fournisseurs d’IA
+
+Loi 25 (art. 17) exige que toute communication de renseignements personnels hors Québec soit
+évaluée avant la communication, documentée, et que la sensibilité des données, la finalité, les
+mesures de protection et le risque résiduel soient pris en compte. Les cases vides restent
+**non résolues** ; ce tableau n’est ni une autorisation, ni une certification.
+
+Statut par défaut du projet : seules des requêtes **texte pré-filtrées** sont permises avec les clés
+gérées par le projet ; l’analyse **vision (captures d’écran) est désactivée** sur ces clés, car les
+images ne sont pas nettoyées au-delà des métadonnées EXIF (réencodage canvas côté appareil). La
+vision n’est permise qu’en **BYOK** avec attestation manuelle de rognage/masquage (nom, DDN,
+NAM/RAMQ, adresse, téléphone).
+
+| Fournisseur (`provider`) | Juridiction / traitement | Garantie ZDR (*zero data retention*) | Usage prévu | Vision | Risque résiduel documenté |
+| --- | --- | --- | --- | --- | --- |
+| `opencode-go` | À confirmer (endpoints hors Québec/Canada) | Aucune garantie formelle déclarée | Texte par défaut / secours (clé gérée par le projet) | Désactivée | Noms non détectés en texte libre ; rétention fournisseur non garantie |
+| `groq` | États-Unis | Aucune garantie formelle déclarée | Texte de secours | Désactivée | Noms non détectés en texte libre ; rétention non garantie |
+| `zai` | À confirmer (hors Québec/Canada) | Aucune garantie formelle déclarée | Texte de secours | Désactivée | Noms non détectés en texte libre ; juridiction à documenter |
+| `openrouter` | Selon la route choisie (souvent États-Unis) | Option de routage **ZDR strict** à activer et vérifier | BYOK texte ; option BYOK vision | BYOK + attestation de rognage | Le routage ZDR doit être confirmé par la pharmacie ; fournisseur aval variable |
+| `openai` | États-Unis | À vérifier selon le contrat/plan | BYOK texte et vision | BYOK + attestation de rognage | Rétention/abus à configurer ; transfert hors Canada |
+| `gemini` (Google) | États-Unis / régions Google | À vérifier selon le plan payant | BYOK texte et vision | BYOK + attestation de rognage | Conditions de traitement Google à documenter |
+| `anthropic` | États-Unis | À vérifier selon le contrat | BYOK texte et vision | BYOK + attestation de rognage | Rétention à configurer ; transfert hors Canada |
+
+Points à consigner pour chaque fournisseur avant activation :
+
+- [ ] Base légale et finalité de la communication (assistance clinique au pharmacien, jamais décision automatisée).
+- [ ] Catégories transmises : uniquement du texte filtré ; aucune image sauf BYOK avec attestation.
+- [ ] Sensibilité, volume, fréquence et durée de conservation chez le fournisseur (ZDR ou non).
+- [ ] Mesures : minimisation, filtrage des identifiants structurés, TLS, clés contrôlées par la pharmacie en BYOK.
+- [ ] Risque résiduel : noms de personnes non détectés dans le texte libre ; métadonnées EXIF seules retirées des images.
+- [ ] Mention explicite dans la politique de confidentialité (`site/documents.html#confidentialite`, section 10).
+- [ ] Décision, date, responsable et date de révision.
+
 ## Security review inputs
 
 - [ ] Threat model the public Worker, D1, Durable Objects, Pages service binding, GitHub Actions and

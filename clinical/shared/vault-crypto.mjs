@@ -706,6 +706,8 @@ export async function openInboxSubmission(privateJwk, vaultId, sealed) {
   }
 }
 
+export const PIN_QR_DEFAULT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
 const PIN_RANGE = Math.floor(0x1_0000_0000 / 1_000_000) * 1_000_000;
 function randomSixDigitPin() {
   for (let i = 0; i < 8; i += 1) {
@@ -715,19 +717,68 @@ function randomSixDigitPin() {
   return String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0');
 }
 
+// Unambiguous Base32 alphabet: 0/O and 1/I removed, so verbal/handwritten codes stay readable.
+const PIN_QR_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+export function normalizePinQrCode(raw) {
+  return String(raw ?? '').replace(/[\s-]+/g, '').toUpperCase();
+}
+
+export function formatPinQrCode(raw) {
+  const normalized = normalizePinQrCode(raw);
+  if (/^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{12}$/.test(normalized)) {
+    return `${normalized.slice(0, 4)}-${normalized.slice(4, 8)}-${normalized.slice(8, 12)}`;
+  }
+  if (/^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{10}$/.test(normalized)) {
+    return `${normalized.slice(0, 5)}-${normalized.slice(5, 10)}`;
+  }
+  if (/^\d{6}$/.test(normalized)) {
+    return `${normalized.slice(0, 3)} ${normalized.slice(3, 6)}`;
+  }
+  return String(raw ?? '').trim();
+}
+
+export function generatePinQrSecret(length = 12) {
+  const alphabet = PIN_QR_ALPHABET;
+  const size = alphabet.length; // 32 chars
+  // 256 % 32 === 0, so `byte & 31` is already unbiased; rejection sampling keeps this
+  // correct even if the alphabet size ever changes to a non-power-of-two.
+  const limit = Math.floor(256 / size) * size;
+  const chars = [];
+  while (chars.length < length) {
+    const bytes = crypto.getRandomValues(new Uint8Array(length - chars.length));
+    for (const byte of bytes) {
+      if (byte >= limit) continue;
+      chars.push(alphabet[byte & (size - 1)]);
+      if (chars.length === length) break;
+    }
+  }
+  return formatPinQrCode(chars.join(''));
+}
+
 /**
  * Self-contained compressed + PIN-encrypted QR payload (`PSQ1:...`) requiring zero server storage.
+ * When no `pin` is supplied, a 12-char Base32 access code (60 bits) is generated and returned
+ * separately from the QR payload so it can be handed to the patient out-of-band.
  */
-export async function encodePinQr(form, { pin, iterations = MIN_KDF_ITERATIONS } = {}) {
-  const chosenPin = pin === undefined ? randomSixDigitPin() : String(pin).trim();
-  if (!/^\d{4,12}$/.test(chosenPin)) throw new Error('pin-qr-pin-invalid');
+export async function encodePinQr(form, { pin, iterations = MIN_KDF_ITERATIONS, ttlMs = PIN_QR_DEFAULT_TTL_MS, nowMs = Date.now() } = {}) {
+  const chosenPin = pin === undefined ? generatePinQrSecret(12) : String(pin).trim();
+  const kdfPin = normalizePinQrCode(chosenPin);
+  const base32 = /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8,16}$/.test(kdfPin);
+  // Legacy numeric PIN fixtures stay decodable for backwards compatibility.
+  const legacyNumeric = /^\d{4,12}$/.test(kdfPin);
+  if (!base32 && !legacyNumeric) throw new Error('pin-qr-pin-invalid');
   if (!Number.isInteger(iterations) || iterations < MIN_KDF_ITERATIONS) throw new Error('vault-kdf-invalid');
 
-  const rawJson = enc.encode(canonicalJson({ v: 1, createdAt: new Date().toISOString(), form }));
+  const createdAt = new Date(nowMs).toISOString();
+  const expiresAt = Number.isFinite(ttlMs) && ttlMs > 0
+    ? new Date(nowMs + ttlMs).toISOString()
+    : undefined;
+  const rawJson = enc.encode(canonicalJson({ v: 1, createdAt, ...(expiresAt ? { expiresAt } : {}), form }));
   const compressed = await compressBytes(rawJson);
   const salt = randomBytes(16);
   const iv = randomBytes(12);
-  const key = await derivePbkdf2AesKey(chosenPin, salt, iterations, ['encrypt']);
+  const key = await derivePbkdf2AesKey(kdfPin, salt, iterations, ['encrypt']);
   const ct = new Uint8Array(await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv, additionalData: enc.encode(`PSQ1|${iterations}`) },
     key,
@@ -739,10 +790,14 @@ export async function encodePinQr(form, { pin, iterations = MIN_KDF_ITERATIONS }
   packed.set(salt, 5);
   packed.set(iv, 21);
   packed.set(ct, 33);
-  return { payload: `PSQ1:${toBase64Url(packed)}`, pin: chosenPin };
+  return {
+    payload: `PSQ1:${toBase64Url(packed)}`,
+    pin: formatPinQrCode(chosenPin),
+    ...(expiresAt ? { expiresAt } : {}),
+  };
 }
 
-export async function decodePinQr(text, pin) {
+export async function decodePinQr(text, pin, { nowMs = Date.now(), allowExpired = false } = {}) {
   if (typeof text !== 'string' || !text.trim().startsWith('PSQ1:')) throw new Error('pin-qr-invalid');
   const packed = fromBase64Url(text.trim().slice(5));
   if (packed.length < 33 + 16 || packed[0] !== 1) throw new Error('pin-qr-invalid');
@@ -753,7 +808,7 @@ export async function decodePinQr(text, pin) {
   const ct = packed.slice(33);
   let decompressed;
   try {
-    const key = await derivePbkdf2AesKey(String(pin ?? '').trim(), salt, iterations, ['decrypt']);
+    const key = await derivePbkdf2AesKey(normalizePinQrCode(pin), salt, iterations, ['decrypt']);
     const plain = new Uint8Array(await crypto.subtle.decrypt(
       { name: 'AES-GCM', iv, additionalData: enc.encode(`PSQ1|${iterations}`) },
       key,
@@ -763,7 +818,12 @@ export async function decodePinQr(text, pin) {
   } catch {
     throw new Error('pin-qr-decrypt-failed');
   }
-  return JSON.parse(dec.decode(decompressed));
+  const parsed = JSON.parse(dec.decode(decompressed));
+  if (!allowExpired && typeof parsed?.expiresAt === 'string') {
+    const exp = Date.parse(parsed.expiresAt);
+    if (Number.isFinite(exp) && exp < nowMs) throw new Error('pin-qr-expired');
+  }
+  return parsed;
 }
 
 function padP256Coordinate(bytes) {
@@ -782,9 +842,13 @@ function swapAsciiCase(value) {
  * Self-contained compressed + ECDH-encrypted QR payload (`PSV1:...`) addressed to a specific pharmacy vault.
  * Uses compact binary v2 framing (109-byte header + ciphertext) to avoid double base64url overhead.
  */
-export async function encodeVaultQr(form, recipientPublicJwk, vaultId) {
+export async function encodeVaultQr(form, recipientPublicJwk, vaultId, { ttlMs = PIN_QR_DEFAULT_TTL_MS, nowMs = Date.now() } = {}) {
   if (!TOKEN_32.test(vaultId ?? '')) throw new Error('vault-qr-invalid');
-  const compressed = await compressBytes(enc.encode(canonicalJson({ v: 1, createdAt: new Date().toISOString(), form })));
+  const createdAt = new Date(nowMs).toISOString();
+  const expiresAt = Number.isFinite(ttlMs) && ttlMs > 0
+    ? new Date(nowMs + ttlMs).toISOString()
+    : undefined;
+  const compressed = await compressBytes(enc.encode(canonicalJson({ v: 1, createdAt, ...(expiresAt ? { expiresAt } : {}), form })));
   const recipient = publicJwk(recipientPublicJwk);
   const kid = await keyIdFor(recipient);
   const sidBytes = randomBytes(16);
@@ -815,7 +879,7 @@ export async function encodeVaultQr(form, recipientPublicJwk, vaultId) {
   return `PSV1:${toBase64Url(packed)}`;
 }
 
-export async function decodeVaultQr(text, privateJwk, vaultId) {
+export async function decodeVaultQr(text, privateJwk, vaultId, { nowMs = Date.now(), allowExpired = false } = {}) {
   if (typeof text !== 'string' || !text.trim().startsWith('PSV1:') || !TOKEN_32.test(vaultId ?? '')) {
     throw new Error('vault-qr-invalid');
   }
@@ -884,6 +948,10 @@ export async function decodeVaultQr(text, privateJwk, vaultId) {
     throw new Error('vault-qr-decrypt-failed');
   }
   const parsed = JSON.parse(dec.decode(decompressed));
+  if (!allowExpired && typeof parsed?.expiresAt === 'string') {
+    const exp = Date.parse(parsed.expiresAt);
+    if (Number.isFinite(exp) && exp < nowMs) throw new Error('vault-qr-expired');
+  }
   return { submissionId: sid, ...parsed };
 }
 

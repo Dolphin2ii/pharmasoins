@@ -107,8 +107,8 @@ test('intake no longer carries the pre-entry validation banner; the no-real-data
   const documents = await fs.readFile(new URL('../site/documents.html', import.meta.url), 'utf8');
   const patient = await fs.readFile(new URL('../site/patient.html', import.meta.url), 'utf8');
   assert.match(documents, /Projet Pharmasoins/);
-  assert.match(documents, /Aucune donnée réelle/);
-  assert.ok(documents.indexOf('Aucune donnée réelle') > documents.indexOf('id="confidentialite"'),
+  assert.match(documents, /Aucune donnée patient réelle/);
+  assert.ok(documents.indexOf('Aucune donnée patient réelle') > documents.indexOf('id="confidentialite"'),
     'the no-real-data notice lives only inside the privacy section');
   assert.match(patient, /Remplissez le formulaire en quelques minutes[\s\S]*href="\/formulaire\?lang=fr"/);
 });

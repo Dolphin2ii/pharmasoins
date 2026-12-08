@@ -1627,7 +1627,13 @@ export class PharmacyVault {
           return { ok: false, code: 'request-closed' };
         }
       } catch (err) {
-        return { ok: false, code: err?.message || 'claim-failed' };
+        const message = err?.message;
+        // Surface expiry distinctly so the UI can tell the patient to regenerate the QR,
+        // while every other failure keeps its existing error code.
+        const code = message === 'pin-qr-expired' || message === 'vault-qr-expired'
+          ? message
+          : (message || 'claim-failed');
+        return { ok: false, code };
       }
       if (this.cases.has(id)) return { ok: true, id };
       const form = decoded.form ?? {};

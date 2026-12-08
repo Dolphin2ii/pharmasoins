@@ -45,6 +45,26 @@ export const onRequest = async ({ request, env, fetchImpl = fetch }) => {
   if (hasByokCredentialsInput(request.headers, null) && !userAi) {
     return apiJson(400, { ok: false, code: 'config-invalid', message: 'Clé API ou fournisseur invalide.' });
   }
+  const hasImages = (Array.isArray(body?.images) && body.images.length > 0)
+    || (Array.isArray(body?.clinical?.images) && body.clinical.images.length > 0);
+  if (hasImages) {
+    if (!userAi && env?.ALLOW_MANAGED_VISION !== 'true') {
+      return apiJson(403, {
+        ok: false,
+        code: 'vision-byok-required',
+        message: 'L’analyse de captures d’écran exige votre propre clé API (BYOK) configurée dans Paramètres → IA.',
+      });
+    }
+    const imagesConfirmed = body?.imagesDeidentifiedConfirmed === true
+      || request.headers.get('x-ps-images-cropped') === '1';
+    if (!imagesConfirmed) {
+      return apiJson(400, {
+        ok: false,
+        code: 'vision-crop-confirmation-required',
+        message: 'Confirmez que tous les identifiants patient (nom, DDN, NAM/RAMQ, adresse, téléphone) ont été rognés ou masqués sur chaque capture.',
+      });
+    }
+  }
   if (!userAi) {
     const turnstile = await enforceTurnstileIfConfigured(request, env, body?.turnstileToken, { fetchImpl });
     if (!turnstile.ok) {
@@ -59,8 +79,8 @@ export const onRequest = async ({ request, env, fetchImpl = fetch }) => {
       return apiJson(429, { ok: false, code: 'rate-limited' }, { 'retry-after': String(grl.retryAfterSec) });
     }
   }
-  const cleanBody = body && typeof body === 'object' && !Array.isArray(body) && 'turnstileToken' in body
-    ? (({ turnstileToken: _t, ...rest }) => rest)(body)
+  const cleanBody = body && typeof body === 'object' && !Array.isArray(body)
+    ? (({ turnstileToken: _t, ...rest }) => (hasImages ? { ...rest, imagesDeidentifiedConfirmed: true } : rest))(body)
     : body;
   const result = await assistConsultation(cleanBody, { env, userAi });
   const status = result?.code === 'mode-invalid' ? 400 : 200;

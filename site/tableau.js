@@ -303,6 +303,10 @@ function getByokHeaders() {
   return headers;
 }
 
+function hasActiveByokKey() {
+  return Boolean(getByokHeaders()['x-ps-ai-key']);
+}
+
 function base64UrlEncodeBytes(bytes) {
   let binary = '';
   for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
@@ -2809,6 +2813,9 @@ async function callZeroPiiAssist(mode, extra = {}, caseObj = selectedCase) {
   const clar = scrubClientCaseText(rawClar, identity);
   const safeExtra = scrubClientExtraForAi(extra, identity);
   const byokHeaders = getByokHeaders();
+  const croppedHeaders = safeExtra?.imagesDeidentifiedConfirmed === true
+    ? { 'x-ps-images-cropped': '1' }
+    : {};
   if (!activeVault && selected) {
     const reply = await handoffFetch('pharmacy-ai-assist', {
       id: selected,
@@ -2816,7 +2823,7 @@ async function callZeroPiiAssist(mode, extra = {}, caseObj = selectedCase) {
       pharmacistClarification: clar,
       metrics: metricsFor(caseObj),
       ...safeExtra,
-    }, { headers: byokHeaders });
+    }, { headers: { ...byokHeaders, ...croppedHeaders } });
     if (reply?.ok) return reply;
   }
   if (typeof fetch !== 'function') return null;
@@ -2824,7 +2831,7 @@ async function callZeroPiiAssist(mode, extra = {}, caseObj = selectedCase) {
     const base = caseObj ? buildZeroPiiCasePayloadForAi(caseObj, clar) : {};
     const resp = await fetch('/api/ai/assist', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', ...byokHeaders },
+      headers: { 'content-type': 'application/json', ...byokHeaders, ...croppedHeaders },
       cache: 'no-store',
       body: JSON.stringify({ ...base, mode, metrics: metricsFor(caseObj), ...safeExtra }),
     });
@@ -2894,6 +2901,17 @@ function syncCaptureHints() {
   }
 }
 
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const ReaderCtor = globalThis.FileReader;
+    if (typeof ReaderCtor !== 'function') return reject(new Error('file-reader-unsupported'));
+    const reader = new ReaderCtor();
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+    reader.onerror = () => reject(new Error('file-read-failed'));
+    reader.readAsDataURL(file);
+  });
+}
+
 function loadImageElement(src) {
   return new Promise((resolve, reject) => {
     const ImageCtor = globalThis.Image;
@@ -2907,10 +2925,10 @@ function loadImageElement(src) {
 
 async function compressImageFile(file, maxSide = 1400, quality = 0.82) {
   if (!file || !String(file.type ?? '').startsWith('image/')) return null;
-  const url = globalThis.URL?.createObjectURL?.(file);
-  if (!url) return null;
   try {
-    const img = await loadImageElement(url);
+    const dataUrl = await readFileAsDataUrl(file);
+    if (!dataUrl || !dataUrl.startsWith('data:image/')) return null;
+    const img = await loadImageElement(dataUrl);
     const width = Number(img.naturalWidth || img.width) || 0;
     const height = Number(img.naturalHeight || img.height) || 0;
     if (!width || !height) return null;
@@ -2924,8 +2942,6 @@ async function compressImageFile(file, maxSide = 1400, quality = 0.82) {
     return canvas.toDataURL?.('image/jpeg', quality) || null;
   } catch {
     return null;
-  } finally {
-    globalThis.URL?.revokeObjectURL?.(url);
   }
 }
 
@@ -2965,6 +2981,10 @@ function renderCapturePreviews(key) {
     figure.append(img, remove);
     host.append(figure);
   });
+  const confirm = $(key === 'pharm' ? 'pharm-capture-confirm' : 'tech-capture-confirm');
+  if (confirm) confirm.checked = false;
+  const confirmWrap = $(key === 'pharm' ? 'pharm-capture-confirm-wrap' : 'tech-capture-confirm-wrap');
+  if (confirmWrap) confirmWrap.hidden = images.length === 0;
   host.hidden = images.length === 0;
 }
 
@@ -3251,9 +3271,23 @@ async function ingestCaseData() {
   const images = techImages.slice();
   const statusId = $('tech-ingest-status') ? 'tech-ingest-status' : 'tech-message';
   if (!note && !images.length) return text(statusId, 'Ajoutez du texte ou une capture avant d’envoyer.');
+  if (images.length > 0) {
+    if (!hasActiveByokKey()) {
+      return text(statusId, 'L’analyse d’images exige votre propre clé API (BYOK, ex. OpenRouter ZDR) dans Paramètres → IA. Retirez les captures ou configurez votre clé.');
+    }
+    if (!$('tech-capture-confirm')?.checked) {
+      $('tech-capture-confirm')?.focus?.();
+      return text(statusId, 'Cochez la confirmation que les identifiants patient ont été rognés ou masqués sur chaque capture.');
+    }
+  }
   const caseId = selected;
   text(statusId, 'Analyse des données en cours…');
-  const reply = await callZeroPiiAssist('ingest-data', { role: 'tech', text: note, images }, selectedCase);
+  const reply = await callZeroPiiAssist('ingest-data', {
+    role: 'tech',
+    text: note,
+    images,
+    ...(images.length > 0 ? { imagesDeidentifiedConfirmed: true } : {}),
+  }, selectedCase);
   if (selected !== caseId) return;
   if (!reply?.ok) {
     // Preserve the previous plain-note behaviour when the AI ingestion endpoint is unavailable.
@@ -4643,24 +4677,40 @@ async function requestAiAnalysisForSelected() {
   const seq = ++currentAiRequestSeq;
   const clarification = ($('pharmacist-clarification')?.value ?? selectedCase.clinical?.pharmacistClarification ?? '').trim();
   const images = pharmImages.slice();
+  if (images.length > 0) {
+    if (!hasActiveByokKey()) {
+      text('ai-panel-status', 'L’analyse d’images exige votre propre clé API (BYOK, ex. OpenRouter ZDR) dans Paramètres → IA. Retirez les captures ou configurez votre clé.');
+      return;
+    }
+    if (!$('pharm-capture-confirm')?.checked) {
+      $('pharm-capture-confirm')?.focus?.();
+      text('ai-panel-status', 'Cochez la confirmation que les identifiants patient ont été rognés ou masqués sur chaque capture.');
+      return;
+    }
+  }
   if ($('ai-analyze-btn')) $('ai-analyze-btn').disabled = true;
   if ($('pharmacist-reanalyze-btn')) $('pharmacist-reanalyze-btn').disabled = true;
   text('ai-panel-status', 'Analyse clinique en cours…');
 
   let reply = null;
   const byokHeaders = getByokHeaders();
+  const croppedHeaders = images.length > 0 ? { 'x-ps-images-cropped': '1' } : {};
   try {
     if (!activeVault) {
-      reply = await handoffFetch('pharmacy-ai-analyze', { id: caseId, pharmacistClarification: clarification, ...(images.length ? { images } : {}) }, { headers: byokHeaders });
+      reply = await handoffFetch('pharmacy-ai-analyze', {
+        id: caseId,
+        pharmacistClarification: clarification,
+        ...(images.length ? { images, imagesDeidentifiedConfirmed: true } : {}),
+      }, { headers: { ...byokHeaders, ...croppedHeaders } });
     }
     if ((!reply || !reply.ok) && typeof fetch === 'function') {
       const resp = await fetch('/api/ai/analyze', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', ...byokHeaders },
+        headers: { 'content-type': 'application/json', ...byokHeaders, ...croppedHeaders },
         cache: 'no-store',
         body: JSON.stringify({
           ...buildZeroPiiCasePayloadForAi(selectedCase, clarification),
-          ...(images.length ? { images } : {}),
+          ...(images.length ? { images, imagesDeidentifiedConfirmed: true } : {}),
         }),
       });
       if (resp.ok) reply = await resp.json();
@@ -7856,7 +7906,7 @@ function bindDashboardOnce() {
         }
       } else {
         $('claim-pin')?.focus?.({ preventScroll: true });
-        text('claim-status', 'Code QR reconnu. Entrez le NIP à 6 chiffres du patient puis appuyez sur Entrée.');
+        text('claim-status', 'Code QR reconnu. Entrez le code d’accès du patient puis appuyez sur Entrée.');
       }
       return;
     }
@@ -7945,7 +7995,7 @@ function bindDashboardOnce() {
                 if ($('claim-ref')) $('claim-ref').value = raw;
                 updateClaimPinVisibility();
                 stopClaimScanner();
-                text('claim-status', 'Code QR lu. Vérifiez le NIP si requis puis confirmez.');
+                text('claim-status', 'Code QR lu. Vérifiez le code d’accès si requis puis confirmez.');
                 return;
               }
             }
@@ -7972,10 +8022,12 @@ function bindDashboardOnce() {
     if (reply?.ok !== true) {
       const code = reply?.code;
       const customMsg = {
-        'pin-required': 'Entrez le NIP à 6 chiffres fourni par le patient.',
-        'pin-qr-decrypt-failed': 'NIP invalide ou code QR corrompu.',
+        'pin-required': 'Entrez le code d’accès du patient fourni avec le QR hors ligne.',
+        'pin-qr-decrypt-failed': 'Code d’accès invalide ou code QR corrompu.',
         'vault-qr-wrong-pharmacy': 'Ce code QR est destiné à une autre pharmacie.',
         'qr-format-invalid': 'Format de code QR invalide.',
+        'pin-qr-expired': 'Ce code QR a expiré (validité 7 jours). Demandez au patient de préparer une nouvelle demande.',
+        'vault-qr-expired': 'Ce code QR a expiré (validité 7 jours). Demandez au patient de préparer une nouvelle demande.',
       }[code];
       if (customMsg) {
         text('claim-status', customMsg);
@@ -8446,7 +8498,7 @@ function bindDashboardOnce() {
         vaultId: activeVault.meta.vaultId,
         pharmacyName: activeVault.meta?.pharmacy?.name ?? '',
         locale: dashLang(),
-      });
+      }, { syncToken: await Promise.resolve(activeVault.getRemoteSyncToken?.()).catch(() => '') });
       if (!res.ok) {
         const msgMap = {
           'email-in-use': 'Ce courriel est déjà utilisé par un autre dossier de pharmacie.',
@@ -8505,7 +8557,7 @@ function bindDashboardOnce() {
         authSalt,
         clientAuthKey,
         meta: activeVault.meta,
-      });
+      }, { syncToken: await Promise.resolve(activeVault.getRemoteSyncToken?.()).catch(() => '') });
       if (!res.ok || !res.data?.syncToken) {
         return text('vault-settings-message', res.data?.code === 'code-invalid'
           ? 'Code de vérification invalide ou expiré.'

@@ -15,7 +15,7 @@ import {
   invokeClinicalAi,
   testAiConnection,
   exchangeOpenRouterPkce,
-  getPublicAiStatus,
+  getPublicAiStatus as getBasePublicAiStatus,
   resetPoolState,
 } from './ai-provider.mjs';
 import { REFERENCES_CATALOG } from './references-catalog-data.mjs';
@@ -63,10 +63,23 @@ export {
   invokeClinicalAi,
   testAiConnection,
   exchangeOpenRouterPkce,
-  getPublicAiStatus,
   resetPoolState,
   fetchClinicalKnowledgeContext,
 };
+
+/**
+ * Public AI status plus the vision-specific safety flags. Managed keys may never
+ * process image captures unless the deployment explicitly opts in; images also
+ * require a manual crop attestation.
+ */
+export function getPublicAiStatus(env = null) {
+  const status = getBasePublicAiStatus(env);
+  return {
+    ...status,
+    managedVisionEnabled: env?.ALLOW_MANAGED_VISION === 'true',
+    privacySummaryFr: 'Le texte est dépersonnalisé localement : les champs structurés sont retirés et les motifs connus masqués, mais le texte libre doit toujours être révisé. Les captures d’écran ne sont PAS nettoyées automatiquement : l’analyse d’images exige une clé API personnelle (BYOK) et une attestation manuelle de rognage des identifiants.',
+  };
+}
 
 export const AI_PRIVACY_NOTICE = 'Jamais envoyé à l’IA : nom, RAMQ, téléphone, courriel, adresse et photos.';
 
@@ -1846,7 +1859,18 @@ function mergeClinicalExtraction(offline, aiReply) {
 export async function analyzeConsultation(input = {}, { env = null, userAi = null, fetchImpl = fetch } = {}) {
   const bannedTokens = extractBannedTokens(input);
   const scrubbed = scrubClinicalPayloadForAi(input);
-  const images = sanitizeImages(input?.images);
+  const rawImages = sanitizeImages(input?.images ?? input?.clinical?.images);
+  const managedVisionAllowed = env?.ALLOW_MANAGED_VISION === 'true';
+  const visionByokOk = Boolean(userAi || managedVisionAllowed);
+  const visionConfirmed = input?.imagesDeidentifiedConfirmed === true;
+  const visionAllowed = rawImages.length > 0 && visionByokOk && visionConfirmed;
+  const images = visionAllowed ? rawImages : [];
+  const visionBlockedFields = rawImages.length > 0 && !visionAllowed
+    ? {
+        visionBlocked: true,
+        visionBlockedReason: !visionByokOk ? 'vision-byok-required' : 'vision-crop-confirmation-required',
+      }
+    : {};
   const topic = detectConsultationTopic(scrubbed.motif, scrubbed.category);
   const signals = computeClinicalSignals(scrubbed, topic);
   const routineNewFile = isRoutineNewFileWithoutClinicalMotif(scrubbed, signals);
@@ -2097,6 +2121,7 @@ export async function analyzeConsultation(input = {}, { env = null, userAi = nul
             ? AI_CALCULATOR_IDS.filter((id) => aiReply.relevantCalculators.map((v) => String(v ?? '').trim().toLowerCase()).filter((v) => AI_CALCULATOR_SET.has(v)).includes(id))
             : fallback.relevantCalculators),
       ...extraction,
+      ...visionBlockedFields,
       ...(dkgContext?.knowledgeMeta ? { knowledgeMeta: dkgContext.knowledgeMeta } : {}),
     };
   }
@@ -2109,6 +2134,7 @@ export async function analyzeConsultation(input = {}, { env = null, userAi = nul
     privacyNotice: AI_PRIVACY_NOTICE,
     ...fallback,
     ...extraction,
+    ...visionBlockedFields,
     ...(dkgContext?.knowledgeMeta ? { knowledgeMeta: dkgContext.knowledgeMeta } : {}),
   };
 }

@@ -419,6 +419,8 @@ test('functions/api/direct-link GET and POST enforce security, URL allowlist, an
     TELNYX_API_KEY: 'KEY018F_FAKE_TELNYX_KEY_123456',
     TELNYX_FROM: '+15145550100',
     DIRECT_LINK_AUTH_TOKEN: 'dl-secret-token-2026',
+    // Live non-loopback POSTs require a durable rate-limit backend (D1 or CF RL).
+    RL: { limit: async () => ({ success: true }) },
   };
   const getLive = await onDirectLink({
     request: new Request('https://pharmasoins.ca/api/direct-link', { method: 'GET' }),
@@ -737,6 +739,7 @@ test('onDirectLink returns 502 with sanitized error code when live Resend or Tel
     TELNYX_API_KEY: 'KEY018F_FAKE_TELNYX_KEY_123456',
     TELNYX_FROM: '+15145550100',
     DIRECT_LINK_AUTH_TOKEN: 'dl-secret-token-2026',
+    RL: { limit: async () => ({ success: true }) },
   };
   const failFetch = async () => new Response('upstream failure secret stack', { status: 500 });
   const emailFail = await onDirectLink({
@@ -788,6 +791,31 @@ test('onDirectLink returns 502 with sanitized error code when live Resend or Tel
   assert.equal(smsBody.ok, false);
   assert.equal(smsBody.code, 'sms-failed');
   assert.doesNotMatch(JSON.stringify(smsBody), /telnyx|stack/i);
+});
+
+test('onDirectLink fails closed on a live public origin when no durable rate-limit backend is bound', async () => {
+  const response = await onDirectLink({
+    request: new Request('https://pharmasoins.ca/api/direct-link', {
+      method: 'POST',
+      headers: {
+        origin: 'https://pharmasoins.ca',
+        'content-type': 'application/json',
+        'cf-connecting-ip': '198.51.100.99',
+        'x-ps-direct-link-token': 'dl-secret-token-2026',
+      },
+      body: JSON.stringify({
+        channel: 'email',
+        destination: 'no-backend@example.invalid',
+        url: 'https://pharmasoins.ca/p/fx-qc-founder',
+      }),
+    }),
+    env: {
+      RESEND_API_KEY: 're_test_key_12345',
+      DIRECT_LINK_AUTH_TOKEN: 'dl-secret-token-2026',
+    },
+  });
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).code, 'rate-limit-backend-required');
 });
 
 test('Security Wave 1 (C2/M2): concurrent bursts cannot bypass reserve-before-send and D1 enforces durable rate limits across isolates', async () => {

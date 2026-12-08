@@ -4,9 +4,8 @@
 // `${telnyx-timestamp}|${rawBody}`) and enforces a strict zero-PHI contract: phone numbers,
 // media URLs, client_state and document contents are never read, logged or echoed.
 
-import { API_SECURITY_HEADERS, sha256Hex, takeDurableRateLimit } from '../../../cloudflare/worker/pages-guard.mjs';
+import { apiJson, sha256Hex, takeDurableRateLimit } from '../../../cloudflare/worker/pages-guard.mjs';
 
-const SECURITY_HEADERS = API_SECURITY_HEADERS;
 const MAX_REPLAY_ENTRIES = 5000;
 const seenFaxEvents = new Map();
 
@@ -40,17 +39,6 @@ export const ALLOWED_FAX_EVENT_TYPES = new Set([
 
 const encoder = new TextEncoder();
 const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
-
-function json(status, payload, extraHeaders = {}) {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: {
-      'content-type': 'application/json; charset=utf-8',
-      ...SECURITY_HEADERS,
-      ...extraHeaders,
-    },
-  });
-}
 
 function decodeBase64(raw) {
   if (typeof raw !== 'string') return null;
@@ -187,25 +175,25 @@ export function extractSafeFaxEvent(payload, expectedAppId = '') {
 
 export const onRequest = async ({ request, env, nowSec } = {}) => {
   if (request?.method !== 'POST') {
-    return json(405, { ok: false, code: 'method-not-allowed' }, { allow: 'POST' });
+    return apiJson(405, { ok: false, code: 'method-not-allowed' }, { allow: 'POST' });
   }
   if (!telnyxWebhookConfigured(env)) {
-    return json(503, { ok: false, code: 'webhook-not-configured' });
+    return apiJson(503, { ok: false, code: 'webhook-not-configured' });
   }
 
   const declaredLen = Number(request.headers?.get('content-length'));
   if (Number.isFinite(declaredLen) && declaredLen > MAX_BODY_BYTES) {
-    return json(413, { ok: false, code: 'payload-too-large' });
+    return apiJson(413, { ok: false, code: 'payload-too-large' });
   }
 
   let rawBytes;
   try {
     rawBytes = new Uint8Array(await request.arrayBuffer());
   } catch {
-    return json(400, { ok: false, code: 'payload-invalid' });
+    return apiJson(400, { ok: false, code: 'payload-invalid' });
   }
   if (rawBytes.byteLength > MAX_BODY_BYTES) {
-    return json(413, { ok: false, code: 'payload-too-large' });
+    return apiJson(413, { ok: false, code: 'payload-too-large' });
   }
 
   const checkNowSec = Number.isFinite(nowSec) ? nowSec : Math.floor(Date.now() / 1000);
@@ -217,22 +205,22 @@ export const onRequest = async ({ request, env, nowSec } = {}) => {
     nowSec: checkNowSec,
   });
   if (!verification.ok) {
-    return json(401, { ok: false, code: verification.reason });
+    return apiJson(401, { ok: false, code: verification.reason });
   }
 
   let parsed;
   try {
     parsed = JSON.parse(utf8Decoder.decode(rawBytes));
   } catch {
-    return json(400, { ok: false, code: 'payload-invalid' });
+    return apiJson(400, { ok: false, code: 'payload-invalid' });
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return json(400, { ok: false, code: 'payload-invalid' });
+    return apiJson(400, { ok: false, code: 'payload-invalid' });
   }
 
   const extracted = extractSafeFaxEvent(parsed, env?.TELNYX_FAX_APP_ID);
   if (!extracted.ok) {
-    return json(403, { ok: false, code: extracted.code });
+    return apiJson(403, { ok: false, code: extracted.code });
   }
 
   const replayKey = extracted.event.eventId
@@ -247,7 +235,7 @@ export const onRequest = async ({ request, env, nowSec } = {}) => {
       windowMs: (MAX_TIMESTAMP_DRIFT_SEC + 60) * 1000,
       now: checkNowSec * 1000,
     });
-    if (check.backend !== 'memory') {
+    if (check.backend === 'd1') {
       usedDurable = true;
       duplicate = !check.allowed;
     }
@@ -261,7 +249,7 @@ export const onRequest = async ({ request, env, nowSec } = {}) => {
     }
   }
 
-  return json(200, {
+  return apiJson(200, {
     ok: true,
     received: true,
     ...(duplicate ? { duplicate: true } : {}),

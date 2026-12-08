@@ -26,6 +26,7 @@ import {
   createD1RemoteVaultStore,
   handleRemoteVaultRequest,
 } from '../cloudflare/worker/remote-vault-core.mjs';
+import { resetPagesRateLimits } from '../cloudflare/worker/pages-guard.mjs';
 
 const MODULES = {
   crypto: vaultCrypto,
@@ -208,9 +209,17 @@ test('remote-vault-core enforces zero-knowledge, security guards, lockout, and F
       { name: 'fs', store: createFsRemoteVaultStore(dir) },
     ];
     for (const { name, store } of stores) {
+      resetPagesRateLimits();
+      // Non-loopback enrollment sends the code through Resend; capture it from the mocked mail.
+      const sentMail = [];
+      const mailFetch = async (_url, init) => {
+        sentMail.push(JSON.parse(init.body));
+        return new Response(JSON.stringify({ id: 'remote-code-mail' }), { status: 200 });
+      };
       const env = {
         PUBLIC_ORIGIN: 'https://pharmasoins.ca',
         REMOTE_VAULT_PEPPER: 'test-pepper',
+        RESEND_API_KEY: 're_remote_vault_test_key',
         REMOTE_VAULT_ALLOW_DEV_CODE: 'true',
       };
       const noStoreRes = await handleRemoteVaultRequest(new Request('https://pharmasoins.ca/api/remote-vault/status'), env, { store: null });
@@ -244,7 +253,7 @@ test('remote-vault-core enforces zero-knowledge, security guards, lockout, and F
       });
       assert.equal(created1.ok, true);
 
-      const fetcher = makeCookieJarFetch((req) => handleRemoteVaultRequest(req, env, { store }));
+      const fetcher = makeCookieJarFetch((req) => handleRemoteVaultRequest(req, env, { store, fetchImpl: mailFetch }));
       const startRes = await fetcher('https://pharmasoins.ca/api/remote-vault/enroll/start', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -252,7 +261,9 @@ test('remote-vault-core enforces zero-knowledge, security guards, lockout, and F
       });
       const startJson = await startRes.json();
       assert.equal(startJson.ok, true);
-      assert.match(startJson.devCode, /^\d{6}$/);
+      assert.equal(startJson.devCode, undefined, 'non-loopback enrollment never returns a dev code');
+      const mailedCode = (String(sentMail.at(-1)?.text ?? '').match(/\b\d{6}\b/) ?? [])[0];
+      assert.match(mailedCode, /^\d{6}$/);
 
       const directMeta = { ...vault.meta, accessMode: 'direct', directKey: 'bad' };
       const rejectDirect = await fetcher('https://pharmasoins.ca/api/remote-vault/enroll/complete', {
@@ -260,7 +271,7 @@ test('remote-vault-core enforces zero-knowledge, security guards, lockout, and F
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           email: 'owner@pharmacie.ca',
-          code: startJson.devCode,
+          code: mailedCode,
           vaultId: vault.meta.vaultId,
           authSalt: vaultCrypto.generateRemoteAuthSalt(),
           clientAuthKey: vaultCrypto.generateRemoteAuthSalt(),
@@ -281,7 +292,7 @@ test('remote-vault-core enforces zero-knowledge, security guards, lockout, and F
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           email: 'owner@pharmacie.ca',
-          code: startJson.devCode,
+          code: mailedCode,
           vaultId: vault.meta.vaultId,
           authSalt,
           clientAuthKey,
@@ -325,8 +336,9 @@ test('remote-vault-core enforces zero-knowledge, security guards, lockout, and F
         assert.equal(failRes.status, i < 4 ? 401 : 429);
       }
 
-      // Reset lockout directly in test store to verify valid login + HybridMirrorAdapter bidirectional sync
+      // Reset lockout directly in test store and clear the per-IP failure gate to verify a valid login.
       await store.updateAccount(vault.meta.vaultId, { failedAttempts: 0, lockedUntil: 0 });
+      resetPagesRateLimits();
       const loginRes = await fetcher('https://pharmasoins.ca/api/remote-vault/login', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -427,4 +439,149 @@ test('remote-vault-core enforces zero-knowledge, security guards, lockout, and F
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
+});
+
+test('remote-vault never leaks dev codes off-loopback, does not enumerate emails, requires re-enroll auth, and isolates login lockouts per IP', async () => {
+  resetPagesRateLimits();
+  const loopback = 'http://127.0.0.1:8796';
+  const publicOrigin = 'https://pharmasoins.ca';
+  const pass = 'RemoteVaultGuard2026!';
+  const created = await vaultCrypto.createVaultMeta({
+    pharmacy: { name: 'Pharmacie Remote Guard' },
+    passphrase: pass,
+    iterations: 310_000,
+  });
+  const vaultId = created.meta.vaultId;
+  const email = 'guard@pharmacie.example';
+  const authSalt = vaultCrypto.generateRemoteAuthSalt();
+  const clientAuthKey = await vaultCrypto.deriveRemoteAuthKey({ email, passphrase: pass, authSalt, iterations: 310_000 });
+
+  const env = {
+    PUBLIC_ORIGIN: publicOrigin,
+    REMOTE_VAULT_PEPPER: 'guard-pepper',
+    REMOTE_VAULT_ALLOW_DEV_CODE: 'true',
+  };
+  const store = createMemoryRemoteVaultStore();
+  const call = (url, body) => handleRemoteVaultRequest(new Request(`${url}`, {
+    method: 'POST',
+    headers: { origin: new URL(url).origin, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  }), env, { store });
+  const jar = makeCookieJarFetch((req) => handleRemoteVaultRequest(req, env, { store }));
+
+  // Non-loopback live origin must refuse an unconfigured email provider without leaking a dev code.
+  const leakRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/enroll/start`, {
+    method: 'POST',
+    headers: { origin: publicOrigin, 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'leak@pharmacie.example', vaultId: 'a'.repeat(32) }),
+  }), env, { store });
+  assert.equal(leakRes.status, 503);
+  const leakBody = await leakRes.json();
+  assert.equal(leakBody.code, 'email-unavailable');
+  assert.equal('devCode' in leakBody, false);
+  assert.doesNotMatch(JSON.stringify(leakBody), /devCode|[a-f0-9]{6}/i);
+
+  // Enroll on loopback so the isolated dev code is available and the session cookie is captured.
+  const start = await jar(`${loopback}/api/remote-vault/enroll/start`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, vaultId }),
+  });
+  assert.equal(start.status, 200);
+  const { devCode } = await start.json();
+  assert.match(devCode, /^\d{6}$/);
+  const complete = await jar(`${loopback}/api/remote-vault/enroll/complete`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      email,
+      code: devCode,
+      vaultId,
+      authSalt,
+      clientAuthKey,
+      meta: created.meta,
+    }),
+  });
+  assert.equal(complete.status, 200);
+  assert.equal((await complete.json()).ok, true);
+
+  // An already-registered email with a different vault id returns 200, never 409/email-in-use.
+  const nonEnumeration = await call(`${publicOrigin}/api/remote-vault/enroll/start`, {
+    email,
+    vaultId: 'b'.repeat(32),
+  });
+  assert.equal(nonEnumeration.status, 200);
+  const nonEnumerationBody = await nonEnumeration.json();
+  assert.equal(nonEnumerationBody.ok, true);
+  assert.equal(nonEnumerationBody.simulated, false);
+  assert.match(nonEnumerationBody.challengeId, /^[a-f0-9]{32}$/);
+
+  // Existing vault re-enrollment requires a session cookie or a sync token.
+  const startNoAuth = await call(`${publicOrigin}/api/remote-vault/enroll/start`, { email, vaultId });
+  assert.equal(startNoAuth.status, 401);
+  assert.equal((await startNoAuth.json()).code, 'reenroll-auth-required');
+  const completeNoAuth = await call(`${publicOrigin}/api/remote-vault/enroll/complete`, {
+    email,
+    code: '123456',
+    vaultId,
+    authSalt: vaultCrypto.generateRemoteAuthSalt(),
+    clientAuthKey: vaultCrypto.generateRemoteAuthSalt(),
+    meta: created.meta,
+  });
+  assert.equal(completeNoAuth.status, 401);
+  assert.equal((await completeNoAuth.json()).code, 'reenroll-auth-required');
+
+  // The session issued at enrollment authenticates a later re-enroll flow.
+  const authedStart = await jar(`${loopback}/api/remote-vault/enroll/start`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, vaultId }),
+  });
+  assert.equal(authedStart.status, 200);
+  const { devCode: reenrollCode } = await authedStart.json();
+  assert.match(reenrollCode, /^\d{6}$/);
+  const nextAuthSalt = vaultCrypto.generateRemoteAuthSalt();
+  const nextClientAuthKey = await vaultCrypto.deriveRemoteAuthKey({ email, passphrase: pass, authSalt: nextAuthSalt, iterations: 310_000 });
+  const authedComplete = await jar(`${loopback}/api/remote-vault/enroll/complete`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      email,
+      code: reenrollCode,
+      vaultId,
+      authSalt: nextAuthSalt,
+      clientAuthKey: nextClientAuthKey,
+      meta: created.meta,
+    }),
+  });
+  assert.equal(authedComplete.status, 200);
+  assert.equal((await authedComplete.json()).ok, true);
+
+  // Per-IP failure lockout must never lock out a different IP.
+  resetPagesRateLimits();
+  for (let i = 0; i < 5; i += 1) {
+    const failRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': '198.51.100.10' },
+      body: JSON.stringify({ email, clientAuthKey: 'wrong'.repeat(8) }),
+    }), env, { store });
+    assert.equal(failRes.status, i < 4 ? 401 : 429, `attempt ${i + 1}`);
+    if (i === 4) assert.equal((await failRes.json()).code, 'signin-locked');
+  }
+
+  const otherIpLogin = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'cf-connecting-ip': '198.51.100.20' },
+    body: JSON.stringify({ email, clientAuthKey: nextClientAuthKey }),
+  }), env, { store });
+  assert.equal(otherIpLogin.status, 200);
+  assert.equal((await otherIpLogin.json()).ok, true);
+
+  const unknownLogin = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'cf-connecting-ip': '198.51.100.30' },
+    body: JSON.stringify({ email: 'unknown@pharmacie.example', clientAuthKey: 'not-a-real-key-value' }),
+  }), env, { store });
+  assert.equal(unknownLogin.status, 401);
+  assert.equal((await unknownLogin.json()).code, 'credentials-invalid');
 });

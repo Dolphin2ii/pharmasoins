@@ -4654,6 +4654,78 @@ button.danger-subtle:focus-visible,
   color: #b91c1c;
 }
 
+/* Vision privacy: screenshots are never auto-scrubbed. */
+.capture-privacy-note {
+  margin: 0.15rem 0 0.25rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--ps-warn) 45%, var(--ps-line));
+  border-left: 4px solid var(--ps-warn);
+  border-radius: 6px;
+  background: var(--ps-warn-bg);
+  color: var(--ps-ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.capture-crop-confirm-wrap {
+  margin: 0.3rem 0 0.15rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--ps-line);
+  border-radius: 8px;
+  background: var(--ps-surface);
+}
+.capture-crop-confirm-wrap[hidden] { display: none; }
+.capture-crop-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--ps-ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.capture-crop-confirm input[type="checkbox"] {
+  flex: none;
+  width: 1.05rem;
+  height: 1.05rem;
+  min-height: 1.05rem;
+  margin: 0.1rem 0 0;
+  accent-color: var(--ps-teal-600);
+}
+@media (max-width: 420px) {
+  .capture-privacy-note { padding: 0.45rem; font-size: 0.76rem; }
+  .capture-crop-confirm-wrap { padding: 0.45rem; }
+  .capture-crop-confirm { gap: 0.4rem; }
+}
+:root[data-theme="dark"] .capture-privacy-note {
+  background: #3A3219;
+  border-color: #6B5A2B;
+  border-left-color: #F0C978;
+  color: #F6E4C0;
+}
+:root[data-theme="dark"] .capture-crop-confirm-wrap {
+  background: #111B24;
+  border-color: #8EA1BB;
+}
+:root[data-theme="dark"] .capture-crop-confirm { color: #E6EEF6; }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .capture-privacy-note {
+    background: #3A3219;
+    border-color: #6B5A2B;
+    border-left-color: #F0C978;
+    color: #F6E4C0;
+  }
+  :root[data-theme="system"] .capture-crop-confirm-wrap {
+    background: #111B24;
+    border-color: #8EA1BB;
+  }
+  :root[data-theme="system"] .capture-crop-confirm { color: #E6EEF6; }
+}
+
 /* --- Horaire standout actions --- */
 .btn-qr-standout.primary,
 button.btn-qr-standout {

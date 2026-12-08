@@ -8,7 +8,9 @@ import {
   apiJson,
   clientIpFromRequest,
   isLoopbackHost,
+  normalizeRateKey,
   readBoundedJsonWithSize,
+  releaseDurableRateLimit,
   takeDurableRateLimit,
 } from './pages-guard.mjs';
 
@@ -785,13 +787,23 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
     const vaultId = String(body?.vaultId ?? '').trim();
     if (!email) return jsonError(400, 'email-invalid');
     if (!VAULT_ID_RE.test(vaultId)) return jsonError(400, 'vault-id-invalid');
+
+    const existingByVault = await store.getAccountByVaultId(vaultId);
+    if (existingByVault) {
+      const principal = await resolvePrincipal();
+      if (!principal?.account || principal.account.vaultId !== vaultId) {
+        return jsonError(401, 'reenroll-auth-required');
+      }
+    }
+
     const emailHash = await hashEmail(pepper, email);
     const emailLimit = await takeDurableRateLimit(env, 'remote-vault-enroll-email', emailHash, { limit: 5, windowMs: 15 * 60_000, now });
     if (!emailLimit.allowed) return jsonError(429, 'wait-before-resend', { retryAfterSec: emailLimit.retryAfterSec });
 
     const existing = await store.getAccountByEmailHash(emailHash);
     if (existing && existing.vaultId !== vaultId) {
-      return jsonError(409, 'email-in-use');
+      await sha256Hex(`${pepper}|dummy|${vaultId}|${emailHash}`);
+      return apiJson(200, { ok: true, challengeId: hex(randomBytes(16)), simulated: false });
     }
 
     const code = generateSixDigitCode();
@@ -814,7 +826,8 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
       locale: body?.locale === 'en' ? 'en' : 'fr',
     }, fetchImpl);
     const devAllowed = !emailConfigured(env)
-      && (isLoopbackHost(url.hostname) || env?.REMOTE_VAULT_ALLOW_DEV_CODE === 'true');
+      && isLoopbackHost(url.hostname)
+      && env?.REMOTE_VAULT_ALLOW_DEV_CODE !== 'false';
     if (!mailRes.ok && mailRes.code === 'email-unavailable' && devAllowed) {
       return apiJson(200, { ok: true, challengeId, devCode: code, simulated: true });
     }
@@ -837,6 +850,15 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
     if (!email) return jsonError(400, 'email-invalid');
     if (!CODE_RE.test(code)) return jsonError(400, 'code-invalid');
     if (!VAULT_ID_RE.test(vaultId)) return jsonError(400, 'vault-id-invalid');
+
+    const existingByVault = await store.getAccountByVaultId(vaultId);
+    if (existingByVault) {
+      const principal = await resolvePrincipal();
+      if (!principal?.account || principal.account.vaultId !== vaultId) {
+        return jsonError(401, 'reenroll-auth-required');
+      }
+    }
+
     if (!validateClientAuthInputs({ authSalt, clientAuthKey })) return jsonError(400, 'auth-params-invalid');
 
     const metaErr = validateRemoteMeta(body?.meta, vaultId);
@@ -844,7 +866,7 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
 
     const emailHash = await hashEmail(pepper, email);
     const existing = await store.getAccountByEmailHash(emailHash);
-    if (existing && existing.vaultId !== vaultId) return jsonError(409, 'email-in-use');
+    if (existing && existing.vaultId !== vaultId) return jsonError(400, 'code-invalid');
 
     const challenge = await store.getLatestChallenge(vaultId, emailHash);
     if (!challenge || challenge.expiresAt <= now) return jsonError(400, 'code-expired');
@@ -872,7 +894,7 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
       failedAttempts: 0,
       lockedUntil: 0,
       updatedAt: now,
-      createdAt: existing?.createdAt ?? now,
+      createdAt: existingByVault?.createdAt ?? existing?.createdAt ?? now,
     });
     await store.putBlob({
       vaultId,
@@ -918,9 +940,20 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
     if (!email || !clientAuthKey) return jsonError(401, 'credentials-invalid');
 
     const emailHash = await hashEmail(pepper, email);
+    const failKey = await sha256Hex(`${pepper}|login-fail|${emailHash}|${normalizeRateKey(ip)}`);
+    const failGate = await takeDurableRateLimit(env, 'remote-vault-login-fail', failKey, {
+      limit: LOGIN_MAX_FAILURES - 1,
+      windowMs: LOGIN_LOCKOUT_MS,
+      now,
+    });
+    if (!failGate.allowed) return jsonError(429, 'signin-locked', { retryAfterSec: failGate.retryAfterSec });
+
     const account = await store.getAccountByEmailHash(emailHash);
-    if (!account) return jsonError(401, 'credentials-invalid');
-    if (account.lockedUntil > now) return jsonError(429, 'signin-locked');
+    if (!account) {
+      const dummySalt = await deterministicFakeSalt(pepper, 'srv|' + emailHash);
+      await hashServerVerifier(clientAuthKey, dummySalt);
+      return jsonError(401, 'credentials-invalid');
+    }
 
     let computedHash = '';
     try {
@@ -930,15 +963,10 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
     }
 
     if (!constantTimeEqual(computedHash, account.authVerifierHash)) {
-      const nextFailures = (account.failedAttempts ?? 0) + 1;
-      await store.updateAccount(account.vaultId, {
-        failedAttempts: nextFailures,
-        lockedUntil: nextFailures >= LOGIN_MAX_FAILURES ? now + LOGIN_LOCKOUT_MS : 0,
-      });
-      return jsonError(nextFailures >= LOGIN_MAX_FAILURES ? 429 : 401,
-        nextFailures >= LOGIN_MAX_FAILURES ? 'signin-locked' : 'credentials-invalid');
+      return jsonError(401, 'credentials-invalid');
     }
 
+    await releaseDurableRateLimit(env, 'remote-vault-login-fail', failKey, { windowMs: LOGIN_LOCKOUT_MS, now });
     await store.updateAccount(account.vaultId, { failedAttempts: 0, lockedUntil: 0, updatedAt: now });
     const sessionToken = hex(randomBytes(32));
     const sessionHash = await sha256Hex(sessionToken);

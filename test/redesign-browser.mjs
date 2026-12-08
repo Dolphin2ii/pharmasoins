@@ -177,7 +177,7 @@ try {
     assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ps-surface').trim()), lightSurface,
       'toggling back restores the light palette');
     const realData = await page.locator('#confidentialite').innerText();
-    assert.match(realData, /Aucune donnée réelle/);
+    assert.match(realData, /Aucune donnée patient réelle/);
     await context.close();
   }
 

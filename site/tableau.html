@@ -529,6 +529,8 @@
                         </div>
                       </div>
                       <span id="tech-capture-hint" class="small muted capture-shortcut-hint">Win + Maj + S puis Ctrl+V · Mac : ⌘ + Maj + 4 puis ⌘+V</span>
+                      <p id="tech-capture-privacy-note" class="small capture-privacy-note">Les captures d’écran ne sont PAS nettoyées automatiquement — rognez ou masquez tout identifiant (nom, DDN, NAM/RAMQ, adresse, téléphone). Analyse d’images réservée aux clés API personnelles (BYOK).</p>
+                      <div id="tech-capture-confirm-wrap" class="capture-crop-confirm-wrap" hidden><label class="inline-check small capture-crop-confirm"><input type="checkbox" id="tech-capture-confirm"> Je confirme que les identifiants patient (nom, DDN, NAM/RAMQ, adresse, téléphone) ont été rognés ou masqués sur ces captures.</label></div>
                       <div id="tech-capture-previews" class="capture-previews" hidden></div>
                     </div>
                     <div class="actions">
@@ -755,6 +757,8 @@
                         </div>
                       </div>
                       <span id="pharm-capture-hint" class="small muted capture-shortcut-hint">Collez vos captures avant d’actualiser l’analyse IA.</span>
+                      <p id="pharm-capture-privacy-note" class="small capture-privacy-note">Les captures d’écran ne sont PAS nettoyées automatiquement — rognez ou masquez tout identifiant (nom, DDN, NAM/RAMQ, adresse, téléphone). Analyse d’images réservée aux clés API personnelles (BYOK).</p>
+                      <div id="pharm-capture-confirm-wrap" class="capture-crop-confirm-wrap" hidden><label class="inline-check small capture-crop-confirm"><input type="checkbox" id="pharm-capture-confirm"> Je confirme que les identifiants patient (nom, DDN, NAM/RAMQ, adresse, téléphone) ont été rognés ou masqués sur ces captures.</label></div>
                       <div id="pharm-capture-previews" class="capture-previews" hidden></div>
                     </div>
                   </div>
@@ -1669,10 +1673,11 @@
                   <ul id="ai-privacy-pills" class="ai-privacy-pills" aria-label="Garanties de confidentialité">
                     <li id="ai-pill-no-training" class="ai-privacy-pill is-safe">Aucun entraînement</li>
                     <li id="ai-pill-zdr" class="ai-privacy-pill is-neutral">Sans ZDR garanti</li>
-                    <li id="ai-pill-depersonalized" class="ai-privacy-pill is-safe">Identifiants retirés</li>
+                    <li id="ai-pill-depersonalized" class="ai-privacy-pill is-safe">Identifiants texte retirés</li>
+                    <li id="ai-pill-images" class="ai-privacy-pill is-neutral">Images non nettoyées automatiquement</li>
                   </ul>
                 </div>
-                <p id="ai-privacy-stance" class="muted small">Aucun entraînement sur vos données · Sans ZDR garanti par le fournisseur par défaut — tous les identifiants patient sont retirés avant l’envoi.</p>
+                <p id="ai-privacy-stance" class="muted small">Aucun entraînement sur vos données · Sans ZDR garanti par le fournisseur par défaut — le texte est dépersonnalisé localement (champs structurés retirés, motifs connus masqués; révisez toujours le texte libre). Les captures d’écran ne sont pas nettoyées automatiquement : elles exigent une clé BYOK et une confirmation de rognage manuel.</p>
                 <p id="ai-pool-status" class="muted small"></p>
               </div>
 
@@ -1694,6 +1699,7 @@
 
               <div id="ai-byok-fields" class="ai-byok-fields" hidden>
                 <p class="hint small">La clé API reste enregistrée uniquement dans ce navigateur et n’est jamais transmise au dossier partagé ni aux sauvegardes.</p>
+                <p class="hint small">L’analyse de captures d’écran n’est disponible qu’avec votre propre clé API (BYOK). Les images ne sont jamais nettoyées automatiquement : confirmez le rognage des identifiants avant chaque envoi.</p>
                 <div class="two-columns">
                   <div class="field">
                     <label for="ai-provider-select">Fournisseur IA</label>
@@ -2029,8 +2035,8 @@
         <small class="muted">Compatible avec un lecteur de code-barres USB (clavier canadien-français ou anglais) ou par copier-coller.</small>
       </div>
       <div class="field" id="claim-pin-field" hidden>
-        <label for="claim-pin">NIP du patient (6 chiffres pour QR hors ligne)</label>
-        <input type="text" id="claim-pin" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="ex. 482910">
+        <label for="claim-pin">Code d’accès du patient (QR hors ligne)</label>
+        <input type="text" id="claim-pin" inputmode="text" autocapitalize="characters" maxlength="20" autocomplete="off" placeholder="ex. K7M9-P4X2-Q8NR">
       </div>
       <div class="actions">
         <button type="button" id="claim-confirm" class="primary">Ajouter à ma pharmacie</button>

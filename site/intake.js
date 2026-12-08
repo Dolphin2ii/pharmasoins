@@ -903,7 +903,7 @@ const FORM_CHROME_UX = {
     removePhotoBtn: 'Retirer la photo', photoError: 'Impossible de joindre cette image. Choisissez une photo plus petite.',
     photoPreviewAlt: 'Aperçu de la photo jointe', photoSizeUnit: 'Ko', datePlaceholder: 'AAAA-MM-JJ',
     extraSymptomsSummary: 'Précisions complémentaires (facultatif)',
-    pinLabel: 'NIP', downloadQrBtn: 'Enregistrer le code QR',
+    pinLabel: 'Code d’accès', downloadQrBtn: 'Enregistrer le code QR',
     directSentTitle: 'Demande transmise directement à la pharmacie',
     directBanner: 'Envoi direct : votre demande sera transmise directement à {pharmacy}.',
     addressStubHint: 'Saisie libre de l’adresse (autocomplétion Google Places inactive en aperçu local).',
@@ -929,7 +929,7 @@ const FORM_CHROME_UX = {
     removePhotoBtn: 'Remove photo', photoError: 'Could not attach image. Please choose a smaller JPEG or PNG.',
     photoPreviewAlt: 'Attached photo preview', photoSizeUnit: 'KB', datePlaceholder: 'YYYY-MM-DD',
     extraSymptomsSummary: 'Additional details (optional)',
-    pinLabel: 'PIN', downloadQrBtn: 'Save QR code',
+    pinLabel: 'Access code', downloadQrBtn: 'Save QR code',
     directSentTitle: 'Request sent directly to your pharmacy',
     directBanner: 'Direct delivery: your request will go straight to {pharmacy}.',
     addressStubHint: 'Enter your address manually (Google Places autocomplete inactive in local preview).',
@@ -955,7 +955,7 @@ const FORM_CHROME_UX = {
     removePhotoBtn: 'Xóa ảnh', photoError: 'Không thể đính kèm ảnh. Hãy chọn ảnh JPEG hoặc PNG nhỏ hơn.',
     photoPreviewAlt: 'Xem trước ảnh đã đính kèm', photoSizeUnit: 'KB', datePlaceholder: 'YYYY-MM-DD',
     extraSymptomsSummary: 'Chi tiết bổ sung (không bắt buộc)',
-    pinLabel: 'Mã PIN', downloadQrBtn: 'Lưu mã QR',
+    pinLabel: 'Mã truy cập', downloadQrBtn: 'Lưu mã QR',
     directSentTitle: 'Yêu cầu đã được gửi trực tiếp đến nhà thuốc',
     directBanner: 'Gửi trực tiếp: yêu cầu của bạn sẽ được gửi thẳng đến {pharmacy}.',
     addressStubHint: 'Nhập địa chỉ thủ công (gợi ý Google Places không hoạt động ở chế độ xem trước cục bộ).',
@@ -981,7 +981,7 @@ const FORM_CHROME_UX = {
     removePhotoBtn: 'Quitar foto', photoError: 'No se pudo adjuntar la imagen. Elija una foto más pequeña.',
     photoPreviewAlt: 'Vista previa de la foto adjunta', photoSizeUnit: 'KB', datePlaceholder: 'AAAA-MM-JJ',
     extraSymptomsSummary: 'Detalles adicionales (opcional)',
-    pinLabel: 'PIN', downloadQrBtn: 'Guardar código QR',
+    pinLabel: 'Código de acceso', downloadQrBtn: 'Guardar código QR',
     directSentTitle: 'Solicitud enviada directamente a la farmacia',
     directBanner: 'Envío directo: su solicitud se enviará directamente a {pharmacy}.',
     addressStubHint: 'Escriba su dirección manualmente (autocompletado desactivado en vista local).',
@@ -1007,7 +1007,7 @@ const FORM_CHROME_UX = {
     removePhotoBtn: 'Αφαίρεση φωτογραφίας', photoError: 'Δεν ήταν δυνατή η επισύναψη. Επιλέξτε μικρότερη εικόνα.',
     photoPreviewAlt: 'Προεπισκόπηση συνημμένης φωτογραφίας', photoSizeUnit: 'KB', datePlaceholder: 'YYYY-MM-DD',
     extraSymptomsSummary: 'Πρόσθετες διευκρινίσεις (προαιρετικά)',
-    pinLabel: 'PIN', downloadQrBtn: 'Αποθήκευση κωδικού QR',
+    pinLabel: 'Κωδικός πρόσβασης', downloadQrBtn: 'Αποθήκευση κωδικού QR',
     directSentTitle: 'Το αίτημα στάλθηκε απευθείας στο φαρμακείο',
     directBanner: 'Άμεση αποστολή: το αίτημά σας θα σταλεί απευθείας στο {pharmacy}.',
     addressStubHint: 'Εισαγάγετε τη διεύθυνση χειροκίνητα (η αυτόματη συμπλήρωση είναι ανενεργή τοπικά).',
@@ -1033,7 +1033,7 @@ const FORM_CHROME_UX = {
     removePhotoBtn: 'Rimuovi foto', photoError: 'Impossibile allegare l’immagine. Scelga un file più piccolo.',
     photoPreviewAlt: 'Anteprima della foto allegata', photoSizeUnit: 'KB', datePlaceholder: 'AAAA-MM-JJ',
     extraSymptomsSummary: 'Ulteriori dettagli (facoltativo)',
-    pinLabel: 'PIN', downloadQrBtn: 'Salva codice QR',
+    pinLabel: 'Codice di accesso', downloadQrBtn: 'Salva codice QR',
     directSentTitle: 'Richiesta inviata direttamente alla farmacia',
     directBanner: 'Invio diretto: la sua richiesta verrà trasmessa direttamente a {pharmacy}.',
     addressStubHint: 'Inserisca l’indirizzo manualmente (autocompletamento non attivo in anteprima locale).',
@@ -1059,7 +1059,7 @@ const FORM_CHROME_UX = {
     removePhotoBtn: '移除照片', photoError: '无法附上图片，请选择较小的照片。',
     photoPreviewAlt: '已附照片预览', photoSizeUnit: 'KB', datePlaceholder: 'YYYY-MM-DD',
     extraSymptomsSummary: '补充说明（选填）',
-    pinLabel: 'PIN 码', downloadQrBtn: '保存二维码',
+    pinLabel: '访问码', downloadQrBtn: '保存二维码',
     directSentTitle: '请求已直接发送至药房',
     directBanner: '直接发送：您的请求将直接发送至 {pharmacy}。',
     addressStubHint: '请手动输入地址（本地预览未启用地址自动补全）。',
@@ -1085,7 +1085,7 @@ const FORM_CHROME_UX = {
     removePhotoBtn: '移除照片', photoError: '無法附上圖片，請選擇較小的照片。',
     photoPreviewAlt: '已附照片預覽', photoSizeUnit: 'KB', datePlaceholder: 'YYYY-MM-DD',
     extraSymptomsSummary: '補充說明（選填）',
-    pinLabel: 'PIN 碼', downloadQrBtn: '儲存 QR 碼',
+    pinLabel: '存取碼', downloadQrBtn: '儲存 QR 碼',
     directSentTitle: '請求已直接傳送至藥局',
     directBanner: '直接傳送：您的請求將直接傳送至 {pharmacy}。',
     addressStubHint: '請手動輸入地址（本機預覽未啟用地址自動補全）。',
@@ -4948,6 +4948,18 @@ async function sendReceiptEmail() {
     return;
   }
   state.receiptEmail = email;
+  if (!state.receiptCaseId) {
+    let parsed = null;
+    try { parsed = new URL(state.receiptUrl, location.origin); } catch { parsed = null; }
+    const isRemiseLink = Boolean(parsed)
+      && parsed.pathname === '/remise'
+      && /^#(?:case=[a-f0-9]{64}|r=[a-f0-9]{64})$/.test(parsed.hash);
+    if (!isRemiseLink) {
+      // Refuse to email offline encrypted #q=/#v= receipts: only case/reference links qualify.
+      status.textContent = followup.emailUnavailable ?? t('receiptEmailFailed');
+      return;
+    }
+  }
   if (button) button.disabled = true;
   let result;
   if (state.receiptCaseId) {
@@ -5000,7 +5012,11 @@ function paintReceiptActions() {
     let hasRemiseUrl = false;
     if (state.receiptUrl) {
       try {
-        hasRemiseUrl = /^\/remise$/i.test(new URL(state.receiptUrl, location.origin).pathname);
+        const parsed = new URL(state.receiptUrl, location.origin);
+        // Only a case/reference receipt is emailable; offline #q=/#v= payloads must never
+        // leak the encrypted dossier through the email-receipt endpoint.
+        hasRemiseUrl = parsed.pathname === '/remise'
+          && /^#(?:case=[a-f0-9]{64}|r=[a-f0-9]{64})$/.test(parsed.hash);
       } catch { hasRemiseUrl = false; }
     }
     const offer = !isKioskTablet && Boolean(state.receiptCaseId || hasRemiseUrl);

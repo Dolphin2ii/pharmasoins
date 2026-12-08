@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { qrMatrixAuto } from '../clinical/qr.mjs';
 import * as vaultCrypto from '../clinical/shared/vault-crypto.mjs';
@@ -199,6 +200,132 @@ test('vault-crypto handles key derivation, sealing, backups, ECDH inbox and offl
   const legacyDecoded = await vaultCrypto.decodeVaultQr(legacyVaultQr, created.inboxPrivateJwk, created.meta.vaultId);
   assert.equal(legacyDecoded.submissionId, legacySid);
   assert.equal(legacyDecoded.form.identity.firstName, 'Camille');
+});
+
+test('hardened PSQ1/PSV1 payloads carry 7-day expiry and decode case/space/hyphen-insensitively', async () => {
+  const FAST_KDF = 310_000;
+  const NOW = Date.parse('2026-12-08T12:00:00.000Z');
+  const weekMs = 7 * 24 * 60 * 60 * 1000;
+
+  const pinQr = await vaultCrypto.encodePinQr(SAMPLE_FORM, { iterations: FAST_KDF, nowMs: NOW });
+  assert.match(pinQr.pin, /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$/);
+  assert.equal(pinQr.pin.replace(/-/g, '').length, 12, '60-bit unambiguous Base32 access code');
+  assert.ok(pinQr.expiresAt);
+  const pinExpiry = Date.parse(pinQr.expiresAt);
+  assert.ok(Number.isFinite(pinExpiry));
+  assert.equal(pinExpiry - NOW, weekMs);
+
+  const messyPin = pinQr.pin.toLowerCase().replace(/-/g, ' ');
+  const pinDecoded = await vaultCrypto.decodePinQr(pinQr.payload, messyPin, { nowMs: NOW + 1000 });
+  assert.equal(pinDecoded.form.answers.reason, SAMPLE_FORM.answers.reason);
+  assert.equal(pinDecoded.expiresAt, pinQr.expiresAt);
+
+  await assert.rejects(
+    () => vaultCrypto.decodePinQr(pinQr.payload, pinQr.pin, { nowMs: NOW + weekMs + 1 }),
+    /pin-qr-expired/,
+  );
+  const expiredAllowed = await vaultCrypto.decodePinQr(pinQr.payload, pinQr.pin, { nowMs: NOW + weekMs + 1, allowExpired: true });
+  assert.equal(expiredAllowed.form.identity.firstName, 'Camille');
+
+  // Legacy numeric PIN fixtures stay decodable for backwards compatibility.
+  const legacyPin = await vaultCrypto.encodePinQr(SAMPLE_FORM, { pin: '482910', iterations: FAST_KDF, nowMs: NOW });
+  assert.equal(legacyPin.pin, '482 910');
+  const legacyPinDecoded = await vaultCrypto.decodePinQr(legacyPin.payload, '482910', { nowMs: NOW });
+  assert.equal(legacyPinDecoded.form.identity.lastName, 'Fictive');
+
+  const created = await vaultCrypto.createVaultMeta({
+    pharmacy: { name: 'Pharmacie Expiry' },
+    passphrase: 'expiry-passphrase-2026',
+    iterations: FAST_KDF,
+  });
+  const recipient = vaultCrypto.decodePublicKeyCompact(vaultCrypto.encodePublicKeyCompact(created.meta.inboxIdentity.publicJwk));
+  const vaultQr = await vaultCrypto.encodeVaultQr(SAMPLE_FORM, recipient, created.meta.vaultId, {
+    nowMs: NOW,
+    ttlMs: weekMs,
+  });
+  const okVault = await vaultCrypto.decodeVaultQr(vaultQr, created.inboxPrivateJwk, created.meta.vaultId, { nowMs: NOW + 1000 });
+  assert.equal(okVault.expiresAt, new Date(NOW + weekMs).toISOString());
+  assert.equal(okVault.form.identity.firstName, 'Camille');
+  await assert.rejects(
+    () => vaultCrypto.decodeVaultQr(vaultQr, created.inboxPrivateJwk, created.meta.vaultId, { nowMs: NOW + weekMs + 1 }),
+    /vault-qr-expired/,
+  );
+  const expiredVaultAllowed = await vaultCrypto.decodeVaultQr(vaultQr, created.inboxPrivateJwk, created.meta.vaultId, {
+    nowMs: NOW + weekMs + 1,
+    allowExpired: true,
+  });
+  assert.equal(expiredVaultAllowed.form.identity.lastName, 'Fictive');
+});
+
+test('downloadQrPng never bakes the PIN or access code into the downloadable card', async () => {
+  const source = await fs.readFile(new URL('../site/consultation-handoff.js', import.meta.url), 'utf8');
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'handoff-qr-test-'));
+  try {
+    await fs.writeFile(path.join(dir, 'handoff-copy-stub.mjs'), `
+      export function handoffCopy() {
+        return {
+          qrCardSub: 'Subtitle',
+          qrCardTitle: 'Scan this code',
+          qrCardStep1: 'Step one',
+          qrCardStep2: 'Step two',
+          qrCardEmergency: 'Urgence : 911',
+        };
+      }
+    `);
+    await fs.writeFile(path.join(dir, 'followup-copy-stub.mjs'), `
+      export function followupCopy() { return {}; }
+      export function followupDate() { return ''; }
+    `);
+    const rewritten = source
+      .replace("import { handoffCopy } from '/consultation-handoff-copy.js';", "import { handoffCopy } from './handoff-copy-stub.mjs';")
+      .replace("import { followupCopy, followupDate } from '/consultation-followup-copy.js';", "import { followupCopy, followupDate } from './followup-copy-stub.mjs';");
+    assert.doesNotMatch(rewritten, /from '\//, 'all absolute browser imports are rewritten for Node');
+    const modulePath = path.join(dir, 'handoff.mjs');
+    await fs.writeFile(modulePath, rewritten);
+    const { downloadQrPng } = await import(pathToFileURL(modulePath).href + `?t=${Date.now()}`);
+
+    const drawn = [];
+    const pen = new Proxy({}, {
+      get(target, prop) {
+        if (prop === 'measureText') return (text) => ({ width: String(text).length * 8 });
+        if (prop === 'createLinearGradient') return () => ({ addColorStop() {} });
+        if (prop === 'fillText') return (text) => { drawn.push(String(text)); };
+        return () => {};
+      },
+      set() { return true; },
+    });
+    const makeCanvas = () => ({
+      width: 0,
+      height: 0,
+      getContext: () => pen,
+      toDataURL: () => 'data:image/png;base64,AAAA',
+    });
+    const link = { href: '', download: '', click() {}, remove() {} };
+    const previousDocument = globalThis.document;
+    globalThis.document = {
+      documentElement: { lang: 'fr' },
+      body: { append() {} },
+      createElement(tag) { return tag === 'canvas' ? makeCanvas() : link; },
+    };
+    try {
+      const pin = 'K7M9-P4X2-Q8NR';
+      downloadQrPng(makeCanvas(), 'pharmasoins-qr.png', {
+        pin,
+        hasPinSecret: true,
+        locale: 'fr',
+        pharmacyName: 'Pharmacie Test',
+        matrix: [[1, 1], [1, 0]],
+      });
+    } finally {
+      globalThis.document = previousDocument;
+    }
+
+    const allText = drawn.join('\n');
+    assert.match(allText, /Code d’accès requis séparément/);
+    assert.doesNotMatch(allText, /K7M9|P4X2|Q8NR|K7M9P4X2Q8NR/);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
 });
 
 test('PharmacyVault merges concurrent sections, deduplicates kiosk inbox drops and restores snapshots cleanly', async () => {

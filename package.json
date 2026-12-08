@@ -1,9 +1,9 @@
 {
-  "name": "aipharmagent-cg",
+  "name": "pharmasoins",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Read-only MCP and curator for the aipharmagent pharmacy context graph.",
+  "description": "Free, open-source local-first Quebec community pharmacy platform and read-only clinical MCP.",
   "license": "Apache-2.0",
   "scripts": {
     "start": "node server.mjs",

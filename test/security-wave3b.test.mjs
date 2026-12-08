@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, scryptSync } from 'node:crypto';
 import { generateIdentity, openResponse, sealRequest } from '../clinical/shared/envelope.mjs';
 import { createRelayTransport } from '../connector/relay-client.mjs';
@@ -18,6 +19,13 @@ import { createStaffAuth } from '../clinical/consultation/staff-auth.mjs';
 import { startVaultServer } from '../scripts/pharmacy-vault-server.mjs';
 import * as vaultCrypto from '../clinical/shared/vault-crypto.mjs';
 import { createMemoryRemoteVaultStore, handleRemoteVaultRequest } from '../cloudflare/worker/remote-vault-core.mjs';
+import {
+  clientIpFromRequest,
+  describeRateLimitBackend,
+  releaseDurableRateLimit,
+  takeDurableRateLimit,
+} from '../cloudflare/worker/pages-guard.mjs';
+import { onRequest as statusOnRequest } from '../functions/status.js';
 import express from 'express';
 
 function makeStaffHash(password) {
@@ -438,16 +446,17 @@ test('L10: vault-crypto and remote-vault enforce MIN_KDF_ITERATIONS >= 310_000',
     REMOTE_VAULT_PEPPER: 'test-pepper',
     REMOTE_VAULT_ALLOW_DEV_CODE: 'true',
   };
-  const startRes = await handleRemoteVaultRequest(new Request('https://pharmasoins.ca/api/remote-vault/enroll/start', {
+  // Loopback keeps the isolated dev code available for this KDF-only assertion.
+  const startRes = await handleRemoteVaultRequest(new Request('http://127.0.0.1:8796/api/remote-vault/enroll/start', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', origin: 'https://pharmasoins.ca' },
+    headers: { 'content-type': 'application/json', origin: 'http://127.0.0.1:8796' },
     body: JSON.stringify({ email: 'owner@kdf.example', vaultId: valid.meta.vaultId, pharmacyName: 'Pharmacie KDF' }),
   }), env, { store });
   const { devCode } = await startRes.json();
 
-  const completeRes = await handleRemoteVaultRequest(new Request('https://pharmasoins.ca/api/remote-vault/enroll/complete', {
+  const completeRes = await handleRemoteVaultRequest(new Request('http://127.0.0.1:8796/api/remote-vault/enroll/complete', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', origin: 'https://pharmasoins.ca' },
+    headers: { 'content-type': 'application/json', origin: 'http://127.0.0.1:8796' },
     body: JSON.stringify({
       email: 'owner@kdf.example',
       code: devCode,
@@ -459,6 +468,94 @@ test('L10: vault-crypto and remote-vault enforce MIN_KDF_ITERATIONS >= 310_000',
   }), env, { store });
   assert.equal(completeRes.status, 400);
   assert.equal((await completeRes.json()).code, 'meta-invalid');
+});
+
+function makeRateLimitDb() {
+  const sqlite = new DatabaseSync(':memory:');
+  const migration = fs.readFileSync(new URL('../cloudflare/remote-vault-migrations/0002_rate_limits.sql', import.meta.url), 'utf8');
+  sqlite.exec(migration);
+  return {
+    sqlite,
+    db: {
+      prepare(sql) {
+        return {
+          bind(...args) {
+            const stmt = sqlite.prepare(sql);
+            return {
+              first: async () => stmt.get(...args) ?? null,
+              all: async () => ({ results: stmt.all(...args) }),
+              run: async () => {
+                const info = stmt.run(...args);
+                return { success: true, meta: { changes: Number(info.changes ?? 0) } };
+              },
+            };
+          },
+        };
+      },
+    },
+  };
+}
+
+test('durable rate limits prefer D1 over env.RL, honour custom windows and release counters', async () => {
+  const { db } = makeRateLimitDb();
+  const env = { RATE_LIMIT_DB: db, RL: { limit: async () => ({ success: false }) } };
+  assert.equal(describeRateLimitBackend({}), 'memory');
+  assert.equal(describeRateLimitBackend({ RL: { limit: () => ({ success: true }) } }), 'cf-ratelimit');
+  assert.equal(describeRateLimitBackend(env), 'd1');
+
+  const now = Date.now();
+  const first = await takeDurableRateLimit(env, 'sec-w3b-bucket', 'key-a', { limit: 2, windowMs: 60_000, now });
+  assert.deepEqual(first, { allowed: true, retryAfterSec: 0, backend: 'd1' }, 'D1 wins over a denying env.RL');
+  const second = await takeDurableRateLimit(env, 'sec-w3b-bucket', 'key-a', { limit: 2, windowMs: 60_000, now });
+  assert.equal(second.allowed, true);
+  const third = await takeDurableRateLimit(env, 'sec-w3b-bucket', 'key-a', { limit: 2, windowMs: 60_000, now });
+  assert.equal(third.allowed, false);
+  assert.equal(third.backend, 'd1');
+  assert.ok(third.retryAfterSec >= 1);
+
+  await releaseDurableRateLimit(env, 'sec-w3b-bucket', 'key-a', { windowMs: 60_000, now });
+  await releaseDurableRateLimit(env, 'sec-w3b-bucket', 'key-a', { windowMs: 60_000, now });
+  const afterRelease = await takeDurableRateLimit(env, 'sec-w3b-bucket', 'key-a', { limit: 2, windowMs: 60_000, now });
+  assert.equal(afterRelease.allowed, true, 'releaseDurableRateLimit frees reserved quota');
+
+  const afterWindow = await takeDurableRateLimit(env, 'sec-w3b-bucket', 'key-a', {
+    limit: 2,
+    windowMs: 60_000,
+    now: now + 60_001,
+  });
+  assert.equal(afterWindow.allowed, true, 'custom window expiry resets the counter');
+
+  const cfOnly = { RL: { limit: async () => ({ success: true }) } };
+  assert.deepEqual(
+    await takeDurableRateLimit(cfOnly, 'sec-w3b-cf', 'key', { limit: 1, windowMs: 1000, now }),
+    { allowed: true, retryAfterSec: 0, backend: 'cf-ratelimit' },
+  );
+});
+
+test('clientIpFromRequest trusts proxy headers only on loopback and /status exposes its backend', async () => {
+  const xff = (url) => new Request(url, { headers: { 'x-forwarded-for': '203.0.113.9' } });
+  assert.equal(clientIpFromRequest(xff('https://pharmasoins.ca/api/ai/analyze')), 'unknown');
+  assert.equal(clientIpFromRequest(xff('http://127.0.0.1:8788/api/ai/analyze')), '203.0.113.9');
+  assert.equal(
+    clientIpFromRequest(new Request('https://pharmasoins.ca/api/ai/analyze', {
+      headers: { 'cf-connecting-ip': '198.51.100.5', 'x-forwarded-for': '203.0.113.9' },
+    })),
+    '198.51.100.5',
+    'Cloudflare connecting IP is authoritative',
+  );
+
+  const { db } = makeRateLimitDb();
+  for (const [env, backend] of [
+    [{}, 'memory'],
+    [{ RL: { limit: () => ({ success: true }) } }, 'cf-ratelimit'],
+    [{ RATE_LIMIT_DB: db }, 'd1'],
+  ]) {
+    const response = await statusOnRequest({ env });
+    assert.equal(response.status, 503);
+    const body = await response.json();
+    assert.equal(body.rateLimitBackend, backend);
+    assert.equal(response.headers.get('x-ps-rate-limit-backend'), backend);
+  }
 });
 
 test('H4 + L14 + L15 + L16 + M20: deploy units, Hermes shim, nginx CSP, connector CLI lifecycle, and CI lockfile hardening', () => {

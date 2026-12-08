@@ -131,6 +131,9 @@ try {
 
   const receiptText = await walkin.locator('#view-handoff').innerText();
   assert.doesNotMatch(receiptText, /fonctionne sans connexion Internet/);
+  // Offline #q= receipt must never offer the email-receipt action.
+  assert.equal(await walkin.locator('#handoff-email-box').isVisible(), false,
+    'offline #q= receipt must not expose #handoff-email-box');
   await walkin.locator('#handoff-download-qr').waitFor({ state: 'visible' });
   await walkin.locator('#handoff-copy').waitFor({ state: 'visible' });
   await walkin.locator('#receipt-edit').waitFor({ state: 'visible' });
@@ -159,8 +162,11 @@ try {
   await walkin.locator('#qr-result').waitFor({ state: 'visible' });
   await walkin.locator('#handoff-pin-box').waitFor({ state: 'visible' });
 
-  const pinCode1 = (await walkin.locator('#handoff-pin-code').innerText()).replace(/\s+/g, '');
-  assert.match(pinCode1, /^\d{6}$/);
+  const pinDisplay1 = (await walkin.locator('#handoff-pin-code').innerText()).trim();
+  assert.match(pinDisplay1, /^[23456789A-HJ-NP-Z]{4}(?:-[23456789A-HJ-NP-Z]{4}){2}$/,
+    `offline access code must use the 12-char Base32 XXXX-XXXX-XXXX format, got ${pinDisplay1}`);
+  const pinCode1 = pinDisplay1.replace(/[\s-]+/g, '');
+  assert.match(pinCode1, /^[23456789A-HJ-NP-Z]{12}$/);
   const decodedUrl1 = decodePngQr(await walkin.locator('#handoff-qr').screenshot());
   assert.ok(decodedUrl1 && decodedUrl1.startsWith(`${srv.origin}/remise#q=PSQ1:`));
 
@@ -170,10 +176,12 @@ try {
   assert.match(await walkin.locator('#requests').innerText(), /Toux persistante/);
   await walkin.locator('.request-followup').click();
   await walkin.locator('#local-receipt').waitFor({ state: 'visible' });
-  assert.equal((await walkin.locator('#local-pin-code').innerText()).replace(/\s+/g, ''), pinCode1);
+  assert.equal((await walkin.locator('#local-pin-code').innerText()).replace(/[\s-]+/g, ''), pinCode1);
   const localDecoded = decodePngQr(await walkin.locator('#local-qr').screenshot());
   assert.equal(localDecoded, decodedUrl1);
-  assert.equal(await walkin.locator('#local-email-box').isVisible(), true, '#local-email-box must be visible for PSQ1: URL QR receipts');
+  // Offline #q= payloads are never emailable: only case/reference receipts offer the email box.
+  assert.equal(await walkin.locator('#local-email-box').isVisible(), false,
+    '#local-email-box must stay hidden for offline PSQ1: URL QR receipts');
 
   // Second patient offline PIN-QR for existing-pharmacy login routing check below.
   await submitPatientOfflineForm(walkin, {
@@ -182,8 +190,8 @@ try {
     reason: 'Douleur dorsale',
     expectPin: true,
   });
-  const pinCode2 = (await walkin.locator('#handoff-pin-code').innerText()).replace(/\s+/g, '');
-  assert.match(pinCode2, /^\d{6}$/);
+  const pinCode2 = (await walkin.locator('#handoff-pin-code').innerText()).replace(/[\s-]+/g, '');
+  assert.match(pinCode2, /^[23456789A-HJ-NP-Z]{12}$/);
   const decodedUrl2 = decodePngQr(await walkin.locator('#handoff-qr').screenshot());
   assert.ok(decodedUrl2 && decodedUrl2.startsWith(`${srv.origin}/remise#q=PSQ1:`));
 
@@ -492,6 +500,8 @@ try {
   assert.equal(await posterPatient.evaluate(() => document.body.classList.contains('kiosk-mode')), false);
   assert.match(await posterPatient.locator('#kiosk-pharmacy-name').innerText(), /Pharmacie Test Sync/);
   assert.equal(await posterPatient.locator('#handoff-pin-box').isVisible(), false, 'waiting-room QR hides NIP box');
+  assert.equal(await posterPatient.locator('#handoff-email-box').isVisible(), false,
+    'offline #v= receipt must not expose #handoff-email-box');
   const decodedVaultUrl = decodePngQr(await posterPatient.locator('#handoff-qr').screenshot());
   assert.ok(decodedVaultUrl && decodedVaultUrl.startsWith(`${srv.origin}/remise#v=PSV1:`),
     `expected waiting-room QR URL starting with ${srv.origin}/remise#v=PSV1:, got ${decodedVaultUrl}`);
@@ -618,6 +628,26 @@ try {
   for (const presentId of ['eval-assessment', 'intervention-patient-summary', 'copy-local-btn', 'copy-ai-btn', 'print-case-btn']) {
     assert.equal(await ws1.locator(`#${presentId}`).count(), 1, `#${presentId} must exist`);
   }
+
+  // Wave 1 privacy notes + BYOK gate: captures are never auto-deidentified and must be explicitly
+  // confirmed; without a personal API key the tech ingest stays blocked.
+  await ws1.locator('#tech-capture-privacy-note').waitFor({ state: 'visible' });
+  assert.match(await ws1.locator('#tech-capture-privacy-note').innerText(), /PAS nettoyées automatiquement/);
+  await ws1.locator('#pharm-capture-privacy-note').waitFor({ state: 'visible' });
+  assert.match(await ws1.locator('#pharm-capture-privacy-note').innerText(), /PAS nettoyées automatiquement/);
+  const capturePath = path.join(dir, 'capture.png');
+  const capturePng = new PNG({ width: 8, height: 8 });
+  capturePng.data.fill(255);
+  await fs.writeFile(capturePath, PNG.sync.write(capturePng));
+  await ws1.locator('#tech-capture-file').setInputFiles(capturePath);
+  await ws1.locator('#tech-capture-confirm-wrap').waitFor({ state: 'visible' });
+  assert.equal(await ws1.locator('#tech-capture-previews').isVisible(), true);
+  await ws1.locator('#case-note-input').fill('');
+  await ws1.locator('#save-case-note').click();
+  await ws1.waitForFunction(() => /propre clé API \(BYOK/.test(document.getElementById('tech-ingest-status')?.textContent ?? ''));
+  // The blocked submission leaves the case untouched; remove the capture before the text ingest below.
+  await ws1.locator('#tech-capture-previews .capture-remove').first().click();
+  await ws1.locator('#tech-capture-confirm-wrap').waitFor({ state: 'hidden' });
 
   // Identity alert stays inside #section-tech-intake; the binary Urgent toggle + elapsed timer
   // now sit in the case detail context actions (top right), not in the tech section.

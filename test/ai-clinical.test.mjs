@@ -38,6 +38,8 @@ import {
   ingestClinicalData,
 } from '../clinical/shared/ai-workflow-assist.mjs';
 import { DEFAULT_PHARMASOINS_DKG_GRAPH_ID } from '../clinical/shared/dkg-rag.mjs';
+import { onRequest as analyzeOnRequest } from '../functions/api/ai/analyze.js';
+import { onRequest as assistOnRequest } from '../functions/api/ai/assist.js';
 import {
   AI_DISCLAIMERS,
   SEVEN_DIMENSION_IDS,
@@ -830,6 +832,10 @@ test('ingestClinicalData accepts bounded image data URLs while dropping invalid,
     text: DSQ_TEXT,
     locale: 'fr',
     images: [validPng, 'not-a-data-url', oversized],
+    imagesDeidentifiedConfirmed: true,
+  }, {
+    userAi: { provider: 'openai', apiKey: 'sk-test-byok-key-12345' },
+    fetchImpl: async () => new Response('upstream unavailable', { status: 500 }),
   });
   assert.equal(offline.ok, true);
   assert.equal(offline.source, 'protocol-local');
@@ -844,7 +850,11 @@ test('ingestClinicalData accepts bounded image data URLs while dropping invalid,
     text: DSQ_TEXT,
     locale: 'fr',
     images: [validPng, 'not-a-data-url', oversized, validJpeg],
-  }, { env: { OPENCODE_GO_API_KEY: 'sk-test-opencode-key-1234' }, fetchImpl });
+    imagesDeidentifiedConfirmed: true,
+  }, {
+    userAi: { provider: 'opencode-go', apiKey: 'sk-test-opencode-key-1234' },
+    fetchImpl,
+  });
 
   assert.equal(captured.length, 1);
   const userContent = captured[0].messages.find((message) => message.role === 'user').content;
@@ -852,6 +862,83 @@ test('ingestClinicalData accepts bounded image data URLs while dropping invalid,
   const images = userContent.filter((part) => part.type === 'image_url');
   assert.equal(images.length, 2, 'only the two valid images are forwarded');
   assert.deepEqual(images.map((part) => part.image_url.url), [validPng, validJpeg]);
+});
+
+test('vision safety: Functions and direct helpers require BYOK plus explicit crop confirmation', async () => {
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/lw8hLQAAAABJRU5ErkJggg==';
+  const apiRequest = (headers = {}) => new Request('https://pharmasoins.ca/api/ai/analyze', {
+    method: 'POST',
+    headers: { origin: 'https://pharmasoins.ca', 'content-type': 'application/json', ...headers },
+    body: JSON.stringify({ form: { locale: 'fr', answers: { reason: 'Éruption cutanée' } }, images: [png] }),
+  });
+
+  const analyzeNoByok = await analyzeOnRequest({ request: apiRequest(), env: {} });
+  assert.equal(analyzeNoByok.status, 403);
+  assert.equal((await analyzeNoByok.json()).code, 'vision-byok-required');
+
+  const byokHeaders = { 'x-ps-ai-provider': 'openai', 'x-ps-ai-key': 'sk-test-byok-key-12345' };
+  const analyzeNoCrop = await analyzeOnRequest({ request: apiRequest(byokHeaders), env: {} });
+  assert.equal(analyzeNoCrop.status, 400);
+  assert.equal((await analyzeNoCrop.json()).code, 'vision-crop-confirmation-required');
+
+  const assistRequest = (headers = {}) => new Request('https://pharmasoins.ca/api/ai/assist', {
+    method: 'POST',
+    headers: { origin: 'https://pharmasoins.ca', 'content-type': 'application/json', ...headers },
+    body: JSON.stringify({ mode: 'ingest-data', text: 'TA 128/82', images: [png] }),
+  });
+  const assistNoByok = await assistOnRequest({ request: assistRequest(), env: {} });
+  assert.equal(assistNoByok.status, 403);
+  assert.equal((await assistNoByok.json()).code, 'vision-byok-required');
+  const assistNoCrop = await assistOnRequest({ request: assistRequest(byokHeaders), env: {} });
+  assert.equal(assistNoCrop.status, 400);
+  assert.equal((await assistNoCrop.json()).code, 'vision-crop-confirmation-required');
+
+  const directAnalyze = await analyzeConsultation({ form: { locale: 'fr', answers: { reason: 'Éruption' } }, images: [png] });
+  assert.equal(directAnalyze.visionBlocked, true);
+  assert.equal(directAnalyze.visionBlockedReason, 'vision-byok-required');
+  const directAnalyzeCrop = await analyzeConsultation({
+    form: { locale: 'fr', answers: { reason: 'Éruption' } },
+    images: [png],
+  }, { env: { ALLOW_MANAGED_VISION: 'true' } });
+  assert.equal(directAnalyzeCrop.visionBlocked, true);
+  assert.equal(directAnalyzeCrop.visionBlockedReason, 'vision-crop-confirmation-required');
+
+  const directIngest = await ingestClinicalData({ text: 'TA 128/82', images: [png] });
+  assert.equal(directIngest.visionBlocked, true);
+  assert.equal(directIngest.visionBlockedReason, 'vision-byok-required');
+  const directIngestCrop = await ingestClinicalData({ text: 'TA 128/82', images: [png] }, {
+    env: { ALLOW_MANAGED_VISION: 'true' },
+  });
+  assert.equal(directIngestCrop.visionBlocked, true);
+  assert.equal(directIngestCrop.visionBlockedReason, 'vision-crop-confirmation-required');
+
+  // Direct BYOK calls without the crop attestation must forward a text-only payload.
+  const captured = [];
+  const mockFetch = async (_url, init) => {
+    captured.push(JSON.parse(init.body));
+    return new Response(JSON.stringify({ choices: [{ message: { content: '{}' } }] }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+  await analyzeConsultation({
+    form: { locale: 'fr', answers: { reason: 'Éruption' } },
+    images: [png],
+  }, {
+    userAi: { provider: 'openai', apiKey: 'sk-test-byok-key-12345' },
+    fetchImpl: mockFetch,
+  });
+  await ingestClinicalData({ text: 'TA 128/82', images: [png] }, {
+    userAi: { provider: 'openai', apiKey: 'sk-test-byok-key-12345' },
+    fetchImpl: mockFetch,
+  });
+  assert.equal(captured.length >= 1, true);
+  for (const body of captured) {
+    for (const message of body.messages ?? []) {
+      assert.equal(typeof message.content, 'string', 'blocked images must never become multimodal content');
+    }
+    assert.doesNotMatch(JSON.stringify(body), /data:image\//);
+  }
 });
 
 test('formatStructuredClinicalNote emits newline-separated S/O/A/P headers', () => {
@@ -2107,8 +2194,9 @@ test('AI provider enforces body-read timeout, cumulative multi-candidate deadlin
     const ingRes = await ingestClinicalData({
       text: 'TA 130/80 mmHg',
       images: ['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='],
+      imagesDeidentifiedConfirmed: true,
     }, {
-      env: { OPENCODE_GO_API_KEY: 'sk-ocg-ingest-123456' },
+      userAi: { provider: 'opencode-go', apiKey: 'sk-ocg-ingest-123456' },
       fetchImpl: async () => {
         ingestCalls += 1;
         return new Response('err', { status });

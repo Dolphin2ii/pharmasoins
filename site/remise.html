@@ -31,8 +31,8 @@
         <p id="apercu-subtext" class="note"></p>
         <div id="apercu-pin-box" hidden>
           <div class="field">
-            <label for="apercu-pin-input">NIP à 6 chiffres fourni par le patient</label>
-            <input id="apercu-pin-input" type="text" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="ex. 482910">
+            <label for="apercu-pin-input">Code d’accès fourni par le patient</label>
+            <input id="apercu-pin-input" type="text" inputmode="text" autocapitalize="characters" maxlength="20" autocomplete="off" placeholder="ex. K7M9-P4X2-Q8NR">
           </div>
           <div class="actions">
             <button type="button" id="apercu-pin-unlock" class="secondary">Afficher l’aperçu</button>
@@ -143,7 +143,7 @@
         <div class="handoff-qr-card">
           <canvas id="local-qr" class="handoff-qr" role="img"></canvas>
           <div id="local-pin-box" class="handoff-pin-box" hidden>
-            <p class="eyebrow">NIP</p>
+            <p class="eyebrow">Code d’accès (à conserver séparément de l’image)</p>
             <p id="local-pin-code" class="handoff-pin-code"></p>
           </div>
         </div>
