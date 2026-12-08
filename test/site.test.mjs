@@ -383,3 +383,18 @@ test('accessible instructions live on the agent page and the retired writer is g
   }
   await assert.rejects(fs.access(new URL('../site/writer.html', import.meta.url)));
 });
+
+test('relay server exposes every root-level ES module imported by intake, register and connexion', async () => {
+  const relayServer = await fs.readFile(new URL('../relay/server.mjs', import.meta.url), 'utf8');
+  for (const entry of ['intake.js', 'register.js', 'connexion.js']) {
+    const src = await fs.readFile(new URL(`../site/${entry}`, import.meta.url), 'utf8');
+    for (const match of src.matchAll(/^import\s+[^;]*?\s+from\s+'\/([^/']+\.js)'/gm)) {
+      const asset = match[1];
+      await fs.access(new URL(`../site/${asset}`, import.meta.url));
+      assert.ok(
+        relayServer.includes(`'${asset}'`) || relayServer.includes(`'/${asset}'`),
+        `relay/server.mjs must serve /${asset} imported by site/${entry}`,
+      );
+    }
+  }
+});
