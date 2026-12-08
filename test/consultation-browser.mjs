@@ -18,6 +18,7 @@ import { createCollecteApp } from '../clinical/collecte-http.mjs';
 import { ConsultationStore } from '../clinical/consultation/store.mjs';
 import { createConsultationService } from '../clinical/consultation/service.mjs';
 import { mountConsultation } from '../clinical/consultation/http.mjs';
+import { createStaffAuth } from '../clinical/consultation/staff-auth.mjs';
 import { createTestAssistantTransport, openingQuestion } from '../clinical/consultation/assistant.mjs';
 import { CATALOG } from '../clinical/consultation/i18n.mjs';
 import { createRequire } from 'node:module';
@@ -119,6 +120,7 @@ const app = createCollecteApp({
 });
 mountConsultation(app, {
   store: consultationStore, service: consultationService, staffAccounts,
+  staffAuth: createStaffAuth({ store: consultationStore, accounts: staffAccounts }),
   sessionKey, origin: LOCAL_ORIGIN, secureCookies: false,
   patientLimit: 5000, staffLimit: 5000, loginLimit: 500,
 });
@@ -157,7 +159,9 @@ const emergencyApp = createCollecteApp({
   origin: emergencyOrigin, secureCookies: false,
 });
 mountConsultation(emergencyApp, {
-  store: emergencyStore, service: emergencyService, staffAccounts, sessionKey,
+  store: emergencyStore, service: emergencyService, staffAccounts,
+  staffAuth: createStaffAuth({ store: emergencyStore, accounts: staffAccounts }),
+  sessionKey,
   origin: emergencyOrigin, secureCookies: false,
   patientLimit: 5000, staffLimit: 5000, loginLimit: 500,
 });

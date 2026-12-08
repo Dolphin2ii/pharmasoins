@@ -7,6 +7,7 @@ import { randomBytes, scryptSync } from 'node:crypto';
 import { ConsultationStore } from '../clinical/consultation/store.mjs';
 import { createConsultationService } from '../clinical/consultation/service.mjs';
 import { mountConsultation } from '../clinical/consultation/http.mjs';
+import { createStaffAuth } from '../clinical/consultation/staff-auth.mjs';
 
 const ORIGIN = 'https://aipharmagent.com';
 const PHARMACY = 'pharmacie-test-synthetique';
@@ -51,7 +52,9 @@ test('the next-action route refuses a technician, audit-logs a pharmacist and st
   };
   const app = express();
   mountConsultation(app, {
-    store, service, staffAccounts, sessionKey: randomBytes(32), origin: ORIGIN, secureCookies: false,
+    store, service, staffAccounts,
+    staffAuth: createStaffAuth({ store, accounts: staffAccounts }),
+    sessionKey: randomBytes(32), origin: ORIGIN, secureCookies: false,
   });
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');

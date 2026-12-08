@@ -4,6 +4,13 @@
 // and enforces SHA-256 hashed in-memory rate limits without ever storing raw phone/email/IP.
 import { sendDirectLinkEmail, emailConfigured, emailFrom } from '../../cloudflare/worker/consultation-email.mjs';
 import { sendDirectLinkSms, smsConfigured, normalizeSmsDestination } from '../../cloudflare/worker/consultation-sms.mjs';
+import {
+  normalizeRateKey,
+  releaseDurableRateLimit,
+  sha256Hex,
+  takeDurableRateLimit,
+  verifyTurnstile,
+} from '../../cloudflare/worker/pages-guard.mjs';
 
 const SECURITY_HEADERS = {
   'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
@@ -39,7 +46,6 @@ const GLOBAL_SMS_HOURLY_LIMIT = 150;
 const GLOBAL_EMAIL_HOURLY_LIMIT = 300;
 const MAX_RATE_LIMIT_ENTRIES = 2000;
 
-const UTF8 = new TextEncoder();
 const destSendLog = new Map();
 const ipSendLog = new Map();
 const globalSendLog = new Map();
@@ -53,11 +59,6 @@ function json(status, payload, extraHeaders = {}) {
       ...extraHeaders,
     },
   });
-}
-
-async function sha256Hex(value) {
-  const digest = await crypto.subtle.digest('SHA-256', UTF8.encode(String(value)));
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 function isLoopbackHost(hostname) {
@@ -96,10 +97,10 @@ function clientIpOf(request, isLoopback) {
 }
 
 function pruneRateMap(map, windowMs, now) {
-  for (const [key, timestamps] of map) {
-    const active = timestamps.filter((ts) => ts > now - windowMs);
+  for (const [key, entries] of map) {
+    const active = entries.filter((entry) => entry.ts > now - windowMs);
     if (active.length === 0) map.delete(key);
-    else if (active.length !== timestamps.length) map.set(key, active);
+    else if (active.length !== entries.length) map.set(key, active);
   }
   while (map.size > MAX_RATE_LIMIT_ENTRIES) {
     const oldestKey = map.keys().next().value;
@@ -108,11 +109,19 @@ function pruneRateMap(map, windowMs, now) {
   }
 }
 
-function recordTimestamp(map, key, windowMs, now) {
-  const existing = (map.get(key) ?? []).filter((ts) => ts > now - windowMs);
-  existing.push(now);
+function reserveMarker(map, key, windowMs, marker) {
+  const existing = (map.get(key) ?? []).filter((entry) => entry.ts > marker.ts - windowMs);
+  existing.push(marker);
   map.delete(key);
   map.set(key, existing);
+}
+
+function removeMarker(map, key, marker) {
+  const list = map.get(key);
+  if (!Array.isArray(list)) return;
+  const idx = list.indexOf(marker);
+  if (idx >= 0) list.splice(idx, 1);
+  if (list.length === 0) map.delete(key);
 }
 
 async function readBoundedJson(request, limit) {
@@ -224,27 +233,6 @@ function validDirectLinkUrl(rawUrl, expectedOrigin, maxLen = MAX_URL_LENGTH) {
   return null;
 }
 
-async function verifyTurnstile(secretKey, token, ip, fetchImpl) {
-  if (!secretKey || typeof token !== 'string' || !token.trim() || token.length > 2048) return false;
-  if (typeof fetchImpl !== 'function') return false;
-  try {
-    const res = await fetchImpl('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        secret: secretKey.trim(),
-        response: token.trim(),
-        ...(ip && ip !== 'public' ? { remoteip: ip } : {}),
-      }),
-    });
-    if (!res?.ok) return false;
-    const data = await res.json().catch(() => null);
-    return data?.success === true;
-  } catch {
-    return false;
-  }
-}
-
 export const onRequest = async ({ request, env = {}, fetchImpl = fetch }) => {
   const reqUrl = new URL(request.url);
   const loopback = isLoopbackHost(reqUrl.hostname);
@@ -331,7 +319,10 @@ export const onRequest = async ({ request, env = {}, fetchImpl = fetch }) => {
   const channelLiveConfigured = channel === 'sms'
     ? Boolean(smsConfigured(env))
     : Boolean(emailConfigured(env) && emailFrom(env));
-  const rawIp = clientIpOf(request, loopback);
+  if (!channelLiveConfigured && env?.CONSULTATION_PHARMACY_MODE !== 'isolated-fixtures') {
+    return json(503, { ok: false, code: channel === 'sms' ? 'sms-unavailable' : 'email-unavailable' });
+  }
+  const rawIp = normalizeRateKey(clientIpOf(request, loopback));
   if (channelLiveConfigured && !loopback) {
     const expectedToken = typeof env?.DIRECT_LINK_AUTH_TOKEN === 'string' ? env.DIRECT_LINK_AUTH_TOKEN.trim() : '';
     const presentedToken = request.headers.get('x-ps-direct-link-token')?.trim() ?? '';
@@ -345,46 +336,94 @@ export const onRequest = async ({ request, env = {}, fetchImpl = fetch }) => {
   }
 
   const now = Date.now();
-  pruneRateMap(destSendLog, DEST_WINDOW_MS, now);
-  pruneRateMap(ipSendLog, IP_WINDOW_MS, now);
-  pruneRateMap(globalSendLog, IP_WINDOW_MS, now);
-
   const destHash = await sha256Hex(`direct-link:dest:${channel}:${normalizedDest}`);
   const ipHash = await sha256Hex(`direct-link:ip:${channel}:${rawIp}`);
-
-  const recentDest = (destSendLog.get(destHash) ?? []).filter((ts) => ts > now - DEST_WINDOW_MS);
-  if (recentDest.length > 0) {
-    const latest = recentDest[recentDest.length - 1];
-    if (latest > now - DEST_COOLDOWN_MS) {
-      const retryAfterSec = Math.max(1, Math.ceil((latest + DEST_COOLDOWN_MS - now) / 1000));
-      return json(429, { ok: false, code: 'recipient-rate-limited', retryAfterSec }, { 'retry-after': String(retryAfterSec) });
-    }
-    if (recentDest.length >= DEST_WINDOW_LIMIT) {
-      const oldest = recentDest[0];
-      const retryAfterSec = Math.max(1, Math.ceil((oldest + DEST_WINDOW_MS - now) / 1000));
-      return json(429, { ok: false, code: 'recipient-rate-limited', retryAfterSec }, { 'retry-after': String(retryAfterSec) });
-    }
-  }
-
   const hourlyLimit = channel === 'sms' ? SMS_HOURLY_LIMIT : EMAIL_HOURLY_LIMIT;
-  const recentIp = (ipSendLog.get(ipHash) ?? []).filter((ts) => ts > now - IP_WINDOW_MS);
-  if (recentIp.length >= hourlyLimit) {
-    const oldest = recentIp[0];
-    const retryAfterSec = Math.max(1, Math.ceil((oldest + IP_WINDOW_MS - now) / 1000));
-    return json(429, { ok: false, code: 'pharmacy-rate-limited', retryAfterSec }, { 'retry-after': String(retryAfterSec) });
-  }
-
   const rawGlobalCap = channel === 'sms'
     ? Number(env?.DIRECT_LINK_MAX_SMS_PER_HOUR || GLOBAL_SMS_HOURLY_LIMIT)
     : Number(env?.DIRECT_LINK_MAX_EMAIL_PER_HOUR || GLOBAL_EMAIL_HOURLY_LIMIT);
   const globalLimit = Number.isFinite(rawGlobalCap) && rawGlobalCap > 0
     ? rawGlobalCap
     : (channel === 'sms' ? GLOBAL_SMS_HOURLY_LIMIT : GLOBAL_EMAIL_HOURLY_LIMIT);
-  const recentGlobal = (globalSendLog.get(channel) ?? []).filter((ts) => ts > now - IP_WINDOW_MS);
-  if (recentGlobal.length >= globalLimit) {
-    const oldest = recentGlobal[0];
-    const retryAfterSec = Math.max(1, Math.ceil((oldest + IP_WINDOW_MS - now) / 1000));
-    return json(429, { ok: false, code: 'pharmacy-rate-limited', retryAfterSec }, { 'retry-after': String(retryAfterSec) });
+
+  const db = env?.RATE_LIMIT_DB || env?.REMOTE_VAULT_DB || env?.CONSULTATION_DB;
+  let usedDurable = false;
+  const durableReserved = [];
+  const rollbackDurable = async () => {
+    for (const entry of durableReserved) {
+      await releaseDurableRateLimit(env, entry.bucket, entry.key, { windowMs: entry.windowMs, now });
+    }
+  };
+
+  if (typeof env?.RL?.limit === 'function' || typeof db?.prepare === 'function') {
+    const tiers = [
+      { bucket: `direct-link-dest-cd:${channel}`, key: destHash, limit: 1, windowMs: DEST_COOLDOWN_MS, code: 'recipient-rate-limited' },
+      { bucket: `direct-link-dest-win:${channel}`, key: destHash, limit: DEST_WINDOW_LIMIT, windowMs: DEST_WINDOW_MS, code: 'recipient-rate-limited' },
+      { bucket: `direct-link-ip:${channel}`, key: ipHash, limit: hourlyLimit, windowMs: IP_WINDOW_MS, code: 'pharmacy-rate-limited' },
+      { bucket: `direct-link-global:${channel}`, key: 'global', limit: globalLimit, windowMs: IP_WINDOW_MS, code: 'pharmacy-rate-limited' },
+    ];
+    for (const tier of tiers) {
+      const check = await takeDurableRateLimit(env, tier.bucket, tier.key, {
+        limit: tier.limit,
+        windowMs: tier.windowMs,
+        now,
+      });
+      if (check.backend === 'memory') {
+        usedDurable = false;
+        break;
+      }
+      usedDurable = true;
+      if (!check.allowed) {
+        await rollbackDurable();
+        return json(
+          429,
+          { ok: false, code: tier.code, retryAfterSec: check.retryAfterSec },
+          { 'retry-after': String(check.retryAfterSec) },
+        );
+      }
+      durableReserved.push(tier);
+    }
+  }
+
+  let memMarker = null;
+  if (!usedDurable) {
+    // Synchronous reserve-before-send closes concurrent check-then-act races inside the isolate.
+    pruneRateMap(destSendLog, DEST_WINDOW_MS, now);
+    pruneRateMap(ipSendLog, IP_WINDOW_MS, now);
+    pruneRateMap(globalSendLog, IP_WINDOW_MS, now);
+
+    const recentDest = (destSendLog.get(destHash) ?? []).filter((entry) => entry.ts > now - DEST_WINDOW_MS);
+    if (recentDest.length > 0) {
+      const latest = recentDest[recentDest.length - 1].ts;
+      if (latest > now - DEST_COOLDOWN_MS) {
+        const retryAfterSec = Math.max(1, Math.ceil((latest + DEST_COOLDOWN_MS - now) / 1000));
+        return json(429, { ok: false, code: 'recipient-rate-limited', retryAfterSec }, { 'retry-after': String(retryAfterSec) });
+      }
+      if (recentDest.length >= DEST_WINDOW_LIMIT) {
+        const oldest = recentDest[0].ts;
+        const retryAfterSec = Math.max(1, Math.ceil((oldest + DEST_WINDOW_MS - now) / 1000));
+        return json(429, { ok: false, code: 'recipient-rate-limited', retryAfterSec }, { 'retry-after': String(retryAfterSec) });
+      }
+    }
+
+    const recentIp = (ipSendLog.get(ipHash) ?? []).filter((entry) => entry.ts > now - IP_WINDOW_MS);
+    if (recentIp.length >= hourlyLimit) {
+      const oldest = recentIp[0].ts;
+      const retryAfterSec = Math.max(1, Math.ceil((oldest + IP_WINDOW_MS - now) / 1000));
+      return json(429, { ok: false, code: 'pharmacy-rate-limited', retryAfterSec }, { 'retry-after': String(retryAfterSec) });
+    }
+
+    const recentGlobal = (globalSendLog.get(channel) ?? []).filter((entry) => entry.ts > now - IP_WINDOW_MS);
+    if (recentGlobal.length >= globalLimit) {
+      const oldest = recentGlobal[0].ts;
+      const retryAfterSec = Math.max(1, Math.ceil((oldest + IP_WINDOW_MS - now) / 1000));
+      return json(429, { ok: false, code: 'pharmacy-rate-limited', retryAfterSec }, { 'retry-after': String(retryAfterSec) });
+    }
+
+    memMarker = { ts: now };
+    reserveMarker(destSendLog, destHash, DEST_WINDOW_MS, memMarker);
+    reserveMarker(ipSendLog, ipHash, IP_WINDOW_MS, memMarker);
+    reserveMarker(globalSendLog, channel, IP_WINDOW_MS, memMarker);
   }
 
   const cleanPharmacyName = typeof body.pharmacyName === 'string'
@@ -398,14 +437,16 @@ export const onRequest = async ({ request, env = {}, fetchImpl = fetch }) => {
     : await sendDirectLinkEmail(env, { to: normalizedDest, url: safeUrl, pharmacyName, locale }, fetchImpl);
 
   if (!sendResult?.ok) {
+    if (usedDurable) await rollbackDurable();
+    if (memMarker) {
+      removeMarker(destSendLog, destHash, memMarker);
+      removeMarker(ipSendLog, ipHash, memMarker);
+      removeMarker(globalSendLog, channel, memMarker);
+    }
     const code = String(sendResult?.code || `${channel}-failed`);
     const status = code.endsWith('-unavailable') ? 503 : (code.endsWith('-invalid') ? 400 : 502);
     return json(status, { ok: false, code });
   }
-
-  recordTimestamp(destSendLog, destHash, DEST_WINDOW_MS, now);
-  recordTimestamp(ipSendLog, ipHash, IP_WINDOW_MS, now);
-  recordTimestamp(globalSendLog, channel, IP_WINDOW_MS, now);
 
   return json(200, {
     ok: true,

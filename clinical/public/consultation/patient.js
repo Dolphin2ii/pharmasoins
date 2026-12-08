@@ -99,6 +99,7 @@ function authError(code) {
   const map = {
     'invalid-credentials': c().auth.wrong,
     'account-exists': c().auth.exists,
+    'registration-refused': c().auth.exists,
     'weak-password': c().auth.weak,
     'invalid-email': c().auth.invalidEmail,
     'mail-unavailable': c().auth.noMail,

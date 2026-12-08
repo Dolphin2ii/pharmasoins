@@ -7,13 +7,14 @@ import {
   apiJson,
   checkSameOriginPost,
   clientIpFromRequest,
+  enforceTurnstileIfConfigured,
   readBoundedJsonWithSize,
-  takeRateLimit,
+  takeDurableRateLimit,
 } from '../../../cloudflare/worker/pages-guard.mjs';
 
 const MAX_BODY_BYTES = 16 * 1024;
 
-export const onRequest = async ({ request, env }) => {
+export const onRequest = async ({ request, env, fetchImpl = fetch }) => {
   if (request.method !== 'POST') {
     return apiJson(405, { ok: false, code: 'method-not-allowed' });
   }
@@ -21,7 +22,7 @@ export const onRequest = async ({ request, env }) => {
   if (!originCheck.ok) {
     return apiJson(403, { ok: false, code: originCheck.code });
   }
-  const rl = takeRateLimit('places-detail', clientIpFromRequest(request), { limit: 15 });
+  const rl = await takeDurableRateLimit(env, 'places-detail', clientIpFromRequest(request), { limit: 15 });
   if (!rl.allowed) {
     return apiJson(429, { ok: false, code: 'rate-limited' }, { 'retry-after': String(rl.retryAfterSec) });
   }
@@ -31,7 +32,22 @@ export const onRequest = async ({ request, env }) => {
   } catch (err) {
     return apiJson(err?.message === 'body-too-large' ? 413 : 400, { ok: false, code: err?.message || 'body-invalid' });
   }
-  const upstream = await placesDetail(env ?? {}, body, fetch);
+  const turnstile = await enforceTurnstileIfConfigured(request, env, body?.turnstileToken, { fetchImpl });
+  if (!turnstile.ok) {
+    return apiJson(403, { ok: false, code: turnstile.code });
+  }
+  const globalCap = Math.max(1, Number(env?.GLOBAL_PLACES_HOURLY_LIMIT) || 600);
+  const grl = await takeDurableRateLimit(env, 'places-global', 'global', {
+    limit: globalCap,
+    windowMs: 3_600_000,
+  });
+  if (!grl.allowed) {
+    return apiJson(429, { ok: false, code: 'rate-limited' }, { 'retry-after': String(grl.retryAfterSec) });
+  }
+  const cleanBody = body && typeof body === 'object' && !Array.isArray(body) && 'turnstileToken' in body
+    ? (({ turnstileToken: _t, ...rest }) => rest)(body)
+    : body;
+  const upstream = await placesDetail(env ?? {}, cleanBody, fetch);
   const text = await upstream.text();
   return new Response(text, {
     status: upstream.status,

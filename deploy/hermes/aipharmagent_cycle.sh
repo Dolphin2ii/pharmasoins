@@ -17,16 +17,40 @@
 # the schedule). A paused job or an accidental run then still defers instead of claiming a conversion.
 set -uo pipefail
 
-REPO="${AIPHARM_REPO:-/root/aipharmagent-cg}"
+REPO="${AIPHARM_REPO:-/opt/aipharmagent-cg}"
+case "$REPO" in
+  /opt/aipharmagent-cg|/tmp/opencode/*) ;;
+  *)
+    echo "aipharmagent cycle: refused AIPHARM_REPO outside /opt/aipharmagent-cg" >&2
+    exit 2
+    ;;
+esac
+case "$REPO" in
+  *..*)
+    echo "aipharmagent cycle: refused traversal in AIPHARM_REPO" >&2
+    exit 2
+    ;;
+esac
 if [ ! -f "$REPO/scripts/foundation-cycle.mjs" ]; then
   echo "aipharmagent cycle: entrypoint missing at $REPO/scripts/foundation-cycle.mjs" >&2
   exit 2
 fi
 if [ -r "$REPO/.env" ]; then
-  set -a
-  # shellcheck disable=SC1091
-  . "$REPO/.env"
-  set +a
+  # Data-only parser: never source or eval an environment file as shell code.
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    case "$line" in
+      ''|'#'*) continue ;;
+    esac
+    if [[ "$line" =~ ^(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then
+      key="${BASH_REMATCH[2]}"
+      val="${BASH_REMATCH[3]}"
+      if [[ "$val" =~ ^\"(.*)\"$ ]] || [[ "$val" =~ ^\'(.*)\'$ ]]; then
+        val="${BASH_REMATCH[1]}"
+      fi
+      export "$key=$val"
+    fi
+  done < "$REPO/.env"
 fi
 export AIPHARM_HERMES_CONVERT="${AIPHARM_HERMES_CONVERT:-hermes}"
 # Two conversions per run: 2 * 420 s worst case stays under the 900 s collect.mjs stage cap.

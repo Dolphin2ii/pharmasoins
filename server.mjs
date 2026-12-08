@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { createHash, timingSafeEqual } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { isIP } from "node:net";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -44,11 +45,38 @@ const ALLOWED_HOSTS = (process.env.AIPHARM_ALLOWED_HOSTS || "127.0.0.1,localhost
   .split(",").map((host) => host.trim()).filter(Boolean);
 if (HOST && !ALLOWED_HOSTS.includes(HOST)) ALLOWED_HOSTS.push(HOST);
 
-const TRUSTED_PROXY_IPS = new Set([
-  "127.0.0.1",
-  "::1",
-  "::ffff:127.0.0.1",
-]);
+function trustedProxySet() {
+  return new Set(
+    (process.env.AIPHARM_TRUSTED_PROXIES || "127.0.0.1,::1,::ffff:127.0.0.1")
+      .split(",")
+      .map((ip) => ip.trim())
+      .filter(Boolean),
+  );
+}
+
+function mcpProxySecret() {
+  return (process.env.AIPHARM_MCP_PROXY_SECRET || process.env.MCP_PROXY_SECRET || "").trim();
+}
+
+function normalizeIpKey(rawIp) {
+  let s = String(rawIp ?? "").trim().toLowerCase();
+  if (!s) return "anon";
+  const zoneIdx = s.indexOf("%");
+  if (zoneIdx > 0) s = s.slice(0, zoneIdx);
+  const v4Mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(s);
+  if (v4Mapped) return v4Mapped[1];
+  if (!isIP(s)) return s;
+  if (!s.includes(":")) return s;
+  const halves = s.split("::");
+  if (halves.length > 2) return s;
+  const left = halves[0] ? halves[0].split(":").filter(Boolean) : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(":").filter(Boolean) : [];
+  const missing = halves.length === 2 ? 8 - (left.length + right.length) : 0;
+  if (missing < 0 || (halves.length === 1 && left.length !== 8)) return s;
+  const groups = [...left, ...Array(missing).fill("0"), ...right];
+  if (groups.length !== 8) return s;
+  return `${groups.slice(0, 4).map((g) => g.padStart(4, "0")).join(":")}::/64`;
+}
 
 function publicReadEnabled() {
   return process.env.AIPHARM_PUBLIC_READ !== "false";
@@ -76,17 +104,20 @@ function clientKey(req, token) {
     return `tok:${createHash("sha256").update(token).digest("hex").slice(0, 16)}`;
   }
   const remote = req.socket?.remoteAddress || "anon";
-  if (TRUSTED_PROXY_IPS.has(remote)) {
-    const rawForwarded =
-      req.headers["x-pharmasoins-client-ip"]
+  if (trustedProxySet().has(remote)) {
+    const expectedSecret = mcpProxySecret();
+    const proxySecretOk = Boolean(
+      expectedSecret && sameToken(String(req.headers["x-pharmasoins-proxy-secret"] || ""), expectedSecret),
+    );
+    const rawForwarded = (proxySecretOk ? req.headers["x-pharmasoins-client-ip"] : null)
       || req.headers["cf-connecting-ip"]
       || req.headers["x-real-ip"];
     if (typeof rawForwarded === "string") {
       const candidate = rawForwarded.split(",")[0].trim();
-      if (/^[0-9a-fA-F:.]{2,64}$/.test(candidate)) return `ip:${candidate}`;
+      if (isIP(candidate)) return `ip:${normalizeIpKey(candidate)}`;
     }
   }
-  return `ip:${remote}`;
+  return `ip:${normalizeIpKey(remote)}`;
 }
 
 function takeSlot() {
@@ -125,7 +156,10 @@ async function dkgQuery(sparql, contextGraphId = GRAPH_ID) {
     });
     const text = await res.text();
     const payload = text ? JSON.parse(text) : {};
-    if (!res.ok) throw new Error(`DKG ${res.status}: ${text.slice(0, 300)}`);
+    if (!res.ok) {
+      console.error(`[mcp] DKG upstream status ${res.status}`);
+      throw new Error("DKG upstream query failed");
+    }
     return payload;
   } finally {
     clearTimeout(timer);
@@ -352,14 +386,19 @@ function authorizeRead(req, res, { readerTok, ownerTok }) {
 function sendApiError(res, err) {
   const message = String(err?.message || "Clinical knowledge search failed");
   if (/Query capacity exceeded/i.test(message)) {
-    res.status(429).json({ error: message });
+    res.status(429).json({ error: "Query capacity exceeded; retry later" });
     return;
   }
-  if (/Patient-identifying information|Invalid /i.test(message)) {
-    res.status(400).json({ error: message });
+  if (/Patient-identifying information/i.test(message)) {
+    res.status(400).json({ error: "Patient-identifying information is not permitted" });
     return;
   }
-  res.status(503).json({ error: message });
+  if (/^Invalid /i.test(message)) {
+    res.status(400).json({ error: "Invalid request parameters" });
+    return;
+  }
+  console.error("[mcp] api error:", err?.name || "Error", message.slice(0, 120));
+  res.status(503).json({ error: "Clinical knowledge search temporarily unavailable" });
 }
 
 const CLINICAL_SEARCH_BODY_SCHEMA = z.object({
@@ -567,7 +606,10 @@ function createApp() {
       await server.connect(transport);
       await authStore.run({ key: clientKey(req, token) }, () => transport.handleRequest(req, res, req.body));
     } catch (error) {
-      if (!res.headersSent) res.status(500).json({ error: error.message || "mcp failed" });
+      console.error("[mcp] transport error:", error?.name || "Error");
+      if (!res.headersSent) {
+        res.status(500).json({ jsonrpc: "2.0", error: { code: -32603, message: "Internal error" }, id: null });
+      }
     }
   });
   app.use("/mcp", (err, _req, res, next) => {

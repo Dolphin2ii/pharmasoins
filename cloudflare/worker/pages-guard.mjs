@@ -14,6 +14,33 @@ export const API_SECURITY_HEADERS = Object.freeze({
 
 const MAX_RATE_BUCKETS = 5000;
 const rateBuckets = new Map();
+const UTF8 = new TextEncoder();
+
+export async function sha256Hex(value) {
+  const digest = await crypto.subtle.digest('SHA-256', UTF8.encode(String(value)));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export function normalizeRateKey(rawKey) {
+  const raw = String(rawKey ?? '').trim();
+  if (!raw) return 'unknown';
+  let s = raw.toLowerCase();
+  if (s.startsWith('[') && s.endsWith(']')) s = s.slice(1, -1);
+  const zoneIdx = s.indexOf('%');
+  if (zoneIdx > 0) s = s.slice(0, zoneIdx);
+  const v4Mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(s);
+  if (v4Mapped) return v4Mapped[1];
+  if (!s.includes(':') || !/^[0-9a-f:]+$/i.test(s)) return raw;
+  const halves = s.split('::');
+  if (halves.length > 2) return raw;
+  const left = halves[0] ? halves[0].split(':').filter(Boolean) : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(':').filter(Boolean) : [];
+  const missing = halves.length === 2 ? 8 - (left.length + right.length) : 0;
+  if (missing < 0 || (halves.length === 1 && left.length !== 8)) return raw;
+  const groups = [...left, ...Array(missing).fill('0'), ...right];
+  if (groups.length !== 8 || groups.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return raw;
+  return `${groups.slice(0, 4).map((g) => g.padStart(4, '0')).join(':')}::/64`;
+}
 
 export function resetPagesRateLimits() {
   for (const bucket of rateBuckets.values()) bucket.clear();
@@ -51,6 +78,7 @@ export function clientIpFromRequest(request) {
 export function takeRateLimit(bucketName, key, { limit, windowMs = 60_000, now = Date.now() } = {}) {
   const maxHits = Math.max(1, Number(limit) || 1);
   const winMs = Math.max(1000, Number(windowMs) || 60_000);
+  const normKey = normalizeRateKey(key);
   let bucket = rateBuckets.get(bucketName);
   if (!bucket) {
     bucket = new Map();
@@ -69,17 +97,143 @@ export function takeRateLimit(bucketName, key, { limit, windowMs = 60_000, now =
       bucket.delete(oldest);
     }
   }
-  const existing = (bucket.get(key) ?? []).filter((ts) => ts > cutoff);
+  const existing = (bucket.get(normKey) ?? []).filter((ts) => ts > cutoff);
   if (existing.length >= maxHits) {
     const oldestActive = existing[0] ?? now;
     const retryAfterSec = Math.max(1, Math.ceil((oldestActive + winMs - now) / 1000));
-    bucket.set(key, existing);
+    bucket.set(normKey, existing);
     return { allowed: false, retryAfterSec };
   }
   existing.push(now);
-  bucket.delete(key);
-  bucket.set(key, existing);
+  bucket.delete(normKey);
+  bucket.set(normKey, existing);
   return { allowed: true, retryAfterSec: 0 };
+}
+
+async function durableBucketKey(bucketName, normKey) {
+  const raw = `${String(bucketName ?? '')}:${normKey}`;
+  if (raw.length <= 160) return raw;
+  return `${String(bucketName ?? '').slice(0, 64)}:${await sha256Hex(normKey)}`;
+}
+
+export async function takeDurableRateLimit(env, bucketName, key, { limit, windowMs = 60_000, now = Date.now() } = {}) {
+  const maxHits = Math.max(1, Number(limit) || 1);
+  const winMs = Math.max(1000, Number(windowMs) || 60_000);
+  const normKey = normalizeRateKey(key);
+
+  if (typeof env?.RL?.limit === 'function') {
+    try {
+      const res = await env.RL.limit({ key: `${bucketName}:${normKey}` });
+      const allowed = Boolean(res?.success);
+      return {
+        allowed,
+        retryAfterSec: allowed ? 0 : Math.max(1, Math.ceil(winMs / 1000)),
+        backend: 'cf-ratelimit',
+      };
+    } catch { /* fall through to D1 / memory */ }
+  }
+
+  const db = env?.RATE_LIMIT_DB || env?.REMOTE_VAULT_DB || env?.CONSULTATION_DB;
+  if (typeof db?.prepare === 'function') {
+    try {
+      const bucketKey = await durableBucketKey(bucketName, normKey);
+      const row = await db.prepare(`
+        INSERT INTO api_rate_limits (bucket_key, window_start, count, expires_at)
+        VALUES (?1, ?2, 1, ?3)
+        ON CONFLICT(bucket_key) DO UPDATE SET
+          count = CASE WHEN expires_at <= ?2 THEN 1 ELSE count + 1 END,
+          window_start = CASE WHEN expires_at <= ?2 THEN ?2 ELSE window_start END,
+          expires_at = CASE WHEN expires_at <= ?2 THEN ?3 ELSE expires_at END
+        RETURNING count, expires_at
+      `).bind(bucketKey, now, now + winMs).first();
+      const count = Number(row?.count ?? 1);
+      const expiresAt = Number(row?.expires_at ?? (now + winMs));
+      if (count > maxHits) {
+        return {
+          allowed: false,
+          retryAfterSec: Math.max(1, Math.ceil((expiresAt - now) / 1000)),
+          backend: 'd1',
+        };
+      }
+      return { allowed: true, retryAfterSec: 0, backend: 'd1' };
+    } catch (err) {
+      if (!/no such table/i.test(String(err?.message ?? ''))) {
+        throw err;
+      }
+    }
+  }
+
+  return { ...takeRateLimit(bucketName, normKey, { limit: maxHits, windowMs: winMs, now }), backend: 'memory' };
+}
+
+export async function releaseDurableRateLimit(env, bucketName, key, { windowMs = 60_000, now = Date.now() } = {}) {
+  const winMs = Math.max(1000, Number(windowMs) || 60_000);
+  const normKey = normalizeRateKey(key);
+  const db = env?.RATE_LIMIT_DB || env?.REMOTE_VAULT_DB || env?.CONSULTATION_DB;
+  if (typeof db?.prepare === 'function') {
+    try {
+      const bucketKey = await durableBucketKey(bucketName, normKey);
+      await db.prepare(
+        'UPDATE api_rate_limits SET count = MAX(0, count - 1) WHERE bucket_key = ?1 AND expires_at > ?2',
+      ).bind(bucketKey, now).run();
+      return;
+    } catch (err) {
+      if (!/no such table/i.test(String(err?.message ?? ''))) {
+        throw err;
+      }
+    }
+  }
+  const bucket = rateBuckets.get(bucketName);
+  const list = bucket?.get(normKey)?.filter((ts) => ts > now - winMs);
+  if (Array.isArray(list) && list.length > 0) {
+    list.pop();
+    if (list.length === 0) bucket.delete(normKey);
+    else bucket.set(normKey, list);
+  }
+}
+
+export async function verifyTurnstile(secretKey, token, ip, fetchImpl = fetch) {
+  const secret = typeof secretKey === 'string' ? secretKey.trim() : '';
+  const cleanToken = typeof token === 'string' ? token.trim() : '';
+  if (!secret || !/^[A-Za-z0-9._-]{1,2048}$/.test(cleanToken)) return false;
+  if (typeof fetchImpl !== 'function') return false;
+  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctrl && typeof setTimeout === 'function' ? setTimeout(() => ctrl.abort(), 5000) : null;
+  try {
+    const params = new URLSearchParams({
+      secret,
+      response: cleanToken,
+    });
+    const cleanIp = typeof ip === 'string' ? ip.trim() : '';
+    if (cleanIp && cleanIp !== 'unknown' && cleanIp !== 'public') {
+      params.set('remoteip', cleanIp);
+    }
+    const res = await fetchImpl('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: params,
+      ...(ctrl ? { signal: ctrl.signal } : {}),
+    });
+    if (!res?.ok) return false;
+    const data = await res.json().catch(() => null);
+    return data?.success === true;
+  } catch {
+    return false;
+  } finally {
+    if (timer && typeof clearTimeout === 'function') clearTimeout(timer);
+  }
+}
+
+export async function enforceTurnstileIfConfigured(request, env, token, { fetchImpl = fetch, bypass = false } = {}) {
+  const secret = typeof env?.TURNSTILE_SECRET_KEY === 'string' ? env.TURNSTILE_SECRET_KEY.trim() : '';
+  if (bypass || !secret) return { ok: true };
+  if (env?.CONSULTATION_PHARMACY_MODE === 'isolated-fixtures') return { ok: true };
+  try {
+    if (isLoopbackHost(new URL(request.url).hostname)) return { ok: true };
+  } catch { /* ignore */ }
+  const candidate = token ?? request.headers.get('x-ps-turnstile-token');
+  const ok = await verifyTurnstile(secret, candidate, clientIpFromRequest(request), fetchImpl);
+  return ok ? { ok: true } : { ok: false, code: 'auth-required' };
 }
 
 export function hasByokCredentialsInput(headers, body = null) {

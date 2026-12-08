@@ -680,3 +680,50 @@ test("searchProtocols, search_protocols MCP tool, and GET /api/protocols paginat
     await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
   }
 });
+
+test("Security Wave 1 (M17/M18): server.mjs sanitizes DKG/API errors and gates x-pharmasoins-client-ip on MCP_PROXY_SECRET", async () => {
+  const { clearPharmasoinsGraphCache } = await import("../pharmasoins-graph.mjs");
+  const prevSecret = process.env.AIPHARM_MCP_PROXY_SECRET;
+  process.env.AIPHARM_MCP_PROXY_SECRET = "proxy-secret-wave1";
+  const originalFetch = global.fetch;
+  global.fetch = async (url, opts) => {
+    if (!String(url).includes("/api/query")) return originalFetch(url, opts);
+    return new Response("SQLITE_SECRET_PATH /srv/private/dkg error", { status: 500 });
+  };
+  const server = await appServer();
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const apiErrRes = await fetch(`${base}/api/clinical-search`, {
+      method: "POST",
+      headers: { authorization: "Bearer test-reader-token", "content-type": "application/json" },
+      body: JSON.stringify({ query: "pharyngite", includeCatalog: false }),
+    });
+    assert.equal(apiErrRes.status, 503);
+    const apiErrText = await apiErrRes.text();
+    assert.doesNotMatch(apiErrText, /\/srv\/private|SQLITE_SECRET_PATH|DKG 500/);
+    assert.equal(JSON.parse(apiErrText).error, "Clinical knowledge search temporarily unavailable");
+
+    // Spoofed x-pharmasoins-client-ip without matching secret falls back to trusted cf-connecting-ip / socket IP,
+    // so varying spoofed x-pharmasoins-client-ip cannot bypass the 60/min public limit.
+    let seen429 = false;
+    for (let i = 0; i < 65; i += 1) {
+      const r = await fetch(`${base}/api/protocols?limit=5`, {
+        headers: {
+          "cf-connecting-ip": "2001:db8:0:1::" + (i + 1).toString(16),
+          "x-pharmasoins-client-ip": `203.0.113.${(i % 200) + 1}`,
+        },
+      });
+      if (r.status === 429) {
+        seen429 = true;
+        break;
+      }
+    }
+    assert.equal(seen429, true, "unauthenticated x-pharmasoins-client-ip and /64 IPv6 rotation must share the same /64 bucket");
+  } finally {
+    if (prevSecret === undefined) delete process.env.AIPHARM_MCP_PROXY_SECRET;
+    else process.env.AIPHARM_MCP_PROXY_SECRET = prevSecret;
+    clearPharmasoinsGraphCache();
+    global.fetch = originalFetch;
+    await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+  }
+});

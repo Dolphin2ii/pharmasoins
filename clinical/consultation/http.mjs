@@ -13,7 +13,7 @@ import { STAFF_PL67 } from './staff-pl67.mjs';
 import { TURN_CAP, loadInstructions } from './assistant.mjs';
 import { escapeHtml, renderPrintBody } from './print-document.mjs';
 import { qrMatrix } from '../qr.mjs';
-import { verifyStaffPassword } from '../collecte-http.mjs';
+import { normalizeIpKey, verifyStaffPassword } from '../collecte-http.mjs';
 import { DEFAULT_ENVIRONMENT, environmentStatus, resolveNonclinicalEnvironment } from '../shared/environment.mjs';
 
 const PATIENT_COOKIE = 'consultation_patient';
@@ -42,14 +42,15 @@ const RAMQ_MODULE = fileURLToPath(new URL('../shared/ramq.mjs', import.meta.url)
 function clientKey(req) {
   const peer = String(req.socket?.remoteAddress || '');
   const forwarded = req.headers?.['x-real-ip'];
-  return TRUSTED_PROXIES.has(peer) && typeof forwarded === 'string' && isIP(forwarded) ? forwarded : (peer || 'unknown');
+  const raw = TRUSTED_PROXIES.has(peer) && typeof forwarded === 'string' && isIP(forwarded) ? forwarded : peer;
+  return normalizeIpKey(raw);
 }
 
 export function createConsultationApp({
   store, service, staffAccounts, staffVerifyMiss = null, sessionKey, origin = 'https://aipharmagent.com',
   relayOrigin = null,
   now = () => new Date(), secureCookies = true, loginLimit = 10, patientLimit = 120, staffLimit = 300,
-  backupLimit = 12, intake = null, profile = null, analytics = null, staffAuth = null,
+  backupLimit = 12, staffIdleTtlMs = 30 * 60 * 1000, intake = null, profile = null, analytics = null, staffAuth = null,
   environment = DEFAULT_ENVIRONMENT, mfaRequired = false,
 } = {}) {
   if (!store || typeof store.tx !== 'function') throw new Error('Consultation store required');
@@ -57,7 +58,7 @@ export function createConsultationApp({
   if (!isObject(staffAccounts) || Object.keys(staffAccounts).length === 0) throw new Error('Staff accounts required');
   for (const [username, account] of Object.entries(staffAccounts)) {
     if (!isObject(account) || typeof account.pharmacyId !== 'string') throw new Error('Staff account/pharmacy required');
-    if (typeof account.verify !== 'function' && (typeof account.hash !== 'string' || !account.hash.includes(':'))) {
+    if (typeof account.verify !== 'function' && (typeof account.hash !== 'string' || (!account.hash.includes(':') && !account.hash.startsWith('scrypt$')))) {
       throw new Error('Staff credential hash required');
     }
     if (!username || username.length > 60) throw new Error('Invalid staff username');
@@ -70,6 +71,9 @@ export function createConsultationApp({
   const environmentName = resolveNonclinicalEnvironment({
     configured: environment, fromEnv: process.env.AIPHARM_ENV,
   });
+  if (!staffAuth || typeof staffAuth.get !== 'function') {
+    throw new Error('Staff auth authority required');
+  }
 
   const patientKey = createHmac('sha256', sessionKey).update('aipharmagent-consultation-patient-session-v1').digest();  const staffKey = createHmac('sha256', sessionKey).update('aipharmagent-consultation-staff-session-v1').digest();
   // A second-factor challenge is a short-lived signed claim, never a staff session cookie.
@@ -77,6 +81,27 @@ export function createConsultationApp({
   const MFA_CHALLENGE_TTL_MS = 5 * 60 * 1000;
   const buckets = new Map();
   const router = express.Router();
+  const originHost = (() => {
+    try { return new URL(origin).hostname.toLowerCase(); } catch { return ''; }
+  })();
+  const allowedHosts = new Set([originHost, '127.0.0.1', 'localhost', '::1'].filter(Boolean));
+  router.use((req, res, next) => {
+    const rawHost = String(req.headers.host || '').trim().toLowerCase();
+    let hostname = '';
+    if (rawHost.startsWith('[')) {
+      const end = rawHost.indexOf(']');
+      const tail = end > 1 ? rawHost.slice(end + 1) : '';
+      if (end > 1 && (tail === '' || /^:\d+$/.test(tail))) hostname = rawHost.slice(1, end);
+    } else if (rawHost) {
+      const idx = rawHost.indexOf(':');
+      if (idx === -1) hostname = rawHost;
+      else if (/^\d+$/.test(rawHost.slice(idx + 1))) hostname = rawHost.slice(0, idx);
+    }
+    if (!hostname || !allowedHosts.has(hostname)) {
+      return res.status(421).type('application/json').send(JSON.stringify({ ok: false, code: 'host-refused' }));
+    }
+    next();
+  });
 
   const sign = (value, key) => createHmac('sha256', key).update(value).digest('base64url');
   const patientCookieValue = (token) => `${token}.${sign(token, patientKey)}`;
@@ -128,10 +153,9 @@ export function createConsultationApp({
   const resolveStaff = (name) => (staffAuth
     ? staffAuth.get(name)
     : (Object.hasOwn(staffAccounts, name) ? { ...staffAccounts[name], disabled: false, epoch: 0 } : null));
-  // Clinical and administrative authority are separate capabilities. When this deployment has a local
-  // account authority, an action listed as pharmacist-only is enforced here on the server: a technician
-  // keeps the preparatory workflow and the UI only hides/disables what it cannot do.
-  const strictRoles = Boolean(staffAuth);
+  // Clinical and administrative authority are separate capabilities. Actions listed as pharmacist-only
+  // are enforced here on the server fail-closed; a technician keeps the preparatory workflow.
+  const strictRoles = true;
   const isPharmacist = (session) => resolveStaff(session.uid)?.role === 'pharmacist';
 
   function readStaff(req) {
@@ -151,6 +175,10 @@ export function createConsultationApp({
     if (!account || account.disabled || account.pharmacyId !== session.pid) return null;
     if (Number(session.ep) !== Number(account.epoch)) return null;
     if (store.isStaffSessionRevoked(session.sid)) return null;
+    if (typeof store.touchStaffSession === 'function'
+      && !store.touchStaffSession(session.sid, now().getTime(), staffIdleTtlMs, session.exp)) {
+      return null;
+    }
     return session;
   }
 
@@ -233,26 +261,36 @@ export function createConsultationApp({
 
   // Buckets live in SQLite so a restart does not wipe login/MFA throttling; a read-only volume falls
   // back to the in-memory map instead of failing open silently.
-  function rateLimited(req, res, bucket, limit) {
+  function rateLimited(req, res, bucket, limit, { key: customKey = null, windowMs = 60_000 } = {}) {
     const at = Date.now();
-    const key = `${bucket}:${clientKey(req)}`;
+    const key = customKey ? `${bucket}:${customKey}` : `${bucket}:${clientKey(req)}`;
     let limited;
     try {
       limited = typeof store.rateLimited === 'function'
-        ? store.rateLimited({ key, limit, windowMs: 60_000, atMs: at })
+        ? store.rateLimited({ key, limit, windowMs, atMs: at })
         : null;
     } catch {
       limited = null;
     }
     if (limited === null) {
-      if (buckets.size > 1000) for (const [entry, value] of buckets) if (value.until <= at) buckets.delete(entry);
+      if (!buckets.has(key) && buckets.size >= 2000) {
+        for (const [entry, value] of buckets) {
+          if (value.until <= at) buckets.delete(entry);
+        }
+        while (buckets.size >= 2000) {
+          const oldest = buckets.keys().next().value;
+          if (oldest === undefined) break;
+          buckets.delete(oldest);
+        }
+      }
       const current = buckets.get(key);
-      const slot = !current || current.until <= at ? { count: 0, until: at + 60_000 } : current;
-      if (slot.count >= limit || buckets.size >= 2000) {
+      const slot = !current || current.until <= at ? { count: 0, until: at + windowMs } : current;
+      if (slot.count >= limit) {
         json(res, 429, { ok: false, code: 'rate-limited' });
         return true;
       }
       slot.count += 1;
+      buckets.delete(key);
       buckets.set(key, slot);
       return false;
     }
@@ -296,7 +334,10 @@ export function createConsultationApp({
     return { action, objectType: 'list', objectId: null, patientId: null };
   }
 
-  const originAllowed = (req) => req.headers.origin === undefined || req.headers.origin === origin;
+  const originAllowed = (req) => (
+    req.headers.origin === origin
+    || (req.headers.origin === undefined && req.headers['sec-fetch-site'] === 'same-origin')
+  );
 
   // A scannable QR is rendered by the existing encoder; the SVG is data-URL only, so the image needs
   // no third-party request and the capability travels in the fragment, never in a server URL.
@@ -356,22 +397,34 @@ export function createConsultationApp({
     };
   }
 
-  router.post('/api/accounts/register', (req, res) => {
-    if (rateLimited(req, res, 'register', loginLimit)) return;
-    if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
-    const body = isObject(req.body) ? req.body : {};
-    const result = service.register({ email: body.email, password: body.password, locale: body.locale });
-    if (result.ok) res.append('Set-Cookie', cookie(PATIENT_COOKIE, patientCookieValue(result.token), Math.floor(SESSION_TTL_MS / 1000)));
-    return json(res, statusFor(result), result.ok ? { ok: true, csrf: result.csrf, account: result.account } : result);
+  router.post('/api/accounts/register', async (req, res, next) => {
+    try {
+      if (rateLimited(req, res, 'register', loginLimit)) return;
+      if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
+      const body = isObject(req.body) ? req.body : {};
+      const result = typeof service.registerAsync === 'function'
+        ? await service.registerAsync({ email: body.email, password: body.password, locale: body.locale })
+        : service.register({ email: body.email, password: body.password, locale: body.locale });
+      if (result.ok) res.append('Set-Cookie', cookie(PATIENT_COOKIE, patientCookieValue(result.token), Math.floor(SESSION_TTL_MS / 1000)));
+      return json(res, statusFor(result), result.ok ? { ok: true, csrf: result.csrf, account: result.account } : result);
+    } catch (error) {
+      next(error);
+    }
   });
 
-  router.post('/api/accounts/login', (req, res) => {
-    if (rateLimited(req, res, 'login', loginLimit)) return;
-    if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
-    const body = isObject(req.body) ? req.body : {};
-    const result = service.login({ email: body.email, password: body.password });
-    if (result.ok) res.append('Set-Cookie', cookie(PATIENT_COOKIE, patientCookieValue(result.token), Math.floor(SESSION_TTL_MS / 1000)));
-    return json(res, statusFor(result), result.ok ? { ok: true, csrf: result.csrf, account: result.account } : result);
+  router.post('/api/accounts/login', async (req, res, next) => {
+    try {
+      if (rateLimited(req, res, 'login', loginLimit)) return;
+      if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
+      const body = isObject(req.body) ? req.body : {};
+      const result = typeof service.loginAsync === 'function'
+        ? await service.loginAsync({ email: body.email, password: body.password })
+        : service.login({ email: body.email, password: body.password });
+      if (result.ok) res.append('Set-Cookie', cookie(PATIENT_COOKIE, patientCookieValue(result.token), Math.floor(SESSION_TTL_MS / 1000)));
+      return json(res, statusFor(result), result.ok ? { ok: true, csrf: result.csrf, account: result.account } : result);
+    } catch (error) {
+      next(error);
+    }
   });
 
   router.post('/api/accounts/logout', (req, res) => {
@@ -517,11 +570,15 @@ export function createConsultationApp({
 
   // ---- staff (same staff accounts as collecte, separate cookie path) ----
   function issueStaffSession({ res, account, username }) {
+    const atMs = now().getTime();
     const session = {
       sid: randomBytes(18).toString('base64url'), pid: account.pharmacyId, uid: username,
       csrf: randomBytes(18).toString('base64url'), ep: Number(account.epoch ?? 0),
-      exp: now().getTime() + SESSION_TTL_MS,
+      exp: atMs + SESSION_TTL_MS,
     };
+    if (typeof store.recordStaffSession === 'function') {
+      store.recordStaffSession(session.sid, atMs, session.exp);
+    }
     const payload = Buffer.from(JSON.stringify(session)).toString('base64url');
     res.append('Set-Cookie', cookie(STAFF_COOKIE, `${payload}.${sign(payload, staffKey)}`, Math.floor(SESSION_TTL_MS / 1000)));
     return session;
@@ -558,7 +615,22 @@ export function createConsultationApp({
     });
     if (typeof store.insertMfaChallenge === 'function') {
       store.insertMfaChallenge({
-        id, pharmacyId: account.pharmacyId, username, tokenHash: CHALLENGE_STATE(token),
+        id, pharmacyId: account.pharmacyId, username, tokenHash: CHALLENGE_STATE(token), purpose: 'mfa',
+        createdAt: now().toISOString(), expiresAt: new Date(now().getTime() + MFA_CHALLENGE_TTL_MS).toISOString(),
+      });
+    }
+    return token;
+  }
+
+  function mfaEnrollmentToken(username, account) {
+    const id = randomBytes(16).toString('hex');
+    const token = signStaffClaims({
+      uid: username, pid: account.pharmacyId, ep: Number(account.epoch ?? 0),
+      exp: now().getTime() + MFA_CHALLENGE_TTL_MS, jti: id, p: 'enroll',
+    });
+    if (typeof store.insertMfaChallenge === 'function') {
+      store.insertMfaChallenge({
+        id, pharmacyId: account.pharmacyId, username, tokenHash: CHALLENGE_STATE(token), purpose: 'enroll',
         createdAt: now().toISOString(), expiresAt: new Date(now().getTime() + MFA_CHALLENGE_TTL_MS).toISOString(),
       });
     }
@@ -573,57 +645,75 @@ export function createConsultationApp({
     const tokenHash = CHALLENGE_STATE(raw);
     if (typeof store.findMfaChallenge === 'function') {
       const record = store.findMfaChallenge(tokenHash);
-      if (!record || record.used_at || String(record.expires_at) <= now().toISOString()) return null;
+      if (!record || (record.purpose && record.purpose !== 'mfa')
+        || record.used_at || String(record.expires_at) <= now().toISOString()) return null;
       if (Number(record.attempts) >= Number(record.max_attempts)) return { locked: true };
     }
     return { ...parsed, tokenHash, code: typeof body.code === 'string' ? body.code : '' };
   }
 
-  router.post('/api/staff/login', (req, res) => {
-    if (rateLimited(req, res, 'staff-login', loginLimit)) return;
-    if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
+  function readMfaEnrollment(req) {
     const body = isObject(req.body) ? req.body : {};
-    // Usernames are case-insensitive like the source service; the tenant is never taken from input.
-    const entered = typeof body.username === 'string' ? body.username.trim() : '';
-    const username = Object.hasOwn(staffAccounts, entered) ? entered : entered.toLowerCase();
-    const account = username ? resolveStaff(username) : null;
-    const valid = account
-      ? (staffAuth
-        ? staffAuth.verifyAccount(account, body.password)
-        : (account.disabled ? false
-          : (typeof account.verify === 'function' ? account.verify(body.password) : verifyStaffPassword(body.password, account.hash))))
-      : (typeof staffVerifyMiss === 'function' ? staffVerifyMiss(body.password) : false);
-    if (!account || account.disabled || !valid) {
-      return json(res, 401, { ok: false, code: 'invalid-credentials' });
+    const raw = typeof body.enrollmentToken === 'string' ? body.enrollmentToken : '';
+    const parsed = readStaffClaims(raw, 'enroll');
+    if (!parsed) return null;
+    const tokenHash = CHALLENGE_STATE(raw);
+    if (typeof store.findMfaChallenge === 'function') {
+      const record = store.findMfaChallenge(tokenHash);
+      if (!record || (record.purpose && record.purpose !== 'enroll')
+        || record.used_at || String(record.expires_at) <= now().toISOString()) return null;
+      if (Number(record.attempts) >= Number(record.max_attempts)) return { locked: true };
     }
-    // A second factor is required when the account enrolled one, or when the deployment's policy asks
-    // for it. The password alone then yields a short-lived claim, never a session cookie.
-    const mfa = staffAuth ? staffAuth.mfaState(username) : null;
-    if (mfa?.enabled || mfaRequired) {
-      if (!mfa?.secret) {
-        // Not enrolled while the policy demands a factor: the password is proven, so the account may
-        // enroll here rather than being locked out (a restored backup can also leave the factor off).
-        if (!staffAuth) return json(res, 403, { ok: false, code: 'mfa-enrollment-required' });
+    return { ...parsed, tokenHash, code: typeof body.code === 'string' ? body.code : '' };
+  }
+
+  router.post('/api/staff/login', async (req, res, next) => {
+    try {
+      if (rateLimited(req, res, 'staff-login', loginLimit)) return;
+      if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
+      const body = isObject(req.body) ? req.body : {};
+      // Usernames are case-insensitive like the source service; the tenant is never taken from input.
+      const entered = typeof body.username === 'string' ? body.username.trim() : '';
+      const username = Object.hasOwn(staffAccounts, entered) ? entered : entered.toLowerCase();
+      if (username && rateLimited(req, res, 'staff-login-acct', loginLimit, { key: username })) return;
+      const account = username ? resolveStaff(username) : null;
+      const valid = account
+        ? (typeof staffAuth.verifyAccountAsync === 'function'
+          ? await staffAuth.verifyAccountAsync(account, body.password)
+          : staffAuth.verifyAccount(account, body.password))
+        : (typeof staffAuth.verifyAccountAsync === 'function'
+          ? await staffAuth.verifyAccountAsync(null, body.password)
+          : (typeof staffVerifyMiss === 'function' ? staffVerifyMiss(body.password) : false));
+      if (!account || account.disabled || !valid) {
+        return json(res, 401, { ok: false, code: 'invalid-credentials' });
+      }
+      // A second factor is required when the account enrolled one, or when the deployment's policy asks
+      // for it. The password alone then yields a short-lived claim, never a session cookie.
+      const mfa = staffAuth.mfaState(username);
+      if (mfa?.enabled || mfaRequired) {
+        if (!mfa?.enabled) {
+          // Not enrolled while the policy demands a factor: the password is proven, so the account may
+          // enroll here rather than being locked out (even if an earlier setup was abandoned).
+          return json(res, 200, {
+            ok: true,
+            mfaEnrollmentRequired: true,
+            enrollmentToken: mfaEnrollmentToken(username, account),
+            username,
+          });
+        }
         return json(res, 200, {
-          ok: true,
-          mfaEnrollmentRequired: true,
-          enrollmentToken: signStaffClaims({
-            uid: username, pid: account.pharmacyId, ep: Number(account.epoch ?? 0),
-            exp: now().getTime() + MFA_CHALLENGE_TTL_MS, p: 'enroll',
-          }),
-          username,
+          ok: true, mfaRequired: true, challengeToken: mfaChallengeToken(username, account), username,
         });
       }
-      return json(res, 200, {
-        ok: true, mfaRequired: true, challengeToken: mfaChallengeToken(username, account), username,
+      const session = issueStaffSession({ res, account, username });
+      json(res, 200, {
+        ok: true, csrf: session.csrf, pharmacyId: session.pid, username,
+        pharmacyName: account.pharmacyName ?? null,
+        role: account.role ?? null, mfaEnabled: false,
       });
+    } catch (error) {
+      next(error);
     }
-    const session = issueStaffSession({ res, account, username });
-    json(res, 200, {
-      ok: true, csrf: session.csrf, pharmacyId: session.pid, username,
-      pharmacyName: account.pharmacyName ?? null,
-      role: account.role ?? null, mfaEnabled: false,
-    });
   });
 
   router.post('/api/staff/mfa/verify', (req, res) => {
@@ -634,6 +724,7 @@ export function createConsultationApp({
     // One bounded answer for a bad, expired, replayed or locked challenge: no account state disclosure.
     if (!challenge) return json(res, 401, { ok: false, code: 'mfa-invalid' });
     if (challenge.locked) return json(res, 429, { ok: false, code: 'mfa-challenge-locked' });
+    if (rateLimited(req, res, 'staff-mfa-acct', Math.max(loginLimit, 12), { key: challenge.claims.uid, windowMs: 15 * 60_000 })) return;
     const verified = staffAuth.verifyMfa({ username: challenge.claims.uid, code: challenge.code });
     if (!verified.ok) {
       if (typeof store.failMfaChallenge === 'function') {
@@ -645,7 +736,7 @@ export function createConsultationApp({
     // The token is single use: a second request with the same token (even with another valid factor)
     // must not open a second session.
     if (typeof store.consumeMfaChallenge === 'function'
-      && !store.consumeMfaChallenge({ tokenHash: challenge.tokenHash, at: now().toISOString() })) {
+      && !store.consumeMfaChallenge({ tokenHash: challenge.tokenHash, purpose: 'mfa', at: now().toISOString() })) {
       return json(res, 401, { ok: false, code: 'mfa-invalid' });
     }
     const { account } = challenge;
@@ -658,7 +749,7 @@ export function createConsultationApp({
   });
 
   // Pre-session enrollment: proven password, no session yet. The secret and its one-time backup codes
-  // are shown once; enabling verifies a code and only then issues the staff session.
+  // are shown once; enabling verifies a code, burns the single-use enrollment token, and issues the session.
   router.post('/api/staff/mfa/enroll', (req, res) => {
     if (rateLimited(req, res, 'staff-mfa', loginLimit)) return;
     if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
@@ -668,7 +759,10 @@ export function createConsultationApp({
     if (!parsed) return json(res, 401, { ok: false, code: 'mfa-invalid' });
     const state = staffAuth.mfaState(parsed.claims.uid);
     if (!state || state.enabled) return json(res, 409, { ok: false, code: 'mfa-already-enabled' });
-    const result = staffAuth.beginMfaSetup({ username: parsed.claims.uid });
+    const enrollment = readMfaEnrollment(req);
+    if (!enrollment) return json(res, 401, { ok: false, code: 'mfa-invalid' });
+    if (enrollment.locked) return json(res, 429, { ok: false, code: 'mfa-challenge-locked' });
+    const result = staffAuth.beginMfaSetup({ username: enrollment.claims.uid });
     if (!result.ok) return json(res, statusFor(result), result);
     return json(res, 200, { ok: true, ...result, qrSvg: qrSvg(result.otpauth) });
   });
@@ -681,16 +775,31 @@ export function createConsultationApp({
     const parsed = readStaffClaims(body.enrollmentToken, 'enroll');
     if (!parsed) return json(res, 401, { ok: false, code: 'mfa-invalid' });
     const state = staffAuth.mfaState(parsed.claims.uid);
+    if (state?.enabled) return json(res, 409, { ok: false, code: 'mfa-already-enabled' });
+    const enrollment = readMfaEnrollment(req);
+    if (!enrollment) return json(res, 401, { ok: false, code: 'mfa-invalid' });
+    if (enrollment.locked) return json(res, 429, { ok: false, code: 'mfa-challenge-locked' });
+    if (rateLimited(req, res, 'staff-mfa-acct', Math.max(loginLimit, 12), { key: enrollment.claims.uid, windowMs: 15 * 60_000 })) return;
     if (!state?.secret) return json(res, 409, { ok: false, code: 'mfa-not-enrolled' });
     const enabled = staffAuth.enableMfa({
-      username: parsed.claims.uid, code: typeof body.code === 'string' ? body.code : '',
+      username: enrollment.claims.uid, code: enrollment.code,
     });
-    if (!enabled.ok) return json(res, statusFor(enabled), enabled);
-    const account = resolveStaff(parsed.claims.uid);
+    if (!enabled.ok) {
+      if (typeof store.failMfaChallenge === 'function') {
+        const failState = store.failMfaChallenge({ tokenHash: enrollment.tokenHash, at: now().toISOString() });
+        if (failState.locked) return json(res, 429, { ok: false, code: 'mfa-challenge-locked' });
+      }
+      return json(res, statusFor(enabled), enabled);
+    }
+    if (typeof store.consumeMfaChallenge === 'function'
+      && !store.consumeMfaChallenge({ tokenHash: enrollment.tokenHash, purpose: 'enroll', at: now().toISOString() })) {
+      return json(res, 401, { ok: false, code: 'mfa-invalid' });
+    }
+    const account = resolveStaff(enrollment.claims.uid);
     if (!account) return json(res, 401, { ok: false, code: 'unauthenticated' });
-    const session = issueStaffSession({ res, account, username: parsed.claims.uid });
+    const session = issueStaffSession({ res, account, username: enrollment.claims.uid });
     return json(res, 200, {
-      ok: true, csrf: session.csrf, pharmacyId: session.pid, username: parsed.claims.uid,
+      ok: true, csrf: session.csrf, pharmacyId: session.pid, username: enrollment.claims.uid,
       pharmacyName: account.pharmacyName ?? null, role: account.role ?? null, mfaEnabled: true,
     });
   });
@@ -784,13 +893,7 @@ export function createConsultationApp({
     if (!result.ok) return json(res, statusFor(result), result);
     const account = resolveStaff(session.uid);
     if (!account) return json(res, 401, { ok: false, code: 'unauthenticated' });
-    const fresh = {
-      sid: randomBytes(18).toString('base64url'), pid: account.pharmacyId, uid: account.username,
-      csrf: randomBytes(18).toString('base64url'), ep: Number(account.epoch ?? 0),
-      exp: now().getTime() + SESSION_TTL_MS,
-    };
-    const payload = Buffer.from(JSON.stringify(fresh)).toString('base64url');
-    res.append('Set-Cookie', cookie(STAFF_COOKIE, `${payload}.${sign(payload, staffKey)}`, Math.floor(SESSION_TTL_MS / 1000)));
+    const fresh = issueStaffSession({ res, account, username: account.username });
     store.revokeStaffSession(session.sid, now().toISOString());
     json(res, 200, { ok: true, csrf: fresh.csrf, username: fresh.uid, role: account.role ?? null });
   });
@@ -927,6 +1030,8 @@ export function createConsultationApp({
       const session = readStaff(req);
       if (!session) return json(res, 401, { ok: false, code: 'unauthenticated' });
       if (pharmacist && strictRoles && !isPharmacist(session)) {
+        const action = audit ?? auditAction(req);
+        if (action) recordAccess({ session, ...auditTarget(req, action), outcome: 'refused' });
         return json(res, 403, { ok: false, code: 'role-unverified' });
       }
       const result = handler(session, req);
@@ -947,6 +1052,8 @@ export function createConsultationApp({
       if (!session) return json(res, 401, { ok: false, code: 'unauthenticated' });
       if (!sameSecret(req.headers['x-consultation-csrf'], session.csrf)) return json(res, 403, { ok: false, code: 'csrf-refused' });
       if (pharmacist && strictRoles && !isPharmacist(session)) {
+        const action = audit ?? auditAction(req);
+        if (action) recordAccess({ session, ...auditTarget(req, action), outcome: 'refused' });
         return json(res, 403, { ok: false, code: 'role-unverified' });
       }
       const result = handler(session, req, isObject(req.body) ? req.body : {});
@@ -1439,7 +1546,8 @@ export function createConsultationApp({
 <title>${escapeHtml(c.print.title)}</title><link rel="stylesheet" href="/consultation/assets/consultation.css">
 </head><body class="print-page">
 ${body}
-<p class="no-print"><button type="button" onclick="window.print()">${escapeHtml(c.print.printAction)}</button></p>
+<p class="no-print"><button type="button" id="print-trigger">${escapeHtml(c.print.printAction)}</button></p>
+<script src="/consultation/assets/print.js" defer></script>
 </body></html>`;
   }
 
@@ -1566,11 +1674,20 @@ ${body}
   router.get(['/invitation', '/invite'], (_req, res) => page(res, 'invite.html'));
 
   router.use((_req, res) => json(res, 404, { ok: false, code: 'not-found' }));
-  router.use((error, _req, res, _next) => {
+  router.use((error, req, res, _next) => {
     // A tagged write lock is a retryable conflict, not a malformed request: nothing was written.
     if (error?.busy === true) return json(res, 409, { ok: false, code: 'busy' });
-    const status = error?.type === 'entity.too.large' ? 413 : 400;
-    json(res, status, { ok: false, code: status === 413 ? 'body-too-large' : 'invalid-request' });
+    if (error?.type === 'entity.too.large') return json(res, 413, { ok: false, code: 'body-too-large' });
+    if (error?.type === 'entity.parse.failed' || error?.status === 400 || error instanceof SyntaxError) {
+      return json(res, 400, { ok: false, code: 'invalid-request' });
+    }
+    console.error(JSON.stringify({
+      code: 'internal-error',
+      method: req?.method ?? null,
+      path: req?.path ?? null,
+      errCode: error?.code ?? null,
+    }));
+    return json(res, 500, { ok: false, code: 'internal-error' });
   });
   return router;
 }

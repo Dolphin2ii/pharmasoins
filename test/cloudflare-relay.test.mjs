@@ -1985,7 +1985,7 @@ test('ordinary request is hidden from connectors and pollers until D1 routing is
   assert.equal(h.sentFrames.length, 0);
 
   const nextWhileStaged = await (await h.relay.fetch(new Request('https://do/next', {
-    method: 'POST', body: JSON.stringify({ connectorId: h.connectorId, limit: 16 }),
+    method: 'POST', body: JSON.stringify({ connectorId: h.connectorId, credentialHash: h.credentialHash, limit: 16 }),
   }))).json();
   assert.deepEqual(nextWhileStaged.requests, []);
 
@@ -2086,7 +2086,7 @@ test('D1 routing failures, ambiguous writes, uniqueness conflicts, and stale che
   await ord.flushWaitUntil();
   assert.equal(ord.sentFrames.length, 0);
   assert.deepEqual((await (await ord.relay.fetch(new Request('https://do/next', {
-    method: 'POST', body: JSON.stringify({ connectorId: ord.connectorId, limit: 16 }),
+    method: 'POST', body: JSON.stringify({ connectorId: ord.connectorId, credentialHash: ord.credentialHash, limit: 16 }),
   }))).json()).requests, []);
   assert.equal((await (await ord.relay.fetch(new Request(`https://do/status?requestId=${encodeURIComponent(reqFail)}`))).json()).present, false);
   assert.equal(ord.routingIndex.has(reqFail), false);
@@ -2293,7 +2293,7 @@ test('HD2 demo session revoked or expired during in-flight D1 routing write roll
 
     assert.equal(h.sentFrames.length, 0);
     assert.deepEqual((await (await h.relay.fetch(new Request('https://do/next', {
-      method: 'POST', body: JSON.stringify({ connectorId: h.connectorId, limit: 16 }),
+      method: 'POST', body: JSON.stringify({ connectorId: h.connectorId, credentialHash: h.credentialHash, limit: 16 }),
     }))).json()).requests, []);
 
     await triggerWhilePaused(tokenHash);
@@ -2305,7 +2305,7 @@ test('HD2 demo session revoked or expired during in-flight D1 routing write roll
     await h.flushWaitUntil();
     assert.equal(h.sentFrames.length, 0);
     assert.deepEqual((await (await h.relay.fetch(new Request('https://do/next', {
-      method: 'POST', body: JSON.stringify({ connectorId: h.connectorId, limit: 16 }),
+      method: 'POST', body: JSON.stringify({ connectorId: h.connectorId, credentialHash: h.credentialHash, limit: 16 }),
     }))).json()).requests, []);
     assert.equal((await (await h.relay.fetch(new Request(`https://do/status?requestId=${encodeURIComponent(requestId)}`))).json()).present, false);
     if (!failDelete) {
@@ -2337,4 +2337,43 @@ test('HD2 demo session revoked or expired during in-flight D1 routing write roll
     }));
     assert.equal(res.status, 200);
   }, { failDelete: true });
+});
+
+test('Security Wave 2 (L3): DO /next validates JSON + credentialHash and non-demo revoke is refused', async () => {
+  const h = await createFaultRelayHarness({ pharmacyId: 'pharmacie-fictive-l3' });
+
+  const badJson = await h.relay.fetch(new Request('https://do/next', {
+    method: 'POST',
+    body: '{bad-json',
+  }));
+  assert.equal(badJson.status, 400);
+  assert.equal((await badJson.json()).code, 'request-invalid');
+
+  const noCred = await h.relay.fetch(new Request('https://do/next', {
+    method: 'POST',
+    body: JSON.stringify({ connectorId: h.connectorId, limit: 16 }),
+  }));
+  assert.equal(noCred.status, 401);
+  assert.equal((await noCred.json()).code, 'connector-unauthenticated');
+
+  const wrongCred = await h.relay.fetch(new Request('https://do/next', {
+    method: 'POST',
+    body: JSON.stringify({ connectorId: h.connectorId, credentialHash: '0'.repeat(64), limit: 16 }),
+  }));
+  assert.equal(wrongCred.status, 401);
+  assert.equal((await wrongCred.json()).code, 'connector-unauthenticated');
+
+  const nonDemoRevoke = await h.relay.fetch(new Request('https://do/demo-session/revoke', {
+    method: 'POST',
+    body: JSON.stringify({ tokenHash: 'a'.repeat(64) }),
+  }));
+  assert.equal(nonDemoRevoke.status, 404);
+  assert.equal((await nonDemoRevoke.json()).code, 'demo-unavailable');
+
+  const nonDemoRevokeAll = await h.relay.fetch(new Request('https://do/demo-session/revoke-all', {
+    method: 'POST',
+    body: '{}',
+  }));
+  assert.equal(nonDemoRevokeAll.status, 404);
+  assert.equal((await nonDemoRevokeAll.json()).code, 'demo-unavailable');
 });

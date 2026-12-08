@@ -9,7 +9,7 @@ import {
   clientIpFromRequest,
   isLoopbackHost,
   readBoundedJsonWithSize,
-  takeRateLimit,
+  takeDurableRateLimit,
 } from './pages-guard.mjs';
 
 const VAULT_ID_RE = /^[a-f0-9]{32}$/;
@@ -154,7 +154,7 @@ function validateRemoteMeta(meta, expectedVaultId = null) {
   if ('directKey' in meta || meta.directWrap) return 'direct-mode-forbidden';
   if (!isPlainObject(meta.passphraseWrap) || !isPlainObject(meta.passphraseWrap.kdf)
       || meta.passphraseWrap.kdf.name !== 'PBKDF2'
-      || Number(meta.passphraseWrap.kdf.iterations) < 10_000
+      || Number(meta.passphraseWrap.kdf.iterations) < 310_000
       || typeof meta.passphraseWrap.kdf.salt !== 'string'
       || typeof meta.passphraseWrap.iv !== 'string'
       || typeof meta.passphraseWrap.ct !== 'string') {
@@ -775,7 +775,7 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
   const now = Date.now();
 
   if (sub === '/enroll/start' && method === 'POST') {
-    const ipLimit = takeRateLimit('remote-vault-enroll-ip', ip, { limit: 15, windowMs: 15 * 60_000, now });
+    const ipLimit = await takeDurableRateLimit(env, 'remote-vault-enroll-ip', ip, { limit: 15, windowMs: 15 * 60_000, now });
     if (!ipLimit.allowed) return jsonError(429, 'rate-limited', { retryAfterSec: ipLimit.retryAfterSec });
     let body;
     try { ({ data: body } = await readBoundedJsonWithSize(request, MAX_SMALL_BODY)); } catch (err) {
@@ -786,7 +786,7 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
     if (!email) return jsonError(400, 'email-invalid');
     if (!VAULT_ID_RE.test(vaultId)) return jsonError(400, 'vault-id-invalid');
     const emailHash = await hashEmail(pepper, email);
-    const emailLimit = takeRateLimit('remote-vault-enroll-email', emailHash, { limit: 5, windowMs: 15 * 60_000, now });
+    const emailLimit = await takeDurableRateLimit(env, 'remote-vault-enroll-email', emailHash, { limit: 5, windowMs: 15 * 60_000, now });
     if (!emailLimit.allowed) return jsonError(429, 'wait-before-resend', { retryAfterSec: emailLimit.retryAfterSec });
 
     const existing = await store.getAccountByEmailHash(emailHash);
@@ -892,7 +892,7 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
   }
 
   if (sub === '/auth-params' && method === 'POST') {
-    const ipLimit = takeRateLimit('remote-vault-auth-params', ip, { limit: 60, windowMs: 60_000, now });
+    const ipLimit = await takeDurableRateLimit(env, 'remote-vault-auth-params', ip, { limit: 60, windowMs: 60_000, now });
     if (!ipLimit.allowed) return jsonError(429, 'rate-limited', { retryAfterSec: ipLimit.retryAfterSec });
     let body;
     try { ({ data: body } = await readBoundedJsonWithSize(request, MAX_SMALL_BODY)); } catch (err) {
@@ -907,7 +907,7 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
   }
 
   if (sub === '/login' && method === 'POST') {
-    const ipLimit = takeRateLimit('remote-vault-login', ip, { limit: 30, windowMs: 15 * 60_000, now });
+    const ipLimit = await takeDurableRateLimit(env, 'remote-vault-login', ip, { limit: 30, windowMs: 15 * 60_000, now });
     if (!ipLimit.allowed) return jsonError(429, 'signin-locked', { retryAfterSec: ipLimit.retryAfterSec });
     let body;
     try { ({ data: body } = await readBoundedJsonWithSize(request, MAX_SMALL_BODY)); } catch (err) {

@@ -279,7 +279,7 @@ async function enrollAndEnable(fixture, account = 'owner') {
 test('an active factor cannot be overwritten by setup, and a replayed code cannot disable it', async () => {
   const fixture = await startApp();
   try {
-    const { secret, cookie, csrf } = await enrollAndEnable(fixture);
+    const { secret, backupCodes, cookie, csrf } = await enrollAndEnable(fixture);
     const before = fixture.staffAuth.mfaState('owner');
     // A second setup call must not replace the secret and switch the factor off.
     const overwrite = await fixture.post('/api/staff/mfa/setup', {}, { cookie, csrf });
@@ -289,20 +289,25 @@ test('an active factor cannot be overwritten by setup, and a replayed code canno
     assert.equal(after.enabled, true, 'the active factor is untouched');
     assert.equal(after.secret, before.secret, 'the secret is never silently replaced');
 
-    // Sign in (consumes this time step), then try to disable with the same code and no password.
+    // Sign in (consumes this time step), then verify password-only and replayed-code-only both fail.
     const challenge = await fixture.login();
     const verified = await fixture.post('/api/staff/mfa/verify', {
       challengeToken: challenge.result.challengeToken, code: totpCode(secret),
     });
     assert.equal(verified.status, 200);
     const session = verified.headers.get('set-cookie').split(';')[0];
-    const disabled = await fixture.post('/api/staff/mfa/disable', { code: totpCode(secret) }, { cookie: session, csrf: cookie ? (await (await fixture.get('/api/staff/session', session)).json()).csrf : '' });
-    // A replayed step is not proof: the factor stays on.
+    const sessionCsrf = (await (await fixture.get('/api/staff/session', session)).json()).csrf;
+    const disabled = await fixture.post('/api/staff/mfa/disable', { code: totpCode(secret) }, { cookie: session, csrf: sessionCsrf });
+    // A replayed step without the password is not proof: the factor stays on.
     assert.equal(disabled.status, 401);
     assert.equal(fixture.staffAuth.mfaState('owner').enabled, true);
-    const withPassword = await fixture.post('/api/staff/mfa/disable', { password: PASSWORD }, { cookie: session, csrf: (await (await fixture.get('/api/staff/session', session)).json()).csrf });
-    assert.equal(withPassword.status, 200, await withPassword.clone().text());
-    assert.equal((await withPassword.json()).mfaEnabled, false);
+    const passwordOnly = await fixture.post('/api/staff/mfa/disable', { password: PASSWORD }, { cookie: session, csrf: sessionCsrf });
+    // Password alone is also refused: disabling requires BOTH password and a fresh unused factor.
+    assert.equal(passwordOnly.status, 401);
+    assert.equal(fixture.staffAuth.mfaState('owner').enabled, true);
+    const withBoth = await fixture.post('/api/staff/mfa/disable', { password: PASSWORD, code: backupCodes[0] }, { cookie: session, csrf: sessionCsrf });
+    assert.equal(withBoth.status, 200, await withBoth.clone().text());
+    assert.equal((await withBoth.json()).mfaEnabled, false);
   } finally {
     await fixture.close();
   }

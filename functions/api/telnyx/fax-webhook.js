@@ -4,9 +4,27 @@
 // `${telnyx-timestamp}|${rawBody}`) and enforces a strict zero-PHI contract: phone numbers,
 // media URLs, client_state and document contents are never read, logged or echoed.
 
-import { API_SECURITY_HEADERS } from '../../../cloudflare/worker/pages-guard.mjs';
+import { API_SECURITY_HEADERS, sha256Hex, takeDurableRateLimit } from '../../../cloudflare/worker/pages-guard.mjs';
 
 const SECURITY_HEADERS = API_SECURITY_HEADERS;
+const MAX_REPLAY_ENTRIES = 5000;
+const seenFaxEvents = new Map();
+
+export function resetFaxReplayCache() {
+  seenFaxEvents.clear();
+}
+
+function pruneSeenFaxEvents(nowSec) {
+  const cutoff = nowSec - MAX_TIMESTAMP_DRIFT_SEC;
+  for (const [k, seenAt] of seenFaxEvents) {
+    if (seenAt < cutoff) seenFaxEvents.delete(k);
+  }
+  while (seenFaxEvents.size > MAX_REPLAY_ENTRIES) {
+    const oldest = seenFaxEvents.keys().next().value;
+    if (oldest === undefined) break;
+    seenFaxEvents.delete(oldest);
+  }
+}
 
 export const MAX_BODY_BYTES = 64 * 1024;
 export const MAX_TIMESTAMP_DRIFT_SEC = 300;
@@ -146,7 +164,7 @@ export function extractSafeFaxEvent(payload, expectedAppId = '') {
   const pageCount = Number.isInteger(inner.page_count) && inner.page_count >= 0 ? inner.page_count : null;
 
   const expected = typeof expectedAppId === 'string' ? expectedAppId.trim() : '';
-  if (expected && connectionId && connectionId !== expected) {
+  if (expected && connectionId !== expected) {
     return { ok: false, code: 'fax-app-mismatch' };
   }
 
@@ -190,12 +208,13 @@ export const onRequest = async ({ request, env, nowSec } = {}) => {
     return json(413, { ok: false, code: 'payload-too-large' });
   }
 
+  const checkNowSec = Number.isFinite(nowSec) ? nowSec : Math.floor(Date.now() / 1000);
   const verification = await verifyTelnyxWebhookSignature({
     rawBody: rawBytes,
     signatureHeader: request.headers?.get('telnyx-signature-ed25519'),
     timestampHeader: request.headers?.get('telnyx-timestamp'),
     publicKey: env.TELNYX_PUBLIC_KEY,
-    nowSec: Number.isFinite(nowSec) ? nowSec : Math.floor(Date.now() / 1000),
+    nowSec: checkNowSec,
   });
   if (!verification.ok) {
     return json(401, { ok: false, code: verification.reason });
@@ -216,9 +235,36 @@ export const onRequest = async ({ request, env, nowSec } = {}) => {
     return json(403, { ok: false, code: extracted.code });
   }
 
+  const replayKey = extracted.event.eventId
+    ? `evt:${extracted.event.eventId}`
+    : `sig:${await sha256Hex(String(request.headers?.get('telnyx-signature-ed25519') ?? ''))}`;
+  const db = env?.RATE_LIMIT_DB || env?.REMOTE_VAULT_DB || env?.CONSULTATION_DB;
+  let duplicate = false;
+  let usedDurable = false;
+  if (typeof env?.RL?.limit === 'function' || typeof db?.prepare === 'function') {
+    const check = await takeDurableRateLimit(env, 'telnyx-fax-evt', replayKey, {
+      limit: 1,
+      windowMs: (MAX_TIMESTAMP_DRIFT_SEC + 60) * 1000,
+      now: checkNowSec * 1000,
+    });
+    if (check.backend !== 'memory') {
+      usedDurable = true;
+      duplicate = !check.allowed;
+    }
+  }
+  if (!usedDurable) {
+    pruneSeenFaxEvents(checkNowSec);
+    if (seenFaxEvents.has(replayKey)) {
+      duplicate = true;
+    } else {
+      seenFaxEvents.set(replayKey, checkNowSec);
+    }
+  }
+
   return json(200, {
     ok: true,
     received: true,
+    ...(duplicate ? { duplicate: true } : {}),
     recognized: extracted.recognized,
     eventType: extracted.event.eventType,
     faxId: extracted.event.faxId,

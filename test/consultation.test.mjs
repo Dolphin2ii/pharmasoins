@@ -73,7 +73,7 @@ test('registration, login and logout use a normalized email and an opaque patien
   assert.equal(created.account.email, 'fictif@example.test');
   assert.equal(service.login({ email: 'fictif@example.test', password: PASSWORD }).ok, true);
   assert.equal(service.login({ email: 'fictif@example.test', password: 'wrong-password-1' }).code, 'invalid-credentials');
-  assert.equal(service.register({ email: 'fictif@example.test', password: PASSWORD, locale: 'fr' }).code, 'account-exists');
+  assert.equal(service.register({ email: 'fictif@example.test', password: PASSWORD, locale: 'fr' }).code, 'registration-refused');
   assert.equal(service.register({ email: 'not-an-email', password: PASSWORD, locale: 'fr' }).code, 'invalid-email');
   assert.equal(service.register({ email: 'autre@example.test', password: 'short', locale: 'fr' }).code, 'weak-password');
   assert.equal(service.register({ email: 'autre@example.test', password: PASSWORD, locale: 'xx' }).code, 'invalid-locale');

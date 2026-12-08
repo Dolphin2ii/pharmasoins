@@ -4,10 +4,26 @@ After=network.target
 
 [Service]
 Type=oneshot
-WorkingDirectory=/root/aipharmagent-cg
+User=aipharmagent-cg
+Group=aipharmagent-cg
+WorkingDirectory=/opt/aipharmagent-cg
 UMask=0077
 # Tests use synthetic fixtures; no production environment file or graph credentials.
 ExecStart=/usr/bin/npm test
 ExecStart=/usr/bin/npm run check
 TimeoutStartSec=5min
 Nice=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadOnlyPaths=/opt/aipharmagent-cg
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+CapabilityBoundingSet=
+SystemCallFilter=@system-service

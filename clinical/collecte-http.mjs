@@ -3,7 +3,7 @@
 // Caller-supplied headers, query parameters and bodies never select a tenant. The pad API is
 // POST-only and token-driven, so a GET, preview or scanner fetch cannot consume an invitation.
 import express from 'express';
-import { createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID, scrypt as nodeScrypt, scryptSync, timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { FORM_VERSION, LANGUAGES } from './collecte-schema.mjs';
@@ -24,19 +24,130 @@ const TRUSTED_PROXIES = new Set((process.env.AIPHARM_TRUSTED_PROXIES || '127.0.0
   .split(',').map((value) => value.trim()).filter(Boolean));
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const COLLECTE_SCRYPT_MAXMEM = 64 * 1024 * 1024;
+const COLLECTE_DUMMY_HASH = `scrypt$N=32768$r=8$p=1$dkLen=64$${'00'.repeat(16)}$${'00'.repeat(64)}`;
+const COLLECTE_MAX_SCRYPT = 4;
+
+let activeCollecteScryptOps = 0;
+const pendingCollecteScryptOps = [];
+function withCollecteScryptSlot(fn) {
+  return new Promise((resolve, reject) => {
+    const start = () => {
+      activeCollecteScryptOps += 1;
+      Promise.resolve().then(fn).then(resolve, reject).finally(() => {
+        activeCollecteScryptOps -= 1;
+        const next = pendingCollecteScryptOps.shift();
+        if (next) next();
+      });
+    };
+    if (activeCollecteScryptOps < COLLECTE_MAX_SCRYPT) start();
+    else pendingCollecteScryptOps.push(start);
+  });
+}
+
+function expandIpv6Hextets(addr) {
+  const halves = addr.split('::');
+  if (halves.length > 2) return null;
+  const parsePart = (part) => {
+    if (!part) return [];
+    const tokens = part.split(':');
+    const out = [];
+    for (let i = 0; i < tokens.length; i += 1) {
+      const tok = tokens[i];
+      if (tok.includes('.')) {
+        if (i !== tokens.length - 1 || isIP(tok) !== 4) return null;
+        const octets = tok.split('.').map(Number);
+        out.push(((octets[0] << 8) | octets[1]).toString(16).padStart(4, '0'));
+        out.push(((octets[2] << 8) | octets[3]).toString(16).padStart(4, '0'));
+      } else {
+        if (!/^[0-9a-f]{1,4}$/.test(tok)) return null;
+        out.push(tok.padStart(4, '0'));
+      }
+    }
+    return out;
+  };
+  const left = parsePart(halves[0]);
+  if (!left) return null;
+  if (halves.length === 1) return left.length === 8 ? left : null;
+  const right = parsePart(halves[1]);
+  if (!right) return null;
+  const missing = 8 - (left.length + right.length);
+  if (missing < 1) return null;
+  return [...left, ...Array(missing).fill('0000'), ...right];
+}
+
+export function normalizeIpKey(raw) {
+  const text = String(raw ?? '').split('%')[0].trim().toLowerCase();
+  if (!text) return 'unknown';
+  const family = isIP(text);
+  if (family === 4) return text;
+  if (family !== 6) return text;
+  if (text.startsWith('::ffff:')) {
+    const mapped = text.slice(7);
+    if (isIP(mapped) === 4) return mapped;
+  }
+  const hextets = expandIpv6Hextets(text);
+  if (!hextets) return text;
+  if (hextets.slice(0, 5).every((h) => h === '0000') && hextets[5] === 'ffff') {
+    const hi = parseInt(hextets[6], 16);
+    const lo = parseInt(hextets[7], 16);
+    return `${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`;
+  }
+  return `${hextets.slice(0, 4).join(':')}::/64`;
+}
 
 function clientKey(req) {
   const peer = String(req.socket?.remoteAddress || '');
   const forwarded = req.headers?.['x-real-ip'];
-  return TRUSTED_PROXIES.has(peer) && typeof forwarded === 'string' && isIP(forwarded) ? forwarded : (peer || 'unknown');
+  const raw = TRUSTED_PROXIES.has(peer) && typeof forwarded === 'string' && isIP(forwarded) ? forwarded : peer;
+  return normalizeIpKey(raw);
+}
+
+function parseCollectePasswordHash(encoded) {
+  if (typeof encoded !== 'string' || !encoded) return null;
+  if (encoded.startsWith('scrypt$')) {
+    const parts = encoded.split('$');
+    if (parts.length !== 7) return null;
+    const [, nPart, rPart, pPart, dPart, salt, hex] = parts;
+    if (!/^N=\d+$/.test(nPart) || !/^r=\d+$/.test(rPart) || !/^p=\d+$/.test(pPart) || !/^dkLen=\d+$/.test(dPart)) return null;
+    const N = Number(nPart.slice(2));
+    const r = Number(rPart.slice(2));
+    const p = Number(pPart.slice(2));
+    const dkLen = Number(dPart.slice(6));
+    if (!Number.isInteger(N) || N < 16384 || N > 65536 || (N & (N - 1)) !== 0) return null;
+    if (!Number.isInteger(r) || r < 1 || r > 16) return null;
+    if (!Number.isInteger(p) || p < 1 || p > 4) return null;
+    if (!Number.isInteger(dkLen) || dkLen < 32 || dkLen > 64) return null;
+    if (!/^[a-f0-9]{16,64}$/.test(salt)) return null;
+    if (!new RegExp(`^[a-f0-9]{${dkLen * 2}}$`).test(hex)) return null;
+    return { salt, expected: Buffer.from(hex, 'hex'), dkLen, params: { N, r, p, maxmem: COLLECTE_SCRYPT_MAXMEM } };
+  }
+  const parts = encoded.split(':');
+  if (parts.length !== 2) return null;
+  const [salt, hex] = parts;
+  if (!salt || salt.length > 128 || !/^[a-f0-9]{128}$/.test(hex || '')) return null;
+  return { salt, expected: Buffer.from(hex, 'hex'), dkLen: 64, params: { N: 16384, r: 8, p: 1, maxmem: 32 * 1024 * 1024 } };
 }
 
 export function verifyStaffPassword(password, encoded) {
-  const [salt, hex] = String(encoded || '').split(':');
-  if (!salt || !/^[a-f0-9]{128}$/.test(hex || '') || typeof password !== 'string' || password.length > 256) return false;
-  const expected = Buffer.from(hex, 'hex');
-  const actual = scryptSync(password, salt, 64);
-  return timingSafeEqual(actual, expected);
+  if (typeof password !== 'string' || password.length > 256) return false;
+  const parsed = parseCollectePasswordHash(encoded);
+  if (!parsed) return false;
+  const actual = scryptSync(password, parsed.salt, parsed.dkLen, parsed.params);
+  return actual.length === parsed.expected.length && timingSafeEqual(actual, parsed.expected);
+}
+
+export async function verifyStaffPasswordAsync(password, encoded) {
+  if (typeof password !== 'string' || password.length > 256) return false;
+  const parsed = parseCollectePasswordHash(encoded);
+  if (!parsed) return false;
+  const actual = await withCollecteScryptSlot(() => new Promise((resolve, reject) => {
+    nodeScrypt(password, parsed.salt, parsed.dkLen, parsed.params, (error, derived) => {
+      if (error) reject(error);
+      else resolve(derived);
+    });
+  }));
+  return actual.length === parsed.expected.length && timingSafeEqual(actual, parsed.expected);
 }
 
 export function createCollecteApp({
@@ -51,7 +162,7 @@ export function createCollecteApp({
   if (!isObject(staffAccounts) || Object.keys(staffAccounts).length === 0) throw new Error('Staff accounts required');
   for (const [username, account] of Object.entries(staffAccounts)) {
     if (!isObject(account) || !services[account.pharmacyId]) throw new Error('Staff account/pharmacy mismatch');
-    if (typeof account.hash !== 'string' || !account.hash.includes(':')) throw new Error('Staff credential hash required');
+    if (typeof account.hash !== 'string' || (!account.hash.includes(':') && !account.hash.startsWith('scrypt$'))) throw new Error('Staff credential hash required');
     if (!username || username.length > 60) throw new Error('Invalid staff username');
   }
   if (!Buffer.isBuffer(sessionKey) || sessionKey.length < 32) throw new Error('Session signing key required');
@@ -87,17 +198,25 @@ export function createCollecteApp({
 
   function rateLimited(req, res, bucket, limit) {
     const at = Date.now();
-    if (buckets.size > 1000) {
-      for (const [key, value] of buckets) if (value.until <= at) buckets.delete(key);
-    }
     const key = `${bucket}:${clientKey(req)}`;
+    if (!buckets.has(key) && buckets.size >= 2000) {
+      for (const [k, value] of buckets) {
+        if (value.until <= at) buckets.delete(k);
+      }
+      while (buckets.size >= 2000) {
+        const oldest = buckets.keys().next().value;
+        if (oldest === undefined) break;
+        buckets.delete(oldest);
+      }
+    }
     const current = buckets.get(key);
     const slot = !current || current.until <= at ? { count: 0, until: at + 60_000 } : current;
-    if (slot.count >= limit || buckets.size >= 2000) {
+    if (slot.count >= limit) {
       res.set(HEADERS).status(429).json({ ok: false, code: 'rate-limited' });
       return true;
     }
     slot.count += 1;
+    buckets.delete(key);
     buckets.set(key, slot);
     return false;
   }
@@ -192,25 +311,30 @@ export function createCollecteApp({
     });
   });
 
-  app.post('/api/login', (req, res) => {
-    if (rateLimited(req, res, 'login', loginLimit)) return;
-    if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
-    const body = isObject(req.body) ? req.body : {};
-    const account = typeof body.username === 'string' && Object.hasOwn(staffAccounts, body.username) ? staffAccounts[body.username] : undefined;
-    if (!account || !verifyStaffPassword(body.password, account.hash)) {
-      return json(res, 401, { ok: false, code: 'invalid-credentials' });
+  app.post('/api/login', async (req, res, next) => {
+    try {
+      if (rateLimited(req, res, 'login', loginLimit)) return;
+      if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
+      const body = isObject(req.body) ? req.body : {};
+      const account = typeof body.username === 'string' && Object.hasOwn(staffAccounts, body.username) ? staffAccounts[body.username] : undefined;
+      const valid = await verifyStaffPasswordAsync(typeof body.password === 'string' ? body.password : '', account ? account.hash : COLLECTE_DUMMY_HASH);
+      if (!account || !valid) {
+        return json(res, 401, { ok: false, code: 'invalid-credentials' });
+      }
+      const pharmacyId = account.pharmacyId;
+      const session = {
+        sid: randomUUID(), pid: pharmacyId, uid: body.username, csrf: randomBytes(18).toString('base64url'),
+        exp: now().getTime() + SESSION_TTL_MS,
+      };
+      setCookie(res, encodeSession(session), Math.floor(SESSION_TTL_MS / 1000));
+      json(res, 200, {
+        ok: true, csrf: session.csrf,
+        pharmacy: { id: services[pharmacyId].pharmacyId, name: services[pharmacyId].displayName },
+        mode: 'synthetic-test', clinicalReady: false, formVersion: FORM_VERSION,
+      });
+    } catch (error) {
+      next(error);
     }
-    const pharmacyId = account.pharmacyId;
-    const session = {
-      sid: randomUUID(), pid: pharmacyId, uid: body.username, csrf: randomBytes(18).toString('base64url'),
-      exp: now().getTime() + SESSION_TTL_MS,
-    };
-    setCookie(res, encodeSession(session), Math.floor(SESSION_TTL_MS / 1000));
-    json(res, 200, {
-      ok: true, csrf: session.csrf,
-      pharmacy: { id: services[pharmacyId].pharmacyId, name: services[pharmacyId].displayName },
-      mode: 'synthetic-test', clinicalReady: false, formVersion: FORM_VERSION,
-    });
   });
 
   app.post('/api/logout', (req, res) => {
@@ -345,9 +469,20 @@ export function createCollecteApp({
   app.get('/p', (_req, res) => res.set({ ...HEADERS, 'content-security-policy': CSP }).sendFile(`${PUBLIC_DIR}patient.html`));
   app.use((_req, res) => json(res, 404, { ok: false, code: 'not-found' }));
 
-  app.use((error, _req, res, _next) => {
-    const status = error?.type === 'entity.too.large' ? 413 : 400;
-    json(res, status, { ok: false, code: status === 413 ? 'body-too-large' : 'invalid-request' });
+  app.use((error, req, res, _next) => {
+    if (error?.type === 'entity.too.large') {
+      return json(res, 413, { ok: false, code: 'body-too-large' });
+    }
+    if (error?.type === 'entity.parse.failed' || error?.status === 400 || error instanceof SyntaxError) {
+      return json(res, 400, { ok: false, code: 'invalid-request' });
+    }
+    console.error(JSON.stringify({
+      code: 'internal-error',
+      method: req?.method ?? null,
+      path: req?.path ?? null,
+      errCode: error?.code ?? null,
+    }));
+    return json(res, 500, { ok: false, code: 'internal-error' });
   });
 
   // The service is mounted at /collecte so the cookie path, nginx location and browser URLs

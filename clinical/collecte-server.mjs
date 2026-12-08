@@ -14,6 +14,7 @@ import { ConsultationStore } from './consultation/store.mjs';
 import { createConsultationService } from './consultation/service.mjs';
 import { mountConsultation } from './consultation/http.mjs';
 import { loadStaffAccounts } from './consultation/staff-accounts.mjs';
+import { createStaffAuth } from './consultation/staff-auth.mjs';
 import { parseBackupKey } from './consultation/backup.mjs';
 import { resolveNonclinicalEnvironment } from './shared/environment.mjs';
 
@@ -66,12 +67,14 @@ const service = createCollecteService({
 });
 const consultationStore = new ConsultationStore(DB);
 // Imported accounts are additive; the local test hash stays available for development only.
-let staffAccounts = { [STAFF_USER]: { pharmacyId: PHARMACY_ID, hash: STAFF_HASH } };
+let staffAccounts = { [STAFF_USER]: { pharmacyId: PHARMACY_ID, hash: STAFF_HASH, role: 'pharmacist' } };
 let staffVerifyMiss = null;
+let staffVerifyMissAsync = null;
 if (STAFF_FILE) {
   const staff = loadStaffAccounts(STAFF_FILE);
   staffAccounts = staff.accounts;
   staffVerifyMiss = staff.verifyMiss;
+  staffVerifyMissAsync = staff.verifyMissAsync;
   for (const [id, name] of staff.pharmacies) consultationStore.ensurePharmacy(id, name);
 }
 let backupKey = null;
@@ -101,9 +104,14 @@ const app = createCollecteApp({
   // AIPHARM_COLLECTE_INSECURE_COOKIE is a loopback-test escape only; never set it in deployment.
 });
 
+const staffAuth = createStaffAuth({
+  store: consultationStore, accounts: staffAccounts,
+  verifyMiss: staffVerifyMiss, verifyMissAsync: staffVerifyMissAsync,
+});
+
 mountConsultation(app, {
   store: consultationStore, service: consultationService,
-  staffAccounts, staffVerifyMiss,
+  staffAccounts, staffVerifyMiss, staffAuth,
   sessionKey, origin: ORIGIN, secureCookies: !INSECURE_COOKIE,
   environment: ENVIRONMENT,
 });

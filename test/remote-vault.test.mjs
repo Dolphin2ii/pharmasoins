@@ -105,19 +105,19 @@ test('split-key derivation, sync token sealing, recovery rotation, and direct-mo
     email: 'Pharma@Example.CA',
     passphrase: 'StrongPharmacyPassword2026!',
     authSalt: saltA,
-    iterations: 10_000,
+    iterations: 310_000,
   });
   const authA2 = await vaultCrypto.deriveRemoteAuthKey({
     email: 'pharma@example.ca',
     passphrase: 'StrongPharmacyPassword2026!',
     authSalt: saltA,
-    iterations: 10_000,
+    iterations: 310_000,
   });
   const authWrong = await vaultCrypto.deriveRemoteAuthKey({
     email: 'other@example.ca',
     passphrase: 'StrongPharmacyPassword2026!',
     authSalt: saltA,
-    iterations: 10_000,
+    iterations: 310_000,
   });
   assert.equal(authA1, authA2);
   assert.notEqual(authA1, authWrong);
@@ -135,7 +135,7 @@ test('split-key derivation, sync token sealing, recovery rotation, and direct-mo
     enabled: true,
     currentSecret: '',
     newPassphrase: 'RemotePassword2026!',
-    iterations: 10_000,
+    iterations: 310_000,
     rotateRecovery: true,
   });
   assert.equal(pwRes.accessMode, 'passphrase');
@@ -186,7 +186,7 @@ test('idle timeout defaults to 0 across sessionStorage and locks cleanly when co
       adapter,
       pharmacy: { name: 'Pharmacie Idle' },
       passphrase: 'IdlePassword2026!',
-      iterations: 10_000,
+      iterations: 310_000,
       modules: MODULES,
       onLock: (reason) => { lockReason = reason; },
     });
@@ -230,7 +230,7 @@ test('remote-vault-core enforces zero-knowledge, security guards, lockout, and F
         adapter: localAdapter,
         pharmacy: { name: `Pharmacie ${name}` },
         passphrase: pass,
-        iterations: 10_000,
+        iterations: 310_000,
         modules: MODULES,
       });
       const created1 = await vault.dispatch('pharmacy-case-create', {
@@ -274,7 +274,7 @@ test('remote-vault-core enforces zero-knowledge, security guards, lockout, and F
         email: 'owner@pharmacie.ca',
         passphrase: pass,
         authSalt,
-        iterations: 10_000,
+        iterations: 310_000,
       });
       const completeRes = await fetcher('https://pharmasoins.ca/api/remote-vault/enroll/complete', {
         method: 'POST',

@@ -6,12 +6,12 @@ import {
   checkSameOriginPost,
   clientIpFromRequest,
   readBoundedJsonWithSize,
-  takeRateLimit,
+  takeDurableRateLimit,
 } from '../../../cloudflare/worker/pages-guard.mjs';
 
 const MAX_BODY_BYTES = 4 * 1024;
 
-export const onRequest = async ({ request }) => {
+export const onRequest = async ({ request, env }) => {
   if (request.method !== 'POST') {
     return apiJson(405, { ok: false, code: 'method-not-allowed' });
   }
@@ -19,7 +19,7 @@ export const onRequest = async ({ request }) => {
   if (!originCheck.ok) {
     return apiJson(403, { ok: false, code: originCheck.code });
   }
-  const rl = takeRateLimit('ai-openrouter-exchange', clientIpFromRequest(request), { limit: 10 });
+  const rl = await takeDurableRateLimit(env, 'ai-openrouter-exchange', clientIpFromRequest(request), { limit: 10 });
   if (!rl.allowed) {
     return apiJson(429, { ok: false, code: 'rate-limited' }, { 'retry-after': String(rl.retryAfterSec) });
   }

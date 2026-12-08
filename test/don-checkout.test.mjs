@@ -247,3 +247,45 @@ test('POST /api/donate/checkout enforces origin, creates one-time and monthly St
   assert.equal(unconfiguredRes.status, 503);
   assert.equal((await unconfiguredRes.json()).code, 'stripe-not-configured');
 });
+
+test('Security Wave 1 (L12): POST /api/donate/checkout enforces bounded 4KB body and durable rate limit', async () => {
+  const { resetPagesRateLimits } = await import('../cloudflare/worker/pages-guard.mjs');
+  resetPagesRateLimits();
+  try {
+    const oversized = await onRequest({
+      request: new Request('https://pharmasoins.ca/api/donate/checkout', {
+        method: 'POST',
+        headers: { origin: 'https://pharmasoins.ca', 'cf-connecting-ip': '198.51.100.55', 'content-type': 'application/json' },
+        body: JSON.stringify({ amount: 10, frequency: 'one_time', pad: 'x'.repeat(5000) }),
+      }),
+      env: { PUBLIC_ORIGIN: 'https://pharmasoins.ca' },
+    });
+    assert.equal(oversized.status, 413);
+    assert.equal((await oversized.json()).code, 'body-too-large');
+
+    for (let i = 0; i < 14; i += 1) {
+      const r = await onRequest({
+        request: new Request('https://pharmasoins.ca/api/donate/checkout', {
+          method: 'POST',
+          headers: { origin: 'https://pharmasoins.ca', 'cf-connecting-ip': '198.51.100.55', 'content-type': 'application/json' },
+          body: JSON.stringify({ amount: 10, frequency: 'one_time' }),
+        }),
+        env: { PUBLIC_ORIGIN: 'https://pharmasoins.ca' },
+      });
+      assert.equal(r.status, 503);
+    }
+    const capped = await onRequest({
+      request: new Request('https://pharmasoins.ca/api/donate/checkout', {
+        method: 'POST',
+        headers: { origin: 'https://pharmasoins.ca', 'cf-connecting-ip': '198.51.100.55', 'content-type': 'application/json' },
+        body: JSON.stringify({ amount: 10, frequency: 'one_time' }),
+      }),
+      env: { PUBLIC_ORIGIN: 'https://pharmasoins.ca' },
+    });
+    assert.equal(capped.status, 429);
+    assert.equal((await capped.json()).code, 'rate-limited');
+    assert.ok(Number(capped.headers.get('retry-after')) >= 1);
+  } finally {
+    resetPagesRateLimits();
+  }
+});

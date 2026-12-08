@@ -174,9 +174,12 @@ test('backup HTTP routes require a staff session, CSRF, origin and explicit conf
   const hash = `${salt}:${scryptSync('staff-pass-123', salt, 64).toString('hex')}`;
   const app = express();
   const { createConsultationApp } = await import('../clinical/consultation/http.mjs');
+  const { createStaffAuth } = await import('../clinical/consultation/staff-auth.mjs');
+  const staffAccounts = { owner: { pharmacyId: ALPHA, hash, role: 'pharmacist' } };
+  const staffAuth = createStaffAuth({ store: alpha.store, accounts: staffAccounts });
   app.use('/consultation', createConsultationApp({
     store: alpha.store, service: alpha.service,
-    staffAccounts: { owner: { pharmacyId: ALPHA, hash } },
+    staffAccounts, staffAuth,
     sessionKey: randomBytes(32), origin: 'https://aipharmagent.com', secureCookies: false,
   }));
   const server = app.listen(0, '127.0.0.1');

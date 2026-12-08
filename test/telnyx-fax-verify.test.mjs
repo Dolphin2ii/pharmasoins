@@ -5,6 +5,7 @@ import {
   decodeTelnyxPublicKey,
   extractSafeFaxEvent,
   onRequest as onFaxWebhook,
+  resetFaxReplayCache,
   telnyxWebhookConfigured,
   verifyTelnyxWebhookSignature,
 } from '../functions/api/telnyx/fax-webhook.js';
@@ -83,6 +84,24 @@ test('fax-webhook verifies raw 32-byte and SPKI/PEM Ed25519 keys, enforces zero-
     status: 'delivered',
   });
 
+  // Duplicate event within replay window is marked duplicate: true; reset clears cache for PEM test.
+  const dupRes = await onFaxWebhook({
+    request: new Request('https://pharmasoins.ca/api/telnyx/fax-webhook', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'telnyx-timestamp': String(nowSec),
+        'telnyx-signature-ed25519': sig,
+      },
+      body: rawJson,
+    }),
+    env: { TELNYX_PUBLIC_KEY: rawPubB64, TELNYX_FAX_APP_ID: '1943999888777666555' },
+    nowSec: nowSec + 5,
+  });
+  assert.equal(dupRes.status, 200);
+  assert.equal((await dupRes.json()).duplicate, true);
+  resetFaxReplayCache();
+
   // SPKI PEM key within 300s clock skew -> 200
   const okPemRes = await onFaxWebhook({
     request: new Request('https://pharmasoins.ca/api/telnyx/fax-webhook', {
@@ -113,6 +132,21 @@ test('fax-webhook verifies raw 32-byte and SPKI/PEM Ed25519 keys, enforces zero-
   });
   assert.equal(unknownRes.status, 200);
   assert.equal((await unknownRes.json()).recognized, false);
+
+  // Missing connection_id when TELNYX_FAX_APP_ID is configured -> 403 fax-app-mismatch
+  const missingConnPayload = JSON.stringify({ data: { id: 'evt-missing-conn', event_type: 'fax.delivered', payload: { fax_id: 'f-3', status: 'delivered' } } });
+  const missingConnSig = await signTelnyx(kp.privateKey, String(nowSec), missingConnPayload);
+  const missingConnRes = await onFaxWebhook({
+    request: new Request('https://pharmasoins.ca/api/telnyx/fax-webhook', {
+      method: 'POST',
+      headers: { 'telnyx-timestamp': String(nowSec), 'telnyx-signature-ed25519': missingConnSig },
+      body: missingConnPayload,
+    }),
+    env: { TELNYX_PUBLIC_KEY: rawPubB64, TELNYX_FAX_APP_ID: '1943999888777666555' },
+    nowSec,
+  });
+  assert.equal(missingConnRes.status, 403);
+  assert.equal((await missingConnRes.json()).code, 'fax-app-mismatch');
 
   // App ID mismatch -> 403
   const mismatchRes = await onFaxWebhook({

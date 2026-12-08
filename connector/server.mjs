@@ -53,6 +53,29 @@ export function createConnectorServer(config, {
     });
     const app = express();
     app.disable('x-powered-by');
+    const configuredOriginHost = (() => {
+      try { return new URL(config.publicOrigin).hostname.toLowerCase(); } catch { return ''; }
+    })();
+    const allowedHosts = new Set([
+      '127.0.0.1', 'localhost', '::1', String(config.host || '').toLowerCase(), configuredOriginHost,
+    ].filter(Boolean));
+    app.use((req, res, next) => {
+      const rawHost = String(req.headers.host || '').trim().toLowerCase();
+      let hostname = '';
+      if (rawHost.startsWith('[')) {
+        const end = rawHost.indexOf(']');
+        const tail = end > 1 ? rawHost.slice(end + 1) : '';
+        if (end > 1 && (tail === '' || /^:\d+$/.test(tail))) hostname = rawHost.slice(1, end);
+      } else if (rawHost) {
+        const idx = rawHost.indexOf(':');
+        if (idx === -1) hostname = rawHost;
+        else if (/^\d+$/.test(rawHost.slice(idx + 1))) hostname = rawHost.slice(0, idx);
+      }
+      if (!hostname || !allowedHosts.has(hostname)) {
+        return res.status(421).type('application/json').send(JSON.stringify({ ok: false, code: 'host-refused' }));
+      }
+      next();
+    });
     mountConsultation(app, {
       store, service, staffAccounts: staff.accounts, staffVerifyMiss: staff.verifyMiss,
       sessionKey: config.sessionKey, origin: config.publicOrigin,
@@ -337,15 +360,23 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.error('connector: --config <file> is required; no default configuration exists');
     process.exit(2);
   }
+  let started = null;
   try {
     const config = loadConnectorConfig(file, { allowLocalOrigin: process.env.AIPHARM_CONNECTOR_ALLOW_LOCAL === '1' });
-    const started = await startConnector(config);
+    started = await startConnector(config);
     console.log(`connector: local synthetic profile for ${config.pharmacyId} on http://${config.host}:${config.port}`);
     console.log(`connector: data ${path.dirname(config.databaseFile)} · snapshots ${config.backupDir}`);
     console.log('connector: clinicalReady=false realPatientData=false centralFallback=false');
-    const shutdown = async () => { await started.close(); process.exit(0); };
+    let closing = false;
+    const shutdown = async () => {
+      if (closing) return;
+      closing = true;
+      await started.close();
+      process.exit(0);
+    };
     process.on('SIGINT', shutdown);
     process.on('SIGTERM', shutdown);
+    if (!fs.existsSync(config.backupDir)) fs.mkdirSync(config.backupDir, { recursive: true, mode: 0o700 });
     if (process.env.AIPHARM_CONNECTOR_SNAPSHOT_ON_START === '1') {
       const snapshot = snapshotDatabase({
         databaseFile: config.databaseFile, targetDir: config.backupDir, stagingDir: config.stagingDir,
@@ -353,8 +384,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       });
       console.log(`connector: startup snapshot ${snapshot.filename}`);
     }
-    if (!fs.existsSync(config.backupDir)) fs.mkdirSync(config.backupDir, { recursive: true, mode: 0o700 });
   } catch (error) {
+    if (started) {
+      try { await started.close(); } catch { /* ignore */ }
+    }
     console.error(`connector: refused: ${error?.message || 'invalid-configuration'}`);
     process.exit(2);
   }

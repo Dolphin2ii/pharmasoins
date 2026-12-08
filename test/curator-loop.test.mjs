@@ -137,8 +137,8 @@ test('hourly units share the ingestion lock and budget both curator correction a
   const sharedLock = '/usr/bin/flock -n /run/lock/aipharmagent-foundation.lock';
   assert.ok(service.includes(sharedLock));
   assert.ok(ingest.includes(sharedLock));
-  assert.match(service, /WorkingDirectory=\/root\/aipharmagent-cg/);
-  assert.match(service, /EnvironmentFile=\/root\/aipharmagent-cg\/\.env/);
+  assert.match(service, /WorkingDirectory=\/opt\/aipharmagent-cg/);
+  assert.match(service, /EnvironmentFile=\/opt\/aipharmagent-cg\/\.env/);
   assert.match(service, /UMask=0077/);
   assert.match(service, /Nice=10/);
   assert.match(service, /TimeoutStartSec=40min/);

@@ -356,6 +356,9 @@ export function validateConnectorConfig(raw, {
   const privateHost = /^(127\.0\.0\.1|::1)$/.test(host)
     || /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(host);
   if (!privateHost) throw new Error('host-must-be-loopback-or-private');
+  if (!/^(127\.0\.0\.1|::1)$/.test(host) && !ORIGIN.test(publicOrigin)) {
+    throw new Error('public-origin-https-required');
+  }
 
   // Optional, explicit authorization for the owner-facing aggregate export. No authorization means
   // the export is refused; removing it revokes the capability. No patient data is involved either way.

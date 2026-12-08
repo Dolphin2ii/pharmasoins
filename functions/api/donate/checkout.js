@@ -1,7 +1,12 @@
 // Cloudflare Pages Function: creates a Stripe Hosted Checkout Session (or falls back to configured
 // static Stripe Payment Links) for voluntary, non-commercial contributions to pharmasoins.ca.
 // Keeps client CSP strict (zero Stripe JS loaded in the browser; server-side secret key only).
-import { API_SECURITY_HEADERS } from '../../../cloudflare/worker/pages-guard.mjs';
+import {
+  API_SECURITY_HEADERS,
+  clientIpFromRequest,
+  readBoundedJsonWithSize,
+  takeDurableRateLimit,
+} from '../../../cloudflare/worker/pages-guard.mjs';
 
 const SECURITY_HEADERS = API_SECURITY_HEADERS;
 
@@ -150,14 +155,6 @@ export async function createStripeCheckoutSession(
   return { ok: true, url: data.url, mode };
 }
 
-async function readBoundedJson(request) {
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
-    throw new Error('body-too-large');
-  }
-  return JSON.parse(raw);
-}
-
 export async function onRequest({ request, env }, fetchImpl = fetch) {
   if (request.method === 'OPTIONS') {
     return new Response(null, {
@@ -183,9 +180,14 @@ export async function onRequest({ request, env }, fetchImpl = fetch) {
     return json(403, { ok: false, code: 'origin-refused' });
   }
 
+  const rl = await takeDurableRateLimit(env, 'donate-checkout', clientIpFromRequest(request), { limit: 15, windowMs: 60_000 });
+  if (!rl.allowed) {
+    return json(429, { ok: false, code: 'rate-limited' }, { 'retry-after': String(rl.retryAfterSec) });
+  }
+
   let body;
   try {
-    body = await readBoundedJson(request);
+    ({ data: body } = await readBoundedJsonWithSize(request, MAX_BODY_BYTES));
   } catch (error) {
     if (error?.message === 'body-too-large') {
       return json(413, { ok: false, code: 'body-too-large' });

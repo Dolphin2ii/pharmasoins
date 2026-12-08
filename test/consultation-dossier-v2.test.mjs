@@ -12,6 +12,7 @@ import express from 'express';
 import { ConsultationStore } from '../clinical/consultation/store.mjs';
 import { createConsultationService } from '../clinical/consultation/service.mjs';
 import { mountConsultation } from '../clinical/consultation/http.mjs';
+import { createStaffAuth } from '../clinical/consultation/staff-auth.mjs';
 import { decryptBackup, encryptBackup } from '../clinical/consultation/backup.mjs';
 import { IntakeStore } from '../connector/intake-store.mjs';
 import { createIntakeService } from '../connector/intake-service.mjs';
@@ -762,7 +763,9 @@ async function startHttp(t, options = {}) {
   await once(server, 'listening');
   const origin = `http://127.0.0.1:${server.address().port}`;
   mountConsultation(app, {
-    store, service, staffAccounts, sessionKey: randomBytes(32), origin, secureCookies: false,
+    store, service, staffAccounts,
+    staffAuth: createStaffAuth({ store, accounts: staffAccounts }),
+    sessionKey: randomBytes(32), origin, secureCookies: false,
   });
   t.after(() => { server.close(); store.close(); });
   return { store, service, origin };

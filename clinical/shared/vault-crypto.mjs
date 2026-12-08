@@ -3,7 +3,7 @@
 // Works identically in modern browsers and Node 22+ without any bundler or external dependency.
 export const VAULT_FORMAT_VERSION = 1;
 export const DEFAULT_KDF_ITERATIONS = 600_000;
-export const MIN_KDF_ITERATIONS = 10_000;
+export const MIN_KDF_ITERATIONS = 310_000;
 export const RECOVERY_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 
 const TOKEN_64 = /^[a-f0-9]{64}$/;
@@ -251,6 +251,9 @@ export async function createVaultMeta({
   let passphraseWrap = null;
   let directWrap = null;
   let directKey = null;
+  // Passwordless `direct` mode is strictly scoped to local/shared-folder ACLs on trusted team
+  // workstations (never LAN servers, remote vaults, or portable .psbackup.enc exports); the
+  // unauthenticated directKey is an obfuscation wrap only, assuming OS filesystem ACLs guard the folder.
   if (mode === 'direct') {
     const rawDirect = randomBytes(32);
     try {
@@ -715,7 +718,7 @@ function randomSixDigitPin() {
 /**
  * Self-contained compressed + PIN-encrypted QR payload (`PSQ1:...`) requiring zero server storage.
  */
-export async function encodePinQr(form, { pin, iterations = 100_000 } = {}) {
+export async function encodePinQr(form, { pin, iterations = MIN_KDF_ITERATIONS } = {}) {
   const chosenPin = pin === undefined ? randomSixDigitPin() : String(pin).trim();
   if (!/^\d{4,12}$/.test(chosenPin)) throw new Error('pin-qr-pin-invalid');
   if (!Number.isInteger(iterations) || iterations < MIN_KDF_ITERATIONS) throw new Error('vault-kdf-invalid');

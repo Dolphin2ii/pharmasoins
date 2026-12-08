@@ -3,7 +3,9 @@
 // live only on this pharmacy server, inside the encrypted data volume. There is no platform account
 // database, no central reset endpoint and no mailer (a reset code is handed over by the pharmacy).
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { hashPassword, verifyPassword } from './service.mjs';
+import { hashPassword, verifyPassword, verifyPasswordAsync } from './service.mjs';
+
+const STAFF_TIMING_PARITY_HASH = `scrypt$N=32768$r=8$p=1$dkLen=64$${'00'.repeat(16)}$${'00'.repeat(64)}`;
 
 export const STAFF_RESET_TTL_MS = 60 * 60 * 1000;
 export const STAFF_PASSWORD_MIN = 10;
@@ -111,7 +113,7 @@ export function newBackupCodes(count = 8) {
  * @param {object} options.accounts Imported bootstrap accounts (`verify`, `pharmacyId`, `role`).
  * @param {function} [options.now] Injectable clock used for every timestamp and expiry decision.
  */
-export function createStaffAuth({ store, accounts, verifyMiss = null, now = () => new Date() } = {}) {
+export function createStaffAuth({ store, accounts, verifyMiss = null, verifyMissAsync = null, now = () => new Date() } = {}) {
   if (!store || typeof store.staffCredentialByUsername !== 'function') throw new Error('staff-auth-store-required');
   if (!accounts || typeof accounts !== 'object') throw new Error('staff-auth-accounts-required');
 
@@ -136,7 +138,16 @@ export function createStaffAuth({ store, accounts, verifyMiss = null, now = () =
       epoch: local?.sessionEpoch ?? 0,
       verify: (password) => {
         if (local?.passwordHash) return verifyPassword(password, local.passwordHash);
-        return imported && typeof imported.verify === 'function' ? imported.verify(password) : false;
+        if (imported && typeof imported.verify === 'function') return imported.verify(password);
+        if (imported && typeof imported.hash === 'string') return verifyPassword(password, imported.hash);
+        return false;
+      },
+      verifyAsync: async (password) => {
+        if (local?.passwordHash) return verifyPasswordAsync(password, local.passwordHash);
+        if (imported && typeof imported.verifyAsync === 'function') return imported.verifyAsync(password);
+        if (imported && typeof imported.verify === 'function') return imported.verify(password);
+        if (imported && typeof imported.hash === 'string') return verifyPasswordAsync(password, imported.hash);
+        return false;
       },
     };
   }
@@ -144,6 +155,14 @@ export function createStaffAuth({ store, accounts, verifyMiss = null, now = () =
   function verify(password) {
     // Unknown usernames pay the same scrypt cost as a real verification.
     if (typeof verifyMiss === 'function') verifyMiss(password);
+    else verifyPassword(typeof password === 'string' ? password : '', STAFF_TIMING_PARITY_HASH);
+    return false;
+  }
+
+  async function verifyCandidateMissAsync(password) {
+    if (typeof verifyMissAsync === 'function') await verifyMissAsync(password);
+    else if (typeof verifyMiss === 'function') verifyMiss(password);
+    else await verifyPasswordAsync(typeof password === 'string' ? password : '', STAFF_TIMING_PARITY_HASH);
     return false;
   }
 
@@ -153,6 +172,14 @@ export function createStaffAuth({ store, accounts, verifyMiss = null, now = () =
       return false;
     }
     return account.verify(password);
+  }
+
+  async function verifyAccountAsync(account, password) {
+    if (!account || account.disabled) {
+      await verifyCandidateMissAsync(password);
+      return false;
+    }
+    return account.verifyAsync(password);
   }
 
   function issueReset({ actor, target, ttlMs = STAFF_RESET_TTL_MS } = {}) {
@@ -272,9 +299,10 @@ export function createStaffAuth({ store, accounts, verifyMiss = null, now = () =
     if (get(name)) return fail('account-exists');
     if (typeof password !== 'string' || password.length < STAFF_PASSWORD_MIN
       || password.length > STAFF_PASSWORD_MAX) return fail('weak-password');
+    const passwordHash = hashPassword(password);
     store.tx(() => {
       store.setStaffPassword({
-        pharmacyId: actorAccount.pharmacyId, username: name, passwordHash: hashPassword(password),
+        pharmacyId: actorAccount.pharmacyId, username: name, passwordHash,
         role, at: now().toISOString(),
       });
       store.auditStaffAuth({
@@ -350,6 +378,7 @@ export function createStaffAuth({ store, accounts, verifyMiss = null, now = () =
   function enableMfa({ username, code } = {}) {
     const state = mfaState(username);
     if (!state || state.account.disabled) return fail('account-refused');
+    if (state.enabled) return fail('mfa-already-enabled');
     if (!state.secret) return fail('mfa-not-enrolled');
     const step = verifyTotp(state.secret, code, { at: now().getTime() });
     if (step === null) return fail('mfa-invalid');
@@ -411,11 +440,11 @@ export function createStaffAuth({ store, accounts, verifyMiss = null, now = () =
     const state = mfaState(username);
     if (!state || state.account.disabled) return fail('account-refused');
     const passwordOk = typeof password === 'string' && password.length > 0 && state.account.verify(password);
+    if (!passwordOk) return fail('mfa-invalid');
     const verified = state.secret ? verifyMfaCode(state, code) : null;
-    // A replayed time step or an already-used backup code is NOT proof: disabling requires either the
-    // current password or a factor value that was valid and unused at this moment.
+    // Disabling MFA requires both the current password and a fresh unused second factor.
     const codeOk = Boolean(verified) && verified.replay !== true;
-    if (!passwordOk && !codeOk) return fail('mfa-invalid');
+    if (!codeOk) return fail('mfa-invalid');
     store.clearStaffMfa({
       pharmacyId: state.account.pharmacyId, username: state.account.username, at: now().toISOString(),
     });
@@ -495,7 +524,7 @@ export function createStaffAuth({ store, accounts, verifyMiss = null, now = () =
   }
 
   return {
-    get, verifyAccount, issueReset, redeemReset, setDisabled, listAccounts,
+    get, verifyAccount, verifyAccountAsync, issueReset, redeemReset, setDisabled, listAccounts,
     changeOwnPassword, createAccount, setRole,
     issueRecovery, recoverPassword, bootstrapPassword,
     mfaState, beginMfaSetup, enableMfa, verifyMfa, disableMfa, resetMfa,

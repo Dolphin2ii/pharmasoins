@@ -320,7 +320,7 @@ test('repeated failures are rate limited and private operational routes require 
   // Operational data is behind the session and never exposed as a static file.
   assert.equal((await fetch(`${origin}/consultation/api/staff/backup/status`)).status, 401);
   assert.equal((await fetch(`${origin}/consultation/api/staff/backup/export`, {
-    ...json({}), headers: { 'content-type': 'application/json' },
+    ...json({}), headers: { 'content-type': 'application/json', origin },
   })).status, 401);
   for (const path of ['/consultation/config.json', '/consultation/../../package.json', '/consultation/staff.sqlite', '/consultation/backup.json']) {
     assert.equal((await fetch(`${origin}${path}`)).status, 404, path);

@@ -1,7 +1,7 @@
 // Synthetic consultation service: patient accounts, two-layer consultations, payload-bound
 // submission, notifications and the pharmacist read model. No graph, no provider unless configured,
 // no mailer. Every method takes the account or pharmacy from a verified session supplied by HTTP.
-import { createHash, randomBytes as nodeRandomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes as nodeRandomBytes, randomUUID, scrypt as nodeScrypt, scryptSync, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fail } from '../identity.mjs';
@@ -26,9 +26,44 @@ import { isSubmissionId, isSubmissionHash } from '../shared/submission-id.mjs';
 import { DEFAULT_ENVIRONMENT, resolveNonclinicalEnvironment } from '../shared/environment.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const SCRYPT_N = 32768;
+const SCRYPT_R = 8;
+const SCRYPT_P = 1;
+const SCRYPT_DKLEN = 64;
+const SCRYPT_MAXMEM = 64 * 1024 * 1024;
+const SCRYPT_PARAMS = Object.freeze({ N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P, maxmem: SCRYPT_MAXMEM });
+const MAX_SCRYPT_CONCURRENCY = 4;
+
+// Bounded concurrency queue so concurrent async scrypt derivations do not saturate libuv threads or memory.
+let activeScryptOps = 0;
+const pendingScryptOps = [];
+function withScryptSlot(fn) {
+  return new Promise((resolve, reject) => {
+    const start = () => {
+      activeScryptOps += 1;
+      Promise.resolve().then(fn).then(resolve, reject).finally(() => {
+        activeScryptOps -= 1;
+        const next = pendingScryptOps.shift();
+        if (next) next();
+      });
+    };
+    if (activeScryptOps < MAX_SCRYPT_CONCURRENCY) start();
+    else pendingScryptOps.push(start);
+  });
+}
+
+function scryptAsync(password, salt, dkLen, params) {
+  return withScryptSlot(() => new Promise((resolve, reject) => {
+    nodeScrypt(password, salt, dkLen, params, (error, derived) => {
+      if (error) reject(error);
+      else resolve(derived);
+    });
+  }));
+}
+
 // Fixed throwaway hash used to pay the scrypt cost on an unknown account. This is timing parity for
-// the 401 body, not a security guarantee.
-const TIMING_PARITY_HASH = `${'00'.repeat(16)}:${'00'.repeat(64)}`;
+// the 401/400 body, not a security guarantee.
+const TIMING_PARITY_HASH = `scrypt$N=${SCRYPT_N}$r=${SCRYPT_R}$p=${SCRYPT_P}$dkLen=${SCRYPT_DKLEN}$${'00'.repeat(16)}$${'00'.repeat(64)}`;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const OPERATION = /^[A-Za-z0-9-]{8,64}$/;
 const PASSWORD_MIN = 10;
@@ -92,16 +127,68 @@ function canonicalJson(value) {
   return JSON.stringify(value ?? null);
 }
 
+export function parsePasswordHash(encoded) {
+  if (typeof encoded !== 'string' || !encoded) return null;
+  if (encoded.startsWith('scrypt$')) {
+    const parts = encoded.split('$');
+    if (parts.length !== 7) return null;
+    const [, nPart, rPart, pPart, dPart, salt, hex] = parts;
+    if (!/^N=\d+$/.test(nPart) || !/^r=\d+$/.test(rPart) || !/^p=\d+$/.test(pPart) || !/^dkLen=\d+$/.test(dPart)) return null;
+    const N = Number(nPart.slice(2));
+    const r = Number(rPart.slice(2));
+    const p = Number(pPart.slice(2));
+    const dkLen = Number(dPart.slice(6));
+    if (!Number.isInteger(N) || N < 16384 || N > 65536 || (N & (N - 1)) !== 0) return null;
+    if (!Number.isInteger(r) || r < 1 || r > 16) return null;
+    if (!Number.isInteger(p) || p < 1 || p > 4) return null;
+    if (!Number.isInteger(dkLen) || dkLen < 32 || dkLen > 64) return null;
+    if (!/^[a-f0-9]{16,64}$/.test(salt)) return null;
+    if (!new RegExp(`^[a-f0-9]{${dkLen * 2}}$`).test(hex)) return null;
+    return {
+      selfDescribing: true,
+      salt,
+      expected: Buffer.from(hex, 'hex'),
+      dkLen,
+      params: { N, r, p, maxmem: SCRYPT_MAXMEM },
+    };
+  }
+  const parts = encoded.split(':');
+  if (parts.length !== 2) return null;
+  const [salt, hex] = parts;
+  if (!salt || salt.length > 128 || !/^[a-f0-9]{128}$/.test(hex || '')) return null;
+  return {
+    selfDescribing: false,
+    salt,
+    expected: Buffer.from(hex, 'hex'),
+    dkLen: 64,
+    params: { N: 16384, r: 8, p: 1, maxmem: 32 * 1024 * 1024 },
+  };
+}
+
 export function hashPassword(password, salt = nodeRandomBytes(16).toString('hex')) {
-  return `${salt}:${scryptSync(password, salt, 64).toString('hex')}`;
+  const digest = scryptSync(password, salt, SCRYPT_DKLEN, SCRYPT_PARAMS).toString('hex');
+  return `scrypt$N=${SCRYPT_N}$r=${SCRYPT_R}$p=${SCRYPT_P}$dkLen=${SCRYPT_DKLEN}$${salt}$${digest}`;
+}
+
+export async function hashPasswordAsync(password, salt = nodeRandomBytes(16).toString('hex')) {
+  const derived = await scryptAsync(password, salt, SCRYPT_DKLEN, SCRYPT_PARAMS);
+  return `scrypt$N=${SCRYPT_N}$r=${SCRYPT_R}$p=${SCRYPT_P}$dkLen=${SCRYPT_DKLEN}$${salt}$${derived.toString('hex')}`;
 }
 
 export function verifyPassword(password, encoded) {
-  const [salt, hex] = String(encoded || '').split(':');
-  if (!salt || !/^[a-f0-9]{128}$/.test(hex || '') || typeof password !== 'string' || password.length > PASSWORD_MAX) return false;
-  const expected = Buffer.from(hex, 'hex');
-  const actual = scryptSync(password, salt, 64);
-  return timingSafeEqual(actual, expected);
+  if (typeof password !== 'string' || password.length > PASSWORD_MAX) return false;
+  const parsed = parsePasswordHash(encoded);
+  if (!parsed) return false;
+  const actual = scryptSync(password, parsed.salt, parsed.dkLen, parsed.params);
+  return actual.length === parsed.expected.length && timingSafeEqual(actual, parsed.expected);
+}
+
+export async function verifyPasswordAsync(password, encoded) {
+  if (typeof password !== 'string' || password.length > PASSWORD_MAX) return false;
+  const parsed = parsePasswordHash(encoded);
+  if (!parsed) return false;
+  const actual = await scryptAsync(password, parsed.salt, parsed.dkLen, parsed.params);
+  return actual.length === parsed.expected.length && timingSafeEqual(actual, parsed.expected);
 }
 
 function cleanText(value, max) {
@@ -740,8 +827,11 @@ function validateBackupRows(data, pharmacyId, rawClinicalMetaById = null) {
       const username = asString(row.username, 60);
       if (!username || names.has(username)) refuse();
       names.add(username);
-      if (row.password_hash !== null && row.password_hash !== undefined
-        && !/^[a-f0-9]{32}:[a-f0-9]{128}$/.test(String(row.password_hash))) refuse();
+      if (row.password_hash !== null && row.password_hash !== undefined) {
+        const rawHash = String(row.password_hash);
+        const parsedHash = parsePasswordHash(rawHash);
+        if (!/^[a-f0-9]{32}:[a-f0-9]{128}$/.test(rawHash) && !parsedHash?.selfDescribing) refuse();
+      }
       if (row.role !== null && row.role !== undefined && row.role !== 'pharmacist') refuse();
       if (row.disabled_at !== null && row.disabled_at !== undefined && !asTimestamp(row.disabled_at)) refuse();
       if (!Number.isInteger(row.session_epoch) || row.session_epoch < 0) refuse();
@@ -754,7 +844,11 @@ function validateBackupRows(data, pharmacyId, rawClinicalMetaById = null) {
     let recovery = null;
     if (staff.recovery !== null && staff.recovery !== undefined) {
       if (!staff.recovery || typeof staff.recovery !== 'object' || Array.isArray(staff.recovery)) refuse();
-      if (!/^[a-f0-9]{32}:[a-f0-9]{128}$/.test(String(staff.recovery.credential_hash ?? ''))) refuse();
+      {
+        const rawRecovery = String(staff.recovery.credential_hash ?? '');
+        const parsedRecovery = parsePasswordHash(rawRecovery);
+        if (!/^[a-f0-9]{32}:[a-f0-9]{128}$/.test(rawRecovery) && !parsedRecovery?.selfDescribing) refuse();
+      }
       if (!asTimestamp(staff.recovery.created_at)) refuse();
       if (staff.recovery.used_at !== null && staff.recovery.used_at !== undefined
         && !asTimestamp(staff.recovery.used_at)) refuse();
@@ -915,7 +1009,10 @@ export function createConsultationService({
     const weak = validatePassword(password);
     if (weak) return fail(weak);
     if (!isLocale(locale)) return fail('invalid-locale');
-    if (store.findAccountByEmail(normalized)) return fail('account-exists');
+    if (store.findAccountByEmail(normalized)) {
+      verifyPassword(password, TIMING_PARITY_HASH);
+      return fail('registration-refused');
+    }
     const account = {
       id: randomUUID(), emailNormalized: normalized, passwordHash: hashPassword(password),
       locale, createdAt: stamp(),
@@ -924,7 +1021,33 @@ export function createConsultationService({
       try {
         store.insertAccount(account);
       } catch (error) {
-        if (/UNIQUE/i.test(String(error?.message || ''))) return fail('account-exists');
+        if (/UNIQUE/i.test(String(error?.message || ''))) return fail('registration-refused');
+        throw error;
+      }
+      return openSession(account);
+    });
+  }
+
+  async function registerAsync({ email, password, locale } = {}) {
+    const normalized = normalizeEmail(email);
+    if (!normalized) return fail('invalid-email');
+    const weak = validatePassword(password);
+    if (weak) return fail(weak);
+    if (!isLocale(locale)) return fail('invalid-locale');
+    if (store.findAccountByEmail(normalized)) {
+      await verifyPasswordAsync(password, TIMING_PARITY_HASH);
+      return fail('registration-refused');
+    }
+    const passwordHash = await hashPasswordAsync(password);
+    const account = {
+      id: randomUUID(), emailNormalized: normalized, passwordHash,
+      locale, createdAt: stamp(),
+    };
+    return store.tx(() => {
+      try {
+        store.insertAccount(account);
+      } catch (error) {
+        if (/UNIQUE/i.test(String(error?.message || ''))) return fail('registration-refused');
         throw error;
       }
       return openSession(account);
@@ -943,6 +1066,26 @@ export function createConsultationService({
       return fail('invalid-credentials');
     }
     if (!verifyPassword(password, account.passwordHash)) return fail('invalid-credentials');
+    if (!String(account.passwordHash || '').startsWith('scrypt$')) {
+      store.setAccountPassword(account.id, hashPassword(password));
+    }
+    return openSession(account);
+  }
+
+  async function loginAsync({ email, password } = {}) {
+    const normalized = normalizeEmail(email);
+    if (!normalized) return fail('invalid-credentials');
+    if (typeof password !== 'string' || password.length > PASSWORD_MAX) return fail('invalid-credentials');
+    const account = store.findAccountByEmail(normalized);
+    if (!account || account.disabledAt) {
+      await verifyPasswordAsync(password, TIMING_PARITY_HASH);
+      return fail('invalid-credentials');
+    }
+    if (!(await verifyPasswordAsync(password, account.passwordHash))) return fail('invalid-credentials');
+    if (!String(account.passwordHash || '').startsWith('scrypt$')) {
+      const upgraded = await hashPasswordAsync(password);
+      store.setAccountPassword(account.id, upgraded);
+    }
     return openSession(account);
   }
 
@@ -4105,7 +4248,7 @@ export function createConsultationService({
   }
 
   return {
-    register, login, sessionFromToken, logout, requestReset, issueResetToken, resetPassword, setNotifyEmail,
+    register, registerAsync, login, loginAsync, sessionFromToken, logout, requestReset, issueResetToken, resetPassword, setNotifyEmail,
     listPharmacies, createConsultation, listConsultations, getConsultation, saveConsultation,
     submitConsultation, startInterview, assistantTurn, assistantStatus: assistantStatusView,
     staffQueue, staffCase, staffAddNote, staffAssist, staffComplete, notificationCount, markNotificationsRead,
@@ -4127,7 +4270,7 @@ export function createConsultationService({
     backupStatus, createBackup, restoreBackup,
     patientCalendar, patientHoldBlock, patientConfirmBlock, patientCancelBooking,
     patientNotifications, markPatientNotificationsRead,
-    hashPassword, verifyPassword,
+    hashPassword, hashPasswordAsync, verifyPassword, verifyPasswordAsync,
   };
 }
 

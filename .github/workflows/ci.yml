@@ -28,12 +28,11 @@ jobs:
       - uses: actions/setup-node@1e60f620b9541d16bece96c5465dc8ee9832be0b
         with:
           node-version: '22'
+          cache: npm
       - name: Install locked dependencies
         run: npm ci
-      - name: Install Playwright and Chromium
-        run: |
-          npm install --no-save playwright@1.65.1 jsqr@1.4.0 pngjs@7.0.0
-          npx playwright install --with-deps chromium
+      - name: Install Chromium for Playwright
+        run: npx --no-install playwright install --with-deps chromium
       - name: Static site browser checks
         run: node test/browser-check.mjs
       - name: Public intake browser checks

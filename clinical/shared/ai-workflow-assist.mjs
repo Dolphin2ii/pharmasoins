@@ -1238,8 +1238,14 @@ function sanitizeTranslationDynamicQa(list, bannedTokens = []) {
     const rawAnswer = Array.isArray(item.answer) ? item.answer.join(', ') : String(item.answer ?? '');
     const answer = scrubTextForAi(rawAnswer, 600, bannedTokens);
     if (!question && !answer) continue;
+    const rawId = cleanLine(item.id ?? '', 64);
+    const safeId = /^[a-z0-9_.-]{1,64}$/i.test(rawId)
+      && !/^[A-Z]{4}[\s-]?\d{4}[\s-]?\d{4}$/i.test(rawId)
+      && scrubTextForAi(rawId, 64, bannedTokens) === rawId
+      ? rawId
+      : `q${out.length + 1}`;
     out.push({
-      id: cleanLine(item.id ?? `q${out.length + 1}`, 64) || `q${out.length + 1}`,
+      id: safeId,
       group: cleanLine(item.group ?? 'clinical', 32) || 'clinical',
       question,
       answer: answer || '—',

@@ -7,15 +7,17 @@ const FORWARDED = ['authorization', 'content-type', 'accept', 'mcp-session-id', 
 // Matches Pages `_headers` and the relay Worker's SECURITY_HEADERS.
 const SECURITY_HEADERS = API_SECURITY_HEADERS;
 const MAX_JSON_BODY_BYTES = 64 * 1024;
+const ALLOWED_METHODS = new Set(['GET', 'POST', 'DELETE']);
 const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
 
-const jsonError = (status, code, message) => new Response(
+const jsonError = (status, code, message, extraHeaders = {}) => new Response(
   JSON.stringify({ jsonrpc: '2.0', error: { code, message }, id: null }),
   {
     status,
     headers: {
       'content-type': 'application/json; charset=utf-8',
       ...SECURITY_HEADERS,
+      ...extraHeaders,
     },
   },
 );
@@ -52,7 +54,10 @@ const unavailable = () => new Response(JSON.stringify({ ok: false, code: 'mcp-un
 });
 
 export const onRequest = async ({ request, env }) => {
-  const origin = String(env?.MCP_ORIGIN || '').replace(/\/+$/, '');
+  if (!ALLOWED_METHODS.has(request.method)) {
+    return jsonError(405, -32601, 'Method not allowed', { allow: 'GET, POST, DELETE' });
+  }
+  const origin = String(env?.MCP_ORIGIN || env?.PHARMASOINS_MCP_ORIGIN || '').replace(/\/+$/, '');
   if (!origin) return unavailable();
   const headers = new Headers();
   for (const name of FORWARDED) {
@@ -62,8 +67,10 @@ export const onRequest = async ({ request, env }) => {
   const clientIp = request.headers.get('cf-connecting-ip');
   if (clientIp && /^[0-9a-fA-F:.]{2,64}$/.test(clientIp.trim())) {
     headers.set('x-pharmasoins-client-ip', clientIp.trim());
+    const proxySecret = String(env?.MCP_PROXY_SECRET || '').trim();
+    if (proxySecret) headers.set('x-pharmasoins-proxy-secret', proxySecret);
   }
-  const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
+  const hasBody = request.method === 'POST';
   const contentType = (request.headers.get('content-type') || '').toLowerCase().split(';')[0].trim();
   let forwardBody;
   if (hasBody) {
@@ -77,8 +84,15 @@ export const onRequest = async ({ request, env }) => {
         return jsonError(400, -32700, 'Invalid JSON');
       }
       forwardBody = rawBytes;
+    } else if (!request.body) {
+      forwardBody = new Uint8Array(0);
     } else {
-      forwardBody = await request.arrayBuffer();
+      try {
+        forwardBody = await readBoundedBytes(request, MAX_JSON_BODY_BYTES);
+      } catch (err) {
+        if (err?.message === 'body-too-large') return jsonError(413, -32700, 'Payload too large');
+        return jsonError(400, -32700, 'Invalid request');
+      }
     }
   }
   let upstream;

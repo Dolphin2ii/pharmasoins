@@ -166,10 +166,15 @@ export class PharmacyRelay {
     const at = this.#at();
     if (url.pathname.startsWith('/demo-session/') && request.method === 'POST') {
       if (url.pathname === '/demo-session/revoke-all') {
+        const body = await request.json().catch(() => null);
+        if (!isDemoTenant(this.env, this.pharmacyId) && body?.allowCleanup !== true) {
+          return json(404, { ok: false, code: 'demo-unavailable' });
+        }
         this.sql.exec('DELETE FROM demo_sessions');
         return json(200, { ok: true });
       }
       if (url.pathname === '/demo-session/revoke') {
+        if (!isDemoTenant(this.env, this.pharmacyId)) return json(404, { ok: false, code: 'demo-unavailable' });
         const body = await request.json().catch(() => null);
         const tokenHash = body?.tokenHash;
         if (typeof tokenHash !== 'string' || !/^[a-f0-9]{64}$/.test(tokenHash)) {
@@ -352,10 +357,14 @@ export class PharmacyRelay {
     }
 
     if (url.pathname === '/next' && request.method === 'POST') {
-      const body = await request.json();
+      const body = await request.json().catch(() => null);
+      if (!body || typeof body !== 'object') return json(400, { ok: false, code: 'request-invalid' });
       const connectorId = String(body?.connectorId ?? '');
+      const credentialHash = String(body?.credentialHash ?? '');
       const authority = await this.#authority(connectorId);
-      if (!authority) return json(401, { ok: false, code: 'connector-unauthenticated' });
+      if (!authority || !credentialHash || authority.connector.secret_hash !== credentialHash) {
+        return json(401, { ok: false, code: 'connector-unauthenticated' });
+      }
       const keyId = authority.binding?.keyId;
       if (!keyId) return json(200, { ok: true, requests: [] });
       const limit = Math.max(1, Math.min(Number(body?.limit) || 16, 16));

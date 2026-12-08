@@ -11,6 +11,7 @@ import { createCollecteApp } from '../clinical/collecte-http.mjs';
 import { ConsultationStore } from '../clinical/consultation/store.mjs';
 import { createConsultationService } from '../clinical/consultation/service.mjs';
 import { mountConsultation } from '../clinical/consultation/http.mjs';
+import { createStaffAuth } from '../clinical/consultation/staff-auth.mjs';
 import { CATALOG } from '../clinical/consultation/i18n.mjs';
 import { createTestAssistantTransport, openingQuestion } from '../clinical/consultation/assistant.mjs';
 
@@ -46,14 +47,15 @@ async function start(options = {}) {
   const collecteService = createCollecteService({
     pharmacyId: PHARMACY, name: 'Pharmacie de test — données fictives', displayBaseUrl: BASE_URL, store: collecteStore,
   });
+  const defaultRole = options.ownerRole === null ? undefined : (options.ownerRole ?? 'pharmacist');
   const staffAccounts = {
     owner: {
       pharmacyId: PHARMACY, hash: hash(STAFF_PASSWORD),
-      ...(options.ownerRole ? { role: options.ownerRole } : {}),
+      ...(defaultRole ? { role: defaultRole } : {}),
     },
     betaOwner: {
       pharmacyId: 'pharmacie-synthetique-beta', hash: hash(STAFF_PASSWORD),
-      ...(options.ownerRole ? { role: options.ownerRole } : {}),
+      ...(defaultRole ? { role: defaultRole } : {}),
     },
   };
   const app = createCollecteApp({
@@ -77,8 +79,9 @@ async function start(options = {}) {
       }
       : {}),
   });
+  const staffAuth = createStaffAuth({ store, accounts: staffAccounts });
   mountConsultation(app, {
-    store, service, staffAccounts, sessionKey, origin: ORIGIN,
+    store, service, staffAccounts, staffAuth, sessionKey, origin: ORIGIN,
     secureCookies: false, loginLimit: options.loginLimit ?? 10,
   });
   const server = app.listen(0, '127.0.0.1');
@@ -194,8 +197,8 @@ test('patient registration, session, CSRF, logout and login errors are typed and
   const duplicate = await call(fixture.base, '/consultation/api/accounts/register', {
     method: 'POST', body: { email: 'fictif@example.test', password: PASSWORD, locale: 'fr' },
   });
-  assert.equal(duplicate.response.status, 409);
-  assert.equal(duplicate.data.code, 'account-exists');
+  assert.equal(duplicate.response.status, 400);
+  assert.equal(duplicate.data.code, 'registration-refused');
 
   const wrong = await call(fixture.base, '/consultation/api/accounts/login', {
     method: 'POST', body: { email: 'fictif@example.test', password: 'wrong-password' },

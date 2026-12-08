@@ -97,7 +97,7 @@ test('qrMatrixAuto selects compact valid versions for small, medium and large pa
 
 test('vault-crypto handles key derivation, sealing, backups, ECDH inbox and offline QRs', async () => {
   assert.equal(vaultCrypto.DEFAULT_KDF_ITERATIONS, 600_000);
-  const FAST_KDF = 10_000;
+  const FAST_KDF = 310_000;
 
   const created = await vaultCrypto.createVaultMeta({
     pharmacy: { name: 'Pharmacie Fictive Nord', address: '100 Rue Test', phone: '5145550101' },
@@ -208,7 +208,7 @@ test('PharmacyVault merges concurrent sections, deduplicates kiosk inbox drops a
     metrics: clinicalMetrics,
     definitions: { fr: standaloneDefinition('fr') },
   };
-  const FAST_KDF = 10_000;
+  const FAST_KDF = 310_000;
 
   const adapter1 = new MemoryVaultAdapter(store, 'Poste 1');
   const adapter2 = new MemoryVaultAdapter(store, 'Poste 2');
@@ -392,7 +392,7 @@ test('pharmacy-vault-server serves CSP-compliant pages, syncs vault files, strea
     const created = await vaultCrypto.createVaultMeta({
       pharmacy: { name: 'Pharmacie Serveur' },
       passphrase: 'server-passphrase-2026',
-      iterations: 10_000,
+      iterations: 310_000,
     });
     const kioskSecret = 'kiosk-bearer-token-2026';
     const meta = {
@@ -483,7 +483,7 @@ test('extractQrPayload, waiting-room PSV1 URLs, URL-wrapped claims and extended 
     metrics: clinicalMetrics,
     definitions: { fr: standaloneDefinition('fr') },
   };
-  const FAST_KDF = 10_000;
+  const FAST_KDF = 310_000;
   const adapter = new MemoryVaultAdapter(store, 'Poste Principal');
   const { vault } = await PharmacyVault.create({
     adapter,
@@ -582,7 +582,7 @@ test('PharmacyVault syncs editable pharmacy profile, RAMQ-only follow-ups, and e
     definitions: { fr: standaloneDefinition('fr') },
     vaccDomain,
   };
-  const FAST_KDF = 10_000;
+  const FAST_KDF = 310_000;
   const adapterA = new MemoryVaultAdapter(store, 'Poste A');
   const adapterB = new MemoryVaultAdapter(store, 'Poste B');
 
@@ -780,7 +780,7 @@ test('PharmacyVault supports optional passwordless direct mode with encrypted re
     definitions: { fr: standaloneDefinition('fr') },
     vaccDomain,
   };
-  const FAST_KDF = 10_000;
+  const FAST_KDF = 310_000;
   const adapter = new MemoryVaultAdapter(store, 'Poste Direct');
 
   const { vault, recoveryKey } = await PharmacyVault.create({
@@ -864,7 +864,7 @@ test('PharmacyVault imports legacy reclamacie-vaccination JSON (small & >600 KB 
     definitions: { fr: standaloneDefinition('fr') },
     vaccDomain,
   };
-  const FAST_KDF = 10_000;
+  const FAST_KDF = 310_000;
   const store = createSharedMemoryStore();
   const adapterA = new MemoryVaultAdapter(store, 'Poste A');
   const adapterB = new MemoryVaultAdapter(store, 'Poste B');
@@ -1320,7 +1320,7 @@ test('PharmacyVault persists transferRequester, timesheet, and posterLabel acros
   const store = createSharedMemoryStore();
   const modules = { crypto: vaultCrypto, metrics: clinicalMetrics, definitions: { fr: standaloneDefinition('fr') } };
   const pass = 'tools-vault-sync-2026';
-  const FAST_KDF = 10_000;
+  const FAST_KDF = 310_000;
   const adapterA = new MemoryVaultAdapter(store, 'Poste A');
   const adapterB = new MemoryVaultAdapter(store, 'Poste B');
 

@@ -6,7 +6,7 @@ import { analyzeConsultation, assistConsultation, extractUserAiFromHeaders } fro
 import { normalizePhone } from '../../clinical/shared/phone.mjs';
 import { emailConfigured, sendDirectLinkEmail, sendOpaqueLinkEmail } from './consultation-email.mjs';
 import { smsConfigured, sendDirectLinkSms } from './consultation-sms.mjs';
-import { pharmacySession, publicPharmacyProfile } from './consultation-phone.mjs';
+import { isolatedPharmacyEnabled, pharmacySession, publicPharmacyProfile } from './consultation-phone.mjs';
 import { handleVaccinationAction, VACCINATION_ACTIONS } from './consultation-vaccination.mjs';
 import { currentTerms } from './terms.mjs';
 import { hex, json, sha256 } from './util.mjs';
@@ -54,6 +54,11 @@ const CASE_CODE = /^PS-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
 const PATIENT_LINK = /^PAT-[A-Z0-9]{4,64}$/;
 const PUBLIC_ORIGIN = 'https://pharmasoins.ca';
 const refuse = (status, code) => json(status, { ok: false, code });
+const liveVerificationRequired = (env, pharmacy) => (
+  env?.CONSULTATION_MODE === 'live'
+  && pharmacy?.phone_control !== 'verified'
+  && pharmacy?.verification_status !== 'verified'
+);
 const CLAIM_WINDOW_MS = 15 * 60_000;
 const CLAIM_LIMIT = 10;
 const DIRECT_LINK_COOLDOWN_MS = 60_000;
@@ -709,9 +714,10 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
       await db.prepare(`
         UPDATE consultation_pharmacies
         SET name = ?, street = ?, city = ?, province = ?, postal_code = ?, address = ?,
-          phone = ?, fax = ?, email = ?, applicant_name = ?
+          phone = ?, fax = ?, email = ?, applicant_name = ?,
+          phone_control = CASE WHEN phone = ? THEN phone_control ELSE 'unverified' END
         WHERE id = ?
-      `).bind(name, street, city, province, postalCode, address, phone, fax, email, applicantName, pharmacy.id).run();
+      `).bind(name, street, city, province, postalCode, address, phone, fax, email, applicantName, phone, pharmacy.id).run();
     } catch (error) {
       const msg = String(error?.message ?? '');
       if (/unique/i.test(msg)) {
@@ -739,6 +745,7 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
   if (action === 'pharmacy-claim') {
     if (typeof body?.ref !== 'string' || !TOKEN.test(body.ref) || body.confirm !== true) return refuse(400, 'request-invalid');
     if (settings.terms_hash !== terms.hash) return refuse(409, 'terms-required');
+    if (liveVerificationRequired(env, pharmacy)) return refuse(403, 'verification-required');
     const refHash = await sha256(body.ref);
     // A lost response must be retryable by the pharmacy that already owns this active code, before the
     // failure limiter can ever turn a legitimate idempotent retry into a 429.
@@ -792,6 +799,7 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     if (typeof body?.ref !== 'string' || !TOKEN.test(body.ref)) return refuse(400, 'request-invalid');
     if (body.confirm !== undefined && body.confirm !== true) return refuse(400, 'request-invalid');
     if (settings.terms_hash !== terms.hash) return refuse(409, 'terms-required');
+    if (liveVerificationRequired(env, pharmacy)) return refuse(403, 'verification-required');
     const refHash = await sha256(body.ref);
     const owned = await db.prepare(`
       SELECT creation_hash FROM consultation_handoffs
@@ -799,17 +807,37 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
         AND case_expires_at > ? AND ciphertext IS NOT NULL AND revoked = 0
     `).bind(refHash, pharmacy.id, now).first();
     if (owned) return json(200, { ok: true, id: owned.creation_hash, status: 'refused' });
+    const attempts = await db.prepare(`
+      SELECT count(*) AS n FROM consultation_claim_attempts WHERE pharmacy_id = ? AND attempted_at > ?
+    `).bind(pharmacy.id, now - CLAIM_WINDOW_MS).first();
+    if (Number(attempts?.n ?? 0) >= CLAIM_LIMIT) return refuse(429, 'rate-limited');
+    const liveSharedRef = `
+      ref_hash = ? AND revoked = 0 AND expires_at > ? AND shared_at IS NOT NULL AND ciphertext IS NOT NULL
+      AND EXISTS (SELECT 1 FROM consultation_pharmacies WHERE id = ? AND eligible = 1 AND terms_hash = ?)
+    `;
     const changed = await db.prepare(`
       UPDATE consultation_handoffs SET pharmacy_id = ?, status = 'refused', updated_at = ?,
         case_expires_at = ?, claimed_ref_hash = ref_hash, appointment_at = NULL
-      WHERE ref_hash = ? AND pharmacy_id IS NULL AND revoked = 0 AND expires_at > ? AND draft_expires_at > ?
-        AND shared_at IS NOT NULL AND ciphertext IS NOT NULL
+      WHERE ${liveSharedRef} AND pharmacy_id IS NULL AND draft_expires_at > ?
       RETURNING creation_hash, ciphertext, case_code
-    `).bind(pharmacy.id, now, caseExpiresAt, refHash, now, now).first();
+    `).bind(pharmacy.id, now, caseExpiresAt, refHash, now, pharmacy.id, terms.hash, now).first();
     if (changed) {
       await ensureCaseIdentity(db, changed, pharmacy.id, openForm, derive);
       return json(200, { ok: true, id: changed.creation_hash, status: 'refused' });
     }
+    const ownedAfter = await db.prepare(`
+      SELECT creation_hash FROM consultation_handoffs
+      WHERE ref_hash = ? AND pharmacy_id = ? AND claimed_ref_hash = ref_hash AND status = 'refused'
+        AND case_expires_at > ? AND ciphertext IS NOT NULL AND revoked = 0
+    `).bind(refHash, pharmacy.id, now).first();
+    if (ownedAfter) return json(200, { ok: true, id: ownedAfter.creation_hash, status: 'refused' });
+    const recorded = await db.prepare(`
+      INSERT INTO consultation_claim_attempts (pharmacy_id, attempted_at)
+      SELECT ?, ? WHERE (
+        SELECT count(*) FROM consultation_claim_attempts WHERE pharmacy_id = ? AND attempted_at > ?
+      ) < ?
+    `).bind(pharmacy.id, now, pharmacy.id, now - CLAIM_WINDOW_MS, CLAIM_LIMIT).run();
+    if (!recorded.meta.changes) return refuse(429, 'rate-limited');
     return refuse(409, 'request-closed');
   }
   if (action === 'pharmacy-cases') {
@@ -1405,56 +1433,96 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
       normalizedDest = normalizePhone(rawDest);
       if (!normalizedDest) return refuse(400, 'phone-invalid');
     }
+    if (liveVerificationRequired(env, pharmacy)) return refuse(403, 'verification-required');
+    if (!isolatedPharmacyEnabled(env)) {
+      if (channel === 'sms' && !smsConfigured(env)) {
+        return json(503, { ok: false, code: 'sms-unavailable' });
+      }
+      if (channel === 'email' && !emailConfigured(env)) {
+        return json(503, { ok: false, code: 'email-unavailable' });
+      }
+    }
 
     const destHash = derive
       ? await derive('direct-link', `${pharmacy.id}:${channel}:${normalizedDest}`)
       : await sha256(`direct-link:${pharmacy.id}:${channel}:${normalizedDest}`);
-    const latestDest = await db.prepare(`
-      SELECT sent_at AS sentAt FROM consultation_direct_link_sends
-      WHERE pharmacy_id = ? AND channel = ? AND dest_hash = ?
-      ORDER BY sent_at DESC LIMIT 1
-    `).bind(pharmacy.id, channel, destHash).first();
-    if (latestDest && Number(latestDest.sentAt) > now - DIRECT_LINK_COOLDOWN_MS) {
-      const retryAfterSec = Math.max(1, Math.ceil((Number(latestDest.sentAt) + DIRECT_LINK_COOLDOWN_MS - now) / 1000));
-      return json(429, { ok: false, code: 'recipient-rate-limited', retryAfterSec });
-    }
-    const destCount = await db.prepare(`
-      SELECT count(*) AS n, min(sent_at) AS oldest FROM consultation_direct_link_sends
-      WHERE pharmacy_id = ? AND channel = ? AND dest_hash = ? AND sent_at > ?
-    `).bind(pharmacy.id, channel, destHash, now - DIRECT_LINK_DEST_WINDOW_MS).first();
-    if (Number(destCount?.n ?? 0) >= DIRECT_LINK_DEST_LIMIT) {
-      const oldest = Number(destCount?.oldest ?? now);
-      const retryAfterSec = Math.max(1, Math.ceil((oldest + DIRECT_LINK_DEST_WINDOW_MS - now) / 1000));
-      return json(429, { ok: false, code: 'recipient-rate-limited', retryAfterSec });
-    }
     const hourlyLimit = channel === 'sms' ? DIRECT_LINK_SMS_HOURLY : DIRECT_LINK_EMAIL_HOURLY;
-    const pharmacyCount = await db.prepare(`
-      SELECT count(*) AS n, min(sent_at) AS oldest FROM consultation_direct_link_sends
-      WHERE pharmacy_id = ? AND channel = ? AND sent_at > ?
-    `).bind(pharmacy.id, channel, now - DIRECT_LINK_PHARMACY_WINDOW_MS).first();
-    if (Number(pharmacyCount?.n ?? 0) >= hourlyLimit) {
-      const oldest = Number(pharmacyCount?.oldest ?? now);
-      const retryAfterSec = Math.max(1, Math.ceil((oldest + DIRECT_LINK_PHARMACY_WINDOW_MS - now) / 1000));
-      return json(429, { ok: false, code: 'pharmacy-rate-limited', retryAfterSec });
+    // Atomically reserve the quota slot before calling the upstream SMS/email provider,
+    // preventing parallel requests from bypassing cooldown/hourly limits, then refund on failure.
+    const reserved = await db.prepare(`
+      INSERT INTO consultation_direct_link_sends (pharmacy_id, channel, dest_hash, sent_at)
+      SELECT ?, ?, ?, ?
+      WHERE NOT EXISTS (
+        SELECT 1 FROM consultation_direct_link_sends
+        WHERE pharmacy_id = ? AND channel = ? AND dest_hash = ? AND sent_at > ?
+      )
+      AND (
+        SELECT count(*) FROM consultation_direct_link_sends
+        WHERE pharmacy_id = ? AND channel = ? AND dest_hash = ? AND sent_at > ?
+      ) < ?
+      AND (
+        SELECT count(*) FROM consultation_direct_link_sends
+        WHERE pharmacy_id = ? AND channel = ? AND sent_at > ?
+      ) < ?
+      RETURNING id
+    `).bind(
+      pharmacy.id, channel, destHash, now,
+      pharmacy.id, channel, destHash, now - DIRECT_LINK_COOLDOWN_MS,
+      pharmacy.id, channel, destHash, now - DIRECT_LINK_DEST_WINDOW_MS, DIRECT_LINK_DEST_LIMIT,
+      pharmacy.id, channel, now - DIRECT_LINK_PHARMACY_WINDOW_MS, hourlyLimit,
+    ).first();
+
+    if (!reserved?.id) {
+      const latestDest = await db.prepare(`
+        SELECT sent_at AS sentAt FROM consultation_direct_link_sends
+        WHERE pharmacy_id = ? AND channel = ? AND dest_hash = ?
+        ORDER BY sent_at DESC LIMIT 1
+      `).bind(pharmacy.id, channel, destHash).first();
+      if (latestDest && Number(latestDest.sentAt) > now - DIRECT_LINK_COOLDOWN_MS) {
+        const retryAfterSec = Math.max(1, Math.ceil((Number(latestDest.sentAt) + DIRECT_LINK_COOLDOWN_MS - now) / 1000));
+        return json(429, { ok: false, code: 'recipient-rate-limited', retryAfterSec });
+      }
+      const destCount = await db.prepare(`
+        SELECT count(*) AS n, min(sent_at) AS oldest FROM consultation_direct_link_sends
+        WHERE pharmacy_id = ? AND channel = ? AND dest_hash = ? AND sent_at > ?
+      `).bind(pharmacy.id, channel, destHash, now - DIRECT_LINK_DEST_WINDOW_MS).first();
+      if (Number(destCount?.n ?? 0) >= DIRECT_LINK_DEST_LIMIT) {
+        const oldest = Number(destCount?.oldest ?? now);
+        const retryAfterSec = Math.max(1, Math.ceil((oldest + DIRECT_LINK_DEST_WINDOW_MS - now) / 1000));
+        return json(429, { ok: false, code: 'recipient-rate-limited', retryAfterSec });
+      }
+      const pharmacyCount = await db.prepare(`
+        SELECT count(*) AS n, min(sent_at) AS oldest FROM consultation_direct_link_sends
+        WHERE pharmacy_id = ? AND channel = ? AND sent_at > ?
+      `).bind(pharmacy.id, channel, now - DIRECT_LINK_PHARMACY_WINDOW_MS).first();
+      if (Number(pharmacyCount?.n ?? 0) >= hourlyLimit) {
+        const oldest = Number(pharmacyCount?.oldest ?? now);
+        const retryAfterSec = Math.max(1, Math.ceil((oldest + DIRECT_LINK_PHARMACY_WINDOW_MS - now) / 1000));
+        return json(429, { ok: false, code: 'pharmacy-rate-limited', retryAfterSec });
+      }
+      return json(429, { ok: false, code: 'recipient-rate-limited', retryAfterSec: 1 });
     }
 
     const origin = validateLocalOrProdOrigin(body?.origin, env) || PUBLIC_ORIGIN;
     const locale = body?.locale === 'en' ? 'en' : 'fr';
     const url = `${origin}/p/${encodeURIComponent(pharmacy.id)}${locale === 'en' ? '?l=en' : ''}`;
     const displayName = cleanStr(pharmacy.name ?? '', 120) || pharmacyName(pharmacy.id);
-    const sendResult = channel === 'sms'
-      ? await sendDirectLinkSms(env, { to: normalizedDest, url, pharmacyName: displayName, locale })
-      : await sendDirectLinkEmail(env, { to: normalizedDest, url, pharmacyName: displayName, locale });
+    let sendResult;
+    try {
+      sendResult = channel === 'sms'
+        ? await sendDirectLinkSms(env, { to: normalizedDest, url, pharmacyName: displayName, locale })
+        : await sendDirectLinkEmail(env, { to: normalizedDest, url, pharmacyName: displayName, locale });
+    } catch (error) {
+      await db.prepare('DELETE FROM consultation_direct_link_sends WHERE id = ?').bind(reserved.id).run().catch(() => {});
+      throw error;
+    }
     if (!sendResult?.ok) {
+      await db.prepare('DELETE FROM consultation_direct_link_sends WHERE id = ?').bind(reserved.id).run();
       const status = String(sendResult?.code ?? '').endsWith('-unavailable')
         ? 503
         : (String(sendResult?.code ?? '').endsWith('-invalid') ? 400 : 502);
       return json(status, { ok: false, code: sendResult?.code || `${channel}-failed` });
     }
-    await db.prepare(`
-      INSERT INTO consultation_direct_link_sends (pharmacy_id, channel, dest_hash, sent_at)
-      VALUES (?, ?, ?, ?)
-    `).bind(pharmacy.id, channel, destHash, now).run();
     return json(200, {
       ok: true,
       sent: true,

@@ -180,8 +180,14 @@ test('HTTP staff login verifies imported hashes and keeps the mapping server-sid
   const service = createConsultationService({ store });
   const routerApp = express();
   const { createConsultationApp } = await import('../clinical/consultation/http.mjs');
+  const { createStaffAuth } = await import('../clinical/consultation/staff-auth.mjs');
   routerApp.use('/consultation', createConsultationApp({
-    store, service, staffAccounts: loaded.accounts, staffVerifyMiss: loaded.verifyMiss,
+    store, service, staffAccounts: loaded.accounts,
+    staffVerifyMiss: loaded.verifyMiss,
+    staffAuth: createStaffAuth({
+      store, accounts: loaded.accounts,
+      verifyMiss: loaded.verifyMiss, verifyMissAsync: loaded.verifyMissAsync,
+    }),
     sessionKey: randomBytes(32), origin: ORIGIN, secureCookies: false,
   }));
   const server = routerApp.listen(0, '127.0.0.1');

@@ -5,10 +5,26 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-WorkingDirectory=/root/aipharmagent-cg
-EnvironmentFile=/root/aipharmagent-cg/.env
+User=aipharmagent-cg
+Group=aipharmagent-cg
+WorkingDirectory=/opt/aipharmagent-cg
+EnvironmentFile=/opt/aipharmagent-cg/.env
 UMask=0077
-ExecStart=/usr/bin/flock -n /run/lock/aipharmagent-foundation.lock /usr/bin/node /root/aipharmagent-cg/scripts/curator-loop.mjs
+ExecStart=/usr/bin/flock -n /run/lock/aipharmagent-foundation.lock /usr/bin/node /opt/aipharmagent-cg/scripts/curator-loop.mjs
 # Extraction 17min + preparation 2min + reuse resolution 8min + publication 8min; 40min total.
 TimeoutStartSec=40min
 Nice=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/aipharmagent-cg /run/lock
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+CapabilityBoundingSet=
+SystemCallFilter=@system-service

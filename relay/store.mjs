@@ -158,6 +158,7 @@ CREATE TABLE IF NOT EXISTS relay_voice_challenges (
   used_at TEXT
 );
 CREATE INDEX IF NOT EXISTS relay_voice_challenges_phone ON relay_voice_challenges(phone, created_at);
+CREATE INDEX IF NOT EXISTS relay_voice_challenges_created ON relay_voice_challenges(created_at);
 `;
 
 function iso(value = new Date()) {
@@ -762,6 +763,39 @@ export class RelayStore {
       VALUES (?, ?, ?, ?, ?, ?)
     `).run(id, phone, codeHash, salt, createdAt, expiresAt);
     return this.getVoiceChallenge(id);
+  }
+
+  countVoiceChallengesForPhone(phone, sinceIso) {
+    return Number(this.db.prepare('SELECT COUNT(*) AS n FROM relay_voice_challenges WHERE phone = ? AND created_at > ?')
+      .get(String(phone), String(sinceIso)).n);
+  }
+
+  countAllVoiceChallenges(sinceIso) {
+    return Number(this.db.prepare('SELECT COUNT(*) AS n FROM relay_voice_challenges WHERE created_at > ?')
+      .get(String(sinceIso)).n);
+  }
+
+  deleteVoiceChallenge(id) {
+    return Number(this.db.prepare('DELETE FROM relay_voice_challenges WHERE id = ?').run(String(id)).changes) === 1;
+  }
+
+  reserveVoiceChallenge({
+    id, phone, codeHash, salt, createdAt, expiresAt,
+    phoneSinceIso, phoneLimit, globalSinceIso, globalLimit,
+  }) {
+    return this.tx(() => {
+      if (phoneLimit > 0 && this.countVoiceChallengesForPhone(phone, phoneSinceIso) >= phoneLimit) {
+        return { ok: false, code: 'phone-rate-limited' };
+      }
+      if (globalLimit > 0 && this.countAllVoiceChallenges(globalSinceIso) >= globalLimit) {
+        return { ok: false, code: 'voice-rate-limited' };
+      }
+      this.db.prepare(`
+        INSERT INTO relay_voice_challenges (id, phone, code_hash, salt, created_at, expires_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `).run(id, phone, codeHash, salt, createdAt, expiresAt);
+      return { ok: true, challenge: this.getVoiceChallenge(id) };
+    });
   }
 
   getVoiceChallenge(id) {

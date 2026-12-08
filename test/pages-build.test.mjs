@@ -754,3 +754,156 @@ test('Wave 3A: Pages API endpoints cover POST validation, 400/403/405/413, and s
     resetPagesRateLimits();
   }
 });
+
+test('Security Wave 1: durable D1 rate limits, IPv6 /64 normalization, Turnstile/global caps, translate PII, and MCP method/body limits', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const {
+    normalizeRateKey,
+    releaseDurableRateLimit,
+    resetPagesRateLimits,
+    takeDurableRateLimit,
+  } = await import('../cloudflare/worker/pages-guard.mjs');
+  const mcp = await import('../functions/mcp.js');
+  const statusFn = await import('../functions/status.js');
+  const { onRequest: onAiQuestions } = await import('../functions/api/ai/questions.js');
+  const { onRequest: onAiTranslate } = await import('../functions/api/ai/translate.js');
+  const { onRequest: onPlacesSearch } = await import('../functions/api/places/search.js');
+
+  assert.equal(normalizeRateKey('2001:0db8:0000:0001::1'), '2001:0db8:0000:0001::/64');
+  assert.equal(normalizeRateKey('2001:db8:0:1:abcd:ef12:3456:7890'), '2001:0db8:0000:0001::/64');
+  assert.equal(normalizeRateKey('::ffff:198.51.100.4'), '198.51.100.4');
+
+  const d1Sql = fs.readFileSync(new URL('../cloudflare/remote-vault-migrations/0002_rate_limits.sql', import.meta.url), 'utf8');
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec(d1Sql);
+  const d1 = {
+    prepare(sql) {
+      return {
+        bind(...args) {
+          const stmt = sqlite.prepare(sql);
+          return {
+            first: async () => stmt.get(...args) ?? null,
+            run: async () => {
+              const info = stmt.run(...args);
+              return { success: true, meta: { changes: Number(info.changes ?? 0) } };
+            },
+          };
+        },
+      };
+    },
+  };
+
+  resetPagesRateLimits();
+  try {
+    const tNow = Date.now();
+    const d1First = await takeDurableRateLimit({ REMOTE_VAULT_DB: d1 }, 'wave1-test', '2001:db8:0:1::1', { limit: 2, windowMs: 60_000, now: tNow });
+    const d1Second = await takeDurableRateLimit({ REMOTE_VAULT_DB: d1 }, 'wave1-test', '2001:db8:0:1:abcd::9', { limit: 2, windowMs: 60_000, now: tNow });
+    const d1Third = await takeDurableRateLimit({ REMOTE_VAULT_DB: d1 }, 'wave1-test', '2001:db8:0:1:ffff::2', { limit: 2, windowMs: 60_000, now: tNow });
+    assert.equal(d1First.allowed, true);
+    assert.equal(d1First.backend, 'd1');
+    assert.equal(d1Second.allowed, true);
+    assert.equal(d1Third.allowed, false);
+
+    // Release decrements D1 count cleanly and window rollover resets count.
+    await releaseDurableRateLimit({ REMOTE_VAULT_DB: d1 }, 'wave1-test', '2001:db8:0:1::1', { windowMs: 60_000, now: tNow });
+    const afterRelease = await takeDurableRateLimit({ REMOTE_VAULT_DB: d1 }, 'wave1-test', '2001:db8:0:1::1', { limit: 3, windowMs: 60_000, now: tNow });
+    assert.equal(afterRelease.allowed, true);
+    const rolledOver = await takeDurableRateLimit({ REMOTE_VAULT_DB: d1 }, 'wave1-test', '2001:db8:0:1::1', { limit: 2, windowMs: 60_000, now: tNow + 65_000 });
+    assert.equal(rolledOver.allowed, true);
+
+    // functions/mcp.js rejects unsupported HTTP methods (405) and oversized text/plain bodies (413),
+    // forwards x-pharmasoins-proxy-secret, and supports PHARMASOINS_MCP_ORIGIN fallback.
+    const mcpPut = await mcp.onRequest({
+      request: new Request('https://pharmasoins.ca/mcp', { method: 'PUT', body: '{}' }),
+      env: { MCP_ORIGIN: 'https://mcp.pharmasoins.ca' },
+    });
+    assert.equal(mcpPut.status, 405);
+    assert.equal(mcpPut.headers.get('allow'), 'GET, POST, DELETE');
+
+    const mcpBigText = await mcp.onRequest({
+      request: new Request('https://pharmasoins.ca/mcp', {
+        method: 'POST',
+        headers: { 'content-type': 'text/plain' },
+        body: 'x'.repeat(65 * 1024),
+      }),
+      env: { PHARMASOINS_MCP_ORIGIN: 'https://mcp.pharmasoins.ca' },
+    });
+    assert.equal(mcpBigText.status, 413);
+
+    const realFetch = globalThis.fetch;
+    let forwardedHeaders = null;
+    try {
+      globalThis.fetch = async (url, init) => {
+        forwardedHeaders = init?.headers;
+        return new Response('{"ok":true}', { status: 200, headers: { 'content-type': 'application/json' } });
+      };
+      const statusFallback = await statusFn.onRequest({ env: { PHARMASOINS_MCP_ORIGIN: 'https://mcp.pharmasoins.ca' } });
+      assert.equal(statusFallback.status, 200);
+      const mcpOk = await mcp.onRequest({
+        request: new Request('https://pharmasoins.ca/mcp', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'cf-connecting-ip': '198.51.100.1' },
+          body: '{}',
+        }),
+        env: { PHARMASOINS_MCP_ORIGIN: 'https://mcp.pharmasoins.ca', MCP_PROXY_SECRET: 'edge-proxy-secret' },
+      });
+      assert.equal(mcpOk.status, 200);
+      assert.equal(forwardedHeaders.get('x-pharmasoins-client-ip'), '198.51.100.1');
+      assert.equal(forwardedHeaders.get('x-pharmasoins-proxy-secret'), 'edge-proxy-secret');
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+
+    // Opt-in Turnstile + global spend caps on /api/ai/questions and /api/places/search
+    const turnstileAiDenied = await onAiQuestions({
+      request: new Request('https://pharmasoins.ca/api/ai/questions', {
+        method: 'POST',
+        headers: { origin: 'https://pharmasoins.ca', 'cf-connecting-ip': '198.51.100.5', 'content-type': 'application/json' },
+        body: JSON.stringify({ locale: 'fr', motif: 'Mal de gorge' }),
+      }),
+      env: { TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA' },
+    });
+    assert.equal(turnstileAiDenied.status, 403);
+    assert.equal((await turnstileAiDenied.json()).code, 'auth-required');
+
+    const placesCap1 = await onPlacesSearch({
+      request: new Request('https://pharmasoins.ca/api/places/search', {
+        method: 'POST',
+        headers: { origin: 'https://pharmasoins.ca', 'cf-connecting-ip': '198.51.100.6', 'content-type': 'application/json' },
+        body: JSON.stringify({ query: 'Pharmacie' }),
+      }),
+      env: { PLACES_STUB: '1', GLOBAL_PLACES_HOURLY_LIMIT: '1' },
+    });
+    assert.equal(placesCap1.status, 200);
+    const placesCap2 = await onPlacesSearch({
+      request: new Request('https://pharmasoins.ca/api/places/search', {
+        method: 'POST',
+        headers: { origin: 'https://pharmasoins.ca', 'cf-connecting-ip': '198.51.100.7', 'content-type': 'application/json' },
+        body: JSON.stringify({ query: 'Pharmacie' }),
+      }),
+      env: { PLACES_STUB: '1', GLOBAL_PLACES_HOURLY_LIMIT: '1' },
+    });
+    assert.equal(placesCap2.status, 429);
+
+    // /api/ai/translate strips French PII keys & RAMQ/phone/email inside dynamicQa[].id and text
+    const translatedRes = await onAiTranslate({
+      request: new Request('https://pharmasoins.ca/api/ai/translate', {
+        method: 'POST',
+        headers: { origin: 'https://pharmasoins.ca', 'cf-connecting-ip': '198.51.100.8', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          sourceLocale: 'en',
+          targetLocale: 'fr',
+          motif: 'Sore throat call 514-555-0199',
+          clinicalTexts: { nom: 'Jean Tremblay', courriel: 'jean@example.com', allergies: 'Penicillin' },
+          dynamicQa: [{ id: 'ABCD12345678', question: 'Fever? RAMQ ABCD 1234 5678', answer: 'Yes' }],
+        }),
+      }),
+      env: {},
+    });
+    assert.equal(translatedRes.status, 200);
+    const translatedStr = await translatedRes.text();
+    assert.doesNotMatch(translatedStr, /514-555-0199|Jean Tremblay|jean@example\.com|ABCD12345678|ABCD 1234 5678/);
+  } finally {
+    resetPagesRateLimits();
+  }
+});

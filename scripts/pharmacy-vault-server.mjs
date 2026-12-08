@@ -279,20 +279,26 @@ function ensureWorkstationToken(vaultDir) {
   const tokenPath = path.join(vaultDir, '.workstation-token');
   try {
     if (fs.existsSync(tokenPath)) {
+      if (process.platform !== 'win32') {
+        const st = fs.statSync(tokenPath);
+        if ((st.mode & 0o077) !== 0) {
+          throw new Error('workstation-token-insecure-permissions');
+        }
+      }
       const existing = fs.readFileSync(tokenPath, 'utf8').trim();
       if (/^[a-f0-9]{64}$/.test(existing)) return existing;
     }
-  } catch { /* regenerate below */ }
+  } catch (err) {
+    if (err?.message === 'workstation-token-insecure-permissions') throw err;
+    /* regenerate below */
+  }
   const fresh = crypto.randomBytes(32).toString('hex');
   try {
+    fs.mkdirSync(vaultDir, { recursive: true, mode: 0o700 });
     fs.writeFileSync(tokenPath, `${fresh}\n`, { mode: 0o600 });
+    if (process.platform !== 'win32') fs.chmodSync(tokenPath, 0o600);
   } catch { /* best-effort mode on Windows */ }
   return fresh;
-}
-
-function isLoopbackAddress(addr) {
-  const raw = String(addr ?? '').trim().toLowerCase();
-  return raw === '127.0.0.1' || raw === '::1' || raw === '::ffff:127.0.0.1';
 }
 
 function parseCookieValue(cookieHeader, name) {
@@ -340,9 +346,10 @@ export async function startVaultServer(rawOptions = {}) {
   if (!fs.existsSync(path.join(opts.distDir, 'tableau.html'))) {
     buildPages({ root: ROOT, outDir: opts.distDir });
   }
-  fs.mkdirSync(path.join(opts.dir, 'events'), { recursive: true });
-  fs.mkdirSync(path.join(opts.dir, 'snapshots'), { recursive: true });
-  fs.mkdirSync(path.join(opts.dir, 'inbox'), { recursive: true });
+  fs.mkdirSync(opts.dir, { recursive: true, mode: 0o700 });
+  fs.mkdirSync(path.join(opts.dir, 'events'), { recursive: true, mode: 0o700 });
+  fs.mkdirSync(path.join(opts.dir, 'snapshots'), { recursive: true, mode: 0o700 });
+  fs.mkdirSync(path.join(opts.dir, 'inbox'), { recursive: true, mode: 0o700 });
 
   const lanIps = lanIpv4Addresses();
   let tlsCreds = null;
@@ -375,6 +382,39 @@ export async function startVaultServer(rawOptions = {}) {
   const workstationToken = ensureWorkstationToken(opts.dir);
   const wsCookieValue = `ps_vault_ws=${workstationToken}; HttpOnly; SameSite=Strict; Path=/api/vault${tlsCreds ? '; Secure' : ''}`;
   const lanExposed = !['127.0.0.1', 'localhost', '::1', '[::1]'].includes(String(opts.host).toLowerCase());
+  const PAIR_CODE_TTL_MS = 5 * 60_000;
+  const pairingCodes = new Map();
+
+  const createPairingCode = () => {
+    const now = Date.now();
+    for (const [code, exp] of pairingCodes) {
+      if (exp <= now) pairingCodes.delete(code);
+    }
+    while (pairingCodes.size >= 32) {
+      const oldest = pairingCodes.keys().next().value;
+      if (oldest === undefined) break;
+      pairingCodes.delete(oldest);
+    }
+    const code = crypto.randomBytes(24).toString('base64url');
+    pairingCodes.set(code, now + PAIR_CODE_TTL_MS);
+    return code;
+  };
+
+  const consumePairingCode = (candidate) => {
+    if (typeof candidate !== 'string' || candidate.length < 16 || candidate.length > 128) return false;
+    const now = Date.now();
+    for (const [code, exp] of pairingCodes) {
+      if (exp <= now) pairingCodes.delete(code);
+    }
+    for (const [code, exp] of pairingCodes) {
+      if (code.length === candidate.length
+        && crypto.timingSafeEqual(Buffer.from(code, 'utf8'), Buffer.from(candidate, 'utf8'))) {
+        pairingCodes.delete(code);
+        return exp > now;
+      }
+    }
+    return false;
+  };
 
   const hasValidWorkstationAuth = (req) => {
     const hdr = typeof req.headers['x-ps-vault-workstation'] === 'string'
@@ -410,8 +450,11 @@ export async function startVaultServer(rawOptions = {}) {
     const baseStaffPath = cleanPath.replace(/\.html$/, '');
     const isStaffPage = STAFF_COOKIE_PATHS.has(baseStaffPath);
     if (isStaffPage && reqUrl?.searchParams?.has('ws_pair')) {
+      const hasProxyHeaders = Boolean(
+        req.headers['x-forwarded-for'] || req.headers.forwarded || req.headers.via,
+      );
       const candidate = reqUrl.searchParams.get('ws_pair') ?? '';
-      if (constantTimeHexEqual(candidate, workstationToken)) {
+      if (!hasProxyHeaders && consumePairingCode(candidate)) {
         setSecurityHeaders(res, {
           Location: pathname,
           'cache-control': 'no-store',
@@ -452,9 +495,6 @@ export async function startVaultServer(rawOptions = {}) {
     const mime = MIME_TYPES[ext] ?? 'application/octet-stream';
     const cache = ext === '.html' ? 'no-store' : 'no-cache';
     const extraHeaders = { 'content-type': mime, 'cache-control': cache };
-    if (ext === '.html' && isStaffPage && isLoopbackAddress(req.socket?.remoteAddress)) {
-      extraHeaders['set-cookie'] = wsCookieValue;
-    }
     setSecurityHeaders(res, extraHeaders);
     res.writeHead(200);
     res.end(fs.readFileSync(chosen));
@@ -745,6 +785,19 @@ export async function startVaultServer(rawOptions = {}) {
       return sendJson(res, 401, { ok: false, code: 'workstation-unauthorized' });
     }
 
+    if (sub === '/pair-code' && req.method === 'POST') {
+      if (!isValidSameOrigin(req, scheme, rawHost, { requireOrigin: true })) {
+        return sendJson(res, 403, { ok: false, code: 'origin-refused' });
+      }
+      const pairCode = createPairingCode();
+      return sendJson(res, 200, {
+        ok: true,
+        pairCode,
+        expiresAt: new Date(Date.now() + PAIR_CODE_TTL_MS).toISOString(),
+        expiresInMs: PAIR_CODE_TTL_MS,
+      });
+    }
+
     if (sub === '/stream' && req.method === 'GET') {
       setSecurityHeaders(res, {
         'content-type': 'text/event-stream; charset=utf-8',
@@ -945,6 +998,7 @@ export async function startVaultServer(rawOptions = {}) {
     lanUrls,
     vaultDir: opts.dir,
     workstationToken,
+    createPairingCode,
     close,
   };
 }
@@ -955,9 +1009,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const started = await startVaultServer(cliOpts);
   console.log(`Pharmasoins Vault LAN Server (${started.https ? 'HTTPS' : 'HTTP'})`);
   console.log(`Vault folder : ${started.vaultDir}`);
-  console.log(`Local URL    : ${started.origin}/tableau`);
+  console.log(`Local URL    : ${started.origin}/tableau?ws_pair=${started.createPairingCode()}`);
   if (started.lanUrls.length) {
-    console.log(`LAN URLs     : ${started.lanUrls.map((u) => `${u}/tableau?ws_pair=${started.workstationToken}`).join(', ')}`);
+    console.log(`LAN URLs     : ${started.lanUrls.map((u) => `${u}/tableau?ws_pair=${started.createPairingCode()}`).join(', ')}`);
   }
   const stop = async () => {
     await started.close();

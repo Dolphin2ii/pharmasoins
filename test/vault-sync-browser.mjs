@@ -28,7 +28,7 @@ const pageErrors = [];
 const consoleErrors = [];
 let allowExpected401 = false;
 
-async function openContext(viewport = { width: 1440, height: 900 }) {
+async function openContext(viewport = { width: 1440, height: 900 }, { pair = true } = {}) {
   const ctx = await browser.newContext({ viewport, acceptDownloads: true });
   ctx.on('page', (page) => {
     page.on('pageerror', (err) => pageErrors.push(err.message));
@@ -56,6 +56,11 @@ async function openContext(viewport = { width: 1440, height: 900 }) {
     const result = await analyzeConsultation(body, { env: {} });
     await route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: JSON.stringify(result) });
   });
+  if (pair) {
+    const pairPage = await ctx.newPage();
+    await pairPage.goto(`${srv.origin}/tableau?ws_pair=${encodeURIComponent(srv.createPairingCode())}`);
+    await pairPage.close();
+  }
   return ctx;
 }
 
@@ -97,7 +102,7 @@ try {
 
   // 1. Away-from-pharmacy /formulaire (before any pharmacy vault exists): opens directly into #view-form,
   // emits a URL QR (`#q=PSQ1:...`), aligns NIP box to QR canvas, supports edit + /demandes -> /remise#local=.
-  const walkinCtx = await openContext({ width: 390, height: 844 });
+  const walkinCtx = await openContext({ width: 390, height: 844 }, { pair: false });
   const walkin = await walkinCtx.newPage();
   await walkin.goto(`${srv.origin}/formulaire`);
   await walkin.locator('#view-form').waitFor({ state: 'visible' });
@@ -476,7 +481,7 @@ try {
   const posterUrl = await ws1.locator('#poster-link').getAttribute('href');
   assert.match(posterUrl, /\/formulaire#mode=qr&patient=1/);
 
-  const posterPatientCtx = await openContext({ width: 390, height: 844 });
+  const posterPatientCtx = await openContext({ width: 390, height: 844 }, { pair: false });
   const posterPatient = await posterPatientCtx.newPage();
   await submitPatientOfflineForm(posterPatient, {
     url: posterUrl,
@@ -517,7 +522,7 @@ try {
   const pairingUrl = await ws1.locator('#kiosk-pairing-link').getAttribute('href');
   assert.match(pairingUrl, /\?kiosk=1#mode=lan/);
 
-  const ipadCtx = await openContext({ width: 768, height: 1024 });
+  const ipadCtx = await openContext({ width: 768, height: 1024 }, { pair: false });
   const ipad = await ipadCtx.newPage();
   await ipad.goto(pairingUrl);
   await ipad.locator('#view-form').waitFor({ state: 'visible' });

@@ -61,16 +61,37 @@ function createRelayProcessor({ credentials, identity, handler, claims, logger, 
       state.refused += 1;
       return;
     }
+    let opened;
+    try {
+      opened = await openRequest({
+        pharmacyId: credentials.pharmacyId, privateJwk: identity.current.privateJwk, header, envelope,
+        maxPayloadBytes: MAX_PAYLOAD_BYTES,
+      });
+    } catch (error) {
+      // Authenticate and decrypt before claiming a replay slot so unauthenticated or tampered
+      // envelopes cannot pre-claim requestIds or pin arbitrary TTLs.
+      state.refused += 1;
+      note('relay-open-refused', error);
+      return;
+    }
+    const atNow = new Date().toISOString();
     // Replay protection is local and durable: one request id can drive one local operation, even
-    // across connector restarts.
+    // across connector restarts, with bounded TTL and SQLite-persisted sealed replies for retries.
     if (!claims.claimRequestId({
-      requestId: header.requestId, at: new Date().toISOString(), expiresAt: header.expiresAt,
+      requestId: header.requestId, at: atNow, expiresAt: opened.expiresAt,
     })) {
-      const cached = pendingResponses.get(header.requestId);
+      const memCached = pendingResponses.get(header.requestId);
+      const diskCached = !memCached && typeof claims.getReplayResponse === 'function'
+        ? claims.getReplayResponse({ requestId: header.requestId, at: atNow })
+        : null;
+      const cached = memCached
+        ? { header: memCached.header, envelope: memCached.envelope }
+        : (diskCached ? { header: diskCached.responseHeader, envelope: diskCached.responseEnvelope } : null);
       if (cached) {
         try {
           await sendResponse(header.requestId, cached.header, cached.envelope);
           pendingResponses.delete(header.requestId);
+          claims.clearReplayResponse?.({ requestId: header.requestId });
           state.delivered += 1;
           state.lastDeliveryAt = new Date().toISOString();
         } catch (error) {
@@ -79,19 +100,6 @@ function createRelayProcessor({ credentials, identity, handler, claims, logger, 
         return;
       }
       state.replayed += 1;
-      return;
-    }
-    let opened;
-    try {
-      opened = await openRequest({
-        pharmacyId: credentials.pharmacyId, privateJwk: identity.current.privateJwk, header, envelope,
-        maxPayloadBytes: MAX_PAYLOAD_BYTES,
-      });
-    } catch (error) {
-      // A substituted key, tampered header/ciphertext or expired request is dropped: there is no
-      // authenticated session to answer into.
-      state.refused += 1;
-      note('relay-open-refused', error);
       return;
     }
     let result;
@@ -111,12 +119,17 @@ function createRelayProcessor({ credentials, identity, handler, claims, logger, 
       return;
     }
     pendingResponses.set(header.requestId, {
-      header: reply.header, envelope: reply.envelope, expiresAt: header.expiresAt,
+      header: reply.header, envelope: reply.envelope, expiresAt: opened.expiresAt,
+    });
+    claims.saveReplayResponse?.({
+      requestId: header.requestId, responseHeader: reply.header, responseEnvelope: reply.envelope,
+      expiresAt: opened.expiresAt, at: new Date().toISOString(),
     });
     pruneResponses();
     try {
       await sendResponse(header.requestId, reply.header, reply.envelope);
       pendingResponses.delete(header.requestId);
+      claims.clearReplayResponse?.({ requestId: header.requestId });
     } catch (error) {
       if (state.revoked) throw error;
       state.refused += 1;

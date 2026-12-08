@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { emailConfigured, emailFrom, receiptEmailFrom, sendOpaqueLinkEmail } from '../cloudflare/worker/consultation-email.mjs';
+import { resetPagesRateLimits } from '../cloudflare/worker/pages-guard.mjs';
 import { onRequest as emailReceiptOnRequest } from '../functions/api/email-receipt.js';
 
 test('emailConfigured and emailFrom detect credentials cleanly', () => {
@@ -95,6 +96,7 @@ test('sendOpaqueLinkEmail posts strictly zero-PHI HTML & text payloads to Resend
 });
 
 test('sendOpaqueLinkEmail defaults to suivi@pharmasoins.ca and /api/email-receipt enforces strict zero-PHI validation', async () => {
+  resetPagesRateLimits();
   const defaultCalls = [];
   const res = await sendOpaqueLinkEmail({ RESEND_API_KEY: 're_secret_test_key' }, {
     to: 'patient@example.invalid',
@@ -158,17 +160,20 @@ test('sendOpaqueLinkEmail defaults to suivi@pharmasoins.ca and /api/email-receip
 });
 
 test('/api/email-receipt accepts prefixed PSQ1:/PSV1: offline QR hashes and emits HSTS', async () => {
+  resetPagesRateLimits();
+  let hashIdx = 0;
   for (const hash of [
     '#q=PSQ1:eyJ2IjoxLCJwaW4iOiIxMjM0NTYifQ',
     '#q=PSQ1%3AeyJ2IjoxLCJwaW4iOiIxMjM0NTYifQ',
     '#v=PSV1:eyJ2IjoxLCJwYXlsb2FkIjoiYWJjZGVmIn0',
   ]) {
+    hashIdx += 1;
     const response = await emailReceiptOnRequest({
       request: new Request('https://pharmasoins.ca/api/email-receipt', {
         method: 'POST',
         headers: { origin: 'https://pharmasoins.ca', 'content-type': 'application/json' },
         body: JSON.stringify({
-          email: 'patient@example.invalid',
+          email: `patient-hash-${hashIdx}@example.invalid`,
           url: `https://pharmasoins.ca/remise${hash}`,
           locale: 'fr',
           caseCode: 'QR',
@@ -199,6 +204,7 @@ test('/api/email-receipt accepts prefixed PSQ1:/PSV1: offline QR hashes and emit
 });
 
 test('sendOpaqueLinkEmail and /api/email-receipt localize the zero-PHI preview email across all 8 locales', async () => {
+  resetPagesRateLimits();
   const expectedByLocale = {
     fr: { subject: /Votre lien sécurisé Pharmasoins/, cta: /Ouvrir mon formulaire/, lock: /Aucun renseignement clinique/ },
     en: { subject: /Your secure Pharmasoins link/, cta: /Open my form/, lock: /No clinical data/ },
@@ -235,7 +241,7 @@ test('sendOpaqueLinkEmail and /api/email-receipt localize the zero-PHI preview e
         method: 'POST',
         headers: { origin: 'https://pharmasoins.ca', 'content-type': 'application/json' },
         body: JSON.stringify({
-          email: 'patient@example.invalid',
+          email: `patient-${locale.toLowerCase()}@example.invalid`,
           url: 'https://pharmasoins.ca/remise#q=PSQ1:eyJ2IjoxLCJwaW4iOiIxMjM0NTYifQ',
           locale,
           caseCode: 'QR',
@@ -245,5 +251,84 @@ test('sendOpaqueLinkEmail and /api/email-receipt localize the zero-PHI preview e
     });
     assert.equal(apiResp.status, 200, locale);
     assert.equal((await apiResp.json()).ok, true, locale);
+  }
+});
+
+test('Security Wave 1 (H1): /api/email-receipt requires Origin, Turnstile when configured, and per-recipient cooldown', async () => {
+  resetPagesRateLimits();
+  try {
+    const noOrigin = await emailReceiptOnRequest({
+      request: new Request('https://pharmasoins.ca/api/email-receipt', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          email: 'h1-test@example.invalid',
+          url: 'https://pharmasoins.ca/remise#q=ABCDEFGHIJKL',
+        }),
+      }),
+      env: { CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' },
+    });
+    assert.equal(noOrigin.status, 403);
+    assert.equal((await noOrigin.json()).code, 'origin-refused');
+
+    const turnstileDenied = await emailReceiptOnRequest({
+      request: new Request('https://pharmasoins.ca/api/email-receipt', {
+        method: 'POST',
+        headers: {
+          origin: 'https://pharmasoins.ca',
+          'cf-connecting-ip': '198.51.100.31',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: 'h1-turnstile@example.invalid',
+          url: 'https://pharmasoins.ca/remise#q=ABCDEFGHIJKL',
+        }),
+      }),
+      env: {
+        RESEND_API_KEY: 're_test_key_123456',
+        RESEND_RECEIPT_FROM: 'Suivi <suivi@pharmasoins.ca>',
+        TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
+      },
+    });
+    assert.equal(turnstileDenied.status, 403);
+    assert.equal((await turnstileDenied.json()).code, 'auth-required');
+
+    const first = await emailReceiptOnRequest({
+      request: new Request('https://pharmasoins.ca/api/email-receipt', {
+        method: 'POST',
+        headers: {
+          origin: 'https://pharmasoins.ca',
+          'cf-connecting-ip': '198.51.100.32',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: 'h1-cooldown@example.invalid',
+          url: 'https://pharmasoins.ca/remise#q=ABCDEFGHIJKL',
+        }),
+      }),
+      env: { CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' },
+    });
+    assert.equal(first.status, 200);
+
+    const rapidRepeat = await emailReceiptOnRequest({
+      request: new Request('https://pharmasoins.ca/api/email-receipt', {
+        method: 'POST',
+        headers: {
+          origin: 'https://pharmasoins.ca',
+          'cf-connecting-ip': '198.51.100.33',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: 'H1-Cooldown@Example.Invalid',
+          url: 'https://pharmasoins.ca/remise#q=ABCDEFGHIJKL',
+        }),
+      }),
+      env: { CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' },
+    });
+    assert.equal(rapidRepeat.status, 429);
+    assert.equal((await rapidRepeat.json()).code, 'recipient-rate-limited');
+    assert.ok(Number(rapidRepeat.headers.get('retry-after')) >= 1);
+  } finally {
+    resetPagesRateLimits();
   }
 });

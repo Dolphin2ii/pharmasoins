@@ -1,14 +1,15 @@
 // Cloudflare Pages Function: translate a zero-PII clinical summary to French or English.
 // Only allowlisted clinical fields leave the browser; identifiers are dropped here even when a
 // caller sends a whole intake form by mistake.
-import { translateClinicalSummary, extractUserAiFromHeaders } from '../../../clinical/shared/ai-clinical.mjs';
+import { translateClinicalSummary, extractUserAiFromHeaders, scrubTextForAi } from '../../../clinical/shared/ai-clinical.mjs';
 import {
   apiJson,
   checkSameOriginPost,
   clientIpFromRequest,
+  enforceTurnstileIfConfigured,
   hasByokCredentialsInput,
   readBoundedJsonWithSize,
-  takeRateLimit,
+  takeDurableRateLimit,
 } from '../../../cloudflare/worker/pages-guard.mjs';
 
 const MAX_BODY_BYTES = 32 * 1024;
@@ -16,27 +17,45 @@ const ALLOWED_FIELDS = ['sourceLocale', 'targetLocale', 'motif', 'dynamicQa', 'c
 const PII_FIELDS = new Set([
   'name', 'firstname', 'lastname', 'fullname', 'ramq', 'phone', 'email', 'address',
   'postalcode', 'dob', 'dateofbirth', 'birthdate', 'photoattachment',
+  'nom', 'prenom', 'nomcomplet', 'telephone', 'tel', 'courriel', 'adresse',
+  'codepostal', 'datenaissance', 'ddn', 'nas', 'sin', 'nam', 'identite', 'identity',
 ]);
 const MAX_DEPTH = 5;
+const SAFE_QA_ID_RE = /^[a-z0-9_.-]{1,64}$/i;
+const RAMQ_ID_RE = /^[A-Z]{4}[\s-]?\d{4}[\s-]?\d{4}$/i;
 
 function plainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-// Recursively drop identifier keys from nested structures. Text scrubbing stays in
-// translateClinicalSummary, which owns the AI allowlist and banned-token rules.
-function withoutPii(value, depth = 0) {
+// Recursively drop identifier keys and scrub identifier values from nested structures.
+// Full text scrubbing also runs in translateClinicalSummary.
+function withoutPii(value, depth = 0, parentKey = '') {
   if (depth > MAX_DEPTH) return undefined;
+  if (typeof value === 'string') {
+    const keyLower = String(parentKey || '').toLowerCase();
+    if (keyLower === 'id') {
+      const trimmed = value.trim();
+      const scrubbed = scrubTextForAi(trimmed, 64, []);
+      return SAFE_QA_ID_RE.test(trimmed) && !RAMQ_ID_RE.test(trimmed) && scrubbed === trimmed
+        ? trimmed
+        : 'item';
+    }
+    if (keyLower === 'sourcelocale' || keyLower === 'targetlocale' || keyLower === 'group') {
+      return value.trim().slice(0, 32);
+    }
+    return scrubTextForAi(value, 1000, []);
+  }
   if (Array.isArray(value)) {
     return value.slice(0, 50)
-      .map((entry) => withoutPii(entry, depth + 1))
+      .map((entry) => withoutPii(entry, depth + 1, parentKey))
       .filter((entry) => entry !== undefined);
   }
   if (!plainObject(value)) return value;
   const clean = {};
   for (const [key, entry] of Object.entries(value)) {
     if (PII_FIELDS.has(key.toLowerCase())) continue;
-    const next = withoutPii(entry, depth + 1);
+    const next = withoutPii(entry, depth + 1, key);
     if (next !== undefined) clean[key] = next;
   }
   return clean;
@@ -57,13 +76,13 @@ function translatePayload(body) {
   }
   for (const field of ALLOWED_FIELDS) {
     if (field === 'targetLocale' || source[field] === undefined) continue;
-    const clean = withoutPii(source[field]);
+    const clean = withoutPii(source[field], 0, field);
     if (clean !== undefined) payload[field] = clean;
   }
   return { payload };
 }
 
-export const onRequest = async ({ request, env }) => {
+export const onRequest = async ({ request, env, fetchImpl = fetch }) => {
   if (request.method !== 'POST') {
     return apiJson(405, { ok: false, code: 'method-not-allowed' });
   }
@@ -71,7 +90,7 @@ export const onRequest = async ({ request, env }) => {
   if (!originCheck.ok) {
     return apiJson(403, { ok: false, code: originCheck.code });
   }
-  const rl = takeRateLimit('ai-translate', clientIpFromRequest(request), { limit: 30 });
+  const rl = await takeDurableRateLimit(env, 'ai-translate', clientIpFromRequest(request), { limit: 30 });
   if (!rl.allowed) {
     return apiJson(429, { ok: false, code: 'rate-limited' }, { 'retry-after': String(rl.retryAfterSec) });
   }
@@ -86,6 +105,20 @@ export const onRequest = async ({ request, env }) => {
   const userAi = extractUserAiFromHeaders(request.headers);
   if (hasByokCredentialsInput(request.headers, null) && !userAi) {
     return apiJson(400, { ok: false, code: 'config-invalid', message: 'Clé API ou fournisseur invalide.' });
+  }
+  if (!userAi) {
+    const turnstile = await enforceTurnstileIfConfigured(request, env, body?.turnstileToken, { fetchImpl });
+    if (!turnstile.ok) {
+      return apiJson(403, { ok: false, code: turnstile.code });
+    }
+    const globalCap = Math.max(1, Number(env?.GLOBAL_AI_HOURLY_LIMIT) || 400);
+    const grl = await takeDurableRateLimit(env, 'ai-managed-global', 'global', {
+      limit: globalCap,
+      windowMs: 3_600_000,
+    });
+    if (!grl.allowed) {
+      return apiJson(429, { ok: false, code: 'rate-limited' }, { 'retry-after': String(grl.retryAfterSec) });
+    }
   }
   const result = await translateClinicalSummary(payload, { env, userAi });
   const status = ['body-invalid', 'locale-invalid', 'payload-invalid'].includes(result?.code) ? 400 : 200;

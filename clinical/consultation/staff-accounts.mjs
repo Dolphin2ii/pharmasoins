@@ -4,7 +4,7 @@
 // scrypt N=32768, r=8, p=1, 32-byte key, 16-byte salt. A password change in Réclamacie is not picked
 // up until the import is re-run and the service restarted; this is a snapshot, not single sign-on.
 import fs from 'node:fs';
-import { scryptSync, timingSafeEqual } from 'node:crypto';
+import { scrypt as nodeScrypt, scryptSync, timingSafeEqual } from 'node:crypto';
 
 export const STAFF_FILE_FORMAT = 'aipharmagent-staff-accounts';
 export const STAFF_FILE_VERSION = 1;
@@ -18,6 +18,34 @@ const HEX_HASH = /^[a-f0-9]{64}$/;
 const DUMMY_SALT = Buffer.alloc(SALT_BYTES).toString('hex');
 const DUMMY_HASH = Buffer.alloc(KEY_BYTES).toString('hex');
 
+const MAX_SCRYPT_CONCURRENCY = 4;
+
+let activeStaffScryptOps = 0;
+const pendingStaffScryptOps = [];
+function withStaffScryptSlot(fn) {
+  return new Promise((resolve, reject) => {
+    const start = () => {
+      activeStaffScryptOps += 1;
+      Promise.resolve().then(fn).then(resolve, reject).finally(() => {
+        activeStaffScryptOps -= 1;
+        const next = pendingStaffScryptOps.shift();
+        if (next) next();
+      });
+    };
+    if (activeStaffScryptOps < MAX_SCRYPT_CONCURRENCY) start();
+    else pendingStaffScryptOps.push(start);
+  });
+}
+
+function scryptStaffAsync(password, salt) {
+  return withStaffScryptSlot(() => new Promise((resolve, reject) => {
+    nodeScrypt(password, salt, KEY_BYTES, PARAMS, (error, derived) => {
+      if (error) reject(error);
+      else resolve(derived);
+    });
+  }));
+}
+
 export function verifyImportedPassword(password, saltHex, hashHex) {
   if (typeof password !== 'string' || password.length > 1024) return false;
   if (!HEX_SALT.test(String(saltHex ?? '')) || !HEX_HASH.test(String(hashHex ?? ''))) return false;
@@ -27,10 +55,26 @@ export function verifyImportedPassword(password, saltHex, hashHex) {
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
+export async function verifyImportedPasswordAsync(password, saltHex, hashHex) {
+  if (typeof password !== 'string' || password.length > 1024) return false;
+  if (!HEX_SALT.test(String(saltHex ?? '')) || !HEX_HASH.test(String(hashHex ?? ''))) return false;
+  const salt = Buffer.from(saltHex, 'hex');
+  const expected = Buffer.from(hashHex, 'hex');
+  const actual = await scryptStaffAsync(password, salt);
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
 // Pay the same scrypt cost for an unknown username so a miss and a wrong password look alike.
 export function verifyStaffMiss(password) {
   try {
     verifyImportedPassword(typeof password === 'string' ? password : '', DUMMY_SALT, DUMMY_HASH);
+  } catch { /* a verifier crash is still a refusal */ }
+  return false;
+}
+
+export async function verifyStaffMissAsync(password) {
+  try {
+    await verifyImportedPasswordAsync(typeof password === 'string' ? password : '', DUMMY_SALT, DUMMY_HASH);
   } catch { /* a verifier crash is still a refusal */ }
   return false;
 }
@@ -71,12 +115,14 @@ export function loadStaffAccounts(file) {
       pharmacyName: String(entry.pharmacyName ?? '').slice(0, 200),
       role,
       verify: (password) => verifyImportedPassword(password, salt, hash),
+      verifyAsync: (password) => verifyImportedPasswordAsync(password, salt, hash),
     };
   }
   return {
     accounts,
     pharmacies,
     verifyMiss: verifyStaffMiss,
+    verifyMissAsync: verifyStaffMissAsync,
     importedAt: typeof raw.importedAt === 'string' ? raw.importedAt : null,
     source: typeof raw.source === 'string' ? raw.source : null,
   };

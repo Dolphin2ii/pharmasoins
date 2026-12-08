@@ -85,7 +85,7 @@ export const onRequest = async ({ request, env }) => {
   const headers = new Headers();
   const permitted = consultation
     ? [
-        'content-type', 'origin', 'sec-fetch-site', 'cookie',
+        'content-type', 'origin', 'sec-fetch-site', 'cookie', 'cf-connecting-ip', 'x-ps-turnstile-token',
         ...(AI_HANDOFF_PATHS.has(path) ? AI_BYOK_HEADERS : []),
       ]
     : allowedHeadersFor(path, request.method);

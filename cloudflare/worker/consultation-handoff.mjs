@@ -7,6 +7,13 @@ import { placesDetail, placesEnabled, placesSearch } from './consultation-places
 import { CASE_ACTIONS, callbackDirectory, computeAutoWorkflowSteps, deriveCaseCode, derivePatientLink, pharmacyCaseAction, pharmacyName } from './consultation-cases.mjs';
 import { VACCINATION_GET_ACTIONS } from './consultation-vaccination.mjs';
 import { sendOpaqueLinkEmail } from './consultation-email.mjs';
+import {
+  clientIpFromRequest,
+  enforceTurnstileIfConfigured,
+  releaseDurableRateLimit,
+  sha256Hex,
+  takeDurableRateLimit,
+} from './pages-guard.mjs';
 import { currentTerms } from './terms.mjs';
 
 const ORIGIN = 'https://pharmasoins.ca';
@@ -44,6 +51,11 @@ export async function purgeConsultations(env, now = Date.now()) {
     db.prepare('DELETE FROM consultation_claim_attempts WHERE attempted_at <= ?').bind(now - 24 * 60 * 60_000),
     db.prepare('DELETE FROM consultation_direct_link_sends WHERE sent_at <= ?').bind(now - 24 * 60 * 60_000),
   ]);
+  try {
+    await db.prepare('DELETE FROM api_rate_limits WHERE expires_at <= ?').bind(now).run();
+  } catch (err) {
+    if (!/no such table/i.test(String(err?.message ?? ''))) throw err;
+  }
   if (pharmacyAccessEnabled(env)) await purgePharmacySessions(env.CONSULTATION_DB, now);
 }
 
@@ -128,9 +140,15 @@ async function create(owner, env, body, now, qrExpiresAt, draftExpiresAt, caseEx
   let directTargetRow = null;
   if (targetPharmacy) {
     directTargetRow = await db.prepare(`
-      SELECT id, name, address FROM consultation_pharmacies WHERE id = ? AND eligible = 1
+      SELECT id, name, address, verification_status, phone_control
+      FROM consultation_pharmacies WHERE id = ? AND eligible = 1
     `).bind(targetPharmacy).first();
     if (!directTargetRow) return fail(409, 'pharmacy-unavailable');
+    if (env.CONSULTATION_MODE === 'live'
+        && directTargetRow.phone_control !== 'verified'
+        && directTargetRow.verification_status !== 'verified') {
+      return fail(409, 'pharmacy-unavailable');
+    }
   }
   const assignedPharmacyId = callbackPharmacy ?? targetPharmacy ?? null;
   const derive = await signer(env);
@@ -456,6 +474,8 @@ const TRANSLATE_FIELDS = ['sourceLocale', 'targetLocale', 'motif', 'dynamicQa', 
 const TRANSLATE_PII_FIELDS = new Set([
   'name', 'firstname', 'lastname', 'fullname', 'ramq', 'phone', 'email', 'address',
   'postalcode', 'dob', 'dateofbirth', 'birthdate', 'photoattachment',
+  'nom', 'prenom', 'nomcomplet', 'telephone', 'tel', 'courriel', 'adresse',
+  'codepostal', 'datenaissance', 'ddn', 'nas', 'sin', 'nam', 'identite', 'identity',
 ]);
 
 function previewCategory(form) {
@@ -701,21 +721,76 @@ export async function handleConsultation(request, env, url, path, now = Date.now
     }
   }
   if (action === 'preview') return previewByRef(env, body, now);
+  const clientIp = clientIpFromRequest(request);
+  const rateLimited = (retryAfterSec, code = 'rate-limited') => json(
+    429,
+    { ok: false, code, retryAfterSec, form: null },
+    { 'retry-after': String(Math.max(1, Number(retryAfterSec) || 1)) },
+  );
   if (action === 'ai-questions') {
+    const ipLimit = await takeDurableRateLimit(env, 'worker-ai-questions', clientIp, { limit: 20, windowMs: 60_000, now });
+    if (!ipLimit.allowed) return rateLimited(ipLimit.retryAfterSec);
     const userAi = extractUserAiFromHeaders(request?.headers);
-    return json(200, await generateAdaptiveQuestions(body ?? {}, { env, userAi }));
+    if (!userAi) {
+      const turnstile = await enforceTurnstileIfConfigured(request, env, body?.turnstileToken);
+      if (!turnstile.ok) return fail(403, turnstile.code);
+      const globalCap = Math.max(1, Number(env?.GLOBAL_AI_HOURLY_LIMIT || 400));
+      const globalLimit = await takeDurableRateLimit(env, 'worker-ai-global', 'global', { limit: globalCap, windowMs: 3_600_000, now });
+      if (!globalLimit.allowed) return rateLimited(globalLimit.retryAfterSec);
+    }
+    const { turnstileToken: _ignoredTurnstile, ...questionInput } = record(body) ? body : {};
+    return json(200, await generateAdaptiveQuestions(questionInput, { env, userAi }));
   }
   if (action === 'ai-translate') {
+    const ipLimit = await takeDurableRateLimit(env, 'worker-ai-translate', clientIp, { limit: 20, windowMs: 60_000, now });
+    if (!ipLimit.allowed) return rateLimited(ipLimit.retryAfterSec);
     const payload = translatePayload(body);
     if (!payload) return fail(400, 'locale-invalid');
     const userAi = extractUserAiFromHeaders(request?.headers);
+    if (!userAi) {
+      const turnstile = await enforceTurnstileIfConfigured(request, env, body?.turnstileToken);
+      if (!turnstile.ok) return fail(403, turnstile.code);
+      const globalCap = Math.max(1, Number(env?.GLOBAL_AI_HOURLY_LIMIT || 400));
+      const globalLimit = await takeDurableRateLimit(env, 'worker-ai-global', 'global', { limit: globalCap, windowMs: 3_600_000, now });
+      if (!globalLimit.allowed) return rateLimited(globalLimit.retryAfterSec);
+    }
     return json(200, await translateClinicalSummary(payload, { env, userAi }));
   }
-  if (action === 'address-search') return placesSearch(env, body, fetch, { mode: 'address' });
-  if (action === 'address-detail') return placesDetail(env, body);
-  if (action === 'pharmacy-address-search') return placesSearch(env, body, fetch, { mode: 'pharmacy' });
-  if (action === 'pharmacy-address-detail') return placesDetail(env, body);
-  if (pharmacyWrite) return phoneAction(action, env, env.CONSULTATION_DB, body, request, now, end);
+  if (action === 'address-search' || action === 'address-detail'
+      || action === 'pharmacy-address-search' || action === 'pharmacy-address-detail') {
+    const ipLimit = await takeDurableRateLimit(env, 'worker-places', clientIp, { limit: 30, windowMs: 60_000, now });
+    if (!ipLimit.allowed) return rateLimited(ipLimit.retryAfterSec);
+    const globalCap = Math.max(1, Number(env?.GLOBAL_PLACES_HOURLY_LIMIT || 600));
+    const globalLimit = await takeDurableRateLimit(env, 'worker-places-global', 'global', { limit: globalCap, windowMs: 3_600_000, now });
+    if (!globalLimit.allowed) return rateLimited(globalLimit.retryAfterSec);
+    const turnstile = await enforceTurnstileIfConfigured(request, env, body?.turnstileToken);
+    if (!turnstile.ok) return fail(403, turnstile.code);
+    if (action === 'address-search') return placesSearch(env, body, fetch, { mode: 'address' });
+    if (action === 'address-detail') return placesDetail(env, body);
+    if (action === 'pharmacy-address-search') return placesSearch(env, body, fetch, { mode: 'pharmacy' });
+    return placesDetail(env, body);
+  }
+  if (pharmacyWrite) {
+    const pharmacyLimits = {
+      'pharmacy-start': { bucket: 'worker-pharmacy-start', limit: 30, windowMs: 15 * 60_000, turnstile: true },
+      'pharmacy-signup-email': { bucket: 'worker-pharmacy-signup-email', limit: 20, windowMs: 15 * 60_000, turnstile: true },
+      'pharmacy-signin': { bucket: 'worker-pharmacy-signin', limit: 40, windowMs: 15 * 60_000, turnstile: false },
+      'pharmacy-password-reset-request': { bucket: 'worker-pharmacy-reset', limit: 15, windowMs: 15 * 60_000, turnstile: true },
+    }[action];
+    if (pharmacyLimits) {
+      const ipLimit = await takeDurableRateLimit(env, pharmacyLimits.bucket, clientIp, {
+        limit: pharmacyLimits.limit,
+        windowMs: pharmacyLimits.windowMs,
+        now,
+      });
+      if (!ipLimit.allowed) return rateLimited(ipLimit.retryAfterSec);
+      if (pharmacyLimits.turnstile) {
+        const turnstile = await enforceTurnstileIfConfigured(request, env, body?.turnstileToken);
+        if (!turnstile.ok) return fail(403, turnstile.code);
+      }
+    }
+    return phoneAction(action, env, env.CONSULTATION_DB, body, request, now, end);
+  }
   if (caseWrite) return pharmacyCaseAction(action, env, request, body, now, caseExpiresAt, openForm, (row) => readAddenda(env, row.creation_hash), cryptoOps, derive);
   const owner = ownerCookie(request);
   if (action === 'session') {
@@ -738,7 +813,8 @@ export async function handleConsultation(request, env, url, path, now = Date.now
   if (action === 'email-receipt') {
     if (!record(body)) return fail(400, 'request-invalid');
     const keys = Object.keys(body);
-    if (!keys.every((key) => ['caseId', 'origin', 'email'].includes(key)) || typeof body.caseId !== 'string' || !TOKEN.test(body.caseId)) {
+    if (!keys.every((key) => ['caseId', 'origin', 'email', 'turnstileToken'].includes(key))
+        || typeof body.caseId !== 'string' || !TOKEN.test(body.caseId)) {
       return fail(400, 'request-invalid');
     }
     const requested = body.origin === undefined || body.origin === null ? ORIGIN : localOrProdOrigin(body.origin, env);
@@ -747,20 +823,58 @@ export async function handleConsultation(request, env, url, path, now = Date.now
     if (!receiptRow?.ciphertext || !constantTimeEqual(receiptRow.owner_hash, ownerHash)) return fail(403, 'patient-access-required');
     if ((receiptRow.case_expires_at ?? receiptRow.draft_expires_at) <= now) return fail(410, 'expired');
     const receiptForm = await openForm(receiptRow);
-    const customEmail = typeof body.email === 'string' ? body.email.trim() : '';
-    const to = customEmail || receiptForm?.identity?.email;
-    if (!to) return fail(409, 'patient-email-missing');
+    // Send exclusively to the recipient email stored inside the sealed consultation record.
+    const storedEmail = typeof receiptForm?.identity?.email === 'string'
+      ? receiptForm.identity.email.trim().toLowerCase()
+      : '';
+    if (!storedEmail) return fail(409, 'patient-email-missing');
+    const requestedEmail = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    if (requestedEmail && requestedEmail !== storedEmail) {
+      return fail(403, 'email-mismatch');
+    }
+    const turnstile = await enforceTurnstileIfConfigured(request, env, body?.turnstileToken);
+    if (!turnstile.ok) return fail(403, turnstile.code);
+
+    const rcptKey = await sha256Hex('worker-email-receipt:' + storedEmail);
+    const globalCap = Math.max(1, Number(env?.GLOBAL_EMAIL_RECEIPT_HOURLY_LIMIT || 60));
+    const reserved = [];
+    const rollback = async () => {
+      for (const entry of reserved) {
+        await releaseDurableRateLimit(env, entry.bucket, entry.key, { windowMs: entry.windowMs, now });
+      }
+    };
+    for (const check of [
+      { bucket: 'worker-email-receipt-rcpt-cd', key: rcptKey, limit: 1, windowMs: 120_000, code: 'recipient-rate-limited' },
+      { bucket: 'worker-email-receipt-rcpt-day', key: rcptKey, limit: 3, windowMs: 24 * 60 * 60_000, code: 'recipient-rate-limited' },
+      { bucket: 'worker-email-receipt-ip', key: clientIp, limit: 10, windowMs: 15 * 60_000, code: 'rate-limited' },
+      { bucket: 'worker-email-receipt-global', key: 'global', limit: globalCap, windowMs: 3_600_000, code: 'rate-limited' },
+    ]) {
+      const res = await takeDurableRateLimit(env, check.bucket, check.key, {
+        limit: check.limit,
+        windowMs: check.windowMs,
+        now,
+      });
+      if (!res.allowed) {
+        await rollback();
+        return rateLimited(res.retryAfterSec, check.code);
+      }
+      reserved.push(check);
+    }
+
     // /remise#case= doubles as the QR page while unclaimed and the tracking/summary page once claimed.
     const url = requested + '/remise#case=' + receiptRow.creation_hash;
     const sent = await sendOpaqueLinkEmail(env, {
-      to,
+      to: storedEmail,
       kind: 'receipt',
       url,
       caseCode: receiptRow.case_code || deriveCaseCode(receiptRow.creation_hash),
       pharmacyName: receiptRow.pharmacy_id ? pharmacyName(receiptRow.pharmacy_id) : null,
       locale: LOCALES.includes(receiptForm?.locale) ? receiptForm.locale : 'fr',
     });
-    if (!sent.ok) return fail(sent.code === 'email-invalid' ? 400 : (sent.code === 'email-unavailable' ? 503 : 502), sent.code);
+    if (!sent.ok) {
+      await rollback();
+      return fail(sent.code === 'email-invalid' ? 400 : (sent.code === 'email-unavailable' ? 503 : 502), sent.code);
+    }
     return json(200, { ok: true, sent: true, simulated: sent.simulated === true, caseCode: receiptRow.case_code || deriveCaseCode(receiptRow.creation_hash) });
   }
   if (action === 'requests') return create(owner, env, body, now, qrExpiresAt, draftExpiresAt, caseExpiresAt);

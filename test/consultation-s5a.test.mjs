@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import { sha256 } from '../cloudflare/worker/util.mjs';
 import { pharmacyCaseAction } from '../cloudflare/worker/consultation-cases.mjs';
 import { sendPasswordResetEmail } from '../cloudflare/worker/consultation-email.mjs';
-import { requestPasswordReset, confirmPasswordReset } from '../cloudflare/worker/consultation-phone.mjs';
+import { confirmSignupEmail, phoneAction, requestPasswordReset, confirmPasswordReset } from '../cloudflare/worker/consultation-phone.mjs';
 import { placesSearch, placesDetail, verifyPharmacyWithPlaces } from '../cloudflare/worker/consultation-places.mjs';
 import { renderAnswers } from '../site/consultation-display.js';
 import { sanitizeImages } from '../clinical/shared/ai-clinical.mjs';
@@ -1549,9 +1549,10 @@ test('pharmacy-signup-email stores the optional coordinates and refuses an alrea
   assert.equal(body.simulated, true);
   assert.match(body.devConfirmUrl, /#confirm=[a-f0-9]{64}$/);
 
-  const saved = await runner.db.prepare(`SELECT phone, address, street, city, province, postal_code, fax, email, verification_status, evidence_json
+  const saved = await runner.db.prepare(`SELECT phone, pending_phone, address, street, city, province, postal_code, fax, email, verification_status, evidence_json
     FROM consultation_pharmacies WHERE lower(email) = 'email-signup@example.invalid'`).first();
-  assert.equal(saved.phone, '5145550144');
+  assert.equal(saved.phone, 'email:email-signup@example.invalid');
+  assert.equal(saved.pending_phone, '5145550144');
   assert.equal(saved.street, '500 Rue Courriel');
   assert.equal(saved.city, 'Montréal');
   assert.equal(saved.province, 'QC');
@@ -1837,5 +1838,289 @@ test('Wave 3A: live mode refuses 127.0.0.1 origin on email-receipt and falls bac
   } finally {
     globalThis.fetch = origFetch;
     await runner.set({ CONSULTATION_MODE: 'live', CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' });
+  }
+});
+
+test('Security Wave 2 (C1, H3, M5): pending email signup is immutable on resend, unverified phone goes to pending_phone + live mode requires verification, and token confirms are race-safe', async () => {
+  await runner.set({ CONSULTATION_MODE: 'open', CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' });
+  const envFixture = {
+    CONSULTATION_MODE: 'open',
+    CONSULTATION_PHARMACY_MODE: 'isolated-fixtures',
+    CONSULTATION_DERIVATION_KEY: SECRET,
+  };
+  const baseNow = Date.now();
+  const baseEnd = baseNow + 24 * 60 * 60_000;
+  const dummyReq = (ip = '198.51.100.70') => new Request(origin + prefix + 'pharmacy-signup-email', {
+    method: 'POST',
+    headers: { origin, 'content-type': 'application/json', 'cf-connecting-ip': ip },
+  });
+
+  // C1: pending signup re-submit after cooldown must NOT overwrite password_hash or name.
+  const c1Email = 'c1-protect@example.invalid';
+  const origPass = 'Orig-Protect-2026!';
+  const attackerPass = 'Attacker-Over-2026!';
+  const s1 = await phoneAction('pharmacy-signup-email', envFixture, runner.db, {
+    email: c1Email,
+    password: origPass,
+    pharmacyName: 'Pharmacie Originale C1',
+    phone: '4185550177',
+    origin,
+  }, dummyReq(), baseNow, baseEnd);
+  assert.equal(s1.status, 200);
+
+  // H3: Another signup with the same unverified phone is not blocked from DB uniqueness.
+  const concurrentUnverifiedPhone = await phoneAction('pharmacy-signup-email', envFixture, runner.db, {
+    email: 'h3-unverified-second@example.invalid',
+    password: 'Second-Unverified-2026!',
+    pharmacyName: 'Pharmacie Seconde H3',
+    phone: '4185550177',
+    origin,
+  }, dummyReq('198.51.100.71'), baseNow, baseEnd);
+  assert.equal(concurrentUnverifiedPhone.status, 200);
+
+  // Within 45s cooldown -> 429 wait-before-resend
+  const tooSoon = await phoneAction('pharmacy-signup-email', envFixture, runner.db, {
+    email: c1Email,
+    password: attackerPass,
+    pharmacyName: 'Pharmacie Attaque',
+    origin,
+  }, dummyReq(), baseNow + 5_000, baseEnd);
+  assert.equal(tooSoon.status, 429);
+
+  // After 45s cooldown -> resends to email, preserves original pharmacyName and password_hash
+  const resend = await phoneAction('pharmacy-signup-email', envFixture, runner.db, {
+    email: c1Email,
+    password: attackerPass,
+    pharmacyName: 'Pharmacie Attaque',
+    origin,
+  }, dummyReq(), baseNow + 50_000, baseEnd);
+  assert.equal(resend.status, 200);
+  const resendBody = await resend.json();
+  const confirmTok = new URL(resendBody.devConfirmUrl).hash.replace(/^#confirm=/, '').split('&')[0];
+
+  const rowC1 = await runner.db.prepare('SELECT id, name, phone, pending_phone FROM consultation_pharmacies WHERE lower(email) = ?')
+    .bind(c1Email).first();
+  assert.equal(rowC1.name, 'Pharmacie Originale C1');
+  assert.equal(rowC1.phone, `email:${c1Email}`);
+  assert.equal(rowC1.pending_phone, '4185550177');
+
+  // M5 (email confirmation): concurrent confirm calls allow only one winner (200), loser gets 403.
+  const [cWin, cLose] = await Promise.all([
+    confirmSignupEmail(envFixture, runner.db, { token: confirmTok }, baseNow + 60_000, baseEnd),
+    confirmSignupEmail(envFixture, runner.db, { token: confirmTok }, baseNow + 60_000, baseEnd),
+  ]);
+  assert.deepEqual([cWin.status, cLose.status].sort((a, b) => a - b), [200, 403]);
+  const winnerCookie = cookieFrom(cWin.status === 200 ? cWin : cLose);
+
+  // Original password signs in; attacker's password fails.
+  assert.equal((await send('pharmacy-signin', { phone: c1Email, password: attackerPass })).status, 401);
+  assert.equal((await send('pharmacy-signin', { phone: c1Email, password: origPass })).status, 200);
+
+  // M5 (password reset confirmation): concurrent confirmPasswordReset calls allow only one winner.
+  const resetReq = await requestPasswordReset(envFixture, runner.db, { identifier: c1Email, origin }, baseNow + 70_000);
+  assert.equal(resetReq.status, 200);
+  // Create a direct deterministic reset row for atomic race check
+  const raceResetTok = randomBytes(32).toString('hex');
+  await runner.db.prepare(`
+    INSERT INTO consultation_password_resets (token_hash, pharmacy_id, issued_at, expires_at, used_at)
+    VALUES (?, ?, ?, ?, NULL)
+  `).bind(await sha256(raceResetTok), rowC1.id, baseNow + 71_000, baseNow + 600_000).run();
+  const [rWin, rLose] = await Promise.all([
+    confirmPasswordReset(envFixture, runner.db, { token: raceResetTok, password: 'New-Winner-2026!' }, baseNow + 72_000),
+    confirmPasswordReset(envFixture, runner.db, { token: raceResetTok, password: 'New-Loser-2026!' }, baseNow + 72_000),
+  ]);
+  assert.deepEqual([rWin.status, rLose.status].sort((a, b) => a - b), [200, 403]);
+  // Verify the surviving password matches whichever call succeeded (or check only one succeeded)
+  const winnerIsFirst = rWin.status === 200;
+  assert.equal((await send('pharmacy-self', null, winnerCookie)).status, 401);
+  const postResetSignin = await send('pharmacy-signin', {
+    phone: c1Email,
+    password: winnerIsFirst ? 'New-Winner-2026!' : 'New-Loser-2026!',
+  });
+  assert.equal(postResetSignin.status, 200);
+  const postResetCookie = cookieFrom(postResetSignin);
+  assert.equal((await send('pharmacy-signin', {
+    phone: c1Email,
+    password: winnerIsFirst ? 'New-Loser-2026!' : 'New-Winner-2026!',
+  })).status, 401);
+
+  // H3: live mode requires verified phone/branch for PHI claims, refuses, direct links, and direct targetPharmacy intake.
+  const terms = await (await send('pharmacy-terms', null, postResetCookie)).json();
+  assert.equal((await send('pharmacy-settings', { callbacks: false, accept: terms.hash }, postResetCookie)).status, 200);
+  const created = await (await send('requests', patientForm(), owner)).json();
+
+  await runner.set({ CONSULTATION_MODE: 'live', CONSULTATION_PHARMACY_MODE: 'live' });
+  try {
+    assert.equal((await send('pharmacy-claim', { ref: created.ref, confirm: true }, postResetCookie)).status, 403);
+    assert.equal((await send('pharmacy-refuse-ref', { ref: created.ref, confirm: true }, postResetCookie)).status, 403);
+    const dlDenied = await send('pharmacy-send-direct-link', { channel: 'sms', destination: '5145550198', origin }, postResetCookie);
+    assert.equal(dlDenied.status, 403);
+    assert.equal((await dlDenied.json()).code, 'verification-required');
+    const directDenied = await send('requests', { ...patientForm(), targetPharmacy: rowC1.id }, owner);
+    assert.equal(directDenied.status, 409);
+    assert.equal((await directDenied.json()).code, 'pharmacy-unavailable');
+  } finally {
+    await runner.set({ CONSULTATION_MODE: 'open', CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' });
+  }
+
+  // H3: Changing phone via pharmacy-profile resets phone_control to 'unverified'.
+  const profRes = await send('pharmacy-profile', {
+    name: 'Pharmacie Nord Profil Test',
+    street: '100 Rue Fictive',
+    city: 'Montréal',
+    province: 'QC',
+    postalCode: 'H2X 1A1',
+    phone: '5145550177',
+    email: 'fictional@example.invalid',
+  }, staff);
+  assert.equal(profRes.status, 200);
+  assert.equal((await profRes.json()).pharmacy.phoneControl, 'unverified');
+  // Restore original fixture phone and verified control for downstream assertions if any.
+  await runner.db.prepare(`UPDATE consultation_pharmacies SET phone = '5145550100', phone_control = 'verified' WHERE id = 'fx-qc-nord'`).run();
+});
+
+test('Security Wave 2 (C2 worker, H1 worker, M1, M3, M4, L2, L4): worker rate limits, Turnstile, email-receipt lock, OTP atomic counter, IP signin lockout, bypass gate, and refuse limiter', async () => {
+  const sendIp = (action, body, ip, cookie) => runner.proxy(new Request(origin + prefix + action, {
+    method: body !== undefined ? 'POST' : 'GET',
+    headers: {
+      ...(body !== undefined && { origin, 'content-type': 'application/json' }),
+      'cf-connecting-ip': ip,
+      ...(cookie && { cookie }),
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  }));
+
+  try {
+    // H1 worker: cannot override email-receipt recipient to an attacker email.
+    const richReq = await (await send('requests', {
+      ...patientForm(),
+      identity: { ...patientForm().identity, email: 'real-patient@example.invalid' },
+    }, owner)).json();
+    const mismatch = await sendIp('email-receipt', {
+      caseId: richReq.caseId,
+      origin,
+      email: 'attacker@example.invalid',
+    }, '203.0.113.10', owner);
+    assert.equal(mismatch.status, 403);
+    assert.equal((await mismatch.json()).code, 'email-mismatch');
+
+    const sentReceipt = await sendIp('email-receipt', {
+      caseId: richReq.caseId,
+      origin,
+      email: 'real-patient@example.invalid',
+    }, '203.0.113.10', owner);
+    assert.equal(sentReceipt.status, 200);
+
+    // Immediate cooldown block (1/120s per recipient)
+    const cooledReceipt = await sendIp('email-receipt', {
+      caseId: richReq.caseId,
+      origin,
+    }, '203.0.113.11', owner);
+    assert.equal(cooledReceipt.status, 429);
+    assert.equal((await cooledReceipt.json()).code, 'recipient-rate-limited');
+
+    // M4: 5 failures from IP A lock IP A only; IP B signs in smoothly.
+    for (let i = 0; i < 5; i += 1) {
+      assert.equal((await sendIp('pharmacy-signin', { phone: '5145550100', password: 'wrong' }, '203.0.113.21')).status, 401);
+    }
+    const lockedIpA = await sendIp('pharmacy-signin', { phone: '5145550100', password: 'Fictional-Pass-2026!' }, '203.0.113.21');
+    assert.equal(lockedIpA.status, 429);
+    assert.equal((await lockedIpA.json()).code, 'signin-locked');
+
+    const okIpB = await sendIp('pharmacy-signin', { phone: '5145550100', password: 'Fictional-Pass-2026!' }, '198.51.100.22');
+    assert.equal(okIpB.status, 200);
+
+    // C2 worker: durable IP limit (20/60s on ai-questions) + Turnstile enforcement when configured in non-fixture mode.
+    for (let i = 0; i < 20; i += 1) {
+      const ok = await sendIp('ai-questions', { locale: 'fr', category: 'consultation', motif: 'Toux sèche' }, '203.0.113.31');
+      assert.equal(ok.status, 200);
+    }
+    const blockedAi = await sendIp('ai-questions', { locale: 'fr', category: 'consultation', motif: 'Toux sèche' }, '203.0.113.31');
+    assert.equal(blockedAi.status, 429);
+    assert.ok(Number(blockedAi.headers.get('retry-after')) >= 1);
+
+    await runner.set({
+      CONSULTATION_MODE: 'open',
+      CONSULTATION_PHARMACY_MODE: 'live',
+      TURNSTILE_SECRET_KEY: 'turnstile-test-secret',
+    });
+    const noTurnstile = await sendIp('ai-questions', { locale: 'fr', category: 'consultation', motif: 'Toux' }, '203.0.113.32');
+    assert.equal(noTurnstile.status, 403);
+    assert.equal((await noTurnstile.json()).code, 'auth-required');
+
+    // M3: live pharmacy mode refuses loopback/LAN origins on reset + email signup.
+    await runner.set({
+      CONSULTATION_MODE: 'open',
+      CONSULTATION_PHARMACY_MODE: 'live',
+      TURNSTILE_SECRET_KEY: '',
+    });
+    const badReset = await sendIp('pharmacy-password-reset-request', {
+      identifier: 'fictional@example.invalid',
+      origin: 'http://127.0.0.1:8795',
+    }, '203.0.113.33');
+    assert.equal(badReset.status, 400);
+    const badSignup = await sendIp('pharmacy-signup-email', {
+      email: 'm3-check@example.invalid',
+      password: 'Valid-Pass-2026!',
+      pharmacyName: 'Test M3',
+      origin: 'https://192.168.1.5:8795',
+    }, '203.0.113.33');
+    assert.equal(badSignup.status, 400);
+
+    // L2: without ALLOW_FIXTURE_BYPASS='1', 5141111111 cannot bypass signin/signup auth even in isolated-fixtures.
+    await runner.set({
+      CONSULTATION_MODE: 'open',
+      CONSULTATION_PHARMACY_MODE: 'isolated-fixtures',
+      TURNSTILE_SECRET_KEY: '',
+      ALLOW_FIXTURE_BYPASS: '',
+    });
+    const noBypassSignin = await sendIp('pharmacy-signin', { phone: '5141111111', password: 'wrong' }, '203.0.113.41');
+    assert.equal(noBypassSignin.status, 401);
+    const noBypassStart = await sendIp('pharmacy-start', {
+      phone: '5141111111',
+      flow: 'signup',
+      branch: { name: 'Fictional', street: '1 Rue X', city: 'Montréal', province: 'QC', postalCode: 'H2X 1A1' },
+    }, '203.0.113.41');
+    assert.equal(noBypassStart.status, 400);
+
+    await runner.set({
+      CONSULTATION_MODE: 'open',
+      CONSULTATION_PHARMACY_MODE: 'isolated-fixtures',
+      ALLOW_FIXTURE_BYPASS: '1',
+    });
+    const allowedBypass = await sendIp('pharmacy-signin', { phone: '5141111111', password: 'wrong' }, '203.0.113.42');
+    assert.equal(allowedBypass.status, 200);
+    assert.equal((await allowedBypass.json()).bypass, true);
+
+    // M1: 4 bad OTP tries + valid 5th try succeeds (and 5 bad tries locks out even the right code).
+    await runner.set({ CONSULTATION_MODE: 'open', CONSULTATION_PHARMACY_MODE: 'isolated-fixtures', ALLOW_FIXTURE_BYPASS: '' });
+    const otpStart = await (await sendIp('pharmacy-start', { phone: '5145550100', flow: 'signin' }, '203.0.113.43')).json();
+    for (let i = 0; i < 4; i += 1) {
+      assert.equal((await sendIp('pharmacy-verify', { challenge: otpStart.challenge, code: '000000', authorized: true }, '203.0.113.43')).status, 403);
+    }
+    const fifthValid = await sendIp('pharmacy-verify', {
+      challenge: otpStart.challenge,
+      code: await fixtureOtp(SECRET, otpStart.challenge),
+      authorized: true,
+    }, '203.0.113.43');
+    assert.equal(fifthValid.status, 200);
+
+    // L4: pharmacy-refuse-ref enforces terms and shares consultation_claim_attempts limiter.
+    for (let i = 0; i < 10; i += 1) {
+      const miss = await send('pharmacy-refuse-ref', { ref: 'f'.repeat(64), confirm: true }, staff);
+      assert.equal(miss.status, 409);
+    }
+    const limitedRefuse = await send('pharmacy-refuse-ref', { ref: 'f'.repeat(64), confirm: true }, staff);
+    assert.equal(limitedRefuse.status, 429);
+    assert.equal((await limitedRefuse.json()).code, 'rate-limited');
+  } finally {
+    await runner.db.prepare('DELETE FROM consultation_claim_attempts').run();
+    await runner.db.prepare('DELETE FROM api_rate_limits').run();
+    await runner.set({
+      CONSULTATION_MODE: 'open',
+      CONSULTATION_PHARMACY_MODE: 'isolated-fixtures',
+      TURNSTILE_SECRET_KEY: '',
+      ALLOW_FIXTURE_BYPASS: '',
+    });
   }
 });

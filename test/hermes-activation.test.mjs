@@ -72,7 +72,9 @@ test('the job wrapper enables the gate for the job only, while the un-scheduled 
   // Two documents fit the 900 s collect stage even if both exhaust a 420 s conversion (840 s).
   assert.match(wrapper, /export AIPHARM_HERMES_MAX_PER_RUN="\$\{AIPHARM_HERMES_MAX_PER_RUN:-2\}"/);
   assert.match(wrapper, /foundation-cycle\.mjs/);
-  assert.match(wrapper, /\. "\$REPO\/\.env"/);
+  assert.match(wrapper, /\/opt\/aipharmagent-cg/);
+  assert.match(wrapper, /\$REPO\/\.env/);
+  assert.equal(/(?:^|\s)(?:\.|source)\s+["']?\$REPO\/\.env/.test(wrapper), false);
   assert.equal(/hermes-run\.mjs/.test(wrapper), false);
   assert.equal(/pipeline\/cycle\.py|burst_|ingest_bundle/.test(wrapper), false);
   const unit = readFileSync(path.join(repo, 'deploy/aipharmagent-ingest.service'), 'utf8');

@@ -426,7 +426,11 @@ async function route(request, env) {
     if (await limited(env, request, 'connector', 600)) return json(429, { ok: false, code: 'rate-limited' });
     const connector = await authenticateConnector(env, request);
     if (!connector) return json(401, { ok: false, code: 'connector-unauthenticated' });
-    const result = await doJson(stubFor(env, connector.pharmacyId), '/next', { connectorId: connector.id, limit: 16 });
+    const result = await doJson(stubFor(env, connector.pharmacyId), '/next', {
+      connectorId: connector.id,
+      credentialHash: connector.secretHash,
+      limit: 16,
+    });
     if (result.status !== 200) return json(result.status, result.body ?? { ok: false, code: 'relay-unavailable' });
     return json(200, { ok: true, requests: result.body?.requests ?? [] });
   }
@@ -639,7 +643,9 @@ async function adminRoute(request, env, path) {
       });
       return json(200, { ok: true, pharmacy });
     } catch (error) {
-      return json(409, { ok: false, code: String(error?.message || 'pharmacy-invalid') });
+      const code = String(error?.message ?? '');
+      const allowedCodes = new Set(['pharmacy-invalid', 'phone-in-use', 'pharmacy-exists']);
+      return json(409, { ok: false, code: allowedCodes.has(code) ? code : 'pharmacy-conflict' });
     }
   }
   const pharmacyAction = /^\/relay\/v1\/admin\/pharmacies\/([a-z0-9][a-z0-9-]{0,62})\/(verify|deactivate|staff-origin|enroll|rename)$/.exec(path);
@@ -677,7 +683,7 @@ async function adminRoute(request, env, path) {
       const deactivated = await deactivatePharmacy(env.DB, { pharmacyId, demoOnly: isDemoTenant(env, pharmacyId) });
       if (!deactivated.ok) return json(404, { ok: false, code: 'pharmacy-unavailable' });
       if (isDemoTenant(env, pharmacyId) || deactivated.demoOnly) {
-        const result = await doJson(stubFor(env, pharmacyId), '/demo-session/revoke-all', {});
+        const result = await doJson(stubFor(env, pharmacyId), '/demo-session/revoke-all', { allowCleanup: true });
         if (result.status !== 200) return json(result.status, result.body);
       }
       return json(200, { ok: true });
@@ -824,9 +830,10 @@ export default {
         status: response.status, headers, webSocket: response.webSocket,
       });
     } catch (error) {
-      const code = String(error?.message || '');
-      const status = code === 'body-too-large' ? 413 : code === 'body-invalid' ? 400 : 500;
-      return json(status, { ok: false, code: code || 'internal-error' });
+      const raw = String(error?.message || '');
+      if (raw === 'body-too-large') return json(413, { ok: false, code: 'body-too-large' });
+      if (raw === 'body-invalid') return json(400, { ok: false, code: 'body-invalid' });
+      return json(500, { ok: false, code: 'internal-error' });
     }
   },
   async scheduled(_controller, env, ctx) {

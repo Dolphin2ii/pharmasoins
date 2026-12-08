@@ -66,10 +66,62 @@ const boundedInt = (value, fallback, min, max) => {
   return number;
 };
 
+function expandIpv6Hextets(addr) {
+  const halves = addr.split('::');
+  if (halves.length > 2) return null;
+  const parsePart = (part) => {
+    if (!part) return [];
+    const tokens = part.split(':');
+    const out = [];
+    for (let i = 0; i < tokens.length; i += 1) {
+      const tok = tokens[i];
+      if (tok.includes('.')) {
+        if (i !== tokens.length - 1 || isIP(tok) !== 4) return null;
+        const octets = tok.split('.').map(Number);
+        out.push(((octets[0] << 8) | octets[1]).toString(16).padStart(4, '0'));
+        out.push(((octets[2] << 8) | octets[3]).toString(16).padStart(4, '0'));
+      } else {
+        if (!/^[0-9a-f]{1,4}$/.test(tok)) return null;
+        out.push(tok.padStart(4, '0'));
+      }
+    }
+    return out;
+  };
+  const left = parsePart(halves[0]);
+  if (!left) return null;
+  if (halves.length === 1) return left.length === 8 ? left : null;
+  const right = parsePart(halves[1]);
+  if (!right) return null;
+  const missing = 8 - (left.length + right.length);
+  if (missing < 1) return null;
+  return [...left, ...Array(missing).fill('0000'), ...right];
+}
+
+function normalizeIpKey(raw) {
+  const text = String(raw ?? '').split('%')[0].trim().toLowerCase();
+  if (!text) return 'unknown';
+  const family = isIP(text);
+  if (family === 4) return text;
+  if (family !== 6) return text;
+  if (text.startsWith('::ffff:')) {
+    const mapped = text.slice(7);
+    if (isIP(mapped) === 4) return mapped;
+  }
+  const hextets = expandIpv6Hextets(text);
+  if (!hextets) return text;
+  if (hextets.slice(0, 5).every((h) => h === '0000') && hextets[5] === 'ffff') {
+    const hi = parseInt(hextets[6], 16);
+    const lo = parseInt(hextets[7], 16);
+    return `${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`;
+  }
+  return `${hextets.slice(0, 4).join(':')}::/64`;
+}
+
 function clientKey(req) {
   const peer = String(req.socket?.remoteAddress || '');
   const forwarded = req.headers?.['x-real-ip'];
-  return TRUSTED_PROXIES.has(peer) && typeof forwarded === 'string' && isIP(forwarded) ? forwarded : (peer || 'unknown');
+  const raw = TRUSTED_PROXIES.has(peer) && typeof forwarded === 'string' && isIP(forwarded) ? forwarded : peer;
+  return normalizeIpKey(raw);
 }
 
 function sameSecret(a, b) {
@@ -164,15 +216,25 @@ export function createRelayApp({ config, store = null, now = () => Date.now(), l
 
   function limited(req, res, bucket, limit) {
     const at = now();
-    if (buckets.size > 2000) for (const [key, value] of buckets) if (value.until <= at) buckets.delete(key);
     const key = `${bucket}:${clientKey(req)}`;
+    if (!buckets.has(key) && buckets.size >= 4000) {
+      for (const [k, value] of buckets) {
+        if (value.until <= at) buckets.delete(k);
+      }
+      while (buckets.size >= 4000) {
+        const oldest = buckets.keys().next().value;
+        if (oldest === undefined) break;
+        buckets.delete(oldest);
+      }
+    }
     const current = buckets.get(key);
     const slot = !current || current.until <= at ? { count: 0, until: at + 60_000 } : current;
-    if (slot.count >= limit || buckets.size >= 4000) {
+    if (slot.count >= limit) {
       json(res, 429, { ok: false, code: 'rate-limited' });
       return true;
     }
     slot.count += 1;
+    buckets.delete(key);
     buckets.set(key, slot);
     return false;
   }
@@ -246,29 +308,67 @@ export function createRelayApp({ config, store = null, now = () => Date.now(), l
 
   // Optional voice phone control for onboarding. With no configured provider this fails closed: no call
   // is pretended, the claim stays manual and `phoneControl` stays `unverified`.
-  router.post('/registration-voice', express.json({ limit: 2 * 1024, strict: true }), async (req, res) => {
-    if (limited(req, res, 'registration-voice', 5)) return;
-    if (!voice) return json(res, 503, { ok: false, code: 'voice-provider-unconfigured' });
-    const phoneNumber = normalizePhone(String(req.body?.phone ?? ''));
-    if (!phoneNumber) return json(res, 400, { ok: false, code: 'phone-invalid' });
-    const at = now();
-    const code = String(randomBytes(4).readUInt32BE(0) % 1_000_000).padStart(6, '0');
-    const id = `vc_${randomBytes(16).toString('base64url')}`;
-    const createdAt = new Date(at).toISOString();
-    const expiresAt = new Date(at + VOICE_CODE_TTL_MS).toISOString();
-    const salt = voiceCodeSalt();
-    store.createVoiceChallenge({
-      id, phone: phoneNumber, codeHash: hashVoiceCode(code, salt), salt, createdAt, expiresAt,
-    });
+  router.post('/registration-voice', express.json({ limit: 2 * 1024, strict: true }), async (req, res, next) => {
     try {
-      await voice.send({ to: phoneNumber, code });
-    } catch {
-      // The hand-off was refused: report it plainly and never claim the call happened.
-      return json(res, 502, { ok: false, code: 'voice-send-failed' });
+      if (limited(req, res, 'registration-voice', 5)) return;
+      if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
+      if (!voice) return json(res, 503, { ok: false, code: 'voice-provider-unconfigured' });
+      const phoneNumber = normalizePhone(String(req.body?.phone ?? ''));
+      if (!phoneNumber) return json(res, 400, { ok: false, code: 'phone-invalid' });
+      const turnstileSecret = String(config.turnstileSecretKey ?? process.env.TURNSTILE_SECRET_KEY ?? '').trim();
+      if (turnstileSecret) {
+        const token = req.body?.turnstileToken ?? req.headers['x-ps-turnstile-token'];
+        if (typeof token !== 'string' || !token.trim() || token.length > 2048) {
+          return json(res, 403, { ok: false, code: 'auth-required' });
+        }
+        const fetchFn = config.fetchImpl || fetch;
+        let verified = false;
+        try {
+          const verifyRes = await fetchFn('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+            method: 'POST',
+            headers: { 'content-type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ secret: turnstileSecret, response: token.trim(), remoteip: clientKey(req) }).toString(),
+          });
+          if (verifyRes.ok) {
+            const verifyBody = await verifyRes.json().catch(() => null);
+            verified = verifyBody?.success === true;
+          }
+        } catch {
+          verified = false;
+        }
+        if (!verified) return json(res, 403, { ok: false, code: 'auth-required' });
+      }
+      const at = now();
+      const phoneLimit = Number.isInteger(config.voicePerPhoneDailyLimit) && config.voicePerPhoneDailyLimit > 0
+        ? config.voicePerPhoneDailyLimit : 3;
+      const globalLimit = Number.isInteger(config.voiceGlobalHourlyLimit) && config.voiceGlobalHourlyLimit > 0
+        ? config.voiceGlobalHourlyLimit : 30;
+      const code = String(randomBytes(4).readUInt32BE(0) % 1_000_000).padStart(6, '0');
+      const id = `vc_${randomBytes(16).toString('base64url')}`;
+      const createdAt = new Date(at).toISOString();
+      const expiresAt = new Date(at + VOICE_CODE_TTL_MS).toISOString();
+      const salt = voiceCodeSalt();
+      const reserved = store.reserveVoiceChallenge({
+        id, phone: phoneNumber, codeHash: hashVoiceCode(code, salt), salt, createdAt, expiresAt,
+        phoneSinceIso: new Date(at - 86_400_000).toISOString(),
+        phoneLimit,
+        globalSinceIso: new Date(at - 3_600_000).toISOString(),
+        globalLimit,
+      });
+      if (!reserved.ok) return json(res, 429, { ok: false, code: reserved.code });
+      try {
+        await voice.send({ to: phoneNumber, code });
+      } catch {
+        // Failed dispatch refunds the per-phone and global voice challenge allowances.
+        store.deleteVoiceChallenge(id);
+        return json(res, 502, { ok: false, code: 'voice-send-failed' });
+      }
+      store.addEvent({ id: randomUUID(), kind: 'registration-voice-challenged', meta: { provider: voice.name } });
+      // The code itself is never returned, logged or stored in plaintext.
+      json(res, 201, { ok: true, challengeId: id, expiresAt, phoneControl: 'pending' });
+    } catch (error) {
+      next(error);
     }
-    store.addEvent({ id: randomUUID(), kind: 'registration-voice-challenged', meta: { provider: voice.name } });
-    // The code itself is never returned, logged or stored in plaintext.
-    json(res, 201, { ok: true, challengeId: id, expiresAt, phoneControl: 'pending' });
   });
 
   // A 6-digit code is verified against a salted hash, within 15 minutes and three attempts. The attempt

@@ -12,7 +12,7 @@ const unavailable = () => new Response(JSON.stringify({ ok: false, code: 'mcp-un
 });
 
 export const onRequest = async ({ env }) => {
-  const origin = String(env?.MCP_ORIGIN || '').replace(/\/+$/, '');
+  const origin = String(env?.MCP_ORIGIN || env?.PHARMASOINS_MCP_ORIGIN || '').replace(/\/+$/, '');
   if (!origin) return unavailable();
   let upstream;
   try {

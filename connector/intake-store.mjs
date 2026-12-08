@@ -96,7 +96,9 @@ CREATE TABLE IF NOT EXISTS intake_key_verifications (
 CREATE TABLE IF NOT EXISTS intake_replays (
   request_id TEXT PRIMARY KEY,
   seen_at TEXT NOT NULL,
-  expires_at TEXT NOT NULL
+  expires_at TEXT NOT NULL,
+  response_header_json TEXT,
+  response_envelope_json TEXT
 );
 
 -- The former central staff session table is not created any more. A row left by an older build is
@@ -138,6 +140,13 @@ export class IntakeStore {
       const caseColumns = new Set(this.db.prepare('PRAGMA table_info(intake_cases)').all().map((row) => row.name));
       if (!caseColumns.has('reported_intent')) {
         this.db.exec('ALTER TABLE intake_cases ADD COLUMN reported_intent TEXT');
+      }
+      const replayColumns = new Set(this.db.prepare('PRAGMA table_info(intake_replays)').all().map((row) => row.name));
+      if (!replayColumns.has('response_header_json')) {
+        this.db.exec('ALTER TABLE intake_replays ADD COLUMN response_header_json TEXT');
+      }
+      if (!replayColumns.has('response_envelope_json')) {
+        this.db.exec('ALTER TABLE intake_replays ADD COLUMN response_envelope_json TEXT');
       }
       // Fail closed: opening an encrypted intake database without its key would hand ciphertext to a
       // JSON.parse path. The caller must supply the configured key instead of reading it as plaintext.
@@ -390,10 +399,54 @@ export class IntakeStore {
 
   // ---- relay replay cache ----
   claimRequestId({ requestId, expiresAt, at }) {
+    const MAX_REPLAY_TTL_MS = 15 * 60_000;
+    const atMs = Number.isFinite(Date.parse(at)) ? Date.parse(at) : Date.now();
+    const reqExpMs = Date.parse(expiresAt);
+    const effectiveExpMs = Number.isFinite(reqExpMs)
+      ? Math.min(Math.max(reqExpMs, atMs + 1000), atMs + MAX_REPLAY_TTL_MS)
+      : atMs + MAX_REPLAY_TTL_MS;
+    const effectiveExpiresAt = new Date(effectiveExpMs).toISOString();
     this.db.prepare('DELETE FROM intake_replays WHERE expires_at <= ?').run(at);
     const changed = this.db.prepare('INSERT OR IGNORE INTO intake_replays (request_id, seen_at, expires_at) VALUES (?, ?, ?)')
-      .run(requestId, at, expiresAt);
+      .run(requestId, at, effectiveExpiresAt);
     return Number(changed.changes) === 1;
+  }
+
+  saveReplayResponse({ requestId, responseHeader, responseEnvelope, expiresAt, at }) {
+    const MAX_REPLAY_TTL_MS = 15 * 60_000;
+    const atMs = Number.isFinite(Date.parse(at)) ? Date.parse(at) : Date.now();
+    const reqExpMs = Date.parse(expiresAt);
+    const effectiveExpMs = Number.isFinite(reqExpMs)
+      ? Math.min(Math.max(reqExpMs, atMs + 1000), atMs + MAX_REPLAY_TTL_MS)
+      : atMs + MAX_REPLAY_TTL_MS;
+    const effectiveExpiresAt = new Date(effectiveExpMs).toISOString();
+    this.db.prepare(
+      `UPDATE intake_replays
+         SET response_header_json = ?, response_envelope_json = ?, expires_at = ?
+       WHERE request_id = ?`,
+    ).run(JSON.stringify(responseHeader), JSON.stringify(responseEnvelope), effectiveExpiresAt, requestId);
+  }
+
+  getReplayResponse({ requestId, at }) {
+    this.db.prepare('DELETE FROM intake_replays WHERE expires_at <= ?').run(at);
+    const row = this.db.prepare(
+      'SELECT response_header_json, response_envelope_json, expires_at FROM intake_replays WHERE request_id = ?',
+    ).get(requestId);
+    if (!row || !row.response_header_json || !row.response_envelope_json) return null;
+    try {
+      return {
+        responseHeader: JSON.parse(row.response_header_json),
+        responseEnvelope: JSON.parse(row.response_envelope_json),
+        expiresAt: row.expires_at,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  clearReplayResponse({ requestId }) {
+    this.db.prepare('UPDATE intake_replays SET response_header_json = NULL, response_envelope_json = NULL WHERE request_id = ?')
+      .run(requestId);
   }
 
   // ---- connector profile (editable by the pharmacy administrator) ----

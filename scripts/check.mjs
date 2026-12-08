@@ -79,6 +79,7 @@ const FILES = [
   'clinical/consultation/backup.mjs',
   'clinical/collecte-server.mjs',
   'clinical/public/consultation/staff.js',
+  'clinical/public/consultation/print.js',
   'clinical/public/consultation/theme-boot.js',
   'scripts/import-staff-accounts.mjs',
   'relay/config.mjs',

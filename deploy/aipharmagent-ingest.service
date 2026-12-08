@@ -5,8 +5,10 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-WorkingDirectory=/root/aipharmagent-cg
-EnvironmentFile=/root/aipharmagent-cg/.env
+User=aipharmagent-cg
+Group=aipharmagent-cg
+WorkingDirectory=/opt/aipharmagent-cg
+EnvironmentFile=/opt/aipharmagent-cg/.env
 # Hermes dkg-edge runtime gate. CONTAINED 2026-11-16 pending independent re-review: with the
 # gate off, new/changed originals are DEFERRED (nothing is staged by the previous path either)
 # and the collect report records `hermes.contained`. Re-enable only after review acceptance:
@@ -17,11 +19,25 @@ UMask=0077
 # Independent inputs continue even if one official source is unavailable; errors remain in the journal.
 # The cycle owns one model-work budget shared by all four stages (AIPHARM_HERMES_MAX_PER_RUN).
 # A failed begin leaves the budget uninitialized, so every stage defers instead of converting.
-ExecStart=-/usr/bin/node /root/aipharmagent-cg/scripts/hermes-budget.mjs --begin
-ExecStart=-/usr/bin/flock -n /run/lock/aipharmagent-vault.lock /usr/bin/node /root/aipharmagent-cg/scripts/vault.mjs --limit=10
-ExecStart=-/usr/bin/flock -n /run/lock/aipharmagent-pl67.lock /usr/bin/node /root/aipharmagent-cg/scripts/extract-pl67.mjs
-ExecStart=-/usr/bin/flock -n /run/lock/aipharmagent-reclamacie.lock /usr/bin/node /root/aipharmagent-cg/scripts/reclamacie-sources.mjs --stage --limit=9
-ExecStart=/usr/bin/flock -n /run/lock/aipharmagent-foundation.lock /usr/bin/node /root/aipharmagent-cg/scripts/foundation-loop.mjs
+ExecStart=-/usr/bin/node /opt/aipharmagent-cg/scripts/hermes-budget.mjs --begin
+ExecStart=-/usr/bin/flock -n /run/lock/aipharmagent-vault.lock /usr/bin/node /opt/aipharmagent-cg/scripts/vault.mjs --limit=10
+ExecStart=-/usr/bin/flock -n /run/lock/aipharmagent-pl67.lock /usr/bin/node /opt/aipharmagent-cg/scripts/extract-pl67.mjs
+ExecStart=-/usr/bin/flock -n /run/lock/aipharmagent-reclamacie.lock /usr/bin/node /opt/aipharmagent-cg/scripts/reclamacie-sources.mjs --stage --limit=9
+ExecStart=/usr/bin/flock -n /run/lock/aipharmagent-foundation.lock /usr/bin/node /opt/aipharmagent-cg/scripts/foundation-loop.mjs
 # Foundation worst-case stage budget is 54min; reserve headroom for earlier inputs.
 TimeoutStartSec=2h
 Nice=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/aipharmagent-cg /run/lock
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+CapabilityBoundingSet=
+SystemCallFilter=@system-service

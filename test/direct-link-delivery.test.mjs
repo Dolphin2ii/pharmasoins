@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { pharmacyCaseAction } from '../cloudflare/worker/consultation-cases.mjs';
 import { emailFrom, sendDirectLinkEmail } from '../cloudflare/worker/consultation-email.mjs';
 import { composeDirectLinkSms, isGsm7, sendDirectLinkSms } from '../cloudflare/worker/consultation-sms.mjs';
 import { purgeConsultations } from '../cloudflare/worker/consultation-handoff.mjs';
@@ -787,4 +788,154 @@ test('onDirectLink returns 502 with sanitized error code when live Resend or Tel
   assert.equal(smsBody.ok, false);
   assert.equal(smsBody.code, 'sms-failed');
   assert.doesNotMatch(JSON.stringify(smsBody), /telnyx|stack/i);
+});
+
+test('Security Wave 1 (C2/M2): concurrent bursts cannot bypass reserve-before-send and D1 enforces durable rate limits across isolates', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const d1MigrationSql = await fs.readFile(new URL('../cloudflare/remote-vault-migrations/0002_rate_limits.sql', import.meta.url), 'utf8');
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec(d1MigrationSql);
+  const durableDb = {
+    prepare(sql) {
+      return {
+        bind(...args) {
+          const stmt = sqlite.prepare(sql);
+          return {
+            first: async () => stmt.get(...args) ?? null,
+            all: async () => ({ results: stmt.all(...args) }),
+            run: async () => {
+              const info = stmt.run(...args);
+              return { success: true, meta: { changes: Number(info.changes ?? 0) } };
+            },
+          };
+        },
+      };
+    },
+  };
+
+  let upstreamSends = 0;
+  let releaseUpstream;
+  const gate = new Promise((resolve) => { releaseUpstream = resolve; });
+  const slowFetch = async () => {
+    upstreamSends += 1;
+    await gate;
+    return new Response(JSON.stringify({ id: 'slow-1' }), { status: 200 });
+  };
+  const liveEnv = {
+    RESEND_API_KEY: 're_test_key_12345',
+    RESEND_FROM: 'Pharmasoins <noreply@pharmasoins.ca>',
+    DIRECT_LINK_AUTH_TOKEN: 'dl-race-token',
+    RATE_LIMIT_DB: durableDb,
+  };
+  const mkRaceReq = (ip = '198.51.100.90') => new Request('https://pharmasoins.ca/api/direct-link', {
+    method: 'POST',
+    headers: {
+      origin: 'https://pharmasoins.ca',
+      'sec-fetch-site': 'same-origin',
+      'content-type': 'application/json',
+      'cf-connecting-ip': ip,
+      'x-ps-direct-link-token': 'dl-race-token',
+    },
+    body: JSON.stringify({
+      channel: 'email',
+      destination: 'race-victim@example.invalid',
+      url: 'https://pharmasoins.ca/p/fx-qc-founder',
+      pharmacyName: 'Pharmacie Test',
+    }),
+  });
+
+  const p1 = onDirectLink({ request: mkRaceReq('198.51.100.90'), env: liveEnv, fetchImpl: slowFetch });
+  const p2 = onDirectLink({ request: mkRaceReq('198.51.100.91'), env: liveEnv, fetchImpl: slowFetch });
+  releaseUpstream();
+  const [r1, r2] = await Promise.all([p1, p2]);
+  const statuses = [r1.status, r2.status].sort((a, b) => a - b);
+  assert.deepEqual(statuses, [200, 429]);
+  assert.equal(upstreamSends, 1, 'reserve-before-send must block the concurrent duplicate before calling upstream');
+});
+
+test('Security Wave 2 (M2 worker): pharmacy-send-direct-link reserves atomically before send and refunds on provider failure', async () => {
+  const runner = await consultationWorker();
+  await runner.set({ CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' });
+  const origFetch = globalThis.fetch;
+  const send = (action, body, cookie) => runner.proxy(new Request(origin + prefix + action, {
+    method: body === null ? 'GET' : 'POST',
+    headers: {
+      ...(body !== null && { origin, 'content-type': 'application/json' }),
+      ...(cookie && { cookie }),
+    },
+    body: body === null ? undefined : JSON.stringify(body),
+  }));
+  const cookieFrom = (res) => res.headers.get('set-cookie')?.split(';')[0];
+
+  try {
+    const began = await (await send('pharmacy-start', { phone: '5141111111', flow: 'signup' })).json();
+    const staffCookie = cookieFrom(await send('pharmacy-verify', {
+      challenge: began.challenge, code: await fixtureOtp(derivationKey, began.challenge), authorized: true,
+    }));
+    const selfRes = await (await send('pharmacy-self', null, staffCookie)).json();
+    assert.ok(selfRes?.pharmacy?.id);
+
+    // 1. Concurrent / mid-flight sends against the same destination invoke the upstream provider at most once.
+    const liveEnv = {
+      CONSULTATION_DB: runner.db,
+      CONSULTATION_MODE: 'open',
+      CONSULTATION_PHARMACY_MODE: 'live',
+      CONSULTATION_DERIVATION_KEY: derivationKey,
+      RESEND_API_KEY: 're_worker_race_12345',
+      RESEND_FROM: 'Pharmasoins <noreply@pharmasoins.ca>',
+    };
+    let upstreamCount = 0;
+    let enteredResolve;
+    const enteredPromise = new Promise((resolve) => { enteredResolve = resolve; });
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    let failUpstream = false;
+    globalThis.fetch = async (url, init) => {
+      if (String(url).includes('api.resend.com')) {
+        upstreamCount += 1;
+        enteredResolve?.();
+        enteredResolve = null;
+        await gate;
+        if (failUpstream) return new Response('down', { status: 502 });
+        return new Response(JSON.stringify({ id: `worker-msg-${upstreamCount}` }), { status: 200 });
+      }
+      return origFetch(url, init);
+    };
+
+    const callDirectLink = (dest, ts) => pharmacyCaseAction(
+      'pharmacy-send-direct-link',
+      liveEnv,
+      new Request(origin + prefix + 'pharmacy-send-direct-link', {
+        method: 'POST',
+        headers: { origin, cookie: staffCookie },
+      }),
+      { channel: 'email', destination: dest, origin },
+      ts,
+      ts + 86_400_000,
+    );
+
+    const nowTs = Date.now();
+    const p1 = callDirectLink('race-worker@example.invalid', nowTs);
+    await enteredPromise;
+    const res2 = await callDirectLink('race-worker@example.invalid', nowTs + 100);
+    assert.equal(res2.status, 429);
+    assert.equal((await res2.json()).code, 'recipient-rate-limited');
+    release();
+    const res1 = await p1;
+    assert.equal(res1.status, 200);
+    assert.equal(upstreamCount, 1);
+
+    // 2. Upstream failure refunds the reserved quota row so immediate retry succeeds.
+    failUpstream = true;
+    const failedRes = await callDirectLink('refund-worker@example.invalid', nowTs + 200);
+    assert.equal(failedRes.status, 502);
+    assert.equal((await failedRes.json()).code, 'email-failed');
+
+    failUpstream = false;
+    const retryRes = await callDirectLink('refund-worker@example.invalid', nowTs + 300);
+    assert.equal(retryRes.status, 200);
+  } finally {
+    globalThis.fetch = origFetch;
+    await runner.mf.dispose();
+  }
 });

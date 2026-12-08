@@ -210,6 +210,13 @@ CREATE TABLE IF NOT EXISTS consultation_staff_revocations (
   revoked_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS consultation_staff_activity (
+  sid TEXT PRIMARY KEY,
+  last_seen_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS consultation_staff_activity_exp ON consultation_staff_activity(expires_at);
+
 -- Local staff authentication authority. The imported read-only snapshot is only a bootstrap: a local
 -- password override, a disabled state and a session epoch live here, on the pharmacy server. A reset
 -- stores only a token hash; the recovery credential is hashed and used by a local operator procedure,
@@ -287,6 +294,7 @@ CREATE TABLE IF NOT EXISTS mfa_challenges (
   pharmacy_id TEXT NOT NULL,
   username TEXT NOT NULL,
   token_hash TEXT NOT NULL UNIQUE,
+  purpose TEXT NOT NULL DEFAULT 'mfa',
   attempts INTEGER NOT NULL DEFAULT 0,
   max_attempts INTEGER NOT NULL DEFAULT 5,
   created_at TEXT NOT NULL,
@@ -893,6 +901,7 @@ export class ConsultationStore {
       addColumn('staff_credentials', 'mfa_backup_hashes_json', 'TEXT');
       addColumn('staff_credentials', 'mfa_last_step', 'INTEGER');
       addColumn('staff_credentials', 'mfa_updated_at', 'TEXT');
+      addColumn('mfa_challenges', 'purpose', "TEXT NOT NULL DEFAULT 'mfa'");
       // Version 16: configurable pharmacy opening hours, consultation urgency + 6-step workflow
       // progress overrides, and structured interval follow-up metadata.
       addColumn('pharmacy_settings', 'opening_hours_json', 'TEXT');
@@ -1911,13 +1920,46 @@ export class ConsultationStore {
       .all(consultationId).map((row) => ({ staffUser: row.staff_user, body: this.#decode(row.body), createdAt: row.created_at }));
   }
 
-  // ---- staff session revocation ----
+  // ---- staff session revocation & idle activity ----
   revokeStaffSession(sid, at) {
     this.db.prepare('INSERT OR REPLACE INTO consultation_staff_revocations (sid, revoked_at) VALUES (?, ?)').run(sid, at);
+    this.db.prepare('DELETE FROM consultation_staff_activity WHERE sid = ?').run(String(sid));
   }
 
   isStaffSessionRevoked(sid) {
     return Boolean(this.db.prepare('SELECT 1 FROM consultation_staff_revocations WHERE sid = ?').get(sid));
+  }
+
+  recordStaffSession(sid, atMs, expiresAtMs) {
+    const at = Number(atMs);
+    const exp = Number(expiresAtMs);
+    return this.tx(() => {
+      this.db.prepare('DELETE FROM consultation_staff_activity WHERE expires_at <= ?').run(at);
+      this.db.prepare(`INSERT INTO consultation_staff_activity (sid, last_seen_at, expires_at)
+        VALUES (?, ?, ?) ON CONFLICT(sid) DO UPDATE SET last_seen_at = excluded.last_seen_at, expires_at = excluded.expires_at`)
+        .run(String(sid), at, exp);
+    });
+  }
+
+  touchStaffSession(sid, atMs, idleTtlMs, expiresAtMs) {
+    const id = String(sid ?? '');
+    const at = Number(atMs);
+    const idle = Number(idleTtlMs);
+    const exp = Number(expiresAtMs);
+    if (!id || !Number.isFinite(at) || !Number.isFinite(exp)) return false;
+    return this.tx(() => {
+      const row = this.db.prepare('SELECT last_seen_at, expires_at FROM consultation_staff_activity WHERE sid = ?').get(id);
+      if (row) {
+        if ((Number.isFinite(idle) && idle > 0 && Number(row.last_seen_at) + idle <= at) || Number(row.expires_at) <= at) {
+          this.db.prepare('DELETE FROM consultation_staff_activity WHERE sid = ?').run(id);
+          return false;
+        }
+      }
+      this.db.prepare(`INSERT INTO consultation_staff_activity (sid, last_seen_at, expires_at)
+        VALUES (?, ?, ?) ON CONFLICT(sid) DO UPDATE SET last_seen_at = excluded.last_seen_at, expires_at = excluded.expires_at`)
+        .run(id, at, exp);
+      return true;
+    });
   }
 
   // ---- local staff authentication ----
@@ -2112,14 +2154,17 @@ export class ConsultationStore {
   // ---- stateful MFA challenges ----
   // The signed token names a row; the row is the authority for single use, the attempt cap and expiry.
   insertMfaChallenge({
-    id, pharmacyId, username, tokenHash, createdAt, expiresAt, maxAttempts = 5,
+    id, pharmacyId, username, tokenHash, purpose = 'mfa', createdAt, expiresAt, maxAttempts = 5,
   }) {
     return this.tx(() => {
       this.db.prepare('DELETE FROM mfa_challenges WHERE expires_at <= ? OR used_at IS NOT NULL').run(createdAt);
+      this.db.prepare(`UPDATE mfa_challenges SET used_at = ?
+        WHERE pharmacy_id = ? AND username = ? AND purpose = ? AND used_at IS NULL`)
+        .run(createdAt, pharmacyId, username, purpose);
       this.db.prepare(`INSERT INTO mfa_challenges
-        (id, pharmacy_id, username, token_hash, attempts, max_attempts, created_at, expires_at)
-        VALUES (?, ?, ?, ?, 0, ?, ?, ?)`).run(
-        id, pharmacyId, username, tokenHash, maxAttempts, createdAt, expiresAt,
+        (id, pharmacy_id, username, token_hash, purpose, attempts, max_attempts, created_at, expires_at)
+        VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)`).run(
+        id, pharmacyId, username, tokenHash, purpose, maxAttempts, createdAt, expiresAt,
       );
       return { id };
     });
@@ -2131,9 +2176,10 @@ export class ConsultationStore {
 
   // Marks one challenge used after a successful second factor. Returns false when another request won
   // the race or the record is no longer usable, so a token can never open two sessions.
-  consumeMfaChallenge({ tokenHash, at }) {
+  consumeMfaChallenge({ tokenHash, purpose = null, at }) {
     return this.tx(() => this.db.prepare(`UPDATE mfa_challenges SET used_at = ?
-      WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?`).run(at, String(tokenHash), at).changes === 1);
+      WHERE token_hash = ? AND used_at IS NULL AND expires_at > ? AND (? IS NULL OR purpose = ?)`)
+      .run(at, String(tokenHash), at, purpose, purpose).changes === 1);
   }
 
   // Counts a failed attempt and locks the challenge after its cap. Returns the remaining attempts (0 =

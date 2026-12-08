@@ -1,11 +1,6 @@
 // Cloudflare Pages Function: test a stateless pharmacist BYOK AI connection or check
 // managed OpenCode Go readiness without ever storing keys server-side.
-import {
-  extractUserAiFromHeaders,
-  getPublicAiStatus,
-  sanitizeUserAiConfig,
-  testAiConnection,
-} from '../../../clinical/shared/ai-clinical.mjs';
+import { extractUserAiFromHeaders, sanitizeUserAiConfig, testAiConnection, getPublicAiStatus } from '../../../clinical/shared/ai-clinical.mjs';
 import {
   apiJson,
   checkSameOriginPost,
@@ -13,7 +8,7 @@ import {
   hasByokCredentialsInput,
   isLoopbackHost,
   readBoundedJsonWithSize,
-  takeRateLimit,
+  takeDurableRateLimit,
 } from '../../../cloudflare/worker/pages-guard.mjs';
 
 const MAX_BODY_BYTES = 4 * 1024;
@@ -26,7 +21,7 @@ export const onRequest = async ({ request, env }) => {
   if (!originCheck.ok) {
     return apiJson(403, { ok: false, code: originCheck.code });
   }
-  const rl = takeRateLimit('ai-test', clientIpFromRequest(request), { limit: 6 });
+  const rl = await takeDurableRateLimit(env, 'ai-test', clientIpFromRequest(request), { limit: 6 });
   if (!rl.allowed) {
     return apiJson(429, { ok: false, code: 'rate-limited' }, { 'retry-after': String(rl.retryAfterSec) });
   }

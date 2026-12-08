@@ -12,7 +12,7 @@ import {
 } from '../site/vault-adapters.js';
 import { PharmacyVault } from '../site/pharmacy-vault.js';
 
-const FAST_KDF = 10_000;
+const FAST_KDF = 310_000;
 const MODULES = {
   crypto: vaultCrypto,
   metrics: clinicalMetrics,
