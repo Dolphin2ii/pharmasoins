@@ -1273,7 +1273,6 @@ try {
     allowExpected401 = false;
   }
   await remoteCtx.close();
-
   await ws1Ctx.close();
   await ws2Ctx.close();
   assert.deepEqual(pageErrors, [], `unexpected page errors: ${pageErrors.join(' | ')}`);
