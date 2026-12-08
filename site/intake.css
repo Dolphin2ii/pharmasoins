@@ -6207,6 +6207,7 @@ body.consultation-dashboard .dashboard-workspace-topbar .view-tabs {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
+  justify-content: flex-start;
   gap: 0.24rem;
   padding: 0;
   border: 0;
@@ -6297,6 +6298,7 @@ body.consultation-dashboard #case-detail.is-minimized .case-detail-context-bar {
   body.consultation-dashboard .dashboard-workspace-topbar .view-tabs {
     flex: 1 0 100%;
     width: 100%;
+    justify-content: flex-start;
   }
   body.consultation-dashboard .topbar-utilities {
     margin-left: auto;

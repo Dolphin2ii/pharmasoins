@@ -406,6 +406,13 @@ try {
 
   const ws2Overflow = await ws2.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(ws2Overflow <= 0, `/tableau overflows at 390px by ${ws2Overflow}px`);
+  const ws2TabRects = await ws2.evaluate(() => ['schedule', 'cases'].map((name) => {
+    const r = document.querySelector(`button[data-panel="${name}"]`)?.getBoundingClientRect();
+    return { name, left: r?.left ?? -1 };
+  }));
+  for (const tab of ws2TabRects) {
+    assert.ok(tab.left >= 0, `390px tab ${tab.name} clipped on left (${tab.left})`);
+  }
 
   // 5. Workstation 1 creates an assisted case -> Workstation 2 shows it automatically without reload.
   await ws1.locator('button[data-panel="schedule"]').click();
