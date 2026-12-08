@@ -244,7 +244,10 @@ test('home offers patient and pharmacist choices on the same lane and keeps the 
     const at = patient.indexOf(marker, mainStart);
     assert.ok(at > ctaPos && at < stepsPos, marker);
   }
-  assert.match(patient, /Votre pharmacie n’utilise pas encore Pharmasoins\? Présentez-lui quand même votre code QR/);
+  assert.match(patient, /code-barres/i);
+  assert.match(patient, /espace de travail/i);
+  assert.doesNotMatch(patient, /espace chiffré local/i);
+  assert.match(patient, /id="a11y-text-toggle"/);
   const documents = await read('documents');
   assert.match(documents, /<h1 id="title">Préparer sa consultation\. Comprendre ses références\.<\/h1>/);
   assert.equal((documents.match(/class="doc-card"/g) ?? []).length, 3);
@@ -314,10 +317,10 @@ test('home offers patient and pharmacist choices on the same lane and keeps the 
 test('audience pages carry the current stylesheet and site script versions', async () => {
   const read = (name) => fs.readFile(new URL(`../site/${name}.html`, import.meta.url), 'utf8');
   const pages = await Promise.all(['index', 'patient', 'professionnel', 'agent'].map(async (name) => [name, await read(name)]));
-  // professionnel.html loads the ux2 revision that ships the lightbox styles; the other audience
-  // pages remain on ux1 until they need that stylesheet revision.
+  // professionnel.html and patient.html load the 20261208 a11y revision that ships the
+  // enlarged-text toggle styles; the other audience pages remain on their earlier revision.
   const expectedStyles = {
-    index: '20261206-ux1', patient: '20261206-ux1', professionnel: '20261207-ux2', agent: '20261206-ux1',
+    index: '20261206-ux1', patient: '20261208-a11y', professionnel: '20261208-a11y', agent: '20261206-ux1',
   };
   const scripts = new Set();
   for (const [name, html] of pages) {

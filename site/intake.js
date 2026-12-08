@@ -4398,7 +4398,12 @@ async function startKioskMode(kioskConfig) {
   }
   $('kiosk-next-patient')?.addEventListener('click', resetKioskForNextPatient);
   $('kiosk-qr-done')?.addEventListener('click', resetKioskForNextPatient);
-  const defs = await loadStaticDefinitions();
+  const [defs, placesStatus] = await Promise.all([
+    loadStaticDefinitions(),
+    getPlacesStatus().catch(() => ({ enabled: false, stub: false })),
+  ]);
+  state.placesEnabled = Boolean(placesStatus?.enabled);
+  state.placesStub = Boolean(placesStatus?.stub);
   const def = defs[state.locale] ?? defs.fr;
   startStandalone(def, {
     offlineMode: `kiosk-${kioskConfig.mode}`,
@@ -6775,6 +6780,11 @@ async function init() {
     if (result.ok) {
       state.placesEnabled = Boolean(result.places?.enabled);
       state.placesStub = Boolean(result.places?.stub);
+      if (!state.placesEnabled && !state.placesStub) {
+        const placesStatus = await getPlacesStatus().catch(() => null);
+        if (placesStatus?.enabled) state.placesEnabled = true;
+        if (placesStatus?.stub) state.placesStub = true;
+      }
       startStandalone(result.definition);
     } else {
       await startOfflinePinQr();

@@ -10,8 +10,8 @@
   <meta name="description" content="Inscrivez votre pharmacie à Pharmasoins : vérification du numéro et de l’adresse, création du compte et accès aux demandes de consultation.">
   <link rel="canonical" href="https://pharmasoins.ca/inscription">
   <title>Inscrire ma pharmacie — Pharmasoins</title>
-  <link rel="stylesheet" href="/intake.css?v=20261207-audit">
-  <script src="/theme.js?v=20261207-audit"></script>
+  <link rel="stylesheet" href="/intake.css?v=20261208-a11y">
+  <script src="/theme.js?v=20261208-a11y"></script>
 </head>
 <body class="discovery">
   <a class="skip" href="#main">Aller au contenu</a>
@@ -30,9 +30,16 @@
     <p id="register-closed" class="notice" role="note" hidden>L’inscription en ligne des pharmacies n’est pas encore ouverte.</p>
     <p id="register-verifying" class="note" role="status" aria-live="polite" hidden>Traitement en cours…</p>
     <aside id="register-no-account-banner" class="signup-trust-banner" aria-label="Démarrage sans compte" hidden>
-      <h2>Aucun compte requis : ouvrez directement votre dossier local partagé</h2>
-      <p>Vous n’avez pas besoin de créer de compte ni d’entrer de courriel. Pointez simplement votre navigateur vers le dossier partagé de votre pharmacie.</p>
-      <p><a id="register-direct-tableau" class="button primary" href="/tableau">Ouvrir mon dossier local partagé (sans compte)</a></p>
+      <h2>Pourquoi créer votre espace pharmacie ?</h2>
+      <ul>
+        <li><strong>Dossiers stockés dans le dossier partagé de la pharmacie</strong> — consultations et suivis restent chez vous, sans donnée patient sur Pharmasoins.ca.</li>
+        <li><strong>Démarrage en 10 secondes</strong> — sans inscription web ni mot de passe obligatoire : choisissez simplement le dossier partagé de votre pharmacie.</li>
+        <li><strong>100 % gratuit et open source</strong> — aucune carte de crédit, aucun abonnement, licence Apache 2.0.</li>
+      </ul>
+      <p class="actions">
+        <a id="register-direct-tableau" class="button primary" href="/tableau">Ouvrir le dossier de ma pharmacie</a>
+        <a class="button secondary" href="/professionnel">Voir l’Espace pharmacie</a>
+      </p>
     </aside>
 
     <form id="register-form" novalidate hidden>
@@ -128,6 +135,6 @@
     </section>
   </main>
   <script type="module" src="/register.js?v=20261207-audit"></script>
-  <script type="module" src="/site-lang.js?v=20261207-audit"></script>
+  <script type="module" src="/site-lang.js?v=20261208-a11y"></script>
 </body>
 </html>

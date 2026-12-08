@@ -20,6 +20,8 @@ export const SITE_PAGE_EN = Object.freeze({
     footerTerms: 'Terms',
     footerGithub: 'GitHub',
     footerDonate: 'Donate',
+    a11yTextLarge: 'Increase text size',
+    a11yTextNormal: 'Normal text size',
   },
   landing: {
     pageTitle: 'Pharmacy care, adapted to your needs | Pharmasoins',
@@ -97,28 +99,28 @@ export const SITE_PAGE_EN = Object.freeze({
     pageTitle: 'Prepare your consultation | Pharmasoins',
     eyebrow: 'Patient',
     title: 'Prepare your consultation.',
-    lede: 'Fill out the form in a few minutes on your phone so you do not have to explain symptoms in line, then show your QR code at the counter.',
+    lede: 'Fill out the form in a few minutes on your phone. Then show your barcode at the counter.',
     ctaPrimary: 'Fill out the form',
     ctaRequests: 'My requests',
     safetyLead: 'Emergency: ',
     safetyMid: '. Non-urgent situation: Info-Santé ',
     safetyEnd: ', option 1.',
     step1: 'Fill out the form.',
-    step1Desc: 'Takes about 2 minutes in your language (8 languages), with no account or password.',
-    step2: 'Show your encrypted QR code at the pharmacy.',
-    step2Desc: 'Your answers stay on your phone until you present your code at the counter.',
+    step1Desc: 'About 2 minutes, in your language. No account or password.',
+    step2: 'Show your barcode at the pharmacy.',
+    step2Desc: 'Your answers stay on your phone until the counter.',
     step3: 'Your pharmacist reviews and answers your request.',
-    step3Desc: 'Your pharmacist already has your symptoms, allergies, and medications in view.',
-    examplesHeading: 'When is this form helpful?',
-    ex1Title: 'Common symptom or minor ailment',
-    ex1Desc: 'Sore throat, cough, urinary infection, red eyes, skin issue, allergy, or recent pain.',
-    ex2Title: 'Private counter request',
-    ex2Desc: 'Emergency oral contraception or a personal question you prefer writing calmly.',
+    step3Desc: 'Your pharmacist already sees your symptoms, allergies, and medications.',
+    examplesHeading: 'When should you use this form?',
+    ex1Title: 'Common symptom',
+    ex1Desc: 'Sore throat, cough, urinary infection, red eyes, skin, allergy, or pain.',
+    ex2Title: 'Private request',
+    ex2Desc: 'Emergency contraception or a personal topic to write about calmly.',
     ex3Title: 'Travel health',
-    ex3Desc: 'Destination, travel dates, and prevention or vaccines to review before your trip.',
+    ex3Desc: 'Destination, dates, and vaccines to check before your trip.',
     ex4Title: 'New pharmacy file',
-    ex4Desc: 'Transfer your file or summarize your current medications and allergies before visiting.',
-    fine: 'Even if your pharmacy does not use Pharmasoins yet, show them your QR code: they can preview your request on site or activate their encrypted local space for free.',
+    ex4Desc: 'Transfer your file or summarize your medications and allergies.',
+    fine: 'Even if your pharmacy does not use Pharmasoins yet, show your barcode: they can read your request on site or open their free workspace.',
   },
   professionnel: {
     pageTitle: 'Pharmacy space | Pharmasoins',
@@ -179,6 +181,13 @@ export const SITE_PAGE_EN = Object.freeze({
     commEmailSuffix: '(no patient data).',
     ctaTitle: 'Ready to start in 10 seconds?',
     ctaDesc: 'No web account or mandatory password — simply choose your pharmacy’s folder.',
+    proTrustTitle: 'Why create your pharmacy space?',
+    proTrust1Title: 'Records stored in the pharmacy shared folder',
+    proTrust1Desc: ' — consultations and follow-ups stay on your workstations, with no patient data on Pharmasoins.ca.',
+    proTrust2Title: 'Ready in 10 seconds',
+    proTrust2Desc: ' — no web sign-up or mandatory password: simply choose your pharmacy shared folder.',
+    proTrust3Title: '100% free and open source',
+    proTrust3Desc: ' — no credit card, no subscription, Apache 2.0 license.',
   },
   agent: {
     pageTitle: 'Reference access for AI tools | Pharmasoins',
@@ -379,6 +388,11 @@ function applySharedChrome(lang) {
   ]) {
     for (const el of document.querySelectorAll(sel)) setText(el, val, lang);
   }
+  const a11yToggle = document.getElementById('a11y-text-toggle');
+  if (a11yToggle) {
+    setAttr(a11yToggle, 'data-label-large', s.a11yTextLarge, lang);
+    setAttr(a11yToggle, 'data-label-normal', s.a11yTextNormal, lang);
+  }
 }
 
 function applyLanding(lang) {
@@ -534,6 +548,17 @@ function applyProfessionnelPage(lang) {
   setText(document.getElementById('communaute-email-suffix'), c.commEmailSuffix, lang);
   setText(document.getElementById('pro-cta-heading'), c.ctaTitle, lang);
   setText(document.querySelector('.pro-cta-band p'), c.ctaDesc, lang);
+  setText(document.getElementById('pro-trust-title'), c.proTrustTitle, lang);
+  const proTrustItems = document.querySelectorAll('#pro-trust-banner li');
+  const proTrustData = [
+    [c.proTrust1Title, c.proTrust1Desc],
+    [c.proTrust2Title, c.proTrust2Desc],
+    [c.proTrust3Title, c.proTrust3Desc],
+  ];
+  proTrustData.forEach(([title, desc], i) => {
+    if (!proTrustItems[i]) return;
+    setRichNodes(proTrustItems[i], () => makeStrongLead(title, desc), lang);
+  });
 }
 
 function applyAgentPage(lang) {

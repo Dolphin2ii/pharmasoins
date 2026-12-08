@@ -751,3 +751,32 @@ test('UX2: professional lightbox, vault test-mode guidance and remote-vault setu
   assert.match(setupScript, /REMOTE_VAULT_DB/);
   assert.match(setupScript, /--generate-pepper/);
 });
+
+test('20261208 a11y refresh: patient workspace vocabulary, signup/pro trust banners and kiosk places status', () => {
+  const readSite = (name) => fs.readFileSync(new URL(`../site/${name}`, import.meta.url), 'utf8');
+  const patientHtml = readSite('patient.html');
+  const inscriptionHtml = readSite('inscription.html');
+  const professionnelHtml = readSite('professionnel.html');
+  const intakeJs = readSite('intake.js');
+
+  // The patient page speaks about a barcode and a workspace, never a local encrypted vault.
+  assert.match(patientHtml, /espace de travail/i);
+  assert.match(patientHtml, /code-barres/i);
+  assert.match(patientHtml, /id="a11y-text-toggle"/);
+  assert.doesNotMatch(patientHtml, /espace chiffré local/i);
+
+  // Signup keeps the pharmacy-space framing without the retired "coffre" wording.
+  assert.match(inscriptionHtml, /Pourquoi créer votre espace pharmacie/);
+  assert.doesNotMatch(inscriptionHtml, /\bcoffre\b/i);
+
+  // The professional page shows the trust banner and the same pharmacy-space framing.
+  assert.match(professionnelHtml, /id="pro-trust-banner"/);
+  assert.match(professionnelHtml, /Pourquoi créer votre espace pharmacie/);
+
+  // Kiosk boot reads the places capability status before starting the standalone intake.
+  const kioskStart = intakeJs.indexOf('async function startKioskMode(');
+  assert.ok(kioskStart >= 0, 'startKioskMode exists');
+  const kioskEnd = intakeJs.indexOf('\nasync function startOfflinePinQr(', kioskStart);
+  assert.ok(kioskEnd > kioskStart, 'startKioskMode body bounded');
+  assert.match(intakeJs.slice(kioskStart, kioskEnd), /getPlacesStatus\(/);
+});
