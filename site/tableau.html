@@ -7,8 +7,8 @@
   <title>Tableau de la pharmacie — Pharmasoins</title>
   <link rel="icon" href="/favicon.svg?v=20261204-logo" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="stylesheet" href="/intake.css?v=20261209-perf">
-  <link rel="stylesheet" href="/vaccination.css?v=20261204-v1">
+  <link rel="stylesheet" href="/intake.css?v=20261210-tools">
+  <link rel="stylesheet" href="/vaccination.css?v=20261210-tools">
   <script src="/theme.js?v=20261207-audit"></script>
 </head>
 <body class="consultation-dashboard">
@@ -2505,10 +2505,22 @@
         <button type="button" id="toolbox-custom-add-btn" class="primary">Enregistrer dans Vos références</button>
       </div>
       <p id="toolbox-custom-status" class="small muted" role="status" aria-live="polite"></p>
+      <hr class="toolbox-divider">
+      <div class="two-columns toolbox-custom-grid">
+        <div class="field">
+          <label for="toolbox-custom-file">Téléverser un fichier (PDF, image ou texte)</label>
+          <input id="toolbox-custom-file" type="file" accept="application/pdf,image/*,text/plain">
+        </div>
+      </div>
+      <p class="small muted">Le fichier est chiffré et ajouté au dossier local synchronisé de la pharmacie (max 5 Mo). Il reste interrogeable depuis « Vos références » et les favoris.</p>
+      <div class="actions">
+        <button type="button" id="toolbox-custom-upload-btn" class="secondary">Téléverser dans le dossier synchronisé</button>
+      </div>
+      <p id="toolbox-upload-status" class="small muted" role="status" aria-live="polite"></p>
     </details>
   </dialog>
 
-  <script type="module" src="/tableau.js?v=20261209-perf"></script>
+  <script type="module" src="/tableau.js?v=20261210-tools"></script>
   <script type="module" src="/site-lang.js?v=20261207-audit"></script>
 </body>
 </html>

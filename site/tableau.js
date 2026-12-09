@@ -545,6 +545,7 @@ let toolboxCatalog = null;
 let toolboxModule = null;
 let toolboxActiveCategory = 'all';
 const TOOLBOX_LOCAL_KEY = 'ps_local_references_v1';
+const TOOLBOX_FAVORITES_KEY = 'ps_toolbox_favorites_v1';
 const MAX_CAPTURE_IMAGES = 4;
 let techImages = [];
 let pharmImages = [];
@@ -1083,11 +1084,23 @@ function parseAddressFallback(address) {
   };
 }
 
+function formatDashPhone(value) {
+  const raw = String(value ?? '').trim();
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length === 11 && digits.startsWith('1')) {
+    return `1-${digits.slice(1, 4)}-${digits.slice(4, 7)}-${digits.slice(7)}`;
+  }
+  if (digits.length === 10) {
+    return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+  }
+  return raw;
+}
+
 function populatePharmacyProfile(pharmacy) {
   if (!pharmacy) return;
   currentPharmacy = { ...(currentPharmacy ?? {}), ...pharmacy };
   text('address', pharmacy.address || pharmacy.name || '');
-  text('profile-phone', pharmacy.phone ? `Téléphone : ${pharmacy.phone}` : '—');
+  text('profile-phone', pharmacy.phone ? `Téléphone : ${formatDashPhone(pharmacy.phone)}` : '—');
   const fallback = (!pharmacy.street || !pharmacy.city || !pharmacy.postalCode)
     ? parseAddressFallback(pharmacy.address) : {};
   if ($('profile-name')) $('profile-name').value = pharmacy.name || '';
@@ -1096,8 +1109,8 @@ function populatePharmacyProfile(pharmacy) {
   if ($('profile-city')) $('profile-city').value = pharmacy.city || fallback.city || '';
   if ($('profile-province')) $('profile-province').value = pharmacy.province || 'QC';
   if ($('profile-postal')) $('profile-postal').value = pharmacy.postalCode || fallback.postalCode || '';
-  if ($('profile-phone-input')) $('profile-phone-input').value = pharmacy.phone || '';
-  if ($('profile-fax')) $('profile-fax').value = pharmacy.fax || '';
+  if ($('profile-phone-input')) $('profile-phone-input').value = formatDashPhone(pharmacy.phone || '');
+  if ($('profile-fax')) $('profile-fax').value = formatDashPhone(pharmacy.fax || '');
   if ($('profile-email')) $('profile-email').value = pharmacy.email || '';
 }
 
@@ -4797,6 +4810,32 @@ function writeLocalToolboxRefs(items) {
   } catch { /* storage blocked */ }
 }
 
+function readToolboxFavorites() {
+  try {
+    const raw = globalThis.localStorage?.getItem(TOOLBOX_FAVORITES_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return new Set(Array.isArray(parsed) ? parsed.filter((item) => typeof item === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function writeToolboxFavorites(set) {
+  try {
+    globalThis.localStorage?.setItem(TOOLBOX_FAVORITES_KEY, JSON.stringify([...set]));
+  } catch { /* storage blocked */ }
+}
+
+function toggleToolboxFavorite(key) {
+  if (!key) return;
+  const favorites = readToolboxFavorites();
+  if (favorites.has(key)) favorites.delete(key);
+  else favorites.add(key);
+  writeToolboxFavorites(favorites);
+  renderToolboxResults();
+}
+
 async function ensureToolboxLoaded() {
   if (!toolboxModule) toolboxModule = await import('/relay/v1/references-catalog.js');
   if (!toolboxCatalog && typeof fetch === 'function') {
@@ -4812,6 +4851,7 @@ function renderToolboxCategories() {
   host.replaceChildren();
   const categories = [
     { id: 'all', labelFr: 'Toutes' },
+    { id: 'favorites', labelFr: 'Favoris' },
     ...(Array.isArray(toolboxCatalog?.categories)
       ? toolboxCatalog.categories.map((cat) => ({ id: cat.id, labelFr: cat.label?.fr || cat.id }))
       : []),
@@ -4833,27 +4873,106 @@ function renderToolboxCategories() {
   }
 }
 
+function toolboxEntryKey(entry) {
+  return String(entry?.id || entry?.url || '');
+}
+
+function vaultToolboxRefs() {
+  const refs = activeVault?.tools?.references;
+  return Array.isArray(refs) ? refs : [];
+}
+
+function dataUrlToObjectUrl(dataUrl) {
+  const match = /^data:([^;,]+)?(;base64)?,([\s\S]*)$/.exec(String(dataUrl ?? ''));
+  if (!match) return null;
+  const mime = match[1] || 'application/octet-stream';
+  const isBase64 = Boolean(match[2]);
+  try {
+    let bytes;
+    if (isBase64) {
+      const bin = atob(match[3]);
+      bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+    } else {
+      bytes = new TextEncoder().encode(decodeURIComponent(match[3]));
+    }
+    return URL.createObjectURL(new Blob([bytes], { type: mime }));
+  } catch {
+    return null;
+  }
+}
+
+async function openVaultReference(ref) {
+  if (!ref?.id) return;
+  text('toolbox-custom-status', 'Ouverture du fichier…');
+  try {
+    const reply = await api('pharmacy-reference-file', { id: ref.id });
+    if (!reply?.ok || !reply.dataUrl) {
+      text('toolbox-custom-status', 'Fichier introuvable dans le dossier local.');
+      return;
+    }
+    const url = dataUrlToObjectUrl(reply.dataUrl);
+    if (!url) {
+      text('toolbox-custom-status', 'Format de fichier illisible.');
+      return;
+    }
+    globalThis.open?.(url, '_blank', 'noopener');
+    globalThis.setTimeout?.(() => URL.revokeObjectURL(url), 60_000);
+    text('toolbox-custom-status', '');
+  } catch {
+    text('toolbox-custom-status', 'Ouverture impossible.');
+  }
+}
+
+async function removeVaultReference(ref) {
+  if (!ref?.id) return;
+  const reply = await api('pharmacy-reference-remove', { id: ref.id });
+  if (!reply?.ok) {
+    text('toolbox-custom-status', 'Suppression impossible.');
+    return;
+  }
+  renderToolboxResults();
+  text('toolbox-custom-status', 'Référence retirée du dossier synchronisé.');
+}
+
 function renderToolboxResults() {
   const list = $('toolbox-results');
   if (!list || !toolboxModule || !toolboxCatalog) return;
   const localRaw = readLocalToolboxRefs();
   const mergedList = toolboxModule.mergeLocalReferences(toolboxCatalog, localRaw);
+  const favorites = readToolboxFavorites();
   const query = ($('toolbox-search')?.value ?? '').trim();
   const rawAccess = $('toolbox-access-filter')?.value || 'all';
   const accessType = rawAccess === 'all'
     ? null
     : (rawAccess === 'open' ? 'public' : (rawAccess === 'restricted' ? 'free-account-required' : rawAccess));
-  const matches = toolboxActiveCategory === 'local'
-    ? toolboxModule.searchReferences({ references: mergedList.filter((e) => e.sourceScope === 'local') }, { query, accessType })
-    : toolboxModule.searchReferences({ references: mergedList }, {
+  let matches;
+  if (toolboxActiveCategory === 'local') {
+    matches = toolboxModule.searchReferences({ references: mergedList.filter((e) => e.sourceScope === 'local') }, { query, accessType });
+  } else if (toolboxActiveCategory === 'favorites') {
+    matches = toolboxModule.searchReferences({
+      references: mergedList.filter((e) => favorites.has(toolboxEntryKey(e))),
+    }, { query, accessType });
+  } else {
+    matches = toolboxModule.searchReferences({ references: mergedList }, {
       query,
       category: toolboxActiveCategory === 'all' ? null : toolboxActiveCategory,
       accessType,
     });
+  }
 
-  text('toolbox-count', `${matches.length} référence${matches.length > 1 ? 's' : ''}`);
+  // Pharmacy-owned files stored in the encrypted sync folder (not just URL bookmarks).
+  const vaultRefs = vaultToolboxRefs().filter((ref) => {
+    if (toolboxActiveCategory === 'favorites') return favorites.has(`vault:${ref.id}`);
+    if (!['all', 'local'].includes(toolboxActiveCategory)) return false;
+    if (!query) return true;
+    const hay = `${ref.title ?? ''} ${ref.authority ?? ''} ${ref.summary ?? ''}`.toLowerCase();
+    return hay.includes(query.toLowerCase());
+  });
+
+  text('toolbox-count', `${matches.length + vaultRefs.length} référence${(matches.length + vaultRefs.length) > 1 ? 's' : ''}`);
   list.replaceChildren();
-  if (!matches.length) {
+  if (!matches.length && !vaultRefs.length) {
     list.append(el('li', 'muted small', 'Aucune référence trouvée pour ce filtre.'));
     return;
   }
@@ -4871,6 +4990,16 @@ function renderToolboxResults() {
     } else {
       top.append(el('strong', '', entry.title));
     }
+    const key = toolboxEntryKey(entry);
+    const star = document.createElement('button');
+    star.type = 'button';
+    star.className = `ghost compact-btn toolbox-star${favorites.has(key) ? ' is-favorite' : ''}`;
+    star.textContent = favorites.has(key) ? '★' : '☆';
+    star.title = favorites.has(key) ? 'Retirer des favoris' : 'Ajouter aux favoris';
+    star.setAttribute('aria-label', `${star.title} : ${entry.title}`);
+    star.setAttribute('aria-pressed', String(favorites.has(key)));
+    star.addEventListener('click', () => toggleToolboxFavorite(key));
+    top.prepend(star);
     const badges = el('div', 'toolbox-item-badges');
     if (entry.authority) badges.append(el('span', 'section-role-badge', entry.authority));
     badges.append(el('span', 'section-role-badge', (entry.accessType === 'free-account-required' || entry.accessType === 'restricted') ? 'Compte requis' : 'Accès libre'));
@@ -4889,6 +5018,40 @@ function renderToolboxResults() {
       });
       li.append(del);
     }
+    list.append(li);
+  }
+  for (const ref of vaultRefs.slice(0, 60)) {
+    const li = document.createElement('li');
+    li.className = 'toolbox-item';
+    const top = el('div', 'toolbox-item-head');
+    top.append(el('strong', '', ref.title || ref.fileName || 'Référence'));
+    const key = `vault:${ref.id}`;
+    const star = document.createElement('button');
+    star.type = 'button';
+    star.className = `ghost compact-btn toolbox-star${favorites.has(key) ? ' is-favorite' : ''}`;
+    star.textContent = favorites.has(key) ? '★' : '☆';
+    star.title = favorites.has(key) ? 'Retirer des favoris' : 'Ajouter aux favoris';
+    star.setAttribute('aria-label', `${star.title} : ${ref.title || ref.fileName || ''}`);
+    star.setAttribute('aria-pressed', String(favorites.has(key)));
+    star.addEventListener('click', () => toggleToolboxFavorite(key));
+    top.prepend(star);
+    const badges = el('div', 'toolbox-item-badges');
+    badges.append(el('span', 'section-role-badge', ref.authority || 'Dossier local'));
+    badges.append(el('span', 'section-role-badge', 'Fichier synchronisé'));
+    top.append(badges);
+    li.append(top);
+    if (ref.summary) li.append(el('p', 'small muted', ref.summary));
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'ghost compact-btn';
+    open.textContent = 'Ouvrir';
+    open.addEventListener('click', () => openVaultReference(ref));
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'ghost compact-btn';
+    del.textContent = 'Supprimer';
+    del.addEventListener('click', () => removeVaultReference(ref));
+    li.append(open, del);
     list.append(li);
   }
 }
@@ -5669,7 +5832,17 @@ function updateDirectLinkUi() {
   } else if (channelCap?.mode === 'simulated') {
     text('direct-link-channel-status', 'Mode simulation local');
   } else {
-    text('direct-link-channel-status', isSms ? 'SMS non disponible pour le moment' : 'Courriel non disponible pour le moment');
+    const label = isSms ? 'SMS' : 'Courriel';
+    const reasonText = channelCap?.reason === 'missing-api-key'
+      ? `${label} : clé API non configurée`
+      : channelCap?.reason === 'missing-sender'
+        ? `${label} : expéditeur non configuré`
+        : channelCap?.reason === 'missing-configuration'
+          ? `${label} : configuration serveur incomplète`
+          : channelCap?.reason === 'auth-required'
+            ? `${label} configuré — jeton d’envoi serveur requis (DIRECT_LINK_AUTH_TOKEN ou Turnstile)`
+            : `${label} non disponible pour le moment`;
+    text('direct-link-channel-status', reasonText);
   }
 }
 
@@ -8131,7 +8304,7 @@ function bindDashboardOnce() {
     }
     const pPhone = formatPlacePhone(place);
     if ($('profile-phone-input') && (pharmMatch || source === 'name') && pPhone) {
-      $('profile-phone-input').value = pPhone;
+      $('profile-phone-input').value = formatDashPhone(pPhone);
     }
   };
   attachPlacesAutocomplete({
@@ -8150,6 +8323,14 @@ function bindDashboardOnce() {
     handoffFetch: () => (!activeVault && typeof handoffFetch === 'function' ? handoffFetch : null),
     onSelect: (pick) => applyProfilePlace({ ...pick, source: 'street' }),
   });
+
+  for (const id of ['profile-phone-input', 'profile-fax']) {
+    const field = $(id);
+    field?.addEventListener('blur', () => {
+      const next = formatDashPhone(field.value);
+      if (next !== field.value) field.value = next;
+    });
+  }
 
   onClick('profile-save', async () => {
     text('profile-message', '');
@@ -9205,6 +9386,51 @@ function bindDashboardOnce() {
     renderToolboxCategories();
     renderToolboxResults();
     text('toolbox-custom-status', 'Référence ajoutée localement dans « Vos références ».');
+  });
+  $('toolbox-custom-upload-btn')?.addEventListener('click', async () => {
+    const input = $('toolbox-custom-file');
+    const file = input?.files?.[0] ?? null;
+    if (!file) {
+      text('toolbox-upload-status', 'Choisissez un fichier à téléverser.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      text('toolbox-upload-status', 'Fichier trop volumineux (max 5 Mo).');
+      return;
+    }
+    if (!activeVault) {
+      text('toolbox-upload-status', 'Le téléversement exige un dossier local synchronisé (Paramètres → Dossier local).');
+      return;
+    }
+    const title = ($('toolbox-custom-title')?.value ?? '').trim() || file.name;
+    text('toolbox-upload-status', 'Chiffrement et ajout au dossier synchronisé…');
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      const reply = await api('pharmacy-reference-add', {
+        title,
+        authority: ($('toolbox-custom-authority')?.value ?? '').trim(),
+        summary: ($('toolbox-custom-summary')?.value ?? '').trim(),
+        fileName: file.name,
+        mimeType: file.type,
+        dataUrl,
+      });
+      if (!reply?.ok) {
+        text('toolbox-upload-status', reply?.code === 'reference-quota' ? 'Limite de références atteinte.' : 'Téléversement impossible.');
+        return;
+      }
+      if (input) input.value = '';
+      if ($('toolbox-custom-title')) $('toolbox-custom-title').value = '';
+      if ($('toolbox-custom-authority')) $('toolbox-custom-authority').value = '';
+      if ($('toolbox-custom-summary')) $('toolbox-custom-summary').value = '';
+      if ($('toolbox-search')) $('toolbox-search').value = '';
+      if ($('toolbox-access-filter')) $('toolbox-access-filter').value = 'all';
+      toolboxActiveCategory = 'local';
+      renderToolboxCategories();
+      renderToolboxResults();
+      text('toolbox-upload-status', 'Fichier ajouté au dossier synchronisé.');
+    } catch {
+      text('toolbox-upload-status', 'Téléversement impossible.');
+    }
   });
 
   $('ai-open-settings-btn')?.addEventListener('click', () => {

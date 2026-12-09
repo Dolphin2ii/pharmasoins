@@ -56,6 +56,19 @@ function hasLiveAuthGate(env) {
   );
 }
 
+// Non-secret diagnostics so the dashboard can say why a channel is disabled instead of guessing.
+function smsConfigReason(env) {
+  const keyOk = typeof env?.TELNYX_API_KEY === 'string' && env.TELNYX_API_KEY.trim().length >= 10;
+  if (!keyOk) return 'missing-api-key';
+  const fromOk = typeof env?.TELNYX_FROM === 'string' && env.TELNYX_FROM.trim().length > 0;
+  const profileOk = typeof env?.TELNYX_MESSAGING_PROFILE_ID === 'string' && env.TELNYX_MESSAGING_PROFILE_ID.trim().length > 0;
+  return (fromOk || profileOk) ? null : 'missing-sender';
+}
+
+function emailConfigReason(env) {
+  return (Boolean(emailConfigured(env) && emailFrom(env))) ? null : 'missing-configuration';
+}
+
 function pruneRateMap(map, windowMs, now) {
   for (const [key, entries] of map) {
     const active = entries.filter((entry) => entry.ts > now - windowMs);
@@ -182,10 +195,24 @@ export const onRequest = async ({ request, env = {}, fetchImpl = fetch }) => {
     const smsMode = smsReady
       ? (liveAllowed ? 'live' : 'auth-required')
       : (simulatedFallback ? 'simulated' : 'unavailable');
+    const emailReason = emailMode === 'auth-required'
+      ? 'auth-required'
+      : (emailMode === 'unavailable' ? emailConfigReason(env) : null);
+    const smsReason = smsMode === 'auth-required'
+      ? 'auth-required'
+      : (smsMode === 'unavailable' ? smsConfigReason(env) : null);
     return apiJson(200, {
       ok: true,
-      email: { ready: emailMode === 'live' || emailMode === 'simulated', mode: emailMode },
-      sms: { ready: smsMode === 'live' || smsMode === 'simulated', mode: smsMode },
+      email: {
+        ready: emailMode === 'live' || emailMode === 'simulated',
+        mode: emailMode,
+        ...(emailReason ? { reason: emailReason } : {}),
+      },
+      sms: {
+        ready: smsMode === 'live' || smsMode === 'simulated',
+        mode: smsMode,
+        ...(smsReason ? { reason: smsReason } : {}),
+      },
     });
   }
 

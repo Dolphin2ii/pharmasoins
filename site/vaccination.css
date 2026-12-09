@@ -607,12 +607,15 @@
 }
 
 #vaccination-panel .vacc-call-number input {
-  font-size: 1.15rem;
-  font-weight: 800;
-  min-height: 2rem;
-  padding: 0.1rem 0.35rem;
+  flex: 0 0 auto;
+  font-size: 0.9rem;
+  font-weight: 700;
+  height: 1.7rem;
+  line-height: 1.1;
+  min-height: 0;
+  padding: 0.05rem 0.3rem;
   text-align: center;
-  width: 4.2rem;
+  width: 2.9rem;
 }
 
 #vaccination-panel .vacc-patient-meta {

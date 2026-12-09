@@ -225,9 +225,50 @@ function createDefaultToolsState() {
       pharmacyName: '',
       employees: [],
     },
+    references: [],
     posterLabel: '',
     updatedAt: '',
   };
+}
+
+const REFERENCE_MIME_TYPES = new Set([
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'text/plain',
+]);
+const MAX_TOOL_REFERENCES = 12;
+const MAX_REFERENCE_DATA_URL = 7_000_000;
+
+function normalizeToolReferences(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const item of raw) {
+    if (!isObj(item)) continue;
+    const dataUrl = typeof item.dataUrl === 'string' ? item.dataUrl : '';
+    const match = /^data:([a-z0-9.+/-]+);base64,/i.exec(dataUrl);
+    if (!match) continue;
+    const mimeType = match[1].toLowerCase();
+    if (!REFERENCE_MIME_TYPES.has(mimeType) || dataUrl.length > MAX_REFERENCE_DATA_URL) continue;
+    const id = cleanStr(item.id, 48) || randomHex(8);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push({
+      id,
+      title: cleanStr(item.title, 160) || 'Référence',
+      authority: cleanStr(item.authority, 100),
+      summary: cleanStr(item.summary, 300),
+      fileName: cleanStr(item.fileName, 200),
+      mimeType,
+      dataUrl,
+      size: Math.max(0, Math.min(Number(item.size) || 0, MAX_REFERENCE_DATA_URL)),
+      addedAt: typeof item.addedAt === 'string' ? item.addedAt.slice(0, 40) : '',
+    });
+    if (out.length >= MAX_TOOL_REFERENCES) break;
+  }
+  return out;
 }
 
 function normalizeToolsState(raw) {
@@ -253,6 +294,7 @@ function normalizeToolsState(raw) {
       pharmacyName: cleanStr(ts.pharmacyName, 160),
       employees,
     },
+    references: normalizeToolReferences(raw.references),
     posterLabel: cleanStr(raw.posterLabel, 140),
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt.slice(0, 40) : '',
   };
@@ -264,6 +306,7 @@ function mergeToolsState(target, incoming) {
   if (!target.updatedAt || (next.updatedAt && next.updatedAt >= target.updatedAt)) {
     target.transferRequester = clone(next.transferRequester);
     target.timesheet = clone(next.timesheet);
+    target.references = clone(next.references);
     target.posterLabel = next.posterLabel;
     target.updatedAt = next.updatedAt || target.updatedAt;
   }
@@ -1008,6 +1051,16 @@ export class PharmacyVault {
       }
       case 'tools.set': {
         if (isObj(p.tools)) {
+          let nextReferences = Array.isArray(p.tools.references)
+            ? normalizeToolReferences(p.tools.references)
+            : null;
+          if (p.tools.referencesMode === 'merge' && nextReferences) {
+            nextReferences = normalizeToolReferences([...this.tools.references, ...nextReferences]);
+          }
+          if (Array.isArray(p.tools.removeReferenceIds)) {
+            const removeIds = new Set(p.tools.removeReferenceIds.map(String));
+            nextReferences = (nextReferences ?? this.tools.references).filter((ref) => !removeIds.has(ref.id));
+          }
           this.tools = normalizeToolsState({
             ...this.tools,
             ...clone(p.tools),
@@ -1017,6 +1070,7 @@ export class PharmacyVault {
             timesheet: isObj(p.tools.timesheet)
               ? { ...this.tools.timesheet, ...clone(p.tools.timesheet) }
               : this.tools.timesheet,
+            references: nextReferences ?? this.tools.references,
             posterLabel: typeof p.tools.posterLabel === 'string' ? p.tools.posterLabel : this.tools.posterLabel,
           });
         }
@@ -2299,6 +2353,7 @@ export class PharmacyVault {
       const mergedInput = {
         transferRequester: this.tools.transferRequester,
         timesheet: this.tools.timesheet,
+        references: this.tools.references,
         posterLabel: this.tools.posterLabel,
         updatedAt,
       };
@@ -2317,6 +2372,62 @@ export class PharmacyVault {
       if (typeof body.posterLabel === 'string') delta.posterLabel = normalized.posterLabel;
       await this.appendEvent('tools.set', null, { tools: delta });
       return { ok: true, tools: clone(this.tools) };
+    }
+
+    if (action === 'pharmacy-references') {
+      return {
+        ok: true,
+        references: this.tools.references.map(({ dataUrl, ...meta }) => ({ ...meta, hasFile: Boolean(dataUrl) })),
+      };
+    }
+
+    if (action === 'pharmacy-reference-file') {
+      const ref = this.tools.references.find((item) => item.id === cleanStr(body.id, 48));
+      if (!ref) return { ok: false, code: 'reference-not-found' };
+      return {
+        ok: true,
+        dataUrl: ref.dataUrl,
+        mimeType: ref.mimeType,
+        fileName: ref.fileName,
+      };
+    }
+
+    if (action === 'pharmacy-reference-add') {
+      const dataUrl = typeof body.dataUrl === 'string' ? body.dataUrl : '';
+      const match = /^data:([a-z0-9.+/-]+);base64,/i.exec(dataUrl);
+      if (!match || !REFERENCE_MIME_TYPES.has(match[1].toLowerCase())) {
+        return { ok: false, code: 'request-invalid' };
+      }
+      if (dataUrl.length > MAX_REFERENCE_DATA_URL) return { ok: false, code: 'request-invalid' };
+      if (this.tools.references.length >= MAX_TOOL_REFERENCES) return { ok: false, code: 'reference-quota' };
+      const title = cleanStr(body.title, 160) || cleanStr(body.fileName, 160) || 'Référence';
+      const nextRef = normalizeToolReferences([{
+        id: randomHex(8),
+        title,
+        authority: cleanStr(body.authority, 100),
+        summary: cleanStr(body.summary, 300),
+        fileName: cleanStr(body.fileName, 200),
+        mimeType: match[1].toLowerCase(),
+        dataUrl,
+        size: Math.round((dataUrl.length * 3) / 4),
+        addedAt: new Date().toISOString(),
+      }]);
+      if (!nextRef.length) return { ok: false, code: 'request-invalid' };
+      const updatedAt = new Date().toISOString();
+      await this.appendEvent('tools.set', null, {
+        tools: { references: nextRef, referencesMode: 'merge', updatedAt },
+      });
+      return { ok: true, reference: { ...nextRef[0], dataUrl: undefined, hasFile: true } };
+    }
+
+    if (action === 'pharmacy-reference-remove') {
+      const id = cleanStr(body.id, 48);
+      const references = this.tools.references.filter((item) => item.id !== id);
+      if (references.length === this.tools.references.length) return { ok: false, code: 'reference-not-found' };
+      await this.appendEvent('tools.set', null, {
+        tools: { removeReferenceIds: [id], updatedAt: new Date().toISOString() },
+      });
+      return { ok: true };
     }
 
     if (typeof action === 'string' && action.startsWith('pharmacy-vaccination-')) {

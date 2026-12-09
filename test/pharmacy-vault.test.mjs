@@ -1517,6 +1517,64 @@ test('PharmacyVault persists transferRequester, timesheet, and posterLabel acros
   restoredVault.lock('done');
 });
 
+test('PharmacyVault stores pharmacy-uploaded toolbox references in the encrypted sync folder', async () => {
+  const store = createSharedMemoryStore();
+  const modules = { crypto: vaultCrypto, metrics: clinicalMetrics, definitions: { fr: standaloneDefinition('fr') } };
+  const pass = 'tools-references-2026';
+  const FAST_KDF = 310_000;
+  const adapterA = new MemoryVaultAdapter(store, 'Poste A');
+  const adapterB = new MemoryVaultAdapter(store, 'Poste B');
+  const { vault: vaultA } = await PharmacyVault.create({
+    adapter: adapterA,
+    pharmacy: { name: 'Pharmacie Références' },
+    passphrase: pass,
+    iterations: FAST_KDF,
+    modules,
+    deviceId: 'ref-a',
+    idleTimeoutMs: 0,
+  });
+  const vaultB = await PharmacyVault.unlock({
+    adapter: adapterB,
+    secret: pass,
+    modules,
+    deviceId: 'ref-b',
+    idleTimeoutMs: 0,
+  });
+
+  const dataUrl = `data:application/pdf;base64,${Buffer.from('%PDF-1.4 synthetic').toString('base64')}`;
+  const added = await vaultA.dispatch('pharmacy-reference-add', {
+    title: 'Protocole interne strep',
+    authority: 'Équipe clinique',
+    summary: 'Repère maison',
+    fileName: 'strep.pdf',
+    mimeType: 'application/pdf',
+    dataUrl,
+  });
+  assert.equal(added.ok, true, JSON.stringify(added));
+  assert.equal(added.reference.title, 'Protocole interne strep');
+
+  const listed = await vaultA.dispatch('pharmacy-references');
+  assert.equal(listed.ok, true);
+  assert.equal(listed.references.length, 1);
+  assert.equal(listed.references[0].hasFile, true);
+  assert.equal(Object.hasOwn(listed.references[0], 'dataUrl'), false, 'list must not return file bytes');
+
+  await vaultB.syncNow();
+  const listedB = await vaultB.dispatch('pharmacy-references');
+  assert.equal(listedB.references.length, 1);
+  const fileB = await vaultB.dispatch('pharmacy-reference-file', { id: listedB.references[0].id });
+  assert.equal(fileB.ok, true);
+  assert.equal(fileB.mimeType, 'application/pdf');
+  assert.equal(fileB.dataUrl, dataUrl);
+
+  const removed = await vaultA.dispatch('pharmacy-reference-remove', { id: listed.references[0].id });
+  assert.equal(removed.ok, true);
+  const after = await vaultA.dispatch('pharmacy-references');
+  assert.equal(after.references.length, 0);
+  vaultA.lock('done');
+  vaultB.lock('done');
+});
+
 test('PharmacyVault polls PublicInboxClient, deletes server ciphertext, deduplicates with PSV1: backup QR both ways, and respects offlineOnly', async () => {
   resetPagesRateLimits();
   const store = createSharedMemoryStore();

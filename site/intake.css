@@ -3432,6 +3432,20 @@ button.tab[aria-pressed="true"] .tab-badge {
 }
 .toolbox-item-badges { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; }
 .toolbox-item p { margin: 0.25rem 0 0; }
+.toolbox-item-head > a,
+.toolbox-item-head > strong { flex: 1 1 auto; }
+.toolbox-star {
+  flex: 0 0 auto;
+  font-size: 1rem;
+  line-height: 1;
+  padding: 0.1rem 0.35rem;
+}
+.toolbox-star.is-favorite { color: var(--accent); }
+.toolbox-divider {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 0.9rem 0 0.6rem;
+}
 :root[data-theme="dark"] .ai-triage-pill[data-triage="pharmacy-treatable"] { background: #143628; color: #9de8c5; }
 :root[data-theme="dark"] .ai-triage-pill[data-triage="further-assessment"] { background: #1d2c42; color: #8fbcf2; }
 :root[data-theme="dark"] .ai-triage-pill[data-triage="medical-referral"] { background: #332b16; color: #f6d58e; border-color: #6b5a2b; }
@@ -8243,6 +8257,24 @@ button.a11y-text-toggle[aria-pressed="true"] {
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+.tools-dispill-table {
+  table-layout: fixed;
+  width: auto;
+  min-width: 520px;
+  font-size: 0.82rem;
+}
+.tools-dispill-table th,
+.tools-dispill-table td {
+  padding: 0.22rem 0.32rem;
+  line-height: 1.15;
+  text-align: center;
+}
+.tools-dispill-table td.is-date {
+  width: 66px;
+}
+.tools-dispill-table th:nth-child(n + 3) {
+  width: 22%;
+}
 .tools-timesheet-controls {
   display: flex;
   flex-wrap: wrap;
@@ -8373,10 +8405,36 @@ button.a11y-text-toggle[aria-pressed="true"] {
     font-weight: 700;
     width: 18%;
   }
+  body.print-tools-sheet[data-tools-print="dispill"] .tools-dispill-table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-size: 8.5pt;
+    line-height: 1.12;
+    page-break-inside: avoid;
+  }
   body.print-tools-sheet[data-tools-print="dispill"] .tools-dispill-table th,
   body.print-tools-sheet[data-tools-print="dispill"] .tools-dispill-table td {
     border: 0.75pt solid #000000;
-    padding: 3px 4px;
+    padding: 1px 3px;
     color: #000000;
+    text-align: center;
+    vertical-align: middle;
+  }
+  body.print-tools-sheet[data-tools-print="dispill"] .tools-dispill-table th {
+    background: #dbeafe !important;
+    font-weight: 700;
+  }
+  body.print-tools-sheet[data-tools-print="dispill"] .tools-dispill-table td.is-date {
+    width: 62px;
+  }
+  body.print-tools-sheet[data-tools-print="dispill"] .tools-dispill-table th:nth-child(n + 3),
+  body.print-tools-sheet[data-tools-print="dispill"] .tools-dispill-table td:nth-child(n + 3) {
+    width: 24%;
+  }
+  body.print-tools-sheet[data-tools-print="dispill"] .tools-dispill-patient-title {
+    margin: 0 0 2px;
+    font-size: 11pt;
+    font-weight: 600;
   }
 }

@@ -381,8 +381,8 @@ test('functions/api/direct-link GET and POST enforce security, URL allowlist, an
   const unavailJson = await getUnavail.json();
   assert.deepEqual(unavailJson, {
     ok: true,
-    email: { ready: false, mode: 'unavailable' },
-    sms: { ready: false, mode: 'unavailable' },
+    email: { ready: false, mode: 'unavailable', reason: 'missing-configuration' },
+    sms: { ready: false, mode: 'unavailable', reason: 'missing-api-key' },
   });
   assert.doesNotMatch(JSON.stringify(unavailJson), /telnyx|resend/i);
 
@@ -409,8 +409,8 @@ test('functions/api/direct-link GET and POST enforce security, URL allowlist, an
   const liveUnauthJson = await getLiveUnauth.json();
   assert.deepEqual(liveUnauthJson, {
     ok: true,
-    email: { ready: false, mode: 'auth-required' },
-    sms: { ready: false, mode: 'auth-required' },
+    email: { ready: false, mode: 'auth-required', reason: 'auth-required' },
+    sms: { ready: false, mode: 'auth-required', reason: 'auth-required' },
   });
   assert.doesNotMatch(JSON.stringify(liveUnauthJson), /telnyx|resend/i);
 
