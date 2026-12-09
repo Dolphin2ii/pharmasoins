@@ -4,7 +4,7 @@ Plateforme gratuite et open source conçue au Québec par un pharmacien pour sim
 
 *Free, open-source platform built in Quebec by a pharmacist to streamline community pharmacy consultations, vaccination workflows, and clinical follow-ups — using a **local-folder-first, zero-central-patient-database** architecture.*
 
-Licence : **Apache 2.0**
+Licence : **GNU GPLv3** (`GPL-3.0-or-later`) — Copyright © 2026 Pharmasoins / brxtrac et contributeurs. Cette licence couvre le code source et la documentation propres au projet ; les documents et extraits de tiers conservent leurs propres conditions et droits d’auteur.
 
 ---
 

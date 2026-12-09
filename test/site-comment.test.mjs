@@ -88,18 +88,16 @@ test('mémoire privée, mémoire partagée et architecture locale sans brouillon
   assert.match(page, /ne transmet aucune réclamation/);
 });
 
-test('licence Apache 2.0, collaboration ouverte et droits de tiers', () => {
-  assert.match(license, /^\s*Apache License\b/);
-  assert.match(license, /Version 2\.0, January 2004/);
-  assert.match(license, /http:\/\/www\.apache\.org\/licenses\/LICENSE-2\.0/);
-  assert.match(license, /Copyright 2026 Pharmasoins \/ brxtrac and contributors/);
-  assert.match(license, /Third-party documents,\s+excerpts and other content retain their own terms/);
-  assert.doesNotMatch(license, /MIT License/);
-  assert.match(page, /licence Apache 2\.0/);
-  assert.doesNotMatch(page, /MIT|Aucun dépôt public/);
+test('licence GNU GPLv3, collaboration ouverte et droits de tiers', () => {
+  assert.match(license, /^\s*GNU GENERAL PUBLIC LICENSE\b/);
+  assert.match(license, /Version 3, 29 June 2007/);
+  assert.match(license, /https:\/\/www\.gnu\.org\/licenses\//);
+  assert.doesNotMatch(license, /MIT License|Apache License/);
+  assert.match(page, /licence GNU GPLv3/);
+  assert.doesNotMatch(page, /MIT|Apache 2\.0|Aucun dépôt public/);
   assert.match(page, /ne s’applique pas automatiquement aux documents et extraits de tiers/);
-  assert.match(llms, /licence Apache 2\.0/);
-  assert.doesNotMatch(llms, /licence MIT|Aucun dépôt public/);
+  assert.match(llms, /licence GNU GPLv3/);
+  assert.doesNotMatch(llms, /licence MIT|licence Apache 2\.0|Aucun dépôt public/);
   for (const text of [page, llms]) assert.doesNotMatch(text, /github\.com|gitlab\.com|href="\/LICENSE"/i);
 });
 

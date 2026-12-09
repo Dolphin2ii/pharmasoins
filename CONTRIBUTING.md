@@ -1,8 +1,8 @@
 # Contribuer à Pharmasoins / Contributing to Pharmasoins
 
-Merci de contribuer à **Pharmasoins** — une plateforme québécoise **gratuite à perpétuité, open source (licence Apache 2.0), sans verrouillage fournisseur et à zéro donnée patient sur nos serveurs**.
+Merci de contribuer à **Pharmasoins** — une plateforme québécoise **gratuite à perpétuité, open source (licence GNU GPLv3), sans verrouillage fournisseur et à zéro donnée patient sur nos serveurs**.
 
-Thank you for contributing to **Pharmasoins** — a **free-forever, Apache 2.0 open-source, zero-vendor-lock-in Québec pharmacy platform where patient data never leaves the pharmacy's local work computer**.
+Thank you for contributing to **Pharmasoins** — a **free-forever, GNU GPLv3 open-source, zero-vendor-lock-in Québec pharmacy platform where patient data never leaves the pharmacy's local work computer**.
 
 ---
 
@@ -10,7 +10,7 @@ Thank you for contributing to **Pharmasoins** — a **free-forever, Apache 2.0 o
 
 1. **Aucune donnée patient sur les serveurs Pharmasoins :** Le site Web et le relais central ne conservent que les renseignements **publics** des pharmacies (nom, téléphone, télécopieur, adresse, heures d’ouverture) et des enveloppes chiffrées temporaires supprimées dès livraison. Ne soumettez **jamais** de données patient réelles, numéros d’assurance maladie (RAMQ), ordonnances réelles ou captures nominatives dans une issue, une PR, un jeu d’essai ou un appel MCP.
 2. **Logiciel libre, sans verrouillage :** Toute pharmacie ou personne contributrice doit pouvoir forker le dépôt, auditer chaque ligne de code et exécuter sa propre instance locale (avec son propre coffre chiffré local) sans dépendre de nos serveurs ni d’aucune IA commerciale.
-3. **Droits d’auteur des sources tierces :** La licence Apache 2.0 couvre le code et les schémas originaux de Pharmasoins. Ne copiez jamais intégralement des fiches sous droits d’auteur (ABCPQ, OPQ, INESSS, CPS, etc.) ; appuyez plutôt chaque règle clinique sur des paramètres structurés et des références URL officielles vérifiables.
+3. **Droits d’auteur des sources tierces :** La licence GNU GPLv3 couvre le code et les schémas originaux de Pharmasoins. Ne copiez jamais intégralement des fiches sous droits d’auteur (ABCPQ, OPQ, INESSS, CPS, etc.) ; appuyez plutôt chaque règle clinique sur des paramètres structurés et des références URL officielles vérifiables.
 4. **Dénomination :** Utilisez **Pharmasoins** et **Pharmasoins context graph** dans toute nouvelle documentation visible par l’utilisateur.
 
 ---

@@ -75,8 +75,8 @@ export const SITE_PAGE_EN = Object.freeze({
     aboutLede: 'Modern, transparent tools created in Quebec by a pharmacist so every team keeps full control of its data.',
     pillar1Title: '100% free',
     pillar1Desc: 'No hidden fees or subscriptions for patients or pharmacies.',
-    pillar2Title: 'Open source (Apache 2.0)',
-    pillar2Desc: 'Transparent Apache 2.0 code, auditable and open to the public on GitHub.',
+    pillar2Title: 'Open source (GNU GPLv3)',
+    pillar2Desc: 'Transparent GNU GPLv3 code, auditable and open to the public on GitHub.',
     pillar3Title: 'Built by a community pharmacist',
     pillar3Desc: 'Designed for Quebec community pharmacies and activities governed by Bills 31, 41, and 67.',
     pillar4Title: 'Local-first & automatic backups',
@@ -93,7 +93,7 @@ export const SITE_PAGE_EN = Object.freeze({
     footerColCommunity: 'Community',
     footerContact: 'Contact',
     footerDonateLink: 'Donate',
-    footerLegal: 'Apache License 2.0 · Emergency: 911 · Info-Santé: 811',
+    footerLegal: 'GNU GPLv3 License · Emergency: 911 · Info-Santé: 811',
   },
   patient: {
     pageTitle: 'Prepare your consultation | Pharmasoins',
@@ -187,7 +187,7 @@ export const SITE_PAGE_EN = Object.freeze({
     proTrust2Title: 'Ready in 10 seconds',
     proTrust2Desc: ' — no web sign-up or mandatory password: simply choose your pharmacy shared folder.',
     proTrust3Title: '100% free and open source',
-    proTrust3Desc: ' — no credit card, no subscription, Apache 2.0 license.',
+    proTrust3Desc: ' — no credit card, no subscription, GNU GPLv3 license.',
   },
   agent: {
     pageTitle: 'Reference access for AI tools | Pharmasoins',

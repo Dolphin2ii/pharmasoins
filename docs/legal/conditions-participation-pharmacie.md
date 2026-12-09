@@ -10,7 +10,7 @@ Pharmasoins est un service technique de découverte et de transmission. Il ne fo
 
 La pharmacie maintient un processus téléphonique ou un autre moyen indépendant pour les patients qui ne peuvent pas ou ne veulent pas utiliser le service.
 
-Pharmasoins est une plateforme québécoise gratuite, à but non lucratif et à code source ouvert sous licence Apache 2.0. Le compte pharmacie sert strictement à la sécurité et à la confidentialité des patients : la plateforme ne fait aucune collecte de données à des fins commerciales et ne vend ni ne revend aucune donnée.
+Pharmasoins est une plateforme québécoise gratuite, à but non lucratif et à code source ouvert sous licence GNU GPLv3. Le compte pharmacie sert strictement à la sécurité et à la confidentialité des patients : la plateforme ne fait aucune collecte de données à des fins commerciales et ne vend ni ne revend aucune donnée.
 
 ## 2. Réception technique et révision clinique
 

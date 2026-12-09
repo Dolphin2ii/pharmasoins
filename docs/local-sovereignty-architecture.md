@@ -26,5 +26,5 @@ Because the patient record lives locally on the pharmacy's work computer and the
 
 ## Forking & Running Independently
 
-- Any developer or pharmacy banner can fork this repository under **Apache License 2.0**, inspect every Worker route and cryptographic primitive (`clinical/shared/envelope.mjs`), and self-host both the static frontend and their own `/mcp` instance.
+- Any developer or pharmacy banner can fork this repository under **GNU GPLv3** (`GPL-3.0-or-later`), inspect every Worker route and cryptographic primitive (`clinical/shared/envelope.mjs`), and self-host both the static frontend and their own `/mcp` instance.
 - Automated privacy boundary documentation lives in [docs/privacy-data-boundary.md](privacy-data-boundary.md) and machine-readable setup contracts live in [site/llms.txt](../site/llms.txt).

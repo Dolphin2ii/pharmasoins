@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Free, open-source local-first Quebec community pharmacy platform and read-only clinical MCP.",
-  "license": "Apache-2.0",
+  "license": "GPL-3.0-or-later",
   "scripts": {
     "start": "node server.mjs",
     "preview:8795": "node scripts/local-preview.mjs serve --port 8795 --replace",

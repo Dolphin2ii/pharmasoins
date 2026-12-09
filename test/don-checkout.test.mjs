@@ -15,7 +15,7 @@ import {
   isTrustedStripeRedirect,
 } from '../site/don.js';
 
-test('donation config, Stripe-only monthly-default copy, Apache 2.0, contact email and email_off protection render cleanly', async () => {
+test('donation config, Stripe-only monthly-default copy, GNU GPLv3, contact email and email_off protection render cleanly', async () => {
   assert.equal(DONATION_CONFIG.contactEmail, 'contact@pharmasoins.ca');
   assert.deepEqual(DONATION_CONFIG.presetAmountsCad, [5, 10, 25, 50]);
   assert.equal(DONATION_CONFIG.defaultAmountCad, 10);
@@ -35,7 +35,7 @@ test('donation config, Stripe-only monthly-default copy, Apache 2.0, contact ema
   assert.match(html, /<html lang="fr-CA">/);
   assert.match(html, /styles\.css\?v=20261206-ux1/);
   assert.match(html, /theme\.js\?v=20261207-audit/);
-  assert.match(html, /don\.js\?v=20261208-don/);
+  assert.match(html, /don\.js\?v=20261209-gpl/);
   assert.match(html, /id="site-lang-toggle"/);
   assert.doesNotMatch(html, /don-lang-fr|don-lang-en/);
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)/i);
@@ -74,7 +74,7 @@ test('donation config, Stripe-only monthly-default copy, Apache 2.0, contact ema
   assert.match(html, /<p id="don-monthly-note" class="don-monthly-note" data-i18n="monthlyCancelNote">/);
   assert.doesNotMatch(html, /id="don-monthly-note"[^>]*\bhidden\b/);
 
-  for (const text of ['Apache 2.0', 'Don mensuel', 'Don unique', 'CAD / mois', 'Donner', 'À propos des dons']) {
+  for (const text of ['GNU GPLv3', 'Don mensuel', 'Don unique', 'CAD / mois', 'Donner', 'À propos des dons']) {
     assert.ok(html.includes(text), `don.html missing ${text}`);
   }
   assert.match(html, /<!--email_off-->[\s\S]*?contact@pharmasoins\.ca[\s\S]*?<!--\/email_off-->/, 'contact email must stay inside email_off');
@@ -106,7 +106,7 @@ test('donation config, Stripe-only monthly-default copy, Apache 2.0, contact ema
       assert.doesNotMatch(allCopyText, pattern, `DON_COPY.${locale} contains removed copy matching ${pattern}`);
     }
     assert.doesNotMatch(allCopyText, /Interac|dons@pharmasoins\.ca|Danny Ho/i, `DON_COPY.${locale} still mentions Interac`);
-    assert.match(copy.heroLead, /Apache.*2\.0/);
+    assert.match(copy.heroLead, /GNU GPLv3/);
   }
   assert.match(DON_COPY.fr.freqMonthly, /^Don mensuel$/);
   assert.match(DON_COPY.fr.freqOnce, /^Don unique$/);

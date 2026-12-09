@@ -35,7 +35,7 @@ test('landing page keeps updated tags, concise QR copy, history benefit, and hea
   assert.doesNotMatch(html, /href="\/agent\.html"/);
   assert.match(html, /Conçu par un pharmacien communautaire/);
   assert.match(html, /Pensé pour les officines du Québec et les activités encadrées par les Projets de Loi 31, 41 et 67\./);
-  assert.match(html, /Code transparent sous licence Apache 2\.0, auditable et ouvert au grand public sur GitHub\./);
+  assert.match(html, /Code transparent sous licence GNU GPLv3, auditable et ouvert au grand public sur GitHub\./);
 });
 
 test('all main pages expose the shared FR/EN toggle while patient form keeps 8-language support', async () => {
