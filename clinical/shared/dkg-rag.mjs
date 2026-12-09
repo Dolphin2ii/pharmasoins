@@ -354,7 +354,44 @@ function compactDecisionTreeForPrompt(t) {
   };
 }
 
-function buildVerifiedCitations(matchedProtocols, catalogReferences, language = 'fr', matchedDecisionTrees = []) {
+function compactGuidelineForPrompt(g) {
+  return {
+    id: scrubString(g.id || '', 80),
+    title: scrubString(g.title || '', 160),
+    ...(g.conditionName ? { conditionName: scrubString(g.conditionName, 120) } : {}),
+    curationLabel: scrubString(g.curationLabel || CURATION_DEFAULT_LABEL, 120) || CURATION_DEFAULT_LABEL,
+    ...(Array.isArray(g.therapeuticTargets) && g.therapeuticTargets.length ? {
+      therapeuticTargets: g.therapeuticTargets.slice(0, 3).map((t) => ({
+        population: scrubString(t.population || '', 120),
+        targetRange: scrubString(t.targetRange || '', 140),
+      })),
+    } : {}),
+    ...(Array.isArray(g.pharmacotherapyOptions) && g.pharmacotherapyOptions.length ? {
+      pharmacotherapyOptions: g.pharmacotherapyOptions.slice(0, 4).map((p) => ({
+        medicationInn: scrubString(p.medicationInn || '', 80),
+        therapyRole: scrubString(p.therapyRole || '', 40),
+        startingDose: scrubString(p.startingDose || '', 140),
+        maintenanceAndMaxDose: scrubString(p.maintenanceAndMaxDose || '', 140),
+      })),
+    } : {}),
+    ...(Array.isArray(g.interactions) && g.interactions.length ? {
+      interactions: g.interactions.slice(0, 4).map((i) => ({
+        category: scrubString(i.category || '', 40),
+        interactingAgents: (i.interactingAgents || []).slice(0, 5).map((a) => scrubString(a, 60)).filter(Boolean),
+        clinicalManagement: scrubString(i.clinicalManagement || '', 150),
+      })),
+    } : {}),
+    ...(Array.isArray(g.monitoringSchedule) && g.monitoringSchedule.length ? {
+      monitoringSchedule: g.monitoringSchedule.slice(0, 3).map((m) => ({
+        phase: scrubString(m.phase || '', 100),
+        parameters: scrubString(m.parameters || '', 120),
+        interval: scrubString(m.interval || '', 100),
+      })),
+    } : {}),
+  };
+}
+
+function buildVerifiedCitations(matchedProtocols, catalogReferences, language = 'fr', matchedDecisionTrees = [], matchedGuidelines = []) {
   const citations = [];
   const seen = new Set();
 
@@ -415,6 +452,32 @@ function buildVerifiedCitations(matchedProtocols, catalogReferences, language = 
     }
   }
 
+  for (const guide of matchedGuidelines || []) {
+    const guideTitle = guide.title || guide.id || 'Ligne directrice Pharmasoins';
+    for (const cite of guide.citations || []) {
+      pushCite({
+        id: cite.id ? `dkg-guide-${guide.id}-${cite.id}` : '',
+        title: cite.title,
+        authority: cite.authority,
+        url: cite.url,
+        whyRelevant: language === 'en'
+          ? `Official reference cited by clinical guideline « ${guideTitle} ».`
+          : `Référence officielle associée à la ligne directrice « ${guideTitle} ».`,
+      });
+    }
+    for (const res of guide.publicPatientResources || []) {
+      pushCite({
+        id: res.id ? `dkg-guide-res-${res.id}` : '',
+        title: res.title,
+        authority: res.authority,
+        url: res.url,
+        whyRelevant: language === 'en'
+          ? `Public patient resource linked to guideline « ${guideTitle} ».`
+          : `Ressource publique patient reliée à la ligne directrice « ${guideTitle} ».`,
+      });
+    }
+  }
+
   for (const entry of catalogReferences || []) {
     pushCite({
       id: entry.id ? `dkg-cat-${entry.id}` : '',
@@ -432,11 +495,13 @@ function buildVerifiedCitations(matchedProtocols, catalogReferences, language = 
 
 function finalizeKnowledgeResult(data, { transport, graphId, language }) {
   const matchedProtocols = Array.isArray(data?.matchedProtocols) ? data.matchedProtocols : [];
+  const matchedGuidelines = Array.isArray(data?.matchedGuidelines) ? data.matchedGuidelines : [];
   const matchedDecisionTrees = Array.isArray(data?.matchedDecisionTrees) ? data.matchedDecisionTrees : [];
   const catalogReferences = Array.isArray(data?.catalogReferences) ? data.catalogReferences : [];
-  if (!matchedProtocols.length && !matchedDecisionTrees.length && !catalogReferences.length) return null;
+  if (!matchedProtocols.length && !matchedGuidelines.length && !matchedDecisionTrees.length && !catalogReferences.length) return null;
 
   let detailedPromptProtocols = matchedProtocols.slice(0, 2).map(compactProtocolForPrompt);
+  let detailedPromptGuidelines = matchedGuidelines.slice(0, 1).map(compactGuidelineForPrompt);
   let detailedPromptTrees = matchedDecisionTrees.slice(0, 2).map(compactDecisionTreeForPrompt);
   const compactCatalog = catalogReferences.slice(0, 4).map((c) => ({
     title: scrubString(c.title || '', 140),
@@ -450,6 +515,7 @@ function finalizeKnowledgeResult(data, { transport, graphId, language }) {
     graphId: graphId || data?.contextGraphId || DEFAULT_PHARMASOINS_DKG_GRAPH_ID,
     curationNotice: CURATION_DEFAULT_LABEL,
     matchedProtocols: detailedPromptProtocols,
+    ...(detailedPromptGuidelines.length ? { matchedGuidelines: detailedPromptGuidelines } : {}),
     ...(detailedPromptTrees.length ? { matchedDecisionTrees: detailedPromptTrees } : {}),
     ...(compactCatalog.length ? { catalogReferences: compactCatalog } : {}),
   };
@@ -468,11 +534,38 @@ function finalizeKnowledgeResult(data, { transport, graphId, language }) {
       graphId: promptBlock.graphId,
       curationNotice: promptBlock.curationNotice,
       matchedProtocols: detailedPromptProtocols,
+      ...(detailedPromptGuidelines.length ? { matchedGuidelines: detailedPromptGuidelines } : {}),
+      ...(detailedPromptTrees.length ? { matchedDecisionTrees: detailedPromptTrees } : {}),
+    };
+  }
+  if (JSON.stringify(promptBlock).length > 4000 && detailedPromptGuidelines.length > 0) {
+    detailedPromptGuidelines = detailedPromptGuidelines.map((g) => ({
+      id: g.id,
+      title: g.title,
+      ...(g.conditionName ? { conditionName: g.conditionName } : {}),
+      curationLabel: g.curationLabel,
+      ...(g.therapeuticTargets ? { therapeuticTargets: g.therapeuticTargets.slice(0, 2) } : {}),
+      ...(g.pharmacotherapyOptions ? { pharmacotherapyOptions: g.pharmacotherapyOptions.slice(0, 2) } : {}),
+    }));
+    promptBlock = {
+      graphId: promptBlock.graphId,
+      curationNotice: promptBlock.curationNotice,
+      matchedProtocols: detailedPromptProtocols,
+      matchedGuidelines: detailedPromptGuidelines,
+      ...(detailedPromptTrees.length ? { matchedDecisionTrees: detailedPromptTrees } : {}),
+    };
+  }
+  if (JSON.stringify(promptBlock).length > 4000 && detailedPromptGuidelines.length > 0 && detailedPromptProtocols.length > 0) {
+    promptBlock = {
+      graphId: promptBlock.graphId,
+      curationNotice: promptBlock.curationNotice,
+      matchedProtocols: detailedPromptProtocols,
+      matchedGuidelines: [{ id: detailedPromptGuidelines[0].id, title: detailedPromptGuidelines[0].title, curationLabel: detailedPromptGuidelines[0].curationLabel }],
       ...(detailedPromptTrees.length ? { matchedDecisionTrees: detailedPromptTrees } : {}),
     };
   }
 
-  const citations = buildVerifiedCitations(matchedProtocols, catalogReferences, language, matchedDecisionTrees);
+  const citations = buildVerifiedCitations(matchedProtocols, catalogReferences, language, matchedDecisionTrees, matchedGuidelines);
   const knowledgeMeta = {
     source: 'dkg-pharmasoins',
     transport,
@@ -485,6 +578,15 @@ function finalizeKnowledgeResult(data, { transport, graphId, language }) {
       curationLabel: scrubString(p.curationLabel || CURATION_DEFAULT_LABEL, 120) || CURATION_DEFAULT_LABEL,
       ...(p.score !== undefined ? { score: p.score } : {}),
     })),
+    ...(matchedGuidelines.length ? {
+      matchedGuidelines: matchedGuidelines.slice(0, 4).map((g) => ({
+        id: g.id,
+        title: g.title || g.id,
+        ...(g.conditionName ? { conditionName: g.conditionName } : {}),
+        curationLabel: scrubString(g.curationLabel || CURATION_DEFAULT_LABEL, 120) || CURATION_DEFAULT_LABEL,
+        ...(g.score !== undefined ? { score: g.score } : {}),
+      })),
+    } : {}),
     ...(matchedDecisionTrees.length ? {
       matchedDecisionTrees: matchedDecisionTrees.slice(0, 4).map((t) => ({
         id: t.id,
@@ -494,6 +596,7 @@ function finalizeKnowledgeResult(data, { transport, graphId, language }) {
         ...(t.score !== undefined ? { score: t.score } : {}),
       })),
     } : {}),
+    guidelineCount: matchedGuidelines.length,
     decisionTreeCount: matchedDecisionTrees.length,
     catalogCount: catalogReferences.length,
     warning: curationWarning,

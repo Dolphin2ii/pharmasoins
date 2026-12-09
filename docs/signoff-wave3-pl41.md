@@ -140,7 +140,7 @@
 |---|---|---|---|
 | `cmaj-acne-2016` | `CMAJ` | `2016-02-02` | [Management of acne: Canadian clinical practice guideline (Asai Y et al., CMAJ 2016;188(2):118-126)](https://www.cmaj.ca/content/188/2/118) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Rétinoïdes, peroxyde de benzoyle et prévention de la grossesse sous isotrétinoïne](https://health-products.canada.ca/dpd-bdpp) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -242,7 +242,7 @@ node scripts/signoff-protocol.mjs --id pl41-acne-mineure --reviewer "Prénom Nom
 |---|---|---|---|
 | `medsask-minor-ailments` | `MedSask` | `2024-07-29` | [Minor Ailment and Self-Care Guidelines — Canker Sores (Oral Aphthous Ulcers)](https://medsask.usask.ca/professional-practice/minor-ailment-guidelines.php) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Monographies canadiennes et avis sur la lidocaïne visqueuse](https://health-products.canada.ca/dpd-bdpp) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -345,7 +345,7 @@ node scripts/signoff-protocol.mjs --id pl41-aphtes-buccaux --reviewer "Prénom N
 |---|---|---|---|
 | `cps-antifungals-2024` | `Société canadienne de pédiatrie` | `2024-11-21` | [Les antifongiques pour traiter des mycoses pédiatriques courantes dans un contexte ambulatoire](https://cps.ca/fr/documents/position/les-antifongiques-pour-traiter-des-mycoses-pediatriques-courantes-dans-un-contexte-ambulatoire) |
 | `medsask-minor-ailments` | `MedSask` | `2024-07-29` | [Minor Ailment and Self-Care Guidelines — Cutaneous Candidiasis and Superficial Fungal Infections](https://medsask.usask.ca/professional-practice/minor-ailment-guidelines.php) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -451,7 +451,7 @@ node scripts/signoff-protocol.mjs --id pl41-candidose-cutanee --reviewer "Préno
 | `cps-antifungals` | `Société canadienne de pédiatrie` | `2024-11-21` | [Les antifongiques pour traiter des mycoses pédiatriques courantes dans un contexte ambulatoire](https://cps.ca/fr/documents/position/les-antifongiques-pour-traiter-des-mycoses-pediatriques-courantes-dans-un-contexte-ambulatoire) |
 | `idsa-candidiasis-2016` | `IDSA (Clinical Infectious Diseases)` | `2016-02-15` | [Clinical Practice Guideline for the Management of Candidiasis: 2016 Update by the Infectious Diseases Society of America (Pappas PG et al., Clin Infect Dis 2016;62(4):e1-e50)](https://academic.oup.com/cid/article/62/4/e1/2462830) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Monographies canadiennes (nystatine, fluconazole) et avis d’innocuité](https://health-products.canada.ca/dpd-bdpp) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -553,7 +553,7 @@ node scripts/signoff-protocol.mjs --id pl41-candidose-orale --reviewer "Prénom 
 | `ctfphc-cessation-2025` | `CTFPHC / GÉCSSP` | `2025-08-25` | [Recommendations on interventions for tobacco smoking cessation in adults in Canada (CMAJ 2025;197(8):E846-E861)](https://pubmed.ncbi.nlm.nih.gov/40854602/) |
 | `camh-can-adaptt` | `CAMH / CAN-ADAPTT` | `2012-01-01` | [Canadian Smoking Cessation Clinical Practice Guideline & Pharmacotherapy Tools](https://www.camh.ca/en/professionals/mental-health-and-addiction-resources/smoking-cessation-resources/tools-and-resources) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) et BDPSNH — TRN, varénicline, bupropion SR et cytisine](https://health-products.canada.ca/dpd-bdpp) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -648,7 +648,7 @@ node scripts/signoff-protocol.mjs --id pl41-cessation-tabagique --reviewer "Pré
 | `cdc-conjunctivitis` | `CDC` | `2024-04-15` | [Conjunctivitis (Pink Eye) — Clinical Guidance and Treatment](https://www.cdc.gov/conjunctivitis/treatment/index.html) |
 | `aafp-conjunctivitis-2024` | `AAFP` | `2024-08-15` | [Conjunctivitis: Diagnosis and Management (Am Fam Physician 2024;110(2):134-144)](https://www.aafp.org/pubs/afp/issues/2024/0800/conjunctivitis.html) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Collyres olopatadine et kétotifène](https://health-products.canada.ca/dpd-bdpp) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -753,7 +753,7 @@ node scripts/signoff-protocol.mjs --id pl41-conjonctivite-allergique --reviewer 
 |---|---|---|---|
 | `inspq-contraception-2024` | `INSPQ` | `2024-05-01` | [Protocole de contraception du Québec (mise à jour 2024)](https://www.inspq.qc.ca/sites/default/files/2024-05/3277-protocole-contraception-quebec-2024.pdf) |
 | `sogc-contraception` | `SOGC` | `2017-04-01` | [SOGC Clinical Practice Guideline No. 329 — Canadian Contraception Consensus (Part 4 of 4): Combined Hormonal Contraception](https://doi.org/10.1016/j.jogc.2016.10.005) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Contraceptifs hormonaux et acétate d’ulipristal](https://health-products.canada.ca/dpd-bdpp) |
 
 #### Pharmacist Sign-Off Checklist
@@ -851,7 +851,7 @@ node scripts/signoff-protocol.mjs --id pl41-contraception-hormonale --reviewer "
 |---|---|---|---|
 | `inspq-contraception-2024` | `INSPQ` | `2024-05-01` | [Protocole de contraception du Québec (mise à jour 2024)](https://www.inspq.qc.ca/sites/default/files/2024-05/3277-protocole-contraception-quebec-2024.pdf) |
 | `sogc-contraception` | `SOGC` | `2015-10-01` | [SOGC Canadian Contraception Consensus (Part 1 of 4) — Chapter 3: Emergency Contraception (Black A et al., J Obstet Gynaecol Can 2015;37(10):936–942)](https://pubmed.ncbi.nlm.nih.gov/26606712/) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Lévonorgestrel et acétate d’ulipristal](https://health-products.canada.ca/dpd-bdpp) |
 
 #### Pharmacist Sign-Off Checklist
@@ -952,7 +952,7 @@ node scripts/signoff-protocol.mjs --id pl41-contraception-orale-urgence --review
 |---|---|---|---|
 | `canadian-ad-2025` | `Dermatology and Therapy (Consensus canadien)` | `2025-04-25` | [Canadian Consensus Guidelines for the Management of Atopic Dermatitis with Topical Therapies (Gooderham MJ et al., Dermatol Ther 2025;15(6):1467-1485)](https://pmc.ncbi.nlm.nih.gov/articles/PMC12092898/) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Corticostéroïdes topiques et inhibiteurs de calcineurine](https://health-products.canada.ca/dpd-bdpp) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -1055,7 +1055,7 @@ node scripts/signoff-protocol.mjs --id pl41-dermatite-atopique --reviewer "Prén
 |---|---|---|---|
 | `medsask-minor-ailments` | `MedSask` | `2024-07-29` | [Minor Ailment and Self-Care Guidelines — Contact Dermatitis (College of Pharmacy and Nutrition, University of Saskatchewan)](https://medsask.usask.ca/professional-practice/minor-ailment-guidelines.php) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Monographies des corticostéroïdes topiques](https://health-products.canada.ca/dpd-bdpp) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -1158,7 +1158,7 @@ node scripts/signoff-protocol.mjs --id pl41-dermatite-contact --reviewer "Préno
 |---|---|---|---|
 | `catmat-td-2015` | `CCMTMV / ASPC` | `2015-11-05` | [Déclaration sur la diarrhée du voyageur — Comité consultatif de la médecine tropicale et de la médecine des voyages](https://www.canada.ca/en/public-health/services/reports-publications/canada-communicable-disease-report-ccdr/monthly-issue/2015-41/ccdr-volume-41-11-november-5-2015/ccdr-volume-41-11-november-5-2015-statement-travellers-diarrhea.html) |
 | `inspq-sante-voyage` | `INSPQ` | `2025-01-01` | [Guide d’intervention santé-voyage — Diarrhée du voyageur](https://www.inspq.qc.ca/sante-voyage/guide) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -1255,7 +1255,7 @@ node scripts/signoff-protocol.mjs --id pl41-diarrhee-voyageur --reviewer "Préno
 |---|---|---|---|
 | `sogc-guidelines` | `SOGC` | `2017-05-01` | [SOGC Clinical Practice Guideline No. 345 — Primary Dysmenorrhea Consensus Guideline (J Obstet Gynaecol Can 2017;39(7):585–595)](https://doi.org/10.1016/j.jogc.2016.12.023) |
 | `inesss-ains` | `INESSS` | `2010-03-31` | [Algorithme d’utilisation des anti-inflammatoires non stéroïdiens (AINS)](https://www.inesss.qc.ca/publications/repertoire-des-publications/publication/algorithme-dutilisation-des-anti-inflammatoires-non-steroidiens.html) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Ibuprofène, naproxène, acide méfénamique et avis AINS grossesse](https://health-products.canada.ca/dpd-bdpp) |
 
 #### Pharmacist Sign-Off Checklist
@@ -1363,7 +1363,7 @@ node scripts/signoff-protocol.mjs --id pl41-dysmenorrhee-primaire --reviewer "Pr
 |---|---|---|---|
 | `inesss-ipp-2016` | `INESSS` | `2016-05-01` | [Usage optimal à long terme des inhibiteurs de la pompe à protons — Avis](https://www.inesss.qc.ca/fileadmin/doc/INESSS/Rapports/Medicaments/INESSS_Avis_IPP_2016.pdf) |
 | `deprescribing-ppi` | `Deprescribing.org` | `2017-05-01` | [Algorithme clinique et lignes directrices pour la déprescription des inhibiteurs de la pompe à protons (Farrell et al.)](https://deprescribing.org/) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -1459,7 +1459,7 @@ node scripts/signoff-protocol.mjs --id pl41-dyspepsie-reflux --reviewer "Prénom
 |---|---|---|---|
 | `cps-antifungals` | `Société canadienne de pédiatrie` | `2024-11-21` | [Les antifongiques pour traiter des mycoses pédiatriques courantes dans un contexte ambulatoire](https://cps.ca/fr/documents/position/les-antifongiques-pour-traiter-des-mycoses-pediatriques-courantes-dans-un-contexte-ambulatoire) |
 | `cps-child-health` | `Société canadienne de pédiatrie — Soins de nos enfants` | `2022-07-01` | [L’érythème fessier](https://soinsdenosenfants.cps.ca/handouts/pregnancy-and-babies/diaper_rash) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Monographies topiques (nystatine, clotrimazole, miconazole, hydrocortisone)](https://health-products.canada.ca/dpd-bdpp) |
 
 #### Pharmacist Sign-Off Checklist
@@ -1560,7 +1560,7 @@ node scripts/signoff-protocol.mjs --id pl41-erytheme-fessier --reviewer "Prénom
 |---|---|---|---|
 | `medsask-hemorrhoids` | `MedSask` | `2024-07-29` | [Minor Ailment and Self-Care Guidelines — Hemorrhoids (University of Saskatchewan)](https://medsask.usask.ca/professional-practice/minor-ailment-guidelines.php) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Monographies canadiennes (préparations anorectales et laxatifs osmotiques)](https://health-products.canada.ca/dpd-bdpp) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -1662,7 +1662,7 @@ node scripts/signoff-protocol.mjs --id pl41-hemorroides --reviewer "Prénom Nom,
 |---|---|---|---|
 | `medsask-minor-ailments` | `MedSask` | `2024-07-29` | [Minor Ailment and Self-Care Guidelines — Herpes Labialis (Cold Sores)](https://medsask.usask.ca/professional-practice/minor-ailment-guidelines.php) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Monographies valacyclovir, famciclovir, acyclovir et docosanol](https://health-products.canada.ca/dpd-bdpp) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -1764,7 +1764,7 @@ node scripts/signoff-protocol.mjs --id pl41-herpes-labial --reviewer "Prénom No
 |---|---|---|---|
 | `inesss-guo-iu` | `INESSS` | `2023-12-01` | [Guide d’usage optimal — Infection urinaire chez les personnes de 14 ans et plus](https://www.inesss.qc.ca/formations-et-outils-cliniques/outils-cliniques/outils-par-types/guides-dusage-optimal/outils/infection-urinaire.html) |
 | `inesss-urinary-portal` | `INESSS` | `2023-12-01` | [Usage optimal des traitements d’une infection urinaire chez les personnes de 14 ans et plus](https://www.inesss.qc.ca/publications/repertoire-des-publications/publication/usage-optimal-des-traitements-dune-infection-urinaire-chez-les-personnes-de-14-ans-et-plus.html) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Nitrofurantoïne, TMP-SMX, Fosfomycine](https://health-products.canada.ca/dpd-bdpp) |
 
 #### Pharmacist Sign-Off Checklist
@@ -1867,7 +1867,7 @@ node scripts/signoff-protocol.mjs --id pl41-infection-urinaire-femme --reviewer 
 | `wms-altitude-2024` | `Wilderness Medical Society` | `2024-03-01` | [Wilderness Medical Society Clinical Practice Guidelines for the Prevention, Diagnosis, and Treatment of Acute Altitude Illness: 2024 Update (Luks AM et al., Wilderness Environ Med 2024;35(1 Suppl):2S-19S; PMID 37833187)](https://doi.org/10.1016/j.wem.2023.05.013) |
 | `inspq-sante-voyage` | `INSPQ` | `2025-01-01` | [Guide d’intervention santé-voyage — Mal des montagnes et séjour en haute altitude](https://www.inspq.qc.ca/sante-voyage/guide) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Monographie de l’acétazolamide](https://health-products.canada.ca/dpd-bdpp) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -1966,7 +1966,7 @@ node scripts/signoff-protocol.mjs --id pl41-mal-aigu-montagnes --reviewer "Prén
 | `cps-antifungals` | `Société canadienne de pédiatrie` | `2024-11-21` | [Les antifongiques pour traiter des mycoses pédiatriques courantes dans un contexte ambulatoire](https://cps.ca/fr/documents/position/les-antifongiques-pour-traiter-des-mycoses-pediatriques-courantes-dans-un-contexte-ambulatoire) |
 | `chusj-pediatrie` | `CHU Sainte-Justine` | `2025-01-01` | [CHU Sainte-Justine — Soutien pendant l’allaitement : muguet (candidose buccale et mammaire)](https://www.chusj.org/fr/Soins-services/A/Allaitement/Soutien-pendant-l-allaitement/Mon-bebe-n-arrive-pas-a-prendre-le-sein-ou-s-acc/Autres-situations) |
 | `soins-enfants-muguet` | `Société canadienne de pédiatrie — Soins de nos enfants` | `2018-08-01` | [Le muguet (candidose buccale du nourrisson)](https://soinsdenosenfants.cps.ca/handouts/pregnancy-and-babies/thrush) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -2072,7 +2072,7 @@ node scripts/signoff-protocol.mjs --id pl41-muguet-pediatrique --reviewer "Prén
 | `le-crat` | `Le CRAT` | `2026-01-01` | [Centre de référence sur les agents tératogènes — Nausées et vomissements gravidiques](https://www.lecrat.fr/) |
 | `chu-sainte-justine` | `CHU Sainte-Justine` | `2026-01-01` | [Centre IMAGe / Périnatalité — Guide thérapeutique des nausées et vomissements de la grossesse](https://www.chusj.org/) |
 | `apes-qt-tool` | `APES` | `2024-12-05` | [Outil d’évaluation du risque d’allongement de l’intervalle QT](https://www.apesquebec.org/system/files/2024-12/20241205_RPECA_outil_QT.pdf) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -2168,7 +2168,7 @@ node scripts/signoff-protocol.mjs --id pl41-nausees-vomissements-grossesse --rev
 | `cdc-head-lice` | `CDC` | `2024-05-15` | [About Head Lice — Clinical Overview, Treatment, and School Guidance](https://www.cdc.gov/lice/about/head-lice.html) |
 | `cps-head-lice` | `Société canadienne de pédiatrie` | `2025-09-11` | [Les infestations par les poux de tête : une mise à jour clinique](https://cps.ca/fr/documents/position/poux-de-tete) |
 | `msss-pediculose` | `MSSS Québec` | `2019-12-01` | [Guide d’intervention — Pédiculose du cuir chevelu (publication 19-271-08W)](https://publications.msss.gouv.qc.ca/msss/fichiers/2019/19-271-08W.pdf) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -2271,7 +2271,7 @@ node scripts/signoff-protocol.mjs --id pl41-pediculose --reviewer "Prénom Nom, 
 | `aha-ie-2007` | `AHA` | `2007-10-09` | [Prevention of Infective Endocarditis: Guidelines From the American Heart Association (Wilson W et al., Circulation 2007;116:1736-1754)](https://www.ahajournals.org/doi/abs/10.1161/circulationaha.106.183095) |
 | `aha-vgs-ie-2021` | `AHA` | `2021-04-15` | [Prevention of Viridans Group Streptococcal Infective Endocarditis: A Scientific Statement From the American Heart Association (Wilson WR et al., Circulation 2021;143:e963-e978)](https://www.ahajournals.org/doi/10.1161/CIR.0000000000000969) |
 | `inesss-pen-allergy` | `INESSS` | `2025-10-02` | [Allergie présumée aux pénicillines — Évaluer les risques et optimiser l’usage des bêta-lactamines](https://www.inesss.qc.ca/publications/repertoire-des-publications/publication/allergie-aux-penicillines.html) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -2370,7 +2370,7 @@ node scripts/signoff-protocol.mjs --id pl41-prophylaxie-antibiotique-valve --rev
 | `inesss-ains-algo` | `INESSS` | `2010-03-31` | [Algorithme d’utilisation des anti-inflammatoires non stéroïdiens (AINS)](https://www.inesss.qc.ca/publications/repertoire-des-publications/publication/algorithme-dutilisation-des-anti-inflammatoires-non-steroidiens.html) |
 | `inesss-principes-ipp` | `INESSS` | `2010-03-31` | [Principes d’usage optimal des inhibiteurs de la pompe à protons (IPP)](https://www.inesss.qc.ca/publications/repertoire-des-publications/publication/usage-optimal-a-long-terme-des-inhibiteurs-de-la-pompe-a-protons.html) |
 | `health-canada-nsaid-pregnancy-20w` | `Santé Canada` | `2021-06-08` | [Labelling update regarding the use of non-steroidal anti-inflammatory drugs (NSAIDs) beyond 20 weeks of pregnancy](https://recalls-rappels.canada.ca/en/alert-recall/labelling-update-regarding-use-non-steroidal-anti-inflammatory-drugs-nsaids-beyond-20) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -2472,7 +2472,7 @@ node scripts/signoff-protocol.mjs --id pl41-prophylaxie-cytoprotectrice-ains --r
 | `catmat-malaria-2018` | `CCMTMV / ASPC` | `2018-04-05` | [Recommandations canadiennes pour la prévention et le traitement du paludisme](https://www.canada.ca/en/public-health/services/reports-publications/canada-communicable-disease-report-ccdr/monthly-issue/2018-44/issue-4-april-5-2018/article-1-canadian-recommendations-prevention-treatment-malaria.html) |
 | `cdc-yellowbook-malaria` | `CDC` | `2024-05-01` | [CDC Yellow Book — Travel-Associated Infections & Diseases: Malaria](https://www.cdc.gov/yellow-book/hcp/travel-associated-infections-diseases/malaria.html) |
 | `inspq-sante-voyage` | `INSPQ` | `2025-01-01` | [Guide d’intervention santé-voyage — Paludisme](https://www.inspq.qc.ca/sante-voyage/guide) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -2571,7 +2571,7 @@ node scripts/signoff-protocol.mjs --id pl41-prophylaxie-paludisme --reviewer "Pr
 |---|---|---|---|
 | `canadian-ar-2024` | `CSACI / Allergy, Asthma & Clinical Immunology` | `2024-08-08` | [Focused allergic rhinitis practice parameter for Canada (Ellis AK et al., Allergy Asthma Clin Immunol 2024;20:45)](https://pmc.ncbi.nlm.nih.gov/articles/PMC11311964/) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Corticostéroïdes intranasaux et antihistaminiques](https://health-products.canada.ca/dpd-bdpp) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -2666,7 +2666,7 @@ node scripts/signoff-protocol.mjs --id pl41-rhinite-allergique --reviewer "Prén
 |---|---|---|---|
 | `sogc-folic-acid` | `SOGC` | `2022-06-01` | [Directive clinique — Supplémentation en acide folique et multivitamines pour la prévention des anomalies congénitales (No 427)](https://pubmed.ncbi.nlm.nih.gov/35691683/) |
 | `health-canada-folic-acid` | `Santé Canada / ASPC` | `2022-01-01` | [Acide folique, grossesse saine et prévention des anomalies du tube neural](https://www.canada.ca/fr/sante-publique/services/prevention/maladies-et-affections/acide-folique-grossesse-saine.html) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -2764,7 +2764,7 @@ node scripts/signoff-protocol.mjs --id pl41-supplementation-vitaminique-perinata
 |---|---|---|---|
 | `inesss-pertes-vaginales` | `INESSS` | `2025-01-01` | [Protocole médical national — Pertes vaginales inhabituelles : mesures diagnostiques et traitement pharmacologique](https://www.inesss.qc.ca/fileadmin/doc/INESSS/Ordonnances_collectives/Vaginite/INESSS_Protocole_medical_national_pertes-vaginales-inhabituelles_Final.pdf) |
 | `phac-sti-vvc` | `ASPC / PHAC` | `2024-01-01` | [PHAC STBBI Guides for Health Professionals — STI-associated syndromes: Vaginitis](https://www.canada.ca/en/public-health/services/infectious-diseases/sexual-health-sexually-transmitted-infections/canadian-guidelines/stbbi-associated-syndromes/vaginitis.html) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Fluconazole, clotrimazole, miconazole et terconazole](https://health-products.canada.ca/dpd-bdpp) |
 
 #### Pharmacist Sign-Off Checklist

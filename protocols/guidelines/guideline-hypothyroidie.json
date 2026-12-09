@@ -1,0 +1,1618 @@
+{
+  "schemaVersion": "pharmasoins-guideline-v1",
+  "id": "hypothyroidie",
+  "title": {
+    "fr": "Ligne directrice clinique — Évaluation et prise en charge de l’hypothyroïdie",
+    "en": "Clinical Practice Guideline — Hypothyroidism Assessment and Management"
+  },
+  "conditionName": {
+    "fr": "Hypothyroïdie primaire et dysfonctions thyroïdiennes connexes",
+    "en": "Primary hypothyroidism and related thyroid disorders"
+  },
+  "clinicalDomains": [
+    "endocrinologie",
+    "soins-chroniques",
+    "perinatalite",
+    "geriatrie"
+  ],
+  "relatedProtocolIds": [
+    "chronic-hypothyroidie"
+  ],
+  "framework": "chronic-guideline",
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-08",
+  "summary": {
+    "fr": "Synthèse clinique bilingue de référence sur l’hypothyroïdie : critères diagnostiques (franche, subclinique grades 1–2, centrale, hyperthyroïdie), cibles de TSH (adulte, aîné, grossesse, post-cancer), pharmacothérapie canadienne, interactions complètes (absorption, clairance, TBG, biotine, antiviraux, AVK), algorithmes de titration, grossesse/allaitement et apports nutritionnels fondés sur les ANREF.",
+    "en": "Bilingual clean-room clinical guideline for hypothyroidism: diagnostic criteria (overt, grade 1–2 subclinical, central, hyperthyroidism), TSH targets (adult, older adult, pregnancy, post-cancer), Canadian formulations, comprehensive interaction taxonomy (absorption, clearance, TBG, biotin, antivirals, VKAs), titration ladders, pregnancy/lactation care, and DRI-based nutrition counseling."
+  },
+  "keywords": [
+    "hypothyroidie",
+    "hypothyroidism",
+    "tsh",
+    "t4 libre",
+    "free t4",
+    "t3",
+    "levothyroxine",
+    "synthroid",
+    "eltroxin",
+    "euthyrox",
+    "liothyronine",
+    "cytomel",
+    "desiccated thyroid",
+    "erfa thyroid",
+    "subclinical hypothyroidism",
+    "hypothyroidie subclinique",
+    "grossesse",
+    "pregnancy",
+    "allaitement",
+    "lactation",
+    "biotine",
+    "biotin",
+    "interactions",
+    "titration",
+    "geriatrie",
+    "myxedema coma",
+    "iode",
+    "selenium",
+    "pl67",
+    "choisir avec soin"
+  ],
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Appeler immédiatement le 911 ou diriger vers le service d’urgence en présence de signes évocateurs d’un coma myxœdémateux (hypothermie, bradycardie sévère, altération de l’état mental, hyponatrémie) ou devant une douleur thoracique aiguë, une arythmie instable ou une insuffisance cardiaque décompensée.",
+      "en": "Dial 911 or transfer immediately to the emergency department for suspected myxedema coma (hypothermia, severe bradycardia, altered mental status, hyponatremia) or for acute chest pain, unstable arrhythmia, or decompensated heart failure."
+    },
+    "infoSanteGuidance": {
+      "fr": "En l’absence de drapeau rouge aigu, orienter le patient vers Info-Santé 811 pour un triage infirmier hors des heures d’ouverture avant une réévaluation médicale ou pharmaceutique.",
+      "en": "When acute emergency features are absent, direct patients to Info-Santé 811 for after-hours nurse triage pending scheduled medical or pharmacist reassessment."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Reconstructed clean-room in original bilingual prose from primary clinical authorities: ATA hypothyroidism (2014), differentiated thyroid cancer (2015), and pregnancy/postpartum (2017) guidelines; CTFPHC screening guideline (2019); Choosing Wisely Canada thyroid testing stewardship; Health Canada DPD and NAM/Health Canada DRI tables; NEJM/JAMA subclinical and drug-thyroid pharmacology reviews; biotin immunoassay literature; and OPQ Bill 67 practice standards.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-08",
+    "reconstructedFromPrimarySources": true
+  },
+  "citations": [
+    {
+      "id": "ata-hypothyroidism-2014",
+      "authority": "American Thyroid Association",
+      "title": "Guidelines for the Treatment of Hypothyroidism (Jonklaas et al., Thyroid 2014;24(12):1670-1751)",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4267409/",
+      "publishedDate": "2014-12-01"
+    },
+    {
+      "id": "ata-pregnancy-2017",
+      "authority": "American Thyroid Association",
+      "title": "2017 Guidelines for Diagnosis and Management of Thyroid Disease During Pregnancy and the Postpartum (Alexander et al., Thyroid 2017;27(3):315-389)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/28056690/",
+      "publishedDate": "2017-03-01"
+    },
+    {
+      "id": "ata-thyroid-cancer-2015",
+      "authority": "American Thyroid Association",
+      "title": "2015 Management Guidelines for Adult Patients with Thyroid Nodules and Differentiated Thyroid Cancer (Haugen et al., Thyroid 2016;26(1):1-133)",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4739132/",
+      "publishedDate": "2016-01-01"
+    },
+    {
+      "id": "ctfphc-screening-2019",
+      "authority": "Canadian Task Force on Preventive Health Care",
+      "title": "Recommendation on screening adults for asymptomatic thyroid dysfunction in primary care (Birtwhistle et al., CMAJ 2019;191(46):E1274-E1280)",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6861143/",
+      "publishedDate": "2019-11-18"
+    },
+    {
+      "id": "cwc-t3t4-toolkit-fr",
+      "authority": "Choisir avec soin / CSEM",
+      "title": "Comprendre la glande thyroïde — Trousse d’outils sur le dosage des hormones thyroïdiennes libres",
+      "url": "https://choisiravecsoin.org/wp-content/uploads/2017/12/CWC_T3T4_Toolkit_V1_FR.pdf",
+      "publishedDate": "2017-12-01"
+    },
+    {
+      "id": "cwc-t3t4-toolkit-en",
+      "authority": "Choosing Wisely Canada / CSEM",
+      "title": "Understand the Gland: A Toolkit for Appropriate Ordering Practices of Free Thyroid Hormone Testing",
+      "url": "https://choosingwiselycanada.org/wp-content/uploads/2017/09/CWC_T3T4_Toolkit_V1.pdf",
+      "publishedDate": "2017-09-01"
+    },
+    {
+      "id": "biondi-subclinical-jama-2019",
+      "authority": "JAMA / PubMed",
+      "title": "Subclinical Hypothyroidism: A Review (Biondi, Cappola, Cooper, JAMA 2019;322(2):153-160)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/31287527/",
+      "publishedDate": "2019-07-09"
+    },
+    {
+      "id": "trust-trial-nejm-2017",
+      "authority": "New England Journal of Medicine / PubMed",
+      "title": "Thyroid Hormone Therapy for Older Adults with Subclinical Hypothyroidism (Stott et al., TRUST Trial, NEJM 2017;376:2534-2544)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/28402245/",
+      "publishedDate": "2017-06-29"
+    },
+    {
+      "id": "biotin-immunoassay-2020",
+      "authority": "Medicine (Baltimore) / PubMed",
+      "title": "Assessment of biotin interference in thyroid function tests across automated immunoassays (Medicine 2020; PMID 32118725)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/32118725/",
+      "publishedDate": "2020-02-01"
+    },
+    {
+      "id": "surks-drugs-thyroid-1995",
+      "authority": "New England Journal of Medicine / PubMed",
+      "title": "Drugs and thyroid function (Surks & Sievert, N Engl J Med 1995;333(25):1688-1694)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/7477223/",
+      "publishedDate": "1995-12-21"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Health Canada",
+      "title": "Drug Product Database (DPD) — Authorized Canadian Thyroid Formulations and Product Monographs",
+      "url": "https://health-products.canada.ca/dpd-bdpp/index-eng.jsp",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "nam-dri-iodine-2001",
+      "authority": "National Academies of Medicine / Health Canada DRI",
+      "title": "Dietary Reference Intakes for Vitamin A, Vitamin K, Arsenic, Boron, Chromium, Copper, Iodine, Iron, Manganese, and Zinc (2001)",
+      "url": "https://www.nationalacademies.org/publications/10026",
+      "publishedDate": "2001-01-09"
+    },
+    {
+      "id": "nam-dri-selenium-2000",
+      "authority": "National Academies of Medicine / Health Canada DRI",
+      "title": "Dietary Reference Intakes for Vitamin C, Vitamin E, Selenium, and Carotenoids (2000)",
+      "url": "https://www.nationalacademies.org/publications/9810",
+      "publishedDate": "2000-04-11"
+    },
+    {
+      "id": "opq-pl67-guide",
+      "authority": "Ordre des pharmaciens du Québec",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/",
+      "publishedDate": "2026-12-08"
+    }
+  ],
+  "diagnosticCriteria": [
+    {
+      "id": "overt-primary-hypothyroidism",
+      "category": "overt-primary",
+      "title": {
+        "fr": "Hypothyroïdie primaire franche",
+        "en": "Overt primary hypothyroidism"
+      },
+      "criteria": {
+        "fr": "Dysfonction intrinsèque de la glande thyroïde entraînant une hausse marquée de la TSH hypophysaire et une baisse de la T4 libre sous la limite inférieure du laboratoire.",
+        "en": "Intrinsic thyroid gland failure causing marked pituitary TSH elevation paired with serum free T4 below the laboratory lower reference limit."
+      },
+      "labThresholds": {
+        "fr": "TSH généralement > 10 mUI/L avec T4 libre inférieure au seuil de référence local (ex. CHUM : TSH 0,38–5,33 mUI/L, T4L 8,0–20,0 pmol/L, T3L 3,6–6,0 pmol/L).",
+        "en": "TSH typically > 10 mIU/L with free T4 below the local reference interval (intervals vary slightly across laboratories, age, and sex)."
+      },
+      "clinicalNotes": {
+        "fr": "La recherche systématique des anticorps anti-TPO demeure inutile au diagnostic; un titre positif oriente toutefois vers une thyroïdite auto-immune (Hashimoto).",
+        "en": "Routine anti-thyroid peroxidase (anti-TPO) testing is unnecessary for diagnosis; positivity indicates autoimmune etiology (Hashimoto thyroiditis)."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "subclinical-hypothyroidism-grades",
+      "category": "subclinical-primary",
+      "title": {
+        "fr": "Hypothyroïdie subclinique — Grade 1 vs Grade 2 et seuils selon l’âge",
+        "en": "Subclinical hypothyroidism — Grade 1 vs Grade 2 and age thresholds"
+      },
+      "criteria": {
+        "fr": "TSH persistante au-dessus de la limite supérieure avec T4 libre normale, confirmée après 2–3 mois pour exclure une variation transitoire. Grade 1 : TSH < 10 mUI/L (~90 % des cas); Grade 2 : TSH >= 10 mUI/L.",
+        "en": "Persistently elevated TSH with normal free T4 confirmed over 2–3 months to exclude transient fluctuations. Grade 1: TSH above ULN to 9.9 mIU/L (~90% of cases); Grade 2: TSH >= 10 mIU/L."
+      },
+      "labThresholds": {
+        "fr": "Grade 1 : TSH de la LSN à 9,9 mUI/L et T4L normale. Grade 2 : TSH >= 10,0 mUI/L et T4L normale (risque accru de progression franche et d’événements cardiovasculaires).",
+        "en": "Grade 1: TSH from ULN to 9.9 mIU/L with normal FT4. Grade 2: TSH >= 10.0 mIU/L with normal FT4 (higher progression and cardiovascular risk)."
+      },
+      "clinicalNotes": {
+        "fr": "Âge < 65 ans : traiter le grade 2; en grade 1, envisager un essai thérapeutique si symptômes nets, anti-TPO positifs ou désir de grossesse. Âge >= 65 ans : éviter le traitement systématique en grade 1 (l’essai TRUST n’a montré aucun gain symptomatique; risque de surdosage).",
+        "en": "Age < 65 yrs: treat Grade 2; in Grade 1 consider a trial if clearly symptomatic, TPOAb+, or planning pregnancy. Age >= 65 yrs: avoid routine LT4 in Grade 1 (TRUST trial showed no symptom benefit; higher over-treatment risk); focus treatment on TSH >= 10 mIU/L."
+      },
+      "citationRef": "biondi-subclinical-jama-2019"
+    },
+    {
+      "id": "secondary-central-hypothyroidism",
+      "category": "central-secondary",
+      "title": {
+        "fr": "Hypothyroïdie secondaire ou centrale",
+        "en": "Secondary (central) hypothyroidism"
+      },
+      "criteria": {
+        "fr": "Défaut hypothalamique ou hypophysaire produisant une T4 libre abaissée accompagnée d’une TSH basse ou faussement normale (non élevée de façon appropriée).",
+        "en": "Pituitary or hypothalamic disorder producing low free T4 paired with low or inappropriately normal serum TSH."
+      },
+      "labThresholds": {
+        "fr": "T4 libre < limite inférieure avec TSH basse ou normale. Exclut l’usage isolé de la TSH pour diagnostiquer ou ajuster le traitement.",
+        "en": "Free T4 below lower reference limit alongside low or normal TSH. TSH alone cannot diagnose or guide titration."
+      },
+      "clinicalNotes": {
+        "fr": "Suivi spécialisé obligatoire (exclusion PL 67). Écarter et corriger une insuffisance surrénalienne centrale avant d’amorcer la lévothyroxine, et suivre ensuite la T4 libre.",
+        "en": "Specialist management required (outside autonomous adjustment). Exclude and treat concurrent central adrenal insufficiency prior to LT4 initiation, then titrate using free T4."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "overt-and-subclinical-hyperthyroidism",
+      "category": "hyperthyroidism",
+      "title": {
+        "fr": "Hyperthyroïdie franche et subclinique (et maladie de Graves)",
+        "en": "Overt and subclinical hyperthyroidism (and Graves disease)"
+      },
+      "criteria": {
+        "fr": "Hyperthyroïdie franche : TSH abaissée et T4 libre (ou T3) élevée. Hyperthyroïdie subclinique : TSH basse avec T4 libre et T3 normales.",
+        "en": "Overt hyperthyroidism: suppressed TSH with elevated free T4 and/or T3. Subclinical hyperthyroidism: low TSH with normal free T4 and T3."
+      },
+      "labThresholds": {
+        "fr": "Si la TSH est abaissée mais la T4 libre demeure normale, mesurer la T3 totale (ou libre) pour repérer une toxicose à T3 ou orienter le diagnostic différentiel.",
+        "en": "When TSH is low yet free T4 is normal, obtain total T3 (or free T3) to detect T3-thyrotoxicosis or guide differential evaluation."
+      },
+      "clinicalNotes": {
+        "fr": "Les anticorps anti-récepteurs de la TSH (TRAK/TRAb) ne sont pas dosés d’emblée en dépistage; leur positivité appuie le diagnostic de maladie de Graves.",
+        "en": "TSH-receptor antibodies (TRAb) are not ordered routinely for initial screening; positivity supports Graves disease."
+      },
+      "citationRef": "cwc-t3t4-toolkit-en"
+    },
+    {
+      "id": "discordant-high-tsh-high-ft4",
+      "category": "discordant-profile",
+      "title": {
+        "fr": "Profil discordant : TSH élevée et T4 libre élevée",
+        "en": "Discordant pattern: elevated TSH with elevated free T4"
+      },
+      "criteria": {
+        "fr": "L’élévation simultanée de la TSH et de la T4 libre impose une révision médicale spécialisée afin de départager artéfact analytique, prise irrégulière de LT4 ou cause centrale rare.",
+        "en": "Simultaneously elevated TSH and free T4 requires specialist assessment to distinguish assay artifact, erratic pre-lab LT4 dosing, or rare central causes."
+      },
+      "labThresholds": {
+        "fr": "TSH > LSN et T4 libre > LSN confirmées après vérification des suppléments (biotine) et de l’observance.",
+        "en": "Both TSH and free T4 above upper reference limits after checking supplement artifacts and adherence."
+      },
+      "clinicalNotes": {
+        "fr": "Principales pistes : interférence de dosage (anticorps hétérophiles, macro-TSH), reprise ponctuelle de comprimés juste avant le prélèvement, adénome thyréotrope ou résistance aux hormones thyroïdiennes.",
+        "en": "Key differentials: immunoassay interference (heterophile antibodies, macro-TSH), acute loading before phlebotomy in non-adherent patients, TSH-secreting pituitary adenoma, or thyroid hormone resistance."
+      },
+      "citationRef": "cwc-t3t4-toolkit-fr"
+    },
+    {
+      "id": "hypothyroidism-symptom-clusters",
+      "category": "clinical-presentation",
+      "title": {
+        "fr": "Manifestations cliniques de l’hypothyroïdie (adulte et personne âgée)",
+        "en": "Clinical presentation of hypothyroidism (general adult vs older adult)"
+      },
+      "criteria": {
+        "fr": "Symptômes usuels : fatigue, asthénie, prise pondérale, frilosité, constipation, ralentissement cognitif, peau sèche, dyspnée d’effort, raucité vocale, œdème facial/périorbital, paresthésies, ménorragies, HTA diastolique, bradycardie, humeur dépressive et somnolence.",
+        "en": "Common features: fatigue, weakness, weight gain, cold intolerance, constipation, cognitive slowing, dry skin, exertional dyspnea, hoarseness, facial/periorbital edema, paresthesias, menorrhagia, diastolic hypertension, bradycardia, low mood, and somnolence."
+      },
+      "clinicalNotes": {
+        "fr": "Autres signes : crampes, myalgies/arthralgies, syndrome du canal carpien, apnée du sommeil, phanères cassants, alopécie, anémie normochrome normocytaire, hyponatrémie, hyperuricémie. Chez l’aîné : confusion, déclin cognitif, ataxie, courbatures diffuses et chutes.",
+        "en": "Additional features: myalgia/arthralgia, carpal tunnel syndrome, sleep apnea, brittle nails/hair, normocytic anemia, hyponatremia, hyperuricemia. Older adults often present atypically with memory decline, confusion, ataxia, diffuse aches, or falls."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "hyperthyroidism-graves-symptom-clusters",
+      "category": "clinical-presentation",
+      "title": {
+        "fr": "Signes d’hyperthyroïdie, de surdosage en LT4 et d’ophtalmopathie de Graves",
+        "en": "Hyperthyroid, over-replacement, and Graves-specific features"
+      },
+      "criteria": {
+        "fr": "Signes adrénergiques et métaboliques : nervosité, palpitations, tremblements, intolérance à la chaleur, diaphorèse, anxiété, insomnie, perte de poids malgré polyphagie, diarrhée, faiblesse musculaire, hyperréflexie, goitre, peau chaude et onycholyse.",
+        "en": "Adrenergic and catabolic signs: nervousness, palpitations, tremor, heat intolerance, diaphoresis, anxiety, insomnia, weight loss despite increased appetite, diarrhea, proximal weakness, hyperreflexia, goiter, warm moist skin, and onycholysis."
+      },
+      "clinicalNotes": {
+        "fr": "Chez l’aîné, tableau souvent fruste (anorexie, palpitations, fibrillation auriculaire). La maladie de Graves ajoute exophtalmie, rétraction/asynergie palpébrale, diplopie, œdème périorbital et myxœdème prétibial; le surdosage chronique en LT4 accroît FA et ostéoporose.",
+        "en": "Older adults may exhibit apathetic signs (anorexia, atrial fibrillation). Graves disease features exophthalmos, lid retraction/lag, diplopia, periorbital edema, and pretibial myxedema; excess LT4 risks AFib, angina, and osteoporosis."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "choosing-wisely-ft4-ft3-rules",
+      "category": "lab-stewardship",
+      "title": {
+        "fr": "Pertinence du dosage de T4 libre et de T3 (Choisir avec soin)",
+        "en": "Appropriate ordering of free T4 and T3 (Choosing Wisely Canada)"
+      },
+      "criteria": {
+        "fr": "Ne pas prescrire la T4 libre ou la T3 pour dépister une dysthyroïdie primaire ni pour ajuster la lévothyroxine dans l’hypothyroïdie primaire connue : la TSH seule suffit grâce au rétrocontrôle hypophysaire sensible.",
+        "en": "Avoid ordering free T4 or T3 to screen for primary thyroid disease or to titrate levothyroxine in known primary hypothyroidism; serum TSH alone provides the most sensitive gauge."
+      },
+      "clinicalNotes": {
+        "fr": "Indications usuelles de T4L/T3 : TSH hors normes au bilan initial, suivi d’antithyroïdiens, suppression post-cancer. Rares indications : suspicion d’atteinte centrale, résistance hormonale ou syndrome de basse T3 en maladie aiguë. Inutile sous extrait desséché ou liothyronine en routine.",
+        "en": "Appropriate FT4/T3 contexts: abnormal initial TSH, monitoring antithyroid drugs in hyperthyroidism, suppressive cancer therapy, or rare central disease, hormone resistance, or non-thyroidal illness. Avoid routine free hormone panels on desiccated thyroid or T3 regimens."
+      },
+      "citationRef": "cwc-t3t4-toolkit-en"
+    },
+    {
+      "id": "ctfphc-asymptomatic-screening",
+      "category": "screening-stewardship",
+      "title": {
+        "fr": "Recommandation contre le dépistage systématique chez l’adulte asymptomatique (GÉCSSP 2019)",
+        "en": "Recommendation against routine screening in asymptomatic adults (CTFPHC 2019)"
+      },
+      "criteria": {
+        "fr": "Recommandation forte contre le dosage systématique de la TSH chez les adultes non enceints de >= 18 ans sans symptômes ni facteurs de risque, faute de bénéfice clinique démontré et devant le risque de surdiagnostic.",
+        "en": "Strong recommendation against routine TSH screening in asymptomatic, non-pregnant adults >= 18 years due to absence of proven clinical benefit and risk of overdiagnosis and lifelong unnecessary treatment."
+      },
+      "clinicalNotes": {
+        "fr": "Ne s’applique pas aux femmes enceintes, aux patients symptomatiques, aux antécédents thyroïdiens/chirurgicaux, à l’irradiation cervicale/iode radioactif, aux atteintes hypophysaires ou à la prise de lithium ou d’amiodarone.",
+        "en": "Excludes pregnancy, symptomatic patients, prior thyroid disease or surgery, radioiodine or head/neck radiation exposure, hypothalamic/pituitary disorders, and thyroid-altering drugs such as lithium or amiodarone."
+      },
+      "citationRef": "ctfphc-screening-2019"
+    }
+  ],
+  "therapeuticTargets": [
+    {
+      "id": "nonpregnant-adult-tsh",
+      "population": {
+        "fr": "Adulte non enceinte (< 70 ans) avec hypothyroïdie primaire",
+        "en": "Non-pregnant adult (< 70 years) with primary hypothyroidism"
+      },
+      "parameter": {
+        "fr": "TSH sérique",
+        "en": "Serum TSH"
+      },
+      "targetRange": {
+        "fr": "0,4 à 4,0 mUI/L (ou selon l’intervalle du laboratoire local; ex. CHUM 0,38–5,33 mUI/L)",
+        "en": "0.4 to 4.0 mIU/L (or local laboratory reference interval; inter-assay ranges vary slightly)"
+      },
+      "rationale": {
+        "fr": "Normalise le métabolisme tissulaire et les symptômes tout en prévenant la fibrillation auriculaire et la perte osseuse liées à une TSH supprimée.",
+        "en": "Restores tissue euthyroidism and relieves symptoms while avoiding atrial fibrillation and bone loss from iatrogenic TSH suppression."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "older-adult-relaxed-tsh",
+      "population": {
+        "fr": "Personne âgée (> 70–80 ans), notamment aîné fragile",
+        "en": "Older adult (> 70–80 years), especially frail seniors"
+      },
+      "parameter": {
+        "fr": "TSH sérique",
+        "en": "Serum TSH"
+      },
+      "targetRange": {
+        "fr": "4,0 à 6,0 mUI/L (cible assouplie si cliniquement approprié)",
+        "en": "4.0 to 6.0 mIU/L (relaxed upper target when clinically appropriate)"
+      },
+      "rationale": {
+        "fr": "La distribution physiologique de la TSH augmente avec l’âge; viser 4–6 mUI/L limite les arythmies, l’ischémie coronarienne et les fractures ostéoporotiques dues au surtraitement.",
+        "en": "Physiologic TSH distribution shifts upward with aging; accepting 4–6 mIU/L reduces atrial fibrillation, myocardial ischemia, and osteoporotic fracture risk from over-replacement."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "pregnancy-trimester-tsh",
+      "population": {
+        "fr": "Femme enceinte sous lévothyroxine",
+        "en": "Pregnant patient receiving levothyroxine"
+      },
+      "parameter": {
+        "fr": "TSH sérique (et T4L au besoin)",
+        "en": "Serum TSH (plus free T4 if indicated)"
+      },
+      "targetRange": {
+        "fr": "1er trimestre : < 2,5 mUI/L (borne inférieure locale maintenue); 2e–3e trimestres : plages trimestrielles locales ou < 3,0 mUI/L",
+        "en": "1st trimester: < 2.5 mIU/L (retaining local lower reference limit); 2nd–3rd trimesters: local trimester intervals or < 3.0 mIU/L"
+      },
+      "rationale": {
+        "fr": "Le développement neurocognitif fœtal dépend du transfert transplacentaire de T4 maternelle au début de la gestation; un déficit expose aux fausses couches et à la prématurité.",
+        "en": "Early fetal neurodevelopment depends on maternal transplacental T4 supply; maternal under-replacement raises miscarriage, preterm birth, and obstetric risk."
+      },
+      "citationRef": "ata-pregnancy-2017"
+    },
+    {
+      "id": "post-thyroid-cancer-high-risk",
+      "population": {
+        "fr": "Cancer différencié de la thyroïde à risque élevé (exclusion — suivi médical spécialisé)",
+        "en": "High-risk differentiated thyroid cancer (MD/specialist exclusion)"
+      },
+      "parameter": {
+        "fr": "TSH sérique suppressive initiale",
+        "en": "Initial suppressive serum TSH"
+      },
+      "targetRange": {
+        "fr": "< 0,1 mUI/L (recommandation forte ATA 2015)",
+        "en": "< 0.1 mIU/L (ATA 2015 strong recommendation)"
+      },
+      "rationale": {
+        "fr": "Réduit la stimulation des cellules tumorales résiduelles sensibles à la TSH; requiert une gestion endocrinologique ou oncologique stricte.",
+        "en": "Suppresses TSH-driven proliferation of residual thyroid carcinoma cells; strictly managed by endocrinology or oncology."
+      },
+      "citationRef": "ata-thyroid-cancer-2015"
+    },
+    {
+      "id": "post-thyroid-cancer-intermediate-risk",
+      "population": {
+        "fr": "Cancer différencié à risque intermédiaire ou faible risque avec Tg détectable (suivi spécialisé)",
+        "en": "Intermediate-risk or low-risk differentiated thyroid cancer with detectable Tg (specialist care)"
+      },
+      "parameter": {
+        "fr": "TSH sérique",
+        "en": "Serum TSH"
+      },
+      "targetRange": {
+        "fr": "0,1 à 0,5 mUI/L",
+        "en": "0.1 to 0.5 mIU/L"
+      },
+      "rationale": {
+        "fr": "Suppression modérée équilibrant le contrôle de récidive et la tolérance cardiovasculaire ou osseuse, déterminée par le spécialiste.",
+        "en": "Moderate TSH suppression balancing recurrence control against cardiac and skeletal safety under specialist oversight."
+      },
+      "citationRef": "ata-thyroid-cancer-2015"
+    },
+    {
+      "id": "post-thyroid-cancer-low-risk",
+      "population": {
+        "fr": "Cancer thyroïdien à faible risque (Tg indétectable ou post-lobectomie — suivi spécialisé)",
+        "en": "Low-risk thyroid cancer (undetectable Tg or post-lobectomy — specialist care)"
+      },
+      "parameter": {
+        "fr": "TSH sérique",
+        "en": "Serum TSH"
+      },
+      "targetRange": {
+        "fr": "0,5 à 2,0 mUI/L (bas de la plage normale)",
+        "en": "0.5 to 2.0 mIU/L (lower end of reference range)"
+      },
+      "rationale": {
+        "fr": "Évite la toxicité cardiaque et osseuse d’une suppression poussée lorsque le risque de récidive est faible; certains patients post-lobectomie maintiennent cette cible sans hormonothérapie.",
+        "en": "Avoids cardiac and skeletal toxicity of deeper suppression when recurrence risk is low; some post-lobectomy patients remain in range without LT4."
+      },
+      "citationRef": "ata-thyroid-cancer-2015"
+    },
+    {
+      "id": "clinical-and-cardiometabolic-parameters",
+      "population": {
+        "fr": "Tout patient traité pour hypothyroïdie",
+        "en": "All patients receiving thyroid replacement therapy"
+      },
+      "parameter": {
+        "fr": "Pression artérielle, bilan lipidique, poids et T4 libre sélective",
+        "en": "Blood pressure, lipid profile, weight, and selective free T4"
+      },
+      "targetRange": {
+        "fr": "Normalisation clinique parallèle à la TSH; T4 libre dosée uniquement si malabsorption, doute d’observance ou cause centrale",
+        "en": "Clinical euthyroidism aligned with target TSH; reserve free T4 for suspected malabsorption, non-adherence, or central disease"
+      },
+      "rationale": {
+        "fr": "L’hypothyroïdie élève la pression diastolique et perturbe les lipides (un surtraitement altère aussi le profil lipidique), tandis que les variations pondérales reflètent parfois une dysthyroïdie.",
+        "en": "Hypothyroidism promotes diastolic hypertension and dyslipidemia (excess therapy also harms lipids), while weight shifts and selective FT4 aid assessment of adherence or malabsorption."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    }
+  ],
+  "pharmacotherapyOptions": [
+    {
+      "id": "levothyroxine-sodium",
+      "drugClass": {
+        "fr": "Hormone thyroïdienne synthétique T4 (monothérapie de référence)",
+        "en": "Synthetic T4 thyroid hormone (standard monotherapy)"
+      },
+      "medicationInn": "Levothyroxine sodium",
+      "brandExamplesCanada": [
+        "Synthroid",
+        "Eltroxin",
+        "Euthyrox"
+      ],
+      "therapyRole": "first-line",
+      "t3T4Ratio": "0:1",
+      "startingDose": {
+        "fr": "Adulte < 50 ans sans MCV : ~1,6 mcg/kg/j (poids idéal). Adulte > 50 ans sans MCV ou < 50 ans avec MCV : 50 mcg/j. MCV > 50 ans ou > 65–70 ans : 12,5–25 mcg/j.",
+        "en": "Adults < 50 yrs without CVD: ~1.6 mcg/kg/day (ideal body weight). > 50 yrs without CVD or < 50 yrs with CVD: 50 mcg/day. > 50 yrs with CVD or > 65–70 yrs: 12.5–25 mcg/day."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Entretien usuel 50–200 mcg/j selon TSH (parfois jusqu’à 300 mcg/j; référer au médecin si > 300 mcg/j requis après vérification de l’absorption).",
+        "en": "Typical maintenance 50–200 mcg/day guided by TSH (up to 300 mcg/day; refer to physician if > 300 mcg/day needed after checking absorption)."
+      },
+      "titrationGuidance": {
+        "fr": "Paliers de 12,5 à 25 mcg/j (ou 25–50 mcg/j chez l’adulte jeune sans MCV) toutes les 6–8 semaines (4–6 semaines si MCV ou âge > 70 ans).",
+        "en": "Titrate in 12.5–25 mcg/day steps (or 25–50 mcg/day in young healthy adults) every 6–8 weeks (4–6 weeks in CAD or age > 70 years)."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement posologique requis en insuffisance rénale.",
+        "en": "No dosage adjustment required in renal impairment."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement posologique requis en insuffisance hépatique.",
+        "en": "No dosage adjustment required in hepatic impairment."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité ou intolérance aux excipients, thyrotoxicose non traitée, infarctus aigu du myocarde, insuffisance surrénalienne non corrigée (risque de crise surrénalienne). En grossesse hyperthyroïdienne sous antithyroïdiens, éviter l’association systématique (« block-and-replace »).",
+        "en": "Hypersensitivity, untreated thyrotoxicosis, acute myocardial infarction, uncorrected adrenal insufficiency (accelerated cortisol clearance risk). Avoid combining with antithyroid drugs during pregnancy."
+      },
+      "adverseEffects": {
+        "fr": "Surdosage : signes d’hyperthyroïdie, palpitations, fibrillation auriculaire (surtout > 60 ans), crise d’angine/infarctus, décompensation respiratoire (MPOC) et perte osseuse.",
+        "en": "Over-replacement: thyrotoxic signs, palpitations, atrial fibrillation (especially > 60 yrs), angina/MI precipitation, respiratory distress in chronic lung disease, and osteoporosis."
+      },
+      "onsetAndPeak": {
+        "fr": "Début d’action clinique : 3–5 jours; pic d’action : 3–4 semaines; demi-vie ~7 jours (équilibre de la TSH à 6–8 semaines).",
+        "en": "Clinical onset: 3–5 days; peak effect: 3–4 weeks; half-life ~7 days (TSH equilibrium at 6–8 weeks)."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisée au Canada en teneurs graduées (12,5 à 300 mcg) et remboursée par la RAMQ. Médicament à indice thérapeutique étroit : maintenir la même marque commerciale.",
+        "en": "Marketed in Canada across fine tablet strengths (12.5–300 mcg) and covered by RAMQ. Narrow therapeutic index drug: maintain consistent manufacturer/brand."
+      },
+      "clinicalPearls": {
+        "fr": "Traitement de premier choix (ATA 2014). Prise à jeun 30–60 min avant le déjeuner (ou au coucher >= 3–4 h post-repas). En grossesse, hausser rapidement la dose hebdomadaire de ~20–30 %.",
+        "en": "First-line gold standard (ATA 2014). Take fasting 30–60 min before breakfast (or bedtime >= 3–4 h post-meal). Increase weekly dose by ~20–30% immediately on pregnancy confirmation."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "liothyronine-sodium",
+      "drugClass": {
+        "fr": "Hormone thyroïdienne synthétique T3 (usage spécialisé ciblé)",
+        "en": "Synthetic T3 thyroid hormone (specialized targeted use)"
+      },
+      "medicationInn": "Liothyronine sodium",
+      "brandExamplesCanada": [
+        "Cytomel"
+      ],
+      "therapyRole": "special-use",
+      "t3T4Ratio": "1:0",
+      "startingDose": {
+        "fr": "Usage réservé aux spécialistes (ex. sevrage bref pré-iode radioactif ou essai combiné T4+T3 à faible dose de 5–12,5 mcg); monographie adulte 25–100 mcg/j mais non recommandée en monothérapie chronique.",
+        "en": "Specialist-directed only (e.g., brief pre-radioiodine preparation or low-dose adjunct trial); product monograph cites 25–100 mcg/day, though routine chronic monotherapy is discouraged."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Plage monographique 25–100 mcg/j; éviter en monothérapie usuelle de l’hypothyroïdie en raison des pics sériques de T3.",
+        "en": "Monograph range 25–100 mcg/day; avoid as standard long-term hypothyroidism monotherapy because of supraphysiologic serum T3 peaks."
+      },
+      "titrationGuidance": {
+        "fr": "Demi-vie courte (~1 jour) compliquant l’interprétation de la TSH; tout ajustement relève d’un endocrinologue.",
+        "en": "Short half-life (~1 day) produces marked serum T3 fluctuations and complicates TSH interpretation; specialist supervision required."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal spécifique établi dans la monographie; surveiller la tolérance clinique.",
+        "en": "No formal renal dose adjustment specified; monitor clinical tolerability."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucune recommandation d’ajustement hépatique spécifique; prudence en atteinte sévère.",
+        "en": "No specific hepatic adjustment stated; use caution in severe hepatic disease."
+      },
+      "contraindications": {
+        "fr": "Infarctus aigu du myocarde, thyrotoxicose non traitée, insuffisance surrénalienne non corrigée, hypersensibilité; éviter en grossesse et chez le coronarien.",
+        "en": "Acute myocardial infarction, untreated thyrotoxicosis, uncorrected adrenal insufficiency, hypersensitivity; avoid in pregnancy and CAD."
+      },
+      "adverseEffects": {
+        "fr": "Pics post-dose rapides causant palpitations, tachycardie, arythmies, angine, anxiété, tremblements et perte osseuse.",
+        "en": "Rapid post-dose peaks causing palpitations, tachycardia, arrhythmias, angina, anxiety, tremor, and bone resorption."
+      },
+      "onsetAndPeak": {
+        "fr": "Début d’action : 2–4 heures; pic d’action : 2–3 jours.",
+        "en": "Onset of action: 2–4 hours; peak effect: 2–3 days."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisée au Canada (comprimés 5 mcg et 25 mcg) et inscrite à la liste régulière de la RAMQ.",
+        "en": "Marketed in Canada (5 mcg and 25 mcg tablets) and listed on the RAMQ formulary."
+      },
+      "clinicalPearls": {
+        "fr": "Utile lorsqu’un début ou une fin d’action rapide est recherché en contexte spécialisé; l’ATA 2014 souligne l’absence de preuve solide de supériorité de la bithérapie T4+T3 systématique.",
+        "en": "Useful when rapid onset/offset is required under specialist care; ATA 2014 finds insufficient consistent evidence supporting routine T4+T3 combination therapy."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "desiccated-thyroid-extract",
+      "drugClass": {
+        "fr": "Extrait thyroïdien porcin desséché (T4 + T3 d’origine animale)",
+        "en": "Desiccated porcine thyroid extract (animal-derived T4 + T3)"
+      },
+      "medicationInn": "Desiccated thyroid extract",
+      "brandExamplesCanada": [
+        "ERFA Thyroid"
+      ],
+      "therapyRole": "not-recommended-first-line",
+      "t3T4Ratio": "1:4.2",
+      "startingDose": {
+        "fr": "Non recommandé d’emblée par l’ATA 2014. Lorsqu’employé par un spécialiste, teneurs canadiennes de 30 mg, 60 mg ou 125 mg/j (60 mg ≈ 38 mcg T4 + 9 mcg T3).",
+        "en": "Not recommended first-line per ATA 2014. When specialist-prescribed, Canadian tablet strengths are 30 mg, 60 mg, and 125 mg/day (60 mg ≈ 38 mcg T4 + 9 mcg T3)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "30 à 125 mg/j usuellement; éviter toute escalade empirique sans suivi spécialisé.",
+        "en": "Typically 30 to 125 mg/day; avoid unmonitored escalation outside specialist oversight."
+      },
+      "titrationGuidance": {
+        "fr": "Le ratio T3:T4 porcin (~1:4,2) est beaucoup plus riche en T3 que la sécrétion humaine (~1:14), entraînant des pics de T3 post-dose; ne pas initier de novo et référer au médecin pour toute réévaluation.",
+        "en": "Porcine T3:T4 ratio (~1:4.2) delivers far more T3 than human physiology (~1:14), producing post-dose T3 surges; avoid de novo initiation and coordinate changes with physician."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal établi; prudence chez l’aîné cardiaque vu les pics de T3.",
+        "en": "No formal renal adjustment established; exercise caution in elderly/cardiac patients due to T3 spikes."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement hépatique établi.",
+        "en": "No formal hepatic adjustment established."
+      },
+      "contraindications": {
+        "fr": "Infarctus aigu, thyrotoxicose, insuffisance surrénalienne non traitée, allergie porcine; contre-indiqué en pratique en grossesse (la T3 ne suffit pas au cerveau fœtal).",
+        "en": "Acute MI, thyrotoxicosis, uncorrected adrenal insufficiency, porcine allergy; avoid during pregnancy (maternal T4 is essential for fetal brain development)."
+      },
+      "adverseEffects": {
+        "fr": "Symptômes hyperthyroïdiens transitoires après la prise (tachycardie, palpitations, anxiété), fibrillation auriculaire et perte osseuse en cas de surdosage.",
+        "en": "Post-dose transient thyrotoxic symptoms (tachycardia, palpitations, anxiety), atrial fibrillation, and bone loss with excess dosing."
+      },
+      "onsetAndPeak": {
+        "fr": "Pics sériques rapides de T3 en quelques heures; équilibre complet à ~3–4 semaines.",
+        "en": "Rapid serum T3 peaks within hours; steady equilibration ~3–4 weeks."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "BIEN commercialisé au Canada (enregistré dans la BDPP de Santé Canada sous Thyroid / ERFA Thyroid 30 mg, 60 mg, 125 mg); non inscrit de façon générale sur la liste régulière de la RAMQ (assurance privée ou exception médicale requise).",
+        "en": "MARKETED in Canada (authorized in Health Canada DPD as Thyroid / ERFA Thyroid 30 mg, 60 mg, 125 mg); not routinely listed as an open regular benefit on RAMQ (relies on private plans or exceptional authorization)."
+      },
+      "clinicalPearls": {
+        "fr": "Rectificatif réglementaire important : ce produit est autorisé au Canada, mais l’ATA 2014 le déconseille en 1re intention en raison du ratio T3:T4 non physiologique, de la variabilité entre lots/absorption et de l’absence de supériorité clinique démontrée.",
+        "en": "Important Canadian accuracy note: desiccated thyroid IS marketed in Canada, yet ATA 2014 advises against routine use due to non-physiologic T3:T4 ratio, lot/absorption variability, and lack of proven benefit over LT4."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "liotrix",
+      "drugClass": {
+        "fr": "Association synthétique fixe T3/T4 (référence théorique non commercialisée au Canada)",
+        "en": "Synthetic fixed T3/T4 combination (reference only; not marketed in Canada)"
+      },
+      "medicationInn": "Liotrix",
+      "brandExamplesCanada": [],
+      "therapyRole": "reference-not-marketed-canada",
+      "t3T4Ratio": "1:4",
+      "startingDose": {
+        "fr": "Non disponible au Canada; teneurs historiques de référence : 3,1/12,5 mcg à 37,5/150 mcg/j (T3/T4).",
+        "en": "Not marketed in Canada; historical reference strengths ranged from 3.1/12.5 mcg up to 37.5/150 mcg/day (T3/T4)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Sans objet au Canada (aucun produit homologué actif dans la BDPP).",
+        "en": "Not applicable in Canada (no active commercial product in Health Canada DPD)."
+      },
+      "titrationGuidance": {
+        "fr": "Si un endocrinologue envisage exceptionnellement une bithérapie T4+T3 au Canada, on utilise la lévothyroxine et la liothyronine en comprimés distincts.",
+        "en": "If an endocrinologist rarely trials T4+T3 therapy in Canada, separate levothyroxine and liothyronine tablets are prescribed instead."
+      },
+      "renalAdjustment": {
+        "fr": "Aucune donnée spécifique d’ajustement rénal.",
+        "en": "No specific renal dosing guidance."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucune donnée spécifique d’ajustement hépatique.",
+        "en": "No specific hepatic dosing guidance."
+      },
+      "contraindications": {
+        "fr": "Identiques aux autres hormones thyroïdiennes (infarctus aigu, thyrotoxicose, insuffisance surrénalienne non traitée).",
+        "en": "Class contraindications: acute MI, thyrotoxicosis, uncorrected adrenal insufficiency."
+      },
+      "adverseEffects": {
+        "fr": "Risque de thyrotoxicose et d’arythmie lié à la fraction fixe de T3.",
+        "en": "Thyrotoxic and arrhythmic adverse effects driven by fixed T3 fraction."
+      },
+      "onsetAndPeak": {
+        "fr": "Cinétique mixte : pic rapide de T3 et plateau lent de T4 sur 3–4 semaines.",
+        "en": "Biphasic kinetics: rapid T3 peak combined with 3–4 week T4 accumulation."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "NON commercialisée au Canada (aucun DIN actif au Canada; non couverte par la RAMQ).",
+        "en": "NOT marketed in Canada (no active Canadian DIN; not RAMQ covered)."
+      },
+      "clinicalPearls": {
+        "fr": "Distinction clé : contrairement à l’extrait thyroïdien desséché (ERFA Thyroid, disponible au Canada), le liotrix synthétique n’est pas commercialisé au Canada et n’offre pas d’avantage établi sur la lévothyroxine.",
+        "en": "Key distinction: unlike desiccated thyroid extract (ERFA Thyroid, marketed in Canada), synthetic liotrix is NOT marketed in Canada and offers no established advantage over levothyroxine."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    }
+  ],
+  "doseEquivalences": [
+    {
+      "id": "t4-t3-desiccated-liotrix-equiv",
+      "summary": {
+        "fr": "Équivalence approximative : 100 mcg de lévothyroxine (T4) ≈ 25 mcg de liothyronine (T3) ≈ 60 mg d’extrait thyroïdien desséché ≈ 12,5 mcg T3 + 50 mcg T4 (liotrix).",
+        "en": "Approximate equivalence: 100 mcg levothyroxine (T4) ≈ 25 mcg liothyronine (T3) ≈ 60 mg desiccated thyroid extract ≈ 12.5 mcg T3 + 50 mcg T4 (liotrix)."
+      },
+      "cautions": {
+        "fr": "Ces équivalences servent uniquement de repère clinique : la T3 provoque des pics rapides, les lots desséchés varient en absorption et tout changement entre préparations exige un contrôle de la TSH (et clinique) après 6–8 semaines.",
+        "en": "Equivalences are rough guides only: T3 produces rapid peaks, desiccated preparations differ in T3:T4 kinetics, and any switch between formulations requires clinical review and repeat TSH in 6–8 weeks."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "iv-to-oral-lt4-equiv",
+      "summary": {
+        "fr": "Équivalence parentérale : la dose intraveineuse de lévothyroxine correspond à environ 75 % de la dose orale habituelle (biodisponibilité orale à jeun d’environ 70–80 %).",
+        "en": "Parenteral equivalence: intravenous levothyroxine dosing equals approximately 75% of the usual oral maintenance dose (reflecting ~70–80% fasting oral bioavailability)."
+      },
+      "cautions": {
+        "fr": "En contexte hospitalier aigu ou de coma myxœdémateux, la voie IV relève exclusivement d’une prise en charge médicale urgente avec surveillance cardiaque et surrénalienne.",
+        "en": "In hospitalized patients or suspected myxedema coma, IV thyroid replacement is strictly physician-managed with cardiac and adrenal monitoring."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    }
+  ],
+  "interactions": [
+    {
+      "id": "absorption-chelators-cations-resins",
+      "category": "absorption",
+      "direction": {
+        "fr": "Diminue fortement l’absorption intestinale de la lévothyroxine",
+        "en": "Markedly decreases intestinal levothyroxine absorption"
+      },
+      "interactingAgents": [
+        "Cholestyramine",
+        "Colestipol",
+        "Colesevelam",
+        "Calcium carbonate / citrate / acetate",
+        "Ferrous sulfate (iron)",
+        "Aluminum / magnesium hydroxide antacids",
+        "Sucralfate",
+        "Sodium polystyrene sulfonate (Kayexalate)",
+        "Oral bisphosphonates",
+        "Sevelamer",
+        "Lanthanum carbonate",
+        "Multivitamins (iron/calcium)",
+        "Activated charcoal"
+      ],
+      "mechanism": {
+        "fr": "Chélation ou adsorption directe dans la lumière digestive (jéjunum/iléon), réduisant la fraction biodisponible de T4 et élevant la TSH.",
+        "en": "Direct intraluminal binding or chelation in the GI tract reduces oral levothyroxine bioavailability and raises TSH."
+      },
+      "clinicalManagement": {
+        "fr": "Espacer la prise d’au moins 4 heures (et idéalement >= 4–6 h pour les séquestrants d’acides biliaires, chélateurs du phosphate ou Kayexalate). Recontrôler la TSH 6–8 semaines après tout ajout ou arrêt.",
+        "en": "Separate administration by at least 4 hours (maximizing separation for bile acid sequestrants, phosphate binders, and Kayexalate). Recheck TSH 6–8 weeks after starting or stopping."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "absorption-acid-suppressants-ppi-vs-h2ra",
+      "category": "absorption",
+      "direction": {
+        "fr": "Diminue la dissolution gastrique des comprimés de lévothyroxine (surtout IPP)",
+        "en": "Impairs gastric tablet dissolution and reduces levothyroxine absorption (primarily PPIs)"
+      },
+      "interactingAgents": [
+        "Omeprazole",
+        "Pantoprazole",
+        "Lansoprazole",
+        "Esomeprazole",
+        "Rabeprazole",
+        "Famotidine (H2RA — lesser clinical effect)",
+        "Ranitidine (historical H2RA)"
+      ],
+      "mechanism": {
+        "fr": "Distinction pharmacologique clé : les inhibiteurs de la pompe à protons (IPP : oméprazole, pantoprazole, lansoprazole) élèvent durablement le pH gastrique et nuisent à la dissolution des comprimés de LT4; les anti-H2 (famotidine) bloquent moins intensément l’acidité et ont un impact clinique moindre.",
+        "en": "Key class distinction: proton pump inhibitors (PPIs such as omeprazole, pantoprazole, lansoprazole) produce sustained hypochlorhydria that impairs tablet LT4 dissolution; H2-receptor antagonists (famotidine) suppress acid more mildly with smaller clinical impact."
+      },
+      "clinicalManagement": {
+        "fr": "Administrer la LT4 à jeun avec de l’eau 60 min avant le déjeuner et distancier l’IPP si possible; vérifier la TSH 6–8 semaines après l’introduction ou la déprescription d’un IPP chronique et ajuster la dose au besoin.",
+        "en": "Take LT4 fasting with water 60 min before breakfast and stagger acid suppressants where practical; check TSH 6–8 weeks after starting or stopping chronic PPI therapy and adjust dose if TSH shifts."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "absorption-raloxifene-cipro-orlistat-tki",
+      "category": "absorption",
+      "direction": {
+        "fr": "Réduit l’absorption ou la biodisponibilité de la lévothyroxine",
+        "en": "Reduces levothyroxine absorption or systemic bioavailability"
+      },
+      "interactingAgents": [
+        "Raloxifene",
+        "Ciprofloxacin",
+        "Orlistat",
+        "Chromium",
+        "Imatinib mesylate",
+        "Sunitinib"
+      ],
+      "mechanism": {
+        "fr": "Réduction de l’absorption digestive (chélation, séquestration lipidique par l’orlistat ou baisse de dissolution) et altération additionnelle du métabolisme ou du transport thyroïdien avec les inhibiteurs de tyrosine kinase.",
+        "en": "Impaired intestinal uptake (binding, lipophilic trapping by orlistat, or altered solubility), plus added deiodinase/clearance effects with tyrosine kinase inhibitors."
+      },
+      "clinicalManagement": {
+        "fr": "Espacer le raloxifène d’au moins 12 heures de la lévothyroxine; espacer ciprofloxacine, orlistat et chrome d’au moins 4 heures. Surveiller la TSH 6–8 semaines après début ou arrêt d’imatinib ou sunitinib.",
+        "en": "Separate raloxifene by at least 12 hours from levothyroxine; separate ciprofloxacin, orlistat, and chromium by >= 4 hours. Monitor TSH 6–8 weeks after initiating or discontinuing imatinib or sunitinib."
+      },
+      "citationRef": "surks-drugs-thyroid-1995"
+    },
+    {
+      "id": "absorption-foods-and-gi-malabsorption",
+      "category": "food-supplement",
+      "direction": {
+        "fr": "Réduit l’absorption orale de la lévothyroxine",
+        "en": "Reduces oral levothyroxine absorption"
+      },
+      "interactingAgents": [
+        "Soy products (tofu, soy beverages, tempeh)",
+        "Espresso and coffee",
+        "High dietary fiber / walnuts",
+        "Calcium-fortified orange juice",
+        "Grapefruit juice",
+        "Celiac disease / bariatric surgery / biliary cirrhosis / achlorhydria"
+      ],
+      "mechanism": {
+        "fr": "Adsorption alimentaire, hausse du pH ou vidange altérée (café, soya, fibres, jus enrichis en calcium), ou perte de surface/d’acidité d’absorption dans la maladie cœliaque, la chirurgie bariatrique, la cirrhose biliaire ou l’achlorhydrie.",
+        "en": "Intraluminal adsorption or altered gastric motility/pH (coffee, soy, fiber, calcium-fortified juice), or reduced jejunoileal absorptive surface/acidity in celiac disease, bariatric bypass, biliary cirrhosis, or achlorhydria."
+      },
+      "clinicalManagement": {
+        "fr": "Prendre la LT4 avec de l’eau pure 60 min (min. 30 min) avant le déjeuner ou au coucher >= 3–4 h après le souper, et espacer le soya de 4 h. Dépister une malabsorption occulte si la TSH reste élevée malgré de fortes doses.",
+        "en": "Administer LT4 with plain water 60 min (min 30 min) before breakfast or at bedtime >= 3–4 h after dinner, separating soy by 4 h. Investigate occult malabsorption if high doses fail to normalize TSH."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "metabolism-hepatic-enzyme-inducers",
+      "category": "metabolism-clearance",
+      "direction": {
+        "fr": "Accélère la clairance hépatique de la thyroxine et augmente le besoin en LT4",
+        "en": "Accelerates hepatic thyroxine clearance and increases LT4 dose requirement"
+      },
+      "interactingAgents": [
+        "Phenobarbital",
+        "Rifampin",
+        "Phenytoin",
+        "Carbamazepine",
+        "Oxcarbazepine",
+        "Primidone",
+        "St. John's wort (millepertuis)",
+        "Sertraline",
+        "Sunitinib / sorafenib",
+        "Quetiapine",
+        "Stavudine",
+        "Nevirapine",
+        "Bexarotene",
+        "Growth hormone"
+      ],
+      "mechanism": {
+        "fr": "Induction des UGT et voies microsomales hépatiques (anticonvulsivants, rifampicine, névirapine, millepertuis), modulation du transport ou suppression rapide de la TSH par le bexarotène et effets sur la clairance/désiodase (ITK, sertraline, quétiapine, hormone de croissance).",
+        "en": "Induction of hepatic UGT glucuronidation and microsomal clearance (anticonvulsants, rifampin, nevirapine, St. John's wort), central TSH suppression (bexarotene), or altered deiodination/clearance (TKIs, sertraline, quetiapine, growth hormone)."
+      },
+      "clinicalManagement": {
+        "fr": "Prévoir un contrôle de la TSH 6 semaines après l’initiation ou l’arrêt de ces agents; majorer souvent la lévothyroxine à l’introduction (et réduire au retrait).",
+        "en": "Recheck TSH 6 weeks after starting or stopping interacting agents; anticipate upward LT4 titration on initiation and downward adjustment upon discontinuation."
+      },
+      "citationRef": "surks-drugs-thyroid-1995"
+    },
+    {
+      "id": "metabolism-hiv-pi-and-hcv-daa",
+      "category": "metabolism-clearance",
+      "direction": {
+        "fr": "Modifie l’exposition à la lévothyroxine (baisse sous IP boostés VIH; variation sous AAD VHC)",
+        "en": "Alters levothyroxine exposure (decreases with boosted HIV PIs; variable shift with HCV DAAs)"
+      },
+      "interactingAgents": [
+        "Ritonavir",
+        "Lopinavir/ritonavir",
+        "Fosamprenavir",
+        "Nelfinavir",
+        "Saquinavir",
+        "Tipranavir",
+        "Paritaprevir / ombitasvir / dasabuvir"
+      ],
+      "mechanism": {
+        "fr": "Les inhibiteurs de protéase du VIH (surtout avec ritonavir) induisent la glucuronidation hépatique (UGT) de la T4, abaissant l’effet de la LT4 et élevant la TSH. À l’inverse, paritaprevir/ombitasvir/dasabuvir inhibent UGT1A1 (pouvant hausser la T4), mais leur association fréquente au ritonavir crée des effets opposés.",
+        "en": "HIV protease inhibitors (especially ritonavir-boosted) induce hepatic UGT glucuronidation, lowering LT4 levels and raising TSH. Conversely, unboosted paritaprevir/ombitasvir/dasabuvir inhibit UGT1A1 (tending to increase T4), while co-formulated ritonavir exerts competing induction."
+      },
+      "clinicalManagement": {
+        "fr": "Surveiller étroitement la TSH durant le premier mois et à 6–8 semaines après le début ou la fin d’un traitement par IP ou AAD (paritaprevir/ombitasvir/dasabuvir), et ajuster la dose de LT4.",
+        "en": "Monitor TSH closely during the first month and at 6–8 weeks after starting or stopping HIV protease inhibitors or HCV DAAs, and titrate levothyroxine accordingly."
+      },
+      "citationRef": "surks-drugs-thyroid-1995"
+    },
+    {
+      "id": "transport-tbg-increase-estrogens-serms",
+      "category": "transport-binding",
+      "direction": {
+        "fr": "Augmente la TBG sérique et accroît les besoins en lévothyroxine",
+        "en": "Increases serum TBG and raises daily levothyroxine requirements"
+      },
+      "interactingAgents": [
+        "Oral estrogens (estradiol, ethinylestradiol, conjugated estrogens, estetrol, estriol, estropipate, mestranol)",
+        "Tibolone",
+        "Tamoxifen",
+        "Raloxifene",
+        "Methadone",
+        "Heroin",
+        "5-Fluorouracil",
+        "Mitotane"
+      ],
+      "mechanism": {
+        "fr": "L’effet hépatique de premier passage des œstrogènes oraux, des SERM, de la méthadone, du 5-FU et du mitotane augmente la synthèse/glycosylation de la TBG, liant davantage de T4 circulante (effet minimal avec l’œstradiol transdermique).",
+        "en": "First-pass hepatic stimulation by oral estrogens, SERMs, methadone, 5-FU, and mitotane raises thyroxine-binding globulin (TBG), expanding the protein-bound pool (minimal with transdermal estradiol)."
+      },
+      "clinicalManagement": {
+        "fr": "Vérifier la TSH 6 semaines après le début, l’arrêt ou la modification d’un œstrogène oral ou d’un SERM; majorer la LT4 à l’instauration et la réduire à l’arrêt (ex. ménopause ou passage transdermique).",
+        "en": "Check TSH 6 weeks after initiating, stopping, or changing oral estrogens or SERMs; anticipate increased LT4 need when starting oral estrogen and reduced need upon cessation or transdermal switch."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "transport-tbg-decrease-and-displacement",
+      "category": "transport-binding",
+      "direction": {
+        "fr": "Diminue la TBG ou déplace la T4 de ses protéines porteuses",
+        "en": "Decreases TBG or displaces T4 from serum binding proteins"
+      },
+      "interactingAgents": [
+        "Androgens / anabolic steroids",
+        "Danazol / nicotinic acid",
+        "High-dose glucocorticoids",
+        "Furosemide (high-dose IV)",
+        "Salicylates",
+        "Mefenamic acid / NSAIDs",
+        "Phenytoin",
+        "Carbamazepine",
+        "Heparin"
+      ],
+      "mechanism": {
+        "fr": "Les androgènes, le danazol et les glucocorticoïdes réduisent la TBG; le furosémide IV à forte dose, les salicylates, les AINS, la phénytoïne, la carbamazépine et l’héparine (via acides gras libres) déplacent la T4 des sites de liaison, perturbant surtout les mesures de T4.",
+        "en": "Androgens, danazol, and glucocorticoids lower TBG; high-dose IV furosemide, salicylates, NSAIDs, phenytoin, carbamazepine, and heparin (via free fatty acids) displace T4 from TBG, distorting free/total T4 assays."
+      },
+      "clinicalManagement": {
+        "fr": "Ne pas modifier hâtivement la LT4 sur une variation isolée de T4 sous héparine, salicylates ou maladie aiguë; contrôler la TSH à 6 semaines si un androgène est amorcé (besoin souvent moindre).",
+        "en": "Avoid reactive dose changes based solely on altered T4 during heparin or salicylate therapy or acute illness; recheck TSH 6 weeks after initiating or stopping androgens."
+      },
+      "citationRef": "surks-drugs-thyroid-1995"
+    },
+    {
+      "id": "thyroid-axis-pituitary-gland-deiodinase",
+      "category": "thyroid-axis",
+      "direction": {
+        "fr": "Altère la sécrétion de TSH, la synthèse thyroïdienne ou la conversion périphérique T4->T3",
+        "en": "Alters pituitary TSH secretion, thyroidal hormone synthesis, or peripheral T4-to-T3 deiodination"
+      },
+      "interactingAgents": [
+        "Amiodarone",
+        "Lithium",
+        "Potassium iodide / kelp / iodinated contrast (ipodate, iopanoic acid)",
+        "Glucocorticoids",
+        "Propylthiouracil / methimazole",
+        "Propranolol / nadolol",
+        "Dopamine / dobutamine / bromocriptine / cabergoline",
+        "Metoclopramide / amphetamines",
+        "Octreotide / lanreotide",
+        "Metformin",
+        "Interferon-alfa / IL-2 / ipilimumab / nivolumab / pembrolizumab / alemtuzumab",
+        "Ethionamide / aminoglutethimide / thalidomide / sulfonylureas / sulfonamides / perchlorate"
+      ],
+      "mechanism": {
+        "fr": "Dopamine, agonistes D2, glucocorticoïdes, analogues de la somatostatine et metformine abaissent la TSH; métoclopramide et amphétamines la haussent; inhibiteurs de points de contrôle immunitaires/interférons/IL-2 causent des thyroïdites; lithium, iode/varech et amiodarone freinent transport/organification d’iode; PTU, amiodarone, propranolol, corticoïdes, contraste iodé et carence en sélénium inhibent la désiodase.",
+        "en": "Dopamine/D2 agonists, glucocorticoids, somatostatin analogs, and metformin suppress TSH; metoclopramide/amphetamines raise TSH; checkpoint inhibitors/interferons/IL-2 induce thyroiditis; lithium, excess iodide/kelp, and amiodarone block iodide transport/organification; PTU, amiodarone, propranolol, steroids, iodinated contrast, and selenium deficiency inhibit peripheral deiodination."
+      },
+      "clinicalManagement": {
+        "fr": "Surveiller régulièrement TSH et T4 libre sous amiodarone, lithium ou immunothérapie (référence médicale fréquente); écarter une cause iatrogène ou centrale avant d’ajuster la LT4.",
+        "en": "Perform scheduled TSH and free T4 monitoring during amiodarone, lithium, or immunotherapy (often requires physician referral); distinguish pituitary suppression or destructive thyroiditis before altering LT4."
+      },
+      "citationRef": "surks-drugs-thyroid-1995"
+    },
+    {
+      "id": "pd-effects-warfarin-antidiabetics-digoxin-theophylline-levodopa",
+      "category": "pharmacodynamic-effect-on-other-drugs",
+      "direction": {
+        "fr": "La lévothyroxine modifie la réponse aux anticoagulants, antidiabétiques, digoxine et théophylline",
+        "en": "Levothyroxine alters clinical response to VKAs, antidiabetics, digoxin, and theophylline"
+      },
+      "interactingAgents": [
+        "Warfarin / dicoumarol / acenocoumarol",
+        "Insulin / oral hypoglycemics",
+        "Digoxin / digitoxin",
+        "Theophylline / aminophylline",
+        "Levodopa"
+      ],
+      "mechanism": {
+        "fr": "Le retour à l’euthyroïdie accélère le catabolisme des facteurs vitamine-K-dépendants (risque d’élévation de l’INR sous warfarine), modifie la sensibilité glycémique, restaure la filtration glomérulaire et les CYP1A2 (réduisant souvent les concentrations de digoxine et de théophylline). La lévodopa peut abaisser transitoirement la TSH à l’initiation.",
+        "en": "Transitioning from hypothyroidism to euthyroidism speeds vitamin K–dependent clotting factor turnover (potentially increasing VKA/warfarin INR), alters insulin/antidiabetic requirements, and restores GFR and CYP1A2 clearance (potentially lowering digoxin and theophylline levels). Levodopa may transiently lower TSH on initiation."
+      },
+      "clinicalManagement": {
+        "fr": "Resserrer le suivi du RNI après amorce ou ajustement notable de LT4 sous warfarine; aviser le patient diabétique de surveiller ses glycémies; réévaluer digoxine et théophylline lors de la correction d’une hypothyroïdie franche.",
+        "en": "Monitor INR more closely after significant LT4 initiation or adjustment on VKAs; counsel patients with diabetes to watch glycemia; reassess digoxin and theophylline efficacy/levels as overt hypothyroidism resolves."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "lab-interference-high-dose-biotin",
+      "category": "lab-assay-interference",
+      "direction": {
+        "fr": "Fausse baisse de la TSH et fausse hausse de T4L/T3L (artéfact de laboratoire)",
+        "en": "Falsely suppresses TSH and falsely elevates FT4/FT3 (assay artifact)"
+      },
+      "interactingAgents": [
+        "High-dose biotin supplements (hair, skin, nail formulas, B-complex)"
+      ],
+      "mechanism": {
+        "fr": "La biotine exogène à forte dose interfère avec les immunoessais automatisés à streptavidine-biotine, simulant biologiquement une hyperthyroïdie malgré un état clinique euthyroïdien.",
+        "en": "Excess exogenous biotin competes in streptavidin-biotin automated immunoassays, creating a biochemical pattern mimicking thyrotoxicosis despite clinical euthyroidism."
+      },
+      "clinicalManagement": {
+        "fr": "Questionner systématiquement sur les suppléments cheveux/ongles et vitamines B; suspendre la biotine >= 48–72 heures avant tout prélèvement thyroïdien et répéter les analyses avant de diminuer la lévothyroxine.",
+        "en": "Routinely screen for hair/nail or B-complex supplements; instruct patients to hold high-dose biotin for >= 48–72 hours prior to venipuncture and repeat labs before reducing levothyroxine."
+      },
+      "citationRef": "biotin-immunoassay-2020"
+    }
+  ],
+  "titrationAndAlgorithms": [
+    {
+      "id": "adult-under-50-no-cvd",
+      "profile": {
+        "fr": "Adulte < 50 ans sans maladie cardiovasculaire",
+        "en": "Adult < 50 years without cardiovascular disease"
+      },
+      "initialDose": {
+        "fr": "1,6 mcg/kg/jour (calculé selon le poids idéal; environ 1,6–1,7 mcg/kg/j selon âge, sexe et TSH initiale).",
+        "en": "1.6 mcg/kg/day based on ideal body weight (~1.6–1.7 mcg/kg/day considering age, sex, and baseline TSH)."
+      },
+      "stepAdjustment": {
+        "fr": "Ajuster par paliers de 25 mcg/jour (25–50 mcg/j selon l’écart à la cible) selon l’échelle posologique standard.",
+        "en": "Adjust in 25 mcg/day steps (25–50 mcg/day depending on degree of TSH deviation) using standard tablet ladder."
+      },
+      "monitoringInterval": {
+        "fr": "Contrôle de la TSH aux 6–8 semaines après tout changement; une fois dans la cible, à 3 mois, puis à 6 mois, puis annuellement.",
+        "en": "Measure TSH every 6–8 weeks after any dose change; once at target, repeat at 3 months, 6 months, and annually thereafter."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Référer au médecin si la dose requise dépasse 300 mcg/j, après 2 ajustements consécutifs sans cible atteinte, ou en cas d’intolérance ou de TSH supprimée.",
+        "en": "Refer to physician if required dose exceeds 300 mcg/day, after 2 consecutive adjustments failing to achieve target, or upon medication intolerance or persistent TSH suppression."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "adult-over-50-no-cvd-or-under-50-cvd",
+      "profile": {
+        "fr": "Adulte > 50 ans sans MCV ou adulte < 50 ans avec MCV stable",
+        "en": "Adult > 50 years without CVD or adult < 50 years with stable CVD"
+      },
+      "initialDose": {
+        "fr": "50 mcg/jour par voie orale.",
+        "en": "50 mcg/day orally."
+      },
+      "stepAdjustment": {
+        "fr": "Ajuster prudemment par paliers de 12,5 à 25 mcg/jour selon la TSH et la tolérance.",
+        "en": "Titrate conservatively in 12.5–25 mcg/day increments or decrements according to TSH and clinical tolerance."
+      },
+      "monitoringInterval": {
+        "fr": "TSH aux 6–8 semaines (4–6 semaines si coronaropathie active ou changement clinique); puis 3 mois, 6 mois et annuellement une fois stable.",
+        "en": "TSH every 6–8 weeks (4–6 weeks if active CAD or clinical shift); then 3 months, 6 months, and annually once stable."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Référer promptement devant angine, palpitations, arythmie nouvelle, 2 échecs de titration ou dose > 300 mcg/jour.",
+        "en": "Refer promptly for angina, palpitations, new arrhythmia, 2 failed titrations, or daily dose exceeding 300 mcg/day."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "older-adult-over-65-70-or-cvd",
+      "profile": {
+        "fr": "Adulte > 50 ans avec MCV ou aîné > 65–70 ans (dont aîné fragile)",
+        "en": "Adult > 50 years with CVD or older adult > 65–70 years (including frail seniors)"
+      },
+      "initialDose": {
+        "fr": "12,5 à 25 mcg/jour (« low-and-slow »; éviter une dose pleine d’emblée même sans MCV connue vu le risque cardiaque accru). Si l’adhésion quotidienne échoue chez un aîné fragile, envisager une prise hebdomadaire supervisée (ou bi-hebdomadaire) après validation médicale.",
+        "en": "12.5 to 25 mcg/day ('low-and-slow'; avoid full replacement up front given higher adverse-event risk). In frail seniors unable to adhere daily, supervised once-weekly or twice-weekly total dosing may be considered if medically appropriate."
+      },
+      "stepAdjustment": {
+        "fr": "Paliers stricts de 12,5 à 25 mcg/jour (privilégier 12,5 mcg si coronaropathie); accepter une TSH de 4–6 mUI/L au-delà de 70–80 ans.",
+        "en": "Conservative 12.5–25 mcg/day steps (prefer 12.5 mcg in CAD); target relaxed 4–6 mIU/L TSH in patients > 70–80 years."
+      },
+      "monitoringInterval": {
+        "fr": "TSH et tolérance cardiaque aux 4–6 semaines durant l’ajustement; puis 3 mois, 6 mois et annuellement.",
+        "en": "TSH and cardiac tolerance check every 4–6 weeks during titration; then 3 months, 6 months, and annually."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Appeler le 911 si douleur thoracique aiguë ou arythmie instable; référer au médecin si angine d’effort, FA nouvelle, insuffisance cardiaque ou échec après 2 paliers.",
+        "en": "Call 911 for acute chest pain or unstable arrhythmia; refer medically for exertional angina, new AFib, worsening heart failure, or failure after 2 adjustment steps."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "complex-exclusions-referral",
+      "profile": {
+        "fr": "Situations complexes justifiant une référence médicale ou spécialisée",
+        "en": "Complex clinical exclusions requiring physician or specialist management"
+      },
+      "initialDose": {
+        "fr": "Ne pas amorcer ni modifier de façon autonome sans évaluation médicale ou expertise périnatale/endocrinologique dédiée.",
+        "en": "Do not initiate or independently escalate outside dedicated physician, obstetric, or endocrinology co-management."
+      },
+      "stepAdjustment": {
+        "fr": "Ajustement guidé par le médecin traitant ou le spécialiste selon la pathologie sous-jacente.",
+        "en": "Physician- or specialist-directed titration aligned with underlying pathology."
+      },
+      "monitoringInterval": {
+        "fr": "Selon le plan spécialisé (ex. q 4 semaines en grossesse, bilan T4L en atteinte centrale).",
+        "en": "Per specialist schedule (e.g., q4wk in pregnancy, free T4 monitoring in central disease)."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Exclusions/références : hypersensibilité, thyrotoxicose, insuffisance surrénalienne, angine active ou IM < 3 mois, FA, hospitalisation < 2 mois, grossesse sans expertise dédiée, post-partum < 6 sem., cancer thyroïdien actif, post-iode radioactif < 6 mois, autre thyroïdopathie < 1 an, lithium/amiodarone, TSH < LIN, 2 échecs de cible, dose > 300 mcg/j ou intolérance.",
+        "en": "Refer for: LT4 hypersensitivity, thyrotoxicosis, adrenal insufficiency, symptomatic angina or MI < 3 mo, AFib, hospitalization < 2 mo, pregnancy without dedicated experience, postpartum < 6 wk, thyroid cancer, post-radioiodine < 6 mo, newly diagnosed thyroiditis < 1 yr, lithium/amiodarone, suppressed TSH, 2 missed targets, dose > 300 mcg/day, or intolerance."
+      },
+      "citationRef": "opq-pl67-guide"
+    }
+  ],
+  "doseStepLadder": [
+    {
+      "currentDose": "25 mcg",
+      "nextStepUp": "50 mcg",
+      "context": "adult-standard"
+    },
+    {
+      "currentDose": "50 mcg",
+      "nextStepUp": "75 mcg",
+      "context": "adult-standard"
+    },
+    {
+      "currentDose": "75 mcg",
+      "nextStepUp": "88 mcg",
+      "context": "adult-standard"
+    },
+    {
+      "currentDose": "88 mcg",
+      "nextStepUp": "100 mcg",
+      "context": "adult-standard"
+    },
+    {
+      "currentDose": "100 mcg",
+      "nextStepUp": "112 mcg",
+      "context": "adult-standard"
+    },
+    {
+      "currentDose": "112 mcg",
+      "nextStepUp": "125 mcg",
+      "context": "adult-standard"
+    },
+    {
+      "currentDose": "125 mcg",
+      "nextStepUp": "137 mcg",
+      "context": "adult-standard"
+    },
+    {
+      "currentDose": "137 mcg",
+      "nextStepUp": "150 mcg",
+      "context": "adult-standard"
+    },
+    {
+      "currentDose": "150 mcg",
+      "nextStepUp": "175 mcg",
+      "context": "adult-standard"
+    },
+    {
+      "currentDose": "175 mcg",
+      "nextStepUp": "200 mcg",
+      "context": "adult-standard"
+    },
+    {
+      "currentDose": "200 mcg",
+      "nextStepUp": "225 mcg",
+      "context": "adult-standard"
+    },
+    {
+      "currentDose": "225 mcg",
+      "nextStepUp": "250 mcg",
+      "context": "adult-standard"
+    },
+    {
+      "currentDose": "250 mcg",
+      "nextStepUp": "275 mcg",
+      "context": "adult-standard"
+    },
+    {
+      "currentDose": "275 mcg",
+      "nextStepUp": "300 mcg",
+      "context": "adult-standard"
+    },
+    {
+      "currentDose": "300 mcg",
+      "nextStepUp": "Refer to physician",
+      "context": "adult-standard-ceiling",
+      "note": {
+        "fr": "Au-delà de 300 mcg/jour, évaluer l’observance, les interactions et la malabsorption (cœliaquie, H. pylori) et référer au médecin.",
+        "en": "Above 300 mcg/day, reassess adherence, drug/food spacing, and malabsorption (celiac, H. pylori) and refer to physician."
+      }
+    },
+    {
+      "currentDose": "25 mcg",
+      "nextStepUp": "50 mcg",
+      "context": "pregnancy-empiric-25pct",
+      "note": {
+        "fr": "+25 % calculé : 31 mcg -> palier pratique de 50 mcg/j (ou +2 comprimés/semaine) dès confirmation de grossesse, puis TSH à 4 sem.",
+        "en": "+25% calculated 31 mcg -> practical 50 mcg/day (or +2 extra tablets/week) upon pregnancy confirmation, then 4-week TSH."
+      }
+    },
+    {
+      "currentDose": "50 mcg",
+      "nextStepUp": "75 mcg",
+      "context": "pregnancy-empiric-25pct",
+      "note": {
+        "fr": "+25 % calculé : 62,5 mcg -> palier pratique de 75 mcg/j (ou +2 comprimés/semaine), puis ajustement selon TSH à 4 sem.",
+        "en": "+25% calculated 62.5 mcg -> practical 75 mcg/day (or +2 extra tablets/week), refined by 4-week TSH."
+      }
+    },
+    {
+      "currentDose": "75 mcg",
+      "nextStepUp": "100 mcg",
+      "context": "pregnancy-empiric-25pct",
+      "note": {
+        "fr": "+25 % calculé : 93,75 mcg -> palier pratique de 100 mcg/j (ou +2 comprimés/semaine).",
+        "en": "+25% calculated 93.75 mcg -> practical 100 mcg/day (or +2 extra tablets/week)."
+      }
+    },
+    {
+      "currentDose": "88 mcg",
+      "nextStepUp": "112 mcg",
+      "context": "pregnancy-empiric-25pct",
+      "note": {
+        "fr": "+25 % calculé : 110 mcg -> palier pratique de 112 mcg/j.",
+        "en": "+25% calculated 110 mcg -> practical 112 mcg/day."
+      }
+    },
+    {
+      "currentDose": "100 mcg",
+      "nextStepUp": "125 mcg",
+      "context": "pregnancy-empiric-25pct",
+      "note": {
+        "fr": "+25 % calculé : 125 mcg -> palier pratique de 125 mcg/j.",
+        "en": "+25% calculated 125 mcg -> practical 125 mcg/day."
+      }
+    },
+    {
+      "currentDose": "112 mcg",
+      "nextStepUp": "150 mcg",
+      "context": "pregnancy-empiric-25pct",
+      "note": {
+        "fr": "+25 % calculé : 140 mcg -> palier pratique de 150 mcg/j (ou +2 comprimés/semaine).",
+        "en": "+25% calculated 140 mcg -> practical 150 mcg/day (or +2 extra tablets/week)."
+      }
+    },
+    {
+      "currentDose": "125 mcg",
+      "nextStepUp": "150 mcg",
+      "context": "pregnancy-empiric-25pct",
+      "note": {
+        "fr": "+25 % calculé : 156 mcg -> palier pratique de 150 mcg/j (ou +2 comprimés/semaine), puis ajuster selon TSH à 4 sem.",
+        "en": "+25% calculated 156 mcg -> practical 150 mcg/day (or +2 extra tablets/week), refined by 4-week TSH."
+      }
+    },
+    {
+      "currentDose": "150 mcg",
+      "nextStepUp": "200 mcg",
+      "context": "pregnancy-empiric-25pct",
+      "note": {
+        "fr": "+25 % calculé : 187,5–190 mcg -> palier pratique de 200 mcg/j (ou +2 comprimés/semaine), puis ajuster selon TSH à 4 sem.",
+        "en": "+25% calculated 187.5–190 mcg -> practical 200 mcg/day (or +2 extra tablets/week), refined by 4-week TSH."
+      }
+    }
+  ],
+  "monitoringSchedule": [
+    {
+      "id": "titration-general-adult-6-8wk",
+      "phase": {
+        "fr": "Titration initiale ou post-ajustement (adulte usuel)",
+        "en": "Initial or post-adjustment titration (general adult)"
+      },
+      "parameters": {
+        "fr": "TSH sérique (ajouter T4 libre uniquement si suspicion de malabsorption, défaut d’observance ou cause centrale); symptômes cliniques.",
+        "en": "Serum TSH (add free T4 only if malabsorption, non-adherence, or central cause suspected); symptom review."
+      },
+      "interval": {
+        "fr": "Aux 6 à 8 semaines après chaque modification posologique.",
+        "en": "Every 6 to 8 weeks after any dose modification."
+      },
+      "actionThresholds": {
+        "fr": "TSH > cible : vérifier prise à jeun/interactions puis hausser de 12,5–25 mcg/j (ou 25–50 mcg chez l’adulte jeune sans MCV). TSH < cible : vérifier biotine puis réduire de 12,5–25 mcg/j.",
+        "en": "TSH above target: verify fasting/interactions then step up 12.5–25 mcg/day (25–50 mcg if young without CVD). TSH below target: exclude biotin then reduce by 12.5–25 mcg/day."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "titration-cardiac-or-elderly-4-6wk",
+      "phase": {
+        "fr": "Titration prudente (MCV > 50 ans ou adulte > 70 ans)",
+        "en": "Cautious titration (CAD > 50 years or older adult > 70 years)"
+      },
+      "parameters": {
+        "fr": "TSH sérique, tolérance cardiaque (angine, palpitations, fréquence/rythme cardiaque), pression artérielle.",
+        "en": "Serum TSH, cardiac tolerability (angina, palpitations, heart rate/rhythm), and blood pressure."
+      },
+      "interval": {
+        "fr": "Aux 4 à 6 semaines durant l’ajustement.",
+        "en": "Every 4 to 6 weeks during active titration."
+      },
+      "actionThresholds": {
+        "fr": "Hausser par paliers de 12,5 mcg/j si TSH dépasse la cible individualisée (4–6 mUI/L chez l’aîné très âgé); interrompre et référer devant tout symptôme angineux ou arythmique.",
+        "en": "Step up strictly in 12.5 mcg/day increments if TSH exceeds individualized target (4–6 mIU/L in frail seniors); pause escalation and refer for angina or arrhythmia."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "stable-maintenance-stepped-schedule",
+      "phase": {
+        "fr": "Phase de maintien après atteinte de la cible",
+        "en": "Stable maintenance phase after target attainment"
+      },
+      "parameters": {
+        "fr": "TSH sérique, symptômes, poids corporel, pression artérielle et bilan lipidique périodique.",
+        "en": "Serum TSH, symptom status, body weight, blood pressure, and periodic lipid profile."
+      },
+      "interval": {
+        "fr": "Contrôle à 3 mois, puis à 6 mois si toujours dans la cible, puis une fois par an.",
+        "en": "Repeat at 3 months, then at 6 months if still in target, then annually thereafter."
+      },
+      "actionThresholds": {
+        "fr": "Si TSH stable et patient euthyroïdien, maintenir dose et marque; si TSH normale avec symptômes persistants, doser T4L sélective, vérifier l’adhésion et évaluer d’autres diagnostics.",
+        "en": "Maintain unchanged dose and brand if TSH and clinical status are stable; if symptoms persist despite normal TSH, assess adherence, selective FT4, and medical differentials."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "trigger-driven-retest-6wk",
+      "phase": {
+        "fr": "Contrôle déclenché par changement clinique ou interaction",
+        "en": "Trigger-driven reassessment for clinical change or interaction"
+      },
+      "parameters": {
+        "fr": "TSH sérique (et T4 libre au besoin).",
+        "en": "Serum TSH (and free T4 if indicated)."
+      },
+      "interval": {
+        "fr": "6 semaines (ou 4–6 sem. si interaction majeure) après ajout/arrêt d’un médicament interactif, variation pondérale marquée, ménopause ou changement de marque.",
+        "en": "6 weeks (4–6 weeks for major interactors) after starting/stopping interacting drugs, substantial weight change, menopause transition, or brand switch."
+      },
+      "actionThresholds": {
+        "fr": "Adapter la posologie de lévothyroxine selon l’écart de TSH après vérification du maintien de l’espacement posologique.",
+        "en": "Adjust levothyroxine dose according to TSH shift once administration spacing is verified."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "pregnancy-and-postpartum-monitoring",
+      "phase": {
+        "fr": "Grossesse et post-partum",
+        "en": "Pregnancy and postpartum monitoring"
+      },
+      "parameters": {
+        "fr": "TSH sérique (avec T4 libre au diagnostic ou en hyperthyroïdie sous antithyroïdiens).",
+        "en": "Serum TSH (with free T4 at baseline or q2–4wk when managing hyperthyroidism on antithyroid drugs)."
+      },
+      "interval": {
+        "fr": "Immédiatement à la confirmation de grossesse, puis aux 4 semaines jusqu’à mi-grossesse, au moins une fois vers 30 semaines, puis 6 semaines post-partum.",
+        "en": "Immediately on pregnancy confirmation, every 4 weeks through mid-pregnancy, at least once near 30 weeks, and 6 weeks postpartum."
+      },
+      "actionThresholds": {
+        "fr": "Maintenir la TSH dans les plages trimestrielles (< 2,5 mUI/L au 1er trimestre); reprendre la posologie antérieure à la conception immédiatement après la naissance et contrôler à 6 semaines.",
+        "en": "Maintain trimester-specific TSH (< 2.5 mIU/L in 1st trimester); step down to pre-pregnancy dose the day after delivery and recheck at 6 weeks."
+      },
+      "citationRef": "ata-pregnancy-2017"
+    }
+  ],
+  "specialPopulations": [
+    {
+      "id": "pregnancy-preexisting-hypothyroidism",
+      "population": {
+        "fr": "Grossesse chez une patiente déjà traitée par lévothyroxine",
+        "en": "Pregnancy in patients with pre-existing treated hypothyroidism"
+      },
+      "recommendations": {
+        "fr": "Majorer immédiatement l’apport hebdomadaire d’environ 20–30 % dès confirmation de la grossesse (ex. +2 comprimés par semaine ou +25 % selon l’échelle pratique), demander une TSH/T4L urgente et suivre la TSH aux 4 semaines jusqu’à mi-grossesse (cible 1er trimestre < 2,5 mUI/L).",
+        "en": "Empirically raise weekly levothyroxine by ~20–30% immediately upon pregnancy confirmation (e.g., +2 extra tablets/week or ~+25% step-up), order urgent TSH/FT4, and monitor q4wk through mid-pregnancy (1st-trimester target < 2.5 mIU/L)."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Ne pas majorer empiriquement si la TSH est déjà abaissée (< 0,4 mUI/L) sans avis médical. Espacer >= 4 heures des vitamines prénatales riches en fer ou calcium et conserver la même marque commerciale.",
+        "en": "Withhold empiric escalation if baseline TSH is already suppressed (< 0.4 mIU/L) pending physician/OB review. Separate prenatal iron/calcium by >= 4 hours and maintain identical brand."
+      },
+      "citationRef": "ata-pregnancy-2017"
+    },
+    {
+      "id": "pregnancy-subclinical-and-screening-ata2017",
+      "population": {
+        "fr": "Dépistage ciblé et hypothyroïdie subclinique découverte en grossesse (ATA 2017)",
+        "en": "Targeted case-finding and newly detected subclinical hypothyroidism in pregnancy (ATA 2017)"
+      },
+      "recommendations": {
+        "fr": "L’ATA 2017 privilégie un dépistage ciblé des patientes à haut risque (antécédent/anticorps thyroïdiens, > 30 ans, diabète type 1/auto-immunité, pertes fœtales/prématurité, obésité sévère, irradiation, amiodarone/lithium) plutôt qu’un dépistage universel. Stratification anti-TPO : traiter si TSH > 10 mUI/L ou si TSH 4,0–10,0 mUI/L + anti-TPO+ (recommandation forte); envisager si TSH 2,5–4,0 + anti-TPO+ ou 4,0–10,0 anti-TPO- (faible); ne pas traiter si TSH < 4,0 et anti-TPO-. Dose initiale usuelle ~1 mcg/kg/j ou 50 mcg/j.",
+        "en": "ATA 2017 favors targeted high-risk case-finding (prior thyroid disease/TPOAb, age > 30, type 1 diabetes/autoimmunity, miscarriage/preterm history, BMI >= 40, neck radiation, lithium/amiodarone) over universal screening. TPO stratification: strongly treat if TSH > 10 mIU/L or TSH 4.0–10.0 + TPOAb+; consider if TSH 2.5–4.0 + TPOAb+ or 4.0–10.0 TPOAb- (weak); do not treat if TSH < 4.0 and TPOAb-. Typical start ~1 mcg/kg/day or 50 mcg/day."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Évaluation et amorce thérapeutique devant être coordonnées avec le médecin traitant ou l’obstétricien.",
+        "en": "Diagnosis and new initiation during pregnancy require coordination with the obstetrician or treating physician."
+      },
+      "citationRef": "ata-pregnancy-2017"
+    },
+    {
+      "id": "postpartum-stepdown-and-thyroiditis",
+      "population": {
+        "fr": "Post-partum et thyroïdite du post-partum",
+        "en": "Postpartum dose step-down and postpartum thyroiditis"
+      },
+      "recommendations": {
+        "fr": "Chez la majorité des patientes traitées avant la grossesse, reprendre la posologie antérieure à la conception dans les 24 heures suivant la naissance et vérifier la TSH à 6 semaines post-partum. Si la LT4 a été débutée uniquement pour une forme subclinique légère en grossesse (<= 50 mcg/j), envisager son arrêt après la naissance avec contrôle de la TSH à 6 semaines.",
+        "en": "In most patients with pre-pregnancy hypothyroidism, return to the pre-pregnancy LT4 dose the day after delivery and recheck TSH at 6 weeks postpartum. If initiated solely for mild gestational subclinical elevation (<= 50 mcg/day), consider discontinuing at delivery with 6-week TSH reassessment."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Les femmes porteuses d’anti-TPO présentent un risque élevé (33–50 %) de thyroïdite du post-partum (phase hyperthyroïdienne transitoire puis hypothyroïdienne); référer si post-partum < 6 semaines avec instabilité.",
+        "en": "TPOAb-positive women carry a 33–50% risk of postpartum thyroiditis (biphasic hyperthyroid then hypothyroid course); refer unstable cases within 6 weeks postpartum."
+      },
+      "citationRef": "ata-pregnancy-2017"
+    },
+    {
+      "id": "pregnancy-hyperthyroidism-and-lactation",
+      "population": {
+        "fr": "Hyperthyroïdie en grossesse et compatibilité avec l’allaitement",
+        "en": "Hyperthyroidism in pregnancy and lactation safety"
+      },
+      "recommendations": {
+        "fr": "Hyperthyroïdie maternelle : le propylthiouracile (PTU) est privilégié au 1er trimestre (évite l’embryopathie au méthimazole), puis le passage au méthimazole est envisagé aux 2e–3e trimestres (limite l’hépatotoxicité du PTU), à la dose minimale efficace en suivant la T4 libre aux 2–4 sem. Allaitement : la lévothyroxine est compatible, et le PTU comme le méthimazole à doses modérées sont compatibles.",
+        "en": "Maternal hyperthyroidism: propylthiouracil (PTU) is preferred during the 1st trimester (avoiding methimazole embryopathy), with consideration to switch to methimazole in the 2nd/3rd trimesters (reducing PTU hepatotoxicity), titrated q2–4wk by FT4 at the lowest effective dose. Lactation: levothyroxine is fully compatible, and both PTU and methimazole are compatible at usual moderate doses."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Le passage transplacentaire des anticorps stimulants maternels expose le fœtus et le nouveau-né à l’hyperthyroïdie néonatale; éviter l’association antithyroïdien + LT4 en grossesse et surveiller la thyroïde du nourrisson si fortes doses d’antithyroïdiens.",
+        "en": "Transplacental maternal TRAb places fetus/neonate at risk for neonatal thyrotoxicosis; avoid block-and-replace regimens in pregnancy and monitor infant thyroid function if high antithyroid doses are needed during lactation."
+      },
+      "citationRef": "ata-pregnancy-2017"
+    },
+    {
+      "id": "frail-older-adults-and-cad",
+      "population": {
+        "fr": "Personnes âgées fragiles (>= 70–80 ans) et coronaropathie",
+        "en": "Frail older adults (>= 70–80 years) and coronary artery disease"
+      },
+      "recommendations": {
+        "fr": "Amorce « low-and-slow » à 12,5–25 mcg/j avec paliers prudents de 12,5 mcg aux 4–6 semaines, cible assouplie à 4–6 mUI/L, et abstention fréquente devant une hypothyroïdie subclinique grade 1 asymptomatique (essai TRUST).",
+        "en": "Start low-and-slow (12.5–25 mcg/day) with 12.5 mcg steps q4–6wk, accept a 4–6 mIU/L TSH target, and avoid treating mild Grade 1 subclinical hypothyroidism lacking symptoms (TRUST trial)."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Éviter toute suppression iatrogène de la TSH (risque majeur de fibrillation auriculaire, angine et fracture); surveillance étroite en cas de coronaropathie ou infarctus récent (< 3 mois = exclusion).",
+        "en": "Prevent iatrogenic TSH suppression (AFib, angina, fracture risk); recent MI (< 3 months) or unstable angina requires specialist medical management."
+      },
+      "citationRef": "trust-trial-nejm-2017"
+    }
+  ],
+  "nonPharmacologicAndCounseling": [
+    {
+      "id": "fasting-administration-routine",
+      "topic": {
+        "fr": "Prise à jeun, moment optimal et constance quotidienne",
+        "en": "Fasting administration timing and consistent daily routine"
+      },
+      "guidance": {
+        "fr": "Environ 70–80 % de la dose orale est absorbée dans le jéjunum et l’iléon en milieu gastrique acide à jeun. Prendre le comprimé avec un grand verre d’eau 60 minutes (au moins 30 min) avant le déjeuner, ou de façon constante au coucher >= 3–4 heures après le dernier repas.",
+        "en": "Roughly 70–80% of oral LT4 is absorbed in the jejunum and ileum under acidic fasting conditions. Take with a full glass of water 60 minutes (at least 30 min) before breakfast, or consistently at bedtime >= 3–4 hours after the last meal."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Évite les fluctuations de TSH liées aux aliments, au café et aux cations divalents (espacement >= 4 h pour fer, calcium, antiacides, soya et fibres).",
+        "en": "Prevents food-, coffee-, and cation-driven TSH variability (separate iron, calcium, antacids, soy, and fiber supplements by >= 4 hours)."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "brand-consistency-and-biotin-stop",
+      "topic": {
+        "fr": "Constance de la marque commerciale et arrêt temporaire de la biotine",
+        "en": "Consistent manufacturer brand and pre-lab biotin washout"
+      },
+      "guidance": {
+        "fr": "Conserver toujours la même marque de lévothyroxine (ou recontrôler la TSH 6–8 semaines après toute substitution). Cesser les suppléments contenant de la biotine à haute dose (cheveux, peau, ongles) au moins 48 à 72 heures avant chaque prise de sang thyroïdienne.",
+        "en": "Maintain the exact same levothyroxine brand consistently (or recheck TSH 6–8 weeks after any unavoidable switch). Hold high-dose biotin supplements (hair/skin/nails) for >= 48–72 hours before any thyroid blood test."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Prévient les faux résultats d’hyperthyroïdie induits par la biotine et les déséquilibres liés aux écarts de biodisponibilité.",
+        "en": "Prevents biotin-induced false-hyperthyroid lab results and bioequivalence fluctuations."
+      },
+      "citationRef": "biotin-immunoassay-2020"
+    },
+    {
+      "id": "symptom-resolution-timeline",
+      "topic": {
+        "fr": "Délai réaliste de disparition des symptômes et suivi annuel",
+        "en": "Expected symptom recovery timeline and ongoing monitoring"
+      },
+      "guidance": {
+        "fr": "Expliquer au patient que l’amélioration clinique est progressive : le traitement est généralement chronique et requiert une analyse sanguine au moins une fois par année une fois la posologie stabilisée.",
+        "en": "Counsel patients that symptom improvement is gradual: lifelong maintenance therapy typically requires at least annual TSH testing once dose stabilization is achieved."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "La fatigue s’atténue souvent dès 1 à 2 semaines et la plupart des symptômes sur quelques semaines; la faiblesse musculaire et les signes cutanés peuvent exiger 3 à 6 mois malgré une TSH normale.",
+        "en": "Fatigue often starts easing within 1–2 weeks and most symptoms improve over several weeks, whereas muscle weakness and skin/hair recovery can take 3–6 months despite normalized TSH."
+      },
+      "citationRef": "ata-hypothyroidism-2014"
+    },
+    {
+      "id": "dri-iodine-selenium-evidence",
+      "topic": {
+        "fr": "Micronutriments thyroïdiens selon les ANREF (Santé Canada / NAM)",
+        "en": "Evidence-based iodine and selenium intakes (Health Canada / NAM DRIs)"
+      },
+      "guidance": {
+        "fr": "Apports nutritionnels recommandés (ANREF) — Iode : 150 mcg/j chez l’adulte, 220 mcg/j en grossesse, 290 mcg/j en allaitement (AMT 1 100 mcg/j). Sélénium : 55 mcg/j chez l’adulte, 60 mcg/j en grossesse, 70 mcg/j en allaitement (AMT 400 mcg/j). Une alimentation variée (sel iodé, poissons, œufs, produits laitiers, noix) couvre ces besoins sans supplémentation excessive.",
+        "en": "Recommended Dietary Allowances (DRIs) — Iodine: 150 mcg/day adults, 220 mcg/day pregnancy, 290 mcg/day lactation (UL 1,100 mcg/day). Selenium: 55 mcg/day adults, 60 mcg/day pregnancy, 70 mcg/day lactation (UL 400 mcg/day). Balanced diets cover these targets; avoid megadose kelp or iodine supplements that can worsen thyroid dysfunction."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Évite autant la carence que l’excès d’iode (effets Wolff-Chaikoff/Jod-Basedow); les apports nutritionnels ne remplacent jamais la lévothyroxine.",
+        "en": "Prevents both deficiency and iodine-excess thyroid disruption; dietary micronutrients never replace levothyroxine replacement therapy."
+      },
+      "citationRef": "nam-dri-iodine-2001"
+    },
+    {
+      "id": "cruciferous-vegetables-and-diet-myths",
+      "topic": {
+        "fr": "Légumes crucifères, soya et hygiène de vie globale",
+        "en": "Cruciferous vegetables, soy timing, and general nutrition counseling"
+      },
+      "guidance": {
+        "fr": "Une consommation habituelle de légumes crucifères cuits (brocoli, chou-fleur, choux de Bruxelles, chou frisé, navet) est sécuritaire lorsque l’apport en iode est adéquat (la cuisson inactive les précurseurs goitrogènes). Espacer les aliments concentrés en soya de 4 h et éviter les diètes restrictives ou suppléments non validés prétendant guérir l’hypothyroïdie.",
+        "en": "Normal dietary consumption of cooked cruciferous vegetables (broccoli, cauliflower, Brussels sprouts, kale, turnip) is safe when iodine intake is adequate, as cooking inactivates goitrogen precursors. Separate concentrated soy foods by 4 h and discourage restrictive or unproven thyroid-cure diets."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Une alimentation équilibrée limitant sucres simples et gras saturés soutient la gestion pondérale et le bilan lipidique parallèlement au traitement hormonal.",
+        "en": "Balanced nutrition moderating refined sugars and excess saturated fats supports healthy weight and lipid control alongside hormone replacement."
+      },
+      "citationRef": "nam-dri-selenium-2000"
+    }
+  ],
+  "publicPatientResources": [
+    {
+      "id": "tfc-hypothyroidism-fr",
+      "authority": "Fondation canadienne de la Thyroïde",
+      "title": {
+        "fr": "Hypothyroïdie et thérapie de remplacement de la thyroïde",
+        "en": "Hypothyroidism and thyroid replacement therapy (French guide)"
+      },
+      "url": "https://thyroid.ca/hypothyroidie/?lang=fr"
+    },
+    {
+      "id": "tfc-hypothyroidism-en",
+      "authority": "Thyroid Foundation of Canada",
+      "title": {
+        "fr": "Hypothyroïdie — fiche d’information pour les patients (anglais)",
+        "en": "Hypothyroidism — Patient Information Guide"
+      },
+      "url": "https://thyroid.ca/hypothyroidism/"
+    },
+    {
+      "id": "tfc-patient-guides-fr",
+      "authority": "Fondation canadienne de la Thyroïde",
+      "title": {
+        "fr": "Guides éducatifs complets pour les patients sur les maladies thyroïdiennes",
+        "en": "Comprehensive Thyroid Disease Patient Guides (French)"
+      },
+      "url": "https://thyroid.ca/maladie-de-la-thyroide/guides-pour-les-patients/?lang=fr"
+    },
+    {
+      "id": "ata-patient-biotin",
+      "authority": "American Thyroid Association",
+      "title": {
+        "fr": "Suppléments de biotine et interférence avec les analyses thyroïdiennes (anglais)",
+        "en": "Biotin Supplement Interference in Thyroid Function Tests"
+      },
+      "url": "https://www.thyroid.org/patient-thyroid-information/ct-for-patients/december-2018/vol-11-issue-12-p-3-4/"
+    },
+    {
+      "id": "chusj-pregnancy-hypo-fr",
+      "authority": "CHU Sainte-Justine",
+      "title": {
+        "fr": "Hypothyroïdie et grossesse — information pour les patientes",
+        "en": "Hypothyroidism During Pregnancy — Maternal Information (French)"
+      },
+      "url": "https://www.chusj.org/fr/soins-services/C/complications-de-grossesse/complications-mere/Complications/Hypothyroidie"
+    },
+    {
+      "id": "ctfphc-public-screening",
+      "authority": "Canadian Task Force on Preventive Health Care",
+      "title": {
+        "fr": "Dysfonctionnement thyroïdien asymptomatique — information sur le dépistage",
+        "en": "Screening Adults for Asymptomatic Thyroid Dysfunction — Guideline Summary"
+      },
+      "url": "https://canadiantaskforce.ca/guidelines/published-guidelines/asymptomatic-thyroid-dysfunction/"
+    }
+  ],
+  "externalCatalogRefs": [
+    "sante-canada-base-de-donnees-sur-les-produits-pharmaceutiques-dpd",
+    "ramq-portail-pharmaciens-et-listes-des-medicaments",
+    "opq-ordre-des-pharmaciens-du-quebec",
+    "opq-pratique-professionnelle"
+  ]
+}

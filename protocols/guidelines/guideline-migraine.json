@@ -1,0 +1,2725 @@
+{
+  "schemaVersion": "pharmasoins-guideline-v1",
+  "id": "migraine",
+  "title": {
+    "fr": "Ligne directrice clinique — Migraine : crise aiguë, prophylaxie et populations particulières",
+    "en": "Clinical Practice Guideline — Migraine: Acute Attack, Prevention, and Special Populations"
+  },
+  "conditionName": {
+    "fr": "Migraine avec ou sans aura, migraine chronique et céphalée par abus médicamenteux",
+    "en": "Migraine with or without aura, chronic migraine, and medication-overuse headache"
+  },
+  "clinicalDomains": [
+    "neurologie",
+    "douleur-chronique",
+    "sante-feminine",
+    "pediatrie",
+    "geriatrie"
+  ],
+  "relatedProtocolIds": [
+    "chronic-migraine"
+  ],
+  "framework": "chronic-guideline",
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-08",
+  "summary": {
+    "fr": "Synthèse bilingue originale sur la migraine de l’adulte et de l’enfant : critères ICHD-3, dépistage SNNOOP10 des céphalées secondaires, traitement de la crise (AINS, triptans, gépants, antiémétiques), prophylaxie (bêta-bloquants, amitriptyline, topiramate, candésartan, flunarizine, toxine botulique, anti-CGRP), règle de réponse de 50 % à 8–12 semaines, sevrage de la CAM, grossesse, allaitement, aînés et mesures non pharmacologiques.",
+    "en": "Original bilingual synthesis on adult and pediatric migraine: ICHD-3 criteria, SNNOOP10 screening for secondary headache, acute therapy (NSAIDs, triptans, gepants, antiemetics), prevention (beta-blockers, amitriptyline, topiramate, candesartan, flunarizine, botulinum toxin, anti-CGRP agents), the 50% response rule at 8–12 weeks, MOH withdrawal, pregnancy, lactation, older adults, and non-drug measures."
+  },
+  "keywords": [
+    "migraine",
+    "migraine avec aura",
+    "migraine with aura",
+    "aura migraineuse",
+    "triptan",
+    "sumatriptan",
+    "rizatriptan",
+    "eletriptan",
+    "almotriptan",
+    "zolmitriptan",
+    "naratriptan",
+    "gepant",
+    "rimegepant",
+    "ubrogepant",
+    "atogepant",
+    "lasmiditan",
+    "anti-cgrp",
+    "erenumab",
+    "galcanezumab",
+    "fremanezumab",
+    "eptinezumab",
+    "propranolol",
+    "amitriptyline",
+    "topiramate",
+    "candesartan",
+    "flunarizine",
+    "onabotulinumtoxinA",
+    "migraine chronique",
+    "chronic migraine",
+    "cephalée par abus médicamenteux",
+    "medication-overuse headache",
+    "snnoop10",
+    "ichd-3",
+    "status migrainosus",
+    "migraine vestibulaire",
+    "vestibular migraine",
+    "migraine menstruelle",
+    "menstrual migraine",
+    "grossesse",
+    "pregnancy",
+    "allaitement",
+    "lactation",
+    "ramq"
+  ],
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer le 911 ou faire transporter immédiatement à l’urgence devant une céphalée en coup de tonnerre (pic en moins d’une minute), des signes d’AVC (déficit focal, trouble du langage, asymétrie faciale), une fièvre avec raideur de nuque ou purpura, un œdème papillaire, des convulsions, une confusion, une céphalée après un traumatisme crânien ou un état de mal migraineux de plus de 72 heures avec déshydratation ou aggravation.",
+      "en": "Call 911 or arrange immediate transfer to the emergency department for thunderclap headache (peak within one minute), stroke signs (focal deficit, speech disturbance, facial asymmetry), fever with neck stiffness or purpura, papilledema, seizures, confusion, headache after head trauma, or status migrainosus lasting over 72 hours with dehydration or worsening."
+    },
+    "infoSanteGuidance": {
+      "fr": "En l’absence de drapeau rouge, orienter vers Info-Santé 811 pour un triage infirmier, une question sur un effet indésirable ou un besoin de rendez-vous; 811 ne remplace pas l’évaluation médicale d’une céphalée nouvelle ou atypique.",
+      "en": "When no red flag is present, direct patients to Info-Santé 811 for nurse triage, advice on an adverse effect, or help obtaining an appointment; 811 does not replace medical assessment of a new or atypical headache."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Written from scratch in original French and English prose; no sentence, table row, heading order, or branding from any third-party toolkit was reproduced. Every statement was rebuilt and checked against primary literature verified individually: ICHD-3 (PMID 29368949), Canadian Headache Society acute (PMID 23968886) and prevention (PMID 39506371, PMID 22683887) guidelines, AHS 2021 consensus (PMID 34160823), SNNOOP10 (PMID 30587518), PREEMPT trials, EHF CGRP guideline (PMID 35690723), AAN pediatric guidance, plus Health Canada DPD and RAMQ listings for Canadian availability.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-08",
+    "reconstructedFromPrimarySources": true
+  },
+  "citations": [
+    {
+      "id": "ichd3",
+      "authority": "International Headache Society / Cephalalgia",
+      "title": "The International Classification of Headache Disorders, 3rd edition (ICHD-3), Cephalalgia 2018;38(1):1-211 (PMID 29368949)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/29368949/",
+      "publishedDate": "2018-01-01"
+    },
+    {
+      "id": "chs-acute-2013",
+      "authority": "Canadian Headache Society / Can J Neurol Sci",
+      "title": "Canadian Headache Society Guideline: acute drug therapy for migraine headache (Worthington I et al., Can J Neurol Sci 2013;40(5 Suppl 3):S1-S80; PMID 23968886)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/23968886/",
+      "publishedDate": "2013-09-01"
+    },
+    {
+      "id": "chs-prevention-2025",
+      "authority": "Canadian Headache Society / Can J Neurol Sci",
+      "title": "Updated Canadian Headache Society Migraine Prevention Guideline with Systematic Review and Meta-analysis (Medrea I et al., Can J Neurol Sci 2025;52(3):450-472; PMID 39506371)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/39506371/",
+      "publishedDate": "2025-05-01"
+    },
+    {
+      "id": "chs-prevention-2012",
+      "authority": "Canadian Headache Society / Can J Neurol Sci",
+      "title": "Canadian Headache Society guideline for migraine prophylaxis (Pringsheim T et al., Can J Neurol Sci 2012;39(2 Suppl 2):S1-S59; PMID 22683887)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/22683887/",
+      "publishedDate": "2012-03-01"
+    },
+    {
+      "id": "ahs-2021",
+      "authority": "American Headache Society / Headache",
+      "title": "The American Headache Society Consensus Statement: Update on integrating new migraine treatments into clinical practice (Ailani J et al., Headache 2021;61(7):1021-1039; PMID 34160823)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/34160823/",
+      "publishedDate": "2021-07-01"
+    },
+    {
+      "id": "snnoop10",
+      "authority": "American Academy of Neurology / Neurology",
+      "title": "Red and orange flags for secondary headaches in clinical practice: SNNOOP10 list (Do TP et al., Neurology 2019;92(3):134-144; PMID 30587518)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/30587518/",
+      "publishedDate": "2019-01-15"
+    },
+    {
+      "id": "preempt-1",
+      "authority": "International Headache Society / Cephalalgia",
+      "title": "OnabotulinumtoxinA for treatment of chronic migraine: results from the double-blind phase of PREEMPT 1 (Aurora SK et al., Cephalalgia 2010;30(7):793-803; PMID 20647170)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/20647170/",
+      "publishedDate": "2010-07-01"
+    },
+    {
+      "id": "preempt-2",
+      "authority": "International Headache Society / Cephalalgia",
+      "title": "OnabotulinumtoxinA for treatment of chronic migraine: results from the double-blind phase of PREEMPT 2 (Diener HC et al., Cephalalgia 2010;30(7):804-814; PMID 20647171)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/20647171/",
+      "publishedDate": "2010-07-01"
+    },
+    {
+      "id": "chs-emergency-2015",
+      "authority": "Canadian Headache Society / Cephalalgia",
+      "title": "Canadian Headache Society systematic review and recommendations on the treatment of migraine pain in emergency settings (Orr SL et al., Cephalalgia 2015;35(3):271-284; PMID 24875925)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/24875925/",
+      "publishedDate": "2015-03-01"
+    },
+    {
+      "id": "ihs-neuromodulation-2025",
+      "authority": "International Headache Society / Cephalalgia",
+      "title": "IHS evidence-based guidelines on non-invasive neuromodulation devices for acute and preventive migraine treatment, Cephalalgia 2025;45(10) (PMID 41117312)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/41117312/",
+      "publishedDate": "2025-10-01"
+    },
+    {
+      "id": "aan-pediatric-prevention-2019",
+      "authority": "American Academy of Neurology / Neurology",
+      "title": "Practice guideline update summary: Pharmacologic treatment for pediatric migraine prevention (Oskoui M et al., Neurology 2019;93(11):500-509; PMID 31413170)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/31413170/",
+      "publishedDate": "2019-09-10"
+    },
+    {
+      "id": "aan-pediatric-acute-2019",
+      "authority": "American Academy of Neurology / Headache",
+      "title": "Practice guideline update summary: Acute treatment of migraine in children and adolescents (Oskoui M et al., Headache 2019;59(8):1158-1173; PMID 31529481)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/31529481/",
+      "publishedDate": "2019-09-10"
+    },
+    {
+      "id": "ehf-cgrp-2022",
+      "authority": "European Headache Federation / J Headache Pain",
+      "title": "European Headache Federation guideline on monoclonal antibodies targeting the CGRP pathway for migraine prevention, 2022 update (J Headache Pain 2022;23:67; PMID 35690723)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/35690723/",
+      "publishedDate": "2022-06-13"
+    },
+    {
+      "id": "candesartan-2003",
+      "authority": "JAMA / PubMed",
+      "title": "Prophylactic treatment of migraine with an angiotensin II receptor blocker: a randomized controlled trial (Tronvik E et al., JAMA 2003;289(1):65-69; PMID 12503978)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/12503978/",
+      "publishedDate": "2003-01-01"
+    },
+    {
+      "id": "vestibular-migraine-2022",
+      "authority": "Bárány Society / International Headache Society",
+      "title": "Vestibular migraine: diagnostic criteria (J Vestib Res 2022;32(1):1-6; PMID 34719447)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/34719447/",
+      "publishedDate": "2022-01-01"
+    },
+    {
+      "id": "etns-2013",
+      "authority": "American Academy of Neurology / Neurology",
+      "title": "Migraine prevention with a supraorbital transcutaneous stimulator: a randomized controlled trial (Schoenen J et al., Neurology 2013;80(8):697-704; PMID 23390177)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/23390177/",
+      "publishedDate": "2013-02-26"
+    },
+    {
+      "id": "pregnancy-lactation-2025",
+      "authority": "International Headache Society / Cephalalgia",
+      "title": "Migraine management during pregnancy, breastfeeding and in women planning pregnancy, Cephalalgia 2025;45 (PMID 41263702)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/41263702/",
+      "publishedDate": "2025-01-01"
+    },
+    {
+      "id": "menstrual-migraine-2024",
+      "authority": "J Headache Pain / PubMed",
+      "title": "Acute and preventive treatment of menstrual migraine: a meta-analysis (J Headache Pain 2024;25:143; PMID 39227797)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/39227797/",
+      "publishedDate": "2024-08-01"
+    },
+    {
+      "id": "cwc-headache-2020",
+      "authority": "Choosing Wisely Canada / Canadian Headache Society",
+      "title": "Headache Recommendations — Four Tests and Treatments to Question (last updated July 2020)",
+      "url": "https://choosingwiselycanada.org/recommendation/headache/",
+      "publishedDate": "2020-07-01"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Health Canada",
+      "title": "Drug Product Database (DPD) — Canadian product monographs for antimigraine drugs",
+      "url": "https://health-products.canada.ca/dpd-bdpp/index-eng.jsp",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "ramq-liste",
+      "authority": "RAMQ",
+      "title": "Liste des médicaments et médicaments d’exception — section professionnels pharmaciens",
+      "url": "https://www.ramq.gouv.qc.ca/fr/professionnels/pharmaciens/medicaments",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "lactmed",
+      "authority": "NIH / NLM LactMed",
+      "title": "Drugs and Lactation Database (LactMed) — antimigraine drug records",
+      "url": "https://www.ncbi.nlm.nih.gov/books/NBK501922/",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "chs-portal",
+      "authority": "Canadian Headache Society",
+      "title": "Canadian Headache Society — clinical resources and patient information",
+      "url": "https://www.headachesociety.ca/",
+      "publishedDate": "2025-01-01"
+    }
+  ],
+  "diagnosticCriteria": [
+    {
+      "id": "migraine-without-aura",
+      "category": "ichd3-criteria",
+      "title": {
+        "fr": "Migraine sans aura (ICHD-3, 1.1)",
+        "en": "Migraine without aura (ICHD-3, 1.1)"
+      },
+      "criteria": {
+        "fr": "Au moins cinq crises de 4 à 72 heures non traitées, comportant au moins deux traits parmi : topographie unilatérale, qualité pulsatile, intensité modérée ou forte, aggravation par l’activité physique ordinaire. Au moins un symptôme accompagnateur est requis : nausée ou vomissement, ou bien photo-phonophobie.",
+        "en": "At least five attacks lasting 4 to 72 hours untreated, with at least two of: unilateral location, pulsating quality, moderate or severe intensity, aggravation by ordinary physical activity. At least one associated symptom is required: nausea or vomiting, or photophobia and phonophobia."
+      },
+      "clinicalNotes": {
+        "fr": "Quatre crises seulement ou un seul trait présent : le diagnostic formel n’est pas rempli, mais une prise en charge pragmatique peut débuter si le tableau est typique et qu’aucun drapeau rouge n’existe.",
+        "en": "Only four attacks or a single qualifying feature means formal criteria are unmet; pragmatic care may still start when the pattern is typical and no red flag is present."
+      },
+      "citationRef": "ichd3"
+    },
+    {
+      "id": "migraine-with-aura",
+      "category": "ichd3-criteria",
+      "title": {
+        "fr": "Migraine avec aura (ICHD-3, 1.2)",
+        "en": "Migraine with aura (ICHD-3, 1.2)"
+      },
+      "criteria": {
+        "fr": "Au moins deux crises avec un ou plusieurs symptômes d’aura entièrement réversibles (visuels, sensitifs, langagiers, moteurs, du tronc cérébral ou rétiniens), dont au moins trois des éléments suivants : progression sur 5 minutes ou plus, succession de symptômes, durée individuelle de 5 à 60 minutes, caractère unilatéral, caractère positif, céphalée dans les 60 minutes.",
+        "en": "At least two attacks with one or more fully reversible aura symptoms (visual, sensory, speech, motor, brainstem, or retinal) plus at least three of: gradual spread over 5 minutes or more, successive symptoms, individual duration of 5 to 60 minutes, unilateral feature, positive feature, and headache within 60 minutes."
+      },
+      "clinicalNotes": {
+        "fr": "Une aura motrice ou du tronc cérébral exige une évaluation médicale et contre-indique les triptans et les ergots; une aura prolongée ou un déficit persistant imposent l’imagerie et l’exclusion d’un AIT.",
+        "en": "Motor or brainstem aura requires medical assessment and contraindicates triptans and ergots; prolonged aura or persistent deficit warrants imaging and exclusion of TIA."
+      },
+      "citationRef": "ichd3"
+    },
+    {
+      "id": "chronic-migraine",
+      "category": "ichd3-criteria",
+      "title": {
+        "fr": "Migraine chronique (ICHD-3, 1.3)",
+        "en": "Chronic migraine (ICHD-3, 1.3)"
+      },
+      "criteria": {
+        "fr": "Céphalée présente au moins 15 jours par mois depuis plus de trois mois, dont au moins 8 jours avec des caractéristiques migraineuses (crise complète ou réponse aux triptans). Le journal de céphalées sert de preuve documentaire.",
+        "en": "Headache on at least 15 days per month for more than three months, of which at least 8 days have migraine features (full attack or relief with a triptan). The headache diary provides the documentary evidence."
+      },
+      "clinicalNotes": {
+        "fr": "La migraine chronique coexiste souvent avec la céphalée par abus médicamenteux : les deux diagnostics doivent être posés et traités ensemble, sans attendre le sevrage pour débuter une prophylaxie.",
+        "en": "Chronic migraine frequently coexists with medication-overuse headache: both diagnoses should be made and managed together, without delaying prevention until withdrawal is complete."
+      },
+      "citationRef": "ichd3"
+    },
+    {
+      "id": "medication-overuse-headache",
+      "category": "ichd3-criteria",
+      "title": {
+        "fr": "Céphalée par abus médicamenteux (ICHD-3, 8.2)",
+        "en": "Medication-overuse headache (ICHD-3, 8.2)"
+      },
+      "criteria": {
+        "fr": "Céphalée au moins 15 jours par mois chez une personne ayant déjà une céphalée primaire, avec consommation excessive depuis plus de trois mois : triptans, ergots, opioïdes ou analgésiques combinés au moins 10 jours par mois, ou analgésiques simples au moins 15 jours par mois.",
+        "en": "Headache on at least 15 days per month in a person with a pre-existing primary headache, with overuse for more than three months: triptans, ergots, opioids, or combination analgesics on at least 10 days per month, or simple analgesics on at least 15 days per month."
+      },
+      "clinicalNotes": {
+        "fr": "Le diagnostic se confirme par l’amélioration après arrêt de l’agent surutilisé; les analgésiques combinés contenant de la caféine, de la codéine ou du butalbital sont les plus fortement associés.",
+        "en": "The diagnosis is supported by improvement after stopping the overused agent; combination analgesics containing caffeine, codeine, or butalbital carry the strongest association."
+      },
+      "citationRef": "ichd3"
+    },
+    {
+      "id": "status-migrainosus",
+      "category": "ichd3-criteria",
+      "title": {
+        "fr": "État de mal migraineux (ICHD-3, 1.4.1)",
+        "en": "Status migrainosus (ICHD-3, 1.4.1)"
+      },
+      "criteria": {
+        "fr": "Crise migraineuse invalidante qui se prolonge au-delà de 72 heures, avec ou sans traitement, et qui n’est pas attribuable à une autre pathologie. Une céphalée nouvelle ou différente impose l’exclusion d’une cause secondaire.",
+        "en": "A debilitating migraine attack lasting more than 72 hours, with or without treatment, and not attributable to another disorder. A new or different headache requires exclusion of a secondary cause."
+      },
+      "clinicalNotes": {
+        "fr": "Rechercher déshydratation, infection, thrombose veineuse cérébrale, dissection et AVC; adresser à l’urgence (911 si signes neurologiques) pour hydratation, antiémétiques et analgésie parentérale.",
+        "en": "Screen for dehydration, infection, cerebral venous thrombosis, dissection, and stroke; send to the emergency department (911 if neurologic signs) for hydration, antiemetics, and parenteral analgesia."
+      },
+      "citationRef": "ichd3"
+    },
+    {
+      "id": "snnoop10-red-flags",
+      "category": "red-flags",
+      "title": {
+        "fr": "Drapeaux rouges SNNOOP10 et céphalée secondaire",
+        "en": "SNNOOP10 red flags and secondary headache"
+      },
+      "criteria": {
+        "fr": "Rechercher systématiquement : symptômes systémiques, néoplasie, déficit neurologique, début brutal en coup de tonnerre, âge supérieur à 50 ans, changement de profil, positionnel, déclenché par Valsalva, œdème papillaire, grossesse ou post-partum, douleur oculaire, traumatisme, immunodépression et abus d’antalgiques.",
+        "en": "Systematically screen for: systemic symptoms, neoplasm, neurologic deficit, sudden thunderclap onset, age over 50, pattern change, positional headache, Valsalva trigger, papilledema, pregnancy or postpartum, painful eye, trauma, immune deficiency, and analgesic overuse."
+      },
+      "clinicalNotes": {
+        "fr": "Un seul drapeau rouge suffit à justifier une évaluation médicale; plusieurs drapeaux ou un examen neurologique anormal augmentent fortement la probabilité d’une lésion et imposent une imagerie urgente.",
+        "en": "A single red flag justifies medical assessment; multiple flags or an abnormal neurologic examination markedly raise the probability of structural disease and mandate urgent imaging."
+      },
+      "citationRef": "snnoop10"
+    },
+    {
+      "id": "imaging-and-referral-indications",
+      "category": "workup",
+      "title": {
+        "fr": "Quand imager et quand référer",
+        "en": "When to image and when to refer"
+      },
+      "criteria": {
+        "fr": "Réserver la neuro-imagerie à une céphalée atypique, à un drapeau rouge, à un déficit neurologique, à une modification récente du profil ou à une progression malgré le traitement. Une migraine épisodique typique avec examen normal ne justifie pas d’imagerie.",
+        "en": "Reserve neuroimaging for atypical headache, a red flag, a neurologic deficit, a recent change in pattern, or progression despite treatment. Typical episodic migraine with a normal examination does not justify imaging."
+      },
+      "clinicalNotes": {
+        "fr": "Référer en neurologie si migraine hémiplégique, aura du tronc cérébral, migraine réfractaire à deux classes, état de mal récurrent, migraine de novo après 50 ans ou doute diagnostique persistant.",
+        "en": "Refer to neurology for hemiplegic migraine, brainstem aura, migraine refractory to two classes, recurrent status migrainosus, new migraine after age 50, or persistent diagnostic uncertainty."
+      },
+      "citationRef": "cwc-headache-2020"
+    },
+    {
+      "id": "menstrual-migraine",
+      "category": "ichd3-criteria",
+      "title": {
+        "fr": "Migraine menstruelle (ICHD-3, annexe 1.3.3)",
+        "en": "Menstrual migraine (ICHD-3, appendix 1.3.3)"
+      },
+      "criteria": {
+        "fr": "Migraine sans aura survenant le premier jour des règles plus ou moins deux jours, dans au moins deux cycles sur trois, et à aucun autre moment du cycle pour la forme pure. La forme liée aux règles associe aussi des crises hors menstruation.",
+        "en": "Migraine without aura occurring on day 1 of menses plus or minus 2 days, in at least two of three cycles, and at no other time in the pure form. The menstrually related form also includes attacks outside menses."
+      },
+      "clinicalNotes": {
+        "fr": "La forme périmenstruelle répond parfois à une prophylaxie courte de 5 à 6 jours; l’aura impose de réévaluer la contraception œstrogénique combinée.",
+        "en": "The perimenstrual form may respond to short prophylaxis over 5 to 6 days; aura requires reassessment of combined estrogen contraception."
+      },
+      "citationRef": "ichd3"
+    },
+    {
+      "id": "vestibular-migraine",
+      "category": "ichd3-criteria",
+      "title": {
+        "fr": "Migraine vestibulaire (critères Bárány/IHS)",
+        "en": "Vestibular migraine (Bárány/IHS criteria)"
+      },
+      "criteria": {
+        "fr": "Au moins cinq épisodes de symptômes vestibulaires d’intensité modérée à sévère durant de 5 minutes à 72 heures, chez une personne ayant des antécédents de migraine, avec des traits migraineux pendant au moins la moitié des épisodes et sans meilleure explication.",
+        "en": "At least five episodes of moderate to severe vestibular symptoms lasting 5 minutes to 72 hours, in a person with a migraine history, with migraine features during at least half of the episodes and no better explanation."
+      },
+      "clinicalNotes": {
+        "fr": "Le diagnostic différentiel inclut le vertige positionnel paroxystique bénin, la maladie de Ménière et un AVC de la fosse postérieure; une audiométrie et une imagerie ciblée peuvent être nécessaires.",
+        "en": "The differential includes benign paroxysmal positional vertigo, Ménière disease, and posterior fossa stroke; audiometry and targeted imaging may be required."
+      },
+      "citationRef": "vestibular-migraine-2022"
+    }
+  ],
+  "therapeuticTargets": [
+    {
+      "id": "acute-pain-freedom",
+      "population": {
+        "fr": "Adulte ou adolescent avec crise migraineuse aiguë",
+        "en": "Adult or adolescent with an acute migraine attack"
+      },
+      "parameter": {
+        "fr": "Liberté de douleur et retour au fonctionnement",
+        "en": "Pain freedom and return to function"
+      },
+      "targetRange": {
+        "fr": "Douleur absente 2 heures après la prise et soulagement maintenu à 24 heures, sans recours à une deuxième classe d’analgésique",
+        "en": "No pain 2 hours after dosing with relief sustained at 24 hours, without needing a second analgesic class"
+      },
+      "rationale": {
+        "fr": "Ce critère est celui des essais pivots et des recommandations; une réponse insuffisante à 2 heures doit faire changer de stratégie (dose, voie, association) plutôt que répéter indéfiniment la même molécule.",
+        "en": "This endpoint is used in pivotal trials and guidance; inadequate response at 2 hours should prompt a strategy change (dose, route, combination) rather than indefinite repetition of the same agent."
+      },
+      "citationRef": "ahs-2021"
+    },
+    {
+      "id": "prevention-50-percent",
+      "population": {
+        "fr": "Migraine épisodique ou chronique débutant une prophylaxie",
+        "en": "Episodic or chronic migraine starting preventive therapy"
+      },
+      "parameter": {
+        "fr": "Jours de migraine par mois",
+        "en": "Monthly migraine days"
+      },
+      "targetRange": {
+        "fr": "Réduction d’au moins 50 % après 8 à 12 semaines à la dose cible, avec amélioration du fonctionnement",
+        "en": "At least 50% reduction after 8 to 12 weeks at target dose, together with improved function"
+      },
+      "rationale": {
+        "fr": "Le seuil de 50 % est le critère de réponse utilisé par la Société canadienne des céphalées et les essais de prophylaxie; en deçà, on change de classe ou on réévalue le diagnostic.",
+        "en": "The 50% threshold is the response criterion used by the Canadian Headache Society and prevention trials; below it, switch class or revisit the diagnosis."
+      },
+      "citationRef": "chs-prevention-2025"
+    },
+    {
+      "id": "chronic-migraine-disability",
+      "population": {
+        "fr": "Migraine chronique avec retentissement fonctionnel",
+        "en": "Chronic migraine with functional impact"
+      },
+      "parameter": {
+        "fr": "Jours de céphalée et score d’incapacité (HIT-6)",
+        "en": "Headache days and disability score (HIT-6)"
+      },
+      "targetRange": {
+        "fr": "Baisse d’au moins 50 % des jours de céphalée et recul cliniquement significatif du HIT-6 à 12 et 24 semaines",
+        "en": "At least 50% fewer headache days and a clinically meaningful HIT-6 reduction at 12 and 24 weeks"
+      },
+      "rationale": {
+        "fr": "La toxine botulique et les anticorps anti-CGRP réduisent les jours de céphalée dans la migraine chronique; l’ampleur de la réponse guide la poursuite au-delà de 12 semaines.",
+        "en": "Botulinum toxin and anti-CGRP antibodies reduce headache days in chronic migraine; the magnitude of response guides continuation beyond 12 weeks."
+      },
+      "citationRef": "preempt-1"
+    },
+    {
+      "id": "acute-medication-days",
+      "population": {
+        "fr": "Toute personne traitée pour migraine",
+        "en": "Anyone treated for migraine"
+      },
+      "parameter": {
+        "fr": "Jours d’utilisation de médicament aigu par mois",
+        "en": "Monthly days of acute medication use"
+      },
+      "targetRange": {
+        "fr": "Moins de 10 jours par mois pour triptans, ergots, opioïdes et associations; moins de 15 jours par mois pour les analgésiques simples",
+        "en": "Fewer than 10 days per month for triptans, ergots, opioids, and combinations; fewer than 15 days per month for simple analgesics"
+      },
+      "rationale": {
+        "fr": "Ces seuils définissent l’usage excessif dans la CIMH-3 et précèdent la céphalée par abus médicamenteux; les respecter protège l’efficacité des traitements de crise et de fond.",
+        "en": "These thresholds define overuse in ICHD-3 and precede medication-overuse headache; respecting them protects the effectiveness of both acute and preventive therapy."
+      },
+      "citationRef": "ichd3"
+    },
+    {
+      "id": "beta-blocker-safety",
+      "population": {
+        "fr": "Adulte traité par propranolol ou métoprolol",
+        "en": "Adult treated with propranolol or metoprolol"
+      },
+      "parameter": {
+        "fr": "Fréquence cardiaque, pression artérielle et tolérance respiratoire",
+        "en": "Heart rate, blood pressure, and respiratory tolerance"
+      },
+      "targetRange": {
+        "fr": "Fréquence cardiaque de 50 à 60/min sans hypotension symptomatique ni bronchospasme; réduire ou cesser si symptômes",
+        "en": "Heart rate 50 to 60/min without symptomatic hypotension or bronchospasm; reduce or stop if symptoms occur"
+      },
+      "rationale": {
+        "fr": "Les bêta-bloquants sont efficaces en prophylaxie mais exposent à la bradycardie, à la fatigue et au bronchospasme; un ajustement progressif et une surveillance simple permettent de maintenir la dose efficace.",
+        "en": "Beta-blockers are effective prophylaxis but cause bradycardia, fatigue, and bronchospasm; gradual titration with simple monitoring allows the effective dose to be maintained."
+      },
+      "citationRef": "chs-prevention-2012"
+    },
+    {
+      "id": "topiramate-pregnancy-prevention",
+      "population": {
+        "fr": "Femme en âge de procréer sous topiramate",
+        "en": "Woman of childbearing potential taking topiramate"
+      },
+      "parameter": {
+        "fr": "Prévention de l’exposition fœtale",
+        "en": "Prevention of fetal exposure"
+      },
+      "targetRange": {
+        "fr": "Contraception efficace et arrêt planifié avant la conception; aucune exposition au premier trimestre",
+        "en": "Effective contraception and planned discontinuation before conception; no first-trimester exposure"
+      },
+      "rationale": {
+        "fr": "Le topiramate augmente le risque de fentes oro-faciales, de retard de croissance et de troubles neurodéveloppementaux; il est tératogène et doit être évité en grossesse.",
+        "en": "Topiramate increases the risk of oral clefts, growth restriction, and neurodevelopmental disorders; it is teratogenic and should be avoided in pregnancy."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "aura-and-estrogen-avoidance",
+      "population": {
+        "fr": "Femme avec migraine accompagnée d’aura",
+        "en": "Woman with migraine with aura"
+      },
+      "parameter": {
+        "fr": "Exposition aux œstrogènes systémiques combinés",
+        "en": "Exposure to combined systemic estrogen"
+      },
+      "targetRange": {
+        "fr": "Éviter l’œstrogène combiné; privilégier un progestatif seul, un dispositif intra-utérin ou une méthode non hormonale",
+        "en": "Avoid combined estrogen; prefer progestin-only, an intrauterine device, or a non-hormonal method"
+      },
+      "rationale": {
+        "fr": "L’association migraine avec aura et contraception œstrogénique combinée multiplie le risque d’AVC ischémique; le risque doit être expliqué et la méthode réévaluée avec le prescripteur.",
+        "en": "Migraine with aura plus combined estrogen contraception multiplies ischemic stroke risk; the risk should be explained and the method reviewed with the prescriber."
+      },
+      "citationRef": "pregnancy-lactation-2025"
+    }
+  ],
+  "pharmacotherapyOptions": [
+    {
+      "id": "ibuprofen",
+      "drugClass": {
+        "fr": "Anti-inflammatoire non stéroïdien (AINS) non sélectif",
+        "en": "Non-selective nonsteroidal anti-inflammatory drug (NSAID)"
+      },
+      "medicationInn": "Ibuprofen",
+      "brandExamplesCanada": ["Advil", "Motrin", "Ibuprofen (générique)"],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "400 mg par la bouche dès le début de la céphalée; 600 mg si les crises sont habituellement fortes.",
+        "en": "400 mg orally at headache onset; 600 mg when attacks are usually severe."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Une deuxième dose peut être prise après 2 heures; maximum 1 200 mg par 24 heures en vente libre et 2 400 mg sous ordonnance, pour une durée courte.",
+        "en": "A second dose may be taken after 2 hours; maximum 1,200 mg per 24 hours over the counter and 2,400 mg by prescription for short courses."
+      },
+      "titrationGuidance": {
+        "fr": "Pas de titration : prendre le plus tôt possible et associer un antiémétique si nausées. Si deux crises consécutives ne répondent pas, passer à un triptan plutôt que répéter l’AINS.",
+        "en": "No titration: take as early as possible and add an antiemetic if nausea occurs. If two consecutive attacks fail to respond, move to a triptan rather than repeating the NSAID."
+      },
+      "renalAdjustment": {
+        "fr": "Éviter si clairance de la créatinine inférieure à 30 mL/min ou en insuffisance rénale aiguë.",
+        "en": "Avoid if creatinine clearance is below 30 mL/min or in acute kidney injury."
+      },
+      "hepaticAdjustment": {
+        "fr": "Prudence en cirrhose ou en insuffisance hépatique sévère (risque de saignement et d’accumulation).",
+        "en": "Use caution in cirrhosis or severe hepatic impairment (bleeding and accumulation risk)."
+      },
+      "contraindications": {
+        "fr": "Ulcère ou saignement digestif actif, allergie aux AINS, pontage coronarien récent, insuffisance cardiaque sévère, grossesse à partir de 20 semaines.",
+        "en": "Active peptic ulcer or GI bleeding, NSAID allergy, recent coronary bypass, severe heart failure, pregnancy from 20 weeks onward."
+      },
+      "adverseEffects": {
+        "fr": "Dyspepsie, nausées, douleur abdominale, saignement digestif, hypertension, rétention hydrosodée, élévation de la créatinine.",
+        "en": "Dyspepsia, nausea, abdominal pain, GI bleeding, hypertension, fluid retention, creatinine elevation."
+      },
+      "onsetAndPeak": {
+        "fr": "Début d’action en 30 à 60 minutes; pic plasmatique en 1 à 2 heures.",
+        "en": "Onset within 30 to 60 minutes; peak plasma level in 1 to 2 hours."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Vente libre en 200 mg; ordonnance en 400 et 600 mg. Couvert par la RAMQ en ordonnance.",
+        "en": "Available over the counter as 200 mg and by prescription as 400 and 600 mg. Covered by RAMQ when prescribed."
+      },
+      "clinicalPearls": {
+        "fr": "L’AINS pris tôt est la base des crises légères à modérées; l’ajout d’un triptan pour les crises fortes améliore la liberté de douleur à 2 heures et réduit la récurrence.",
+        "en": "Early NSAID use is the backbone for mild to moderate attacks; adding a triptan for severe attacks improves 2-hour pain freedom and reduces recurrence."
+      },
+      "citationRef": "chs-acute-2013"
+    },
+    {
+      "id": "naproxen-sodium",
+      "drugClass": {
+        "fr": "AINS à demi-vie longue",
+        "en": "Long half-life NSAID"
+      },
+      "medicationInn": "Naproxen sodium",
+      "brandExamplesCanada": ["Anaprox", "Naprosyn", "Apo-Naproxen"],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "550 mg par la bouche au début de la céphalée (ou 500 mg de naproxène base).",
+        "en": "550 mg orally at headache onset (or 500 mg naproxen base)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Répéter 275 à 550 mg après 2 heures au besoin; maximum 1 375 mg le premier jour, puis 1 100 mg par 24 heures.",
+        "en": "Repeat 275 to 550 mg after 2 hours if needed; maximum 1,375 mg on day one, then 1,100 mg per 24 hours."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration. Sa longue demi-vie en fait un choix utile pour les crises prolongées et la prophylaxie périmenstruelle courte.",
+        "en": "No titration. Its long half-life makes it useful for prolonged attacks and short perimenstrual prophylaxis."
+      },
+      "renalAdjustment": {
+        "fr": "Éviter si clairance inférieure à 30 mL/min; surveiller la créatinine en maladie rénale chronique.",
+        "en": "Avoid if clearance is below 30 mL/min; monitor creatinine in chronic kidney disease."
+      },
+      "hepaticAdjustment": {
+        "fr": "Réduire la dose ou éviter en cirrhose décompensée.",
+        "en": "Reduce the dose or avoid in decompensated cirrhosis."
+      },
+      "contraindications": {
+        "fr": "Ulcère ou saignement digestif actif, allergie aux AINS, insuffisance cardiaque sévère, grossesse de 20 semaines ou plus.",
+        "en": "Active ulcer or GI bleeding, NSAID allergy, severe heart failure, pregnancy at 20 weeks or later."
+      },
+      "adverseEffects": {
+        "fr": "Dyspepsie, saignement digestif, hypertension, œdème, élévation de la créatinine, réactions cutanées.",
+        "en": "Dyspepsia, GI bleeding, hypertension, edema, creatinine elevation, skin reactions."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (comprimés 275 et 550 mg) et couvert par la RAMQ.",
+        "en": "Marketed in Canada (275 and 550 mg tablets) and covered by RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Utile lorsque les crises durent plus de 12 heures; pour la migraine menstruelle, 550 mg deux fois par jour pendant 5 à 6 jours périmenstruels est une option appuyée.",
+        "en": "Useful when attacks last more than 12 hours; for menstrual migraine, 550 mg twice daily for 5 to 6 perimenstrual days is a supported option."
+      },
+      "citationRef": "menstrual-migraine-2024"
+    },
+    {
+      "id": "acetylsalicylic-acid",
+      "drugClass": {
+        "fr": "Salicylé analgésique à forte dose",
+        "en": "High-dose salicylate analgesic"
+      },
+      "medicationInn": "Acetylsalicylic acid",
+      "brandExamplesCanada": ["Aspirin", "Entrophen", "Novasen"],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "900 à 1 000 mg par la bouche dès le début de la céphalée.",
+        "en": "900 to 1,000 mg orally at headache onset."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Une dose répétée après 2 heures au besoin; maximum 4 000 mg par 24 heures, sans dépasser quelques jours.",
+        "en": "One repeat dose after 2 hours if needed; maximum 4,000 mg per 24 hours, for a few days only."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration; préférer un comprimé effervescent ou croquable pour une absorption rapide.",
+        "en": "No titration; prefer an effervescent or chewable tablet for rapid absorption."
+      },
+      "renalAdjustment": {
+        "fr": "Éviter en insuffisance rénale modérée à sévère.",
+        "en": "Avoid in moderate to severe renal impairment."
+      },
+      "hepaticAdjustment": {
+        "fr": "Éviter en insuffisance hépatique sévère (risque de saignement et d’encéphalopathie).",
+        "en": "Avoid in severe hepatic impairment (bleeding and encephalopathy risk)."
+      },
+      "contraindications": {
+        "fr": "Allergie aux salicylés, ulcère actif, diathèse hémorragique, moins de 16 ans avec infection virale, grossesse au troisième trimestre.",
+        "en": "Salicylate allergy, active ulcer, bleeding diathesis, under 16 years with viral illness, third-trimester pregnancy."
+      },
+      "adverseEffects": {
+        "fr": "Dyspepsie, saignement digestif, acouphènes à forte dose, bronchospasme chez les personnes sensibles.",
+        "en": "Dyspepsia, GI bleeding, tinnitus at high doses, bronchospasm in susceptible people."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Vente libre (325 et 500 mg) et couvert par la RAMQ en ordonnance.",
+        "en": "Available over the counter (325 and 500 mg) and covered by RAMQ when prescribed."
+      },
+      "clinicalPearls": {
+        "fr": "Efficace mais moins utilisé que l’ibuprofène en raison des effets digestifs; ne pas associer à un autre AINS le même jour.",
+        "en": "Effective but less used than ibuprofen because of GI effects; do not combine with another NSAID on the same day."
+      },
+      "citationRef": "chs-acute-2013"
+    },
+    {
+      "id": "acetaminophen",
+      "drugClass": {
+        "fr": "Analgésique non opioïde",
+        "en": "Non-opioid analgesic"
+      },
+      "medicationInn": "Acetaminophen",
+      "brandExamplesCanada": ["Tylenol", "Tempra", "Acetaminophen (générique)"],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "1 000 mg par la bouche au début de la céphalée.",
+        "en": "1,000 mg orally at headache onset."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Répéter après 4 à 6 heures au besoin; maximum 4 000 mg par 24 heures, ou 3 000 mg en maladie hépatique ou consommation d’alcool importante.",
+        "en": "Repeat after 4 to 6 hours if needed; maximum 4,000 mg per 24 hours, or 3,000 mg with liver disease or heavy alcohol use."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration. Vérifier la teneur en acétaminophène des produits contre le rhume pris en même temps pour éviter le double comptage.",
+        "en": "No titration. Check the acetaminophen content of concurrent cold products to avoid double counting."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement usuel; espacer les doses si insuffisance rénale sévère.",
+        "en": "No routine adjustment; extend the dosing interval in severe renal impairment."
+      },
+      "hepaticAdjustment": {
+        "fr": "Maximum 2 à 3 g par 24 heures en cirrhose ou hépatopathie active; éviter l’association avec l’alcool.",
+        "en": "Maximum 2 to 3 g per 24 hours in cirrhosis or active liver disease; avoid combining with alcohol."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité, insuffisance hépatique sévère active, dénutrition prolongée avec jeûne.",
+        "en": "Hypersensitivity, active severe hepatic failure, prolonged malnutrition with fasting."
+      },
+      "adverseEffects": {
+        "fr": "Généralement bien toléré; toxicité hépatique en cas de surdose, rares réactions cutanées graves.",
+        "en": "Generally well tolerated; hepatotoxicity in overdose, rare severe skin reactions."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Vente libre sous de nombreuses formes; couvert par la RAMQ en ordonnance.",
+        "en": "Widely available over the counter; covered by RAMQ when prescribed."
+      },
+      "clinicalPearls": {
+        "fr": "Option de première intention chez la femme enceinte et en cas de contre-indication aux AINS; l’efficacité est inférieure à celle des AINS ou des triptans dans les crises modérées à sévères.",
+        "en": "First choice in pregnancy and when NSAIDs are contraindicated; efficacy is lower than NSAIDs or triptans in moderate to severe attacks."
+      },
+      "citationRef": "chs-acute-2013"
+    },
+    {
+      "id": "sumatriptan",
+      "drugClass": {
+        "fr": "Agoniste sélectif des récepteurs 5-HT1B/1D (triptan)",
+        "en": "Selective 5-HT1B/1D receptor agonist (triptan)"
+      },
+      "medicationInn": "Sumatriptan",
+      "brandExamplesCanada": ["Imitrex", "Imitrex DF", "Sumatriptan (générique)"],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "50 mg par la bouche au début de la céphalée; 100 mg si les crises sont habituellement sévères. Voie sous-cutanée 6 mg ou intranasale 20 mg si vomissements précoces.",
+        "en": "50 mg orally at headache onset; 100 mg if attacks are usually severe. Subcutaneous 6 mg or intranasal 20 mg when vomiting occurs early."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Deuxième dose possible après 2 heures; maximum 200 mg par 24 heures par voie orale, 12 mg par voie sous-cutanée ou 40 mg par voie intranasale.",
+        "en": "A second dose may be taken after 2 hours; maximum 200 mg per 24 hours orally, 12 mg subcutaneously, or 40 mg intranasally."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration; choisir la voie selon la rapidité d’installation et les vomissements. Une crise non soulagée par une première dose répond rarement à une deuxième dose de la même molécule.",
+        "en": "No titration; choose the route according to speed of onset and vomiting. An attack unrelieved by a first dose rarely responds to a second dose of the same agent."
+      },
+      "renalAdjustment": {
+        "fr": "Prudence si clairance inférieure à 30 mL/min; données limitées.",
+        "en": "Use caution if clearance is below 30 mL/min; data are limited."
+      },
+      "hepaticAdjustment": {
+        "fr": "Contre-indiqué en insuffisance hépatique sévère; maximum 50 mg par voie orale en atteinte légère à modérée.",
+        "en": "Contraindicated in severe hepatic impairment; maximum 50 mg orally in mild to moderate disease."
+      },
+      "contraindications": {
+        "fr": "Coronaropathie, vasospasme coronarien, AVC ou AIT, hypertension non maîtrisée, migraine hémiplégique ou du tronc cérébral, ergot ou autre triptan depuis moins de 24 heures, IMAO depuis moins de 2 semaines.",
+        "en": "Coronary artery disease, coronary vasospasm, stroke or TIA, uncontrolled hypertension, hemiplegic or brainstem migraine, ergot or another triptan within 24 hours, MAO inhibitor within 2 weeks."
+      },
+      "adverseEffects": {
+        "fr": "Paresthésies, bouffées de chaleur, oppression thoracique, fatigue, nausées, douleur au site d’injection; rares syndromes sérotoninergiques.",
+        "en": "Paresthesia, flushing, chest tightness, fatigue, nausea, injection-site pain; rare serotonin syndrome."
+      },
+      "onsetAndPeak": {
+        "fr": "Début d’action en 30 minutes par voie orale, en 10 à 15 minutes par voie sous-cutanée.",
+        "en": "Onset within 30 minutes orally and within 10 to 15 minutes subcutaneously."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé (comprimés 25, 50 et 100 mg, injection 6 mg, vaporisateur nasal 20 mg) et couvert par la RAMQ.",
+        "en": "Marketed (25, 50, and 100 mg tablets, 6 mg injection, 20 mg nasal spray) and covered by RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Prendre dès le début de la phase douloureuse, après la fin de l’aura. Associer un AINS améliore la réponse et diminue la récurrence; limiter à moins de 10 jours par mois.",
+        "en": "Take at the start of the pain phase, after aura resolves. Combining with an NSAID improves response and reduces recurrence; limit use to fewer than 10 days per month."
+      },
+      "citationRef": "chs-acute-2013"
+    },
+    {
+      "id": "rizatriptan",
+      "drugClass": {
+        "fr": "Triptan à action rapide",
+        "en": "Rapid-onset triptan"
+      },
+      "medicationInn": "Rizatriptan",
+      "brandExamplesCanada": ["Maxalt", "Maxalt RPD", "Rizatriptan ODT (générique)"],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "10 mg par la bouche ou en comprimé orodispersible; 5 mg si prise concomitante de propranolol, insuffisance rénale ou hépatique.",
+        "en": "10 mg orally or as an orally disintegrating tablet; 5 mg with concomitant propranolol, renal impairment, or hepatic impairment."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Deuxième dose possible après 2 heures; maximum 20 mg par 24 heures (10 mg en insuffisance hépatique modérée).",
+        "en": "A second dose may be taken after 2 hours; maximum 20 mg per 24 hours (10 mg in moderate hepatic impairment)."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration. Le comprimé orodispersible est utile en cas de nausées ou sans eau; ne pas le retirer de son emballage avant la prise.",
+        "en": "No titration. The orally disintegrating tablet helps with nausea or when water is unavailable; do not remove it from its packaging until dosing."
+      },
+      "renalAdjustment": {
+        "fr": "Débuter à 5 mg si clairance inférieure à 30 mL/min; maximum 10 mg par 24 heures en dialyse.",
+        "en": "Start at 5 mg if clearance is below 30 mL/min; maximum 10 mg per 24 hours on dialysis."
+      },
+      "hepaticAdjustment": {
+        "fr": "5 mg et maximum 10 mg par 24 heures en insuffisance hépatique modérée; éviter en insuffisance sévère.",
+        "en": "5 mg with a maximum of 10 mg per 24 hours in moderate hepatic impairment; avoid in severe disease."
+      },
+      "contraindications": {
+        "fr": "Coronaropathie, AVC ou AIT, hypertension non maîtrisée, migraine hémiplégique ou du tronc cérébral, ergot ou autre triptan depuis moins de 24 heures, IMAO depuis moins de 2 semaines.",
+        "en": "Coronary artery disease, stroke or TIA, uncontrolled hypertension, hemiplegic or brainstem migraine, ergot or another triptan within 24 hours, MAO inhibitor within 2 weeks."
+      },
+      "adverseEffects": {
+        "fr": "Étourdissements, somnolence, paresthésies, nausées, oppression thoracique, fatigue.",
+        "en": "Dizziness, somnolence, paresthesia, nausea, chest tightness, fatigue."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé (comprimés 5 et 10 mg, comprimés orodispersibles) et couvert par la RAMQ.",
+        "en": "Marketed (5 and 10 mg tablets and orally disintegrating tablets) and covered by RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Le propranolol augmente l’exposition au rizatriptan : plafonner à 5 mg par dose et à 10 mg par 24 heures chez ces patients.",
+        "en": "Propranolol increases rizatriptan exposure: cap at 5 mg per dose and 10 mg per 24 hours in these patients."
+      },
+      "citationRef": "chs-acute-2013"
+    },
+    {
+      "id": "eletriptan",
+      "drugClass": {
+        "fr": "Triptan à action rapide et soutenue",
+        "en": "Fast-acting, sustained triptan"
+      },
+      "medicationInn": "Eletriptan",
+      "brandExamplesCanada": ["Relpax"],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "20 à 40 mg par la bouche au début de la céphalée; 40 mg si les crises antérieures ont peu répondu aux autres triptans.",
+        "en": "20 to 40 mg orally at headache onset; 40 mg when previous attacks responded poorly to other triptans."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Deuxième dose après 2 heures au besoin; maximum 80 mg par 24 heures.",
+        "en": "A second dose after 2 hours if needed; maximum 80 mg per 24 hours."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration. Ne pas prendre dans les 72 heures suivant un inhibiteur puissant du CYP3A4 (clarithromycine, kétoconazole, itraconazole, ritonavir).",
+        "en": "No titration. Do not use within 72 hours of a strong CYP3A4 inhibitor (clarithromycin, ketoconazole, itraconazole, ritonavir)."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement usuel; prudence en insuffisance rénale sévère.",
+        "en": "No routine adjustment; use caution in severe renal impairment."
+      },
+      "hepaticAdjustment": {
+        "fr": "Maximum 40 mg par 24 heures en insuffisance hépatique légère à modérée; contre-indiqué en insuffisance sévère.",
+        "en": "Maximum 40 mg per 24 hours in mild to moderate hepatic impairment; contraindicated in severe disease."
+      },
+      "contraindications": {
+        "fr": "Coronaropathie, AVC ou AIT, hypertension non maîtrisée, migraine hémiplégique ou du tronc cérébral, insuffisance hépatique sévère, inhibiteur puissant du CYP3A4, ergot depuis moins de 24 heures.",
+        "en": "Coronary artery disease, stroke or TIA, uncontrolled hypertension, hemiplegic or brainstem migraine, severe hepatic impairment, strong CYP3A4 inhibitor, ergot within 24 hours."
+      },
+      "adverseEffects": {
+        "fr": "Nausées, étourdissements, somnolence, paresthésies, oppression thoracique, sécheresse buccale.",
+        "en": "Nausea, dizziness, somnolence, paresthesia, chest tightness, dry mouth."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé (comprimés 20 et 40 mg) et couvert par la RAMQ.",
+        "en": "Marketed (20 and 40 mg tablets) and covered by RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Sa durée d’action plus longue peut réduire la récurrence; éviter l’association avec les alcaloïdes de l’ergot et les autres triptans.",
+        "en": "Its longer duration may reduce recurrence; avoid combining with ergot alkaloids or other triptans."
+      },
+      "citationRef": "chs-acute-2013"
+    },
+    {
+      "id": "almotriptan",
+      "drugClass": {
+        "fr": "Triptan à action intermédiaire",
+        "en": "Intermediate-acting triptan"
+      },
+      "medicationInn": "Almotriptan",
+      "brandExamplesCanada": ["Almotriptan (générique)"],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "12,5 mg par la bouche au début de la céphalée.",
+        "en": "12.5 mg orally at headache onset."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Deuxième dose après 2 heures au besoin; maximum 25 mg par 24 heures.",
+        "en": "A second dose after 2 hours if needed; maximum 25 mg per 24 hours."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration; réduire à 6,25 mg par dose en insuffisance rénale ou hépatique sévère.",
+        "en": "No titration; reduce to 6.25 mg per dose in severe renal or hepatic impairment."
+      },
+      "renalAdjustment": {
+        "fr": "Maximum 6,25 mg par dose et 12,5 mg par 24 heures si clairance inférieure à 30 mL/min.",
+        "en": "Maximum 6.25 mg per dose and 12.5 mg per 24 hours if clearance is below 30 mL/min."
+      },
+      "hepaticAdjustment": {
+        "fr": "Maximum 6,25 mg par dose en insuffisance hépatique sévère.",
+        "en": "Maximum 6.25 mg per dose in severe hepatic impairment."
+      },
+      "contraindications": {
+        "fr": "Coronaropathie, AVC ou AIT, hypertension non maîtrisée, migraine hémiplégique ou du tronc cérébral, ergot ou autre triptan depuis moins de 24 heures, IMAO depuis moins de 2 semaines.",
+        "en": "Coronary artery disease, stroke or TIA, uncontrolled hypertension, hemiplegic or brainstem migraine, ergot or another triptan within 24 hours, MAO inhibitor within 2 weeks."
+      },
+      "adverseEffects": {
+        "fr": "Nausées, somnolence, étourdissements, paresthésies, céphalée transitoire.",
+        "en": "Nausea, somnolence, dizziness, paresthesia, transient headache."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé comme produit générique au Canada et couvert par la RAMQ.",
+        "en": "Marketed as a generic in Canada and covered by RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Bien toléré et peu d’interactions médicamenteuses; utile chez les patients sensibles aux effets des triptans plus puissants.",
+        "en": "Well tolerated with few drug interactions; useful in patients sensitive to the effects of more potent triptans."
+      },
+      "citationRef": "chs-acute-2013"
+    },
+    {
+      "id": "zolmitriptan",
+      "drugClass": {
+        "fr": "Triptan disponible par voie orale et nasale",
+        "en": "Triptan available orally and intranasally"
+      },
+      "medicationInn": "Zolmitriptan",
+      "brandExamplesCanada": ["Zomig", "Zomig Rapimelt", "Zomig Nasal"],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "2,5 mg par la bouche au début de la céphalée; 5 mg par vaporisateur nasal si vomissements ou besoin d’action rapide.",
+        "en": "2.5 mg orally at headache onset; 5 mg by nasal spray if vomiting or rapid action is needed."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Deuxième dose après 2 heures au besoin; maximum 10 mg par 24 heures (orale ou nasale).",
+        "en": "A second dose after 2 hours if needed; maximum 10 mg per 24 hours (oral or nasal)."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration. La forme nasale est pratique en cas de nausées précoces, mais elle est moins couverte que la forme orale.",
+        "en": "No titration. The nasal form is practical with early nausea but is less widely covered than the oral form."
+      },
+      "renalAdjustment": {
+        "fr": "Prudence si clairance inférieure à 30 mL/min; maximum 5 mg par 24 heures en dialyse.",
+        "en": "Use caution if clearance is below 30 mL/min; maximum 5 mg per 24 hours on dialysis."
+      },
+      "hepaticAdjustment": {
+        "fr": "Réduire la dose en insuffisance hépatique modérée; éviter en insuffisance sévère.",
+        "en": "Reduce the dose in moderate hepatic impairment; avoid in severe disease."
+      },
+      "contraindications": {
+        "fr": "Coronaropathie, AVC ou AIT, hypertension non maîtrisée, migraine hémiplégique ou du tronc cérébral, ergot ou autre triptan depuis moins de 24 heures, IMAO depuis moins de 2 semaines.",
+        "en": "Coronary artery disease, stroke or TIA, uncontrolled hypertension, hemiplegic or brainstem migraine, ergot or another triptan within 24 hours, MAO inhibitor within 2 weeks."
+      },
+      "adverseEffects": {
+        "fr": "Paresthésies, somnolence, nausées, sécheresse buccale, oppression thoracique, irritation nasale.",
+        "en": "Paresthesia, somnolence, nausea, dry mouth, chest tightness, nasal irritation."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé (comprimés, comprimés orodispersibles et vaporisateur nasal) et couvert par la RAMQ selon la forme.",
+        "en": "Marketed (tablets, orally disintegrating tablets, and nasal spray) with RAMQ coverage varying by formulation."
+      },
+      "clinicalPearls": {
+        "fr": "La forme nasale atteint un pic plasmatique plus vite que la forme orale; elle est utile lorsque les vomissements empêchent la prise de comprimés.",
+        "en": "The nasal form peaks faster than oral dosing; it helps when vomiting prevents tablet intake."
+      },
+      "citationRef": "chs-acute-2013"
+    },
+    {
+      "id": "naratriptan",
+      "drugClass": {
+        "fr": "Triptan à action lente et prolongée",
+        "en": "Slow-onset, long-acting triptan"
+      },
+      "medicationInn": "Naratriptan",
+      "brandExamplesCanada": ["Amerge", "Naratriptan (générique)"],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "2,5 mg par la bouche au début de la céphalée.",
+        "en": "2.5 mg orally at headache onset."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Deuxième dose après 4 heures au besoin; maximum 5 mg par 24 heures.",
+        "en": "A second dose after 4 hours if needed; maximum 5 mg per 24 hours."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration; début d’action plus lent, à réserver aux crises prolongées ou récurrentes plutôt qu’aux crises nécessitant un soulagement immédiat.",
+        "en": "No titration; slower onset, best reserved for prolonged or recurrent attacks rather than attacks needing immediate relief."
+      },
+      "renalAdjustment": {
+        "fr": "Contre-indiqué si clairance inférieure à 15 mL/min; prudence entre 15 et 30 mL/min.",
+        "en": "Contraindicated if clearance is below 15 mL/min; use caution between 15 and 30 mL/min."
+      },
+      "hepaticAdjustment": {
+        "fr": "Contre-indiqué en insuffisance hépatique sévère; prudence en atteinte modérée.",
+        "en": "Contraindicated in severe hepatic impairment; use caution in moderate disease."
+      },
+      "contraindications": {
+        "fr": "Coronaropathie, AVC ou AIT, hypertension non maîtrisée, migraine hémiplégique ou du tronc cérébral, insuffisance rénale sévère, ergot depuis moins de 24 heures.",
+        "en": "Coronary artery disease, stroke or TIA, uncontrolled hypertension, hemiplegic or brainstem migraine, severe renal impairment, ergot within 24 hours."
+      },
+      "adverseEffects": {
+        "fr": "Nausées, étourdissements, somnolence, paresthésies, fatigue.",
+        "en": "Nausea, dizziness, somnolence, paresthesia, fatigue."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé (comprimés 1 et 2,5 mg) et couvert par la RAMQ.",
+        "en": "Marketed (1 and 2.5 mg tablets) and covered by RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Son profil plus doux et sa longue demi-vie en font une option pour la prophylaxie périmenstruelle courte (2,5 mg deux fois par jour) chez certaines patientes.",
+        "en": "Its gentler profile and long half-life make it an option for short perimenstrual prophylaxis (2.5 mg twice daily) in selected patients."
+      },
+      "citationRef": "chs-acute-2013"
+    },
+    {
+      "id": "metoclopramide",
+      "drugClass": {
+        "fr": "Antiémétique prokinétique antagoniste de la dopamine",
+        "en": "Prokinetic dopamine antagonist antiemetic"
+      },
+      "medicationInn": "Metoclopramide",
+      "brandExamplesCanada": ["Maxeran", "Metoclopramide (générique)"],
+      "therapyRole": "adjunct",
+      "startingDose": {
+        "fr": "10 mg par la bouche, par voie intramusculaire ou intraveineuse, au moment de la crise, seul ou avec un analgésique.",
+        "en": "10 mg orally, intramuscularly, or intravenously at the time of the attack, alone or with an analgesic."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Répéter au besoin jusqu’à trois fois par 24 heures (maximum 30 à 40 mg); limiter à 5 jours consécutifs en raison du risque extrapyramidal.",
+        "en": "Repeat as needed up to three times per 24 hours (maximum 30 to 40 mg); limit to 5 consecutive days because of extrapyramidal risk."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration. Administrer lentement par voie intraveineuse et surveiller l’akathisie, surtout chez les jeunes femmes et les enfants.",
+        "en": "No titration. Give intravenous doses slowly and watch for akathisia, especially in young women and children."
+      },
+      "renalAdjustment": {
+        "fr": "Réduire la dose d’environ 50 % si clairance inférieure à 40 mL/min.",
+        "en": "Reduce the dose by about 50% if clearance is below 40 mL/min."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement usuel; prudence en cirrhose avec ascite.",
+        "en": "No routine adjustment; use caution in cirrhosis with ascites."
+      },
+      "contraindications": {
+        "fr": "Obstruction gastrointestinale, perforation, phéochromocytome, antécédent de dyskinésie tardive, épilepsie non maîtrisée, maladie de Parkinson.",
+        "en": "Gastrointestinal obstruction, perforation, pheochromocytoma, prior tardive dyskinesia, uncontrolled epilepsy, Parkinson disease."
+      },
+      "adverseEffects": {
+        "fr": "Somnolence, akathisie, dystonie aiguë, dyskinésie tardive, élévation de la prolactine, rare syndrome malin.",
+        "en": "Somnolence, akathisia, acute dystonia, tardive dyskinesia, prolactin elevation, rare neuroleptic malignant syndrome."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé (comprimés 5 et 10 mg, solution injectable) et couvert par la RAMQ.",
+        "en": "Marketed (5 and 10 mg tablets and injectable solution) and covered by RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Traite à la fois la nausée et la gastroparésie migraineuse, ce qui améliore l’absorption des analgésiques; la Société canadienne des céphalées le recommande fortement.",
+        "en": "Treats both nausea and migraine gastric stasis, improving analgesic absorption; the Canadian Headache Society strongly recommends it."
+      },
+      "citationRef": "chs-acute-2013"
+    },
+    {
+      "id": "domperidone",
+      "drugClass": {
+        "fr": "Antiémétique antagoniste périphérique de la dopamine",
+        "en": "Peripheral dopamine antagonist antiemetic"
+      },
+      "medicationInn": "Domperidone",
+      "brandExamplesCanada": ["Motilium", "Domperidone (générique)"],
+      "therapyRole": "adjunct",
+      "startingDose": {
+        "fr": "10 mg par la bouche, trois fois par jour avant les repas, au moment des crises nauséeuses.",
+        "en": "10 mg orally three times daily before meals during attacks with nausea."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Maximum 30 mg par 24 heures; durée la plus courte possible, idéalement 7 jours ou moins.",
+        "en": "Maximum 30 mg per 24 hours; use the shortest possible course, ideally 7 days or less."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration. Ne pas dépasser une semaine sans réévaluation en raison du risque d’allongement du QT.",
+        "en": "No titration. Do not exceed one week without reassessment because of QT prolongation risk."
+      },
+      "renalAdjustment": {
+        "fr": "Réduire la fréquence en insuffisance rénale modérée à sévère; éviter si clairance inférieure à 30 mL/min.",
+        "en": "Reduce dosing frequency in moderate to severe renal impairment; avoid if clearance is below 30 mL/min."
+      },
+      "hepaticAdjustment": {
+        "fr": "Contre-indiqué en insuffisance hépatique sévère.",
+        "en": "Contraindicated in severe hepatic impairment."
+      },
+      "contraindications": {
+        "fr": "Allongement du QT connu, troubles de conduction cardiaque, insuffisance cardiaque, hypokaliémie, prolactinome, hémorragie ou obstruction digestive.",
+        "en": "Known QT prolongation, cardiac conduction disorders, heart failure, hypokalemia, prolactinoma, GI bleeding or obstruction."
+      },
+      "adverseEffects": {
+        "fr": "Bouche sèche, céphalée, crampes abdominales, galactorrhée, allongement du QT et arythmie ventriculaire rare.",
+        "en": "Dry mouth, headache, abdominal cramps, galactorrhea, QT prolongation, and rare ventricular arrhythmia."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé comme produit générique (comprimés 10 mg); couvert par la RAMQ. Avertissement de Santé Canada sur le QT et les arythmies.",
+        "en": "Marketed as a generic (10 mg tablets) and covered by RAMQ. Health Canada warning on QT prolongation and arrhythmia."
+      },
+      "clinicalPearls": {
+        "fr": "Passe peu la barrière hémato-encéphalique, donc moins de symptômes extrapyramidaux que le métoclopramide; réserver aux patients sans facteur de risque cardiaque.",
+        "en": "Crosses the blood-brain barrier poorly, so fewer extrapyramidal effects than metoclopramide; reserve for patients without cardiac risk factors."
+      },
+      "citationRef": "chs-acute-2013"
+    },
+    {
+      "id": "rimegepant",
+      "drugClass": {
+        "fr": "Antagoniste du récepteur du CGRP (gépant)",
+        "en": "Calcitonin gene-related peptide receptor antagonist (gepant)"
+      },
+      "medicationInn": "Rimegepant",
+      "brandExamplesCanada": ["Nurtec ODT"],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "75 mg en comprimé orodispersible, une seule fois par 24 heures, au début de la crise.",
+        "en": "75 mg as an orally disintegrating tablet once per 24 hours at attack onset."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Maximum 75 mg par 24 heures pour le traitement aigu; un schéma préventif de 75 mg un jour sur deux existe, sous réserve de l’indication autorisée au Canada.",
+        "en": "Maximum 75 mg per 24 hours for acute treatment; a preventive regimen of 75 mg every other day exists, subject to the indication authorized in Canada."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration. Éviter une deuxième dose dans les 48 heures si un inhibiteur puissant du CYP3A4 ou de la P-glycoprotéine est pris.",
+        "en": "No titration. Avoid a second dose within 48 hours when a strong CYP3A4 or P-glycoprotein inhibitor is being taken."
+      },
+      "renalAdjustment": {
+        "fr": "Éviter en insuffisance rénale sévère ou terminale.",
+        "en": "Avoid in severe or end-stage renal impairment."
+      },
+      "hepaticAdjustment": {
+        "fr": "Éviter en insuffisance hépatique sévère.",
+        "en": "Avoid in severe hepatic impairment."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité; association avec un inhibiteur puissant du CYP3A4 ou de la P-glycoprotéine; insuffisance hépatique sévère.",
+        "en": "Hypersensitivity; concurrent strong CYP3A4 or P-glycoprotein inhibitor; severe hepatic impairment."
+      },
+      "adverseEffects": {
+        "fr": "Nausées, infection urinaire, douleur abdominale, somnolence; pas de vasoconstriction significative.",
+        "en": "Nausea, urinary tract infection, abdominal pain, somnolence; no meaningful vasoconstriction."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (Nurtec ODT). Couverture RAMQ variable et souvent restreinte; vérifier l’inscription et les critères en vigueur, non confirmés ici.",
+        "en": "Marketed in Canada (Nurtec ODT). RAMQ coverage is variable and often restricted; verify current listing and criteria, which are not confirmed here."
+      },
+      "clinicalPearls": {
+        "fr": "Option lorsque les triptans sont contre-indiqués ou mal tolérés; le risque de céphalée par abus semble faible, mais les jours de prise doivent tout de même être comptés.",
+        "en": "An option when triptans are contraindicated or poorly tolerated; overuse risk appears low, but intake days should still be counted."
+      },
+      "citationRef": "ahs-2021"
+    },
+    {
+      "id": "ubrogepant",
+      "drugClass": {
+        "fr": "Antagoniste du récepteur du CGRP (gépant)",
+        "en": "Calcitonin gene-related peptide receptor antagonist (gepant)"
+      },
+      "medicationInn": "Ubrogepant",
+      "brandExamplesCanada": ["Ubrelvy"],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "50 mg par la bouche au début de la crise; 100 mg si la réponse à 50 mg est insuffisante et que la tolérance est bonne.",
+        "en": "50 mg orally at attack onset; 100 mg if response to 50 mg was insufficient and tolerance is good."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Deuxième dose possible au moins 2 heures après la première; maximum 200 mg par 24 heures.",
+        "en": "A second dose may be taken at least 2 hours after the first; maximum 200 mg per 24 hours."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration. Éviter l’association avec un inhibiteur puissant du CYP3A4; réduire la dose avec un inhibiteur modéré.",
+        "en": "No titration. Avoid strong CYP3A4 inhibitors; reduce the dose with moderate inhibitors."
+      },
+      "renalAdjustment": {
+        "fr": "Éviter en insuffisance rénale terminale ou en dialyse.",
+        "en": "Avoid in end-stage renal disease or dialysis."
+      },
+      "hepaticAdjustment": {
+        "fr": "Éviter en insuffisance hépatique sévère.",
+        "en": "Avoid in severe hepatic impairment."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité; inhibiteur puissant du CYP3A4; insuffisance hépatique sévère.",
+        "en": "Hypersensitivity; strong CYP3A4 inhibitor; severe hepatic impairment."
+      },
+      "adverseEffects": {
+        "fr": "Nausées, somnolence, sécheresse buccale, étourdissements; pas d’effet vasoconstricteur.",
+        "en": "Nausea, somnolence, dry mouth, dizziness; no vasoconstrictor effect."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (Ubrelvy). Couverture RAMQ à vérifier; elle n’est pas confirmée dans cette version.",
+        "en": "Marketed in Canada (Ubrelvy). RAMQ coverage must be verified and is not confirmed in this version."
+      },
+      "clinicalPearls": {
+        "fr": "Utile après échec ou intolérance aux triptans, notamment en cas de maladie cardiovasculaire; efficace aussi chez certains patients peu répondeurs aux triptans.",
+        "en": "Useful after triptan failure or intolerance, particularly with cardiovascular disease; also effective in some triptan poor responders."
+      },
+      "citationRef": "ahs-2021"
+    },
+    {
+      "id": "lasmiditan",
+      "drugClass": {
+        "fr": "Agoniste sélectif du récepteur 5-HT1F (ditan)",
+        "en": "Selective 5-HT1F receptor agonist (ditan)"
+      },
+      "medicationInn": "Lasmiditan",
+      "brandExamplesCanada": ["Reyvow (États-Unis)"],
+      "therapyRole": "reference-not-marketed-canada",
+      "startingDose": {
+        "fr": "50 à 100 mg par la bouche au début de la crise; 200 mg si besoin d’efficacité maximale et absence de sédation problématique.",
+        "en": "50 to 100 mg orally at attack onset; 200 mg when maximal efficacy is needed and problematic sedation is absent."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Une seule dose par 24 heures; aucune deuxième dose n’est recommandée dans les 8 heures.",
+        "en": "A single dose per 24 hours; no second dose is recommended within 8 hours."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration. Ne pas conduire ni utiliser de machinerie dans les 8 heures suivant la prise en raison de la sédation et des troubles de l’équilibre.",
+        "en": "No titration. Do not drive or operate machinery for 8 hours after dosing because of sedation and impaired balance."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement usuel; données limitées en insuffisance rénale sévère.",
+        "en": "No routine adjustment; limited data in severe renal impairment."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement usuel; prudence en insuffisance hépatique sévère.",
+        "en": "No routine adjustment; use caution in severe hepatic impairment."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité; conduite automobile ou travail de précision prévu dans les 8 heures.",
+        "en": "Hypersensitivity; planned driving or precision work within 8 hours."
+      },
+      "adverseEffects": {
+        "fr": "Étourdissements, somnolence, paresthésies, fatigue, nausées; bradycardie et palpitations possibles.",
+        "en": "Dizziness, somnolence, paresthesia, fatigue, nausea; bradycardia and palpitations may occur."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Non commercialisé au Canada selon la base de données des produits pharmaceutiques consultée; aucune couverture RAMQ. Mentionné à titre de référence scientifique.",
+        "en": "Not marketed in Canada according to the drug product database consulted; no RAMQ coverage. Included as a scientific reference only."
+      },
+      "clinicalPearls": {
+        "fr": "N’entraîne pas de vasoconstriction, ce qui en fait une option théorique en maladie coronarienne; son indisponibilité canadienne limite toutefois son usage clinique.",
+        "en": "Causes no vasoconstriction, making it a theoretical option in coronary disease; however, Canadian unavailability limits clinical use."
+      },
+      "citationRef": "ahs-2021"
+    },
+    {
+      "id": "dihydroergotamine",
+      "drugClass": {
+        "fr": "Alcaloïde de l’ergot vasoconstricteur",
+        "en": "Vasoconstrictor ergot alkaloid"
+      },
+      "medicationInn": "Dihydroergotamine",
+      "brandExamplesCanada": ["D.H.E. 45 (injection)", "Migranal (nasal)"],
+      "therapyRole": "special-use",
+      "startingDose": {
+        "fr": "0,5 à 1 mg par voie intramusculaire, sous-cutanée ou intraveineuse lente, après un antiémétique; répéter après 1 heure au besoin.",
+        "en": "0.5 to 1 mg intramuscularly, subcutaneously, or by slow intravenous injection after an antiemetic; repeat after 1 hour if needed."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Maximum 3 mg par 24 heures et 6 mg par semaine par voie parentérale.",
+        "en": "Maximum 3 mg per 24 hours and 6 mg per week parenterally."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration. Prémédiquer avec un antiémétique; surveiller la tension artérielle et les signes d’ischémie.",
+        "en": "No titration. Premedicate with an antiemetic; monitor blood pressure and signs of ischemia."
+      },
+      "renalAdjustment": {
+        "fr": "Prudence en insuffisance rénale; accumulation possible.",
+        "en": "Use caution in renal impairment; accumulation is possible."
+      },
+      "hepaticAdjustment": {
+        "fr": "Réduire la dose en insuffisance hépatique; éviter en atteinte sévère.",
+        "en": "Reduce the dose in hepatic impairment; avoid in severe disease."
+      },
+      "contraindications": {
+        "fr": "Coronaropathie, hypertension non maîtrisée, maladie vasculaire périphérique, grossesse, allaitement, sepsis, ergot ou triptan depuis moins de 24 heures.",
+        "en": "Coronary artery disease, uncontrolled hypertension, peripheral vascular disease, pregnancy, breastfeeding, sepsis, ergot or triptan within 24 hours."
+      },
+      "adverseEffects": {
+        "fr": "Nausées, vomissements, crampes abdominales, diarrhée, paresthésies, douleur thoracique, ergotisme rare.",
+        "en": "Nausea, vomiting, abdominal cramps, diarrhea, paresthesia, chest pain, rare ergotism."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "La forme injectable a une disponibilité limitée au Canada; la forme nasale n’est plus commercialisée. Vérifier l’approvisionnement avant de prescrire.",
+        "en": "The injectable form has limited availability in Canada; the nasal form is no longer marketed. Verify supply before prescribing."
+      },
+      "clinicalPearls": {
+        "fr": "Réservé aux crises réfractaires ou à l’état de mal migraineux en milieu supervisé; ne jamais associer aux triptans dans les 24 heures.",
+        "en": "Reserved for refractory attacks or status migrainosus in a supervised setting; never combine with triptans within 24 hours."
+      },
+      "citationRef": "chs-emergency-2015"
+    },
+    {
+      "id": "ergotamine",
+      "drugClass": {
+        "fr": "Alcaloïde de l’ergot vasoconstricteur (association avec caféine)",
+        "en": "Vasoconstrictor ergot alkaloid (caffeine combination)"
+      },
+      "medicationInn": "Ergotamine tartrate",
+      "brandExamplesCanada": ["Cafergot", "Cafergot PB"],
+      "therapyRole": "not-recommended-first-line",
+      "startingDose": {
+        "fr": "1 à 2 mg par la bouche au début de la crise, avec de la caféine selon la présentation.",
+        "en": "1 to 2 mg orally at attack onset, with caffeine depending on the product."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Maximum 6 mg par 24 heures et 10 mg par semaine; ne pas répéter de façon quotidienne.",
+        "en": "Maximum 6 mg per 24 hours and 10 mg per week; do not repeat daily."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration. La Société canadienne des céphalées ne recommande pas son usage de routine en raison de l’ergotisme et de la CAM.",
+        "en": "No titration. The Canadian Headache Society does not recommend routine use because of ergotism and medication-overuse headache."
+      },
+      "renalAdjustment": {
+        "fr": "Éviter en insuffisance rénale modérée à sévère.",
+        "en": "Avoid in moderate to severe renal impairment."
+      },
+      "hepaticAdjustment": {
+        "fr": "Éviter en insuffisance hépatique.",
+        "en": "Avoid in hepatic impairment."
+      },
+      "contraindications": {
+        "fr": "Grossesse, allaitement, coronaropathie, hypertension, maladie vasculaire périphérique, sepsis, insuffisance hépatique ou rénale, association avec un triptan ou un macrolide puissant.",
+        "en": "Pregnancy, breastfeeding, coronary disease, hypertension, peripheral vascular disease, sepsis, hepatic or renal failure, concurrent triptan or strong macrolide."
+      },
+      "adverseEffects": {
+        "fr": "Nausées, vomissements, paresthésies, crampes, ischémie périphérique, gangrène et fibrose valvulaire en usage chronique.",
+        "en": "Nausea, vomiting, paresthesia, cramps, peripheral ischemia, gangrene, and valvular fibrosis with chronic use."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Produits historiques inscrits au DPD, mais approvisionnement intermittent et couverture variable; vérifier la disponibilité réelle avant de prescrire.",
+        "en": "Legacy products appear in the DPD, but supply is intermittent and coverage varies; verify actual availability before prescribing."
+      },
+      "clinicalPearls": {
+        "fr": "À éviter chez la plupart des patients en raison du risque d’ergotisme, d’ischémie et de céphalée par abus; les triptans sont plus sûrs et mieux tolérés.",
+        "en": "Avoid in most patients because of ergotism, ischemia, and medication-overuse risk; triptans are safer and better tolerated."
+      },
+      "citationRef": "chs-acute-2013"
+    },
+    {
+      "id": "propranolol",
+      "drugClass": {
+        "fr": "Bêta-bloquant non sélectif (prophylaxie)",
+        "en": "Non-selective beta-blocker (prevention)"
+      },
+      "medicationInn": "Propranolol",
+      "brandExamplesCanada": ["Inderal", "Inderal-LA", "Propranolol (générique)"],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "20 à 40 mg par la bouche deux fois par jour, ou 60 mg à libération prolongée une fois par jour.",
+        "en": "20 to 40 mg orally twice daily, or 60 mg extended release once daily."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Cible habituelle de 80 à 160 mg par 24 heures; maximum 240 mg par 24 heures selon la tolérance.",
+        "en": "Usual target of 80 to 160 mg per 24 hours; maximum 240 mg per 24 hours as tolerated."
+      },
+      "titrationGuidance": {
+        "fr": "Augmenter de 20 à 40 mg toutes les 1 à 2 semaines jusqu’à la dose cible ou l’apparition d’effets limitants; ne jamais cesser brusquement.",
+        "en": "Increase by 20 to 40 mg every 1 to 2 weeks to the target dose or until limiting effects appear; never stop abruptly."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal requis.",
+        "en": "No renal dose adjustment required."
+      },
+      "hepaticAdjustment": {
+        "fr": "Métabolisme hépatique : débuter à faible dose et titrer lentement en cirrhose.",
+        "en": "Hepatic metabolism: start low and titrate slowly in cirrhosis."
+      },
+      "contraindications": {
+        "fr": "Asthme ou bronchospasme, bradycardie sinusale marquée, bloc auriculo-ventriculaire du deuxième ou troisième degré, insuffisance cardiaque décompensée, phénomène de Raynaud sévère.",
+        "en": "Asthma or bronchospasm, marked sinus bradycardia, second- or third-degree AV block, decompensated heart failure, severe Raynaud phenomenon."
+      },
+      "adverseEffects": {
+        "fr": "Fatigue, intolérance à l’effort, bradycardie, hypotension, cauchemars, extrémités froides, dysfonction sexuelle.",
+        "en": "Fatigue, exercise intolerance, bradycardia, hypotension, nightmares, cold extremities, sexual dysfunction."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé (comprimés 10 à 80 mg et formes à libération prolongée) et couvert par la RAMQ.",
+        "en": "Marketed (10 to 80 mg tablets and extended-release forms) and covered by RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Chez les patients sous propranolol, plafonner le rizatriptan à 5 mg par dose; utile aussi en cas d’hypertension ou de tremblement concomitant.",
+        "en": "In patients taking propranolol, cap rizatriptan at 5 mg per dose; also useful with coexisting hypertension or tremor."
+      },
+      "citationRef": "chs-prevention-2012"
+    },
+    {
+      "id": "metoprolol",
+      "drugClass": {
+        "fr": "Bêta-bloquant cardiosélectif (prophylaxie)",
+        "en": "Cardioselective beta-blocker (prevention)"
+      },
+      "medicationInn": "Metoprolol",
+      "brandExamplesCanada": ["Lopressor", "Betaloc", "Metoprolol SR"],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "25 à 50 mg par la bouche deux fois par jour, ou 50 à 100 mg à libération prolongée une fois par jour.",
+        "en": "25 to 50 mg orally twice daily, or 50 to 100 mg extended release once daily."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "100 à 200 mg par 24 heures; maximum 200 mg par 24 heures en prophylaxie.",
+        "en": "100 to 200 mg per 24 hours; maximum 200 mg per 24 hours for prevention."
+      },
+      "titrationGuidance": {
+        "fr": "Augmenter aux 1 à 2 semaines selon la fréquence cardiaque et la tolérance; sevrage progressif sur 1 à 2 semaines.",
+        "en": "Increase every 1 to 2 weeks according to heart rate and tolerance; taper over 1 to 2 weeks when stopping."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal requis.",
+        "en": "No renal dose adjustment required."
+      },
+      "hepaticAdjustment": {
+        "fr": "Réduire la dose en insuffisance hépatique sévère.",
+        "en": "Reduce the dose in severe hepatic impairment."
+      },
+      "contraindications": {
+        "fr": "Bradycardie sévère, bloc auriculo-ventriculaire du deuxième ou troisième degré, choc cardiogénique, insuffisance cardiaque décompensée, asthme sévère.",
+        "en": "Severe bradycardia, second- or third-degree AV block, cardiogenic shock, decompensated heart failure, severe asthma."
+      },
+      "adverseEffects": {
+        "fr": "Fatigue, bradycardie, étourdissements, troubles du sommeil, extrémités froides, masquage de l’hypoglycémie.",
+        "en": "Fatigue, bradycardia, dizziness, sleep disturbance, cold extremities, masked hypoglycemia."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé (comprimés à libération immédiate et prolongée) et couvert par la RAMQ.",
+        "en": "Marketed (immediate- and extended-release tablets) and covered by RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Alternative au propranolol lorsque celui-ci cause des cauchemars ou une fatigue marquée; sa cardiosélectivité le rend préférable en maladie pulmonaire obstructive légère.",
+        "en": "An alternative to propranolol when nightmares or marked fatigue occur; cardioselectivity makes it preferable in mild obstructive lung disease."
+      },
+      "citationRef": "chs-prevention-2012"
+    },
+    {
+      "id": "amitriptyline",
+      "drugClass": {
+        "fr": "Antidépresseur tricyclique (prophylaxie)",
+        "en": "Tricyclic antidepressant (prevention)"
+      },
+      "medicationInn": "Amitriptyline",
+      "brandExamplesCanada": ["Elavil", "Amitriptyline (générique)"],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "10 mg par la bouche au coucher; 10 mg un jour sur deux chez l’aîné fragile.",
+        "en": "10 mg orally at bedtime; 10 mg every other day in frail older adults."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "25 à 50 mg au coucher pour la plupart des patients; maximum 150 mg par 24 heures, rarement nécessaire et à éviter chez l’aîné.",
+        "en": "25 to 50 mg at bedtime for most patients; maximum 150 mg per 24 hours, rarely needed and to be avoided in older adults."
+      },
+      "titrationGuidance": {
+        "fr": "Augmenter de 10 mg toutes les 1 à 2 semaines; effet prophylactique évalué après 8 à 12 semaines à dose tolérée.",
+        "en": "Increase by 10 mg every 1 to 2 weeks; assess preventive effect after 8 to 12 weeks at a tolerated dose."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement usuel; prudence en insuffisance rénale sévère.",
+        "en": "No routine adjustment; use caution in severe renal impairment."
+      },
+      "hepaticAdjustment": {
+        "fr": "Métabolisme hépatique : réduire la dose et surveiller la sédation en cirrhose.",
+        "en": "Hepatic metabolism: reduce the dose and monitor sedation in cirrhosis."
+      },
+      "contraindications": {
+        "fr": "Glaucome à angle fermé, rétention urinaire ou hypertrophie prostatique symptomatique, infarctus récent, arythmie, association avec un IMAO.",
+        "en": "Angle-closure glaucoma, urinary retention or symptomatic prostatic hypertrophy, recent myocardial infarction, arrhythmia, MAO inhibitor use."
+      },
+      "adverseEffects": {
+        "fr": "Somnolence, sécheresse buccale, constipation, prise de poids, hypotension orthostatique, allongement du QT, confusion chez l’aîné.",
+        "en": "Somnolence, dry mouth, constipation, weight gain, orthostatic hypotension, QT prolongation, confusion in older adults."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé (comprimés 10, 25, 50 et 75 mg) et couvert par la RAMQ.",
+        "en": "Marketed (10, 25, 50, and 75 mg tablets) and covered by RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Utile en cas d’insomnie ou de céphalée de tension associée; à éviter chez l’aîné selon les critères de Beers, où la nortriptyline est parfois mieux tolérée.",
+        "en": "Helpful with insomnia or coexisting tension headache; avoid in older adults per Beers criteria, where nortriptyline is sometimes better tolerated."
+      },
+      "citationRef": "chs-prevention-2012"
+    },
+    {
+      "id": "topiramate",
+      "drugClass": {
+        "fr": "Anticonvulsivant (prophylaxie)",
+        "en": "Anticonvulsant (prevention)"
+      },
+      "medicationInn": "Topiramate",
+      "brandExamplesCanada": ["Topamax", "Topiramate (générique)"],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "25 mg par la bouche au coucher pendant une semaine.",
+        "en": "25 mg orally at bedtime for one week."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Augmenter de 25 mg par semaine jusqu’à 50 à 100 mg par 24 heures en deux prises; maximum 200 mg par 24 heures.",
+        "en": "Increase by 25 mg weekly to 50 to 100 mg per 24 hours in two doses; maximum 200 mg per 24 hours."
+      },
+      "titrationGuidance": {
+        "fr": "Titration lente pour limiter les paresthésies et le ralentissement cognitif; la Société canadienne des céphalées a revu sa recommandation à la baisse en 2025.",
+        "en": "Slow titration to limit paresthesia and cognitive slowing; the Canadian Headache Society downgraded its recommendation in 2025."
+      },
+      "renalAdjustment": {
+        "fr": "Réduire de moitié si clairance inférieure à 70 mL/min; éviter en dialyse sans avis spécialisé.",
+        "en": "Halve the dose if clearance is below 70 mL/min; avoid in dialysis without specialist advice."
+      },
+      "hepaticAdjustment": {
+        "fr": "Prudence en insuffisance hépatique; réduire la dose et surveiller les effets cognitifs.",
+        "en": "Use caution in hepatic impairment; reduce the dose and monitor cognitive effects."
+      },
+      "contraindications": {
+        "fr": "Grossesse ou projet de grossesse sans contraception efficace, antécédent de lithiase urique, acidose métabolique, glaucome à angle fermé.",
+        "en": "Pregnancy or pregnancy planning without effective contraception, history of uric acid stones, metabolic acidosis, angle-closure glaucoma."
+      },
+      "adverseEffects": {
+        "fr": "Paresthésies, ralentissement cognitif, trouble du langage, altération du goût, lithiase rénale, acidose métabolique, perte de poids, myopie aiguë.",
+        "en": "Paresthesia, cognitive slowing, word-finding difficulty, taste change, kidney stones, metabolic acidosis, weight loss, acute myopia."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé (comprimés 25 à 200 mg) et couvert par la RAMQ.",
+        "en": "Marketed (25 to 200 mg tablets) and covered by RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "À éviter chez la femme en âge de procréer sans contraception; diminue l’efficacité des contraceptifs œstrogéniques à partir de 200 mg par jour. La titration doit être plus lente que celle utilisée en épilepsie.",
+        "en": "Avoid in women of childbearing potential without contraception; it reduces combined estrogen contraceptive efficacy from 200 mg per day. Titrate more slowly than in epilepsy."
+      },
+      "citationRef": "chs-prevention-2025"
+    },
+    {
+      "id": "candesartan",
+      "drugClass": {
+        "fr": "Antagoniste des récepteurs de l’angiotensine II (ARA)",
+        "en": "Angiotensin II receptor blocker (ARB)"
+      },
+      "medicationInn": "Candesartan",
+      "brandExamplesCanada": ["Atacand", "Candesartan (générique)"],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "8 mg par la bouche une fois par jour; 4 mg si clairance inférieure à 60 mL/min ou hypotension.",
+        "en": "8 mg orally once daily; 4 mg if clearance is below 60 mL/min or hypotension is a concern."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "16 mg par 24 heures (dose étudiée dans l’essai pivot); maximum 32 mg par 24 heures si nécessaire et toléré.",
+        "en": "16 mg per 24 hours (the dose studied in the pivotal trial); maximum 32 mg per 24 hours if needed and tolerated."
+      },
+      "titrationGuidance": {
+        "fr": "Réévaluer après 4 semaines avec kaliémie et créatinine; augmenter à 16 mg si la réponse est insuffisante et la fonction rénale stable.",
+        "en": "Reassess after 4 weeks with potassium and creatinine; increase to 16 mg if response is insufficient and renal function is stable."
+      },
+      "renalAdjustment": {
+        "fr": "Débuter à 4 mg si clairance inférieure à 60 mL/min; surveiller le potassium et la créatinine.",
+        "en": "Start at 4 mg if clearance is below 60 mL/min; monitor potassium and creatinine."
+      },
+      "hepaticAdjustment": {
+        "fr": "Débuter à 4 mg en insuffisance hépatique modérée; éviter en atteinte sévère.",
+        "en": "Start at 4 mg in moderate hepatic impairment; avoid in severe disease."
+      },
+      "contraindications": {
+        "fr": "Grossesse, allaitement, sténose bilatérale des artères rénales, hyperkaliémie, association avec un IECA ou l’aliskiren.",
+        "en": "Pregnancy, breastfeeding, bilateral renal artery stenosis, hyperkalemia, concurrent ACE inhibitor or aliskiren."
+      },
+      "adverseEffects": {
+        "fr": "Étourdissements, hyperkaliémie, élévation de la créatinine, hypotension, fatigue.",
+        "en": "Dizziness, hyperkalemia, creatinine elevation, hypotension, fatigue."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé (comprimés 4, 8, 16 et 32 mg) et couvert par la RAMQ.",
+        "en": "Marketed (4, 8, 16, and 32 mg tablets) and covered by RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Essai randomisé positif à 16 mg chez des patients migraineux normotendus; choix élégant lorsque l’hypertension coexiste. Ne pas utiliser en grossesse.",
+        "en": "Positive randomized trial at 16 mg in normotensive migraine patients; an elegant choice when hypertension coexists. Do not use in pregnancy."
+      },
+      "citationRef": "candesartan-2003"
+    },
+    {
+      "id": "flunarizine",
+      "drugClass": {
+        "fr": "Bloquant calcique non dihydropyridinique (prophylaxie)",
+        "en": "Non-dihydropyridine calcium channel blocker (prevention)"
+      },
+      "medicationInn": "Flunarizine",
+      "brandExamplesCanada": ["Sibelium"],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "5 mg par la bouche au coucher.",
+        "en": "5 mg orally at bedtime."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "5 à 10 mg par 24 heures; maximum 10 mg par 24 heures, avec une pause thérapeutique annuelle si possible.",
+        "en": "5 to 10 mg per 24 hours; maximum 10 mg per 24 hours, with an annual drug holiday when feasible."
+      },
+      "titrationGuidance": {
+        "fr": "Augmenter à 10 mg après 4 à 8 semaines si la réponse est insuffisante et la tolérance bonne; réduire en cas de sédation ou de symptômes extrapyramidaux.",
+        "en": "Increase to 10 mg after 4 to 8 weeks if response is insufficient and tolerance is good; reduce with sedation or extrapyramidal symptoms."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal formel; prudence en insuffisance rénale sévère.",
+        "en": "No formal renal adjustment; use caution in severe renal impairment."
+      },
+      "hepaticAdjustment": {
+        "fr": "Métabolisme hépatique : réduire la dose en insuffisance hépatique.",
+        "en": "Hepatic metabolism: reduce the dose in hepatic impairment."
+      },
+      "contraindications": {
+        "fr": "Dépression active, antécédent de troubles extrapyramidaux, maladie de Parkinson, grossesse et allaitement.",
+        "en": "Active depression, history of extrapyramidal disorders, Parkinson disease, pregnancy and breastfeeding."
+      },
+      "adverseEffects": {
+        "fr": "Somnolence, prise de poids, dépression, syndrome extrapyramidal, galactorrhée, sécheresse buccale.",
+        "en": "Somnolence, weight gain, depression, extrapyramidal syndrome, galactorrhea, dry mouth."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Capsules de 5 mg (Sibelium) inscrites au DPD; couverture provinciale variable et approvisionnement à confirmer.",
+        "en": "5 mg capsules (Sibelium) appear in the DPD; provincial coverage varies and supply should be confirmed."
+      },
+      "clinicalPearls": {
+        "fr": "Recommandation faible de la Société canadienne des céphalées, mais utile chez certains patients réfractaires; surveiller l’humeur et les mouvements anormaux à chaque visite.",
+        "en": "A weak Canadian Headache Society recommendation, yet useful in some refractory patients; monitor mood and abnormal movements at each visit."
+      },
+      "citationRef": "chs-prevention-2012"
+    },
+    {
+      "id": "gabapentin",
+      "drugClass": {
+        "fr": "Anticonvulsivant gabapentinoïde (prophylaxie)",
+        "en": "Gabapentinoid anticonvulsant (prevention)"
+      },
+      "medicationInn": "Gabapentin",
+      "brandExamplesCanada": ["Neurontin", "Gabapentin (générique)"],
+      "therapyRole": "not-recommended-first-line",
+      "startingDose": {
+        "fr": "300 mg par la bouche au coucher.",
+        "en": "300 mg orally at bedtime."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "300 mg trois fois par jour (900 mg par 24 heures); maximum 2 400 mg par 24 heures, rarement nécessaire en migraine.",
+        "en": "300 mg three times daily (900 mg per 24 hours); maximum 2,400 mg per 24 hours, rarely needed in migraine."
+      },
+      "titrationGuidance": {
+        "fr": "Augmenter de 300 mg tous les 3 à 7 jours selon la sédation; la Société canadienne des céphalées a émis une recommandation faible contre son usage en 2025.",
+        "en": "Increase by 300 mg every 3 to 7 days according to sedation; the Canadian Headache Society issued a weak recommendation against its use in 2025."
+      },
+      "renalAdjustment": {
+        "fr": "Ajuster selon la clairance : 200 à 700 mg par 24 heures si clairance inférieure à 30 mL/min; doses espacées en dialyse.",
+        "en": "Adjust to clearance: 200 to 700 mg per 24 hours if clearance is below 30 mL/min; interval dosing on dialysis."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement hépatique requis (élimination rénale).",
+        "en": "No hepatic adjustment required (renal elimination)."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité; association avec les opioïdes à risque de dépression respiratoire, surtout chez l’aîné.",
+        "en": "Hypersensitivity; concurrent opioids carry respiratory depression risk, especially in older adults."
+      },
+      "adverseEffects": {
+        "fr": "Somnolence, étourdissements, œdème périphérique, prise de poids, ataxie, troubles cognitifs.",
+        "en": "Somnolence, dizziness, peripheral edema, weight gain, ataxia, cognitive impairment."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé (gélules 100, 300 et 400 mg) et couvert par la RAMQ.",
+        "en": "Marketed (100, 300, and 400 mg capsules) and covered by RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Preuves faibles et recommandation défavorable en 2025; ne pas utiliser comme prophylaxie de première intention, mais parfois utile en comorbidité douloureuse neuropathique.",
+        "en": "Weak evidence with an unfavourable 2025 recommendation; do not use as first-line prevention, though occasionally helpful with neuropathic pain comorbidity."
+      },
+      "citationRef": "chs-prevention-2025"
+    },
+    {
+      "id": "onabotulinumtoxin-a",
+      "drugClass": {
+        "fr": "Toxine botulique de type A (migraine chronique)",
+        "en": "Botulinum toxin type A (chronic migraine)"
+      },
+      "medicationInn": "OnabotulinumtoxinA",
+      "brandExamplesCanada": ["Botox"],
+      "therapyRole": "special-use",
+      "startingDose": {
+        "fr": "155 unités par voie intramusculaire selon le schéma à 31 sites, tous les 12 semaines; dose de 155 à 195 unités selon la réponse.",
+        "en": "155 units intramuscularly using the 31-site protocol every 12 weeks; 155 to 195 units depending on response."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Répéter toutes les 12 semaines; maximum 195 unités par cycle. Réévaluer la poursuite après deux cycles.",
+        "en": "Repeat every 12 weeks; maximum 195 units per cycle. Reassess continuation after two cycles."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration; ajuster la répartition des sites selon la douleur et la réponse. La réponse est évaluée à 12 et 24 semaines.",
+        "en": "No titration; adjust site distribution according to pain and response. Response is assessed at 12 and 24 weeks."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal connu.",
+        "en": "No known renal adjustment."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement hépatique connu.",
+        "en": "No known hepatic adjustment."
+      },
+      "contraindications": {
+        "fr": "Infection au site d’injection, maladie neuromusculaire (myasthénie, syndrome de Lambert-Eaton), hypersensibilité, grossesse (prudence).",
+        "en": "Infection at the injection site, neuromuscular disease (myasthenia gravis, Lambert-Eaton syndrome), hypersensitivity, pregnancy (caution)."
+      },
+      "adverseEffects": {
+        "fr": "Douleur ou faiblesse du cou, ptosis, asymétrie faciale, céphalée post-injection, pruris, infection locale rare.",
+        "en": "Neck pain or weakness, ptosis, facial asymmetry, post-injection headache, pruritus, rare local infection."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé (Botox). Couverture RAMQ généralement restreinte à la migraine chronique après échec de prophylaxies; critères exacts non vérifiés ici.",
+        "en": "Marketed (Botox). RAMQ coverage is generally restricted to chronic migraine after preventive failures; exact criteria were not verified here."
+      },
+      "clinicalPearls": {
+        "fr": "Dans PREEMPT, environ la moitié des patients ont réduit leurs jours de céphalée d’au moins 50 %; l’effet maximal apparaît après deux à trois cycles.",
+        "en": "In PREEMPT, about half of patients reduced headache days by at least 50%; maximal effect appears after two to three cycles."
+      },
+      "citationRef": "preempt-1"
+    },
+    {
+      "id": "cgrp-monoclonal-antibodies",
+      "drugClass": {
+        "fr": "Anticorps monoclonaux dirigés contre la voie du CGRP",
+        "en": "Monoclonal antibodies targeting the CGRP pathway"
+      },
+      "medicationInn": "Erenumab / Galcanezumab / Fremanezumab / Eptinezumab",
+      "brandExamplesCanada": ["Aimovig", "Emgality", "Ajovy", "Vyepti"],
+      "therapyRole": "special-use",
+      "startingDose": {
+        "fr": "Érénumab 70 mg SC chaque mois; galcanezumab 240 mg SC en dose de charge; frémanézumab 225 mg SC chaque mois ou 675 mg une fois par trimestre; eptinézumab 100 mg IV tous les 3 mois.",
+        "en": "Erenumab 70 mg subcutaneously monthly; galcanezumab 240 mg subcutaneous loading dose; fremanezumab 225 mg subcutaneously monthly or 675 mg quarterly; eptinezumab 100 mg intravenously every 3 months."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Érénumab 70 ou 140 mg SC par mois; galcanezumab 120 mg SC par mois; frémanézumab 225 mg SC par mois ou 675 mg par trimestre; eptinézumab 100 ou 300 mg IV tous les 3 mois.",
+        "en": "Erenumab 70 or 140 mg subcutaneously monthly; galcanezumab 120 mg subcutaneously monthly; fremanezumab 225 mg monthly or 675 mg quarterly; eptinezumab 100 or 300 mg intravenously every 3 months."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration. Évaluer la réponse à 12 semaines; poursuivre si réduction d’au moins 50 % des jours de migraine ou amélioration fonctionnelle nette, sinon changer de cible ou de classe.",
+        "en": "No titration. Assess response at 12 weeks; continue with at least 50% reduction in migraine days or clear functional improvement, otherwise change target or class."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal (dégradation protéique, pas d’élimination rénale).",
+        "en": "No renal adjustment (proteolytic degradation, not renal elimination)."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement hépatique établi; données limitées en insuffisance sévère.",
+        "en": "No established hepatic adjustment; limited data in severe impairment."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité; grossesse et allaitement faute de données suffisantes; prudence en cas d’antécédent cardiovasculaire avec l’érénumab.",
+        "en": "Hypersensitivity; pregnancy and breastfeeding due to insufficient data; caution with cardiovascular history for erenumab."
+      },
+      "adverseEffects": {
+        "fr": "Réaction au site d’injection, constipation (érénumab), hypertension nouvelle (érénumab), infection des voies respiratoires supérieures, céphalées.",
+        "en": "Injection-site reaction, constipation (erenumab), new hypertension (erenumab), upper respiratory infection, headache."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Les quatre agents sont commercialisés au Canada. La couverture RAMQ relève souvent d’une autorisation de médicament d’exception ou d’une assurance privée; critères à vérifier, non confirmés ici.",
+        "en": "All four agents are marketed in Canada. RAMQ coverage often requires an exception-drug authorization or private insurance; criteria must be verified and are not confirmed here."
+      },
+      "clinicalPearls": {
+        "fr": "Efficaces en migraine épisodique et chronique après échec d’au moins deux prophylaxies orales; pas de sevrage nécessaire à l’arrêt, mais réévaluer la pertinence après 6 à 12 mois de réponse stable.",
+        "en": "Effective in episodic and chronic migraine after at least two oral preventive failures; no taper is required on discontinuation, but reassess need after 6 to 12 months of stable response."
+      },
+      "citationRef": "ehf-cgrp-2022"
+    },
+    {
+      "id": "atogepant",
+      "drugClass": {
+        "fr": "Antagoniste du récepteur du CGRP administré par voie orale (prophylaxie)",
+        "en": "Oral calcitonin gene-related peptide receptor antagonist (prevention)"
+      },
+      "medicationInn": "Atogepant",
+      "brandExamplesCanada": ["Qulipta"],
+      "therapyRole": "special-use",
+      "startingDose": {
+        "fr": "10 mg par la bouche une fois par jour en migraine épisodique; 60 mg par jour en migraine chronique.",
+        "en": "10 mg orally once daily for episodic migraine; 60 mg daily for chronic migraine."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "10 à 60 mg par 24 heures selon l’indication et la tolérance; maximum 60 mg par 24 heures.",
+        "en": "10 to 60 mg per 24 hours according to indication and tolerance; maximum 60 mg per 24 hours."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration. Éviter les inhibiteurs puissants du CYP3A4; avec un inhibiteur modéré, ne pas dépasser 10 mg par jour. Réévaluer à 12 semaines.",
+        "en": "No titration. Avoid strong CYP3A4 inhibitors; with a moderate inhibitor, do not exceed 10 mg daily. Reassess at 12 weeks."
+      },
+      "renalAdjustment": {
+        "fr": "Maximum 10 mg par jour si clairance inférieure à 30 mL/min; éviter en dialyse.",
+        "en": "Maximum 10 mg daily if clearance is below 30 mL/min; avoid on dialysis."
+      },
+      "hepaticAdjustment": {
+        "fr": "Éviter en insuffisance hépatique sévère; maximum 10 mg par jour en atteinte modérée.",
+        "en": "Avoid in severe hepatic impairment; maximum 10 mg daily in moderate disease."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité; inhibiteur puissant du CYP3A4; insuffisance hépatique sévère.",
+        "en": "Hypersensitivity; strong CYP3A4 inhibitor; severe hepatic impairment."
+      },
+      "adverseEffects": {
+        "fr": "Nausées, constipation, fatigue, diminution de l’appétit, somnolence; pas d’effet vasoconstricteur.",
+        "en": "Nausea, constipation, fatigue, decreased appetite, somnolence; no vasoconstrictor effect."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé (Qulipta). Couverture RAMQ à confirmer; souvent soumise à des critères d’exception ou à une assurance privée.",
+        "en": "Marketed (Qulipta). RAMQ coverage to be confirmed; often subject to exception criteria or private insurance."
+      },
+      "clinicalPearls": {
+        "fr": "L’un des rares gépants oraux offerts pour la prophylaxie au Canada; intéressant lorsque les injections sont refusées, mais l’observance quotidienne est essentielle et l’indication exacte doit être confirmée à la monographie.",
+        "en": "One of the few oral gepants available for prevention in Canada; attractive when injections are refused, but daily adherence is essential and the exact indication should be confirmed in the monograph."
+      },
+      "citationRef": "ehf-cgrp-2022"
+    }
+  ],
+  "interactions": [
+    {
+      "id": "triptan-ergot-24h",
+      "category": "serotonergic-cns",
+      "direction": {
+        "fr": "Addition de la vasoconstriction et du tonus sérotoninergique",
+        "en": "Additive vasoconstriction and serotonergic tone"
+      },
+      "interactingAgents": [
+        "Ergotamine",
+        "Dihydroergotamine",
+        "Méthysergide",
+        "Autre triptan"
+      ],
+      "mechanism": {
+        "fr": "Les agonistes 5-HT1B/1D et les alcaloïdes de l’ergot stimulent tous deux les récepteurs vasculaires; leur succession rapprochée peut provoquer un vasospasme coronarien ou périphérique prolongé.",
+        "en": "Both 5-HT1B/1D agonists and ergot alkaloids stimulate vascular receptors; close sequential use can cause prolonged coronary or peripheral vasospasm."
+      },
+      "clinicalManagement": {
+        "fr": "Respecter un intervalle minimal de 24 heures entre un triptan et un ergot; ne jamais administrer les deux pendant la même crise et documenter la dernière prise.",
+        "en": "Respect a minimum 24-hour interval between a triptan and an ergot; never give both during the same attack and document the last dose."
+      },
+      "citationRef": "chs-acute-2013"
+    },
+    {
+      "id": "triptans-maoi",
+      "category": "metabolism-clearance",
+      "direction": {
+        "fr": "Augmentation marquée de l’exposition au triptan",
+        "en": "Marked increase in triptan exposure"
+      },
+      "interactingAgents": [
+        "Phénelzine",
+        "Tranylcypromine",
+        "Moclobémide",
+        "Sélégiline"
+      ],
+      "mechanism": {
+        "fr": "L’inhibition de la monoamine oxydase A ralentit la dégradation du sumatriptan, du rizatriptan et du zolmitriptan, ce qui majore les concentrations et le risque de toxicité.",
+        "en": "Monoamine oxidase A inhibition slows degradation of sumatriptan, rizatriptan, and zolmitriptan, raising concentrations and toxicity risk."
+      },
+      "clinicalManagement": {
+        "fr": "Contre-indication pendant le traitement par IMAO et jusqu’à deux semaines après l’arrêt; choisir un autre traitement de crise ou consulter avant d’amorcer un IMAO.",
+        "en": "Contraindicated during MAO inhibitor therapy and for two weeks after stopping; choose another acute agent or consult before starting an MAO inhibitor."
+      },
+      "citationRef": "chs-acute-2013"
+    },
+    {
+      "id": "triptans-serotonergic-drugs",
+      "category": "serotonergic-cns",
+      "direction": {
+        "fr": "Risque additif de syndrome sérotoninergique",
+        "en": "Additive serotonin syndrome risk"
+      },
+      "interactingAgents": [
+        "Sertraline",
+        "Fluoxétine",
+        "Venlafaxine",
+        "Duloxétine",
+        "Tramadol",
+        "Linezolid",
+        "Bleu de méthylène"
+      ],
+      "mechanism": {
+        "fr": "La stimulation sérotoninergique des triptans s’ajoute à celle des ISRS, IRSN, opioïdes sérotoninergiques et inhibiteurs de la MAO; le risque absolu reste faible mais réel.",
+        "en": "Triptan serotonergic stimulation adds to that of SSRIs, SNRIs, serotonergic opioids, and MAO inhibitors; absolute risk is low but real."
+      },
+      "clinicalManagement": {
+        "fr": "Ne pas priver le patient d’un triptan efficace sous ISRS, mais expliquer les symptômes d’alerte (agitation, hyperthermie, clonies, myoclonies) et réévaluer si plusieurs agents sérotoninergiques sont associés.",
+        "en": "Do not withhold an effective triptan because of SSRI use, but explain warning symptoms (agitation, hyperthermia, clonus, myoclonus) and reassess when several serotonergic agents are combined."
+      },
+      "citationRef": "ahs-2021"
+    },
+    {
+      "id": "eletriptan-cyp3a4-inhibitors",
+      "category": "metabolism-clearance",
+      "direction": {
+        "fr": "Forte hausse de la concentration d’élétriptan",
+        "en": "Large increase in eletriptan concentration"
+      },
+      "interactingAgents": [
+        "Clarithromycine",
+        "Érythromycine",
+        "Kétoconazole",
+        "Itraconazole",
+        "Ritonavir",
+        "Nelfinavir"
+      ],
+      "mechanism": {
+        "fr": "L’élétriptan est métabolisé principalement par le CYP3A4; l’inhibition puissante de cette enzyme multiplie l’exposition et le risque de vasospasme.",
+        "en": "Eletriptan is metabolized mainly by CYP3A4; potent inhibition multiplies exposure and vasospasm risk."
+      },
+      "clinicalManagement": {
+        "fr": "Contre-indication formelle; ne pas utiliser dans les 72 heures suivant un inhibiteur puissant. Choisir un triptan non dépendant du CYP3A4 ou un gépant.",
+        "en": "Absolute contraindication; do not use within 72 hours of a strong inhibitor. Choose a triptan not dependent on CYP3A4 or a gepant."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "propranolol-rizatriptan",
+      "category": "metabolism-clearance",
+      "direction": {
+        "fr": "Hausse de l’aire sous la courbe du rizatriptan",
+        "en": "Increased rizatriptan area under the curve"
+      },
+      "interactingAgents": [
+        "Propranolol",
+        "Nadolol",
+        "Métoprolol (moindre effet)"
+      ],
+      "mechanism": {
+        "fr": "Le propranolol inhibe une voie métabolique mineure du rizatriptan (MAO-A) et augmente ses concentrations plasmatiques d’environ 70 %.",
+        "en": "Propranolol inhibits a minor metabolic pathway of rizatriptan (MAO-A) and raises plasma concentrations by roughly 70%."
+      },
+      "clinicalManagement": {
+        "fr": "Plafonner le rizatriptan à 5 mg par dose et à 10 mg par 24 heures; surveiller les effets indésirables et envisager un autre triptan si nécessaire.",
+        "en": "Cap rizatriptan at 5 mg per dose and 10 mg per 24 hours; monitor adverse effects and consider another triptan if needed."
+      },
+      "citationRef": "chs-prevention-2012"
+    },
+    {
+      "id": "beta-blocker-verapamil",
+      "category": "hemodynamic-bp-hr",
+      "direction": {
+        "fr": "Bradycardie, bloc auriculo-ventriculaire et hypotension",
+        "en": "Bradycardia, AV block, and hypotension"
+      },
+      "interactingAgents": [
+        "Vérapamil",
+        "Diltiazem",
+        "Digoxine",
+        "Amiodarone",
+        "Ivabradine"
+      ],
+      "mechanism": {
+        "fr": "Les effets bradycardisants et dromotropes négatifs des bêta-bloquants s’additionnent à ceux des inhibiteurs calciques non dihydropyridiniques et de l’amiodarone.",
+        "en": "The negative chronotropic and dromotropic effects of beta-blockers add to those of non-dihydropyridine calcium channel blockers and amiodarone."
+      },
+      "clinicalManagement": {
+        "fr": "Éviter l’association en prophylaxie migraineuse; si elle est nécessaire, contrôler le pouls et l’ECG et réduire les doses.",
+        "en": "Avoid the combination for migraine prevention; if unavoidable, check pulse and ECG and reduce doses."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "topiramate-estrogen-contraception",
+      "category": "metabolism-clearance",
+      "direction": {
+        "fr": "Baisse de l’exposition à l’éthinylestradiol",
+        "en": "Reduced ethinylestradiol exposure"
+      },
+      "interactingAgents": [
+        "Éthinylestradiol",
+        "Contraceptifs oraux combinés",
+        "Patch contraceptif",
+        "Anneau vaginal"
+      ],
+      "mechanism": {
+        "fr": "À partir de 200 mg par jour, le topiramate induit les enzymes hépatiques et accélère la clairance de l’éthinylestradiol, ce qui peut réduire l’efficacité contraceptive.",
+        "en": "From 200 mg per day, topiramate induces hepatic enzymes and accelerates ethinylestradiol clearance, potentially reducing contraceptive efficacy."
+      },
+      "clinicalManagement": {
+        "fr": "Préférer une contraception non hormonale ou un dispositif intra-utérin; si un contraceptif oral est maintenu, utiliser une dose d’éthinylestradiol d’au moins 35 microgrammes et une méthode barrière de secours.",
+        "en": "Prefer non-hormonal contraception or an intrauterine device; if an oral contraceptive is kept, use at least 35 micrograms of ethinylestradiol plus a backup barrier method."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "topiramate-carbonic-anhydrase",
+      "category": "renal-electrolyte",
+      "direction": {
+        "fr": "Acidose métabolique et lithiase rénale",
+        "en": "Metabolic acidosis and kidney stones"
+      },
+      "interactingAgents": [
+        "Acétazolamide",
+        "Zonisamide",
+        "Dichlorphénamide",
+        "Topiramate (dose élevée)"
+      ],
+      "mechanism": {
+        "fr": "L’inhibition de l’anhydrase carbonique par le topiramate et les autres sulfamides apparentés favorise l’acidose hyperchlorémique et la précipitation de cristaux.",
+        "en": "Carbonic anhydrase inhibition by topiramate and related sulfonamides promotes hyperchloremic acidosis and crystal precipitation."
+      },
+      "clinicalManagement": {
+        "fr": "Éviter l’association; si elle est nécessaire, doser les bicarbonates, maintenir une hydratation abondante et surveiller les coliques néphrétiques.",
+        "en": "Avoid the combination; if necessary, measure bicarbonate, maintain generous hydration, and monitor for renal colic."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "nsaid-anticoagulant",
+      "category": "bleeding-hemostasis",
+      "direction": {
+        "fr": "Majoration du risque hémorragique digestif",
+        "en": "Increased GI bleeding risk"
+      },
+      "interactingAgents": [
+        "Warfarine",
+        "Apixaban",
+        "Rivaroxaban",
+        "Dabigatran",
+        "AAS à faible dose",
+        "Clopidogrel"
+      ],
+      "mechanism": {
+        "fr": "L’inhibition des prostaglandines par l’AINS altère la protection muqueuse et la fonction plaquettaire, s’ajoutant à l’effet anticoagulant ou antiplaquettaire.",
+        "en": "NSAID prostaglandin inhibition impairs mucosal protection and platelet function, adding to anticoagulant or antiplatelet effects."
+      },
+      "clinicalManagement": {
+        "fr": "Éviter les AINS chez les patients anticoagulés; préférer l’acétaminophène ou un triptan et, si l’AINS est indispensable, utiliser la dose minimale avec un inhibiteur de la pompe à protons.",
+        "en": "Avoid NSAIDs in anticoagulated patients; prefer acetaminophen or a triptan and, when an NSAID is essential, use the lowest dose with a proton pump inhibitor."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "nsaid-acei-diuretic-triple-whammy",
+      "category": "renal-electrolyte",
+      "direction": {
+        "fr": "Risque d’insuffisance rénale aiguë",
+        "en": "Acute kidney injury risk"
+      },
+      "interactingAgents": [
+        "Ramipril",
+        "Candesartan",
+        "Lisinopril",
+        "Hydrochlorothiazide",
+        "Indapamide",
+        "Spironolactone"
+      ],
+      "mechanism": {
+        "fr": "L’AINS réduit la perfusion rénale par vasoconstriction de l’artériole afférente, tandis que l’IECA/ARA dilate l’artériole efférente et que le diurétique diminue la volémie.",
+        "en": "The NSAID reduces renal perfusion by afferent arteriolar constriction while the ACE inhibitor or ARB dilates the efferent arteriole and the diuretic lowers volume."
+      },
+      "clinicalManagement": {
+        "fr": "Éviter l’association triple, surtout chez l’aîné et en déshydratation; limiter la durée de l’AINS et contrôler la créatinine et le potassium 1 à 2 semaines après.",
+        "en": "Avoid the triple combination, especially in older adults and dehydration; limit NSAID duration and check creatinine and potassium 1 to 2 weeks later."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "metoclopramide-dopaminergic",
+      "category": "other",
+      "direction": {
+        "fr": "Majoration des effets extrapyramidaux et de la sédation",
+        "en": "Increased extrapyramidal effects and sedation"
+      },
+      "interactingAgents": [
+        "Halopéridol",
+        "Rispéridone",
+        "Olanzapine",
+        "Métopimazine",
+        "Lévodopa"
+      ],
+      "mechanism": {
+        "fr": "Le blocage dopaminergique central du métoclopramide s’additionne à celui des antipsychotiques et antagonise l’effet de la lévodopa.",
+        "en": "Central dopaminergic blockade by metoclopramide adds to that of antipsychotics and antagonizes levodopa."
+      },
+      "clinicalManagement": {
+        "fr": "Limiter à quelques jours, surveiller l’akathisie et la dystonie, et éviter chez les patients parkinsoniens; le dompéridone est une alternative périphérique.",
+        "en": "Limit to a few days, monitor akathisia and dystonia, and avoid in Parkinson disease; domperidone is a peripheral alternative."
+      },
+      "citationRef": "chs-acute-2013"
+    },
+    {
+      "id": "gepant-cyp3a4-pgp",
+      "category": "metabolism-clearance",
+      "direction": {
+        "fr": "Hausse de l’exposition au gépant",
+        "en": "Increased gepant exposure"
+      },
+      "interactingAgents": [
+        "Kétoconazole",
+        "Itraconazole",
+        "Clarithromycine",
+        "Ritonavir",
+        "Vérapamil",
+        "Diltiazem"
+      ],
+      "mechanism": {
+        "fr": "Le rimégépant, l’ubrogépant et l’atogépant sont des substrats du CYP3A4 et, pour certains, de la P-glycoprotéine; les inhibiteurs puissants augmentent leurs concentrations.",
+        "en": "Rimegepant, ubrogepant, and atogepant are CYP3A4 substrates and, for some, P-glycoprotein substrates; strong inhibitors raise their concentrations."
+      },
+      "clinicalManagement": {
+        "fr": "Éviter les inhibiteurs puissants; avec un inhibiteur modéré, espacer les doses ou réduire la dose selon la monographie et surveiller les effets indésirables.",
+        "en": "Avoid strong inhibitors; with a moderate inhibitor, extend the dosing interval or reduce the dose per the monograph and monitor adverse effects."
+      },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "titrationAndAlgorithms": [
+    {
+      "id": "acute-attack-strategy",
+      "profile": {
+        "fr": "Adulte avec crise migraineuse, selon l’intensité et les symptômes digestifs",
+        "en": "Adult with a migraine attack, according to intensity and digestive symptoms"
+      },
+      "initialDose": {
+        "fr": "Crise légère à modérée : AINS (ibuprofène 400 à 600 mg ou naproxène sodique 550 mg) ou acétaminophène 1 000 mg. Crise modérée à sévère ou échec de l’AINS : triptan (sumatriptan 50 à 100 mg, rizatriptan 10 mg, élétriptan 20 à 40 mg).",
+        "en": "Mild to moderate attack: an NSAID (ibuprofen 400 to 600 mg or naproxen sodium 550 mg) or acetaminophen 1,000 mg. Moderate to severe attack or NSAID failure: a triptan (sumatriptan 50 to 100 mg, rizatriptan 10 mg, eletriptan 20 to 40 mg)."
+      },
+      "stepAdjustment": {
+        "fr": "Ajouter un antiémétique (métoclopramide ou dompéridone) dès les nausées. Si deux crises consécutives échouent, combiner AINS et triptan, changer de voie (SC, nasale) ou passer à un gépant en cas de contre-indication vasculaire.",
+        "en": "Add an antiemetic (metoclopramide or domperidone) at the first sign of nausea. If two consecutive attacks fail, combine NSAID and triptan, change route (subcutaneous, nasal), or switch to a gepant when vascular contraindications exist."
+      },
+      "monitoringInterval": {
+        "fr": "Réévaluer après deux ou trois crises; noter les jours de prise aiguë et l’efficacité à 2 heures dans le journal.",
+        "en": "Reassess after two or three attacks; record acute medication days and 2-hour efficacy in the diary."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Référer si trois stratégies aiguës échouent, si l’usage dépasse 10 jours par mois ou si une céphalée nouvelle ou un déficit neurologique apparaît.",
+        "en": "Refer if three acute strategies fail, if use exceeds 10 days per month, or if a new headache or neurologic deficit appears."
+      },
+      "citationRef": "chs-acute-2013"
+    },
+    {
+      "id": "oral-prevention-initiation",
+      "profile": {
+        "fr": "Migraine épisodique nécessitant une prophylaxie (≥4 jours par mois ou crises invalidantes)",
+        "en": "Episodic migraine requiring prevention (4 or more days per month or disabling attacks)"
+      },
+      "initialDose": {
+        "fr": "Choisir selon les comorbidités : propranolol 20 à 40 mg deux fois par jour, amitriptyline 10 mg au coucher, candésartan 8 mg par jour ou topiramate 25 mg au coucher.",
+        "en": "Choose according to comorbidity: propranolol 20 to 40 mg twice daily, amitriptyline 10 mg at bedtime, candesartan 8 mg daily, or topiramate 25 mg at bedtime."
+      },
+      "stepAdjustment": {
+        "fr": "Augmenter par paliers toutes les 1 à 2 semaines jusqu’à la dose cible (propranolol 80 à 160 mg, amitriptyline 25 à 50 mg, candésartan 16 mg, topiramate 50 à 100 mg).",
+        "en": "Increase in steps every 1 to 2 weeks to the target dose (propranolol 80 to 160 mg, amitriptyline 25 to 50 mg, candesartan 16 mg, topiramate 50 to 100 mg)."
+      },
+      "monitoringInterval": {
+        "fr": "Visite ou appel à 2 à 4 semaines pour la tolérance, puis évaluation formelle à 8 et 12 semaines avec le journal.",
+        "en": "Visit or call at 2 to 4 weeks for tolerance, then formal assessment at 8 and 12 weeks with the diary."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Si la réduction est inférieure à 50 % à 12 semaines à dose cible, changer de classe; après deux échecs, discuter d’un anti-CGRP ou référer.",
+        "en": "If reduction is below 50% at 12 weeks at target dose, switch class; after two failures, discuss an anti-CGRP agent or refer."
+      },
+      "citationRef": "chs-prevention-2025"
+    },
+    {
+      "id": "chronic-migraine-escalation",
+      "profile": {
+        "fr": "Migraine chronique (≥15 jours de céphalée par mois) avec retentissement",
+        "en": "Chronic migraine (15 or more headache days per month) with functional impact"
+      },
+      "initialDose": {
+        "fr": "Optimiser d’abord une prophylaxie orale et traiter la CAM associée. Proposer onabotulinumtoxinA 155 unités tous les 12 semaines ou un anticorps anti-CGRP si deux prophylaxies orales ont échoué.",
+        "en": "First optimize an oral preventive and treat associated MOH. Offer onabotulinumtoxinA 155 units every 12 weeks or an anti-CGRP antibody if two oral preventives have failed."
+      },
+      "stepAdjustment": {
+        "fr": "Poursuivre la toxine si réduction d’au moins 50 % à 24 semaines; pour un anti-CGRP, poursuivre si réduction d’au moins 50 % ou amélioration fonctionnelle à 12 semaines.",
+        "en": "Continue toxin with at least 50% reduction at 24 weeks; for an anti-CGRP agent, continue with at least 50% reduction or functional improvement at 12 weeks."
+      },
+      "monitoringInterval": {
+        "fr": "Évaluation à 12 semaines puis tous les 3 mois; journal des céphalées et score HIT-6 à chaque visite.",
+        "en": "Assessment at 12 weeks then every 3 months; headache diary and HIT-6 at each visit."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Référer en neurologie si échec de la toxine et d’un anti-CGRP, si aura atypique, si abus réfractaire ou si diagnostic incertain.",
+        "en": "Refer to neurology if both toxin and an anti-CGRP agent fail, with atypical aura, refractory overuse, or diagnostic uncertainty."
+      },
+      "citationRef": "preempt-2"
+    },
+    {
+      "id": "moh-withdrawal",
+      "profile": {
+        "fr": "Céphalée par abus médicamenteux confirmée ou fortement suspectée",
+        "en": "Confirmed or strongly suspected medication-overuse headache"
+      },
+      "initialDose": {
+        "fr": "Planifier l’arrêt de l’agent surutilisé (triptan, analgésique combiné, opioïde) et instaurer simultanément une prophylaxie. Un sevrage ambulatoire est possible pour la plupart des patients; une hospitalisation est envisagée avec opioïdes, butalbital ou comorbidité psychiatrique.",
+        "en": "Plan discontinuation of the overused agent (triptan, combination analgesic, opioid) while simultaneously starting prevention. Outpatient withdrawal suits most patients; inpatient care is considered with opioids, butalbital, or psychiatric comorbidity."
+      },
+      "stepAdjustment": {
+        "fr": "Prévoir une période de céphalées de rebond de 1 à 2 semaines; utiliser un AINS ou un antiémétique de façon limitée, éviter de remplacer par un autre agent surutilisable et traiter les nausées.",
+        "en": "Expect a 1- to 2-week rebound period; use an NSAID or antiemetic sparingly, avoid substituting another overusable agent, and treat nausea."
+      },
+      "monitoringInterval": {
+        "fr": "Suivi à 1, 2, 4 et 12 semaines; compter les jours de céphalée et de médicament aigu à chaque contact.",
+        "en": "Follow-up at 1, 2, 4, and 12 weeks; count headache and acute medication days at each contact."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Référer si aggravation marquée, symptômes de sevrage sévères, dépression ou anxiété décompensée, ou absence d’amélioration après 8 semaines de sevrage réussi.",
+        "en": "Refer for marked worsening, severe withdrawal symptoms, decompensated depression or anxiety, or no improvement after 8 weeks of successful withdrawal."
+      },
+      "citationRef": "ichd3"
+    },
+    {
+      "id": "pregnancy-planning",
+      "profile": {
+        "fr": "Grossesse, projet de grossesse ou allaitement",
+        "en": "Pregnancy, pregnancy planning, or breastfeeding"
+      },
+      "initialDose": {
+        "fr": "Privilégier l’acétaminophène pour les crises; le sumatriptan peut être discuté avec le prescripteur. Pour la prophylaxie, le propranolol ou l’amitriptyline à faible dose sont les options les mieux documentées; la métoclopramide est limitée à quelques jours.",
+        "en": "Prefer acetaminophen for attacks; sumatriptan may be discussed with the prescriber. For prevention, low-dose propranolol or amitriptyline are the best-documented options; metoclopramide is limited to a few days."
+      },
+      "stepAdjustment": {
+        "fr": "Arrêter le topiramate, le candésartan, les AINS après 20 semaines et les anti-CGRP avant la conception; ne pas arrêter brutalement un bêta-bloquant sans avis.",
+        "en": "Stop topiramate, candesartan, NSAIDs after 20 weeks, and anti-CGRP agents before conception; do not stop a beta-blocker abruptly without advice."
+      },
+      "monitoringInterval": {
+        "fr": "Réévaluer à chaque trimestre et en post-partum; surveiller la pression artérielle et la croissance fœtale si un traitement est maintenu.",
+        "en": "Reassess each trimester and postpartum; monitor blood pressure and fetal growth when treatment continues."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Référer en obstétrique pour toute céphalée nouvelle avec hypertension, protéinurie, troubles visuels ou douleur épigastrique; appeler le 911 en cas de convulsions.",
+        "en": "Refer to obstetrics for any new headache with hypertension, proteinuria, visual disturbance, or epigastric pain; call 911 for seizures."
+      },
+      "citationRef": "pregnancy-lactation-2025"
+    }
+  ],
+  "doseStepLadder": [
+    {
+      "currentDose": "Topiramate 25 mg au coucher",
+      "nextStepUp": "Topiramate 25 mg deux fois par jour",
+      "context": "topiramate-titration",
+      "note": {
+        "fr": "Palier d’une semaine; ralentir si paresthésies ou ralentissement cognitif.",
+        "en": "One-week step; slow down with paresthesia or cognitive slowing."
+      }
+    },
+    {
+      "currentDose": "Topiramate 25 mg deux fois par jour",
+      "nextStepUp": "Topiramate 50 mg deux fois par jour",
+      "context": "topiramate-titration-target",
+      "note": {
+        "fr": "Dose cible habituelle de 100 mg par jour; maximum 200 mg.",
+        "en": "Usual target of 100 mg daily; maximum 200 mg."
+      }
+    },
+    {
+      "currentDose": "Propranolol 20 mg deux fois par jour",
+      "nextStepUp": "Propranolol 40 mg deux fois par jour",
+      "context": "propranolol-titration"
+    },
+    {
+      "currentDose": "Propranolol 40 mg deux fois par jour",
+      "nextStepUp": "Propranolol 80 mg deux fois par jour",
+      "context": "propranolol-target",
+      "note": {
+        "fr": "Vérifier le pouls avant chaque palier; viser 50 à 60/min.",
+        "en": "Check pulse before each step; aim for 50 to 60/min."
+      }
+    },
+    {
+      "currentDose": "Amitriptyline 10 mg au coucher",
+      "nextStepUp": "Amitriptyline 25 mg au coucher",
+      "context": "amitriptyline-titration",
+      "note": {
+        "fr": "Palier de 1 à 2 semaines; maximum 150 mg, rarement atteint.",
+        "en": "One- to two-week step; maximum 150 mg, rarely reached."
+      }
+    },
+    {
+      "currentDose": "Amitriptyline 25 mg au coucher",
+      "nextStepUp": "Amitriptyline 50 mg au coucher",
+      "context": "amitriptyline-target"
+    },
+    {
+      "currentDose": "Candesartan 8 mg par jour",
+      "nextStepUp": "Candesartan 16 mg par jour",
+      "context": "candesartan-target",
+      "note": {
+        "fr": "Contrôler le potassium et la créatinine après 4 semaines.",
+        "en": "Check potassium and creatinine after 4 weeks."
+      }
+    },
+    {
+      "currentDose": "Érénumab 70 mg sous-cutané par mois",
+      "nextStepUp": "Érénumab 140 mg sous-cutané par mois",
+      "context": "cgrp-dose-escalation",
+      "note": {
+        "fr": "Escalade possible après 12 semaines si réponse partielle et tolérance bonne.",
+        "en": "Escalation possible after 12 weeks with partial response and good tolerance."
+      }
+    },
+    {
+      "currentDose": "Atogépant 10 mg par jour",
+      "nextStepUp": "Atogépant 30 mg par jour",
+      "context": "atogepant-titration",
+      "note": {
+        "fr": "La dose de 60 mg par jour est celle étudiée en migraine chronique.",
+        "en": "The 60 mg daily dose is the one studied in chronic migraine."
+      }
+    }
+  ],
+  "monitoringSchedule": [
+    {
+      "id": "baseline-assessment",
+      "phase": {
+        "fr": "Évaluation initiale avant prophylaxie",
+        "en": "Initial assessment before prevention"
+      },
+      "parameters": {
+        "fr": "Fréquence et intensité des céphalées, jours de médicament aigu, aura, pression artérielle, fréquence cardiaque, poids, grossesse possible, humeur, fonction rénale et hépatique, bilan lipidique si AINS prolongé.",
+        "en": "Headache frequency and intensity, acute medication days, aura, blood pressure, heart rate, weight, pregnancy potential, mood, renal and hepatic function, and lipids with prolonged NSAID use."
+      },
+      "interval": {
+        "fr": "Au moment du diagnostic et avant de débuter un traitement prophylactique.",
+        "en": "At diagnosis and before starting preventive therapy."
+      },
+      "actionThresholds": {
+        "fr": "Ne pas débuter un bêta-bloquant si le pouls est inférieur à 50/min ou en cas d’asthme; ne pas utiliser le topiramate en grossesse; traiter une hypertension non maîtrisée avant un triptan.",
+        "en": "Do not start a beta-blocker with a pulse below 50/min or in asthma; do not use topiramate in pregnancy; treat uncontrolled hypertension before a triptan."
+      },
+      "citationRef": "chs-prevention-2025"
+    },
+    {
+      "id": "tolerance-visit",
+      "phase": {
+        "fr": "Titration et tolérance",
+        "en": "Titration and tolerance"
+      },
+      "parameters": {
+        "fr": "Effets indésirables (sédation, paresthésies, bradycardie, hypotension, nausées), adhésion, interactions et automédication.",
+        "en": "Adverse effects (sedation, paresthesia, bradycardia, hypotension, nausea), adherence, interactions, and self-medication."
+      },
+      "interval": {
+        "fr": "2 à 4 semaines après chaque changement de dose ou d’agent.",
+        "en": "2 to 4 weeks after each dose or agent change."
+      },
+      "actionThresholds": {
+        "fr": "Réduire ou changer d’agent si les effets nuisent au fonctionnement; arrêter immédiatement en cas de réaction sévère ou d’idées suicidaires.",
+        "en": "Reduce or switch agent if effects impair function; stop immediately with a severe reaction or suicidal ideation."
+      },
+      "citationRef": "chs-prevention-2012"
+    },
+    {
+      "id": "efficacy-review-8-12-weeks",
+      "phase": {
+        "fr": "Évaluation de l’efficacité",
+        "en": "Efficacy review"
+      },
+      "parameters": {
+        "fr": "Jours de migraine par mois, jours de céphalée, consommation aiguë, score HIT-6 ou MIDAS, satisfaction et retour au travail ou aux activités.",
+        "en": "Monthly migraine days, headache days, acute medication use, HIT-6 or MIDAS score, satisfaction, and return to work or activities."
+      },
+      "interval": {
+        "fr": "8 à 12 semaines après l’atteinte de la dose cible, puis tous les 3 à 6 mois.",
+        "en": "8 to 12 weeks after reaching target dose, then every 3 to 6 months."
+      },
+      "actionThresholds": {
+        "fr": "Réduction inférieure à 50 % : vérifier l’observance et le diagnostic, puis changer de classe; envisager un anti-CGRP après deux échecs.",
+        "en": "Less than 50% reduction: check adherence and diagnosis, then switch class; consider an anti-CGRP agent after two failures."
+      },
+      "citationRef": "chs-prevention-2025"
+    },
+    {
+      "id": "topiramate-safety",
+      "phase": {
+        "fr": "Surveillance sous topiramate",
+        "en": "Topiramate safety monitoring"
+      },
+      "parameters": {
+        "fr": "Fonctions cognitives et langagières, paresthésies, poids, bicarbonates, créatinine, symptômes de lithiase, acuité visuelle et humeur.",
+        "en": "Cognitive and language function, paresthesia, weight, bicarbonate, creatinine, stone symptoms, visual acuity, and mood."
+      },
+      "interval": {
+        "fr": "À chaque palier, puis à 3 et 6 mois; dosage des bicarbonates si symptômes ou dose élevée.",
+        "en": "At each step, then at 3 and 6 months; measure bicarbonate if symptoms occur or the dose is high."
+      },
+      "actionThresholds": {
+        "fr": "Réduire si ralentissement cognitif gênant; arrêter en cas de myopie aiguë, de glaucome à angle fermé ou d’acidose symptomatique.",
+        "en": "Reduce with bothersome cognitive slowing; stop with acute myopia, angle-closure glaucoma, or symptomatic acidosis."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "cgrp-and-toxin-follow-up",
+      "phase": {
+        "fr": "Suivi des traitements spécialisés",
+        "en": "Specialized therapy follow-up"
+      },
+      "parameters": {
+        "fr": "Jours de migraine, réponse fonctionnelle, réaction au site d’injection, constipation et pression artérielle (érénumab), tolérance de la toxine et faiblesse cervicale.",
+        "en": "Migraine days, functional response, injection-site reaction, constipation and blood pressure (erenumab), toxin tolerance, and neck weakness."
+      },
+      "interval": {
+        "fr": "12 semaines après le début, puis tous les 3 mois; réévaluation de la poursuite à 6 et 12 mois.",
+        "en": "12 weeks after starting, then every 3 months; reassess continuation at 6 and 12 months."
+      },
+      "actionThresholds": {
+        "fr": "Arrêter ou changer de cible si moins de 50 % de réponse ou intolérance; surveiller une hypertension nouvelle sous érénumab.",
+        "en": "Stop or change target with less than 50% response or intolerance; monitor new hypertension on erenumab."
+      },
+      "citationRef": "ehf-cgrp-2022"
+    },
+    {
+      "id": "moh-follow-up",
+      "phase": {
+        "fr": "Sevrage de la céphalée par abus médicamenteux",
+        "en": "Medication-overuse headache withdrawal"
+      },
+      "parameters": {
+        "fr": "Jours de céphalée, jours de médicament aigu, symptômes de sevrage, humeur, sommeil et besoin de soins urgents.",
+        "en": "Headache days, acute medication days, withdrawal symptoms, mood, sleep, and need for urgent care."
+      },
+      "interval": {
+        "fr": "1, 2, 4 et 12 semaines après le début du sevrage.",
+        "en": "1, 2, 4, and 12 weeks after withdrawal begins."
+      },
+      "actionThresholds": {
+        "fr": "Référer si céphalées incontrôlables, déshydratation, symptômes psychiatriques ou consommation de substances; reprendre la prophylaxie si elle a été interrompue.",
+        "en": "Refer for uncontrollable headache, dehydration, psychiatric symptoms, or substance use; restart prevention if it was interrupted."
+      },
+      "citationRef": "ichd3"
+    }
+  ],
+  "specialPopulations": [
+    {
+      "id": "pregnancy",
+      "population": {
+        "fr": "Grossesse et projet de grossesse",
+        "en": "Pregnancy and pregnancy planning"
+      },
+      "recommendations": {
+        "fr": "Acétaminophène en première intention pour les crises; sumatriptan discuté avec le prescripteur si nécessaire. Propranolol ou amitriptyline à faible dose pour la prophylaxie; métoclopramide limité à quelques jours. Les AINS sont évités après 20 semaines.",
+        "en": "Acetaminophen first for attacks; sumatriptan discussed with the prescriber when needed. Low-dose propranolol or amitriptyline for prevention; metoclopramide limited to a few days. NSAIDs are avoided after 20 weeks."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Contre-indications : topiramate (tératogène), candésartan et IECA (fœtotoxicité), ergots, anti-CGRP (données insuffisantes). Toute céphalée nouvelle avec hypertension, protéinurie ou troubles visuels évoque une prééclampsie et impose une évaluation urgente.",
+        "en": "Contraindications: topiramate (teratogenic), candesartan and ACE inhibitors (fetotoxicity), ergots, and anti-CGRP agents (insufficient data). Any new headache with hypertension, proteinuria, or visual disturbance suggests preeclampsia and requires urgent assessment."
+      },
+      "citationRef": "pregnancy-lactation-2025"
+    },
+    {
+      "id": "lactation",
+      "population": {
+        "fr": "Allaitement",
+        "en": "Breastfeeding"
+      },
+      "recommendations": {
+        "fr": "Acétaminophène, ibuprofène et sumatriptan sont considérés compatibles avec des passages lactés faibles. Propranolol et métoprolol sont préférés aux agents lipophiles; l’amitriptyline est possible avec surveillance de la somnolence du nourrisson.",
+        "en": "Acetaminophen, ibuprofen, and sumatriptan are considered compatible with low milk transfer. Propranolol and metoprolol are preferred over lipophilic agents; amitriptyline is possible while monitoring infant somnolence."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Éviter les ergots, le topiramate (somnolence, diarrhée, retard de croissance possible) et les anti-CGRP faute de données. Choisir la dose efficace la plus faible et surveiller le nourrisson lors de l’introduction.",
+        "en": "Avoid ergots, topiramate (somnolence, diarrhea, possible growth effects), and anti-CGRP agents because of limited data. Use the lowest effective dose and monitor the infant when starting."
+      },
+      "citationRef": "lactmed"
+    },
+    {
+      "id": "children-adolescents",
+      "population": {
+        "fr": "Enfants et adolescents",
+        "en": "Children and adolescents"
+      },
+      "recommendations": {
+        "fr": "Ibuprofène 10 mg/kg ou acétaminophène 15 mg/kg pour les crises; le sumatriptan nasal et le rizatriptan sont utilisés chez l’adolescent selon l’âge autorisé. La prophylaxie repose d’abord sur l’hygiène de vie, le sommeil et la gestion des déclencheurs.",
+        "en": "Ibuprofen 10 mg/kg or acetaminophen 15 mg/kg for attacks; nasal sumatriptan and rizatriptan are used in adolescents according to approved age. Prevention relies first on lifestyle, sleep, and trigger management."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Les preuves pédiatriques sont limitées : topiramate et propranolol ont au mieux une efficacité possible, l’amitriptyline n’a pas démontré de supériorité sur le placebo. Éviter l’AAS avant 16 ans et référer en pédiatrie si céphalée évolutive ou anomalie neurologique.",
+        "en": "Pediatric evidence is limited: topiramate and propranolol have at best possible efficacy, and amitriptyline has not outperformed placebo. Avoid aspirin before age 16 and refer to pediatrics for progressive headache or neurologic abnormality."
+      },
+      "citationRef": "aan-pediatric-prevention-2019"
+    },
+    {
+      "id": "older-adults",
+      "population": {
+        "fr": "Personnes âgées de 65 ans et plus",
+        "en": "Adults aged 65 and older"
+      },
+      "recommendations": {
+        "fr": "Commencer à dose faible et titrer lentement; préférer le propranolol, le candésartan ou la nortriptyline selon les comorbidités. Vérifier la fonction rénale et les interactions avant chaque ajout.",
+        "en": "Start low and titrate slowly; prefer propranolol, candesartan, or nortriptyline according to comorbidity. Check renal function and interactions before each addition."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Éviter l’amitriptyline chez l’aîné fragile (critères de Beers : anticholinergique, sédatif, hypotension orthostatique); surveiller les chutes, la confusion et l’hypotension. Une céphalée nouvelle après 50 ans exige l’exclusion d’une cause secondaire.",
+        "en": "Avoid amitriptyline in frail older adults (Beers criteria: anticholinergic, sedating, orthostatic hypotension); monitor falls, confusion, and hypotension. New headache after age 50 requires exclusion of a secondary cause."
+      },
+      "citationRef": "chs-prevention-2012"
+    },
+    {
+      "id": "renal-impairment",
+      "population": {
+        "fr": "Maladie rénale chronique ou dialyse",
+        "en": "Chronic kidney disease or dialysis"
+      },
+      "recommendations": {
+        "fr": "Préférer les agents sans élimination rénale (propranolol, amitriptyline, candésartan avec surveillance). Réduire le topiramate de moitié sous une clairance de 70 mL/min et ajuster la gabapentine selon la clairance.",
+        "en": "Prefer agents without renal elimination (propranolol, amitriptyline, candesartan with monitoring). Halve topiramate below a clearance of 70 mL/min and adjust gabapentin to clearance."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Éviter les AINS si clairance inférieure à 30 mL/min; éviter le naratriptan sous 15 mL/min; réduire le métoclopramide et éviter le dompéridone en insuffisance sévère. Les anti-CGRP ne nécessitent aucun ajustement rénal.",
+        "en": "Avoid NSAIDs if clearance is below 30 mL/min; avoid naratriptan below 15 mL/min; reduce metoclopramide and avoid domperidone in severe impairment. Anti-CGRP agents need no renal adjustment."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "hepatic-impairment",
+      "population": {
+        "fr": "Insuffisance hépatique ou cirrhose",
+        "en": "Hepatic impairment or cirrhosis"
+      },
+      "recommendations": {
+        "fr": "Réduire les doses d’amitriptyline et d’élétriptan; éviter les AINS en cirrhose décompensée et le topiramate en atteinte sévère. Le propranolol peut être utile si varices, mais nécessite une titration prudente.",
+        "en": "Reduce amitriptyline and eletriptan doses; avoid NSAIDs in decompensated cirrhosis and topiramate in severe disease. Propranolol may be useful with varices but requires cautious titration."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Contre-indications : élétriptan et naratriptan en insuffisance sévère, dompéridone en insuffisance sévère, sumatriptan en insuffisance sévère. Surveiller l’encéphalopathie et les saignements digestifs.",
+        "en": "Contraindications: eletriptan and naratriptan in severe impairment, domperidone in severe impairment, and sumatriptan in severe impairment. Monitor for encephalopathy and GI bleeding."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "menstrual-and-perimenopausal",
+      "population": {
+        "fr": "Migraine menstruelle et périménopause",
+        "en": "Menstrual migraine and perimenopause"
+      },
+      "recommendations": {
+        "fr": "Prophylaxie périmenstruelle courte de 5 à 6 jours : naproxène 550 mg deux fois par jour, ou naratriptan 2,5 mg deux fois par jour, ou frovatriptan selon disponibilité. Une contraception œstrogénique continue peut réduire les fluctuations si aucune aura n’est présente.",
+        "en": "Short perimenstrual prophylaxis over 5 to 6 days: naproxen 550 mg twice daily, or naratriptan 2.5 mg twice daily, or frovatriptan where available. Continuous estrogen contraception may reduce fluctuations when no aura is present."
+      },
+      "cautionsAndExclusions": {
+        "fr": "L’aura contre-indique l’œstrogène combiné. La périménopause s’accompagne souvent d’une aggravation temporaire; réévaluer la contraception et la prophylaxie de fond plutôt que d’empiler les traitements de crise.",
+        "en": "Aura contraindicates combined estrogen. Perimenopause often brings temporary worsening; reassess contraception and background prevention rather than stacking acute treatments."
+      },
+      "citationRef": "menstrual-migraine-2024"
+    }
+  ],
+  "nonPharmacologicAndCounseling": [
+    {
+      "id": "headache-diary",
+      "topic": {
+        "fr": "Journal des céphalées",
+        "en": "Headache diary"
+      },
+      "guidance": {
+        "fr": "Noter chaque jour la présence et l’intensité de la céphalée, l’aura, les médicaments pris (nom, dose, heure), le cycle menstruel, le sommeil, les repas, l’hydratation et les déclencheurs suspects. Apporter le journal à chaque visite.",
+        "en": "Record daily headache presence and intensity, aura, medications taken (name, dose, time), menstrual cycle, sleep, meals, hydration, and suspected triggers. Bring the diary to every visit."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Un mois de données suffit à objectiver la fréquence, à dépister la CAM et à mesurer la réponse prophylactique.",
+        "en": "One month of data is enough to document frequency, screen for MOH, and measure preventive response."
+      },
+      "citationRef": "chs-portal"
+    },
+    {
+      "id": "sleep-hydration-caffeine",
+      "topic": {
+        "fr": "Sommeil, hydratation et caféine",
+        "en": "Sleep, hydration, and caffeine"
+      },
+      "guidance": {
+        "fr": "Maintenir des heures de sommeil régulières (7 à 9 heures), éviter la privation et le sommeil prolongé du week-end, boire régulièrement de l’eau et limiter la caféine à moins de 200 mg par jour en évitant les variations brusques.",
+        "en": "Keep regular sleep hours (7 to 9 hours), avoid sleep deprivation and weekend oversleeping, drink water regularly, and limit caffeine to less than 200 mg daily while avoiding abrupt changes."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Effet modeste mais cumulatif sur 4 à 8 semaines; la régularité importe davantage que la quantité de sommeil.",
+        "en": "Modest but cumulative effect over 4 to 8 weeks; regularity matters more than total sleep duration."
+      },
+      "citationRef": "chs-portal"
+    },
+    {
+      "id": "cbt-relaxation-biofeedback",
+      "topic": {
+        "fr": "Thérapie cognitivo-comportementale, relaxation et biofeedback",
+        "en": "Cognitive behavioral therapy, relaxation, and biofeedback"
+      },
+      "guidance": {
+        "fr": "Proposer une thérapie cognitivo-comportementale ciblant la migraine, des exercices de respiration et de relaxation musculaire, ou le biofeedback de température ou d’EMG, en complément ou en remplacement partiel de la pharmacothérapie.",
+        "en": "Offer migraine-focused cognitive behavioral therapy, breathing and muscle relaxation exercises, or temperature or EMG biofeedback, as an adjunct to or partial substitute for pharmacotherapy."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Bénéfice sur la fréquence et l’incapacité après 6 à 8 séances; l’effet persiste plusieurs mois après l’arrêt.",
+        "en": "Benefit on frequency and disability after 6 to 8 sessions; the effect persists for several months after completion."
+      },
+      "citationRef": "ahs-2021"
+    },
+    {
+      "id": "nutraceuticals",
+      "topic": {
+        "fr": "Suppléments à visée préventive",
+        "en": "Preventive supplements"
+      },
+      "guidance": {
+        "fr": "Discuter du magnésium (400 à 600 mg par jour), de la riboflavine (400 mg par jour) et du coenzyme Q10 (300 mg par jour) pour une durée d’essai de 8 à 12 semaines; vérifier les interactions et la tolérance digestive.",
+        "en": "Discuss magnesium (400 to 600 mg daily), riboflavin (400 mg daily), and coenzyme Q10 (300 mg daily) for an 8- to 12-week trial; check interactions and digestive tolerance."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Preuves de qualité modérée à faible; effet souvent modeste, à réévaluer après 12 semaines et à arrêter si aucun bénéfice.",
+        "en": "Moderate to low quality evidence; effect is often modest, reassess after 12 weeks, and stop if there is no benefit."
+      },
+      "citationRef": "chs-prevention-2012"
+    },
+    {
+      "id": "neuromodulation-devices",
+      "topic": {
+        "fr": "Dispositifs de neuromodulation non invasive",
+        "en": "Non-invasive neuromodulation devices"
+      },
+      "guidance": {
+        "fr": "La stimulation supraorbitaire transcutanée peut être proposée en prévention chez l’adulte motivé, à raison de 20 minutes par jour; d’autres dispositifs (stimulation vagale ou magnétique) ont des données plus limitées. Vérifier l’homologation canadienne et le coût.",
+        "en": "Supraorbital transcutaneous stimulation may be offered for prevention in motivated adults, 20 minutes daily; other devices (vagal or magnetic stimulation) have more limited data. Verify Canadian licensing and cost."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Essai randomisé positif sur la réduction des jours de migraine après 3 mois; effet modéré et dépendant de l’observance.",
+        "en": "A positive randomized trial showed fewer migraine days after 3 months; the effect is moderate and adherence-dependent."
+      },
+      "citationRef": "etns-2013"
+    },
+    {
+      "id": "trigger-management",
+      "topic": {
+        "fr": "Gestion des déclencheurs et des attentes",
+        "en": "Trigger management and expectations"
+      },
+      "guidance": {
+        "fr": "Identifier les déclencheurs reproductibles plutôt que d’éliminer systématiquement tous les aliments; éviter le jeûne prolongé, l’alcool excessif, les odeurs fortes et le stress non géré. Expliquer que la prophylaxie réduit la fréquence sans supprimer toutes les crises.",
+        "en": "Identify reproducible triggers rather than eliminating foods indiscriminately; avoid prolonged fasting, excess alcohol, strong odors, and unmanaged stress. Explain that prevention reduces frequency without eliminating all attacks."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "La chasse aux déclencheurs est utile surtout couplée au journal; elle ne remplace pas une prophylaxie efficace.",
+        "en": "Trigger tracking is most useful alongside the diary; it does not replace effective prevention."
+      },
+      "citationRef": "chs-portal"
+    },
+    {
+      "id": "medication-safety-counseling",
+      "topic": {
+        "fr": "Usage sécuritaire des médicaments et signaux d’alarme",
+        "en": "Safe medication use and warning signs"
+      },
+      "guidance": {
+        "fr": "Compter les jours de prise aiguë, éviter les opioïdes et le butalbital, ne pas associer deux triptans ou un triptan et un ergot, et consulter rapidement devant une céphalée en coup de tonnerre, un déficit neurologique, de la fièvre ou une grossesse avec hypertension.",
+        "en": "Count acute medication days, avoid opioids and butalbital, do not combine two triptans or a triptan with an ergot, and seek care promptly for thunderclap headache, neurologic deficit, fever, or pregnancy with hypertension."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Réduit le risque de CAM et d’événements vasculaires; à répéter à chaque renouvellement et lors des visites de suivi.",
+        "en": "Reduces MOH and vascular event risk; repeat at each renewal and follow-up visit."
+      },
+      "citationRef": "chs-acute-2013"
+    }
+  ],
+  "publicPatientResources": [
+    {
+      "id": "migraine-canada",
+      "authority": "Migraine Canada",
+      "title": {
+        "fr": "Migraine Canada — ressources pour les patients et les proches",
+        "en": "Migraine Canada — resources for patients and families"
+      },
+      "url": "https://migrainecanada.org/"
+    },
+    {
+      "id": "chs-patient-information",
+      "authority": "Canadian Headache Society",
+      "title": {
+        "fr": "Société canadienne des céphalées — information destinée au public",
+        "en": "Canadian Headache Society — public information"
+      },
+      "url": "https://www.headachesociety.ca/"
+    },
+    {
+      "id": "info-sante-811",
+      "authority": "Gouvernement du Québec",
+      "title": {
+        "fr": "Info-Santé 811 — joindre un professionnel de la santé",
+        "en": "Info-Santé 811 — reach a health professional"
+      },
+      "url": "https://www.quebec.ca/sante/trouver-une-ressource/info-sante-811"
+    },
+    {
+      "id": "aboutkidshealth-headache",
+      "authority": "AboutKidsHealth / SickKids",
+      "title": {
+        "fr": "Céphalées et migraines chez l’enfant",
+        "en": "Headache and migraine in children"
+      },
+      "url": "https://www.aboutkidshealth.ca/headache"
+    },
+    {
+      "id": "choosing-wisely-headache",
+      "authority": "Choosing Wisely Canada",
+      "title": {
+        "fr": "Céphalées : examens et traitements à remettre en question",
+        "en": "Headache: tests and treatments to question"
+      },
+      "url": "https://choosingwiselycanada.org/recommendation/headache/"
+    }
+  ],
+  "externalCatalogRefs": [
+    "sante-canada-base-de-donnees-sur-les-produits-pharmaceutiques-dpd",
+    "ramq-portail-pharmaciens-et-listes-des-medicaments",
+    "lactmed-nih-ncbi-drugs-and-lactation-database",
+    "opq-ordre-des-pharmaciens-du-quebec",
+    "ags-beers-criteria-geriatrie",
+    "sogc-directives-cliniques-en-obstetrique-et-gynecologie",
+    "chu-sainte-justine-pediatrie-et-perinatalite"
+  ]
+}

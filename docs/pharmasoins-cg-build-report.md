@@ -171,7 +171,33 @@ Following the Wave 2–3 pagination update and `14`-KA clean-replace publish, Op
 
 ---
 
-## 6. Next Actions Before Merge & Clinical Sign-Off
+## 6. Clean-Room Clinical Practice Guidelines (`8`)
+
+Eight chronic-care guidelines were reconstructed **clean-room** from primary sources (never copied from the third-party "Boîte à outils" PDFs, which are used only as a scope map). Every file validates against `pharmasoins-guideline-v1`, carries `verificationStatus: "community-proposed"` + `curationMode: "automatically curated; not human verified"`, preserves `911` / `811` routing, and is published as `ps:ClinicalGuideline` in `pharmasoins`.
+
+| Guideline | Topic (EN) | Related protocol(s) | Citations | Diag. | Targets | Pharmaco. | Interactions | Titration | Monitor. | Special pop. | Patient res. |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `hypothyroidie` | Hypothyroidism assessment and management | `chronic-hypothyroidie` | 14 | 9 | 7 | 4 | 11 | 4 | 5 | 5 | 6 |
+| `dyslipidemie` | Dyslipidemia assessment and management | `chronic-dyslipidemie` | 20 | 7 | 5 | 14 | 7 | 4 | 4 | 5 | 9 |
+| `hypertension-arterielle` | Adult hypertension assessment and pharmacotherapy | `chronic-hypertension-arterielle` | 18 | 6 | 6 | 25 | 9 | 4 | 5 | 5 | 9 |
+| `anticoagulotherapie` | Oral and parenteral anticoagulation (warfarin, DOACs, LMWH) | `chronic-anticoagulotherapie` | 15 | 6 | 4 | 6 | 7 | 4 | 4 | 5 | 8 |
+| `migraine` | Migraine: acute attack, prevention, special populations | `chronic-migraine` | 23 | 9 | 7 | 27 | 12 | 5 | 6 | 7 | 5 |
+| `mpoc` | COPD: maintenance therapy, exacerbations, special populations | `chronic-mpoc`, `chronic-asthme` | 39 | 13 | 8 | 21 | 10 | 7 | 6 | 9 | 5 |
+| `asthme` | Asthma in adults, adolescents, and children | `chronic-asthme`, `pl31-salbutamol-urgence` | 34 | 8 | 6 | 18 | 8 | 7 | 7 | 11 | 5 |
+| `diabete-type-2` | Adult type 2 diabetes: glycemic targets, cardiorenal protection, metabolic emergencies | `chronic-diabete-type-2`, `chronic-dyslipidemie` | 52 | 11 | 9 | 19 | 12 | 7 | 8 | 11 | 12 |
+
+### Clean-Room & Citation Verification
+
+- **Cross-corpus overlap audit:** `node scripts/audit-guidelines.mjs --summary --private-corpus <scratch>` → **`8/8` passed**, `0` failures, with all eight extracted toolbox corpora loaded (`hypothyroidie`, `dyslipidemie`, `hypertension`, `anticoagulotherapie`, `migraine`, `mpoc`, `asthme`, `diabete-type-2`); every guideline stays within the `≤ 2` eight-word shingle limit and none cites a forbidden host or reproduces third-party boilerplate.
+- **Citation liveness:** `node scripts/verify-citation-urls.mjs` → **`ok: true`**, `446` URLs (`421` reachable, `25` WAF/network-only, **`0` broken**) after replacing one stale SOGC preconception URL with a live PubMed-indexed source.
+- **Condition-protocol correction:** `chronic-migraine` cited PMID `39511674` (a Crohn's-disease microbiome paper) for the Canadian Headache Society prevention guideline; corrected to PMID `39506371` (*Can J Neurol Sci* 2025;52(3):450-472), and the Wave 2 sign-off packet was regenerated.
+- **MCP surface:** `list_guidelines`, `get_guideline` (with section filtering), `GET /api/guidelines`, `totalGuidelines`, and `semantic_clinical_search.matchedGuidelines` now cover all eight guidelines; all remain read-only and non-PHI.
+
+> **Clinical status:** these eight guidelines are **not** pharmacist-verified. Each must be reviewed and signed off by a licensed Quebec pharmacist before any clinical use; the reconstruction is a curation aid, not an automated clinical validation.
+
+---
+
+## 7. Next Actions Before Merge & Clinical Sign-Off
 
 1. **Pharmacist Clinical Sign-Off Packets (All `55` Conditions Across 4 Review Packets):**
    - **Wave 1 (`PL 67`, 10 conditions):** [`docs/signoff-wave1-pl67.md`](signoff-wave1-pl67.md)

@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PROTOCOL_V2_SCHEMA_VERSION, validateClinicalProtocol } from '../clinical/shared/protocols.mjs';
+import { validateClinicalGuideline } from '../clinical/shared/guidelines.mjs';
 import {
   COVERAGE_REGIMES,
   LISTE_6_2_4_1_EXCLUSIONS,
@@ -302,6 +303,228 @@ export function compileProtocolToTriples(protocol, { catalogMap = new Map() } = 
       triples.push(triple(root, `${PS}hasActionTemplate`, aIri));
       triples.push(triple(aIri, RDF_TYPE, iri(`${PS}ActionTemplate`)));
       addLocalized(triples, aIri, RDFS_LABEL, act.label);
+    }
+  }
+
+  return triples;
+}
+
+/**
+ * Compile one validated clean-room clinical practice guideline into deterministic N-Triples lines.
+ */
+export function compileGuidelineToTriples(guideline, { catalogMap = new Map() } = {}) {
+  const check = validateClinicalGuideline(guideline);
+  if (!check.ok) {
+    throw new Error(`Guideline "${guideline?.id || 'unknown'}" failed validation: ${check.errors.join('; ')}`);
+  }
+
+  const base = `https://pharmasoins.ca/ka/guideline/${encodeURIComponent(guideline.id)}`;
+  const root = iri(base);
+  const digest = sha256(JSON.stringify(guideline));
+  const triples = [];
+
+  triples.push(triple(root, RDF_TYPE, iri(`${PS}ClinicalGuideline`)));
+  triples.push(triple(root, DCTERMS_ID, lit(guideline.id)));
+  addLocalized(triples, root, RDFS_LABEL, guideline.title);
+  addLocalized(triples, root, DCTERMS_TITLE, guideline.title);
+  addLocalized(triples, root, `${PS}conditionName`, guideline.conditionName);
+  addLocalized(triples, root, DCTERMS_DESC, guideline.summary);
+  triples.push(triple(root, DCTERMS_DATE, lit(guideline.effectiveDate)));
+  triples.push(triple(root, `${PS}schemaVersion`, lit(guideline.schemaVersion)));
+  triples.push(triple(root, `${PS}framework`, lit(guideline.framework)));
+  triples.push(triple(root, `${PS}verificationStatus`, lit(guideline.verificationStatus)));
+  triples.push(triple(root, `${PS}guidelineSha256`, lit(digest)));
+
+  for (const domain of guideline.clinicalDomains ?? []) {
+    triples.push(triple(root, `${PS}clinicalDomain`, lit(domain)));
+  }
+  for (const kw of guideline.keywords ?? []) {
+    triples.push(triple(root, `${PS}keyword`, lit(kw)));
+  }
+  for (const protoId of guideline.relatedProtocolIds ?? []) {
+    triples.push(triple(root, `${PS}relatesToProtocol`, iri(`https://pharmasoins.ca/ka/protocol/${encodeURIComponent(protoId)}`)));
+  }
+
+  triples.push(triple(root, `${PS}emergencyNumber`, lit(guideline.emergencyRouting.emergencyNumber)));
+  triples.push(triple(root, `${PS}infoSanteNumber`, lit(guideline.emergencyRouting.infoSanteNumber)));
+  addLocalized(triples, root, `${PS}emergencyGuidance`, guideline.emergencyRouting.emergencyGuidance);
+  addLocalized(triples, root, `${PS}infoSanteGuidance`, guideline.emergencyRouting.infoSanteGuidance);
+
+  triples.push(triple(root, `${PS}curationLabel`, lit(guideline.provenance.curationMode)));
+  triples.push(triple(root, `${PS}humanVerification`, lit(guideline.provenance.humanVerification)));
+  triples.push(triple(root, `${PS}cleanRoomBasis`, lit(guideline.provenance.cleanRoomBasis)));
+  triples.push(triple(root, `${PS}lastReviewedAt`, lit(guideline.provenance.lastReviewedAt)));
+  triples.push(triple(root, `${PS}reconstructedFromPrimarySources`, typedLit(guideline.provenance.reconstructedFromPrimarySources, XSD_BOOLEAN)));
+
+  const citMap = new Map();
+  (guideline.citations ?? []).forEach((c, idx) => {
+    const cIri = citationIri(base, c.id, idx);
+    if (c.id) citMap.set(c.id, cIri);
+    triples.push(triple(root, `${PS}hasCitation`, cIri));
+    triples.push(triple(cIri, RDF_TYPE, iri(`${PS}PrimaryCitation`)));
+    triples.push(triple(cIri, `${PS}authority`, lit(c.authority)));
+    triples.push(triple(cIri, DCTERMS_TITLE, lit(c.title)));
+    triples.push(triple(cIri, `${PS}sourceDocument`, iri(c.url)));
+    triples.push(triple(cIri, PROV_PRIMARY, iri(c.url)));
+    triples.push(triple(cIri, `${PS}publishedDate`, lit(c.publishedDate)));
+  });
+
+  for (const item of guideline.diagnosticCriteria ?? []) {
+    const dIri = iri(`${base}#diag/${encodeURIComponent(item.id)}`);
+    triples.push(triple(root, `${PS}hasDiagnosticCriterion`, dIri));
+    triples.push(triple(dIri, RDF_TYPE, iri(`${PS}DiagnosticCriterion`)));
+    triples.push(triple(dIri, DCTERMS_ID, lit(item.id)));
+    triples.push(triple(dIri, `${PS}category`, lit(item.category)));
+    addLocalized(triples, dIri, RDFS_LABEL, item.title);
+    addLocalized(triples, dIri, `${PS}criteria`, item.criteria);
+    if (item.labThresholds) addLocalized(triples, dIri, `${PS}labThresholds`, item.labThresholds);
+    if (item.clinicalNotes) addLocalized(triples, dIri, `${PS}clinicalNotes`, item.clinicalNotes);
+    if (citMap.has(item.citationRef)) triples.push(triple(dIri, `${PS}hasCitation`, citMap.get(item.citationRef)));
+  }
+
+  for (const item of guideline.therapeuticTargets ?? []) {
+    const tIri = iri(`${base}#target/${encodeURIComponent(item.id)}`);
+    triples.push(triple(root, `${PS}hasTherapeuticTarget`, tIri));
+    triples.push(triple(tIri, RDF_TYPE, iri(`${PS}TherapeuticTarget`)));
+    triples.push(triple(tIri, DCTERMS_ID, lit(item.id)));
+    addLocalized(triples, tIri, `${PS}targetPopulation`, item.population);
+    addLocalized(triples, tIri, `${PS}parameter`, item.parameter);
+    addLocalized(triples, tIri, `${PS}targetRange`, item.targetRange);
+    addLocalized(triples, tIri, `${PS}rationale`, item.rationale);
+    if (citMap.has(item.citationRef)) triples.push(triple(tIri, `${PS}hasCitation`, citMap.get(item.citationRef)));
+  }
+
+  for (const opt of guideline.pharmacotherapyOptions ?? []) {
+    const pIri = iri(`${base}#drug/${encodeURIComponent(opt.id)}`);
+    triples.push(triple(root, `${PS}hasPharmacotherapyOption`, pIri));
+    triples.push(triple(pIri, RDF_TYPE, iri(`${PS}PharmacotherapyOption`)));
+    triples.push(triple(pIri, DCTERMS_ID, lit(opt.id)));
+    addLocalized(triples, pIri, `${PS}drugClass`, opt.drugClass);
+    triples.push(triple(pIri, `${PS}medicationInn`, lit(opt.medicationInn)));
+    for (const brand of opt.brandExamplesCanada ?? []) {
+      triples.push(triple(pIri, `${PS}brandExample`, lit(brand)));
+    }
+    triples.push(triple(pIri, `${PS}therapyRole`, lit(opt.therapyRole)));
+    if (opt.t3T4Ratio) triples.push(triple(pIri, `${PS}t3T4Ratio`, lit(opt.t3T4Ratio)));
+    addLocalized(triples, pIri, `${PS}startingDose`, opt.startingDose);
+    addLocalized(triples, pIri, `${PS}maintenanceAndMaxDose`, opt.maintenanceAndMaxDose);
+    addLocalized(triples, pIri, `${PS}titrationGuidance`, opt.titrationGuidance);
+    addLocalized(triples, pIri, `${PS}renalAdjustment`, opt.renalAdjustment);
+    addLocalized(triples, pIri, `${PS}hepaticAdjustment`, opt.hepaticAdjustment);
+    addLocalized(triples, pIri, `${PS}contraindications`, opt.contraindications);
+    addLocalized(triples, pIri, `${PS}adverseEffects`, opt.adverseEffects);
+    if (opt.onsetAndPeak) addLocalized(triples, pIri, `${PS}onsetAndPeak`, opt.onsetAndPeak);
+    addLocalized(triples, pIri, `${PS}canadianAvailabilityAndCoverage`, opt.canadianAvailabilityAndCoverage);
+    addLocalized(triples, pIri, `${PS}clinicalPearls`, opt.clinicalPearls);
+    if (citMap.has(opt.citationRef)) triples.push(triple(pIri, `${PS}hasCitation`, citMap.get(opt.citationRef)));
+  }
+
+  for (const eq of guideline.doseEquivalences ?? []) {
+    const eIri = iri(`${base}#equiv/${encodeURIComponent(eq.id)}`);
+    triples.push(triple(root, `${PS}hasDoseEquivalence`, eIri));
+    triples.push(triple(eIri, RDF_TYPE, iri(`${PS}DoseEquivalence`)));
+    triples.push(triple(eIri, DCTERMS_ID, lit(eq.id)));
+    addLocalized(triples, eIri, `${PS}summary`, eq.summary);
+    addLocalized(triples, eIri, `${PS}cautions`, eq.cautions);
+    if (citMap.has(eq.citationRef)) triples.push(triple(eIri, `${PS}hasCitation`, citMap.get(eq.citationRef)));
+  }
+
+  for (const inter of guideline.interactions ?? []) {
+    const iIri = iri(`${base}#inter/${encodeURIComponent(inter.id)}`);
+    triples.push(triple(root, `${PS}hasInteraction`, iIri));
+    triples.push(triple(iIri, RDF_TYPE, iri(`${PS}DrugInteraction`)));
+    triples.push(triple(iIri, DCTERMS_ID, lit(inter.id)));
+    triples.push(triple(iIri, `${PS}category`, lit(inter.category)));
+    addLocalized(triples, iIri, `${PS}direction`, inter.direction);
+    for (const agent of inter.interactingAgents ?? []) {
+      triples.push(triple(iIri, `${PS}interactingAgent`, lit(agent)));
+    }
+    addLocalized(triples, iIri, `${PS}mechanism`, inter.mechanism);
+    addLocalized(triples, iIri, `${PS}clinicalManagement`, inter.clinicalManagement);
+    if (citMap.has(inter.citationRef)) triples.push(triple(iIri, `${PS}hasCitation`, citMap.get(inter.citationRef)));
+  }
+
+  for (const tit of guideline.titrationAndAlgorithms ?? []) {
+    const aIri = iri(`${base}#titration/${encodeURIComponent(tit.id)}`);
+    triples.push(triple(root, `${PS}hasTitrationAlgorithm`, aIri));
+    triples.push(triple(aIri, RDF_TYPE, iri(`${PS}TitrationAlgorithm`)));
+    triples.push(triple(aIri, DCTERMS_ID, lit(tit.id)));
+    addLocalized(triples, aIri, `${PS}profile`, tit.profile);
+    addLocalized(triples, aIri, `${PS}initialDose`, tit.initialDose);
+    addLocalized(triples, aIri, `${PS}stepAdjustment`, tit.stepAdjustment);
+    addLocalized(triples, aIri, `${PS}monitoringInterval`, tit.monitoringInterval);
+    addLocalized(triples, aIri, `${PS}escalationOrReferralCriteria`, tit.escalationOrReferralCriteria);
+    if (citMap.has(tit.citationRef)) triples.push(triple(aIri, `${PS}hasCitation`, citMap.get(tit.citationRef)));
+  }
+
+  (guideline.doseStepLadder ?? []).forEach((step, idx) => {
+    const sIri = iri(`${base}#step/${idx + 1}`);
+    triples.push(triple(root, `${PS}hasDoseStep`, sIri));
+    triples.push(triple(sIri, RDF_TYPE, iri(`${PS}DoseStep`)));
+    triples.push(triple(sIri, `${PS}priority`, typedLit(idx + 1, XSD_INTEGER)));
+    triples.push(triple(sIri, `${PS}currentDose`, lit(step.currentDose)));
+    triples.push(triple(sIri, `${PS}nextStepUp`, lit(step.nextStepUp)));
+    if (step.context) triples.push(triple(sIri, `${PS}context`, lit(step.context)));
+    if (step.note) addLocalized(triples, sIri, `${PS}note`, step.note);
+  });
+
+  for (const mon of guideline.monitoringSchedule ?? []) {
+    const mIri = iri(`${base}#monitor/${encodeURIComponent(mon.id)}`);
+    triples.push(triple(root, `${PS}hasMonitoringMilestone`, mIri));
+    triples.push(triple(mIri, RDF_TYPE, iri(`${PS}MonitoringMilestone`)));
+    triples.push(triple(mIri, DCTERMS_ID, lit(mon.id)));
+    addLocalized(triples, mIri, `${PS}phase`, mon.phase);
+    addLocalized(triples, mIri, `${PS}parameters`, mon.parameters);
+    addLocalized(triples, mIri, `${PS}interval`, mon.interval);
+    addLocalized(triples, mIri, `${PS}actionThresholds`, mon.actionThresholds);
+    if (citMap.has(mon.citationRef)) triples.push(triple(mIri, `${PS}hasCitation`, citMap.get(mon.citationRef)));
+  }
+
+  for (const pop of guideline.specialPopulations ?? []) {
+    const popIri = iri(`${base}#pop/${encodeURIComponent(pop.id)}`);
+    triples.push(triple(root, `${PS}hasSpecialPopulationGuidance`, popIri));
+    triples.push(triple(popIri, RDF_TYPE, iri(`${PS}SpecialPopulationGuidance`)));
+    triples.push(triple(popIri, DCTERMS_ID, lit(pop.id)));
+    addLocalized(triples, popIri, `${PS}targetPopulation`, pop.population);
+    addLocalized(triples, popIri, `${PS}recommendations`, pop.recommendations);
+    addLocalized(triples, popIri, `${PS}cautionsAndExclusions`, pop.cautionsAndExclusions);
+    if (citMap.has(pop.citationRef)) triples.push(triple(popIri, `${PS}hasCitation`, citMap.get(pop.citationRef)));
+  }
+
+  for (const item of guideline.nonPharmacologicAndCounseling ?? []) {
+    const cIri = iri(`${base}#counsel/${encodeURIComponent(item.id)}`);
+    triples.push(triple(root, `${PS}hasCounselingGuidance`, cIri));
+    triples.push(triple(cIri, RDF_TYPE, iri(`${PS}CounselingGuidance`)));
+    triples.push(triple(cIri, DCTERMS_ID, lit(item.id)));
+    addLocalized(triples, cIri, RDFS_LABEL, item.topic);
+    addLocalized(triples, cIri, `${PS}guidance`, item.guidance);
+    if (item.expectedTimelineOrEffect) {
+      addLocalized(triples, cIri, `${PS}expectedTimelineOrEffect`, item.expectedTimelineOrEffect);
+    }
+    if (citMap.has(item.citationRef)) triples.push(triple(cIri, `${PS}hasCitation`, citMap.get(item.citationRef)));
+  }
+
+  for (const res of guideline.publicPatientResources ?? []) {
+    const rIri = iri(`${base}#resource/${encodeURIComponent(res.id)}`);
+    triples.push(triple(root, `${PS}hasPublicPatientResource`, rIri));
+    triples.push(triple(rIri, RDF_TYPE, iri(`${PS}PublicPatientResource`)));
+    triples.push(triple(rIri, DCTERMS_ID, lit(res.id)));
+    triples.push(triple(rIri, `${PS}authority`, lit(res.authority)));
+    addLocalized(triples, rIri, DCTERMS_TITLE, res.title);
+    triples.push(triple(rIri, `${PS}officialUrl`, iri(res.url)));
+  }
+
+  for (const refId of guideline.externalCatalogRefs ?? []) {
+    const xIri = iri(`${base}#extref/${encodeURIComponent(refId)}`);
+    triples.push(triple(root, `${PS}hasExternalCatalogLink`, xIri));
+    triples.push(triple(xIri, RDF_TYPE, iri(`${PS}ExternalCatalogLink`)));
+    triples.push(triple(xIri, DCTERMS_ID, lit(refId)));
+    const cat = catalogMap.get(refId);
+    if (cat) {
+      triples.push(triple(xIri, DCTERMS_TITLE, lit(cat.title)));
+      triples.push(triple(xIri, `${PS}authority`, lit(cat.authority)));
+      if (cat.url) triples.push(triple(xIri, `${PS}officialUrl`, iri(cat.url)));
+      if (cat.accessType) triples.push(triple(xIri, `${PS}accessType`, lit(cat.accessType)));
     }
   }
 
@@ -737,8 +960,11 @@ export function compileAll({
   onlyIds = null,
   compileDecisionTrees = false,
   onlyDecisionTrees = false,
+  compileGuidelines = false,
+  onlyGuidelines = false,
 } = {}) {
   const condDir = path.join(root, 'protocols', 'conditions');
+  const guideDir = path.join(root, 'protocols', 'guidelines');
   const catalogPath = path.join(root, 'protocols', 'references-catalog.json');
   const catalog = fs.existsSync(catalogPath) ? JSON.parse(fs.readFileSync(catalogPath, 'utf8')) : { references: [] };
   const catalogMap = new Map((catalog.references ?? []).map((r) => [r.id, r]));
@@ -747,7 +973,7 @@ export function compileAll({
   const onlySet = Array.isArray(onlyIds) && onlyIds.length > 0 ? new Set(onlyIds) : null;
   const assets = [];
 
-  if (!onlyDecisionTrees && fs.existsSync(condDir)) {
+  if (!onlyDecisionTrees && !onlyGuidelines && fs.existsSync(condDir)) {
     const files = fs.readdirSync(condDir)
       .filter((f) => f.endsWith('.json') && !f.endsWith('.template.json'))
       .sort();
@@ -814,7 +1040,31 @@ export function compileAll({
     }
   }
 
-  if (!onlyDecisionTrees && compileCatalog && (!onlySet || onlySet.has('pharmasoins-references-catalog'))) {
+  if ((compileGuidelines || onlyGuidelines) && !onlyDecisionTrees && fs.existsSync(guideDir)) {
+    const files = fs.readdirSync(guideDir)
+      .filter((f) => f.endsWith('.json') && !f.endsWith('.template.json'))
+      .sort();
+
+    for (const file of files) {
+      const guideline = JSON.parse(fs.readFileSync(path.join(guideDir, file), 'utf8'));
+      if (onlySet && !onlySet.has(guideline.id)) continue;
+      const triples = compileGuidelineToTriples(guideline, { catalogMap });
+      const kaName = `guideline-${guideline.id}`;
+      const ntPath = path.join(outDir, `${kaName}.nt`);
+      const content = `${triples.join('\n')}\n`;
+      fs.writeFileSync(ntPath, content, 'utf8');
+      assets.push({
+        kaName,
+        protocolId: guideline.id,
+        protocolSha256: sha256(JSON.stringify(guideline)),
+        sha256: sha256(content),
+        tripleCount: triples.length,
+        ntPath,
+      });
+    }
+  }
+
+  if (!onlyDecisionTrees && !onlyGuidelines && compileCatalog && (!onlySet || onlySet.has('pharmasoins-references-catalog'))) {
     const triples = compileCatalogToTriples(catalog);
     const kaName = 'pharmasoins-references-catalog';
     const ntPath = path.join(outDir, `${kaName}.nt`);
@@ -829,7 +1079,7 @@ export function compileAll({
     });
   }
 
-  if (!onlyDecisionTrees && Array.isArray(dpdRecords) && dpdRecords.length > 0 && (!onlySet || onlySet.has('pharmasoins-dpd-products'))) {
+  if (!onlyDecisionTrees && !onlyGuidelines && Array.isArray(dpdRecords) && dpdRecords.length > 0 && (!onlySet || onlySet.has('pharmasoins-dpd-products'))) {
     const triples = compileDpdProductsToTriples(dpdRecords);
     const kaName = 'pharmasoins-dpd-products';
     const ntPath = path.join(outDir, `${kaName}.nt`);
@@ -884,7 +1134,7 @@ export function pushCompiledAssetsOverSsh(assets, { host, graphId, forceUpdate =
   try {
     const existingOutput = runRemoteBash(
       host,
-      `dkg query '${safeGraphId}' --include-shared-memory -q 'SELECT ?id ?hash WHERE { VALUES ?hashPred { <${PS}protocolSha256> <${PS}decisionTreeSha256> } ?s ?hashPred ?hash . OPTIONAL { ?s <http://purl.org/dc/terms/identifier> ?id } }' 2>/dev/null || true`,
+      `dkg query '${safeGraphId}' --include-shared-memory -q 'SELECT ?id ?hash WHERE { VALUES ?hashPred { <${PS}protocolSha256> <${PS}decisionTreeSha256> <${PS}guidelineSha256> } ?s ?hashPred ?hash . OPTIONAL { ?s <http://purl.org/dc/terms/identifier> ?id } }' 2>/dev/null || true`,
     );
 
     const existingProtocolHashes = new Map();
@@ -944,12 +1194,16 @@ function parseCliArgs(argv) {
     onlyIds: null,
     compileDecisionTrees: false,
     onlyDecisionTrees: false,
+    compileGuidelines: false,
+    onlyGuidelines: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--compile-catalog') opts.compileCatalog = true;
     else if (arg === '--compile-decision-trees') opts.compileDecisionTrees = true;
     else if (arg === '--only-decision-trees') opts.onlyDecisionTrees = true;
+    else if (arg === '--compile-guidelines') opts.compileGuidelines = true;
+    else if (arg === '--only-guidelines') opts.onlyGuidelines = true;
     else if (arg === '--dpd-json' && argv[i + 1]) opts.dpdJsonPath = argv[++i];
     else if (arg === '--push-ssh' && argv[i + 1]) opts.pushSsh = argv[++i];
     else if (arg === '--graph' && argv[i + 1]) opts.graphId = argv[++i];
@@ -968,6 +1222,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     onlyIds: opts.onlyIds,
     compileDecisionTrees: opts.compileDecisionTrees,
     onlyDecisionTrees: opts.onlyDecisionTrees,
+    compileGuidelines: opts.compileGuidelines,
+    onlyGuidelines: opts.onlyGuidelines,
   });
   let pushResults = null;
   if (opts.pushSsh) {

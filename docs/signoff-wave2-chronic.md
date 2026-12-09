@@ -128,7 +128,7 @@
 | `inesss-pmn-warfarine` | `INESSS` | `2019-07-01` | [Protocole médical national — Ajustement de la warfarine (No 628003)](https://www.inesss.qc.ca/fileadmin/doc/INESSS/Ordonnances_collectives/Anticoagulotherapie/INESSS_Protocole_medical_national_Warfarine.pdf) |
 | `ciusss-cn-guide-aod` | `CIUSSS de la Capitale-Nationale` | `2021-09-01` | [Guide d’utilisation des anticoagulants oraux directs (AOD) — Version 3.0](https://www.ciusss-capitalenationale.gouv.qc.ca/sites/d8/files/docs/ProfSante/Pharmacie/CRSP/Guide-AOD-version-3.0-sept-2021.pdf) |
 | `thrombosis-canada` | `Thrombosis Canada` | `2025-01-01` | [Thrombosis Canada Clinical Guides — Atrial Fibrillation, DOACs, Warfarin, and Bleeding Management](https://thrombosiscanada.ca) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Monographies canadiennes des AOD (apixaban, rivaroxaban, édoxaban, dabigatran)](https://health-products.canada.ca/dpd-bdpp) |
 
 #### Pharmacist Sign-Off Checklist
@@ -235,7 +235,7 @@ node scripts/signoff-protocol.mjs --id chronic-anticoagulotherapie --reviewer "P
 |---|---|---|---|
 | `cts-asthma` | `Société canadienne de thoracologie (CTS)` | `2021-08-01` | [Canadian Thoracic Society Asthma Guidelines & Focused Mild Asthma Update](https://cts-sct.ca/guidelines) |
 | `inesss-asthme` | `INESSS` | `2023-09-25` | [Prise en charge de l’asthme chez les enfants et les adultes — Outil d’aide à la prise en charge](https://www.inesss.qc.ca/publications/repertoire-des-publications.html) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Monographies CSI, BALA et BACA](https://health-products.canada.ca/dpd-bdpp) |
 
 #### Pharmacist Sign-Off Checklist
@@ -354,7 +354,7 @@ node scripts/signoff-protocol.mjs --id chronic-asthme --reviewer "Prénom Nom, p
 | `diabetes-canada-cpg` | `Diabetes Canada` | `2024-10-01` | [Clinical Practice Guidelines — Pharmacologic Glycemic Management of Type 2 Diabetes in Adults & CKD Updates](https://guidelines.diabetes.ca) |
 | `inesss-pmn` | `INESSS` | `2026-08-01` | [Protocoles médicaux nationaux et ordonnances associées](https://www.inesss.qc.ca/thematiques/medicaments/protocoles-medicaux-nationaux-et-ordonnances-associees.html) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Monographies antidiabétiques et finérénone](https://health-products.canada.ca/dpd-bdpp) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -465,7 +465,7 @@ node scripts/signoff-protocol.mjs --id chronic-diabete-type-2 --reviewer "Préno
 | `ccs-2022-pocket-guide` | `CCS` | `2022-07-01` | [2022 Canadian Cardiovascular Society Dyslipidemia Pocket Guide (2021 Guidelines Update)](https://ccs.ca/wp-content/uploads/2022/07/2022-Lipids-Gui-PG-EN.pdf) |
 | `ccs-guidelines` | `CCS` | `2021-03-01` | [2021 Canadian Cardiovascular Society Guidelines for the Management of Dyslipidemia for the Prevention of Cardiovascular Disease in Adults](https://ccs.ca/guidelines) |
 | `inesss-pmn-hypolipemiants` | `INESSS` | `2025-04-01` | [Protocole médical national — Ajustement des hypolipémiants (statines et ézétimibe) dans la prise en charge du risque cardiovasculaire](https://www.inesss.qc.ca/fileadmin/doc/INESSS/Ordonnances_collectives/Hypolipemiants/INESSS_PMN_hypolipemiants.pdf) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -581,7 +581,7 @@ node scripts/signoff-protocol.mjs --id chronic-dyslipidemie --reviewer "Prénom 
 | `inesss-pmn-hta` | `INESSS` | `2026-08-01` | [Protocole médical national — Ajustement et suivi de la médication antihypertensive (N° 628002)](https://www.inesss.qc.ca/thematiques/medicaments/protocoles-medicaux-nationaux-et-ordonnances-associees/hypertension-arterielle.html) |
 | `hypertension-canada` | `Hypertension Canada` | `2025-05-26` | [Hypertension Canada Guideline for the Diagnosis and Treatment of Hypertension in Adults in Primary Care](https://hypertension.ca/guidelines) |
 | `sqha-hta` | `SQHA` | `2025-06-01` | [Société québécoise d’hypertension artérielle — Guides et outils cliniques en hypertension](https://sqha2.hypertension.qc.ca/publications-2/) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -684,7 +684,7 @@ node scripts/signoff-protocol.mjs --id chronic-hypertension-arterielle --reviewe
 | `ata-hypothyroidism-2014` | `American Thyroid Association` | `2014-12-01` | [Guidelines for the Treatment of Hypothyroidism (Jonklaas et al., Thyroid 2014;24(12):1670-1751)](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4267409/) |
 | `biotin-thyroid-interference-2020` | `Medicine (Baltimore) / PubMed` | `2020-02-01` | [Assessment of biotin interference in thyroid function tests across automated immunoassays (Medicine 2020; PMID 32118725)](https://pubmed.ncbi.nlm.nih.gov/32118725/) |
 | `ama-top-cpg` | `Alberta Medical Association` | `2014-04-01` | [Toward Optimized Practice (TOP) Clinical Practice Guidelines — Primary Thyroid Dysfunction](https://www.albertadoctors.org/practice/clinical-resources/clinical-practice-guidelines/) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -730,7 +730,7 @@ node scripts/signoff-protocol.mjs --id chronic-hypothyroidie --reviewer "Prénom
 
 - **Cadre légal:** En vertu de la Loi sur la pharmacie du Québec (PL 31 et PL 67), le pharmacien peut ajuster la thérapie aiguë ou prophylactique de la migraine diagnostiquée (dose, molécule selon interactions/tolérance), prévenir l’abus médicamenteux et coordonner la prise en charge médicale.
 - **Prérequis (`confirmed-migraine-diagnosis`):** Diagnostic préalable de migraine établi par un médecin ou une IPS sans signe secondaire SNOOP10 nouveau ou atypique. *(réf: `chs-portal`)*
-- **Prérequis (`headache-diary-and-frequency`):** Évaluation de la fréquence mensuelle des céphalées, de la présence d’aura, des jours de prise d’analgésiques/triptans et des comorbidités cardiovasculaires. *(réf: `chs-2024-guideline`)*
+- **Prérequis (`headache-diary-and-frequency`):** Évaluation de la fréquence mensuelle des céphalées, de la présence d’aura, des jours de prise d’analgésiques/triptans et des comorbidités cardiovasculaires. *(réf: `chs-migraine-prevention-2025`)*
 - **Exclusion légale (`snoop10-secondary-headache`):** Tout drapeau rouge SNOOP10 (début brutal < 1 min, nouveau > 50 ans, fièvre/raideur, déficit focal, cancer, immunosuppression, grossesse/HTA post-partum) requiert une exclusion diagnostique médicale. *(réf: `chs-portal`)*
 - **Exclusion légale (`hemiplegic-or-brainstem-aura-triptan`):** Migraine hémiplégique ou avec aura du tronc cérébral (basilaire) : les triptans et dérivés de l’ergot sont contre-indiqués; suivi neurologique spécialisé recommandé. *(réf: `chs-portal`)*
 
@@ -754,9 +754,9 @@ node scripts/signoff-protocol.mjs --id chronic-hypothyroidie --reviewer "Prénom
 | 20 | `refer-md-same-day` | Référence médicale rapide — exclusion secondaire (SNOOP10) ou âge < 12 ans | Enfant < 12 ans, début > 50 ans, néoplasie/immunosuppression, grossesse/post-partum avec HTA ou changement marqué du profil migraineux exigeant une évaluation médicale. | `chs-portal` |
 | 25 | `adjust-therapy` | Migraine avec aura : cesser l’œstrogène combiné et basculer vers option progestative/non hormonale | L’association migraine avec aura + œstrogène combiné multiplie le risque d’AVC ischémique; interrompre l’œstroprogestatif et aviser le médecin pour alternative sécuritaire. | `chs-portal` |
 | 28 | `adjust-therapy` | Contre-indication aux triptans — arrêt immédiat et passage vers AINS/antiémétique ou gépant | Éviter tout triptan et ergot devant MCAS, AVC/AIT, HTA non maîtrisée ou aura hémiplégique/basilaire; basculer vers AINS + métoclopramide ou gépant oral (>= 18 ans). | `chs-portal` |
-| 30 | `adjust-therapy` | Céphalée par abus médicamenteux (CAM) : sevrage structuré + instauration/ajustement prophylactique | Prise >= 10 j/mois (triptans/combinés/opioïdes) ou >= 15 j/mois (analgésiques simples) : planifier le retrait de l’agent surutilisé, limiter les crises à <= 2 j/sem., amorcer une prophylaxie et tenir un journal. | `chs-2024-guideline` |
-| 35 | `refer-specialist` | Échec après essai prophylactique adéquat (>= 8–12 sem.) — changer de classe ou évaluer anti-CGRP | Malgré un essai complet >= 8–12 semaines à dose cible, persistance de >= 4 j/mois ou crises invalidantes : changer de classe orale ou documenter l’admissibilité anti-CGRP/atogépant (>= 2 échecs). | `chs-2024-guideline` |
-| 40 | `adjust-therapy` | Prophylaxie migraineuse indiquée (>= 4 j/mois ou crises invalidantes) — amorcer ou compléter l’essai | Sans essai complet préalable de 8–12 sem., amorcer ou titrer propranolol, amitriptyline, candésartan ou topiramate jusqu’à la dose cible avec journal des céphalées. | `chs-2024-guideline` |
+| 30 | `adjust-therapy` | Céphalée par abus médicamenteux (CAM) : sevrage structuré + instauration/ajustement prophylactique | Prise >= 10 j/mois (triptans/combinés/opioïdes) ou >= 15 j/mois (analgésiques simples) : planifier le retrait de l’agent surutilisé, limiter les crises à <= 2 j/sem., amorcer une prophylaxie et tenir un journal. | `chs-migraine-prevention-2025` |
+| 35 | `refer-specialist` | Échec après essai prophylactique adéquat (>= 8–12 sem.) — changer de classe ou évaluer anti-CGRP | Malgré un essai complet >= 8–12 semaines à dose cible, persistance de >= 4 j/mois ou crises invalidantes : changer de classe orale ou documenter l’admissibilité anti-CGRP/atogépant (>= 2 échecs). | `chs-migraine-prevention-2025` |
+| 40 | `adjust-therapy` | Prophylaxie migraineuse indiquée (>= 4 j/mois ou crises invalidantes) — amorcer ou compléter l’essai | Sans essai complet préalable de 8–12 sem., amorcer ou titrer propranolol, amitriptyline, candésartan ou topiramate jusqu’à la dose cible avec journal des céphalées. | `chs-migraine-prevention-2025` |
 | 90 | `observation-supportive` | Migraine épisodique contrôlée (< 4 j/mois) — traitement aigu précoce et journal | Poursuivre le traitement aigu dès le début de la phase douloureuse (< 10 j/mois), maintenir le journal des céphalées, maîtriser les déclencheurs et réévaluer dans 8–12 semaines. | `chs-portal` |
 
 #### Therapeutic Regimens (7)
@@ -766,10 +766,10 @@ node scripts/signoff-protocol.mjs --id chronic-hypothyroidie --reviewer "Prénom
 | `first-line` | adult | `Naproxen sodium / Ibuprofen` | PO | Naproxène sodique 550 mg PO (ou ibuprofène 400–600 mg PO ou diclofénac K 50 mg PO) dès le début de la céphalée; répéter PRN après 2–4 h si requis | Usage ponctuel en crise; limiter à < 15 jours/mois (< 10 j/mois si combiné) | Vérifier contre-indications GI, rénales (ClCr < 30), cardiovasculaires et grossesse >= 20 semaines. | `chs-portal` |
 | `first-line` | adult | `Sumatriptan / Rizatriptan` | PO | Sumatriptan 50–100 mg PO (ou 6 mg SC / 20 mg IN) ou rizatriptan 10 mg PO (5 mg si propranolol) dès le début de la douleur; max 2 doses/24 h | Crise aiguë seulement; limiter strictement à < 10 jours/mois pour prévenir la CAM | CONTRE-INDIQUÉ si MCAS, AVC/AIT, HTA non maîtrisée, migraine hémiplégique/basilaire ou ergot/triptan < 24 h. Administrer après la fin de l’aura. | `chs-portal` |
 | `supportive` | adult | `Metoclopramide` | PO | 10 mg PO en appoint avec l’AINS ou le triptan pour nausées et gastroparésie migraineuse (max 30 mg/jour) | Ponctuel lors des crises nauséeuses (<= 5 jours consécutifs) | Surveiller somnolence, akathisie/dystonie extrapyramidale et interactions dopaminergiques. | `chs-portal` |
-| `second-line` | adult | `Rimegepant / Ubrogepant` | PO | Adultes (>= 18 ans) : rimégépant 75 mg ODT DIE (max 1/24 h) ou ubrogépant 50–100 mg PO PRN (2e dose >= 2 h après, max 200 mg/24 h) | Crise aiguë lorsque triptans contre-indiqués, inefficaces ou mal tolérés (faible risque de CAM) | Approuvé >= 18 ans seulement; vérifier inhibiteurs/inducteurs puissants CYP3A4/P-gp, insuffisance hépatique/rénale sévère et couverture RAMQ. | `chs-2024-guideline` |
+| `second-line` | adult | `Rimegepant / Ubrogepant` | PO | Adultes (>= 18 ans) : rimégépant 75 mg ODT DIE (max 1/24 h) ou ubrogépant 50–100 mg PO PRN (2e dose >= 2 h après, max 200 mg/24 h) | Crise aiguë lorsque triptans contre-indiqués, inefficaces ou mal tolérés (faible risque de CAM) | Approuvé >= 18 ans seulement; vérifier inhibiteurs/inducteurs puissants CYP3A4/P-gp, insuffisance hépatique/rénale sévère et couverture RAMQ. | `chs-migraine-prevention-2025` |
 | `first-line` | adult | `Propranolol / Candesartan / Amitriptyline` | PO | Propranolol 40–160 mg/j (divisé ou LA); ou candésartan 8–16 mg PO DIE (utile si HTA); ou amitriptyline 10–50 mg PO HS (utile si insomnie/céphalée de tension) | Titration lente; essai minimal de 8 à 12 semaines à dose cible avant de juger l’efficacité | Propranolol : éviter si asthme/bradycardie et limiter le rizatriptan à 5 mg. Candésartan : contre-indiqué en grossesse. Amitriptyline : effets anticholinergiques. | `chs-portal` |
-| `second-line` | adult | `Topiramate` | PO | Débuter à 25 mg PO HS et augmenter de 25 mg/semaine jusqu’à 50–100 mg/jour (divisé BID) | Essai de 8 à 12 semaines à dose cible | Réduire la dose de 50 % si ClCr < 70 mL/min; surveiller paresthésies, ralentissement cognitif et lithiase rénale; tératogène (contraception requise) et baisse l’éthinylestradiol à >= 200 mg/j. | `chs-2024-guideline` |
-| `special-population` | adult | `Erenumab / Fremanezumab / Galcanezumab / Atogepant` | SC / PO | Adultes (>= 18 ans) : anticorps anti-CGRP mensuel/trimestriel (SC/IV) ou atogépant 10–60 mg PO DIE après échec/intolérance à >= 2 prophylaxies orales | Évaluer la réponse après 12 semaines (réduction >= 50 % des jours de migraine) | Indiqué >= 18 ans seulement; érénumab : surveiller constipation sévère et HTA nouvelle; éviter en grossesse/allaitement; vérifier autorisation RAMQ. | `chs-2024-guideline` |
+| `second-line` | adult | `Topiramate` | PO | Débuter à 25 mg PO HS et augmenter de 25 mg/semaine jusqu’à 50–100 mg/jour (divisé BID) | Essai de 8 à 12 semaines à dose cible | Réduire la dose de 50 % si ClCr < 70 mL/min; surveiller paresthésies, ralentissement cognitif et lithiase rénale; tératogène (contraception requise) et baisse l’éthinylestradiol à >= 200 mg/j. | `chs-migraine-prevention-2025` |
+| `special-population` | adult | `Erenumab / Fremanezumab / Galcanezumab / Atogepant` | SC / PO | Adultes (>= 18 ans) : anticorps anti-CGRP mensuel/trimestriel (SC/IV) ou atogépant 10–60 mg PO DIE après échec/intolérance à >= 2 prophylaxies orales | Évaluer la réponse après 12 semaines (réduction >= 50 % des jours de migraine) | Indiqué >= 18 ans seulement; érénumab : surveiller constipation sévère et HTA nouvelle; éviter en grossesse/allaitement; vérifier autorisation RAMQ. | `chs-migraine-prevention-2025` |
 
 #### Follow-Up Plan (2)
 
@@ -781,8 +781,8 @@ node scripts/signoff-protocol.mjs --id chronic-hypothyroidie --reviewer "Prénom
 | Citation ID | Authority | Published | Source Document Title & URL |
 |---|---|---|---|
 | `chs-portal` | `Canadian Headache Society` | `2025-01-01` | [Canadian Headache Society Guidelines for Acute and Preventive Migraine Management](https://www.headachesociety.ca) |
-| `chs-2024-guideline` | `Canadian Headache Society` | `2024-11-08` | [Canadian Headache Society Guideline for Migraine Prevention (Medrea et al., Can J Neurol Sci 2024)](https://pubmed.ncbi.nlm.nih.gov/39511674/) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `chs-migraine-prevention-2025` | `Canadian Headache Society` | `2025-05-01` | [Updated Canadian Headache Society Migraine Prevention Guideline with Systematic Review and Meta-analysis (Medrea et al., Can J Neurol Sci 2025;52(3):450-472; PMID 39506371)](https://pubmed.ncbi.nlm.nih.gov/39506371/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -891,7 +891,7 @@ node scripts/signoff-protocol.mjs --id chronic-migraine --reviewer "Prénom Nom,
 | `cts-copd` | `Société canadienne de thoracologie (CTS)` | `2023-09-01` | [2023 Canadian Thoracic Society Guideline on Pharmacotherapy in Patients with Stable COPD](https://cts-sct.ca/guidelines) |
 | `gold-copd` | `GOLD` | `2025-01-01` | [Global Strategy for the Diagnosis, Management, and Prevention of COPD](https://goldcopd.org/) |
 | `inspq-piq` | `INSPQ` | `2025-09-01` | [Protocole d’immunisation du Québec (PIQ) — Populations avec maladies respiratoires chroniques](https://www.inspq.qc.ca/publications/protocole-d-immunisation-du-quebec-piq) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Monographies AMPA, BALA et CSI](https://health-products.canada.ca/dpd-bdpp) |
 
 #### Pharmacist Sign-Off Checklist
@@ -999,7 +999,7 @@ node scripts/signoff-protocol.mjs --id chronic-mpoc --reviewer "Prénom Nom, pha
 | Citation ID | Authority | Published | Source Document Title & URL |
 |---|---|---|---|
 | `caddra-adhd` | `CADDRA` | `2020-01-01` | [Lignes directrices canadiennes sur le TDAH (4.1e éd.) et Guide des traitements pharmacologiques](https://www.caddra.ca/) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Monographies stimulants, atomoxétine et guanfacine XR](https://health-products.canada.ca/dpd-bdpp) |
 | `federal-csr` | `Gouvernement du Canada (Justice Laws)` | `2026-10-01` | [Controlled Substances Regulations (SOR/2025-242) — Pharmacist Authorities](https://laws-lois.justice.gc.ca/eng/regulations/SOR-2025-242/index.html) |
 | `hypertension-canada` | `Hypertension Canada` | `2025-05-26` | [Hypertension Canada Guidelines (Pediatric & Adult Blood Pressure Thresholds)](https://hypertension.ca/guidelines) |

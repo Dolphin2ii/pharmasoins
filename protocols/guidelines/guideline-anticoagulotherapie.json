@@ -1,0 +1,1498 @@
+{
+  "schemaVersion": "pharmasoins-guideline-v1",
+  "id": "anticoagulotherapie",
+  "title": {
+    "fr": "Ligne directrice clinique — Anticoagulothérapie orale et parentérale (Warfarine, AOD et HFPM)",
+    "en": "Clinical Practice Guideline — Oral and Parenteral Anticoagulation (Warfarin, DOACs, and LMWH)"
+  },
+  "conditionName": {
+    "fr": "Fibrillation auriculaire, thromboembolie veineuse, prothèses valvulaires et prévention thromboembolique",
+    "en": "Atrial fibrillation, venous thromboembolism, prosthetic heart valves, and thromboembolic prevention"
+  },
+  "clinicalDomains": [
+    "cardiologie",
+    "hematologie",
+    "soins-chroniques",
+    "perinatalite",
+    "geriatrie"
+  ],
+  "relatedProtocolIds": [
+    "chronic-anticoagulotherapie"
+  ],
+  "framework": "chronic-guideline",
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-08",
+  "summary": {
+    "fr": "Synthèse clinique bilingue fondée sur les sources primaires : stratification thrombotique (CHADS-65, TEV, valves mécaniques, SAPL) et hémorragique (HAS-BLED), cibles RNI/TTR, pharmacothérapie canadienne (warfarine, apixaban, rivaroxaban, édoxaban, dabigatran, HFPM) selon la ClCr Cockcroft-Gault, taxonomie des interactions, échelles d’ajustement RNI et vitamine K, gestion périopératoire (BRIDGE, PAUSE), grossesse/allaitement, obésité/IRC sévère et counseling.",
+    "en": "Bilingual clean-room guideline from primary medical sources: thrombotic (CHADS-65, VTE, mechanical valves, APS) and bleeding (HAS-BLED) stratification, INR/TTR targets, Canadian regimens (warfarin, apixaban, rivaroxaban, edoxaban, dabigatran, LMWH) dosed by Cockcroft-Gault CrCl, full interaction taxonomy, INR adjustment and vitamin K reversal ladders, perioperative interruption (BRIDGE, PAUSE), pregnancy/lactation, obesity/severe CKD, and patient counseling."
+  },
+  "keywords": [
+    "anticoagulotherapie",
+    "anticoagulation",
+    "warfarine",
+    "warfarin",
+    "rni",
+    "inr",
+    "ttr",
+    "apixaban",
+    "rivaroxaban",
+    "edoxaban",
+    "dabigatran",
+    "aod",
+    "doac",
+    "hfpm",
+    "lmwh",
+    "enoxaparin",
+    "dalteparin",
+    "tinzaparin",
+    "fibrillation auriculaire",
+    "atrial fibrillation",
+    "chads-65",
+    "has-bled",
+    "cockcroft-gault",
+    "thrombose veineuse profonde",
+    "embolie pulmonaire",
+    "valve mecanique",
+    "sapl",
+    "vitamine k",
+    "periode perioperatoire",
+    "pl67"
+  ],
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 ou diriger vers l’urgence devant tout saignement majeur ou menaçant la vie (hématémèse, méléna, rectorragie abondante, hématurie franche persistante, hémoptysie soutenue, suspicion d’hémorragie rétropéritonéale ou syndrome des loges), tout traumatisme crânien ou céphalée brutale sous anticoagulant, une instabilité hémodynamique, ou des signes aigus d’AVC, d’embolie pulmonaire ou d’ischémie aiguë d’un membre.",
+      "en": "Call 911 or transfer immediately to emergency care for major or life-threatening bleeding (hematemesis, melena, brisk rectal bleed, persistent gross hematuria, sustained hemoptysis, suspected retroperitoneal or compartment hemorrhage), any head trauma or sudden severe headache while anticoagulated, hemodynamic instability, or acute stroke, pulmonary embolism, or limb ischemia."
+    },
+    "infoSanteGuidance": {
+      "fr": "En l’absence de drapeau rouge aigu, orienter vers Info-Santé 811 hors des heures d’ouverture pour un triage infirmier devant un saignement mineur limité (petite épistaxis, ecchymose isolée) en attente d’une réévaluation pharmaceutique ou médicale.",
+      "en": "When acute emergency features are absent, direct patients to Info-Santé 811 after hours for nurse triage of minor self-limited bleeding (brief epistaxis, localized bruising) pending timely pharmacist or physician reassessment."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Synthesized clean-room in original bilingual prose from primary clinical authorities: INESSS Warfarin National Medical Protocol (2019), CIUSSS Capitale-Nationale DOAC Guide v3.0 (2021), Thrombosis Canada clinical guides, CCS/CHRS 2020 Atrial Fibrillation Guidelines, CHEST Antithrombotic Guidelines (2012, 2021, 2022), BRIDGE trial, PAUSE study, TRAPS trial, ASH 2018 pregnancy VTE guidelines, ISTH 2021 obesity guidance, APES/FMSQ LMWH guide, Health Canada DPD monographs, and OPQ Bill 67 guide.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-08",
+    "reconstructedFromPrimarySources": true
+  },
+  "citations": [
+    {
+      "id": "inesss-pmn-warfarine",
+      "authority": "INESSS",
+      "title": "Protocole médical national — Ajustement de la warfarine (No 628003)",
+      "url": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Ordonnances_collectives/Anticoagulotherapie/INESSS_Protocole_medical_national_Warfarine.pdf",
+      "publishedDate": "2019-07-01"
+    },
+    {
+      "id": "ciusss-cn-guide-aod",
+      "authority": "CIUSSS de la Capitale-Nationale",
+      "title": "Guide d’utilisation des anticoagulants oraux directs (AOD) — Version 3.0",
+      "url": "https://www.ciusss-capitalenationale.gouv.qc.ca/sites/d8/files/docs/ProfSante/Pharmacie/CRSP/Guide-AOD-version-3.0-sept-2021.pdf",
+      "publishedDate": "2021-09-01"
+    },
+    {
+      "id": "thrombosis-canada-guides",
+      "authority": "Thrombosis Canada",
+      "title": "Thrombosis Canada Clinical Guides — Atrial Fibrillation, VTE, Warfarin, DOACs, LMWH, Bleeding, and Perioperative Management",
+      "url": "https://thrombosiscanada.ca/clinicalguides/",
+      "publishedDate": "2025-01-01"
+    },
+    {
+      "id": "ccs-afib-2020",
+      "authority": "Canadian Cardiovascular Society / CHRS",
+      "title": "The 2020 CCS/CHRS Comprehensive Guidelines for the Management of Atrial Fibrillation (Andrade et al., Can J Cardiol 2020;36(12):1847-1948; PMID 33191198)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/33191198/",
+      "publishedDate": "2020-12-01"
+    },
+    {
+      "id": "chest-anticoag-2012",
+      "authority": "American College of Chest Physicians (CHEST)",
+      "title": "Evidence-Based Management of Anticoagulant Therapy, 9th ed (Holbrook et al., Chest 2012;141(2 Suppl):e152S-e184S; PMID 22315259)",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3278055/",
+      "publishedDate": "2012-02-01"
+    },
+    {
+      "id": "chest-vte-2021",
+      "authority": "American College of Chest Physicians (CHEST)",
+      "title": "Antithrombotic Therapy for VTE Disease: Second Update of the CHEST Guideline (Stevens et al., Chest 2021;160(6):e545-e608; PMID 34352278)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/34352278/",
+      "publishedDate": "2021-12-01"
+    },
+    {
+      "id": "chest-periop-2022",
+      "authority": "American College of Chest Physicians (CHEST)",
+      "title": "Perioperative Management of Antithrombotic Therapy: An ACCP Clinical Practice Guideline (Douketis et al., Chest 2022;162(5):e207-e243; PMID 35964704)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/35964704/",
+      "publishedDate": "2022-11-01"
+    },
+    {
+      "id": "bridge-trial-2015",
+      "authority": "New England Journal of Medicine",
+      "title": "Perioperative Bridging Anticoagulation in Patients with Atrial Fibrillation (BRIDGE Trial, Douketis et al., N Engl J Med 2015;373(9):823-833; PMID 26095867)",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4931686/",
+      "publishedDate": "2015-08-27"
+    },
+    {
+      "id": "pause-study-2019",
+      "authority": "JAMA Internal Medicine",
+      "title": "Perioperative Management of Patients With Atrial Fibrillation Receiving a Direct Oral Anticoagulant (PAUSE Study, Douketis et al., JAMA Intern Med 2019;179(11):1469-1478; PMID 31380891)",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6686768/",
+      "publishedDate": "2019-11-01"
+    },
+    {
+      "id": "traps-aps-2018",
+      "authority": "Blood / American Society of Hematology",
+      "title": "Rivaroxaban vs warfarin in high-risk patients with antiphospholipid syndrome (TRAPS Trial, Pengo et al., Blood 2018;132(13):1365-1371; PMID 30002145)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/30002145/",
+      "publishedDate": "2018-09-27"
+    },
+    {
+      "id": "ash-pregnancy-2018",
+      "authority": "American Society of Hematology",
+      "title": "ASH 2018 Guidelines for Management of Venous Thromboembolism: VTE in the Context of Pregnancy (Bates et al., Blood Adv 2018;2(22):3317-3359; PMID 30482767)",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6258928/",
+      "publishedDate": "2018-11-27"
+    },
+    {
+      "id": "isth-obesity-2021",
+      "authority": "International Society on Thrombosis and Haemostasis",
+      "title": "Use of DOACs in patients with obesity for treatment and prevention of VTE: Updated communication from the ISTH SSC (Martin et al., J Thromb Haemost 2021;19(8):1874-1882; PMID 34259389)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/34259389/",
+      "publishedDate": "2021-08-01"
+    },
+    {
+      "id": "apes-fmsq-lmwh-2017",
+      "authority": "AÉPS et FMSQ",
+      "title": "Guide de l’usage optimal des héparines de faible poids moléculaire pour les patients obèses et les patients insuffisants rénaux",
+      "url": "https://www.apesquebec.org/system/files?file=2023-12/20170802_guide_heparines.pdf",
+      "publishedDate": "2017-08-02"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Health Canada",
+      "title": "Drug Product Database (DPD) — Authorized Canadian Anticoagulant Monographs (Warfarin, Apixaban, Rivaroxaban, Edoxaban, Dabigatran, LMWH)",
+      "url": "https://health-products.canada.ca/dpd-bdpp/index-eng.jsp",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "opq-pl67-guide",
+      "authority": "Ordre des pharmaciens du Québec",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/",
+      "publishedDate": "2026-12-08"
+    }
+  ],
+  "diagnosticCriteria": [
+    {
+      "id": "nonvalvular-afib-chads65",
+      "category": "atrial-fibrillation",
+      "title": {
+        "fr": "Stratification du risque d’AVC en fibrillation auriculaire non valvulaire (algorithme CHADS-65)",
+        "en": "Stroke risk stratification in non-valvular atrial fibrillation (CCS CHADS-65 algorithm)"
+      },
+      "criteria": {
+        "fr": "Selon la SCC 2020 (CHADS-65), l’anticoagulation orale est recommandée chez la majorité des patients avec FA/flutter non valvulaire âgés de >= 65 ans OU présentant >= 1 critère CHADS2 (insuffisance cardiaque/dysfonction VG, hypertension, diabète, antécédent d’AVC/AIT). Un AOD est privilégié par rapport à la warfarine.",
+        "en": "Per CCS 2020 (CHADS-65), oral anticoagulation is recommended for most non-valvular AFib/flutter patients aged >= 65 years OR with >= 1 CHADS2 factor (heart failure/LV dysfunction, hypertension, diabetes, or prior stroke/TIA). A DOAC is strongly preferred over warfarin."
+      },
+      "labThresholds": {
+        "fr": "CHADS-65 = 0 (< 65 ans sans facteur CHADS2 ni maladie vasculaire) : aucune thérapie antithrombotique. Ne pas prescrire d’AAS seul pour prévenir l’AVC lié à la FA.",
+        "en": "CHADS-65 = 0 (< 65 yrs without CHADS2 factors or vascular disease): no antithrombotic therapy. Avoid ASA monotherapy solely for AFib stroke prevention."
+      },
+      "clinicalNotes": {
+        "fr": "En cardioversion d’une FA/flutter > 48 h, assurer >= 3 semaines d’anticoagulation thérapeutique avant (ou ETO négative) et >= 4 semaines après, puis selon CHADS-65. Lors d’un SCA ou d’une angioplastie coronarienne récente, privilégier un AOD + clopidogrel en limitant la trithérapie.",
+        "en": "For AFib/flutter > 48 h undergoing cardioversion, maintain >= 3 weeks therapeutic anticoagulation prior (or TEE clearance) and >= 4 weeks post-cardioversion, then long-term per CHADS-65. After ACS or PCI, combine a DOAC with clopidogrel while minimizing triple-therapy duration."
+      },
+      "citationRef": "ccs-afib-2020"
+    },
+    {
+      "id": "vte-provoked-unprovoked-cancer",
+      "category": "venous-thromboembolism",
+      "title": {
+        "fr": "Stratification de la thromboembolie veineuse (TVP/EP provoquée, non provoquée ou associée au cancer)",
+        "en": "Venous thromboembolism stratification (provoked, unprovoked, and cancer-associated DVT/PE)"
+      },
+      "criteria": {
+        "fr": "TEV provoquée par un facteur transitoire majeur (chirurgie, immobilisation, œstrogènes) : traiter >= 3 mois puis cesser. Premier événement proximal non provoqué ou facteur persistant : évaluer le maintien prolongé après 3–6 mois (récidive non provoquée : traitement indéfini).",
+        "en": "VTE provoked by a major transient risk factor (surgery, immobilization, estrogen): treat for >= 3 months then stop. First unprovoked proximal DVT/PE or persistent risk factor: evaluate extended secondary prophylaxis after 3–6 months (recurrent unprovoked: indefinite therapy)."
+      },
+      "labThresholds": {
+        "fr": "Thrombose associée au cathéter veineux central : minimum 3 mois et poursuite tant que le cathéter demeure en place. Thrombose veineuse superficielle >= 5 cm : prophylaxie par fondaparinux ou HFPM durant 45 jours.",
+        "en": "Central-catheter-associated upper-extremity DVT: treat >= 3 months and continue while catheter remains in situ. Superficial vein thrombosis >= 5 cm: prophylactic fondaparinux or LMWH for 45 days."
+      },
+      "clinicalNotes": {
+        "fr": "TEV associée au cancer actif (CHEST 2021) : les inhibiteurs oraux du facteur Xa (apixaban, édoxaban, rivaroxaban) ou les HFPM sont recommandés; privilégier l’apixaban ou une HFPM en présence d’un cancer digestif luminal vu le risque accru de saignement GI sous rivaroxaban ou édoxaban.",
+        "en": "Cancer-associated VTE (CHEST 2021): oral Xa inhibitors (apixaban, edoxaban, rivaroxaban) or LMWH are preferred over warfarin; choose apixaban or LMWH in luminal gastrointestinal malignancies given higher GI bleeding rates reported with edoxaban and rivaroxaban."
+      },
+      "citationRef": "chest-vte-2021"
+    },
+    {
+      "id": "valvular-and-aps-warfarin-mandatory",
+      "category": "valvular-and-thrombophilia",
+      "title": {
+        "fr": "Prothèses valvulaires mécaniques, sténose mitrale rhumatismale et syndrome des antiphospholipides (SAPL)",
+        "en": "Mechanical prosthetic valves, rheumatic mitral stenosis, and antiphospholipid syndrome (APS)"
+      },
+      "criteria": {
+        "fr": "Les porteurs d’une valve cardiaque mécanique, d’une sténose mitrale modérée à sévère (souvent rhumatismale) ou d’un SAPL avéré à haut risque (triple positivité ou thrombose artérielle) requièrent obligatoirement la warfarine à vie avec surveillance stricte du RNI.",
+        "en": "Patients with mechanical heart valves, moderate-to-severe mitral stenosis, or definite high-risk APS (triple antibody positivity or prior arterial thrombosis) require lifelong adjusted-dose warfarin with close INR monitoring."
+      },
+      "labThresholds": {
+        "fr": "Essai TRAPS (Pengo 2018) : arrêt prématuré devant un excès d’accidents thromboemboliques artériels sous rivaroxaban comparativement à la warfarine dans le SAPL triple positif.",
+        "en": "TRAPS trial (Pengo 2018): terminated early due to excess arterial thromboembolic events (stroke, MI) on rivaroxaban versus warfarin in triple-positive APS."
+      },
+      "clinicalNotes": {
+        "fr": "Bioprothèse mitrale ou aortique chirurgicale : warfarine souvent ciblée 3 mois post-opératoire (INR 2,0–3,0), suivie d’AAS si aucune autre indication (en FA avec bioprothèse > 3 mois post-op, les AOD sont généralement acceptables).",
+        "en": "Bioprosthetic surgical mitral valve: short-term warfarin (INR 2.0–3.0) for ~3 months post-implant before transitioning to low-dose ASA unless concurrent AFib exists (DOACs are generally acceptable beyond 3 months post-bioprosthesis)."
+      },
+      "citationRef": "traps-aps-2018"
+    },
+    {
+      "id": "bleeding-risk-hasbled-assessment",
+      "category": "bleeding-risk",
+      "title": {
+        "fr": "Évaluation du risque hémorragique et score HAS-BLED",
+        "en": "Bleeding risk stratification and modifiable HAS-BLED evaluation"
+      },
+      "criteria": {
+        "fr": "Calculer le score HAS-BLED (0–9 points) avant et durant le traitement : HTA non maîtrisée (PAS > 160 mmHg), dysfonction rénale/hépatique, AVC antérieur, saignement/anémie, RNI labile (TTR < 60 %), âge > 65 ans, médicaments (antiplaquettaires/AINS) et alcool (>= 8 consommations/semaine).",
+        "en": "Assess HAS-BLED (0–9 points) at baseline and follow-up: uncontrolled HTN (SBP > 160 mmHg), abnormal renal/liver function, prior stroke, bleeding history/anemia, labile INR (TTR < 60%), age > 65 yrs, antiplatelets/NSAIDs, and alcohol (>= 8 drinks/week)."
+      },
+      "labThresholds": {
+        "fr": "Score >= 3 = risque hémorragique élevé. Ce seuil NE justifie JAMAIS d’exclure une anticoagulation indiquée; il dicte plutôt un suivi resserré et la correction des facteurs modifiables.",
+        "en": "Score >= 3 signals elevated bleeding risk. It MUST NOT be used alone to withhold indicated anticoagulation; instead, it triggers closer monitoring and correction of modifiable hazards."
+      },
+      "clinicalNotes": {
+        "fr": "Actions correctrices prioritaires : maîtriser la pression artérielle, cesser AINS et antiplaquettaires non essentiels, envisager un IPP gastroprotecteur, réduire l’alcool, éviter les chutes et améliorer le TTR (ou passer à un AOD si admissible).",
+        "en": "Priority risk reductions: optimize blood pressure, deprescribe unnecessary NSAIDs or antiplatelets, consider PPI gastroprotection, curtail alcohol, mitigate fall hazards, and improve TTR or switch to a DOAC when eligible."
+      },
+      "citationRef": "inesss-pmn-warfarine"
+    },
+    {
+      "id": "baseline-labs-and-cockcroft-gault",
+      "category": "laboratory-workup",
+      "title": {
+        "fr": "Bilan biologique initial et calcul obligatoire de la ClCr selon Cockcroft-Gault",
+        "en": "Baseline laboratory panel and mandatory Cockcroft-Gault CrCl estimation"
+      },
+      "criteria": {
+        "fr": "Avant toute anticoagulation : obtenir FSC (hémoglobine, plaquettes >= 50–75 x 10^9/L), RNI et TCA initiaux, bilan hépatique (ALT/AST, bilirubine, albumine) et créatininémie avec estimation de la clairance de la créatinine par la formule de Cockcroft-Gault (poids corporel actuel).",
+        "en": "Prior to initiating anticoagulation: obtain baseline CBC (hemoglobin, platelets >= 50–75 x 10^9/L), baseline INR and aPTT, hepatic panel (AST/ALT, bilirubin, albumin), and serum creatinine to calculate Cockcroft-Gault creatinine clearance using actual body weight."
+      },
+      "labThresholds": {
+        "fr": "Ne pas substituer le DFGe (MDRD/CKD-EPI, normalisé à 1,73 m^2) à la ClCr Cockcroft-Gault : toutes les monographies canadiennes d’AOD reposent sur la ClCr (mL/min), et l’usage du DFGe entraîne des erreurs de palier chez les patients de faible ou fort poids.",
+        "en": "Do not substitute eGFR (normalized per 1.73 m^2) for Cockcroft-Gault CrCl (mL/min): all Canadian DOAC monographs use Cockcroft-Gault thresholds, and using eGFR risks mis-dosing underweight or obese seniors."
+      },
+      "citationRef": "ciusss-cn-guide-aod"
+    },
+    {
+      "id": "doac-contraindication-traps",
+      "category": "safety-exclusions",
+      "title": {
+        "fr": "Pièges de contre-indication des AOD et invalidité du RNI pour leur suivi",
+        "en": "DOAC contraindication traps and invalidity of INR for DOAC monitoring"
+      },
+      "criteria": {
+        "fr": "NE JAMAIS prescrire ou maintenir un AOD en présence d’une valve mécanique, d’une sténose mitrale modérée à sévère, d’un SAPL à haut risque, d’une grossesse/allaitement, d’une ClCr < 30 mL/min (dabigatran) ou < 15 mL/min / dialyse (anti-Xa). Ne jamais utiliser le RNI pour ajuster un AOD.",
+        "en": "NEVER use DOACs in mechanical prosthetic valves, moderate-to-severe rheumatic mitral stenosis, high-risk APS, pregnancy/lactation, CrCl < 30 mL/min (dabigatran), or CrCl < 15 mL/min / dialysis (factor Xa inhibitors). Never use PT/INR to monitor DOAC intensity."
+      },
+      "labThresholds": {
+        "fr": "Les AOD faussent de façon variable et non linéaire le RNI (surtout le rivaroxaban au pic); un RNI normal n’exclut nullement un effet anticoagulant majeur d’un AOD.",
+        "en": "DOACs unpredictably elevate PT/INR (especially rivaroxaban at peak); conversely, a normal INR never excludes substantial circulating DOAC anticoagulant activity."
+      },
+      "citationRef": "thrombosis-canada-guides"
+    }
+  ],
+  "therapeuticTargets": [
+    {
+      "id": "warfarin-standard-inr-2-to-3",
+      "population": {
+        "fr": "FA/flutter, TVP/EP, bioprothèse mitrale (3 mois) et valve mécanique aortique à deux feuillets sans facteur de risque",
+        "en": "AFib/flutter, DVT/PE, bioprosthetic mitral valve (3 mo), and bileaflet mechanical aortic valve without risk factors"
+      },
+      "parameter": {
+        "fr": "RNI (INR) cible sous warfarine",
+        "en": "Target warfarin INR"
+      },
+      "targetRange": {
+        "fr": "2,0 à 3,0 (valeur centrale visée : 2,5)",
+        "en": "2.0 to 3.0 (target midpoint: 2.5)"
+      },
+      "rationale": {
+        "fr": "Optimise la prévention thromboembolique tout en limitant le risque d’hémorragie intracrânienne (qui croît fortement lorsque le RNI dépasse 4,0). Viser le centre de l’écart (2,5) réduit l’oscillation hors cible.",
+        "en": "Balances thromboembolic protection against intracranial hemorrhage (which rises steeply at INR > 4.0). Aiming near the midpoint (2.5) cushions minor day-to-day fluctuations."
+      },
+      "citationRef": "inesss-pmn-warfarine"
+    },
+    {
+      "id": "warfarin-high-intensity-inr-25-to-35",
+      "population": {
+        "fr": "Valve mécanique mitrale, double valve (aortique + mitrale), valve à bille/disque ancienne, valve mécanique aortique + facteurs de risque ou SAPL ciblé",
+        "en": "Mechanical mitral valve, dual mechanical valves, older caged-ball/tilting-disc valves, aortic mechanical valve with risk factors, or high-risk APS"
+      },
+      "parameter": {
+        "fr": "RNI (INR) cible intensifié sous warfarine",
+        "en": "High-intensity target warfarin INR"
+      },
+      "targetRange": {
+        "fr": "2,5 à 3,5 (valeur centrale visée : 3,0; parfois avec AAS 81 mg selon le cardiologue)",
+        "en": "2.5 to 3.5 (target midpoint: 3.0; low-dose ASA 81 mg added per cardiology risk/bleed balance)"
+      },
+      "rationale": {
+        "fr": "Les valves en position mitrale et les prothèses à haut potentiel thrombogène nécessitent une inhibition plus soutenue des facteurs vitamine-K-dépendants afin de prévenir la thrombose valvulaire.",
+        "en": "Mitral mechanical prostheses and thrombogenic valve designs carry higher stasis and thrombosis risk, requiring a higher therapeutic INR window."
+      },
+      "citationRef": "chest-anticoag-2012"
+    },
+    {
+      "id": "warfarin-ttr-quality-benchmark",
+      "population": {
+        "fr": "Tout patient recevant la warfarine à long terme",
+        "en": "All patients receiving chronic warfarin maintenance"
+      },
+      "parameter": {
+        "fr": "Temps dans l’intervalle thérapeutique (TTR, méthode Rosendaal)",
+        "en": "Time in Therapeutic Range (TTR)"
+      },
+      "targetRange": {
+        "fr": "TTR >= 65 % à 70 % (alerte d’instabilité si TTR < 60 %)",
+        "en": "TTR >= 65% to 70% (labile anticoagulation flagged if TTR < 60%)"
+      },
+      "rationale": {
+        "fr": "Un TTR >= 65–70 % est associé à une réduction maximale des AVC et hémorragies; un TTR < 60 % impose de vérifier observance, diète, interactions et admissibilité à un AOD.",
+        "en": "TTR >= 65–70% correlates with optimal stroke/VTE prevention and lower bleeding; TTR < 60% prompts review of adherence, diet, interactions, or switching to a DOAC if eligible."
+      },
+      "citationRef": "ccs-afib-2020"
+    },
+    {
+      "id": "doac-exposure-and-adherence-target",
+      "population": {
+        "fr": "Patients traités par AOD (apixaban, rivaroxaban, édoxaban, dabigatran)",
+        "en": "Patients receiving a DOAC (apixaban, rivaroxaban, edoxaban, dabigatran)"
+      },
+      "parameter": {
+        "fr": "Adéquation posologique (ClCr/âge/poids/interactions) et observance continue",
+        "en": "Renal/clinical dose concordance and strict daily adherence"
+      },
+      "targetRange": {
+        "fr": "Dose conforme à la ClCr Cockcroft-Gault sans omission; aucune surveillance systématique du RNI (demi-vies courtes 8–17 h)",
+        "en": "Cockcroft-Gault-matched regimen with strict adherence; no routine INR monitoring (short half-lives 8–17 h)"
+      },
+      "rationale": {
+        "fr": "En raison de leur demi-vie brève, l’omission de quelques doses d’AOD expose rapidement à un creux sous-thérapeutique; la posologie doit suivre fidèlement la fonction rénale et les critères monographiques.",
+        "en": "Because DOAC half-lives are short, even brief non-adherence rapidly eliminates anticoagulant protection; avoiding inappropriate dose reductions prevents preventable strokes."
+      },
+      "citationRef": "ciusss-cn-guide-aod"
+    }
+  ],
+  "pharmacotherapyOptions": [
+    {
+      "id": "apixaban",
+      "drugClass": {
+        "fr": "Anticoagulant oral direct — inhibiteur sélectif du facteur Xa",
+        "en": "Direct oral anticoagulant — selective factor Xa inhibitor"
+      },
+      "medicationInn": "Apixaban",
+      "brandExamplesCanada": [
+        "Eliquis",
+        "Apo-Apixaban",
+        "Teva-Apixaban"
+      ],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "FA : 5 mg PO BID (ou 2,5 mg BID si critères de réduction). TEV aiguë : 10 mg PO BID x 7 jours puis 5 mg PO BID. Prophylaxie orthopédique : 2,5 mg PO BID.",
+        "en": "AFib: 5 mg PO BID (or 2.5 mg BID if reduction criteria met). Acute VTE: 10 mg PO BID x 7 days then 5 mg PO BID. Orthopedic prophylaxis: 2.5 mg PO BID."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "FA : 5 mg BID (max 10 mg/j) ou 2,5 mg BID si >= 2 des 3 critères : âge >= 80 ans, poids <= 60 kg ou créatinine >= 133 µmol/L. TEV prolongée (> 6 mois) : 2,5 mg BID possible.",
+        "en": "AFib: 5 mg BID (max 10 mg/day), reduced to 2.5 mg BID ONLY if >= 2 of 3 criteria: age >= 80 yrs, weight <= 60 kg, or SCr >= 133 µmol/L. Extended VTE (> 6 mo): 2.5 mg BID."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration selon le RNI. Maintenir la pleine dose de 5 mg BID en FA lorsqu’un seul critère de réduction est présent; réduire à 2,5 mg BID avec les inhibiteurs puissants doubles CYP3A4+P-gp (ou éviter).",
+        "en": "No INR titration. Keep full 5 mg BID in AFib if only 1 reduction criterion is met; reduce by 50% (or avoid) with strong dual CYP3A4+P-gp inhibitors per Canadian monograph."
+      },
+      "renalAdjustment": {
+        "fr": "ClCr >= 25–30 mL/min : schéma usuel (appliquer les critères 2/3 en FA). ClCr 15–24 mL/min : données très limitées sans posologie officielle validée au Canada (prudence extrême). ClCr < 15 mL/min ou dialyse : éviter / non recommandé.",
+        "en": "CrCl >= 25–30 mL/min: standard dosing (apply 2-of-3 criteria in AFib). CrCl 15–24 mL/min: very limited data with no official Canadian monograph dosing recommendation. CrCl < 15 mL/min or dialysis: avoid / not recommended."
+      },
+      "hepaticAdjustment": {
+        "fr": "Child-Pugh A ou B : aucun ajustement requis mais utiliser avec prudence. Child-Pugh C ou maladie hépatique avec coagulopathie : contre-indiqué / non recommandé.",
+        "en": "Child-Pugh A or B: no formal dose adjustment, use with caution. Child-Pugh C or hepatic disease with coagulopathy and bleeding risk: contraindicated / not recommended."
+      },
+      "contraindications": {
+        "fr": "Hémorragie active significative, valve mécanique, sténose mitrale modérée-sévère, SAPL triple positif, grossesse/allaitement, ClCr < 15 mL/min, Child-Pugh C avec coagulopathie, inducteurs puissants CYP3A4/P-gp.",
+        "en": "Active major bleeding, mechanical valve, moderate-severe mitral stenosis, triple-positive APS, pregnancy/lactation, CrCl < 15 mL/min, hepatic coagulopathy, strong dual CYP3A4/P-gp inducers."
+      },
+      "adverseEffects": {
+        "fr": "Saignements (risque moindre d’hémorragie intracrânienne et digestive comparé à la warfarine ou à certains AOD), anémie, nausées mineures.",
+        "en": "Bleeding (lower intracranial hemorrhage vs warfarin and lower GI bleeding risk vs rivaroxaban/dabigatran), anemia, mild nausea."
+      },
+      "onsetAndPeak": {
+        "fr": "Pic plasmatique : 3–4 h; demi-vie : ~12 h; élimination rénale ~27 % et métabolisme CYP3A4 (~25 %).",
+        "en": "Peak concentration: 3–4 h; half-life: ~12 h; ~27% renal elimination and ~25% CYP3A4 metabolism."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Comprimés de 2,5 mg et 5 mg homologués au Canada; couverts à la RAMQ par codes d’exception / médicament d’exception selon l’indication.",
+        "en": "Authorized in Canada as 2.5 mg and 5 mg tablets; covered on RAMQ via exception codes for AFib, VTE, and orthopedic prophylaxis."
+      },
+      "clinicalPearls": {
+        "fr": "Peut être pris avec ou sans nourriture; les comprimés peuvent être écrasés et dispersés dans l’eau ou compote (ou sonde gastrique). Privilégié chez le sujet âgé, en IRC modérée et en cancer GI luminal.",
+        "en": "May be taken with or without food; tablets can be crushed in water or applesauce for dysphagia/gastric tube administration. Favored in older adults, moderate CKD, and luminal GI cancer."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "rivaroxaban",
+      "drugClass": {
+        "fr": "Anticoagulant oral direct — inhibiteur sélectif du facteur Xa",
+        "en": "Direct oral anticoagulant — selective factor Xa inhibitor"
+      },
+      "medicationInn": "Rivaroxaban",
+      "brandExamplesCanada": [
+        "Xarelto",
+        "Apo-Rivaroxaban",
+        "Teva-Rivaroxaban"
+      ],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "FA : 20 mg PO DIE avec le repas (15 mg DIE si ClCr 15–49 mL/min). TEV aiguë : 15 mg PO BID AVEC NOURRITURE x 21 jours puis 20 mg PO DIE avec repas. MAP/MCV stable : 2,5 mg PO BID + AAS 81–100 mg.",
+        "en": "AFib: 20 mg PO once daily with food (15 mg once daily if CrCl 15–49 mL/min). Acute VTE: 15 mg PO BID WITH FOOD x 21 days then 20 mg PO daily with food. CAD/PAD: 2.5 mg PO BID + ASA 81–100 mg."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "FA : 20 mg/j (ou 15 mg/j si ClCr 15–49 mL/min). TEV prolongée (> 6 mois) : 20 mg DIE ou réduction à 10 mg DIE selon le risque de récidive.",
+        "en": "AFib: 20 mg daily (or 15 mg daily if CrCl 15–49 mL/min). Extended VTE (> 6 mo): 20 mg daily or step-down to 10 mg daily based on recurrence vs bleed risk."
+      },
+      "titrationGuidance": {
+        "fr": "Transition impérative en TEV du 15 mg BID (3 semaines) au 20 mg DIE au jour 22; vérifier absolument que les teneurs 15 mg et 20 mg soient prises avec un repas consistant.",
+        "en": "Mandatory VTE step-down from 15 mg BID (days 1–21) to 20 mg once daily on day 22; strictly verify 15 mg and 20 mg tablets are taken with food."
+      },
+      "renalAdjustment": {
+        "fr": "FA : 20 mg DIE si ClCr >= 50 mL/min; 15 mg DIE si ClCr 15–49 mL/min (prudence entre 15–29 mL/min). TEV : 15 mg BID x 21 j puis 20 mg DIE si ClCr >= 30 mL/min (prudence 15–29 mL/min). ClCr < 15 mL/min : contre-indiqué / non recommandé.",
+        "en": "AFib: 20 mg daily if CrCl >= 50 mL/min; 15 mg daily if CrCl 15–49 mL/min (use caution at 15–29 mL/min). VTE: standard dose down to CrCl 30 mL/min (caution 15–29 mL/min). CrCl < 15 mL/min: not recommended."
+      },
+      "hepaticAdjustment": {
+        "fr": "Child-Pugh A : prudence sans ajustement systématique. Child-Pugh B ou C (maladie hépatique avec coagulopathie et risque hémorragique) : contre-indiqué.",
+        "en": "Child-Pugh A: use cautiously without routine dose change. Child-Pugh B or C (hepatic disease with coagulopathy and bleeding risk): contraindicated."
+      },
+      "contraindications": {
+        "fr": "Hémorragie active, valve mécanique, sténose mitrale modérée-sévère, SAPL (essai TRAPS), grossesse/allaitement, ClCr < 15 mL/min, Child-Pugh B/C, inhibiteurs ou inducteurs puissants doubles CYP3A4+P-gp.",
+        "en": "Active bleeding, mechanical valve, moderate-severe mitral stenosis, APS (TRAPS trial), pregnancy/lactation, CrCl < 15 mL/min, Child-Pugh B/C, strong dual CYP3A4+P-gp inhibitors or inducers."
+      },
+      "adverseEffects": {
+        "fr": "Saignements (incidence de saignements GI légèrement plus élevée à 20 mg/j que sous apixaban ou warfarine chez l’aîné), ménorragies, dyspepsie.",
+        "en": "Bleeding (modestly higher GI bleed risk at 20 mg/day vs apixaban or warfarin in older adults), menorrhagia, mild dyspepsia."
+      },
+      "onsetAndPeak": {
+        "fr": "Pic : 2–4 h; demi-vie : 5–9 h (adulte) à 11–13 h (aîné); métabolisme CYP3A4 (~66 %) et clairance rénale inchangée (~33 %).",
+        "en": "Peak: 2–4 h; half-life: 5–9 h (young adult) to 11–13 h (elderly); CYP3A4 metabolism (~66%) and unchanged renal excretion (~33%)."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Comprimés de 2,5 mg, 10 mg, 15 mg et 20 mg homologués au Canada; couverts à la RAMQ (sauf exceptions telles que 10 mg en prolongation TEV selon la liste).",
+        "en": "Authorized in Canada as 2.5 mg, 10 mg, 15 mg, and 20 mg tablets; RAMQ coverage via exception codes for AFib, VTE, and CAD/PAD."
+      },
+      "clinicalPearls": {
+        "fr": "Règle alimentaire critique : la biodisponibilité des doses de 15 mg et 20 mg chute nettement à jeun (~66 % sans repas vs proche de 100 % avec repas); toujours prendre avec le repas principal.",
+        "en": "Critical food rule: 15 mg and 20 mg tablets MUST be taken with food to ensure ~100% absorption (fasting drops bioavailability to ~66%); 2.5 mg and 10 mg do not require food."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "edoxaban",
+      "drugClass": {
+        "fr": "Anticoagulant oral direct — inhibiteur sélectif du facteur Xa",
+        "en": "Direct oral anticoagulant — selective factor Xa inhibitor"
+      },
+      "medicationInn": "Edoxaban",
+      "brandExamplesCanada": [
+        "Lixiana"
+      ],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "FA non valvulaire : 60 mg PO DIE (ou 30 mg DIE si critère de réduction). TEV aiguë : débuter 60 mg (ou 30 mg) PO DIE APRÈS >= 5 jours d’anticoagulant parentéral (HFPM ou héparine IV).",
+        "en": "Non-valvular AFib: 60 mg PO daily (or 30 mg daily if reduction criterion met). Acute VTE: initiate 60 mg (or 30 mg) PO daily AFTER >= 5 days of initial parenteral LMWH or UFH."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "60 mg PO DIE (max 60 mg/j). Réduire à 30 mg PO DIE si >= 1 critère : ClCr 15–50 mL/min, poids <= 60 kg ou inhibiteur puissant de la P-gp (cyclosporine, dronédarone, érythromycine, kétoconazole).",
+        "en": "60 mg PO daily (max 60 mg/day). Reduce to 30 mg PO daily if >= 1 criterion: CrCl 15–50 mL/min, weight <= 60 kg, or strong P-gp inhibitor (cyclosporine, dronedarone, erythromycin, ketoconazole)."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration selon le RNI. Ne pas réduire à 30 mg avec l’amiodarone ou le vérapamil seuls selon la monographie canadienne; éviter ou réévaluer si ClCr > 95 mL/min en FA non valvulaire.",
+        "en": "No INR titration. Do not reduce to 30 mg solely for amiodarone or verapamil per Canadian monograph; avoid or use alternative in NVAF when CrCl > 95 mL/min."
+      },
+      "renalAdjustment": {
+        "fr": "ClCr 51–95 mL/min : 60 mg DIE. ClCr 15–50 mL/min : 30 mg DIE. ClCr < 15 mL/min : contre-indiqué. ALERTE FA NON VALVULAIRE : ClCr > 95 mL/min associée à une efficacité réduite vs warfarine — éviter en FA si ClCr > 95 mL/min.",
+        "en": "CrCl 51–95 mL/min: 60 mg daily. CrCl 15–50 mL/min: 30 mg daily. CrCl < 15 mL/min: contraindicated. NVAF WARNING: CrCl > 95 mL/min shows reduced efficacy vs warfarin — avoid/do not use in NVAF if CrCl > 95 mL/min."
+      },
+      "hepaticAdjustment": {
+        "fr": "Child-Pugh A : aucun ajustement requis. Child-Pugh B ou C : non recommandé / contre-indiqué si coagulopathie associée.",
+        "en": "Child-Pugh A: no adjustment required. Child-Pugh B or C: not recommended / contraindicated if hepatic coagulopathy."
+      },
+      "contraindications": {
+        "fr": "Hémorragie active, valve mécanique, sténose mitrale modérée-sévère, SAPL, grossesse/allaitement, ClCr < 15 mL/min, ClCr > 95 mL/min en FA non valvulaire, Child-Pugh B/C avec coagulopathie, rifampicine.",
+        "en": "Active bleeding, mechanical valve, moderate-severe mitral stenosis, APS, pregnancy/lactation, CrCl < 15 mL/min, CrCl > 95 mL/min in NVAF, Child-Pugh B/C with coagulopathy, rifampin."
+      },
+      "adverseEffects": {
+        "fr": "Hémorragies (hémorragie digestive accrue en cancer GI luminal), anémie, élévation transitoire des transaminases ou éruption cutanée.",
+        "en": "Bleeding (higher GI bleeding in luminal GI malignancies), anemia, mild transaminase elevation, rash."
+      },
+      "onsetAndPeak": {
+        "fr": "Pic : 1–2 h; demi-vie : 10–14 h; élimination rénale ~50 % et transport par la P-gp (métabolisme CYP3A4 minimal < 4 %).",
+        "en": "Peak: 1–2 h; half-life: 10–14 h; ~50% renal clearance and P-gp substrate (minimal CYP3A4 metabolism < 4%)."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Comprimés de 15 mg (usage péri-transition/spécialisé selon disponibilité), 30 mg et 60 mg au Canada; remboursé RAMQ par code d’exception.",
+        "en": "Marketed in Canada as 30 mg and 60 mg tablets (with 15 mg strength in monograph); RAMQ covered via exception codes."
+      },
+      "clinicalPearls": {
+        "fr": "Indépendant des repas; faible métabolisme CYP3A4 (moins sensible aux inhibiteurs purs du CYP3A4, mais très sensible à la P-gp). En TEV aiguë, exige un pont parentéral initial >= 5 jours avant de commencer.",
+        "en": "Take with or without food; minimal CYP3A4 involvement makes it less prone to pure CYP3A4 inhibitors, though P-gp interactions remain critical. Requires >= 5 days parenteral anticoagulation before VTE start."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "dabigatran-etexilate",
+      "drugClass": {
+        "fr": "Anticoagulant oral direct — inhibiteur direct de la thrombine (facteur IIa)",
+        "en": "Direct oral anticoagulant — direct thrombin (factor IIa) inhibitor"
+      },
+      "medicationInn": "Dabigatran etexilate",
+      "brandExamplesCanada": [
+        "Pradaxa",
+        "Apo-Dabigatran",
+        "Teva-Dabigatran"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "FA : 150 mg PO BID (ou 110 mg PO BID si critères). TEV aiguë : 150 mg PO BID (ou 110 mg BID si >= 80 ans / risque hémorragique élevé) APRÈS 5–10 jours d’anticoagulant parentéral.",
+        "en": "AFib: 150 mg PO BID (or 110 mg PO BID if criteria met). Acute VTE: 150 mg PO BID (or 110 mg BID if age >= 80 / high bleed risk) AFTER 5–10 days of parenteral LMWH or UFH."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "150 mg PO BID (max 300 mg/j). Utiliser 110 mg PO BID si âge >= 80 ans, vérapamil concomitant, ou envisager 110 mg BID si ClCr 30–49 mL/min, âge 75–79 ans, poids < 50 kg ou gastrite/risque hémorragique élevé.",
+        "en": "150 mg PO BID (max 300 mg/day). Use 110 mg PO BID if age >= 80 yrs or concurrent verapamil; consider 110 mg BID if CrCl 30–49 mL/min, age 75–79 yrs, weight < 50 kg, or elevated GI bleed risk."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration selon le RNI; un TCA très prolongé au creux (> 2 x LSN) ou un temps de thrombine dilué reflète un excès d’exposition. Contre-indiqué dès que ClCr < 30 mL/min.",
+        "en": "No INR titration; trough aPTT > 2x ULN or dilute thrombin time indicates excess exposure. Strictly stop and transition if CrCl drops below 30 mL/min."
+      },
+      "renalAdjustment": {
+        "fr": "ClCr >= 50 mL/min : 150 mg BID (110 mg BID si >= 80 ans ou vérapamil). ClCr 30–49 mL/min : 110 mg BID souvent privilégié (150 mg BID possible selon risque). ClCr < 30 mL/min : FORMELLEMENT CONTRE-INDIQUÉ au Canada (~80–85 % d’élimination rénale).",
+        "en": "CrCl >= 50 mL/min: 150 mg BID (110 mg BID if >= 80 yrs or verapamil). CrCl 30–49 mL/min: 110 mg BID generally preferred (150 mg BID per risk profile). CrCl < 30 mL/min: CONTRAINDICATED in Canada (~80–85% renal clearance)."
+      },
+      "hepaticAdjustment": {
+        "fr": "Child-Pugh A ou B : pas de hausse d’exposition significative mais prudence en cirrhose. Child-Pugh C ou enzymes hépatiques > 2 x LSN : non recommandé.",
+        "en": "Child-Pugh A or B: no major exposure change, use cautiously in cirrhosis. Child-Pugh C or baseline transaminases > 2x ULN: not recommended."
+      },
+      "contraindications": {
+        "fr": "ClCr < 30 mL/min, hémorragie active, valve mécanique (essai RE-ALIGN : excès de thromboses et saignements), sténose mitrale modérée-sévère, SAPL, grossesse/allaitement, dronédarone ou kétoconazole systémique.",
+        "en": "CrCl < 30 mL/min, active bleeding, mechanical valve (RE-ALIGN trial excess clots/bleeding), moderate-severe mitral stenosis, APS, pregnancy/lactation, dronedarone or systemic ketoconazole."
+      },
+      "adverseEffects": {
+        "fr": "Dyspepsie et douleur épigastrique (5–10 %, liée au noyau d’acide tartrique; atténuée en prenant avec repas/grand verre d’eau), hémorragies GI (plus fréquentes qu’avec warfarine à 150 mg BID chez l’aîné).",
+        "en": "Dyspepsia and epigastric discomfort (5–10%, caused by tartaric acid core; eased by food and full glass of water), GI hemorrhage (higher at 150 mg BID in elderly vs warfarin)."
+      },
+      "onsetAndPeak": {
+        "fr": "Pic : 1–3 h; demi-vie : 12–17 h (prolongée en IRC); élimination rénale ~80–85 %; substrat exclusif de la P-gp (sans CYP3A4).",
+        "en": "Peak: 1–3 h; half-life: 12–17 h (prolonged in CKD); ~80–85% renal clearance; P-gp substrate only (no CYP3A4)."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Capsules de 75 mg (prophylaxie orthopédique/spéciale), 110 mg et 150 mg au Canada; couvert à la RAMQ par code d’exception.",
+        "en": "Marketed in Canada as 75 mg, 110 mg, and 150 mg capsules; RAMQ covered via exception codes."
+      },
+      "clinicalPearls": {
+        "fr": "SENSIBLE À L’HUMIDITÉ : conserver dans la plaquette alvéolée ou le flacon d’origine (ou pilulier scellé validé <= 30 j). NE JAMAIS OUVRIR, ÉCRASER OU MÂCHER les capsules (+75 % d’absorption et risque hémorragique majeur). Antidote spécifique disponible : idarucizumab (Praxbind 5 g IV).",
+        "en": "MOISTURE-SENSITIVE: keep in original blister or desiccant bottle (or validated sealed blister <= 30 d). NEVER open, crush, or chew capsules (increases bioavailability by ~75%, risking severe hemorrhage). Specific antidote: idarucizumab (5 g IV)."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "warfarin-sodium",
+      "drugClass": {
+        "fr": "Antagoniste de la vitamine K (AVK) — inhibiteur de VKORC1 (facteurs II, VII, IX, X et protéines C/S)",
+        "en": "Vitamin K antagonist (VKA) — VKORC1 inhibitor (factors II, VII, IX, X and proteins C/S)"
+      },
+      "medicationInn": "Warfarin sodium",
+      "brandExamplesCanada": [
+        "Coumadin",
+        "Taro-Warfarin",
+        "Apo-Warfarin"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "Adulte non urgent standard : 5 mg PO DIE. Patient âgé (> 65–75 ans), frêle, dénutri, poids < 45 kg, insuffisance cardiaque/hépatique, RNI initial >= 1,5 ou amiodarone : 2 à 2,5 mg PO DIE. Éviter >= 10 mg.",
+        "en": "Standard non-urgent adult: 5 mg PO daily. Frail/elderly (> 65–75 yrs), malnourished, weight < 45 kg, HF/hepatic disease, baseline INR >= 1.5, or concurrent amiodarone: 2 to 2.5 mg PO daily. Avoid >= 10 mg."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Dose d’entretien individualisée usuelle : 1 à 15 mg/jour (moyenne 4–5 mg/j) selon le RNI cible (2,0–3,0 ou 2,5–3,5) et la dose hebdomadaire totale.",
+        "en": "Individualized maintenance typically 1 to 15 mg/day (population mean 4–5 mg/day) guided by target INR (2.0–3.0 or 2.5–3.5) and total weekly dose."
+      },
+      "titrationGuidance": {
+        "fr": "Ajuster par tranches de 5 % à 15 % (ad 20 %) de la dose hebdomadaire totale selon le PMN INESSS; attendre 48–72 h pour observer l’effet d’une modification sur le RNI.",
+        "en": "Adjust total weekly dose by 5–15% (up to 20%) steps per INESSS/CHEST nomograms; allow 48–72 h after each dose change for INR equilibration."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun seuil absolu d’exclusion rénale (élimination hépatique CYP2C9/3A4/1A2); demeure le choix oral de référence si ClCr < 15 mL/min ou dialyse, mais le risque de saignement et de calciphylaxie exige un suivi RNI rapproché.",
+        "en": "No renal exclusion threshold (hepatic CYP clearance); remains primary oral option at CrCl < 15 mL/min or dialysis, though heightened bleeding and calciphylaxis risks require close INR monitoring."
+      },
+      "hepaticAdjustment": {
+        "fr": "Sensibilité fortement accrue en cirrhose ou insuffisance hépatique (baisse de synthèse des facteurs de coagulation et du métabolisme CYP) : initier à <= 2–2,5 mg/j et surveiller étroitement le RNI.",
+        "en": "Markedly heightened sensitivity in cirrhosis or hepatic impairment (impaired clotting factor synthesis and CYP clearance): start at <= 2–2.5 mg/day with frequent INR checks."
+      },
+      "contraindications": {
+        "fr": "Grossesse (tératogénicité majeure aux semaines 6–12 et hémorragie fœtale; sauf rares exceptions de valves mécaniques en cardiologie), hémorragie active, HTA maligne, thrombocytopénie sévère (< 50 x 10^9/L) ou inobservance dangereuse.",
+        "en": "Pregnancy (embryopathy especially weeks 6–12 and fetal hemorrhage; rare specialist mechanical-valve exceptions only), active hemorrhage, severe uncontrolled HTN, platelets < 50 x 10^9/L, or unsafe non-adherence."
+      },
+      "adverseEffects": {
+        "fr": "Hémorragies (cutanéomuqueuses, GI, intracrâniennes), nécrose cutanée induite par la warfarine (rare, déficit en protéine C/S sans pont HFPM initial), syndrome de l’orteil bleu (embolies de cholestérol), alopécie.",
+        "en": "Bleeding (mucocutaneous, GI, intracranial), warfarin-induced skin necrosis (rare, protein C/S depletion when started without LMWH bridge in thrombophilia), purple toe syndrome, alopecia."
+      },
+      "onsetAndPeak": {
+        "fr": "Début sur le RNI : 24–72 h; plein effet antithrombotique : 5–7 jours (demi-vie du facteur II ~60 h). S-warfarine (3–5x plus active) métabolisée par CYP2C9; R-warfarine par CYP1A2/3A4/2C19; demi-vie 20–60 h.",
+        "en": "Initial INR rise: 24–72 h; full antithrombotic effect: 5–7 days (factor II half-life ~60 h). S-warfarin (3–5x more potent) cleared via CYP2C9; R-warfarin via CYP1A2/3A4/2C19; plasma half-life 20–60 h."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Comprimés sécables de 1, 2, 2,5, 3, 4, 5, 6, 7,5 et 10 mg homologués au Canada (code couleur standardisé selon la teneur); remboursé sans restriction à la RAMQ.",
+        "en": "Authorized in Canada across scored 1, 2, 2.5, 3, 4, 5, 6, 7.5, and 10 mg tablets (color-coded by strength); open regular RAMQ formulary coverage."
+      },
+      "clinicalPearls": {
+        "fr": "Traitement de 1re intention OBLIGATOIRE pour valve mécanique, sténose mitrale modérée-sévère et SAPL à haut risque (2e intention après AOD en FA non valvulaire/TEV). Conserver la même marque ou revérifier le RNI lors de substitution.",
+        "en": "MANDATORY first-line choice for mechanical valves, moderate-severe mitral stenosis, and high-risk APS (second-line to DOACs in NVAF/VTE). Avoid large initial loading doses and maintain consistent vitamin K intake."
+      },
+      "citationRef": "inesss-pmn-warfarine"
+    },
+    {
+      "id": "lmwh-parenteral-bridge-vte",
+      "drugClass": {
+        "fr": "Héparines de faible poids moléculaire (HFPM) — anticoagulants parentéraux (anti-Xa > anti-IIa)",
+        "en": "Low-molecular-weight heparins (LMWH) — parenteral indirect factor Xa/IIa inhibitors"
+      },
+      "medicationInn": "Enoxaparin / Dalteparin / Tinzaparin",
+      "brandExamplesCanada": [
+        "Lovenox",
+        "Fragmin",
+        "Innohep"
+      ],
+      "therapyRole": "special-use",
+      "startingDose": {
+        "fr": "Traitement aigu de la TEV ou pont à dose thérapeutique : Énoxaparine 1 mg/kg SC q12h (ou 1,5 mg/kg DIE); Daltéparine 200 UI/kg SC DIE (max 18 000 UI/j; pont : 100 UI/kg BID); Tinzaparine 175 UI/kg SC DIE.",
+        "en": "Therapeutic VTE or high-risk bridge dosing: Enoxaparin 1 mg/kg SC q12h (or 1.5 mg/kg daily); Dalteparin 200 IU/kg SC daily (max 18,000 IU/day; bridge: 100 IU/kg BID); Tinzaparin 175 IU/kg SC daily."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Cancer avec daltéparine : 200 UI/kg DIE x 30 j puis ~150 UI/kg DIE. En amorce de warfarine (TEV) : poursuivre >= 5 jours ET jusqu’à 2 RNI consécutifs >= 2,0 à >= 24 h d’intervalle. Pont pré-dabigatran/édoxaban : 5–10 jours.",
+        "en": "Cancer VTE (dalteparin): 200 IU/kg daily x 30 days then ~150 IU/kg daily. Warfarin overlap in acute VTE: continue >= 5 days AND until 2 consecutive INRs >= 2.0 at least 24 h apart. Pre-dabigatran/edoxaban lead-in: 5–10 days."
+      },
+      "titrationGuidance": {
+        "fr": "Doser selon le poids corporel actuel en TEV aiguë (ne pas arrondir arbitrairement les seringues préremplies au-delà de +/- 10 %; consulter le guide AÉPS-FMSQ en obésité extrême). Surveiller l’anti-Xa au pic (4–6 h post-dose) seulement si IRC sévère, grossesse ou poids extrême.",
+        "en": "Dose by actual body weight in acute VTE (match prefilled syringes within +/- 10% or adjust using graduated syringes/vials per APES-FMSQ guide). Check 4–6 h peak anti-Xa only in severe CKD, pregnancy, or extreme weight."
+      },
+      "renalAdjustment": {
+        "fr": "ClCr < 30 mL/min : risque élevé de bioaccumulation! Préférer l’héparine non fractionnée (HNF) IV en TEV aiguë; sinon la tinzaparine (données jusqu’à ClCr >= 20 mL/min) ou la daltéparine avec anti-Xa sont préférées à l’énoxaparine (réduite à 1 mg/kg DIE en curatif ou 30 mg DIE en prophylaxie).",
+        "en": "CrCl < 30 mL/min: significant accumulation risk! Prefer IV unfractionated heparin in acute VTE; if LMWH needed, tinzaparin (data down to CrCl 20 mL/min) or dalteparin with anti-Xa monitoring is favored over enoxaparin (reduced to 1 mg/kg daily or 30 mg daily prophylaxis)."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement enzymatique spécifique, mais prudence marquée si cirrhose ou coagulopathie de base (risque hémorragique accru).",
+        "en": "No direct hepatic dosing cutoff; use with caution if cirrhosis or baseline coagulopathy elevates bleeding risk."
+      },
+      "contraindications": {
+        "fr": "Antécédent ou suspicion de thrombocytopénie induite par l’héparine (TIH), hémorragie active, anesthésie neuraxiale imminente (< 24 h après dose thérapeutique), hypersensibilité au porc ou aux sulfites.",
+        "en": "History of or active heparin-induced thrombocytopenia (HIT), active major bleeding, recent/imminent neuraxial block (< 24 h after therapeutic dose), hypersensitivity."
+      },
+      "adverseEffects": {
+        "fr": "Hémorragies, hématomes au point d’injection, thrombocytopénie (TIH ~0,2–1 %, surveiller les plaquettes selon le protocole), hyperkaliémie et ostéoporose lors d’usage prolongé en grossesse.",
+        "en": "Bleeding, injection-site bruising, heparin-induced thrombocytopenia (HIT, monitor platelets per protocol), mild transaminase rise, hyperkalemia, osteopenia with prolonged pregnancy use."
+      },
+      "onsetAndPeak": {
+        "fr": "Pic d’activité anti-Xa : 3–5 h après injection SC; demi-vie : 4–7 h (prolongée si ClCr < 30 mL/min); réversion partielle par sulfate de protamine.",
+        "en": "Peak anti-Xa effect: 3–5 h post-SC; half-life: 4–7 h (prolonged if CrCl < 30 mL/min); only partially reversed (~60%) by protamine sulfate."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Seringues préremplies graduées et fioles multidoses commercialisées au Canada (Lovenox/génériques, Fragmin, Innohep) et remboursées par la RAMQ.",
+        "en": "Graduated prefilled syringes and vials marketed in Canada (Lovenox/generics, Fragmin, Innohep) and RAMQ covered."
+      },
+      "clinicalPearls": {
+        "fr": "Traitement de choix durant toute la grossesse (ne traverse pas le placenta) et alternative sûre en cancer digestif luminal. En pont périopératoire (réservé au haut risque), administrer la dernière dose 24 h avant la chirurgie (à demi-dose si schéma DIE).",
+        "en": "Gold standard throughout pregnancy (does not cross placenta) and preferred in luminal GI cancer. For high-risk perioperative bridging only, administer last dose 24 h pre-op (often 50% of daily dose if once-daily)."
+      },
+      "citationRef": "apes-fmsq-lmwh-2017"
+    }
+  ],
+  "doseEquivalences": [
+    {
+      "id": "warfarin-weekly-arithmetic-and-tablets",
+      "summary": {
+        "fr": "L’ajustement de la warfarine se calcule sur la DOSE HEBDOMADAIRE TOTALE (mg/semaine) : une hausse ou baisse de 10 % sur 35 mg/semaine (5 mg/j) correspond à +/- 3,5 mg/semaine (p. ex. alterner 5 mg et 2,5 mg ou 4 mg/j et 5 mg/j selon la teneur unique disponible).",
+        "en": "Warfarin dosing is adjusted using TOTAL WEEKLY DOSE (mg/week): a 10% shift from 35 mg/week (5 mg/day) equals +/- 3.5 mg/week, achieved by alternating daily doses or adding/skipping half-tablets while keeping a single tablet strength."
+      },
+      "cautions": {
+        "fr": "Privilégier UNE seule teneur de comprimé par patient afin d’éviter toute confusion de couleur ou de dosage; si une combinaison de deux teneurs est indispensable, fournir un tableau écrit daté à chaque changement de RNI.",
+        "en": "Prescribe a SINGLE tablet strength whenever practical to prevent color/strength mix-ups; whenever multiple strengths or alternating schedules are required, give an updated dated calendar."
+      },
+      "citationRef": "inesss-pmn-warfarine"
+    },
+    {
+      "id": "warfarin-to-doac-switch",
+      "summary": {
+        "fr": "Relais Warfarine -> AOD : cesser la warfarine, mesurer le RNI et amorcer l’AOD sans chevauchement lorsque RNI < 2,0 pour le dabigatran ou l’apixaban, et lorsque RNI <= 2,5 pour le rivaroxaban ou l’édoxaban.",
+        "en": "Warfarin -> DOAC switch: discontinue warfarin, monitor INR, and initiate the DOAC without overlap once INR < 2.0 for dabigatran or apixaban, and once INR <= 2.5 for rivaroxaban or edoxaban."
+      },
+      "cautions": {
+        "fr": "Ne jamais co-administrer warfarine et AOD en entretien continu. Vérifier la ClCr Cockcroft-Gault et l’absence de valve mécanique, sténose mitrale ou SAPL avant la transition.",
+        "en": "Never co-administer warfarin and a DOAC for ongoing maintenance. Confirm Cockcroft-Gault CrCl and absence of mechanical valves, mitral stenosis, or APS before switching."
+      },
+      "citationRef": "ciusss-cn-guide-aod"
+    },
+    {
+      "id": "doac-to-warfarin-switch",
+      "summary": {
+        "fr": "Relais AOD -> Warfarine : chevauchement obligatoire! Poursuivre apixaban ou rivaroxaban avec warfarine jusqu’au RNI >= 2,0 (réduire l’édoxaban de 60 à 30 mg DIE durant le chevauchement); pour dabigatran, débuter warfarine 3 j avant l’arrêt si ClCr >= 50 (2 j si ClCr 30–49).",
+        "en": "DOAC -> Warfarin switch: overlap is required! Co-administer warfarin with apixaban or rivaroxaban until trough INR >= 2.0 (halve edoxaban 60 -> 30 mg daily during overlap); for dabigatran, start warfarin 3 days before stopping if CrCl >= 50 (2 days if CrCl 30–49)."
+      },
+      "cautions": {
+        "fr": "Pendant le chevauchement, mesurer le RNI juste avant la dose suivante d’AOD (creux). Après arrêt de l’AOD, un RNI fiable reflétant la warfarine seule exige un délai de 12 h (apixaban), 24 h (rivaroxaban/édoxaban) ou 48 h (dabigatran).",
+        "en": "During overlap, measure INR immediately before the next DOAC dose (trough). Reliable warfarin-only INR measurement requires waiting 12 h after apixaban, 24 h after rivaroxaban/edoxaban, or 48 h after dabigatran discontinuation."
+      },
+      "citationRef": "ciusss-cn-guide-aod"
+    },
+    {
+      "id": "parenteral-to-doac-and-reverse",
+      "summary": {
+        "fr": "Relais HNF/HFPM <-> AOD : HNF IV -> AOD dès l’arrêt de la perfusion; HFPM -> AOD à l’heure de la prochaine dose d’HFPM prévue. AOD -> HFPM/HNF : débuter à l’heure de la prochaine dose d’AOD prévue (ou 12 h après dabigatran si ClCr >= 30; 24 h si ClCr < 30).",
+        "en": "UFH/LMWH <-> DOAC switch: IV UFH -> DOAC at infusion stop; therapeutic LMWH -> DOAC at next scheduled LMWH dose. DOAC -> LMWH/UFH: start at next scheduled DOAC dose (12 h after dabigatran if CrCl >= 30; 24 h if CrCl < 30)."
+      },
+      "cautions": {
+        "fr": "Omettre habituellement le bolus initial d’héparine IV en présence d’activité résiduelle d’AOD; adapter le délai si la ClCr est < 30 mL/min.",
+        "en": "Usually omit the initial IV heparin bolus when residual DOAC effect remains; extend the delay before starting LMWH/UFH if renal clearance is impaired."
+      },
+      "citationRef": "ciusss-cn-guide-aod"
+    }
+  ],
+  "interactions": [
+    {
+      "id": "warfarin-cyp-inhibitors-potentiators",
+      "category": "metabolism-clearance",
+      "direction": {
+        "fr": "Augmente fortement le RNI et le risque hémorragique sous warfarine",
+        "en": "Markedly increases warfarin INR and bleeding risk"
+      },
+      "interactingAgents": [
+        "Sulfamethoxazole-trimethoprim (SMX-TMP)",
+        "Metronidazole",
+        "Fluconazole",
+        "Voriconazole",
+        "Itraconazole",
+        "Ketoconazole",
+        "Miconazole (systemic, oral, or vaginal/topical)",
+        "Amiodarone",
+        "Propafenone",
+        "Clarithromycin",
+        "Erythromycin",
+        "Ciprofloxacin",
+        "Celecoxib",
+        "Fenofibrate",
+        "Gemfibrozil",
+        "Fluoxetine"
+      ],
+      "mechanism": {
+        "fr": "Inhibition du CYP2C9 (S-warfarine : SMX-TMP, métronidazole, fluconazole, miconazole, amiodarone, célécoxib, fluoxétine) et/ou des CYP3A4/1A2 (clarithromycine, érythromycine, ciprofloxacine), freinant la clairance hépatique de la warfarine.",
+        "en": "Inhibition of CYP2C9 (S-warfarin: SMX-TMP, metronidazole, fluconazole, miconazole, amiodarone, celecoxib, fluoxetine) and/or CYP3A4/1A2 (clarithromycin, erythromycin, ciprofloxacin), reducing warfarin hepatic clearance."
+      },
+      "clinicalManagement": {
+        "fr": "Éviter SMX-TMP ou métronidazole si alternative sûre (ou réduire empiriquement la warfarine de 25–40 % dès le jour 1). Fluconazole multi-doses : réduire 10–30 % (dose unique 150 mg : surveiller J5). Amiodarone : réduire de 25–50 % sur 1–2 sem. et suivre le RNI q4–5 j (et jusqu’à 4 sem. après arrêt). Préférer l’azithromycine ou la lévofloxacine si approprié; contrôler le RNI 3–5 jours après ajout/arrêt.",
+        "en": "Avoid SMX-TMP or metronidazole if alternatives exist (or empirically reduce warfarin by 25–40% at initiation). Multi-dose fluconazole: reduce 10–30%. Amiodarone: reduce warfarin 25–50% over 1–2 wks and monitor INR q4–5d (plus up to 4 wks post-stop). Prefer azithromycin or levofloxacin when clinically suitable; recheck INR 3–5 days after starting or stopping."
+      },
+      "citationRef": "inesss-pmn-warfarine"
+    },
+    {
+      "id": "warfarin-cyp-inducers",
+      "category": "metabolism-clearance",
+      "direction": {
+        "fr": "Diminue fortement le RNI et augmente le risque thrombotique (puis rebond hémorragique à l’arrêt)",
+        "en": "Markedly decreases warfarin INR (thrombosis risk) with rebound bleeding upon withdrawal"
+      },
+      "interactingAgents": [
+        "Rifampin",
+        "Carbamazepine",
+        "Phenobarbital",
+        "Primidone",
+        "Phenytoin",
+        "St. John's wort (millepertuis)",
+        "Ribavirin"
+      ],
+      "mechanism": {
+        "fr": "Induction enzymatique progressive des CYP2C9/3A4/1A2 sur 10 à 21 jours accélérant l’élimination de la warfarine (la phénytoïne peut causer une hausse transitoire initiale par déplacement protéique suivie d’une baisse par induction).",
+        "en": "Progressive hepatic CYP2C9/3A4/1A2 induction over 10–21 days accelerates warfarin elimination (phenytoin may acutely raise INR via protein displacement/CYP competition before inducing clearance)."
+      },
+      "clinicalManagement": {
+        "fr": "La rifampicine exige souvent une hausse de 25–50 % (parfois 2–4x la dose) en contrôlant le RNI chaque semaine jusqu’à stabilisation; réduire proactivement la warfarine lors de l’arrêt de l’inducteur (la dé-induction dure 2–4 semaines) pour éviter un RNI suprathérapeutique retardé.",
+        "en": "Rifampin often necessitates +25–50% (up to 2–4x) weekly warfarin increases with weekly INR monitoring until stable; proactively taper warfarin back down over 2–4 weeks upon stopping any inducer to prevent delayed hemorrhage."
+      },
+      "citationRef": "chest-anticoag-2012"
+    },
+    {
+      "id": "doac-pgp-cyp3a4-inhibitors-inducers",
+      "category": "metabolism-clearance",
+      "direction": {
+        "fr": "Modifie fortement l’exposition systémique des AOD via la P-gp et le CYP3A4",
+        "en": "Alters systemic DOAC exposure via P-gp transport and CYP3A4 metabolism"
+      },
+      "interactingAgents": [
+        "Ritonavir and boosted HIV protease inhibitors",
+        "Ketoconazole / itraconazole / voriconazole / posaconazole",
+        "Dronedarone",
+        "Clarithromycin / erythromycin",
+        "Cyclosporine / tacrolimus",
+        "Verapamil",
+        "Rifampin",
+        "Carbamazepine / phenytoin / phenobarbital / primidone",
+        "St. John's wort"
+      ],
+      "mechanism": {
+        "fr": "Tous les AOD dépendent de la P-gp; le rivaroxaban (~66 %) et l’apixaban (~25 %) subissent aussi un métabolisme CYP3A4. Les inhibiteurs doubles puissants doublent l’ASC; les inducteurs puissants (rifampicine, carbamazépine, phénytoïne, phénobarbital, millepertuis) abaissent les concentrations de 50–66 %.",
+        "en": "All DOACs are P-gp substrates; rivaroxaban (~66%) and apixaban (~25%) also undergo CYP3A4 clearance. Strong dual inhibitors roughly double exposure; strong inducers drop DOAC levels by 50–66%, risking stroke or VTE failure."
+      },
+      "clinicalManagement": {
+        "fr": "Éviter/contre-indiquer TOUS les AOD avec les inducteurs puissants (rifampicine, carbamazépine, phénytoïne, phénobarbital, millepertuis) et les inhibiteurs doubles majeurs (ritonavir, kétoconazole, itraconazole; dronédarone contre-indiquée avec dabigatran/rivaroxaban). Édoxaban : réduire à 30 mg DIE si cyclosporine, dronédarone, érythromycine ou kétoconazole. Dabigatran : 110 mg BID espacé de 2 h avec vérapamil.",
+        "en": "Contraindicate/avoid ALL DOACs with strong dual inducers (rifampin, carbamazepine, phenytoin, phenobarbital, St. John's wort) and strong dual inhibitors (ritonavir, ketoconazole, itraconazole; dronedarone contraindicated with dabigatran/rivaroxaban). Halve edoxaban to 30 mg daily with cyclosporine, dronedarone, erythromycin, or ketoconazole. Use dabigatran 110 mg BID spaced 2 h from verapamil."
+      },
+      "citationRef": "ciusss-cn-guide-aod"
+    },
+    {
+      "id": "antiplatelets-nsaids-ssri-acetaminophen",
+      "category": "bleeding-hemostasis",
+      "direction": {
+        "fr": "Augmente le risque hémorragique digestif et systémique (avec ou sans hausse du RNI)",
+        "en": "Increases GI and systemic bleeding risk (with or without INR elevation)"
+      },
+      "interactingAgents": [
+        "Acetylsalicylic acid (ASA)",
+        "Clopidogrel",
+        "Prasugrel",
+        "Ticagrelor",
+        "NSAIDs (ibuprofen, naproxen, diclofenac, meloxicam, ketorolac)",
+        "Topical salicylates (methyl salicylate)",
+        "SSRIs / SNRIs (citalopram, sertraline, fluoxetine, venlafaxine)",
+        "Tramadol",
+        "High-dose acetaminophen (> 2 g/day)"
+      ],
+      "mechanism": {
+        "fr": "Synergie pharmacodynamique par inhibition plaquettaire (AAS, inhibiteurs P2Y12, ISRS/IRSN réduisant la sérotonine plaquettaire) et lésion de la muqueuse gastrique (AINS). L’acétaminophène > 2 g/j (> 2 275 mg/sem.) inhibe la régénération de vitamine K et élève le RNI sous warfarine.",
+        "en": "Pharmacodynamic synergy from platelet inhibition (ASA, P2Y12 inhibitors, SSRIs/SNRIs depleting platelet serotonin) and GI mucosal injury (NSAIDs). Acetaminophen > 2 g/day (> 2,275 mg/wk) impairs vitamin K recycling and raises warfarin INR."
+      },
+      "clinicalManagement": {
+        "fr": "Éviter tous les AINS oraux/topiques en vente libre; limiter l’association antiplaquettaire aux indications cardiologiques formelles (durée minimale) et ajouter un IPP gastroprotecteur au besoin. Si acétaminophène requis sous warfarine, garder < 2 g/j à dose régulière et recontrôler le RNI.",
+        "en": "Avoid all OTC oral and topical NSAIDs; confine combined antiplatelet therapy to clear cardiology indications for the shortest duration and add PPI gastroprotection when indicated. Keep acetaminophen < 2 g/day on warfarin and recheck INR if regular dosing starts."
+      },
+      "citationRef": "ccs-afib-2020"
+    },
+    {
+      "id": "warfarin-vitamin-k-alcohol-nhps",
+      "category": "food-supplement",
+      "direction": {
+        "fr": "Déstabilise le RNI (apports variables en vitamine K, alcool, tabac et produits naturels)",
+        "en": "Destabilizes warfarin INR (variable vitamin K diet, alcohol, smoking shifts, and NHPs)"
+      },
+      "interactingAgents": [
+        "Leafy green vegetables (spinach, kale, collards, broccoli, Brussels sprouts)",
+        "Soy and canola oils / green tea (large volumes)",
+        "Binge vs chronic alcohol",
+        "Tobacco smoking cessation or resumption",
+        "Cranberry juice / vitamin E (> 400 IU/day)",
+        "Garlic, ginkgo biloba, ginger, danshen, dong quai, ginseng, coenzyme Q10"
+      ],
+      "mechanism": {
+        "fr": "Un apport brusque en vitamine K antagonise la warfarine (↓ RNI), tandis qu’un jeûne/diarrhée ↑ RNI. L’alcool aigu inhibe le CYP2C9 (↑ RNI) alors que l’alcool chronique l’induit (↓ RNI, sauf cirrhose ↑ RNI). L’arrêt du tabac lève l’induction du CYP1A2 (↑ RNI). Plusieurs PSN bloquent les plaquettes ou les CYP.",
+        "en": "Sudden excess dietary vitamin K antagonizes warfarin (lowers INR), whereas depletion/diarrhea raises INR. Acute alcohol binges inhibit CYP2C9 (raise INR), while chronic heavy intake induces clearance (lowers INR unless cirrhosis raises it). Smoking cessation removes CYP1A2 induction (raises INR). Several NHPs alter platelets or CYPs."
+      },
+      "clinicalManagement": {
+        "fr": "Prôner une alimentation CONSTANTE et équilibrée en légumes verts (NE JAMAIS interdire la vitamine K alimentaire!); éviter les excès d’alcool (>= 8/sem. ou ivresse) et décourager les PSN non validés. Surveiller le RNI lors de tout sevrage tabagique.",
+        "en": "Counsel CONSISTENT daily leafy-green intake (NEVER forbid vitamin K foods!); limit alcohol (avoid binges and >= 8 drinks/wk) and avoid unverified herbal products. Recheck INR after smoking cessation or major dietary changes."
+      },
+      "citationRef": "thrombosis-canada-guides"
+    },
+    {
+      "id": "rivaroxaban-dabigatran-absorption",
+      "category": "absorption",
+      "direction": {
+        "fr": "Modifie l’absorption gastro-intestinale des AOD (repas avec rivaroxaban; antiacides/broyage avec dabigatran)",
+        "en": "Alters GI absorption of DOACs (food dependency for rivaroxaban; antacids/crushing for dabigatran)"
+      },
+      "interactingAgents": [
+        "Food / main meal (required for rivaroxaban 15 mg and 20 mg)",
+        "Aluminum / magnesium / calcium antacids (dabigatran)",
+        "Proton pump inhibitors (minor effect on dabigatran)",
+        "Activated charcoal (overdose within 2 h)"
+      ],
+      "mechanism": {
+        "fr": "Le rivaroxaban 15 mg et 20 mg nécessite un repas pour atteindre une dissolution/absorption optimale (~100 % vs ~66 % à jeun). Le dabigatran requiert un milieu acide (réduction de 12–30 % avec antiacides); ouvrir sa capsule détruit la libération contrôlée et élève l’exposition de ~75 %.",
+        "en": "Rivaroxaban 15 mg and 20 mg require food for complete dissolution (~100% vs ~66% fasting bioavailability). Dabigatran relies on an acidic microenvironment (12–30% lower absorption with antacids); opening its capsule removes delayed release and spikes exposure by ~75%."
+      },
+      "clinicalManagement": {
+        "fr": "Prendre impérativement rivaroxaban 15 mg et 20 mg avec un repas; espacer les antiacides d’au moins 2 h avant le dabigatran et ne jamais ouvrir les capsules de dabigatran. En cas de surdosage aigu d’AOD < 2 h, envisager le charbon activé à l’urgence.",
+        "en": "Always administer rivaroxaban 15 mg and 20 mg with food; separate antacids from dabigatran by >= 2 h and never open or crush dabigatran capsules. Consider activated charcoal within 2 h of acute DOAC overdose in ED."
+      },
+      "citationRef": "ciusss-cn-guide-aod"
+    },
+    {
+      "id": "thyroid-status-warfarin-sensitivity",
+      "category": "pharmacodynamic-effect-on-other-drugs",
+      "direction": {
+        "fr": "La fonction thyroïdienne et les hormones thyroïdiennes modifient la sensibilité à la warfarine",
+        "en": "Thyroid status and levothyroxine titration alter warfarin sensitivity and INR"
+      },
+      "interactingAgents": [
+        "Levothyroxine sodium",
+        "Liothyronine sodium",
+        "Methimazole",
+        "Propylthiouracil"
+      ],
+      "mechanism": {
+        "fr": "L’hyperthyroïdie — ou la correction d’une hypothyroïdie franche vers l’euthyroïdie par lévothyroxine — accélère le catabolisme des facteurs de coagulation vitamine-K-dépendants, augmentant le RNI sous warfarine. À l’inverse, l’hypothyroïdie non traitée ralentit leur dégradation (↓ RNI).",
+        "en": "Thyrotoxicosis—or restoring euthyroidism with levothyroxine in overt hypothyroidism—accelerates turnover of vitamin K–dependent clotting factors, raising warfarin sensitivity and INR. Untreated hypothyroidism slows factor catabolism (lower INR)."
+      },
+      "clinicalManagement": {
+        "fr": "Rapprocher la surveillance du RNI (p. ex. aux 1–2 semaines durant l’ajustement thyroïdien) à l’amorce ou lors d’un changement majeur de lévothyroxine ou d’antithyroïdien, et adapter la dose hebdomadaire de warfarine selon le RNI.",
+        "en": "Tighten INR monitoring when initiating or substantially adjusting levothyroxine or antithyroid drugs until thyroid status stabilizes, and adjust weekly warfarin dosing by INR."
+      },
+      "citationRef": "chest-anticoag-2012"
+    }
+  ],
+  "titrationAndAlgorithms": [
+    {
+      "id": "warfarin-initiation-algorithm",
+      "profile": {
+        "fr": "Amorce de la warfarine (adulte standard vs patient âgé/frêle/sensible)",
+        "en": "Warfarin initiation (standard adult vs elderly/frail/high-sensitivity patient)"
+      },
+      "initialDose": {
+        "fr": "Adulte ambulatoire usuel : 5 mg PO DIE. Adulte >= 65–75 ans, frêle, dénutri, poids < 45 kg, insuffisance cardiaque/hépatique, RNI initial >= 1,5 ou prise d’amiodarone : 2 à 2,5 mg PO DIE. Proscrire les doses de charge >= 10 mg (sauf induction chronique par rifampicine).",
+        "en": "Standard outpatient adult: 5 mg PO daily. Elderly (>= 65–75 yrs), frail, malnourished, weight < 45 kg, HF/liver disease, baseline INR >= 1.5, or concurrent amiodarone: 2 to 2.5 mg PO daily. Avoid >= 10 mg loading doses (unless chronic CYP induction)."
+      },
+      "stepAdjustment": {
+        "fr": "Maintenir la dose initiale 2 jours puis ajuster selon le RNI au jour 3–5 (attendre 48–72 h par palier). En TEV aiguë, maintenir une HFPM >= 5 jours ET jusqu’à 2 RNI consécutifs dans la cible espacés de >= 24 h afin d’éviter la thrombose paradoxale liée à la chute précoce de protéine C.",
+        "en": "Hold initial dose steady for 2 days then titrate by day 3–5 INR (allowing 48–72 h lag). In acute VTE, overlap LMWH for >= 5 days AND until 2 consecutive therapeutic INRs >= 24 h apart to prevent paradoxical thrombosis from early protein C depletion."
+      },
+      "monitoringInterval": {
+        "fr": "RNI aux 2–3 jours (ou 3–5 j en ambulatoire) jusqu’à 2 valeurs cibles consécutives, puis 1 fois/semaine x 2–3, puis aux 2 semaines x 2, puis aux 4 semaines.",
+        "en": "Check INR every 2–3 days (or day 3–5 outpatient) until 2 consecutive target readings, then weekly x 2–3, biweekly x 2, then every 4 weeks."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Contacter le prescripteur le jour même si RNI >= 5,0 à l’initiation, si besoin d’HFPM non prescrite, devant tout saignement significatif ou si la dose requise dépasse 10–15 mg/j sans explication.",
+        "en": "Notify prescriber same day if INR >= 5.0 during induction, if acute VTE/mechanical valve lacks LMWH bridging, upon significant bleeding, or if unexplained dose requirements exceed 10–15 mg/day."
+      },
+      "citationRef": "inesss-pmn-warfarine"
+    },
+    {
+      "id": "warfarin-subtherapeutic-inr-algorithm",
+      "profile": {
+        "fr": "Gestion du RNI sous-thérapeutique (cible 2,0–3,0 ou 2,5–3,5)",
+        "en": "Management of subtherapeutic INR (target 2.0–3.0 or 2.5–3.5)"
+      },
+      "initialDose": {
+        "fr": "Vérifier d’abord l’observance (oubli de doses), un excès alimentaire en vitamine K, l’ajout d’un inducteur enzymatique ou l’apparition d’une diarrhée/fièvre résolue.",
+        "en": "First audit missed doses, sudden excess dietary vitamin K, newly started CYP inducers, or transient intercurrent illness."
+      },
+      "stepAdjustment": {
+        "fr": "Facteur temporaire résolu : dose de charge ponctuelle (~1,5x la dose du jour pendant 1–3 jours) puis reprise de la dose antérieure. Cause inconnue ou persistante (cible 2–3) : RNI 1,80–1,99 -> +5–7,5 %/sem.; RNI 1,50–1,79 -> +10–12,5 %/sem.; RNI <= 1,49 -> +15–20 %/sem. et envisager HFPM si haut risque.",
+        "en": "Resolved transient trigger: one-time boost (~1.5x daily dose x 1–3 d) and resume prior weekly dose. Unexplained or persistent cause (target 2–3): INR 1.80–1.99 -> +5–7.5%/wk; INR 1.50–1.79 -> +10–12.5%/wk; INR <= 1.49 -> +15–20%/wk plus consider LMWH bridge if high thrombotic risk."
+      },
+      "monitoringInterval": {
+        "fr": "Recontrôler le RNI dans 2–3 jours si <= 1,49 ou sous HFPM, dans 5–7 jours si 1,50–1,79, et dans 2–4 semaines si 1,80–1,99.",
+        "en": "Recheck INR in 2–3 days if <= 1.49 or bridged with LMWH, in 5–7 days if 1.50–1.79, and in 2–4 weeks if 1.80–1.99."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Exiger une évaluation médicale rapide pour pont d’HFPM chez le porteur de valve mécanique, en cas d’AVC/TEV < 3 mois avec RNI < 1,5, ou si 3 RNI consécutifs restent hors cible.",
+        "en": "Urgently coordinate medical review for LMWH bridging in mechanical valve holders or stroke/VTE < 3 months with INR < 1.5, or refer if 3 consecutive INRs remain off target."
+      },
+      "citationRef": "inesss-pmn-warfarine"
+    },
+    {
+      "id": "warfarin-supratherapeutic-no-bleed-algorithm",
+      "profile": {
+        "fr": "Gestion du RNI suprathérapeutique SANS saignement majeur (échelle RNI 3,1 à > 10)",
+        "en": "Management of supratherapeutic INR WITHOUT major bleeding (INR 3.1 to > 10)"
+      },
+      "initialDose": {
+        "fr": "Exclure immédiatement tout saignement occulte/significatif et identifier les déclencheurs (antibiotiques, jeûne, alcool aigu, diarrhée, erreur de comprimés).",
+        "en": "Immediately rule out occult or overt bleeding and identify acute triggers (antibiotics, reduced oral intake, acute alcohol, diarrhea, tablet error)."
+      },
+      "stepAdjustment": {
+        "fr": "Cible 2–3 sans saignement — RNI 3,01–3,39 : maintien (ou -5 % si persistant); 3,40–3,79 : omettre 0,5–1 dose et -5 %/sem.; 3,80–4,59 : omettre 1 dose et -5–7,5 %/sem.; 4,60–4,99 : omettre 2 doses et -10–15 %/sem.; 5,0–10,0 : suspendre 1–2+ doses et -10–20 %/sem. (CHEST 2012 déconseille la vitamine K de routine entre 4,5 et 10 sans saignement; INESSS envisage 1–2,5 mg PO si haut risque hémorragique); > 10,0 : suspendre warfarine, vitamine K1 2,5–5 mg PO et avis médical urgent.",
+        "en": "Target 2–3 without bleeding — INR 3.01–3.39: hold 0, continue; 3.40–3.79: hold/halve 1 dose, -5%/wk; 3.80–4.59: hold 1 dose, -5–7.5%/wk; 4.60–4.99: hold 2 doses, -10–15%/wk; 5.0–10.0: hold warfarine, -10–20%/wk (CHEST 2012 advises against routine vitamin K for INR 4.5–10 without bleeding; INESSS reserves oral vitamin K1 1–2.5 mg for high bleed risk); > 10.0: hold warfarin, give oral vitamin K1 2.5–5 mg, urgent medical review."
+      },
+      "monitoringInterval": {
+        "fr": "Recontrôler dans 1–2 sem. (3,40–3,79), 5–7 j (3,80–4,59), 3–5 j (4,60–4,99) et 24–48 h (RNI >= 5,0 ou après vitamine K1 orale; viser RNI < 5 en 24 h sans surcorrection).",
+        "en": "Recheck INR in 1–2 wks (3.40–3.79), 5–7 days (3.80–4.59), 3–5 days (4.60–4.99), and 24–48 h (INR >= 5.0 or post-oral vitamin K1; aim for INR < 5 within 24 h without causing 1-week warfarin resistance)."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Référence médicale le jour même pour tout RNI > 9,0–10,0, dès l’apparition d’un saignement même mineur persistant, ou si une préparation orale de vitamine K1 (1 mg/mL) est requise.",
+        "en": "Same-day physician referral for INR > 9.0–10.0, any persistent bleeding, or whenever oral vitamin K1 (phytomenadione 1 mg/mL oral solution) reversal is indicated."
+      },
+      "citationRef": "chest-anticoag-2012"
+    },
+    {
+      "id": "major-bleeding-reversal-emergency",
+      "profile": {
+        "fr": "Hémorragie majeure ou menaçant la vie sous warfarine ou AOD (urgence 911)",
+        "en": "Major or life-threatening bleeding on warfarin or DOAC (911 emergency)"
+      },
+      "initialDose": {
+        "fr": "Cesser immédiatement l’anticoagulant et orienter vers le 911 / urgence hospitalière pour réanimation volémique, hémostase locale (endoscopie, chirurgie) et neutralisation spécifique.",
+        "en": "Immediately discontinue all anticoagulants and activate 911 / emergency transfer for hemodynamic resuscitation, local hemostasis, and targeted reversal."
+      },
+      "stepAdjustment": {
+        "fr": "Warfarine : concentré de complexe prothrombinique à 4 facteurs (CCP-4F selon poids/RNI) + vitamine K1 10 mg IV lente (jamais IM ni SC; plasma frais congelé seulement si CCP indisponible). Dabigatran : idarucizumab 5 g IV (si dernière dose < 48 h; hémodialyse adjuvante). Anti-Xa (apixaban, rivaroxaban, édoxaban) : CCP-4F (50 UI/kg, max 5 000 UI) ou andexanet alfa selon protocole hospitalier.",
+        "en": "Warfarin: 4-factor prothrombin complex concentrate (4F-PCC) + vitamin K1 10 mg slow IV infusion (never IM/SC). Dabigatran: idarucizumab 5 g IV (if last dose < 48 h; consider dialysis). Anti-Xa DOACs: 4F-PCC (e.g., 50 IU/kg, max 5,000 IU) or andexanet alfa per hospital hematology protocol."
+      },
+      "monitoringInterval": {
+        "fr": "Surveillance continue en milieu hospitalier (RNI/FSC post-CCP, fonction rénale, bilan neurologique/endoscopique).",
+        "en": "Continuous inpatient monitoring (post-PCC INR/CBC, renal perfusion, neurologic/endoscopic reassessment)."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Urgence 911 absolue; la reprise ultérieure de l’anticoagulothérapie relève d’une concertation hématologique/cardiologique après guérison de la source hémorragique.",
+        "en": "Mandatory 911 emergency; subsequent resumption of anticoagulation requires specialist hematology/cardiology reassessment once bleeding source is controlled."
+      },
+      "citationRef": "thrombosis-canada-guides"
+    }
+  ],
+  "doseStepLadder": [
+    {
+      "currentDose": "INR <= 1.49 (target 2.0-3.0)",
+      "nextStepUp": "Boost x2-3d + increase weekly dose +15% to +20%",
+      "context": "warfarin-inr-band-subtherapeutic",
+      "note": {
+        "fr": "Envisager un pont d’HFPM si risque thromboembolique élevé (valve mécanique, AVC/TEV < 3 mois); recontrôler le RNI dans 2–3 jours.",
+        "en": "Consider LMWH bridge if high thrombotic risk (mechanical valve, stroke/VTE < 3 mo); recheck INR in 2–3 days."
+      }
+    },
+    {
+      "currentDose": "INR 1.50-1.79 (target 2.0-3.0)",
+      "nextStepUp": "Boost x1-2d + increase weekly dose +10% to +12.5%",
+      "context": "warfarin-inr-band-subtherapeutic",
+      "note": {
+        "fr": "Vérifier observance, vitamine K et inducteurs; envisager HFPM si valve mécanique et RNI < 1,70; contrôle du RNI dans 5–7 jours.",
+        "en": "Verify adherence, vitamin K, and inducers; consider LMWH if mechanical valve and INR < 1.70; recheck INR in 5–7 days."
+      }
+    },
+    {
+      "currentDose": "INR 1.80-1.99 (target 2.0-3.0)",
+      "nextStepUp": "Optional 1d boost + increase weekly dose +5% to +7.5%",
+      "context": "warfarin-inr-band-borderline-low",
+      "note": {
+        "fr": "Si facteur temporaire résolu, une dose de charge ponctuelle (1,5x) sans changer l’entretien suffit souvent; contrôle du RNI en 2–4 sem.",
+        "en": "If transient factor resolved, a single 1.5x boost without changing maintenance often suffices; recheck INR in 2–4 weeks."
+      }
+    },
+    {
+      "currentDose": "INR 2.00-3.00 (standard target)",
+      "nextStepUp": "0% change (maintain current weekly dose)",
+      "context": "warfarin-inr-band-therapeutic",
+      "note": {
+        "fr": "Cible atteinte; maintenir la dose et espacer les contrôles jusqu’à q4–12 sem. si stabilité prolongée.",
+        "en": "Within target range; maintain unchanged weekly dose and extend monitoring up to q4–12wk once persistently stable."
+      }
+    },
+    {
+      "currentDose": "INR 3.01-3.39 (target 2.0-3.0)",
+      "nextStepUp": "Hold 0 doses; 0% change (or -5% if consecutive)",
+      "context": "warfarin-inr-band-mildly-high",
+      "note": {
+        "fr": "Poursuivre sans omission lors d’un premier écart léger; si persistant au contrôle suivant, appliquer le palier 3,40–3,79; contrôle en 2–4 sem.",
+        "en": "Continue without holding on isolated mild elevation; if persistent on repeat check, apply 3.40–3.79 step; recheck in 2–4 weeks."
+      }
+    },
+    {
+      "currentDose": "INR 3.40-3.79 (target 2.0-3.0)",
+      "nextStepUp": "Omit or halve 1 dose + reduce weekly dose -5%",
+      "context": "warfarin-inr-band-supratherapeutic",
+      "note": {
+        "fr": "Aucune vitamine K recommandée; vérifier les interactions récentes; recontrôler le RNI dans 1–2 semaines.",
+        "en": "No vitamin K needed; review recent interacting drugs or diet; recheck INR in 1–2 weeks."
+      }
+    },
+    {
+      "currentDose": "INR 3.80-4.59 (target 2.0-3.0)",
+      "nextStepUp": "Omit 1 dose + reduce weekly dose -5% to -7.5%",
+      "context": "warfarin-inr-band-supratherapeutic",
+      "note": {
+        "fr": "Aucune vitamine K recommandée sans saignement; dépister saignement occulte; recontrôler le RNI dans 5–7 jours.",
+        "en": "No routine vitamin K without bleeding; screen for occult bleeding; recheck INR in 5–7 days."
+      }
+    },
+    {
+      "currentDose": "INR 4.60-4.99 (target 2.0-3.0)",
+      "nextStepUp": "Omit 2 doses + reduce weekly dose -10% to -15%",
+      "context": "warfarin-inr-band-supratherapeutic",
+      "note": {
+        "fr": "Aucune vitamine K de routine sans saignement (CHEST 2012); recontrôler le RNI dans 3–5 jours.",
+        "en": "No routine vitamin K without bleeding (CHEST 2012); recheck INR in 3–5 days."
+      }
+    },
+    {
+      "currentDose": "INR 5.00-10.00 (no bleed)",
+      "nextStepUp": "Hold 1-2+ doses + reduce weekly -10% to -20% (Vit K1 PRN)",
+      "context": "warfarin-inr-band-elevated-no-bleed",
+      "note": {
+        "fr": "CHEST 2012 : abstention de routine de vitamine K entre 4,5 et 10 sans saignement; INESSS : envisager 1–2,5 mg PO si haut risque hémorragique. RNI en 24–48 h.",
+        "en": "CHEST 2012: avoid routine vitamin K for INR 4.5–10 without bleeding; INESSS: consider oral vitamin K1 1–2.5 mg only if high bleed risk. Recheck INR in 24–48 h."
+      }
+    },
+    {
+      "currentDose": "INR > 10.00 (no bleed)",
+      "nextStepUp": "Hold warfarin + oral Vitamin K1 2.5-5 mg + urgent MD review",
+      "context": "warfarin-inr-band-critical",
+      "note": {
+        "fr": "Suspendre jusqu’au retour en cible, viser RNI < 5 en 24 h (contrôle 24 h), puis reprendre à dose réduite (-15–20 %) après évaluation médicale.",
+        "en": "Hold until INR returns to therapeutic range, give oral vitamin K1 2.5–5 mg, recheck INR in 24 h, then resume at reduced dose (-15–20%) after urgent medical review."
+      }
+    },
+    {
+      "currentDose": "Any INR + major bleeding",
+      "nextStepUp": "911 emergency: stop warfarin + 4F-PCC + Vitamin K1 10 mg IV",
+      "context": "warfarin-emergency-reversal",
+      "note": {
+        "fr": "Neutralisation immédiate à l’urgence par CCP-4F et vitamine K1 10 mg IV lente (jamais IM/SC).",
+        "en": "Immediate emergency reversal with 4F-PCC and slow IV vitamin K1 10 mg (never IM/SC)."
+      }
+    },
+    {
+      "currentDose": "Weekly dose example: 35 mg/wk (5 mg/day)",
+      "nextStepUp": "38.5 mg/wk (+10%) or 31.5 mg/wk (-10%)",
+      "context": "warfarin-weekly-tablet-example",
+      "note": {
+        "fr": "Exemple pratique avec comprimés de 5 mg : +10 % ≈ 37,5 mg/sem. (5 mg x 6 j + 7,5 mg x 1 j); -10 % ≈ 32,5 mg/sem. (5 mg x 6 j + 2,5 mg x 1 j).",
+        "en": "Practical 5 mg tablet schedule: +10% ≈ 37.5 mg/wk (5 mg x 6d + 7.5 mg x 1d); -10% ≈ 32.5 mg/wk (5 mg x 6d + 2.5 mg x 1d)."
+      }
+    }
+  ],
+  "monitoringSchedule": [
+    {
+      "id": "warfarin-initiation-inr-schedule",
+      "phase": {
+        "fr": "Amorce de la warfarine (premières 4 semaines)",
+        "en": "Warfarin initiation phase (first 4 weeks)"
+      },
+      "parameters": {
+        "fr": "RNI sérique (et FSC initiale avant amorce; plaquettes suivies si HFPM concomitante).",
+        "en": "Serum INR (plus baseline CBC prior to start; monitor platelets if bridging with LMWH)."
+      },
+      "interval": {
+        "fr": "Aux jours 3–5 après le début (ou q2–3 j en hôpital/HFPM) jusqu’à 2 RNI cibles consécutifs, puis hebdomadaire x 2–3, puis q2 sem. x 2.",
+        "en": "Day 3–5 post-start (or q2–3d if inpatient/bridged) until 2 consecutive target INRs, then weekly x 2–3, then every 2 weeks x 2."
+      },
+      "actionThresholds": {
+        "fr": "Réviser l’écart de dose toutes les 48–72 h; contacter le prescripteur si RNI >= 5,0 ou si saignement.",
+        "en": "Wait >= 48–72 h between adjustments to reflect steady clotting-factor turnover; notify prescriber if INR >= 5.0 or bleeding occurs."
+      },
+      "citationRef": "inesss-pmn-warfarine"
+    },
+    {
+      "id": "warfarin-maintenance-stable-inr",
+      "phase": {
+        "fr": "Maintien chronique stabilisé sous warfarine",
+        "en": "Stable chronic warfarin maintenance"
+      },
+      "parameters": {
+        "fr": "RNI, calcul du TTR (>= 65–70 %), FSC annuelle (hémoglobine, plaquettes) et dépistage hémorragique.",
+        "en": "INR, TTR tracking (>= 65–70%), annual CBC (hemoglobin, platelets), and bleeding screen."
+      },
+      "interval": {
+        "fr": "Toutes les 4 semaines usuellement; extensible jusqu’aux 6 à 12 semaines uniquement chez les patients adhérents à RNI durablement stable (>= 3 mois dans la cible sans modification clinique ou médicamenteuse).",
+        "en": "Every 4 weeks routinely; may extend up to every 12 weeks strictly in adherent patients with persistently stable INRs (e.g., >= 3 months in target without medication or clinical changes, per CHEST 2012/INESSS)."
+      },
+      "actionThresholds": {
+        "fr": "Revenir à un suivi rapproché (q1–2 sem.) dès qu’un écart >= 0,8 survient, que le TTR chute < 60 % ou qu’un nouveau médicament commence.",
+        "en": "Return to q1–2wk checks whenever consecutive INRs shift >= 0.8, TTR drops < 60%, or interacting therapy changes."
+      },
+      "citationRef": "chest-anticoag-2012"
+    },
+    {
+      "id": "warfarin-interaction-or-illness-trigger",
+      "phase": {
+        "fr": "Contrôle déclenché par interaction, infection ou changement de diète/thyroïde",
+        "en": "Trigger-driven INR check for drug interactions, acute illness, or diet/thyroid shifts"
+      },
+      "parameters": {
+        "fr": "RNI sérique et symptômes hémorragiques ou thrombotiques.",
+        "en": "Serum INR and bleeding/thrombotic symptom check."
+      },
+      "interval": {
+        "fr": "3 à 5 jours après ajout, modification de dose ou arrêt d’un médicament interactif (aux 4–5 j jusqu’à stabilisation sous amiodarone/rifampicine/phénytoïne; poursuivre jusqu’à 4 sem. post-arrêt d’amiodarone).",
+        "en": "3 to 5 days after starting, modifying, or stopping interacting agents (q4–5d until stable with amiodarone/rifampin/phenytoin; continue up to 4 wks after amiodarone cessation)."
+      },
+      "actionThresholds": {
+        "fr": "Ajuster de façon proactive avec SMX-TMP, métronidazole ou amiodarone; reprendre la dose habituelle après résolution d’une diarrhée ou fièvre brève.",
+        "en": "Apply proactive dose reduction with SMX-TMP, metronidazole, or amiodarone; restore baseline maintenance once transient fever or diarrhea resolves."
+      },
+      "citationRef": "inesss-pmn-warfarine"
+    },
+    {
+      "id": "doac-long-term-renal-and-adherence",
+      "phase": {
+        "fr": "Suivi périodique des AOD (apixaban, rivaroxaban, édoxaban, dabigatran)",
+        "en": "DOAC baseline and longitudinal follow-up schedule"
+      },
+      "parameters": {
+        "fr": "Créatinine sérique / ClCr Cockcroft-Gault, poids corporel actuel, FSC (Hb, plaquettes), bilan hépatique, observance et dépistage des saignements/AINS.",
+        "en": "Serum creatinine / Cockcroft-Gault CrCl, current weight, CBC (Hb, platelets), LFTs, refill adherence, and bleeding/NSAID screen."
+      },
+      "interval": {
+        "fr": "À chaque renouvellement : observance, saignements et interactions. Bilan sanguin : aux 6–12 mois si ClCr >= 60 mL/min; aux 3–6 mois si ClCr 30–60 mL/min, âge >= 75 ans ou fragilité; aux 3 mois si ClCr 15–29 mL/min (et promptement lors de déshydratation ou maladie aiguë).",
+        "en": "At every refill: adherence, bleeding, and interaction check. Labs: every 6–12 months if CrCl >= 60 mL/min; every 3–6 months if CrCl 30–60 mL/min, age >= 75 yrs, or frail; every 3 months if CrCl 15–29 mL/min (and promptly during dehydration or acute illness)."
+      },
+      "actionThresholds": {
+        "fr": "Réduire ou cesser l’AOD si la ClCr franchit un seuil critique (< 50 mL/min pour rivaroxaban/édoxaban; < 30 mL/min pour dabigatran; < 15 mL/min pour anti-Xa) ou si les critères 2/3 de l’apixaban sont réunis.",
+        "en": "Adjust or switch DOAC immediately when CrCl crosses monograph thresholds (< 50 for rivaroxaban/edoxaban; < 30 contraindication for dabigatran; < 15 for factor Xa inhibitors) or when >= 2 of 3 apixaban reduction criteria apply."
+      },
+      "citationRef": "ciusss-cn-guide-aod"
+    }
+  ],
+  "specialPopulations": [
+    {
+      "id": "periprocedural-doac-pause",
+      "population": {
+        "fr": "Gestion périprocédurale des AOD (étude PAUSE et CHEST 2022)",
+        "en": "Perioperative DOAC interruption and resumption (PAUSE study and CHEST 2022)"
+      },
+      "recommendations": {
+        "fr": "Aucun pont par HFPM avec les AOD! Risque hémorragique minimal (extraction <= 2 dents, cataracte, biopsie cutanée) : poursuivre souvent sans arrêt (intervenir au creux). Risque faible-modéré : cesser apixaban/rivaroxaban/édoxaban 1 jour (24 h) avant; dabigatran 2 j si ClCr >= 50 ou 2–3 j si ClCr 30–49. Risque élevé/neuraxial : cesser apixaban/rivaroxaban/édoxaban 2 jours (48 h) avant; dabigatran 3 j (ClCr >= 80), 4 j (ClCr 50–79) ou 4–5 j (ClCr 30–49). Reprendre 24 h (faible risque) à 48–72 h (haut risque) après hémostase.",
+        "en": "NO LMWH bridging for DOACs! Minimal-bleed procedures (<= 2 dental extractions, cataract, skin biopsy): often continue uninterrupted at trough. Low-to-moderate bleed risk: hold apixaban/rivaroxaban/edoxaban 1 day (24 h) pre-op; dabigatran 2 d (CrCl >= 50) or 2–3 d (CrCl 30–49). High-bleed-risk/neuraxial: hold apixaban/rivaroxaban/edoxaban 2 days (48 h) pre-op; dabigatran 3 d (CrCl >= 80), 4 d (CrCl 50–79), or 4–5 d (CrCl 30–49). Resume 24 h (low risk) or 48–72 h (high risk) post-op once hemostasis is secured."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Confirmer la fenêtre exacte avec le chirurgien et l’anesthésiologiste; ne jamais substituer un pont d’HFPM sous AOD et vérifier l’hydratation/ClCr si fonction rénale limite.",
+        "en": "Confirm exact hold window with surgeon and anesthesiologist; avoid heparin bridging on DOACs and verify hydration/CrCl in borderline renal function."
+      },
+      "citationRef": "pause-study-2019"
+    },
+    {
+      "id": "periprocedural-warfarin-bridge",
+      "population": {
+        "fr": "Gestion périprocédurale de la warfarine (essai BRIDGE et CHEST 2022)",
+        "en": "Perioperative warfarin interruption and bridging criteria (BRIDGE trial and CHEST 2022)"
+      },
+      "recommendations": {
+        "fr": "Procédures mineures (dentaire simple, cataracte, implantation de stimulateur cardiaque) : poursuivre la warfarine (RNI <= 3,0). Si interruption requise (cesser 5 jours avant, RNI la veille), l’essai BRIDGE démontre que le pont systématique par HFPM en FA non valvulaire triple le saignement majeur (3,2 % vs 1,3 %) sans réduire les AVC (0,3 % vs 0,4 %) : ÉVITER le pont de routine! Réserver le pont d’HFPM thérapeutique (J-3, arrêt 24 h pré-op) aux patients à haut risque thrombotique (valve mitrale mécanique, valve aortique à risque, TEV/AVC < 3 mois, SAPL sévère).",
+        "en": "Minimal-risk procedures (minor dental, cataract, pacemaker implant): continue warfarin (INR <= 3.0). When interruption is needed (stop 5 days pre-op, check INR day -1), the BRIDGE trial proved routine LMWH bridging in non-valvular AFib triples major bleeding (3.2% vs 1.3%) without lowering thromboembolism (0.3% vs 0.4%): AVOID routine bridging! Reserve therapeutic LMWH bridging (start day -3, last dose 24 h pre-op) strictly for high thrombotic risk (mechanical mitral valve, older/high-risk aortic valve, VTE/stroke < 3 mo, severe APS)."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Reprendre la warfarine le soir même ou à J+1 post-op dès l’hémostase assurée; la décision de pont périopératoire doit être prescrite ou validée par le médecin/chirurgien.",
+        "en": "Resume warfarin the evening of surgery or post-op day 1 once hemostasis is adequate; perioperative bridging orders require physician/surgeon authorization."
+      },
+      "citationRef": "bridge-trial-2015"
+    },
+    {
+      "id": "pregnancy-anticoagulation",
+      "population": {
+        "fr": "Grossesse (TEV gravidique, thromboprophylaxie et valves mécaniques)",
+        "en": "Pregnancy (acute VTE, antepartum prophylaxis, and mechanical valves)"
+      },
+      "recommendations": {
+        "fr": "Les HFPM (énoxaparine, daltéparine, tinzaparine) ne traversent pas le placenta et constituent le traitement de choix pendant toute la grossesse et >= 6 semaines post-partum (total >= 3–6 mois en TEV aiguë). La warfarine traverse le placenta et cause une embryopathie (notamment entre les semaines 6 et 12) et des hémorragies fœtales; tous les AOD traversent le placenta et sont CONTRE-INDIQUÉS.",
+        "en": "LMWH (enoxaparin, dalteparin, tinzaparin) does not cross the placenta and is the gold-standard anticoagulant throughout pregnancy and >= 6 weeks postpartum (total >= 3–6 mo for acute VTE). Warfarin crosses the placenta and causes embryopathy (highest risk weeks 6–12) and fetal hemorrhage; all DOACs cross the placenta and are CONTRAINDICATED."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Toute grossesse sous warfarine ou AOD exige un transfert urgent en obstétrique/hématologie (avant 6 sem. de gestation). Seules certaines porteuses de valve mécanique à haut risque peuvent requérir des protocoles spécialisés (warfarine <= 5 mg/j ou relais HFPM) en cardiologie maternelle.",
+        "en": "Any pregnancy occurring on warfarin or a DOAC requires urgent obstetric/hematology transition to LMWH (ideally before week 6). Only high-risk mechanical valve patients may follow specialized maternal-cardiology regimens."
+      },
+      "citationRef": "ash-pregnancy-2018"
+    },
+    {
+      "id": "lactation-breastfeeding",
+      "population": {
+        "fr": "Allaitement maternel",
+        "en": "Lactation and breastfeeding"
+      },
+      "recommendations": {
+        "fr": "La warfarine (ne passe pas en quantité active dans le lait maternel) et les HFPM / HNF (macromolécules non absorbées par voie orale chez le nourrisson) sont COMPATIBLES avec l’allaitement. Éviter TOUS les AOD (apixaban, rivaroxaban, édoxaban, dabigatran) durant l’allaitement faute de données d’innocuité néonatale; convertir la mère vers une HFPM ou la warfarine.",
+        "en": "Warfarin (negligible excretion into breast milk; no infant coagulopathy) and LMWH / UFH (large molecules not orally absorbed by the nursing infant) are COMPATIBLE with breastfeeding. AVOID all DOACs during lactation due to breast-milk transfer and insufficient infant safety data; transition to LMWH or warfarin."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Vérifier l’administration standard de vitamine K néonatale à la naissance et surveiller le RNI maternel si warfarine reprise en post-partum.",
+        "en": "Ensure routine neonatal vitamin K prophylaxis at birth and monitor maternal INR closely if reinitiating warfarin postpartum."
+      },
+      "citationRef": "ash-pregnancy-2018"
+    },
+    {
+      "id": "severe-ckd-dialysis-and-obesity",
+      "population": {
+        "fr": "Insuffisance rénale sévère / dialyse et obésité extrême (> 120 kg ou IMC >= 40 kg/m^2)",
+        "en": "Severe CKD / dialysis and severe obesity (> 120 kg or BMI >= 40 kg/m^2)"
+      },
+      "recommendations": {
+        "fr": "IRC sévère : dabigatran contre-indiqué si ClCr < 30 mL/min; anti-Xa déconseillés/contre-indiqués si ClCr < 15 mL/min ou dialyse (privilégier la warfarine sous surveillance étroite ou l’HNF/tinzaparine si parentéral requis). Obésité > 120 kg ou IMC >= 40 (ISTH 2021) : les doses standards d’apixaban ou de rivaroxaban sont acceptables en TEV (et appuyées par les données en FA) sans dosage anti-Xa de routine; éviter dabigatran et édoxaban.",
+        "en": "Severe CKD: dabigatran contraindicated if CrCl < 30 mL/min; anti-Xa DOACs avoided/contraindicated if CrCl < 15 mL/min or dialysis (prefer closely monitored warfarin or UFH/tinzaparin if parenteral needed). Obesity > 120 kg or BMI >= 40 (ISTH 2021): standard-dose apixaban or rivaroxaban is supported for VTE (and AFib post-hoc data) without routine anti-Xa levels; avoid dabigatran and edoxaban."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Chirurgie bariatrique (dérivation gastrique / gastrectomie en manchon) : éviter les AOD en phase précoce/malabsorptive (privilégier HFPM puis warfarine ou avis spécialisé). En hémodialyse sous warfarine, surveiller le risque hémorragique et de calciphylaxie.",
+        "en": "Bariatric surgery (RYGB, sleeve, BPD): avoid DOACs given unpredictable GI absorption (use LMWH/warfarin with specialist oversight). On hemodialysis with warfarin, monitor vigilantly for bleeding and calciphylaxis."
+      },
+      "citationRef": "isth-obesity-2021"
+    }
+  ],
+  "nonPharmacologicAndCounseling": [
+    {
+      "id": "vitamin-k-dietary-consistency",
+      "topic": {
+        "fr": "Constance alimentaire en vitamine K sous warfarine (ne pas bannir les légumes verts)",
+        "en": "Consistent dietary vitamin K intake on warfarin (do not eliminate greens)"
+      },
+      "guidance": {
+        "fr": "Maintenir une consommation RÉGULIÈRE et constante d’aliments riches en vitamine K (épinards, kale, brocoli, choux de Bruxelles, laitue romaine, huiles de canola/soya) d’une semaine à l’autre plutôt que de les supprimer. Éviter les changements brusques (cures de jus verts, diètes drastiques) et aviser le pharmacien si diarrhée ou perte d’appétit > 48 h.",
+        "en": "Maintain a STEADY, consistent day-to-day intake of vitamin K–rich foods (spinach, kale, broccoli, Brussels sprouts, romaine, canola/soy oils) rather than eliminating healthy greens. Avoid abrupt swings (green juice cleanses, crash diets) and report prolonged anorexia or diarrhea > 48 h."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Stabilise l’apport de cofacteur K1 et augmente le TTR sans priver le patient de légumes protecteurs cardiovasculaires. Aucune restriction en vitamine K alimentaire avec les AOD.",
+        "en": "Minimizes week-to-week INR volatility and improves TTR without nutritional deprivation. DOACs require zero dietary vitamin K restrictions."
+      },
+      "citationRef": "thrombosis-canada-guides"
+    },
+    {
+      "id": "missed-dose-instructions",
+      "topic": {
+        "fr": "Conduite sécuritaire en cas d’oubli d’une dose (warfarine et AOD)",
+        "en": "Safe missed-dose instructions for warfarin and DOACs"
+      },
+      "guidance": {
+        "fr": "NE JAMAIS DOUBLER LA DOSE! Warfarine : prendre le jour même dès que possible; si découvert le lendemain, sauter la dose oubliée et noter l’oubli dans le carnet. AOD BID (apixaban, dabigatran) : prendre immédiatement si >= 6 h avant la prochaine dose, sinon sauter. AOD DIE (édoxaban, rivaroxaban 15/20 mg DIE) : prendre le jour même, sauter si lendemain. Rivaroxaban 15 mg BID (TEV J1–21) : prendre aussitôt pour atteindre 30 mg/jour puis reprendre 15 mg BID le lendemain.",
+        "en": "NEVER DOUBLE A DOSE! Warfarin: take same day when remembered; skip if noticed the next day and log it. Twice-daily DOACs (apixaban, dabigatran): take if >= 6 h remain before next dose, else skip. Once-daily DOACs (edoxaban, rivaroxaban 15/20 mg daily): take same day or skip if next day. Rivaroxaban 15 mg BID (VTE days 1–21): take missed tablet immediately to ensure 30 mg total that day, then resume 15 mg BID next day."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Prévient les surdosages iatrogènes (saignements) tout en limitant les creux sous-thérapeutiques; si > 48 h d’oubli d’un AOD, aviser rapidement le pharmacien ou médecin.",
+        "en": "Prevents double-dose hemorrhage while minimizing thrombotic gaps; contact pharmacist or prescriber promptly if > 48 h of DOAC doses are missed."
+      },
+      "citationRef": "ciusss-cn-guide-aod"
+    },
+    {
+      "id": "tablet-strength-and-administration-safety",
+      "topic": {
+        "fr": "Sécurité des teneurs de warfarine, conservation du dabigatran et prise avec repas du rivaroxaban",
+        "en": "Single-strength warfarin safety, dabigatran moisture protection, and rivaroxaban meal timing"
+      },
+      "guidance": {
+        "fr": "Sous warfarine : privilégier une seule teneur de comprimé, vérifier la couleur/inscription à chaque renouvellement et prendre toujours à la même heure. Sous dabigatran : avaler entier sans jamais ouvrir ni écraser les capsules et garder à l’abri de l’humidité dans l’emballage d’origine. Sous rivaroxaban 15 mg ou 20 mg : toujours prendre avec un repas.",
+        "en": "Warfarin: stick to one tablet strength whenever feasible, inspect tablet color/imprint at every refill, and dose at the same daily hour. Dabigatran: swallow intact (never open/crush) and keep in original moisture-barrier blister/bottle. Rivaroxaban 15 mg and 20 mg: always take with food."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Élimine les erreurs de confusion de comprimés de warfarine, la dégradation hydrolytique du dabigatran et la malabsorption du rivaroxaban.",
+        "en": "Eliminates warfarin strength confusion, dabigatran humidity degradation/75% bioavailability spikes, and rivaroxaban fasting under-absorption."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "bleeding-alert-and-medical-id",
+      "topic": {
+        "fr": "Prévention des traumatismes, carte d’alerte médicale et reconnaissance des saignements",
+        "en": "Injury prevention, medical alert identification, and bleeding warning signs"
+      },
+      "guidance": {
+        "fr": "Porter en tout temps une carte ou un bracelet mentionnant l’anticoagulant et aviser dentistes, chirurgiens et pharmaciens avant toute intervention. Utiliser une brosse à dents souple et un rasoir électrique; appliquer une pression ferme >= 10–15 min sur toute coupure ou épistaxis. Consulter d’urgence (911) si épistaxis > 15–20 min, selles noires/sanglantes, vomissements sanglants/café, hématurie franche, ecchymoses étendues inexpliquées ou tout coup à la tête.",
+        "en": "Carry an anticoagulant medical ID card/bracelet and inform dentists, surgeons, and pharmacists before procedures. Use a soft-bristle toothbrush and electric razor; apply firm pressure >= 10–15 min for minor cuts or nosebleeds. Seek emergency care (911) for epistaxis > 15–20 min, black/bloody stools, coffee-ground emesis, gross hematuria, unexplained large hematomas, or any head injury."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Permet une intervention précoce en traumatologie/endoscopie et réduit le délai d’administration d’antidotes en urgence.",
+        "en": "Accelerates emergency recognition, endoscopy, and targeted reversal administration during acute bleeding or trauma."
+      },
+      "citationRef": "thrombosis-canada-guides"
+    },
+    {
+      "id": "alcohol-otc-and-natural-products",
+      "topic": {
+        "fr": "Alcool, médicaments en vente libre (AINS/AAS) et produits de santé naturels",
+        "en": "Alcohol moderation, OTC NSAID/ASA avoidance, and natural health products"
+      },
+      "guidance": {
+        "fr": "Limiter l’alcool (éviter toute consommation excessive >= 8 verres/semaine ou ivresse ponctuelle). Proscrire l’automédication par AINS (ibuprofène, naproxène, diclofénac, ASA analgésique, onguents aux salicylates) et limiter l’acétaminophène < 2 g/j sous warfarine. Faire valider tout produit naturel par le pharmacien (éviter millepertuis, ginkgo, ail en capsules, vitamine E > 400 UI, danshen, dong quai, ginseng, griffe du diable).",
+        "en": "Moderate alcohol (avoid binges and >= 8 drinks/week). Avoid all OTC NSAIDs (ibuprofen, naproxen, analgesic ASA, topical salicylates) and keep acetaminophen < 2 g/day on warfarin. Screen every herbal/natural supplement with a pharmacist (avoid St. John's wort, ginkgo, high-dose garlic, vitamin E > 400 IU, danshen, dong quai, ginseng)."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Réduit nettement les hémorragies digestives évitables et la labilité du RNI.",
+        "en": "Substantially lowers preventable GI bleeding and interaction-driven INR or DOAC fluctuations."
+      },
+      "citationRef": "inesss-pmn-warfarine"
+    }
+  ],
+  "publicPatientResources": [
+    {
+      "id": "thrombosis-canada-warfarin-fr",
+      "authority": "Thrombose Canada",
+      "title": {
+        "fr": "Renseignements destinés aux patients — La warfarine (Coumadin)",
+        "en": "Patient Information Sheet — Warfarin (Coumadin) (French)"
+      },
+      "url": "https://thrombosiscanada.ca/wp-content/uploads/2016/10/M159-Warfarin_French_Oct2016.pdf"
+    },
+    {
+      "id": "thrombosis-canada-warfarin-en",
+      "authority": "Thrombosis Canada",
+      "title": {
+        "fr": "Feuillet patient sur la warfarine (Coumadin) (anglais)",
+        "en": "Patient Information Sheet — Warfarin (Coumadin)"
+      },
+      "url": "https://thrombosiscanada.ca/websiteResources/EducationalSheets/M159_Warfarin.pdf"
+    },
+    {
+      "id": "thrombosis-canada-lmwh-fr",
+      "authority": "Thrombose Canada",
+      "title": {
+        "fr": "Renseignements destinés aux patients — Héparines de bas poids moléculaire (HFPM)",
+        "en": "Patient Information Sheet — Low-Molecular-Weight Heparin (French)"
+      },
+      "url": "https://thrombosiscanada.ca/wp-content/uploads/2016/10/M159-LMWH_French_Oct2016.pdf"
+    },
+    {
+      "id": "thrombosis-canada-patient-portal",
+      "authority": "Thrombosis Canada",
+      "title": {
+        "fr": "Portail d’information pour les patients et familles (warfarine, AOD, TVP/EP, FA)",
+        "en": "Patient & Family Information Portal (Warfarin, DOACs, DVT/PE, AFib)"
+      },
+      "url": "https://thrombosiscanada.ca/resourcepage/patient-family-information/"
+    },
+    {
+      "id": "coeur-avc-anticoagulants-fr",
+      "authority": "Fondation des maladies du cœur et de l’AVC",
+      "title": {
+        "fr": "Les anticoagulants — guide patient sur la warfarine et les AOD",
+        "en": "Anticoagulants — Patient Guide on Warfarin and DOACs (French)"
+      },
+      "url": "https://www.coeuretavc.ca/maladies-du-coeur/traitements/medicaments/anticoagulants"
+    },
+    {
+      "id": "heart-stroke-anticoagulants-en",
+      "authority": "Heart and Stroke Foundation of Canada",
+      "title": {
+        "fr": "Guide patient sur les anticoagulants (anglais)",
+        "en": "Anticoagulants (Blood Thinners) — Patient Guide"
+      },
+      "url": "https://www.heartandstroke.ca/heart-disease/treatments/medications/anticoagulants"
+    },
+    {
+      "id": "inesss-patient-dialogue-avk",
+      "authority": "INESSS",
+      "title": {
+        "fr": "Outil de dialogue avec le patient — Options associées au suivi par AVK",
+        "en": "Patient Decision Aid — VKA Anticoagulation Monitoring Options (French)"
+      },
+      "url": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Outils/Warfarine/Outil_dialogue_autosurveilance-gestion_AVK.pdf"
+    },
+    {
+      "id": "ottawa-heart-anticoagulants-fr",
+      "authority": "Institut de cardiologie de l’Université d’Ottawa",
+      "title": {
+        "fr": "Livret d’information à l’intention des patients sur les anticoagulants",
+        "en": "Patient Information Booklet on Anticoagulants (French)"
+      },
+      "url": "https://www.ottawaheart.ca/sites/default/files/uploads/documents/Patients-Visitors/anticoagulation-booklet-tumble-fra-jan-2014.pdf"
+    }
+  ],
+  "externalCatalogRefs": [
+    "inesss-protocole-medical-national-warfarine",
+    "ciusss-capitale-nationale-guide-aod-v3-0",
+    "thrombosis-canada-clinical-guides",
+    "societe-canadienne-de-cardiologie-ccs-guidelines",
+    "chest-guidelines-and-consensus-statements",
+    "sante-canada-base-de-donnees-sur-les-produits-pharmaceutiques-dpd",
+    "ramq-portail-pharmaciens-et-listes-des-medicaments",
+    "opq-ordre-des-pharmaciens-du-quebec",
+    "opq-pratique-professionnelle"
+  ]
+}

@@ -1,0 +1,2818 @@
+{
+  "schemaVersion": "pharmasoins-guideline-v1",
+  "id": "mpoc",
+  "title": {
+    "fr": "Ligne directrice clinique — MPOC : traitement d’entretien, exacerbations et populations particulières",
+    "en": "Clinical Practice Guideline — COPD: Maintenance Therapy, Exacerbations, and Special Populations"
+  },
+  "conditionName": {
+    "fr": "Maladie pulmonaire obstructive chronique (MPOC) de l’adulte",
+    "en": "Chronic obstructive pulmonary disease (COPD) in adults"
+  },
+  "clinicalDomains": [
+    "pneumologie",
+    "maladies-chroniques",
+    "geriatrie",
+    "immunisation",
+    "prevention",
+    "readaptation"
+  ],
+  "relatedProtocolIds": [
+    "chronic-mpoc",
+    "chronic-asthme",
+    "pl41-cessation-tabagique"
+  ],
+  "framework": "chronic-guideline",
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-08",
+  "summary": {
+    "fr": "Synthèse bilingue sur la MPOC adulte : confirmation spirométrique (VEMS/CVF post-bronchodilatateur < 0,70, nuances LLN/GLI), grades GOLD 1–4, groupes ABE, symptômes (CAT, mMRC) et risque d’exacerbation. Couvre la bronchodilatation de longue durée, les règles d’ajout et de retrait des corticostéroïdes inhalés (éosinophiles, pneumonies), la trithérapie inhalée, le roflumilast, l’azithromycine, la théophylline, le traitement des EAMPOC (corticoïdes, antibiotiques, VNI, cible SpO2 88–92 %), la cessation tabagique, la réadaptation, la vaccination, l’oxygénothérapie et les populations particulières.",
+    "en": "Bilingual reference on adult COPD: spirometric confirmation (post-bronchodilator FEV1/FVC < 0.70, LLN/GLI nuances), GOLD grades 1–4, ABE groups, symptom burden (CAT, mMRC), and exacerbation risk. Covers long-acting bronchodilation, rules for starting and withdrawing inhaled corticosteroids (eosinophils, pneumonia), single-inhaler triple therapy, roflumilast, azithromycin, theophylline, AECOPD management (systemic steroids, antibiotics, NIV, SpO2 target 88–92%), smoking cessation, pulmonary rehabilitation, vaccination, long-term oxygen, and special populations."
+  },
+  "keywords": [
+    "mpoc",
+    "copd",
+    "bpco",
+    "maladie pulmonaire obstructive chronique",
+    "chronic obstructive pulmonary disease",
+    "exacerbation",
+    "eampoc",
+    "aecopd",
+    "vems",
+    "fev1",
+    "vems/cvf",
+    "spirometrie",
+    "spirometry",
+    "amla",
+    "lama",
+    "bala",
+    "laba",
+    "csi",
+    "ics",
+    "trithérapie inhalée",
+    "single-inhaler triple therapy",
+    "tiotropium",
+    "umeclidinium",
+    "indacaterol",
+    "formoterol",
+    "roflumilast",
+    "azithromycine",
+    "azithromycin",
+    "theophylline",
+    "prednisone",
+    "vni",
+    "noninvasive ventilation",
+    "oxygénothérapie",
+    "long-term oxygen therapy",
+    "réadaptation pulmonaire",
+    "pulmonary rehabilitation",
+    "cessation tabagique",
+    "smoking cessation",
+    "varenicline",
+    "varénicline",
+    "vaccination",
+    "piq",
+    "gold",
+    "cts",
+    "sct",
+    "cat",
+    "mmrc",
+    "éosinophiles",
+    "eosinophils",
+    "alpha-1 antitrypsine",
+    "soins palliatifs",
+    "palliative care"
+  ],
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer le 911 (ou diriger vers l’urgence) devant une exacerbation sévère avec dyspnée de repos, cyanose, confusion, somnolence, tirage ou balancement thoraco-abdominal, saturation basse malgré l’oxygène, douleur thoracique, hémoptysie ou œdèmes aigus évoquant une décompensation cardiaque droite.",
+      "en": "Call 911 (or transfer to the emergency department) for a severe exacerbation with resting dyspnea, cyanosis, confusion, drowsiness, accessory muscle use or paradoxical breathing, low saturation despite oxygen, chest pain, hemoptysis, or acute edema suggesting right heart decompensation."
+    },
+    "infoSanteGuidance": {
+      "fr": "Sans signe de détresse vitale, orienter vers Info-Santé 811 pour un triage infirmier, notamment hors des heures d’ouverture, lorsqu’une hausse modérée de la dyspnée ou des expectorations fait hésiter entre la maison et la clinique.",
+      "en": "In the absence of red flags, direct patients to Info-Santé 811 for nurse triage, particularly after hours, when a moderate rise in dyspnea or sputum leaves uncertainty between home management and a clinic visit."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Original bilingual prose written from primary literature and public agency guidance. Scope was informed only by the general topics of a third-party COPD toolkit; no sentence, table, sequence, or branding from that document was reproduced. Content reconstructed from the 2023 CTS pharmacotherapy guideline, GOLD 2025, ERS/ATS exacerbation and NIV statements, NICE NG115, INESSS PMN/GUO documents, PIQ (MSSS), Health Canada DPD, and landmark trials each cited individually.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-08",
+    "reconstructedFromPrimarySources": true
+  },
+  "citations": [
+    {
+      "id": "cts-mpoc-2023",
+      "authority": "Société canadienne de thoracologie / Chest",
+      "title": "2023 Canadian Thoracic Society Guideline on Pharmacotherapy in Patients With Stable COPD (Bourbeau J et al., Chest 2023;164(5):1159-1183; PMID 37690008)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/37690008/",
+      "publishedDate": "2023-09-11"
+    },
+    {
+      "id": "gold-2025",
+      "authority": "Global Initiative for Chronic Obstructive Lung Disease",
+      "title": "Global Strategy for the Diagnosis, Management, and Prevention of Chronic Obstructive Pulmonary Disease — 2025 Report",
+      "url": "https://goldcopd.org/2025-gold-report/",
+      "publishedDate": "2024-11-13"
+    },
+    {
+      "id": "nice-ng115",
+      "authority": "National Institute for Health and Care Excellence",
+      "title": "NG115 — Chronic obstructive pulmonary disease in over 16s: diagnosis and management",
+      "url": "https://www.nice.org.uk/guidance/ng115",
+      "publishedDate": "2018-12-05"
+    },
+    {
+      "id": "ers-ats-eampoc-2017",
+      "authority": "European Respiratory Society / American Thoracic Society",
+      "title": "Management of COPD exacerbations: a European Respiratory Society/American Thoracic Society guideline (Wedzicha JA et al., Eur Respir J 2017;49(3):1600791; PMID 28298398)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/28298398/",
+      "publishedDate": "2017-03-15"
+    },
+    {
+      "id": "ers-ats-vni-2017",
+      "authority": "European Respiratory Society / American Thoracic Society",
+      "title": "Official ERS/ATS clinical practice guidelines: noninvasive ventilation for acute respiratory failure (Rochwerg B et al., Eur Respir J 2017;50(2):1602426; PMID 28860265)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/28860265/",
+      "publishedDate": "2017-08-31"
+    },
+    {
+      "id": "inesss-eampoc-pmn",
+      "authority": "INESSS",
+      "title": "Protocole médical national no 628007 — Traitement pharmacologique d’une exacerbation aiguë de la MPOC",
+      "url": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Ordonnances_collectives/EAMPOC/INESSS_Protocole_medical_national_EAMPOC_Final.pdf",
+      "publishedDate": "2025-11-20"
+    },
+    {
+      "id": "inesss-eampoc-guo",
+      "authority": "INESSS",
+      "title": "Guide d’usage optimal — Exacerbation aiguë de la maladie pulmonaire obstructive chronique (révisé le 7 avril 2026)",
+      "url": "https://www.inesss.qc.ca/fileadmin/doc/CDM/UsageOptimal/Guides-serieI/INESSS_GUO_EAMPOC.pdf",
+      "publishedDate": "2026-04-07"
+    },
+    {
+      "id": "inesss-spirometrie-pmn",
+      "authority": "INESSS",
+      "title": "Protocole médical national — Initiation d’un test de spirométrie pré et post-bronchodilatateur en présence de symptômes suggestifs de MPOC",
+      "url": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Ordonnances_collectives/EAMPOC/Initiation_spirometrie_MPOC_PMN_INESSS.pdf",
+      "publishedDate": "2026-09-15"
+    },
+    {
+      "id": "inesss-mpoc-outils",
+      "authority": "INESSS",
+      "title": "Maladie pulmonaire obstructive chronique (MPOC) — Outils cliniques et aide au choix des dispositifs inhalés",
+      "url": "https://www.inesss.qc.ca/formations-et-outils-cliniques/outils-cliniques/outils-par-thematiques/maladie-pulmonaire-obstructive-chronique-mpoc.html",
+      "publishedDate": "2026-09-15"
+    },
+    {
+      "id": "piq-pneumocoque",
+      "authority": "Ministère de la Santé et des Services sociaux (PIQ)",
+      "title": "Protocole d’immunisation du Québec — Vaccin conjugué contre le pneumocoque",
+      "url": "https://www.msss.gouv.qc.ca/professionnels/vaccination/piq-vaccins/pneu-c-vaccin-conjugue-contre-le-pneumocoque/",
+      "publishedDate": "2025-09-01"
+    },
+    {
+      "id": "piq-vrs",
+      "authority": "Ministère de la Santé et des Services sociaux (PIQ)",
+      "title": "Protocole d’immunisation du Québec — Vaccin contre le virus respiratoire syncytial (VRS)",
+      "url": "https://www.msss.gouv.qc.ca/professionnels/vaccination/piq-vaccins/vrs-vaccin-contre-virus-respiratoire-syncytial/",
+      "publishedDate": "2025-09-01"
+    },
+    {
+      "id": "piq-influenza",
+      "authority": "Ministère de la Santé et des Services sociaux (PIQ)",
+      "title": "Protocole d’immunisation du Québec — Vaccin injectable contre l’influenza",
+      "url": "https://www.msss.gouv.qc.ca/professionnels/vaccination/piq-vaccins/inf-injectable-vaccin-injectable-contre-l-influenza/",
+      "publishedDate": "2025-09-01"
+    },
+    {
+      "id": "sante-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — monographies et statut de commercialisation au Canada",
+      "url": "https://health-products.canada.ca/dpd-bdpp/index-eng.jsp",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "lactmed",
+      "authority": "NIH / National Library of Medicine",
+      "title": "Drugs and Lactation Database (LactMed) — compatibility of respiratory and cessation drugs with breastfeeding",
+      "url": "https://www.ncbi.nlm.nih.gov/books/NBK501922/",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "ats-ers-spirometrie-2019",
+      "authority": "American Thoracic Society / European Respiratory Society",
+      "title": "Standardization of Spirometry 2019 Update (Graham BL et al., Am J Respir Crit Care Med 2019;200(8):e70-e88; PMID 31613151)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/31613151/",
+      "publishedDate": "2019-10-01"
+    },
+    {
+      "id": "ers-ats-interpretation-2022",
+      "authority": "European Respiratory Society / American Thoracic Society",
+      "title": "ERS/ATS technical standard on interpretive strategies for routine lung function tests (Stanojevic S et al., Eur Respir J 2022;60(1):2101499; PMID 34949706)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/34949706/",
+      "publishedDate": "2022-01-01"
+    },
+    {
+      "id": "gli-2012",
+      "authority": "European Respiratory Journal / Global Lung Function Initiative",
+      "title": "Multi-ethnic reference values for spirometry for the 3–95-yr age range: the global lung function 2012 equations (Quanjer PH et al., Eur Respir J 2012;40(6):1324-1343; PMID 22743675)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/22743675/",
+      "publishedDate": "2012-09-01"
+    },
+    {
+      "id": "ats-ers-aat-2003",
+      "authority": "American Thoracic Society / European Respiratory Society",
+      "title": "ATS/ERS statement: standards for the diagnosis and management of individuals with alpha-1 antitrypsin deficiency (Am J Respir Crit Care Med 2003;168(7):818-900; PMID 14522813)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/14522813/",
+      "publishedDate": "2003-10-01"
+    },
+    {
+      "id": "flame-2016",
+      "authority": "New England Journal of Medicine",
+      "title": "Indacaterol-Glycopyrronium versus Salmeterol-Fluticasone for COPD (Wedzicha JA et al., N Engl J Med 2016;374(23):2222-2234; PMID 27181606)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/27181606/",
+      "publishedDate": "2016-06-09"
+    },
+    {
+      "id": "impact-2018",
+      "authority": "New England Journal of Medicine",
+      "title": "Once-Daily Single-Inhaler Triple versus Dual Therapy in Patients with COPD (Lipson DA et al., N Engl J Med 2018;378(18):1671-1680; PMID 29668352)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/29668352/",
+      "publishedDate": "2018-05-03"
+    },
+    {
+      "id": "ethos-2020",
+      "authority": "New England Journal of Medicine",
+      "title": "Triple Inhaled Therapy at Two Glucocorticoid Doses in Moderate-to-Very-Severe COPD (Rabe KF et al., N Engl J Med 2020;383(1):35-48; PMID 32579807)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/32579807/",
+      "publishedDate": "2020-06-24"
+    },
+    {
+      "id": "uplift-2008",
+      "authority": "New England Journal of Medicine",
+      "title": "A 4-year trial of tiotropium in chronic obstructive pulmonary disease (Tashkin DP et al., N Engl J Med 2008;359(15):1543-1554; PMID 18836213)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/18836213/",
+      "publishedDate": "2008-10-09"
+    },
+    {
+      "id": "torch-2007",
+      "authority": "New England Journal of Medicine",
+      "title": "Salmeterol and fluticasone propionate and survival in chronic obstructive pulmonary disease (Calverley PM et al., N Engl J Med 2007;356(8):775-789; PMID 17314337)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/17314337/",
+      "publishedDate": "2007-02-22"
+    },
+    {
+      "id": "wisdom-2014",
+      "authority": "New England Journal of Medicine",
+      "title": "Withdrawal of inhaled glucocorticoids and exacerbations of COPD (Magnussen H et al., N Engl J Med 2014;371(14):1285-1294; PMID 25196117)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/25196117/",
+      "publishedDate": "2014-09-25"
+    },
+    {
+      "id": "poet-2011",
+      "authority": "New England Journal of Medicine",
+      "title": "Azithromycin for prevention of exacerbations of COPD (Albert RK et al., N Engl J Med 2011;365(8):689-698; PMID 21864166)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/21864166/",
+      "publishedDate": "2011-08-25"
+    },
+    {
+      "id": "react-roflumilast-2015",
+      "authority": "The Lancet",
+      "title": "Effect of roflumilast on exacerbations in patients with severe COPD uncontrolled by combination therapy (REACT; Martinez FJ et al., Lancet 2015;385(9970):857-868; PMID 25684586)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/25684586/",
+      "publishedDate": "2015-01-22"
+    },
+    {
+      "id": "drummond-csi-pneumonie-2008",
+      "authority": "JAMA",
+      "title": "Inhaled corticosteroids in patients with stable chronic obstructive pulmonary disease: a systematic review and meta-analysis (Drummond MB et al., JAMA 2008;300(20):2407-2416; PMID 19033591)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/19033591/",
+      "publishedDate": "2008-11-26"
+    },
+    {
+      "id": "leuppi-2013",
+      "authority": "JAMA",
+      "title": "Short-term vs conventional glucocorticoid therapy in acute exacerbations of COPD (Leuppi JD et al., JAMA 2013;309(21):2223-2231; PMID 23695200)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/23695200/",
+      "publishedDate": "2013-05-21"
+    },
+    {
+      "id": "anthonisen-1987",
+      "authority": "Annals of Internal Medicine",
+      "title": "Antibiotic therapy in exacerbations of chronic obstructive pulmonary disease (Anthonisen NR et al., Ann Intern Med 1987;106(2):196-204; PMID 3492164)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/3492164/",
+      "publishedDate": "1987-02-01"
+    },
+    {
+      "id": "vollenweider-2018",
+      "authority": "Cochrane Database of Systematic Reviews",
+      "title": "Antibiotics for exacerbations of chronic obstructive pulmonary disease (Vollenweider DJ et al., Cochrane Database Syst Rev 2018;10:CD010257; PMID 30371937)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/30371937/",
+      "publishedDate": "2018-11-01"
+    },
+    {
+      "id": "lott-2016",
+      "authority": "New England Journal of Medicine",
+      "title": "A randomized trial of long-term oxygen for COPD with moderate desaturation (LOTT; N Engl J Med 2016;375(17):1617-1627; PMID 27783918)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/27783918/",
+      "publishedDate": "2016-10-27"
+    },
+    {
+      "id": "hot-hmv-2017",
+      "authority": "JAMA",
+      "title": "Effect of home noninvasive ventilation with oxygen therapy vs oxygen therapy alone on hospital readmission or death after an acute COPD exacerbation (Murphy PB et al., JAMA 2017;317(21):2177-2186; PMID 28528348)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/28528348/",
+      "publishedDate": "2017-05-21"
+    },
+    {
+      "id": "bts-oxygene-2017",
+      "authority": "British Thoracic Society / Thorax",
+      "title": "BTS guideline for oxygen use in adults in healthcare and emergency settings (O’Driscoll BR et al., Thorax 2017;72(Suppl 1):ii1-ii90; PMID 28507176)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/28507176/",
+      "publishedDate": "2017-06-01"
+    },
+    {
+      "id": "cochrane-readaptation-2016",
+      "authority": "Cochrane Database of Systematic Reviews",
+      "title": "Pulmonary rehabilitation following exacerbations of chronic obstructive pulmonary disease (Puhan MA et al., Cochrane Database Syst Rev 2016;12:CD005305; PMID 27930803)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/27930803/",
+      "publishedDate": "2016-12-09"
+    },
+    {
+      "id": "cochrane-opioides-2016",
+      "authority": "Cochrane Database of Systematic Reviews",
+      "title": "Opioids for the palliation of refractory breathlessness in adults with advanced disease and terminal illness (Barnes H et al., Cochrane Database Syst Rev 2016;3:CD011008; PMID 27030166)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/27030166/",
+      "publishedDate": "2016-03-31"
+    },
+    {
+      "id": "eagles-2016",
+      "authority": "The Lancet",
+      "title": "Neuropsychiatric safety and efficacy of varenicline, bupropion, and nicotine patch in smokers with and without psychiatric disorders (EAGLES; Anthenelli RM et al., Lancet 2016;387(10037):2507-2520; PMID 27116918)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/27116918/",
+      "publishedDate": "2016-05-21"
+    },
+    {
+      "id": "cochrane-varenicline-2016",
+      "authority": "Cochrane Database of Systematic Reviews",
+      "title": "Nicotine receptor partial agonists for smoking cessation (Cahill K et al., Cochrane Database Syst Rev 2016;5:CD006103; PMID 27158893)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/27158893/",
+      "publishedDate": "2016-05-09"
+    },
+    {
+      "id": "cytisinicline-orca2-2023",
+      "authority": "JAMA",
+      "title": "Cytisinicline for Smoking Cessation: A Randomized Clinical Trial (Benowitz NL et al., JAMA 2023;330(2):152-160; PMID 37432430)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/37432430/",
+      "publishedDate": "2023-07-11"
+    },
+    {
+      "id": "ats-professionnel-2003",
+      "authority": "American Thoracic Society",
+      "title": "ATS Statement: Occupational contribution to the burden of airway disease (Am J Respir Crit Care Med 2003;167(5):787-797; PMID 12598220)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/12598220/",
+      "publishedDate": "2003-02-15"
+    }
+  ],
+  "diagnosticCriteria": [
+    {
+      "id": "spirometrie-post-bronchodilatateur",
+      "category": "spirometrie-diagnostic",
+      "title": {
+        "fr": "Confirmation spirométrique d’une obstruction persistante",
+        "en": "Spirometric confirmation of persistent airflow obstruction"
+      },
+      "criteria": {
+        "fr": "Chez un adulte symptomatique (dyspnée, toux chronique, expectorations) avec exposition au tabac, à la biomasse ou à des agents professionnels, le diagnostic exige un rapport VEMS/CVF inférieur à 0,70 mesuré après bronchodilatateur de courte action, habituellement 10 à 15 minutes après 400 mcg de salbutamol.",
+        "en": "In a symptomatic adult (dyspnea, chronic cough, sputum) with tobacco, biomass, or occupational exposure, diagnosis requires a post-bronchodilator FEV1/FVC ratio below 0.70, usually measured 10 to 15 minutes after 400 mcg of salbutamol."
+      },
+      "labThresholds": {
+        "fr": "VEMS/CVF post-bronchodilatateur < 0,70 ; VEMS exprimé en pourcentage de la valeur prédite pour le grade de sévérité.",
+        "en": "Post-bronchodilator FEV1/FVC < 0.70; FEV1 reported as percent predicted to assign severity grade."
+      },
+      "clinicalNotes": {
+        "fr": "La confirmation doit être documentée au dossier avant d’instaurer un traitement d’entretien. Une spirométrie normale n’exclut pas une MPOC débutante ou une atteinte des petites voies aériennes; refaire l’examen si la suspicion clinique demeure forte.",
+        "en": "Document the confirmatory test before starting maintenance therapy. A normal spirometry does not exclude early COPD or small-airway disease; repeat testing when clinical suspicion remains high."
+      },
+      "citationRef": "gold-2025"
+    },
+    {
+      "id": "ratio-fixe-versus-lln",
+      "category": "spirometrie-diagnostic",
+      "title": {
+        "fr": "Seuil fixe de 0,70 ou limite inférieure de la normale",
+        "en": "Fixed 0.70 threshold versus lower limit of normal"
+      },
+      "criteria": {
+        "fr": "Le seuil fixe VEMS/CVF < 0,70 est simple et ancré dans les critères d’essais cliniques. Une interprétation fondée sur le z-score (rapport sous la 5e percentile des valeurs de référence GLI) réduit les faux positifs chez l’aîné et les faux négatifs chez l’adulte jeune de grande taille.",
+        "en": "The fixed FEV1/FVC < 0.70 cutoff is simple and embedded in trial criteria. A z-score interpretation (ratio below the fifth percentile of GLI reference values) reduces false positives in older adults and false negatives in tall young adults."
+      },
+      "clinicalNotes": {
+        "fr": "En pratique, consigner les deux lectures lorsque le rapport se situe entre la LLN et 0,70, surtout chez les 65 ans et plus ou devant une dyspnée disproportionnée. Le seuil retenu doit être mentionné dans la note clinique.",
+        "en": "In practice, document both interpretations when the ratio falls between the LLN and 0.70, especially above age 65 or with disproportionate dyspnea. State which threshold was applied in the clinical note."
+      },
+      "citationRef": "ers-ats-interpretation-2022"
+    },
+    {
+      "id": "qualite-spirometrie",
+      "category": "qualite-technique",
+      "title": {
+        "fr": "Critères de qualité et d’acceptabilité de la spirométrie",
+        "en": "Spirometry quality and acceptability criteria"
+      },
+      "criteria": {
+        "fr": "Obtenir au moins trois manœuvres acceptables, dont deux courbes reproductibles : les deux plus grands VEMS et les deux plus grandes CVF doivent différer de 150 mL ou moins. L’expiration doit durer au moins six secondes ou atteindre un plateau, avec un volume extrapolé acceptable.",
+        "en": "Obtain at least three acceptable maneuvers with two reproducible curves: the two largest FEV1 values and the two largest FVC values should differ by 150 mL or less. Exhalation should last at least six seconds or reach a plateau, with acceptable back-extrapolated volume."
+      },
+      "clinicalNotes": {
+        "fr": "Une technique médiocre produit des obstructurations fictives ou masque une restriction. En contexte de soins de première ligne, privilégier un appareil calibré, une position assise droite, un pince-nez et un technicien formé; consigner la qualité et le bronchodilatateur utilisé.",
+        "en": "Poor technique can create spurious obstruction or hide restriction. In primary care, use a calibrated device, upright posture, nose clip, and trained operator; record test quality and the bronchodilator administered."
+      },
+      "citationRef": "ats-ers-spirometrie-2019"
+    },
+    {
+      "id": "grades-vems-gold",
+      "category": "severite-spirometrique",
+      "title": {
+        "fr": "Grades spirométriques GOLD 1 à 4",
+        "en": "GOLD spirometric grades 1 to 4"
+      },
+      "criteria": {
+        "fr": "Chez une personne avec VEMS/CVF < 0,70, le grade dépend du VEMS post-bronchodilatateur : GOLD 1, 80 % ou plus de la valeur prédite; GOLD 2, 50 à 79 %; GOLD 3, 30 à 49 %; GOLD 4, moins de 30 %.",
+        "en": "In a person with FEV1/FVC < 0.70, the grade depends on post-bronchodilator FEV1: GOLD 1, 80% predicted or more; GOLD 2, 50–79%; GOLD 3, 30–49%; GOLD 4, less than 30%."
+      },
+      "labThresholds": {
+        "fr": "VEMS (% prédit) : >= 80 (GOLD 1), 50–79 (GOLD 2), 30–49 (GOLD 3), < 30 (GOLD 4).",
+        "en": "FEV1 (% predicted): >= 80 (GOLD 1), 50–79 (GOLD 2), 30–49 (GOLD 3), < 30 (GOLD 4)."
+      },
+      "clinicalNotes": {
+        "fr": "Le grade décrit la sévérité physiologique et ne dicte pas à lui seul le traitement inhalé : les groupes ABE et le fardeau symptomatique guident l’intensification. Un VEMS < 50 % reste un repère utile pour l’oxygénothérapie, la réadaptation et le risque d’exacerbation.",
+        "en": "The grade describes physiologic severity and does not by itself dictate inhaled therapy: ABE groups and symptom burden drive escalation. FEV1 < 50% remains a useful marker for oxygen assessment, rehabilitation, and exacerbation risk."
+      },
+      "citationRef": "gold-2025"
+    },
+    {
+      "id": "groupes-abe",
+      "category": "classification-symptomes-risque",
+      "title": {
+        "fr": "Groupes ABE : symptômes et antécédents d’exacerbation",
+        "en": "ABE groups: symptoms and exacerbation history"
+      },
+      "criteria": {
+        "fr": "Groupe A : peu de symptômes (CAT < 10 ou mMRC 0–1) et aucune exacerbation modérée ou sévère dans l’année. Groupe B : symptômes plus marqués (CAT >= 10 ou mMRC >= 2) sans exacerbation. Groupe E : au moins deux exacerbations modérées, ou au moins une exacerbation ayant mené à l’urgence ou à l’hospitalisation.",
+        "en": "Group A: few symptoms (CAT < 10 or mMRC 0–1) and no moderate or severe exacerbation in the past year. Group B: more symptoms (CAT >= 10 or mMRC >= 2) without exacerbations. Group E: at least two moderate exacerbations, or at least one leading to the emergency department or hospitalization."
+      },
+      "clinicalNotes": {
+        "fr": "Le groupe E remplace les anciens groupes C et D. Compter les exacerbations traitées par corticostéroïdes oraux, antibiotiques ou visite à l’urgence, et les consigner annuellement au dossier.",
+        "en": "Group E replaces the former C and D groups. Count exacerbations treated with oral corticosteroids, antibiotics, or an emergency visit, and record the annual tally in the chart."
+      },
+      "citationRef": "gold-2025"
+    },
+    {
+      "id": "symptomes-cat-mmrc",
+      "category": "evaluation-symptomes",
+      "title": {
+        "fr": "Mesure standardisée des symptômes : CAT et mMRC",
+        "en": "Standardized symptom measurement: CAT and mMRC"
+      },
+      "criteria": {
+        "fr": "Utiliser le questionnaire CAT (huit items, score 0 à 40) et l’échelle de dyspnée mMRC (0 à 4). Un CAT de 10 ou plus, ou un mMRC de 2 ou plus, correspond à un fardeau symptomatique élevé justifiant une évaluation thérapeutique.",
+        "en": "Use the CAT questionnaire (eight items, score 0–40) and the mMRC dyspnea scale (0–4). A CAT of 10 or more, or an mMRC of 2 or more, indicates a high symptom burden that warrants therapeutic review."
+      },
+      "clinicalNotes": {
+        "fr": "Ces outils sont sensibles au changement et facilitent la décision partagée. Les répéter avant et après chaque modification majeure; un score stable avec une consommation croissante de bronchodilatateur de secours signale une dégradation.",
+        "en": "These tools are responsive to change and support shared decision-making. Repeat them before and after each major change; a stable score with rising rescue bronchodilator use signals deterioration."
+      },
+      "citationRef": "cts-mpoc-2023"
+    },
+    {
+      "id": "depistage-alpha-1-antitrypsine",
+      "category": "etiologie-genetique",
+      "title": {
+        "fr": "Dépistage du déficit en alpha-1 antitrypsine",
+        "en": "Alpha-1 antitrypsin deficiency testing"
+      },
+      "criteria": {
+        "fr": "Doser l’alpha-1 antitrypsine sérique au moins une fois chez toute personne atteinte de MPOC, et en priorité avant 45 ans, en cas d’emphysème basilaire, d’antécédents familiaux, d’atteinte hépatique inexpliquée ou d’une MPOC chez un non-fumeur. Confirmer un résultat abaissé par phénotypage ou génotypage.",
+        "en": "Measure serum alpha-1 antitrypsin at least once in every person with COPD, prioritizing those under 45, with basilar emphysema, family history, unexplained liver disease, or COPD in a never-smoker. Confirm a low result with phenotyping or genotyping."
+      },
+      "labThresholds": {
+        "fr": "Valeur seuil usuelle : alpha-1 antitrypsine < 0,57 g/L (11 µM) évoque un déficit; phénotypes à risque surtout ZZ et SZ.",
+        "en": "Common threshold: alpha-1 antitrypsin < 0.57 g/L (11 µM) suggests deficiency; highest-risk phenotypes are ZZ and SZ."
+      },
+      "clinicalNotes": {
+        "fr": "Un déficit confirmé justifie une consultation en pneumologie (évaluation de l’augmentation thérapeutique, dépistage familial, conseils génétiques) et une vigilance hépatique. Aucun traitement inhalé spécifique ne remplace l’arrêt du tabac.",
+        "en": "A confirmed deficiency warrants pulmonology referral (augmentation therapy assessment, family screening, genetic counseling) and liver surveillance. No inhaled therapy substitutes for smoking cessation."
+      },
+      "citationRef": "ats-ers-aat-2003"
+    },
+    {
+      "id": "diagnostic-differentiel",
+      "category": "diagnostic-differentiel",
+      "title": {
+        "fr": "Distinguer la MPOC de l’asthme, de l’insuffisance cardiaque et des bronchectasies",
+        "en": "Distinguishing COPD from asthma, heart failure, and bronchiectasis"
+      },
+      "criteria": {
+        "fr": "Évoquer l’asthme devant un début dans l’enfance, une atopie, une variabilité diurne marquée ou une réversibilité importante; l’insuffisance cardiaque devant des crépitants, une orthopnée ou un NT-proBNP élevé; les bronchectasies devant des expectorations purulentes quotidiennes ou des infections répétées.",
+        "en": "Consider asthma with childhood onset, atopy, marked diurnal variability, or large reversibility; heart failure with crackles, orthopnea, or elevated NT-proBNP; bronchiectasis with daily purulent sputum or recurrent infections."
+      },
+      "clinicalNotes": {
+        "fr": "Demander une radiographie pulmonaire au diagnostic; une tomodensitométrie est utile si bronchectasies, nodules, suspicion de cancer ou discordance clinico-fonctionnelle. La coexistence asthme-MPOC (ACO) est fréquente et justifie souvent une composante corticoïde inhalée.",
+        "en": "Obtain a chest radiograph at diagnosis; CT is useful for bronchiectasis, nodules, suspected cancer, or clinical-functional discordance. Asthma-COPD overlap is common and often justifies an inhaled corticosteroid component."
+      },
+      "citationRef": "nice-ng115"
+    },
+    {
+      "id": "definition-eampoc",
+      "category": "exacerbation",
+      "title": {
+        "fr": "Définition et gradation d’une exacerbation (EAMPOC)",
+        "en": "Definition and severity grading of an exacerbation (AECOPD)"
+      },
+      "criteria": {
+        "fr": "Une EAMPOC est une aggravation aiguë de la dyspnée, de la toux ou des expectorations dépassant les variations quotidiennes, durant depuis plus de 48 heures et moins de 14 jours. Elle est légère (bronchodilatateur de secours seulement), modérée (corticostéroïdes oraux ou antibiotiques) ou sévère (urgence ou hospitalisation).",
+        "en": "An AECOPD is an acute worsening of dyspnea, cough, or sputum beyond usual daily variation, lasting more than 48 hours and less than 14 days. It is mild (rescue bronchodilator only), moderate (oral corticosteroids or antibiotics), or severe (emergency visit or hospitalization)."
+      },
+      "clinicalNotes": {
+        "fr": "La fièvre est inhabituelle dans une EAMPOC bactérienne et doit faire rechercher une pneumonie ou une autre cause. Toujours évoquer une embolie pulmonaire, un pneumothorax, une arythmie ou une insuffisance cardiaque décompensée devant une aggravation atypique.",
+        "en": "Fever is unusual in bacterial AECOPD and should prompt evaluation for pneumonia or another cause. Always consider pulmonary embolism, pneumothorax, arrhythmia, or decompensated heart failure when worsening is atypical."
+      },
+      "citationRef": "ers-ats-eampoc-2017"
+    },
+    {
+      "id": "bilan-exacerbation",
+      "category": "exacerbation",
+      "title": {
+        "fr": "Évaluation initiale et examens lors d’une exacerbation",
+        "en": "Initial assessment and testing during an exacerbation"
+      },
+      "criteria": {
+        "fr": "Évaluer la gravité clinique, la fréquence respiratoire, la saturation, la capacité à parler et à manger, l’état mental et les comorbidités. Une gazométrie artérielle est indiquée si VEMS < 50 %, saturation basse, somnolence ou suspicion d’hypercapnie; la radiographie pulmonaire recherche une pneumonie.",
+        "en": "Assess clinical severity, respiratory rate, saturation, ability to speak and eat, mental status, and comorbidities. Arterial blood gases are indicated if FEV1 < 50%, low saturation, drowsiness, or suspected hypercapnia; chest radiography screens for pneumonia."
+      },
+      "clinicalNotes": {
+        "fr": "Une culture d’expectorations n’est pas systématique en ambulatoire; la réserver aux échecs, aux exacerbations répétées, aux bronchectasies ou à un risque de Pseudomonas. La troponine et le NT-proBNP aident à trancher une composante cardiaque.",
+        "en": "Sputum culture is not routine in outpatients; reserve it for treatment failure, repeated exacerbations, bronchiectasis, or Pseudomonas risk. Troponin and NT-proBNP help identify a cardiac contribution."
+      },
+      "citationRef": "inesss-eampoc-guo"
+    },
+    {
+      "id": "indication-spirometrie",
+      "category": "acces-diagnostic",
+      "title": {
+        "fr": "Quand demander une spirométrie pré et post-bronchodilatateur",
+        "en": "When to order pre- and post-bronchodilator spirometry"
+      },
+      "criteria": {
+        "fr": "Demander l’examen devant des symptômes évocateurs (dyspnée d’effort persistante, toux chronique, expectorations, sifflements) associés à un tabagisme, une exposition professionnelle ou environnementale, ou des infections respiratoires répétées. Au Québec, l’initiation de la spirométrie peut être encadrée par un protocole médical national et une ordonnance collective; vérifier l’application locale.",
+        "en": "Order testing for suggestive symptoms (persistent exertional dyspnea, chronic cough, sputum, wheeze) combined with smoking, occupational or environmental exposure, or recurrent respiratory infections. In Québec, spirometry initiation may be governed by a national medical protocol and a collective prescription; verify local applicability."
+      },
+      "clinicalNotes": {
+        "fr": "Ne pas retarder l’examen chez un patient symptomatique au motif d’un essai thérapeutique. Un résultat normal avec forte suspicion justifie une répétition ou une épreuve de provocation, et une orientation médicale si le tableau évolue.",
+        "en": "Do not delay testing in a symptomatic patient for the sake of an empirical treatment trial. A normal result with high suspicion warrants repeat testing or provocation testing, and medical referral if the picture evolves."
+      },
+      "citationRef": "inesss-spirometrie-pmn"
+    },
+    {
+      "id": "valeurs-reference-gli",
+      "category": "spirometrie-diagnostic",
+      "title": {
+        "fr": "Valeurs de référence multiethniques et pourcentage prédit",
+        "en": "Multi-ethnic reference values and percent predicted"
+      },
+      "criteria": {
+        "fr": "Calculer le VEMS et la CVF en pourcentage des valeurs prédites à partir d’équations de référence contemporaines (GLI 2012), qui tiennent compte de l’âge, du sexe, de la taille et de l’origine ethnique déclarée, plutôt que d’une valeur fixe de 80 %.",
+        "en": "Calculate FEV1 and FVC as percent predicted using contemporary reference equations (GLI 2012), which account for age, sex, height, and self-reported ethnicity, rather than a fixed 80% threshold."
+      },
+      "labThresholds": {
+        "fr": "Grade GOLD basé sur le VEMS en % prédit; un z-score < -1,645 correspond à la limite inférieure de la normale.",
+        "en": "GOLD grade based on FEV1 % predicted; a z-score < -1.645 corresponds to the lower limit of normal."
+      },
+      "clinicalNotes": {
+        "fr": "Choisir la même équation de référence au suivi afin de comparer des mesures comparables; documenter l’équation utilisée dans le rapport de spirométrie.",
+        "en": "Use the same reference equation across follow-up so measurements remain comparable; document the equation used in the spirometry report."
+      },
+      "citationRef": "gli-2012"
+    },
+    {
+      "id": "criteres-anthonisen-antibiotiques",
+      "category": "exacerbation",
+      "title": {
+        "fr": "Critères cliniques d’une exacerbation bactérienne probable",
+        "en": "Clinical criteria for a probable bacterial exacerbation"
+      },
+      "criteria": {
+        "fr": "Retenir trois symptômes cardinaux : augmentation de la purulence des expectorations, augmentation du volume des expectorations et augmentation de la dyspnée. Une antibiothérapie est raisonnable lorsque les trois sont présents, ou lorsque deux sont présents dont la purulence, surtout si l’état est plus grave.",
+        "en": "Consider three cardinal symptoms: increased sputum purulence, increased sputum volume, and increased dyspnea. Antibiotic therapy is reasonable when all three are present, or when two are present including purulence, especially in more severe illness."
+      },
+      "clinicalNotes": {
+        "fr": "La purulence isolée ne suffit pas toujours; l’absence de purulence rend une origine bactérienne peu probable. La protéine C-réactive peut appuyer la décision sans remplacer l’évaluation clinique. Tenir compte des cultures antérieures, des antibiotiques récents et des facteurs de risque de Pseudomonas.",
+        "en": "Purulence alone is not always sufficient, and its absence makes a bacterial cause unlikely. C-reactive protein may support the decision without replacing clinical assessment. Consider prior cultures, recent antibiotics, and Pseudomonas risk factors."
+      },
+      "citationRef": "anthonisen-1987"
+    }
+  ],
+  "therapeuticTargets": [
+    {
+      "id": "abstinence-tabagique",
+      "population": {
+        "fr": "Toute personne atteinte de MPOC qui fume ou vapote",
+        "en": "Every person with COPD who smokes or vapes"
+      },
+      "parameter": {
+        "fr": "Statut tabagique et exposition à la fumée",
+        "en": "Smoking status and smoke exposure"
+      },
+      "targetRange": {
+        "fr": "Abstinence complète et durable, validée à chaque rencontre, avec exposition résiduelle nulle (domicile et véhicule sans fumée)",
+        "en": "Complete, sustained abstinence verified at every encounter, with no residual exposure (smoke-free home and vehicle)"
+      },
+      "rationale": {
+        "fr": "L’arrêt du tabac est la seule intervention démontrée pour ralentir le déclin du VEMS et réduire la mortalité; il potentialise les bénéfices des bronchodilatateurs et diminue les exacerbations. Chaque contact clinique doit inclure une offre de soutien.",
+        "en": "Smoking cessation is the only intervention proven to slow FEV1 decline and reduce mortality; it amplifies bronchodilator benefits and lowers exacerbation rates. Every clinical contact should include an offer of support."
+      },
+      "citationRef": "cts-mpoc-2023"
+    },
+    {
+      "id": "controle-symptomatique-cat",
+      "population": {
+        "fr": "MPOC stable sous traitement d’entretien",
+        "en": "Stable COPD on maintenance therapy"
+      },
+      "parameter": {
+        "fr": "Fardeau symptomatique (CAT, mMRC) et consommation de bronchodilatateur de secours",
+        "en": "Symptom burden (CAT, mMRC) and rescue bronchodilator use"
+      },
+      "targetRange": {
+        "fr": "CAT < 10 et mMRC 0–1; à défaut, amélioration d’au moins 2 points du CAT et diminution du recours au secours",
+        "en": "CAT < 10 and mMRC 0–1; otherwise a CAT improvement of at least 2 points and reduced rescue use"
+      },
+      "rationale": {
+        "fr": "Un CAT de 10 ou plus ou un mMRC de 2 ou plus identifie les patients chez qui la double bronchodilatation ou la trithérapie procure un bénéfice cliniquement perceptible. Une amélioration de 2 points dépasse la variabilité de mesure.",
+        "en": "A CAT of 10 or more or mMRC of 2 or more identifies patients likely to perceive benefit from dual bronchodilation or triple therapy. A 2-point improvement exceeds measurement variability."
+      },
+      "citationRef": "cts-mpoc-2023"
+    },
+    {
+      "id": "prevention-exacerbations",
+      "population": {
+        "fr": "MPOC avec antécédent d’exacerbation ou groupe E",
+        "en": "COPD with prior exacerbation or group E"
+      },
+      "parameter": {
+        "fr": "Nombre d’exacerbations modérées et sévères sur 12 mois",
+        "en": "Number of moderate and severe exacerbations over 12 months"
+      },
+      "targetRange": {
+        "fr": "Aucune exacerbation sévère (urgence ou hospitalisation) et réduction des exacerbations modérées après optimisation",
+        "en": "No severe exacerbation (emergency visit or hospitalization) and fewer moderate exacerbations after optimization"
+      },
+      "rationale": {
+        "fr": "Chaque exacerbation accélère la perte de fonction pulmonaire et majore la mortalité post-hospitalisation. La trithérapie inhalée, le roflumilast et l’azithromycine ont démontré une réduction des exacerbations dans des populations ciblées.",
+        "en": "Each exacerbation accelerates lung function loss and increases post-discharge mortality. Single-inhaler triple therapy, roflumilast, and azithromycin reduce exacerbations in selected populations."
+      },
+      "citationRef": "gold-2025"
+    },
+    {
+      "id": "cible-oxygenation-exacerbation",
+      "population": {
+        "fr": "Exacerbation de MPOC avec risque d’hypercapnie",
+        "en": "COPD exacerbation at risk of hypercapnia"
+      },
+      "parameter": {
+        "fr": "Saturation pulsée à l’oxymètre et gazométrie si disponible",
+        "en": "Pulse oximetry saturation and blood gases when available"
+      },
+      "targetRange": {
+        "fr": "SpO2 entre 88 % et 92 % (PaO2 visée d’environ 60 mmHg), en titrant l’oxygène plutôt qu’en administrant un débit fixe élevé",
+        "en": "SpO2 between 88% and 92% (target PaO2 about 60 mmHg), titrating oxygen rather than giving a fixed high flow"
+      },
+      "rationale": {
+        "fr": "Une oxygénothérapie excessive aggrave l’hypercapnie et peut provoquer une narcose au CO2 chez les patients dépendants de leur drive hypoxique. Une titration avec cible basse réduit le risque d’hypercapnie grave et d’admission aux soins intensifs.",
+        "en": "Excess oxygen worsens hypercapnia and can cause CO2 narcosis in patients dependent on hypoxic drive. Titration to a lower target reduces the risk of severe hypercapnia and intensive care admission."
+      },
+      "citationRef": "bts-oxygene-2017"
+    },
+    {
+      "id": "critere-oxygene-long-terme",
+      "population": {
+        "fr": "MPOC stable avec hypoxémie chronique documentée",
+        "en": "Stable COPD with documented chronic hypoxemia"
+      },
+      "parameter": {
+        "fr": "PaO2 ou SpO2 au repos, répétée à distance d’une exacerbation",
+        "en": "Resting PaO2 or SpO2, repeated away from an exacerbation"
+      },
+      "targetRange": {
+        "fr": "PaO2 <= 55 mmHg ou SpO2 <= 88 %, ou PaO2 56–59 mmHg avec polycythémie, hypertension pulmonaire ou œdème; au moins 15 heures par jour",
+        "en": "PaO2 <= 55 mmHg or SpO2 <= 88%, or PaO2 56–59 mmHg with polycythemia, pulmonary hypertension, or edema; at least 15 hours per day"
+      },
+      "rationale": {
+        "fr": "L’oxygénothérapie prolongée améliore la survie chez les patients sévèrement hypoxémiques; elle n’est pas indiquée pour une désaturation modérée isolée et doit être réévaluée à distance de toute exacerbation.",
+        "en": "Long-term oxygen improves survival in severely hypoxemic patients; it is not indicated for isolated moderate desaturation and must be reassessed away from any exacerbation."
+      },
+      "citationRef": "gold-2025"
+    },
+    {
+      "id": "technique-inhalation",
+      "population": {
+        "fr": "Tout patient utilisant un dispositif inhalé",
+        "en": "Any patient using an inhaled device"
+      },
+      "parameter": {
+        "fr": "Technique observée, débit inspiratoire, adhésion et adéquation du dispositif",
+        "en": "Observed technique, inspiratory flow, adherence, and device fit"
+      },
+      "targetRange": {
+        "fr": "Technique correcte démontrée à chaque visite, dispositif compatible avec la dextérité et la force inspiratoire, adhésion >= 80 % des doses",
+        "en": "Correct technique demonstrated at every visit, device compatible with dexterity and inspiratory effort, adherence >= 80% of doses"
+      },
+      "rationale": {
+        "fr": "Une technique inadéquate ou un débit inspiratoire insuffisant pour un inhalateur à poudre sèche explique une part importante des échecs thérapeutiques attribués à tort à la molécule.",
+        "en": "Poor technique or insufficient inspiratory flow for a dry-powder inhaler explains many treatment failures wrongly attributed to the molecule."
+      },
+      "citationRef": "inesss-mpoc-outils"
+    },
+    {
+      "id": "readaptation-post-exacerbation",
+      "population": {
+        "fr": "Patient hospitalisé ou traité pour une EAMPOC",
+        "en": "Patient hospitalized or treated for an AECOPD"
+      },
+      "parameter": {
+        "fr": "Orientation vers la réadaptation pulmonaire et niveau d’activité physique",
+        "en": "Referral to pulmonary rehabilitation and physical activity level"
+      },
+      "targetRange": {
+        "fr": "Référence à la réadaptation dans les 4 semaines suivant l’exacerbation, puis programme supervisé d’au moins 6 à 8 semaines",
+        "en": "Referral to pulmonary rehabilitation within 4 weeks of the exacerbation, then a supervised program of at least 6 to 8 weeks"
+      },
+      "rationale": {
+        "fr": "La réadaptation amorcée tôt après une exacerbation réduit les réadmissions et améliore la dyspnée et la qualité de vie; l’effet est supérieur chez les patients les plus symptomatiques.",
+        "en": "Rehabilitation started early after an exacerbation reduces readmissions and improves dyspnea and quality of life; the benefit is greatest in the most symptomatic patients."
+      },
+      "citationRef": "cochrane-readaptation-2016"
+    },
+    {
+      "id": "antibiotherapie-justifiee",
+      "population": {
+        "fr": "Exacerbation de MPOC sans purulence des expectorations",
+        "en": "COPD exacerbation without sputum purulence"
+      },
+      "parameter": {
+        "fr": "Décision de prescrire un antibiotique",
+        "en": "Decision to prescribe an antibiotic"
+      },
+      "targetRange": {
+        "fr": "Aucune antibiothérapie en l’absence de purulence; réserver l’antibiotique aux exacerbations bactériennes probables ou aux patients graves",
+        "en": "No antibiotic when purulence is absent; reserve antibiotics for probable bacterial exacerbations or severe illness"
+      },
+      "rationale": {
+        "fr": "La revue Cochrane montre un bénéfice surtout chez les patients plus graves ou hospitalisés, alors que l’usage large favorise la résistance et les effets indésirables. La décision doit reposer sur les symptômes, la gravité et les cultures antérieures.",
+        "en": "The Cochrane review shows benefit mainly in sicker or hospitalized patients, whereas broad use promotes resistance and adverse effects. The decision should rest on symptoms, severity, and prior cultures."
+      },
+      "citationRef": "vollenweider-2018"
+    }
+  ],
+  "pharmacotherapyOptions": [
+    {
+      "id": "tiotropium",
+      "drugClass": {
+        "fr": "Antimuscarinique à longue action (AMPA), bronchodilatateur de première intention",
+        "en": "Long-acting muscarinic antagonist (LAMA), first-line bronchodilator"
+      },
+      "medicationInn": "Tiotropium",
+      "brandExamplesCanada": [
+        "Spiriva HandiHaler",
+        "Spiriva Respimat"
+      ],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "18 mcg, une inhalation par jour avec le HandiHaler (capsule perforée dans le dispositif), ou 2,5 mcg, deux bouffées par jour avec le Respimat.",
+        "en": "18 mcg once daily by HandiHaler (capsule pierced inside the device), or 2.5 mcg two puffs once daily by Respimat."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Même dose en entretien; maximum 18 mcg/jour (HandiHaler) ou 5 mcg/jour (Respimat). Ne pas doubler la dose en cas d’oubli.",
+        "en": "Same dose for maintenance; maximum 18 mcg/day (HandiHaler) or 5 mcg/day (Respimat). Do not double the dose after a missed administration."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration : dose fixe quotidienne. Réévaluer symptômes, technique et tolérance après 4 à 8 semaines, puis ajouter un BALA si la dyspnée persiste.",
+        "en": "No titration: fixed daily dose. Reassess symptoms, technique, and tolerability after 4 to 8 weeks, then add a LABA if dyspnea persists."
+      },
+      "renalAdjustment": {
+        "fr": "Excrétion rénale minime; prudence et surveillance clinique si clairance < 30 mL/min, sans schéma posologique alternatif établi.",
+        "en": "Minimal renal excretion; use clinical caution and monitoring if CrCl < 30 mL/min, with no established alternative dosing schedule."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement hépatique requis selon les monographies; surveiller les effets anticholinergiques en cirrhose avancée.",
+        "en": "No hepatic dose adjustment per product monographs; monitor anticholinergic effects in advanced cirrhosis."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité au tiotropium, à l’ipratropium ou à l’atropine; ne convient pas au soulagement d’une dyspnée aiguë. Prudence en glaucome à angle fermé et en rétention urinaire.",
+        "en": "Hypersensitivity to tiotropium, ipratropium, or atropine; not for relief of acute dyspnea. Caution in narrow-angle glaucoma and urinary retention."
+      },
+      "adverseEffects": {
+        "fr": "Bouche sèche, pharyngite, constipation, dyspepsie, dysurie, vision floue, céphalées; rares réactions d’hypersensibilité et bronchospasme paradoxal.",
+        "en": "Dry mouth, pharyngitis, constipation, dyspepsia, dysuria, blurred vision, headache; rare hypersensitivity reactions and paradoxic bronchospasm."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (HandiHaler et Respimat). Inscription variable selon la liste provinciale et le régime privé; vérifier le statut RAMQ et la couverture avant de changer de dispositif.",
+        "en": "Marketed in Canada (HandiHaler and Respimat). Listing varies by provincial formulary and private plan; verify RAMQ status and coverage before switching devices."
+      },
+      "clinicalPearls": {
+        "fr": "Réduit les exacerbations et améliore la dyspnée et la qualité de vie (UPLIFT). La capsule ne doit jamais être avalée; le dispositif doit être rincé et séché, et le patient doit expirer avant une inspiration forte et prolongée.",
+        "en": "Reduces exacerbations and improves dyspnea and quality of life (UPLIFT). The capsule must never be swallowed; the device must be rinsed and air-dried, and the patient should exhale before a strong, prolonged inhalation."
+      },
+      "citationRef": "uplift-2008"
+    },
+    {
+      "id": "umeclidinium",
+      "drugClass": {
+        "fr": "Antimuscarinique à longue action (AMPA) en inhalateur à poudre sèche",
+        "en": "Long-acting muscarinic antagonist (LAMA) dry-powder inhaler"
+      },
+      "medicationInn": "Umeclidinium",
+      "brandExamplesCanada": [
+        "Incruse Ellipta"
+      ],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "62,5 mcg, une inhalation par jour, à la même heure chaque jour.",
+        "en": "62.5 mcg, one inhalation once daily at the same time each day."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "62,5 mcg une fois par jour; maximum 62,5 mcg/jour. Ne pas cumuler deux AMPA d’entretien.",
+        "en": "62.5 mcg once daily; maximum 62.5 mcg/day. Do not combine two maintenance LAMAs."
+      },
+      "titrationGuidance": {
+        "fr": "Dose fixe; aucune titration. Vérifier la technique avec l’Ellipta (ouverture du capuchon, expiration, inspiration profonde, retenue de souffle) et la satisfaction après 4 à 8 semaines.",
+        "en": "Fixed dose; no titration. Verify Ellipta technique (open cover, exhale, deep inhalation, breath hold) and symptom response after 4 to 8 weeks."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement nécessaire chez l’insuffisant rénal léger à modéré; données limitées en insuffisance rénale sévère.",
+        "en": "No adjustment needed in mild to moderate renal impairment; limited data in severe renal impairment."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement requis en insuffisance hépatique légère à modérée; prudence en atteinte sévère.",
+        "en": "No adjustment required in mild to moderate hepatic impairment; caution in severe impairment."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité à l’uméclidinium ou aux excipients (lactose); exacerbation aiguë nécessitant un bronchodilatateur de secours.",
+        "en": "Hypersensitivity to umeclidinium or excipients (lactose); acute exacerbation requiring a rescue bronchodilator."
+      },
+      "adverseEffects": {
+        "fr": "Bouche sèche, nasopharyngite, toux, constipation, arthralgie; effets anticholinergiques systémiques rares mais possibles chez l’aîné.",
+        "en": "Dry mouth, nasopharyngitis, cough, constipation, arthralgia; systemic anticholinergic effects are uncommon but possible in older adults."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada. Couverture variable selon la liste provinciale; souvent disponible en association fixe avec le vilantérol, ce qui simplifie le régime.",
+        "en": "Marketed in Canada. Coverage varies by provincial formulary; often available as a fixed combination with vilanterol, which simplifies the regimen."
+      },
+      "clinicalPearls": {
+        "fr": "Une seule inhalation quotidienne favorise l’adhésion. Chez un patient déjà sous AMPA, ne pas ajouter un second AMPA : passer plutôt à une association AMPA+BALA si les symptômes persistent.",
+        "en": "A single daily inhalation supports adherence. In a patient already taking a LAMA, do not add a second LAMA: step up to a LAMA+LABA combination if symptoms persist."
+      },
+      "citationRef": "gold-2025"
+    },
+    {
+      "id": "glycopyrronium",
+      "drugClass": {
+        "fr": "Antimuscarinique à longue action (AMPA) en capsule pour inhalateur",
+        "en": "Long-acting muscarinic antagonist (LAMA) capsule inhaler"
+      },
+      "medicationInn": "Glycopyrronium",
+      "brandExamplesCanada": [
+        "Seebri Breezhaler",
+        "Ultibro Breezhaler (avec indacatérol)"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "50 mcg, une inhalation par jour avec le Breezhaler.",
+        "en": "50 mcg, one inhalation once daily with the Breezhaler."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "50 mcg une fois par jour; maximum 50 mcg/jour en monothérapie.",
+        "en": "50 mcg once daily; maximum 50 mcg/day as monotherapy."
+      },
+      "titrationGuidance": {
+        "fr": "Dose fixe. Le Breezhaler exige une inspiration rapide et forte : vérifier le débit inspiratoire, surtout chez l’aîné fragile ou en dyspnée sévère.",
+        "en": "Fixed dose. The Breezhaler requires a rapid, forceful inhalation: verify inspiratory flow, especially in frail older adults or severe dyspnea."
+      },
+      "renalAdjustment": {
+        "fr": "Prudence si clairance < 30 mL/min; accumulation possible et effets anticholinergiques majorés.",
+        "en": "Use caution if CrCl < 30 mL/min; accumulation and enhanced anticholinergic effects are possible."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement formel; surveiller la tolérance en insuffisance hépatique modérée à sévère.",
+        "en": "No formal adjustment; monitor tolerability in moderate to severe hepatic impairment."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité au glycopyrronium ou au lactose; glaucome à angle fermé non maîtrisé et rétention urinaire significative exigent une évaluation préalable.",
+        "en": "Hypersensitivity to glycopyrronium or lactose; uncontrolled narrow-angle glaucoma and significant urinary retention require prior assessment."
+      },
+      "adverseEffects": {
+        "fr": "Bouche sèche, sinusite, rhinopharyngite, constipation, dysurie; rare bronchospasme paradoxal.",
+        "en": "Dry mouth, sinusitis, nasopharyngitis, constipation, dysuria; rare paradoxic bronchospasm."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada, surtout en association avec l’indacatérol. Vérifier la couverture provinciale, car l’accès à la monothérapie est plus restreint que celui du tiotropium.",
+        "en": "Marketed in Canada, mainly combined with indacaterol. Check provincial coverage, since access to monotherapy is more restricted than for tiotropium."
+      },
+      "clinicalPearls": {
+        "fr": "Les capsules ne se prennent pas par la bouche : elles doivent être percées dans le dispositif. Un bruit net et une poudre résiduelle nulle confirment une inhalation complète.",
+        "en": "Capsules are not swallowed: they must be pierced inside the device. A clear click and no residual powder confirm a complete inhalation."
+      },
+      "citationRef": "gold-2025"
+    },
+    {
+      "id": "salbutamol",
+      "drugClass": {
+        "fr": "Bêta-2-agoniste à courte action (BACA), bronchodilatateur de secours",
+        "en": "Short-acting beta-2 agonist (SABA), rescue bronchodilator"
+      },
+      "medicationInn": "Salbutamol",
+      "brandExamplesCanada": [
+        "Ventolin HFA",
+        "Airomir",
+        "salbutamol générique"
+      ],
+      "therapyRole": "adjunct",
+      "startingDose": {
+        "fr": "100 mcg par bouffée : 1 à 2 bouffées au besoin, aux 4 à 6 heures, idéalement avec une chambre d’espacement.",
+        "en": "100 mcg per puff: 1 to 2 puffs as needed every 4 to 6 hours, ideally with a valved holding chamber."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Usage au besoin seulement. Une consommation régulière de plus de 8 bouffées par jour, ou une hausse soudaine, impose une réévaluation.",
+        "en": "As-needed use only. Regular use above 8 puffs per day, or an abrupt increase, requires reassessment."
+      },
+      "titrationGuidance": {
+        "fr": "Ne pas titrer à la hausse sans revoir le traitement d’entretien : une demande croissante de secours signale une maladie mal maîtrisée ou une exacerbation débutante.",
+        "en": "Do not escalate without reviewing maintenance therapy: rising rescue need signals poorly controlled disease or an emerging exacerbation."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal nécessaire pour un usage intermittent.",
+        "en": "No renal adjustment needed for intermittent use."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement hépatique nécessaire.",
+        "en": "No hepatic adjustment needed."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité au salbutamol; prudence en tachyarythmie, cardiomyopathie obstructive, hyperthyroïdie et diabète non équilibré.",
+        "en": "Hypersensitivity to salbutamol; caution in tachyarrhythmia, obstructive cardiomyopathy, hyperthyroidism, and poorly controlled diabetes."
+      },
+      "adverseEffects": {
+        "fr": "Tremblements fins, tachycardie, palpitations, céphalées, nervosité, hypokaliémie et hyperglycémie transitoires à forte dose.",
+        "en": "Fine tremor, tachycardia, palpitations, headache, nervousness, and transient hypokalemia or hyperglycemia at high doses."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Large disponibilité au Canada (aérosol-doseur, solutions pour nébulisation, génériques); généralement couvert par les régimes publics.",
+        "en": "Widely available in Canada (metered-dose inhaler, nebulizer solutions, generics); generally covered by public plans."
+      },
+      "clinicalPearls": {
+        "fr": "Chez un patient sous AMPA d’entretien, utiliser le salbutamol seul comme secours afin d’éviter une exposition anticholinergique supplémentaire par l’ipratropium.",
+        "en": "In a patient on maintenance LAMA therapy, use salbutamol alone as rescue to avoid additional anticholinergic exposure from ipratropium."
+      },
+      "citationRef": "gold-2025"
+    },
+    {
+      "id": "formoterol",
+      "drugClass": {
+        "fr": "Bêta-2-agoniste à longue action (BALA) à début rapide",
+        "en": "Long-acting beta-2 agonist (LABA) with rapid onset"
+      },
+      "medicationInn": "Formoterol",
+      "brandExamplesCanada": [
+        "Foradil",
+        "Oxeze Turbuhaler",
+        "Symbicort Turbuhaler (avec budésonide)"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "12 mcg par inhalation, deux fois par jour (Aerolizer), ou 6 à 12 mcg deux fois par jour avec l’Oxeze.",
+        "en": "12 mcg per inhalation twice daily (Aerolizer), or 6 to 12 mcg twice daily with Oxeze."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "12 mcg deux fois par jour en entretien; maximum 24 mcg/jour en monothérapie. La forme à 12 mcg n’est pas destinée à un usage à la demande isolé.",
+        "en": "12 mcg twice daily for maintenance; maximum 24 mcg/day as monotherapy. The 12 mcg formulation is not intended for stand-alone as-needed use."
+      },
+      "titrationGuidance": {
+        "fr": "Dose fixe; réévaluer après 4 à 8 semaines. En monothérapie, envisager rapidement une association AMPA+BALA plutôt qu’une hausse de dose.",
+        "en": "Fixed dose; reassess after 4 to 8 weeks. On monotherapy, move promptly to LAMA+LABA rather than increasing the dose."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal requis.",
+        "en": "No renal adjustment required."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement formel; prudence en insuffisance hépatique sévère.",
+        "en": "No formal adjustment; caution in severe hepatic impairment."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité au formotérol ou au lactose; ne remplace pas un corticostéroïde inhalé chez l’asthmatique.",
+        "en": "Hypersensitivity to formoterol or lactose; does not replace an inhaled corticosteroid in asthma."
+      },
+      "adverseEffects": {
+        "fr": "Tremblements, palpitations, tachycardie, crampes musculaires, céphalées, hypokaliémie dose-dépendante.",
+        "en": "Tremor, palpitations, tachycardia, muscle cramps, headache, dose-dependent hypokalemia."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (Foradil, Oxeze) et dans plusieurs associations fixes; couverture variable selon la liste provinciale.",
+        "en": "Marketed in Canada (Foradil, Oxeze) and in several fixed combinations; coverage varies by provincial formulary."
+      },
+      "clinicalPearls": {
+        "fr": "Son début d’action rapide le rend utile dans les associations de secours, mais en MPOC la monothérapie cède la place aux associations AMPA+BALA, plus efficaces sur la dyspnée.",
+        "en": "Its rapid onset is useful in reliever combinations, but in COPD LABA monotherapy gives way to LAMA+LABA combinations, which are more effective for dyspnea."
+      },
+      "citationRef": "gold-2025"
+    },
+    {
+      "id": "indacaterol",
+      "drugClass": {
+        "fr": "Bêta-2-agoniste à longue action (BALA) à une prise par jour",
+        "en": "Once-daily long-acting beta-2 agonist (LABA)"
+      },
+      "medicationInn": "Indacaterol",
+      "brandExamplesCanada": [
+        "Onbrez Breezhaler",
+        "Ultibro Breezhaler (avec glycopyrronium)"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "75 mcg, une inhalation par jour avec le Breezhaler.",
+        "en": "75 mcg, one inhalation once daily with the Breezhaler."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "75 mcg une fois par jour; maximum 75 mcg/jour.",
+        "en": "75 mcg once daily; maximum 75 mcg/day."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration. Vérifier l’inspiration rapide et profonde; si la dyspnée persiste, préférer l’ajout d’un AMPA à une hausse de dose.",
+        "en": "No titration. Verify a rapid, deep inhalation; if dyspnea persists, prefer adding a LAMA over increasing the dose."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal nécessaire.",
+        "en": "No renal adjustment needed."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement formel; surveillance clinique en atteinte hépatique sévère.",
+        "en": "No formal adjustment; clinical monitoring in severe hepatic impairment."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité à l’indacatérol ou au lactose; prudence en arythmie, coronaropathie instable et diabète.",
+        "en": "Hypersensitivity to indacaterol or lactose; caution in arrhythmia, unstable coronary disease, and diabetes."
+      },
+      "adverseEffects": {
+        "fr": "Toux, nasopharyngite, céphalées, tremblements, palpitations; hypokaliémie possible à forte dose ou en association avec diurétiques.",
+        "en": "Cough, nasopharyngitis, headache, tremor, palpitations; hypokalemia possible at high doses or with diuretics."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada en monothérapie et en association avec le glycopyrronium; vérifier la couverture provinciale, variable selon les listes.",
+        "en": "Marketed in Canada as monotherapy and combined with glycopyrronium; check provincial coverage, which varies by formulary."
+      },
+      "clinicalPearls": {
+        "fr": "La prise unique quotidienne est pratique, mais l’efficacité symptomatique de la bithérapie AMPA+BALA est supérieure; réserver la monothérapie aux cas peu symptomatiques.",
+        "en": "Once-daily dosing is convenient, but dual LAMA+LABA therapy provides better symptom relief; reserve monotherapy for mildly symptomatic patients."
+      },
+      "citationRef": "gold-2025"
+    },
+    {
+      "id": "umeclidinium-vilanterol",
+      "drugClass": {
+        "fr": "Association fixe AMPA + BALA (double bronchodilatation)",
+        "en": "Fixed LAMA + LABA combination (dual bronchodilation)"
+      },
+      "medicationInn": "Umeclidinium / Vilanterol",
+      "brandExamplesCanada": [
+        "Anoro Ellipta"
+      ],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "62,5 mcg / 25 mcg, une inhalation par jour.",
+        "en": "62.5 mcg / 25 mcg, one inhalation once daily."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Une inhalation par jour; maximum une inhalation par 24 heures.",
+        "en": "One inhalation daily; maximum one inhalation per 24 hours."
+      },
+      "titrationGuidance": {
+        "fr": "Dose fixe. Réévaluer à 4 à 8 semaines (CAT, mMRC, secours). Si les exacerbations dominent, discuter l’ajout d’un CSI selon les éosinophiles et l’historique de pneumonie.",
+        "en": "Fixed dose. Reassess at 4 to 8 weeks (CAT, mMRC, rescue use). If exacerbations dominate, discuss adding an ICS based on eosinophils and pneumonia history."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement nécessaire en insuffisance rénale légère à modérée; données limitées en insuffisance sévère.",
+        "en": "No adjustment needed in mild to moderate renal impairment; limited data in severe impairment."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement requis en atteinte légère à modérée; prudence en insuffisance hépatique sévère.",
+        "en": "No adjustment required in mild to moderate impairment; caution in severe hepatic impairment."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité aux composants ou au lactose; ne pas utiliser comme traitement d’une exacerbation aiguë.",
+        "en": "Hypersensitivity to components or lactose; not for treatment of an acute exacerbation."
+      },
+      "adverseEffects": {
+        "fr": "Nasopharyngite, toux, bouche sèche, constipation, céphalées, palpitations; pneumonie non signalée en l’absence de CSI.",
+        "en": "Nasopharyngitis, cough, dry mouth, constipation, headache, palpitations; no pneumonia signal in the absence of ICS."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada. Souvent couvert, mais l’accès peut exiger des critères (VEMS, symptômes) selon la liste provinciale; vérifier avant la substitution.",
+        "en": "Marketed in Canada. Often covered, but access may require criteria (FEV1, symptoms) under provincial formularies; verify before switching."
+      },
+      "clinicalPearls": {
+        "fr": "Chez les patients très symptomatiques et peu exacerbateurs, la double bronchodilatation améliore la dyspnée et la tolérance à l’effort sans augmenter le risque de pneumonie associé aux CSI.",
+        "en": "In highly symptomatic patients with few exacerbations, dual bronchodilation improves dyspnea and exercise tolerance without the pneumonia risk associated with ICS."
+      },
+      "citationRef": "cts-mpoc-2023"
+    },
+    {
+      "id": "tiotropium-olodaterol",
+      "drugClass": {
+        "fr": "Association fixe AMPA + BALA en inhalateur à brume douce",
+        "en": "Fixed LAMA + LABA combination in a soft-mist inhaler"
+      },
+      "medicationInn": "Tiotropium / Olodaterol",
+      "brandExamplesCanada": [
+        "Inspiolto Respimat"
+      ],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "2,5 mcg / 2,5 mcg : deux bouffées une fois par jour.",
+        "en": "2.5 mcg / 2.5 mcg: two puffs once daily."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Deux bouffées par jour; maximum deux bouffées par 24 heures.",
+        "en": "Two puffs daily; maximum two puffs per 24 hours."
+      },
+      "titrationGuidance": {
+        "fr": "Dose fixe. La brume douce demande une inspiration lente et profonde, différente des poudres sèches; réévaluer la technique à chaque visite.",
+        "en": "Fixed dose. The soft mist requires slow, deep inhalation, unlike dry powders; reassess technique at every visit."
+      },
+      "renalAdjustment": {
+        "fr": "Prudence si clairance < 30 mL/min (composante tiotropium); surveillance clinique.",
+        "en": "Caution if CrCl < 30 mL/min (tiotropium component); clinical monitoring."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement formel; prudence en insuffisance hépatique sévère.",
+        "en": "No formal adjustment; caution in severe hepatic impairment."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité au tiotropium, à l’olodatérol ou à l’atropine; glaucome à angle fermé et rétention urinaire nécessitent une évaluation.",
+        "en": "Hypersensitivity to tiotropium, olodaterol, or atropine; narrow-angle glaucoma and urinary retention require assessment."
+      },
+      "adverseEffects": {
+        "fr": "Bouche sèche, toux, nasopharyngite, céphalées, palpitations, constipation; bronchospasme paradoxal rare.",
+        "en": "Dry mouth, cough, nasopharyngitis, headache, palpitations, constipation; rare paradoxic bronchospasm."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada; couverture variable selon la liste provinciale. Le dispositif Respimat peut être préféré chez un patient incapable de générer un débit inspiratoire suffisant pour une poudre sèche.",
+        "en": "Marketed in Canada; coverage varies by provincial formulary. The Respimat device may be preferred when a patient cannot generate sufficient inspiratory flow for a dry powder."
+      },
+      "clinicalPearls": {
+        "fr": "Utile chez l’aîné ou le patient très obstructif : la brume douce ne dépend pas d’un débit inspiratoire élevé. Enseigner l’amorçage et la rotation de la cartouche.",
+        "en": "Useful in older or severely obstructed patients: the soft mist does not depend on high inspiratory flow. Teach priming and cartridge rotation."
+      },
+      "citationRef": "cts-mpoc-2023"
+    },
+    {
+      "id": "indacaterol-glycopyrronium",
+      "drugClass": {
+        "fr": "Association fixe BALA + AMPA à une prise par jour",
+        "en": "Once-daily fixed LABA + LAMA combination"
+      },
+      "medicationInn": "Indacaterol / Glycopyrronium",
+      "brandExamplesCanada": [
+        "Ultibro Breezhaler"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "110 mcg / 50 mcg, une inhalation par jour.",
+        "en": "110 mcg / 50 mcg, one inhalation once daily."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Une inhalation par jour; maximum une inhalation par 24 heures.",
+        "en": "One inhalation daily; maximum one inhalation per 24 hours."
+      },
+      "titrationGuidance": {
+        "fr": "Dose fixe. Vérifier l’inspiration rapide et forte; réévaluer à 4 à 8 semaines et rechercher une exacerbation ou une comorbidité si la dyspnée ne s’améliore pas.",
+        "en": "Fixed dose. Verify rapid, forceful inhalation; reassess at 4 to 8 weeks and look for exacerbation or comorbidity if dyspnea does not improve."
+      },
+      "renalAdjustment": {
+        "fr": "Prudence si clairance < 30 mL/min (composante glycopyrronium).",
+        "en": "Caution if CrCl < 30 mL/min (glycopyrronium component)."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement formel; surveillance en insuffisance hépatique sévère.",
+        "en": "No formal adjustment; monitor in severe hepatic impairment."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité aux composants ou au lactose; glaucome à angle fermé non maîtrisé et rétention urinaire.",
+        "en": "Hypersensitivity to components or lactose; uncontrolled narrow-angle glaucoma and urinary retention."
+      },
+      "adverseEffects": {
+        "fr": "Toux, nasopharyngite, bouche sèche, constipation, tremblements, palpitations, dysurie.",
+        "en": "Cough, nasopharyngitis, dry mouth, constipation, tremor, palpitations, dysuria."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada; l’accès varie selon la liste provinciale et peut être restreint par rapport aux autres bithérapies.",
+        "en": "Marketed in Canada; access varies by provincial formulary and may be more restricted than other dual combinations."
+      },
+      "clinicalPearls": {
+        "fr": "Dans l’essai FLAME, la bithérapie AMPA+BALA a réduit les exacerbations davantage que l’association CSI+BALA, ce qui appuie son usage avant l’ajout d’un corticostéroïde inhalé.",
+        "en": "In the FLAME trial, LAMA+LABA reduced exacerbations more than ICS+LABA, supporting its use before adding an inhaled corticosteroid."
+      },
+      "citationRef": "flame-2016"
+    },
+    {
+      "id": "budesonide-formoterol",
+      "drugClass": {
+        "fr": "Association fixe CSI + BALA (corticostéroïde inhalé et bêta-2-agoniste à longue action)",
+        "en": "Fixed ICS + LABA combination (inhaled corticosteroid and long-acting beta-2 agonist)"
+      },
+      "medicationInn": "Budesonide / Formoterol",
+      "brandExamplesCanada": [
+        "Symbicort Turbuhaler",
+        "budésonide/formotérol générique"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "200 mcg / 6 mcg : deux inhalations deux fois par jour (équivalent à 400 mcg de budésonide et 12 mcg de formotérol par prise).",
+        "en": "200 mcg / 6 mcg: two inhalations twice daily (equivalent to 400 mcg budesonide and 12 mcg formoterol per dose)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Deux inhalations deux fois par jour; maximum 400 mcg/12 mcg deux fois par jour. La dose la plus faible efficace doit être maintenue.",
+        "en": "Two inhalations twice daily; maximum 400 mcg/12 mcg twice daily. Use the lowest effective dose."
+      },
+      "titrationGuidance": {
+        "fr": "Réévaluer à 4 à 8 semaines. En MPOC, ne pas utiliser comme traitement de secours isolé; envisager le retrait du CSI si éosinophiles < 100 ou pneumonies répétées.",
+        "en": "Reassess at 4 to 8 weeks. In COPD, do not use as a stand-alone reliever; consider ICS withdrawal if eosinophils < 100 or recurrent pneumonia."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal requis aux doses inhalées usuelles.",
+        "en": "No renal adjustment required at usual inhaled doses."
+      },
+      "hepaticAdjustment": {
+        "fr": "Prudence en insuffisance hépatique sévère : exposition systémique accrue au budésonide possible.",
+        "en": "Caution in severe hepatic impairment: increased systemic budesonide exposure is possible."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité aux composants ou au lactose; ne pas utiliser en monothérapie de secours dans la MPOC.",
+        "en": "Hypersensitivity to components or lactose; not for reliever monotherapy in COPD."
+      },
+      "adverseEffects": {
+        "fr": "Candidose oropharyngée, dysphonie, toux, ecchymoses, pneumonie (surtout à forte dose prolongée), cataracte et perte de densité osseuse.",
+        "en": "Oropharyngeal candidiasis, dysphonia, cough, bruising, pneumonia (especially with prolonged high dose), cataract, and bone density loss."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada, avec génériques. Couvert selon la liste provinciale; le rinçage de la bouche après chaque dose est indispensable.",
+        "en": "Marketed in Canada with generics. Covered per provincial formulary; rinsing the mouth after each dose is essential."
+      },
+      "clinicalPearls": {
+        "fr": "Le budésonide a une forte clairance hépatique et un effet de premier passage élevé. Chez un patient MPOC sans composante asthmatiforme, l’association CSI+BALA est inférieure à AMPA+BALA pour prévenir les exacerbations.",
+        "en": "Budesonide has high hepatic clearance and first-pass metabolism. In COPD without an asthmatic component, ICS+LABA is inferior to LAMA+LABA for exacerbation prevention."
+      },
+      "citationRef": "gold-2025"
+    },
+    {
+      "id": "salmeterol-fluticasone",
+      "drugClass": {
+        "fr": "Association fixe CSI + BALA en poudre sèche (fluticasone propionate et salmétérol)",
+        "en": "Fixed ICS + LABA dry-powder combination (fluticasone propionate and salmeterol)"
+      },
+      "medicationInn": "Salmeterol / Fluticasone propionate",
+      "brandExamplesCanada": [
+        "Advair Diskus",
+        "Advair HFA",
+        "salmétérol/fluticasone générique"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "250 mcg / 50 mcg : une inhalation deux fois par jour.",
+        "en": "250 mcg / 50 mcg: one inhalation twice daily."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Une inhalation deux fois par jour; maximum 500 mcg/50 mcg deux fois par jour selon la monographie.",
+        "en": "One inhalation twice daily; maximum 500 mcg/50 mcg twice daily per the product monograph."
+      },
+      "titrationGuidance": {
+        "fr": "Réévaluer à 4 à 8 semaines; ne pas utiliser comme bronchodilatateur de secours. Chez un patient sans composante éosinophilique ni exacerbations, envisager le passage à AMPA+BALA.",
+        "en": "Reassess at 4 to 8 weeks; do not use as a rescue bronchodilator. In a patient without eosinophilic features or exacerbations, consider switching to LAMA+LABA."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal requis aux doses inhalées.",
+        "en": "No renal adjustment required at inhaled doses."
+      },
+      "hepaticAdjustment": {
+        "fr": "Prudence en insuffisance hépatique sévère (exposition systémique accrue au fluticasone).",
+        "en": "Caution in severe hepatic impairment (increased systemic fluticasone exposure)."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité aux composants ou aux protéines de lait; ne pas utiliser pour traiter une exacerbation aiguë.",
+        "en": "Hypersensitivity to components or milk protein; not for treating an acute exacerbation."
+      },
+      "adverseEffects": {
+        "fr": "Candidose oropharyngée, dysphonie, pneumonie, tremblements, palpitations, ecchymoses, cataracte et perte osseuse à long terme.",
+        "en": "Oropharyngeal candidiasis, dysphonia, pneumonia, tremor, palpitations, bruising, cataract, and long-term bone loss."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (Diskus et aérosol, génériques). Couverture variable; l’aérosol nécessite une chambre d’espacement chez plusieurs patients.",
+        "en": "Marketed in Canada (Diskus and aerosol, generics). Coverage varies; the aerosol requires a valved holding chamber in many patients."
+      },
+      "clinicalPearls": {
+        "fr": "Dans TORCH, l’association a réduit les exacerbations et amélioré la qualité de vie sans gain de survie, au prix de plus de pneumonies. Elle reste pertinente chez un patient avec composante asthmatiforme ou exacerbations et éosinophiles élevés.",
+        "en": "In TORCH, the combination reduced exacerbations and improved quality of life without a survival gain, at the cost of more pneumonia. It remains relevant with an asthmatic component or exacerbations plus high eosinophils."
+      },
+      "citationRef": "torch-2007"
+    },
+    {
+      "id": "fluticasone-umeclidinium-vilanterol",
+      "drugClass": {
+        "fr": "Trithérapie inhalée à dispositif unique : CSI + AMPA + BALA",
+        "en": "Single-inhaler triple therapy: ICS + LAMA + LABA"
+      },
+      "medicationInn": "Fluticasone furoate / Umeclidinium / Vilanterol",
+      "brandExamplesCanada": [
+        "Trelegy Ellipta"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "100 mcg / 62,5 mcg / 25 mcg, une inhalation par jour (une présentation à 200 mcg de fluticasone furoate existe aussi).",
+        "en": "100 mcg / 62.5 mcg / 25 mcg, one inhalation once daily (a 200 mcg fluticasone furoate strength also exists)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Une inhalation par jour; maximum une inhalation par 24 heures. Choisir la dose de CSI la plus faible compatible avec le contrôle.",
+        "en": "One inhalation daily; maximum one inhalation per 24 hours. Use the lowest ICS dose compatible with control."
+      },
+      "titrationGuidance": {
+        "fr": "Réévaluer à 4 à 8 semaines. Réserver aux patients exacerbateurs ou à éosinophiles élevés; réévaluer annuellement la nécessité du CSI (éosinophiles, pneumonies, exacerbations).",
+        "en": "Reassess at 4 to 8 weeks. Reserve for exacerbators or patients with high eosinophils; reassess the need for ICS annually (eosinophils, pneumonia, exacerbations)."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal nécessaire aux doses inhalées.",
+        "en": "No renal adjustment needed at inhaled doses."
+      },
+      "hepaticAdjustment": {
+        "fr": "Prudence en insuffisance hépatique sévère (exposition systémique accrue au fluticasone furoate).",
+        "en": "Caution in severe hepatic impairment (increased systemic fluticasone furoate exposure)."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité aux composants ou au lactose; ne pas utiliser pour traiter une exacerbation aiguë.",
+        "en": "Hypersensitivity to components or lactose; not for treating an acute exacerbation."
+      },
+      "adverseEffects": {
+        "fr": "Pneumonie, nasopharyngite, candidose oropharyngée, dysphonie, toux, céphalées, arthralgie, ecchymoses.",
+        "en": "Pneumonia, nasopharyngitis, oropharyngeal candidiasis, dysphonia, cough, headache, arthralgia, bruising."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada. La couverture exige souvent des critères (VEMS, exacerbations, éosinophiles) et varie selon la liste provinciale et le régime privé.",
+        "en": "Marketed in Canada. Coverage often requires criteria (FEV1, exacerbations, eosinophils) and varies by provincial formulary and private plan."
+      },
+      "clinicalPearls": {
+        "fr": "Dans IMPACT, la trithérapie a réduit la mortalité toutes causes par rapport aux bithérapies, au prix d’une incidence accrue de pneumonies. Elle est pertinente chez un patient très symptomatique avec exacerbations répétées.",
+        "en": "In IMPACT, triple therapy reduced all-cause mortality versus dual therapies at the cost of more pneumonia. It is relevant for highly symptomatic patients with repeated exacerbations."
+      },
+      "citationRef": "impact-2018"
+    },
+    {
+      "id": "budesonide-glycopyrronium-formoterol",
+      "drugClass": {
+        "fr": "Trithérapie inhalée en aérosol à particules extrafines : CSI + AMPA + BALA",
+        "en": "Extrafine aerosol triple therapy: ICS + LAMA + LABA"
+      },
+      "medicationInn": "Budesonide / Glycopyrronium / Formoterol",
+      "brandExamplesCanada": [
+        "Breztri Aerosphere"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "160 mcg / 7,2 mcg / 4,8 mcg : deux inhalations deux fois par jour.",
+        "en": "160 mcg / 7.2 mcg / 4.8 mcg: two inhalations twice daily."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Deux inhalations deux fois par jour; maximum quatre inhalations par jour.",
+        "en": "Two inhalations twice daily; maximum four inhalations per day."
+      },
+      "titrationGuidance": {
+        "fr": "Réévaluer à 4 à 8 semaines, puis au moins annuellement. Si les exacerbations persistent malgré l’observance et la technique, envisager roflumilast, azithromycine ou une référence pneumologique.",
+        "en": "Reassess at 4 to 8 weeks, then at least annually. If exacerbations persist despite adherence and technique, consider roflumilast, azithromycin, or pulmonology referral."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal requis aux doses inhalées.",
+        "en": "No renal adjustment required at inhaled doses."
+      },
+      "hepaticAdjustment": {
+        "fr": "Prudence en insuffisance hépatique sévère (budésonide et composante anticholinergique).",
+        "en": "Caution in severe hepatic impairment (budesonide and anticholinergic component)."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité aux composants ou au lactose; ne remplace pas un bronchodilatateur de secours.",
+        "en": "Hypersensitivity to components or lactose; does not replace a rescue bronchodilator."
+      },
+      "adverseEffects": {
+        "fr": "Pneumonie, candidose oropharyngée, dysphonie, toux, constipation, bouche sèche, céphalées.",
+        "en": "Pneumonia, oropharyngeal candidiasis, dysphonia, cough, constipation, dry mouth, headache."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada; couverture soumise à des critères selon la liste provinciale. Le dispositif aérosol convient aux patients incapables d’une inspiration suffisante pour une poudre sèche.",
+        "en": "Marketed in Canada; coverage subject to criteria under provincial formularies. The aerosol device suits patients unable to generate sufficient inhalation for a dry powder."
+      },
+      "clinicalPearls": {
+        "fr": "Dans ETHOS, deux doses de CSI en trithérapie ont réduit les exacerbations et la mortalité (critère secondaire) par rapport aux bithérapies, avec un effet dose-réponse pour la pneumonie. Bien agiter l’aérosol avant chaque utilisation.",
+        "en": "In ETHOS, two ICS doses within triple therapy reduced exacerbations and mortality (secondary endpoint) versus dual therapies, with a dose-response for pneumonia. Shake the aerosol well before each use."
+      },
+      "citationRef": "ethos-2020"
+    },
+    {
+      "id": "roflumilast",
+      "drugClass": {
+        "fr": "Inhibiteur sélectif de la phosphodiestérase-4 (PDE4), anti-inflammatoire oral",
+        "en": "Selective phosphodiesterase-4 (PDE4) inhibitor, oral anti-inflammatory"
+      },
+      "medicationInn": "Roflumilast",
+      "brandExamplesCanada": [
+        "Daxas"
+      ],
+      "therapyRole": "special-use",
+      "startingDose": {
+        "fr": "500 mcg une fois par jour, avec un repas. En cas d’intolérance digestive, prendre avec de la nourriture et réévaluer; une présentation à 250 mcg peut être utilisée temporairement là où elle est offerte.",
+        "en": "500 mcg once daily with food. If gastrointestinal intolerance occurs, take with food and reassess; a 250 mcg strength may be used temporarily where available."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "500 mcg une fois par jour; maximum 500 mcg/jour.",
+        "en": "500 mcg once daily; maximum 500 mcg/day."
+      },
+      "titrationGuidance": {
+        "fr": "Pas de titration à la hausse au-delà de 500 mcg. Réévaluer le poids, l’humeur et les selles à 2 à 4 semaines; cesser si perte de poids importante ou idées suicidaires.",
+        "en": "Do not titrate above 500 mcg. Reassess weight, mood, and stools at 2 to 4 weeks; stop if substantial weight loss or suicidal ideation occurs."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal établi; données limitées en insuffisance rénale sévère, surveiller la tolérance.",
+        "en": "No established renal adjustment; limited data in severe renal impairment, monitor tolerability."
+      },
+      "hepaticAdjustment": {
+        "fr": "Contre-indiqué en insuffisance hépatique modérée ou sévère (Child-Pugh B ou C); aucun ajustement en atteinte légère.",
+        "en": "Contraindicated in moderate or severe hepatic impairment (Child-Pugh B or C); no adjustment in mild impairment."
+      },
+      "contraindications": {
+        "fr": "Insuffisance hépatique modérée à sévère, hypersensibilité au roflumilast; prudence en dépression, antécédent suicidaire ou trouble bipolaire.",
+        "en": "Moderate to severe hepatic impairment, hypersensitivity to roflumilast; caution with depression, suicidal history, or bipolar disorder."
+      },
+      "adverseEffects": {
+        "fr": "Diarrhée, nausées, diminution de l’appétit et perte de poids, céphalées, insomnie, douleurs abdominales; troubles de l’humeur et idées suicidaires rares.",
+        "en": "Diarrhea, nausea, reduced appetite and weight loss, headache, insomnia, abdominal pain; mood changes and suicidal ideation are uncommon."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada. La couverture est généralement restreinte aux patients répondeurs avec critères (VEMS, bronchite chronique, exacerbations) et exige souvent une autorisation.",
+        "en": "Marketed in Canada. Coverage is generally restricted to responding patients meeting criteria (FEV1, chronic bronchitis, exacerbations) and often requires authorization."
+      },
+      "clinicalPearls": {
+        "fr": "Bénéfice démontré chez les patients avec VEMS < 50 %, bronchite chronique et exacerbations malgré une bithérapie (REACT). Peu utile dans l’emphysème pur sans composante bronchitique; surveiller le poids et l’humeur.",
+        "en": "Benefit shown in patients with FEV1 < 50%, chronic bronchitis, and exacerbations despite dual therapy (REACT). Little value in pure emphysema without a bronchitic component; monitor weight and mood."
+      },
+      "citationRef": "react-roflumilast-2015"
+    },
+    {
+      "id": "azithromycine",
+      "drugClass": {
+        "fr": "Antibiotique macrolide utilisé en prophylaxie chronique ciblée",
+        "en": "Macrolide antibiotic used for targeted long-term prophylaxis"
+      },
+      "medicationInn": "Azithromycin",
+      "brandExamplesCanada": [
+        "Zithromax",
+        "azithromycine générique"
+      ],
+      "therapyRole": "special-use",
+      "startingDose": {
+        "fr": "250 mg par jour, ou 500 mg trois fois par semaine (jours fixes), après vérification du QT et de l’audiogramme.",
+        "en": "250 mg daily, or 500 mg three times weekly on fixed days, after QT and audiogram assessment."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Poursuivre 6 à 12 mois, puis réévaluer. Maximum usuel 250 mg/jour ou 1 500 mg/semaine.",
+        "en": "Continue for 6 to 12 months, then reassess. Usual maximum 250 mg/day or 1,500 mg/week."
+      },
+      "titrationGuidance": {
+        "fr": "Pas de titration. Réévaluer à 3 et 6 mois : exacerbations, audition, QT, fonction hépatique et signes d’infection à germes résistants.",
+        "en": "No titration. Reassess at 3 and 6 months: exacerbations, hearing, QT, liver function, and signs of resistant infection."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal usuel aux doses prophylactiques; prudence si clairance très basse.",
+        "en": "No usual renal adjustment at prophylactic doses; caution with very low clearance."
+      },
+      "hepaticAdjustment": {
+        "fr": "Prudence en insuffisance hépatique : azithromycine associée à des atteintes hépatiques cholestatiques rares.",
+        "en": "Caution in hepatic impairment: azithromycin has been linked to rare cholestatic liver injury."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité aux macrolides, antécédent d’ictère cholestatique sous azithromycine, syndrome du QT long ou QT corrigé prolongé.",
+        "en": "Macrolide hypersensitivity, prior azithromycin-associated cholestatic jaundice, long QT syndrome, or prolonged corrected QT."
+      },
+      "adverseEffects": {
+        "fr": "Troubles digestifs, allongement du QT et torsades de pointes, perte auditive réversible ou non, élévation des enzymes hépatiques, sélection de germes résistants.",
+        "en": "Gastrointestinal upset, QT prolongation and torsades de pointes, reversible or persistent hearing loss, raised liver enzymes, and selection of resistant organisms."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada sous forme orale et générique. L’usage prolongé n’est pas un usage courant; la couverture et les restrictions varient selon le régime.",
+        "en": "Marketed in Canada in oral and generic forms. Long-term use is not routine; coverage and restrictions vary by plan."
+      },
+      "clinicalPearls": {
+        "fr": "Dans l’essai POET, l’azithromycine a réduit les exacerbations surtout chez les anciens fumeurs; le bénéfice doit être pesé contre le QT, l’audition et la résistance. Éviter chez le fumeur actif en première intention.",
+        "en": "In POET, azithromycin reduced exacerbations mainly in former smokers; weigh benefit against QT, hearing, and resistance. Avoid as first choice in current smokers."
+      },
+      "citationRef": "poet-2011"
+    },
+    {
+      "id": "theophylline",
+      "drugClass": {
+        "fr": "Méthylxanthine bronchodilatatrice à marge thérapeutique étroite",
+        "en": "Bronchodilating methylxanthine with a narrow therapeutic index"
+      },
+      "medicationInn": "Theophylline",
+      "brandExamplesCanada": [
+        "Uniphyl",
+        "theophylline à libération prolongée (générique)"
+      ],
+      "therapyRole": "not-recommended-first-line",
+      "startingDose": {
+        "fr": "200 mg par jour en forme à libération prolongée, à ajuster selon le taux sérique (souvent 300 à 400 mg/jour au départ chez l’adulte).",
+        "en": "200 mg daily as a sustained-release product, adjusted to serum levels (often 300 to 400 mg/day initially in adults)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Titrer par paliers de 100 mg pour viser un taux sérique de 5 à 15 mg/L (28 à 83 µmol/L); maximum usuel 900 mg/jour.",
+        "en": "Titrate in 100 mg steps toward a serum level of 5 to 15 mg/L (28 to 83 µmol/L); usual maximum 900 mg/day."
+      },
+      "titrationGuidance": {
+        "fr": "Doser le taux sérique 5 à 7 jours après chaque changement, puis tous les 6 à 12 mois. Réduire la dose en cas de nausées, tachycardie, insomnie ou convulsions.",
+        "en": "Measure serum levels 5 to 7 days after each change, then every 6 to 12 months. Reduce the dose with nausea, tachycardia, insomnia, or seizures."
+      },
+      "renalAdjustment": {
+        "fr": "Réduire la dose et surveiller le taux en insuffisance rénale modérée à sévère.",
+        "en": "Reduce the dose and monitor levels in moderate to severe renal impairment."
+      },
+      "hepaticAdjustment": {
+        "fr": "Réduire la dose de 50 % ou plus en cirrhose; clairance fortement diminuée.",
+        "en": "Reduce the dose by 50% or more in cirrhosis; clearance is markedly reduced."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité, porphyrie aiguë, épilepsie non maîtrisée; prudence en ulcère peptique actif et en arythmie.",
+        "en": "Hypersensitivity, acute porphyria, uncontrolled epilepsy; caution with active peptic ulcer and arrhythmia."
+      },
+      "adverseEffects": {
+        "fr": "Nausées, vomissements, reflux, insomnie, irritabilité, palpitations, arythmies, convulsions à taux toxiques.",
+        "en": "Nausea, vomiting, reflux, insomnia, irritability, palpitations, arrhythmias, and seizures at toxic levels."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Disponible au Canada en comprimés à libération prolongée. Couverture variable; l’usage demeure marginal en raison du risque toxique et des interactions.",
+        "en": "Available in Canada as sustained-release tablets. Coverage varies; use is marginal because of toxicity and interaction risks."
+      },
+      "clinicalPearls": {
+        "fr": "Ne pas utiliser d’emblée : réserver aux patients très sélectionnés. L’arrêt du tabac augmente les taux (induction CYP1A2 perdue) et la ciprofloxacine peut provoquer une intoxication.",
+        "en": "Do not use first-line: reserve for highly selected patients. Smoking cessation raises levels (loss of CYP1A2 induction) and ciprofloxacin can cause toxicity."
+      },
+      "citationRef": "gold-2025"
+    },
+    {
+      "id": "prednisone-exacerbation",
+      "drugClass": {
+        "fr": "Corticostéroïde systémique pour le traitement d’une exacerbation",
+        "en": "Systemic corticosteroid for exacerbation treatment"
+      },
+      "medicationInn": "Prednisone",
+      "brandExamplesCanada": [
+        "prednisone générique",
+        "prednisone (comprimés)"
+      ],
+      "therapyRole": "adjunct",
+      "startingDose": {
+        "fr": "40 mg par voie orale une fois par jour pendant cinq jours, sans décroissance progressive nécessaire.",
+        "en": "40 mg orally once daily for five days, with no tapering required."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Cinq jours au total; aucune dose d’entretien. Les cures répétées doivent être justifiées et documentées.",
+        "en": "Five days total; no maintenance dose. Repeated courses must be justified and documented."
+      },
+      "titrationGuidance": {
+        "fr": "Pas de titration : arrêt direct après cinq jours. Une réponse insuffisante impose de revoir le diagnostic (pneumonie, embolie, insuffisance cardiaque) plutôt que de prolonger la corticothérapie.",
+        "en": "No titration: stop directly after five days. Poor response requires revisiting the diagnosis (pneumonia, embolism, heart failure) rather than extending steroids."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal nécessaire pour une cure courte.",
+        "en": "No renal adjustment needed for a short course."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement aigu requis; prudence en cirrhose décompensée (risque infectieux et de décompensation).",
+        "en": "No acute adjustment required; caution in decompensated cirrhosis (infection and decompensation risk)."
+      },
+      "contraindications": {
+        "fr": "Infection fongique systémique non traitée, hypersensibilité; prudence en diabète, ostéoporose, ulcère et immunodépression.",
+        "en": "Untreated systemic fungal infection, hypersensitivity; caution in diabetes, osteoporosis, ulcer disease, and immunosuppression."
+      },
+      "adverseEffects": {
+        "fr": "Hyperglycémie, insomnie, labilité de l’humeur, rétention hydrosodée, dyspepsie; effets cumulatifs avec les cures répétées (os, cataracte, infections).",
+        "en": "Hyperglycemia, insomnia, mood lability, fluid retention, dyspepsia; cumulative effects with repeated courses (bone, cataract, infections)."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Disponible partout au Canada et généralement couvert; faible coût. Vérifier la glycémie chez le diabétique pendant la cure.",
+        "en": "Widely available in Canada and generally covered; low cost. Check glucose in patients with diabetes during the course."
+      },
+      "clinicalPearls": {
+        "fr": "Une cure de cinq jours à 40 mg est non inférieure à 14 jours (Leuppi 2013) et réduit l’exposition cumulative. La voie orale suffit si l’absorption est adéquate; réserver la voie IV aux cas sévères.",
+        "en": "A five-day 40 mg course is non-inferior to 14 days (Leuppi 2013) and reduces cumulative exposure. Oral therapy suffices when absorption is adequate; reserve IV for severe cases."
+      },
+      "citationRef": "leuppi-2013"
+    },
+    {
+      "id": "amoxicilline-clavulanate",
+      "drugClass": {
+        "fr": "Antibiotique bêta-lactamine avec inhibiteur de bêta-lactamase, pour exacerbation bactérienne",
+        "en": "Beta-lactam antibiotic with a beta-lactamase inhibitor, for bacterial exacerbation"
+      },
+      "medicationInn": "Amoxicillin / Clavulanate",
+      "brandExamplesCanada": [
+        "Clavulin",
+        "amoxicilline-clavulanate générique"
+      ],
+      "therapyRole": "adjunct",
+      "startingDose": {
+        "fr": "875 mg / 125 mg par voie orale, deux fois par jour, pendant cinq à sept jours.",
+        "en": "875 mg / 125 mg orally twice daily for five to seven days."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Cinq à sept jours au total; maximum 875/125 mg deux fois par jour. Aucune prolongation sans réévaluation clinique.",
+        "en": "Five to seven days total; maximum 875/125 mg twice daily. Do not extend without clinical reassessment."
+      },
+      "titrationGuidance": {
+        "fr": "Pas de titration. Choisir la classe selon les cultures antérieures et alterner les familles entre deux épisodes rapprochés pour limiter la résistance.",
+        "en": "No titration. Choose the class based on prior cultures and alternate families between closely spaced episodes to limit resistance."
+      },
+      "renalAdjustment": {
+        "fr": "Si clairance < 30 mL/min, éviter la présentation 875/125 mg deux fois par jour; utiliser une présentation à plus faible dose ou espacer les prises.",
+        "en": "If CrCl < 30 mL/min, avoid the 875/125 mg twice-daily strength; use a lower-strength formulation or extend the dosing interval."
+      },
+      "hepaticAdjustment": {
+        "fr": "Prudence en insuffisance hépatique; surveiller les enzymes et éviter en cas d’antécédent d’ictère sous amoxicilline-clavulanate.",
+        "en": "Caution in hepatic impairment; monitor enzymes and avoid with prior jaundice on amoxicillin-clavulanate."
+      },
+      "contraindications": {
+        "fr": "Allergie immédiate sévère aux pénicillines, antécédent d’atteinte hépatique cholestatique sous amoxicilline-clavulanate.",
+        "en": "Severe immediate penicillin allergy, prior cholestatic liver injury with amoxicillin-clavulanate."
+      },
+      "adverseEffects": {
+        "fr": "Diarrhée, nausées, rash, candidose, élévation des transaminases; colite à Clostridioides difficile rare.",
+        "en": "Diarrhea, nausea, rash, candidiasis, raised transaminases; Clostridioides difficile colitis is uncommon."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada et généralement couvert. Vérifier les allergies et la fonction rénale avant de servir; l’observance de cinq à sept jours est essentielle.",
+        "en": "Marketed in Canada and generally covered. Verify allergy history and renal function before dispensing; adherence for five to seven days is essential."
+      },
+      "clinicalPearls": {
+        "fr": "Indiqué lorsque des facteurs de risque sont présents (VEMS < 50 %, deux exacerbations ou plus par an, cardiopathie, oxygène à domicile, corticothérapie chronique) ou en cas d’échec d’un premier choix.",
+        "en": "Indicated when risk factors are present (FEV1 < 50%, two or more exacerbations per year, cardiac disease, home oxygen, chronic steroids) or after failure of a first-line agent."
+      },
+      "citationRef": "inesss-eampoc-pmn"
+    },
+    {
+      "id": "varenicline",
+      "drugClass": {
+        "fr": "Agoniste partiel des récepteurs nicotiniques, aide à la cessation tabagique",
+        "en": "Nicotinic receptor partial agonist for smoking cessation"
+      },
+      "medicationInn": "Varenicline",
+      "brandExamplesCanada": [
+        "Champix",
+        "varénicline générique (selon disponibilité)"
+      ],
+      "therapyRole": "adjunct",
+      "startingDose": {
+        "fr": "0,5 mg par jour les jours 1 à 3, puis 0,5 mg deux fois par jour les jours 4 à 7, puis 1 mg deux fois par jour.",
+        "en": "0.5 mg daily on days 1 to 3, then 0.5 mg twice daily on days 4 to 7, then 1 mg twice daily."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "1 mg deux fois par jour pendant 12 semaines; prolonger jusqu’à 24 semaines chez certains patients. Maximum 2 mg/jour.",
+        "en": "1 mg twice daily for 12 weeks; extend to 24 weeks in selected patients. Maximum 2 mg/day."
+      },
+      "titrationGuidance": {
+        "fr": "Fixer une date d’arrêt une à deux semaines après le début. Si nausées ou insomnie, réduire temporairement à 0,5 mg deux fois par jour; réévaluer l’humeur à chaque visite.",
+        "en": "Set a quit date one to two weeks after starting. With nausea or insomnia, temporarily reduce to 0.5 mg twice daily; reassess mood at each visit."
+      },
+      "renalAdjustment": {
+        "fr": "Si clairance < 30 mL/min : 0,5 mg par jour; en dialyse, dose maximale 0,5 mg par jour, prendre après la séance.",
+        "en": "If CrCl < 30 mL/min: 0.5 mg daily; on dialysis, maximum 0.5 mg daily, taken after the session."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement hépatique requis; surveiller la tolérance en insuffisance sévère.",
+        "en": "No hepatic adjustment required; monitor tolerability in severe impairment."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité à la varénicline; prudence en trouble psychiatrique instable, insuffisance rénale sévère (ajustement) et grossesse.",
+        "en": "Hypersensitivity to varenicline; caution with unstable psychiatric illness, severe renal impairment (adjust dose), and pregnancy."
+      },
+      "adverseEffects": {
+        "fr": "Nausées, insomnie, rêves anormaux, céphalées, constipation; troubles de l’humeur et idées suicidaires rares, à surveiller.",
+        "en": "Nausea, insomnia, abnormal dreams, headache, constipation; rare mood changes and suicidal ideation require monitoring."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada, mais l’approvisionnement de la marque d’origine a été interrompu en 2021; vérifier la disponibilité des génériques et la couverture avant de promettre un produit.",
+        "en": "Marketed in Canada, but supply of the original brand was interrupted in 2021; verify generic availability and coverage before promising a product."
+      },
+      "clinicalPearls": {
+        "fr": "Parmi les monothérapies, la varénicline offre les meilleurs taux d’abstinence (Cochrane). EAGLES n’a pas confirmé l’excès de troubles neuropsychiatriques redouté, mais une surveillance de l’humeur demeure prudente.",
+        "en": "Among monotherapies, varenicline offers the highest abstinence rates (Cochrane). EAGLES did not confirm the feared excess of neuropsychiatric events, but mood monitoring remains prudent."
+      },
+      "citationRef": "cochrane-varenicline-2016"
+    },
+    {
+      "id": "substitution-nicotinique",
+      "drugClass": {
+        "fr": "Thérapie de remplacement de la nicotine (TRN), timbre et formes orales",
+        "en": "Nicotine replacement therapy (NRT), patch and oral forms"
+      },
+      "medicationInn": "Nicotine",
+      "brandExamplesCanada": [
+        "Nicoderm",
+        "Habitrol",
+        "Nicorette (gomme, pastille, inhalateur)"
+      ],
+      "therapyRole": "adjunct",
+      "startingDose": {
+        "fr": "Timbre 21 mg/24 h si plus de 10 cigarettes par jour, ou 14 mg si 10 ou moins; gomme 2 ou 4 mg au besoin, toutes les 1 à 2 heures en début d’arrêt.",
+        "en": "21 mg/24 h patch if more than 10 cigarettes per day, or 14 mg if 10 or fewer; gum 2 or 4 mg as needed, every 1 to 2 hours early in the quit attempt."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Timbre pendant 8 à 12 semaines (décroissance aux 2 à 4 semaines); gomme ou pastille jusqu’à 24 unités par jour en phase initiale.",
+        "en": "Patch for 8 to 12 weeks (step down every 2 to 4 weeks); gum or lozenge up to 24 units per day early on."
+      },
+      "titrationGuidance": {
+        "fr": "Combiner un timbre (fond continu) et une forme orale (soulagement des envies) est plus efficace qu’une seule forme. Ajuster selon les symptômes de sevrage et les effets indésirables.",
+        "en": "Combining a patch (steady background) with an oral form (craving relief) is more effective than either alone. Adjust to withdrawal symptoms and adverse effects."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal formel; prudence en insuffisance rénale sévère.",
+        "en": "No formal renal adjustment; caution in severe renal impairment."
+      },
+      "hepaticAdjustment": {
+        "fr": "Prudence en insuffisance hépatique sévère; surveiller la tolérance.",
+        "en": "Caution in severe hepatic impairment; monitor tolerability."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité à la nicotine; prudence immédiatement après un infarctus, en arythmie sévère ou en angor instable (avis médical).",
+        "en": "Hypersensitivity to nicotine; caution immediately after myocardial infarction, with severe arrhythmia, or unstable angina (medical advice)."
+      },
+      "adverseEffects": {
+        "fr": "Irritation cutanée et rêves vivides avec le timbre; brûlures d’estomac, hoquet et irritation buccale avec la gomme; palpitations.",
+        "en": "Skin irritation and vivid dreams with the patch; heartburn, hiccups, and oral irritation with gum; palpitations."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Vaste disponibilité au Canada, souvent sans ordonnance; plusieurs régimes publics et privés remboursent la TRN avec une ordonnance ou un programme de cessation.",
+        "en": "Widely available in Canada, often over the counter; many public and private plans reimburse NRT with a prescription or cessation program."
+      },
+      "clinicalPearls": {
+        "fr": "La TRN combinée double presque les chances de réussite par rapport à l’absence de traitement. Elle reste sûre avec la varénicline et peut être utilisée si le patient rechute en cours de traitement.",
+        "en": "Combination NRT nearly doubles success compared with no treatment. It is safe with varenicline and can be used if a patient relapses during treatment."
+      },
+      "citationRef": "eagles-2016"
+    },
+    {
+      "id": "cytisinicline",
+      "drugClass": {
+        "fr": "Alcaloïde cytisine, agoniste partiel nicotinique (produit non commercialisé au Canada)",
+        "en": "Cytisine alkaloid, nicotinic partial agonist (not marketed in Canada)"
+      },
+      "medicationInn": "Cytisinicline",
+      "brandExamplesCanada": [],
+      "therapyRole": "reference-not-marketed-canada",
+      "startingDose": {
+        "fr": "3 mg par voie orale, trois fois par jour, avec un début progressif (une prise trois fois par jour pendant les premiers jours) et une date d’arrêt fixée.",
+        "en": "3 mg orally three times daily, with a gradual start (one dose three times daily for the first days) and a fixed quit date."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "3 mg trois fois par jour pendant 6 ou 12 semaines selon la stratégie; maximum 9 mg/jour.",
+        "en": "3 mg three times daily for 6 or 12 weeks depending on strategy; maximum 9 mg/day."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration au-delà de la phase d’amorce. Réduire ou cesser en cas de nausées importantes, de céphalées ou de symptômes gastro-intestinaux persistants.",
+        "en": "No titration beyond the initial phase. Reduce or stop with significant nausea, headache, or persistent gastrointestinal symptoms."
+      },
+      "renalAdjustment": {
+        "fr": "Données limitées; prudence et avis spécialisé en insuffisance rénale modérée à sévère.",
+        "en": "Limited data; caution and specialist advice in moderate to severe renal impairment."
+      },
+      "hepaticAdjustment": {
+        "fr": "Données limitées; éviter en insuffisance hépatique sévère faute de données.",
+        "en": "Limited data; avoid in severe hepatic impairment given the lack of data."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité à la cytisine; grossesse et allaitement déconseillés faute de données; prudence en trouble psychiatrique instable.",
+        "en": "Hypersensitivity to cytisine; avoid in pregnancy and breastfeeding due to lack of data; caution in unstable psychiatric illness."
+      },
+      "adverseEffects": {
+        "fr": "Nausées, vomissements, douleurs abdominales, céphalées, insomnie, palpitations; effets généralement transitoires.",
+        "en": "Nausea, vomiting, abdominal pain, headache, insomnia, palpitations; effects are usually transient."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Non commercialisé au Canada au moment de la rédaction : aucun avis de conformité n’a été retracé. Vérifier la base de données des produits pharmaceutiques avant toute promesse au patient.",
+        "en": "Not marketed in Canada at the time of writing: no notice of compliance was identified. Verify the Drug Product Database before making any commitment to a patient."
+      },
+      "clinicalPearls": {
+        "fr": "Dans ORCA-2, des taux d’abstinence supérieurs au placebo ont été observés avec 6 et 12 semaines de traitement; l’accès canadien demeure incertain et le produit doit être considéré comme une référence scientifique.",
+        "en": "In ORCA-2, abstinence rates exceeded placebo with both 6- and 12-week courses; Canadian access remains uncertain and the product should be regarded as a scientific reference."
+      },
+      "citationRef": "cytisinicline-orca2-2023"
+    }
+  ],
+  "interactions": [
+    {
+      "id": "ampas-anticholinergiques-additifs",
+      "category": "pharmacodynamic-effect-on-other-drugs",
+      "direction": {
+        "fr": "Addition des effets antimuscariniques : sécheresse, rétention urinaire, constipation, confusion et poussée de pression intraoculaire.",
+        "en": "Additive antimuscarinic effects: dryness, urinary retention, constipation, confusion, and raised intraocular pressure."
+      },
+      "interactingAgents": [
+        "ipratropium",
+        "oxybutynine",
+        "solifénacine",
+        "toltérodine",
+        "amitriptyline",
+        "chlorpromazine"
+      ],
+      "mechanism": {
+        "fr": "Blocage cumulatif des récepteurs muscariniques M2 et M3 par l’AMPA inhalé et un agent anticholinergique systémique ou inhalé.",
+        "en": "Cumulative blockade of M2 and M3 muscarinic receptors by the inhaled LAMA and a systemic or inhaled anticholinergic agent."
+      },
+      "clinicalManagement": {
+        "fr": "Éviter de cumuler un AMPA d’entretien et un AMCA régulier. Chez l’aîné, revoir les anticholinergiques urinaires ou psychotropes, surveiller la miction et l’état cognitif, et privilégier un AMPA à faible passage systémique.",
+        "en": "Avoid combining a maintenance LAMA with scheduled SAMA. In older adults, review urinary or psychotropic anticholinergics, monitor voiding and cognition, and prefer a LAMA with low systemic exposure."
+      },
+      "citationRef": "gold-2025"
+    },
+    {
+      "id": "beta2-bloquants-non-selectifs",
+      "category": "respiratory-bronchospasm",
+      "direction": {
+        "fr": "Antagonisme pharmacologique : le bêta-bloquant non sélectif réduit la bronchodilatation et peut provoquer un bronchospasme.",
+        "en": "Pharmacologic antagonism: the non-selective beta-blocker blunts bronchodilation and may precipitate bronchospasm."
+      },
+      "interactingAgents": [
+        "propranolol",
+        "nadolol",
+        "timolol (collyre)",
+        "carvédilol",
+        "labétalol"
+      ],
+      "mechanism": {
+        "fr": "Blocage des récepteurs bêta-2 bronchiques, opposé à l’effet des BALA et des BACA.",
+        "en": "Blockade of bronchial beta-2 receptors, opposing the effect of LABA and SABA agents."
+      },
+      "clinicalManagement": {
+        "fr": "La MPOC n’est pas une contre-indication aux bêta-bloquants cardiosélectifs (bisoprolol, métoprolol, aténolol), utiles en coronaropathie ou insuffisance cardiaque. Éviter les agents non sélectifs, y compris le timolol ophtalmique, et surveiller le VEMS et les symptômes après l’amorce.",
+        "en": "COPD is not a contraindication to cardioselective beta-blockers (bisoprolol, metoprolol, atenolol), which are useful in coronary disease or heart failure. Avoid non-selective agents, including ophthalmic timolol, and monitor FEV1 and symptoms after starting."
+      },
+      "citationRef": "gold-2025"
+    },
+    {
+      "id": "beta2-hypokaliemie",
+      "category": "renal-electrolyte",
+      "direction": {
+        "fr": "Risque accru d’hypokaliémie et, à un moindre degré, d’hypomagnésémie.",
+        "en": "Increased risk of hypokalemia and, to a lesser degree, hypomagnesemia."
+      },
+      "interactingAgents": [
+        "furosémide",
+        "hydrochlorothiazide",
+        "prednisone",
+        "corticoïdes inhalés à forte dose",
+        "théophylline"
+      ],
+      "mechanism": {
+        "fr": "Stimulation bêta-2 du cotransport sodium-potassium intracellulaire, additionnée à la perte rénale de potassium induite par les diurétiques et les corticoïdes.",
+        "en": "Beta-2 stimulation of intracellular sodium-potassium shift, added to renal potassium loss from diuretics and corticosteroids."
+      },
+      "clinicalManagement": {
+        "fr": "Chez un patient sous diurétique de l’anse, corticoïde systémique ou digoxine, doser le potassium en cas de faiblesse, crampes ou palpitations. Corriger l’hypokaliémie et éviter les fortes doses répétées de BACA nébulisé.",
+        "en": "In patients on loop diuretics, systemic steroids, or digoxin, check potassium with weakness, cramps, or palpitations. Correct hypokalemia and avoid repeated high-dose nebulized SABA."
+      },
+      "citationRef": "sante-canada-dpd"
+    },
+    {
+      "id": "azithromycine-qt",
+      "category": "pharmacodynamic-effect-on-other-drugs",
+      "direction": {
+        "fr": "Allongement additif du QT avec risque de torsades de pointes, surtout en présence de bradycardie ou d’hypokaliémie.",
+        "en": "Additive QT prolongation with torsades de pointes risk, especially with bradycardia or hypokalemia."
+      },
+      "interactingAgents": [
+        "amiodarone",
+        "dompéridone",
+        "citalopram",
+        "halopéridol",
+        "méthadone",
+        "moxifloxacine"
+      ],
+      "mechanism": {
+        "fr": "Blocage du canal potassique hERG par l’azithromycine, potentialisé par d’autres médicaments allongeant la repolarisation.",
+        "en": "hERG potassium channel blockade by azithromycin, potentiated by other drugs that prolong repolarization."
+      },
+      "clinicalManagement": {
+        "fr": "Avant une prophylaxie prolongée, obtenir un ECG si des facteurs de risque existent (âge, cardiopathie, bradycardie, hypokaliémie, association QT). Corriger le potassium et le magnésium, éviter les associations à haut risque et réévaluer le rapport bénéfice-risque.",
+        "en": "Before long-term prophylaxis, obtain an ECG when risk factors exist (age, heart disease, bradycardia, hypokalemia, QT-prolonging co-therapy). Correct potassium and magnesium, avoid high-risk combinations, and reassess the benefit-risk balance."
+      },
+      "citationRef": "poet-2011"
+    },
+    {
+      "id": "azithromycine-warfarine",
+      "category": "bleeding-hemostasis",
+      "direction": {
+        "fr": "Augmentation possible de l’effet anticoagulant et de l’INR.",
+        "en": "Possible increase in anticoagulant effect and INR."
+      },
+      "interactingAgents": [
+        "warfarine",
+        "acénocoumarol"
+      ],
+      "mechanism": {
+        "fr": "Mécanisme imparfaitement élucidé : altération de la flore intestinale productrice de vitamine K et inhibition possible du métabolisme de la warfarine.",
+        "en": "Mechanism not fully elucidated: disruption of vitamin K-producing gut flora and possible inhibition of warfarin metabolism."
+      },
+      "clinicalManagement": {
+        "fr": "Surveiller l’INR plus fréquemment au début et à l’arrêt de l’azithromycine; ajuster la dose d’anticoagulant selon les résultats et rechercher des saignements.",
+        "en": "Monitor INR more frequently when starting and stopping azithromycin; adjust the anticoagulant dose accordingly and screen for bleeding."
+      },
+      "citationRef": "sante-canada-dpd"
+    },
+    {
+      "id": "theophylline-inhibiteurs-cyp1a2",
+      "category": "metabolism-clearance",
+      "direction": {
+        "fr": "Hausse des concentrations de théophylline et risque de toxicité (nausées, arythmies, convulsions).",
+        "en": "Increased theophylline concentrations and toxicity risk (nausea, arrhythmias, seizures)."
+      },
+      "interactingAgents": [
+        "ciprofloxacine",
+        "fluvoxamine",
+        "érythromycine",
+        "clarithromycine",
+        "cimétidine"
+      ],
+      "mechanism": {
+        "fr": "Inhibition du CYP1A2, principalement responsable de la déméthylation de la théophylline.",
+        "en": "Inhibition of CYP1A2, the main enzyme responsible for theophylline demethylation."
+      },
+      "clinicalManagement": {
+        "fr": "Préférer un autre antibiotique; si l’association est inévitable, réduire la dose de théophylline de 30 à 50 % et mesurer le taux sérique. Enseigner au patient les signes de toxicité.",
+        "en": "Prefer another antibiotic; if unavoidable, reduce the theophylline dose by 30–50% and measure serum levels. Teach the patient toxicity symptoms."
+      },
+      "citationRef": "sante-canada-dpd"
+    },
+    {
+      "id": "roflumilast-inhibiteurs-cyp3a4",
+      "category": "metabolism-clearance",
+      "direction": {
+        "fr": "Les inhibiteurs puissants du CYP3A4 augmentent l’exposition au roflumilast; les inducteurs la diminuent.",
+        "en": "Strong CYP3A4 inhibitors increase roflumilast exposure; inducers decrease it."
+      },
+      "interactingAgents": [
+        "kétoconazole",
+        "itraconazole",
+        "ritonavir",
+        "rifampicine",
+        "carbamazépine",
+        "phénobarbital"
+      ],
+      "mechanism": {
+        "fr": "Le roflumilast est métabolisé par le CYP3A4 et le CYP1A2; l’inhibition ou l’induction modifie les concentrations du principe actif et de son métabolite actif.",
+        "en": "Roflumilast is metabolized by CYP3A4 and CYP1A2; inhibition or induction alters parent drug and active metabolite concentrations."
+      },
+      "clinicalManagement": {
+        "fr": "Éviter les inhibiteurs puissants du CYP3A4 pendant le traitement; en cas d’association inévitable, surveiller étroitement les effets indésirables digestifs et la perte de poids. Revoir la dose d’inducteurs, qui peuvent réduire l’efficacité.",
+        "en": "Avoid strong CYP3A4 inhibitors during treatment; when unavoidable, closely monitor gastrointestinal effects and weight loss. Review inducers, which may reduce efficacy."
+      },
+      "citationRef": "sante-canada-dpd"
+    },
+    {
+      "id": "csi-inhibiteurs-cyp3a4",
+      "category": "metabolism-clearance",
+      "direction": {
+        "fr": "Augmentation de l’exposition systémique au corticostéroïde inhalé, avec risque d’effets glucocorticoides systémiques.",
+        "en": "Increased systemic exposure to the inhaled corticosteroid, with risk of systemic glucocorticoid effects."
+      },
+      "interactingAgents": [
+        "ritonavir",
+        "kétoconazole",
+        "itraconazole",
+        "érythromycine",
+        "clarithromycine"
+      ],
+      "mechanism": {
+        "fr": "Inhibition du CYP3A4 hépatique et intestinal, réduisant le métabolisme de premier passage du fluticasone et d’autres CSI.",
+        "en": "Inhibition of hepatic and intestinal CYP3A4, reducing first-pass metabolism of fluticasone and other ICS."
+      },
+      "clinicalManagement": {
+        "fr": "Chez un patient sous ritonavir ou azolé, privilégier un CSI à faible exposition systémique (budésonide, béclométhasone) et surveiller l’apparition d’un syndrome de Cushing, d’ecchymoses ou d’une suppression surrénalienne.",
+        "en": "In patients on ritonavir or azoles, prefer an ICS with low systemic exposure (budesonide, beclomethasone) and watch for Cushing syndrome, bruising, or adrenal suppression."
+      },
+      "citationRef": "sante-canada-dpd"
+    },
+    {
+      "id": "arret-tabagique-cyp1a2",
+      "category": "metabolism-clearance",
+      "direction": {
+        "fr": "L’arrêt du tabac supprime l’induction enzymatique et fait monter les concentrations des substrats du CYP1A2.",
+        "en": "Smoking cessation removes enzyme induction and raises concentrations of CYP1A2 substrates."
+      },
+      "interactingAgents": [
+        "théophylline",
+        "clozapine",
+        "olanzapine",
+        "caféine",
+        "duloxétine"
+      ],
+      "mechanism": {
+        "fr": "Les hydrocarbures aromatiques polycycliques de la fumée induisent le CYP1A2; leur disparition ralentit la clairance des substrats.",
+        "en": "Polycyclic aromatic hydrocarbons in smoke induce CYP1A2; their removal slows clearance of substrates."
+      },
+      "clinicalManagement": {
+        "fr": "Prévoir une réduction de dose (théophylline, antipsychotiques) dès l’arrêt, surveiller les taux ou les effets cliniques pendant 2 à 4 semaines, et documenter la date d’arrêt au dossier.",
+        "en": "Plan dose reductions (theophylline, antipsychotics) at cessation, monitor levels or clinical effects for 2 to 4 weeks, and document the quit date in the chart."
+      },
+      "citationRef": "sante-canada-dpd"
+    },
+    {
+      "id": "salbutamol-imao-tricycliques",
+      "category": "hemodynamic-bp-hr",
+      "direction": {
+        "fr": "Potentialisation des effets cardiovasculaires : tachycardie, hypertension ou arythmie.",
+        "en": "Potentiation of cardiovascular effects: tachycardia, hypertension, or arrhythmia."
+      },
+      "interactingAgents": [
+        "phénelzine",
+        "tranylcypromine",
+        "amitriptyline",
+        "imipramine",
+        "moclobémide"
+      ],
+      "mechanism": {
+        "fr": "Les IMAO et les tricycliques augmentent la disponibilité des catécholamines, potentialisant la stimulation bêta-adrénergique du salbutamol.",
+        "en": "MAO inhibitors and tricyclics increase catecholamine availability, potentiating beta-adrenergic stimulation from salbutamol."
+      },
+      "clinicalManagement": {
+        "fr": "Utiliser la plus faible dose efficace de BACA, surveiller la fréquence cardiaque et la pression artérielle, et éviter les nébulisations répétées à forte dose chez ces patients.",
+        "en": "Use the lowest effective SABA dose, monitor heart rate and blood pressure, and avoid repeated high-dose nebulization in these patients."
+      },
+      "citationRef": "sante-canada-dpd"
+    }
+  ],
+  "titrationAndAlgorithms": [
+    {
+      "id": "initiation-groupe-a-b",
+      "profile": {
+        "fr": "MPOC confirmée, peu ou moyennement symptomatique (CAT < 10 ou mMRC 0–1 pour le groupe A; CAT >= 10 ou mMRC >= 2 pour le groupe B), sans exacerbation modérée ou sévère dans l’année.",
+        "en": "Confirmed COPD, few to moderate symptoms (CAT < 10 or mMRC 0–1 in group A; CAT >= 10 or mMRC >= 2 in group B), with no moderate or severe exacerbation in the past year."
+      },
+      "initialDose": {
+        "fr": "Groupe A : bronchodilatateur de secours au besoin, ou un AMPA ou BALA quotidien si les symptômes sont réguliers. Groupe B : amorcer un AMPA ou un BALA quotidien, ou d’emblée une association AMPA+BALA si la dyspnée est marquée.",
+        "en": "Group A: as-needed reliever, or a daily LAMA or LABA if symptoms are regular. Group B: start a daily LAMA or LABA, or a LAMA+LABA combination upfront when dyspnea is marked."
+      },
+      "stepAdjustment": {
+        "fr": "Si la dyspnée persiste après 4 à 8 semaines malgré une technique adéquate, passer à une association AMPA+BALA en dispositif unique. Ne pas ajouter un CSI sans indication (éosinophiles, exacerbations).",
+        "en": "If dyspnea persists after 4 to 8 weeks despite adequate technique, switch to a single-device LAMA+LABA combination. Do not add an ICS without an indication (eosinophils, exacerbations)."
+      },
+      "monitoringInterval": {
+        "fr": "Réévaluation à 4 à 8 semaines, puis tous les 6 à 12 mois ou après toute exacerbation.",
+        "en": "Reassessment at 4 to 8 weeks, then every 6 to 12 months or after any exacerbation."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Référer si le VEMS est < 50 %, si la dyspnée limite les activités malgré une bithérapie optimisée, ou si une exacerbation sévère survient.",
+        "en": "Refer if FEV1 is < 50%, dyspnea limits activities despite optimized dual therapy, or a severe exacerbation occurs."
+      },
+      "citationRef": "cts-mpoc-2023"
+    },
+    {
+      "id": "initiation-groupe-e",
+      "profile": {
+        "fr": "MPOC avec au moins deux exacerbations modérées ou au moins une exacerbation sévère dans les 12 derniers mois, ou éosinophiles sanguins élevés au repos.",
+        "en": "COPD with at least two moderate exacerbations or at least one severe exacerbation in the past 12 months, or elevated resting blood eosinophils."
+      },
+      "initialDose": {
+        "fr": "Amorcer une association AMPA+BALA. Ajouter un CSI (trithérapie en dispositif unique) si les éosinophiles sont >= 300 cellules/µL, ou d’emblée chez un patient très symptomatique avec exacerbations répétées.",
+        "en": "Start a LAMA+LABA combination. Add an ICS (single-device triple therapy) if eosinophils are >= 300 cells/µL, or upfront in a highly symptomatic patient with repeated exacerbations."
+      },
+      "stepAdjustment": {
+        "fr": "Si les exacerbations persistent sous trithérapie bien prise, vérifier la technique et l’observance, puis discuter roflumilast (VEMS < 50 %, bronchite chronique) ou azithromycine (ancien fumeur, après ECG et audiogramme).",
+        "en": "If exacerbations persist on well-taken triple therapy, verify technique and adherence, then consider roflumilast (FEV1 < 50%, chronic bronchitis) or azithromycin (former smoker, after ECG and audiogram)."
+      },
+      "monitoringInterval": {
+        "fr": "Réévaluation à 4 à 8 semaines, puis tous les 3 à 6 mois la première année chez les exacerbateurs fréquents.",
+        "en": "Reassessment at 4 to 8 weeks, then every 3 to 6 months during the first year in frequent exacerbators."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Référer en pneumologie en cas d’exacerbations répétées malgré une trithérapie optimisée, d’hospitalisations récurrentes ou de besoin d’oxygène ou de ventilation.",
+        "en": "Refer to pulmonology for repeated exacerbations despite optimized triple therapy, recurrent hospitalizations, or need for oxygen or ventilation."
+      },
+      "citationRef": "cts-mpoc-2023"
+    },
+    {
+      "id": "escalade-dyspnee-persistante",
+      "profile": {
+        "fr": "Dyspnée persistante (CAT >= 10 ou mMRC >= 2) malgré une bithérapie AMPA+BALA correctement utilisée, sans exacerbation récente.",
+        "en": "Persistent dyspnea (CAT >= 10 or mMRC >= 2) despite properly used LAMA+LABA dual therapy, without recent exacerbation."
+      },
+      "initialDose": {
+        "fr": "Vérifier d’abord la technique, le débit inspiratoire, l’observance et l’adéquation du dispositif. Corriger toute erreur avant de modifier la molécule.",
+        "en": "First verify technique, inspiratory flow, adherence, and device fit. Correct any error before changing the molecule."
+      },
+      "stepAdjustment": {
+        "fr": "Envisager un changement de dispositif ou de molécule, une évaluation des comorbidités (insuffisance cardiaque, anémie, apnée, obésité, déconditionnement) et une référence en réadaptation pulmonaire. L’ajout d’un CSI n’est pas justifié par la dyspnée seule.",
+        "en": "Consider changing the device or molecule, evaluate comorbidities (heart failure, anemia, apnea, obesity, deconditioning), and refer to pulmonary rehabilitation. Adding an ICS is not justified by dyspnea alone."
+      },
+      "monitoringInterval": {
+        "fr": "Réévaluer 4 semaines après le changement et mesurer le CAT avant/après.",
+        "en": "Reassess 4 weeks after the change and measure CAT before and after."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Référer si la dyspnée reste invalidante, si le VEMS est < 30 % ou si une hypoxémie ou une hypercapnie est documentée.",
+        "en": "Refer if dyspnea remains disabling, FEV1 is < 30%, or hypoxemia or hypercapnia is documented."
+      },
+      "citationRef": "gold-2025"
+    },
+    {
+      "id": "desescalade-csi",
+      "profile": {
+        "fr": "Patient sous CSI (bithérapie CSI+BALA ou trithérapie) sans indication claire : aucune exacerbation depuis un an, éosinophiles < 100 cellules/µL, ou pneumonies répétées.",
+        "en": "Patient on an ICS (ICS+LABA or triple therapy) without a clear indication: no exacerbation for one year, eosinophils < 100 cells/µL, or recurrent pneumonia."
+      },
+      "initialDose": {
+        "fr": "Confirmer l’absence d’asthme ou de composante asthmatiforme et documenter les éosinophiles, les exacerbations et l’historique de pneumonie.",
+        "en": "Confirm the absence of asthma or an asthmatic component and document eosinophils, exacerbations, and pneumonia history."
+      },
+      "stepAdjustment": {
+        "fr": "Remplacer par une association AMPA+BALA et surveiller les symptômes et les exacerbations. Dans WISDOM, le retrait progressif n’a pas augmenté les exacerbations modérées à sévères, mais a été associé à un léger déclin du VEMS; le risque de rebond est plus élevé si les éosinophiles sont élevés. Ne pas retirer aveuglément.",
+        "en": "Switch to a LAMA+LABA combination and monitor symptoms and exacerbations. In WISDOM, stepwise withdrawal did not increase moderate-to-severe exacerbations but was associated with a small FEV1 decline; rebound risk is higher with high eosinophils. Do not withdraw blindly."
+      },
+      "monitoringInterval": {
+        "fr": "Contrôle à 4 à 8 semaines, puis à 3 et 6 mois; retour au CSI si les exacerbations réapparaissent.",
+        "en": "Review at 4 to 8 weeks, then at 3 and 6 months; restart the ICS if exacerbations recur."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Référer si les exacerbations reviennent après le retrait, si le diagnostic d’asthme est remis en question ou si les pneumonies persistent.",
+        "en": "Refer if exacerbations return after withdrawal, the asthma diagnosis is questioned, or pneumonia persists."
+      },
+      "citationRef": "wisdom-2014"
+    },
+    {
+      "id": "eampoc-prise-en-charge-domicile",
+      "profile": {
+        "fr": "Exacerbation légère à modérée, patient capable de manger et de parler, saturation acceptable, absence de comorbidité instable et accès à un suivi dans 48 à 72 heures.",
+        "en": "Mild to moderate exacerbation, patient able to eat and speak, acceptable saturation, no unstable comorbidity, and access to follow-up within 48 to 72 hours."
+      },
+      "initialDose": {
+        "fr": "Augmenter temporairement le bronchodilatateur de secours (BACA, éventuellement avec AMCA). Ajouter prednisone 40 mg par jour pour cinq jours si l’exacerbation est modérée à sévère.",
+        "en": "Temporarily increase the rescue bronchodilator (SABA, possibly with SAMA). Add prednisone 40 mg daily for five days if the exacerbation is moderate to severe."
+      },
+      "stepAdjustment": {
+        "fr": "Ajouter un antibiotique si les expectorations sont purulentes avec augmentation de la dyspnée ou du volume. Réévaluer à 48 à 72 heures; une absence d’amélioration impose une réévaluation médicale.",
+        "en": "Add an antibiotic if sputum is purulent with increased dyspnea or volume. Reassess at 48 to 72 hours; lack of improvement requires medical reassessment."
+      },
+      "monitoringInterval": {
+        "fr": "Contact à 48 à 72 heures, puis visite à 1 à 4 semaines pour optimiser l’entretien et planifier la réadaptation.",
+        "en": "Contact at 48 to 72 hours, then a visit at 1 to 4 weeks to optimize maintenance therapy and plan rehabilitation."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Appeler le 911 ou diriger vers l’urgence en cas de détresse respiratoire, confusion, cyanose, saturation basse malgré l’oxygène ou impossibilité de s’alimenter.",
+        "en": "Call 911 or send to the emergency department for respiratory distress, confusion, cyanosis, low saturation despite oxygen, or inability to eat."
+      },
+      "citationRef": "inesss-eampoc-guo"
+    },
+    {
+      "id": "eampoc-hospitalise-vni",
+      "profile": {
+        "fr": "Exacerbation sévère avec acidose respiratoire hypercapnique (pH < 7,35 et PaCO2 > 45 mmHg) malgré un traitement médical optimal, patient conscient et coopérant.",
+        "en": "Severe exacerbation with hypercapnic respiratory acidosis (pH < 7.35 and PaCO2 > 45 mmHg) despite optimal medical therapy, in a conscious and cooperative patient."
+      },
+      "initialDose": {
+        "fr": "Ventilation non invasive en pression positive, débutée en milieu surveillé, avec oxygène titré pour une SpO2 de 88 à 92 %. Traiter simultanément la cause (bronchodilatateurs, corticoïdes, antibiotiques si indiqués).",
+        "en": "Positive-pressure noninvasive ventilation started in a monitored setting, with oxygen titrated to SpO2 88–92%. Treat the cause simultaneously (bronchodilators, steroids, antibiotics if indicated)."
+      },
+      "stepAdjustment": {
+        "fr": "Ajuster les pressions selon la tolérance, le volume courant et la gazométrie. En l’absence d’amélioration du pH ou de la PaCO2 après 1 à 2 heures, envisager l’intubation et discuter des objectifs de soins.",
+        "en": "Adjust pressures to tolerance, tidal volume, and blood gases. If pH or PaCO2 does not improve within 1 to 2 hours, consider intubation and discuss goals of care."
+      },
+      "monitoringInterval": {
+        "fr": "Gazométrie et état clinique à 1 heure, puis rapprochés; réévaluation de l’indication quotidiennement.",
+        "en": "Blood gases and clinical status at 1 hour, then closely; reassess the indication daily."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Contre-indications à la VNI : trouble de conscience non corrigé, vomissements incoercibles, pneumothorax non drainé, instabilité hémodynamique, lésions faciales ou obstruction des voies aériennes supérieures. En cas d’échec (pH ou PaCO2 non améliorés, épuisement), intuber et transférer aux soins intensifs, ou discuter d’une approche palliative si la réanimation n’est pas l’objectif.",
+        "en": "NIV contraindications: uncorrected impaired consciousness, intractable vomiting, undrained pneumothorax, hemodynamic instability, facial injury, or upper airway obstruction. If NIV fails (unchanged pH or PaCO2, exhaustion), intubate and transfer to intensive care, or discuss a palliative approach when resuscitation is not the goal."
+      },
+      "citationRef": "ers-ats-vni-2017"
+    },
+    {
+      "id": "bundle-sortie-hospitalisation",
+      "profile": {
+        "fr": "Patient hospitalisé pour une EAMPOC, cliniquement stable et prêt pour le congé",
+        "en": "Patient hospitalized for an AECOPD, clinically stable and ready for discharge"
+      },
+      "initialDose": {
+        "fr": "Avant le départ : réviser les inhalateurs (molécule, dispositif, technique, ordonnance), remettre le plan d’action écrit, confirmer la fin de la corticothérapie et de l’antibiotique, et vérifier l’oxygène ou la VNI prescrits.",
+        "en": "Before discharge: review inhalers (molecule, device, technique, prescription), provide the written action plan, confirm completion of steroids and antibiotics, and verify prescribed oxygen or NIV."
+      },
+      "stepAdjustment": {
+        "fr": "Référer à la réadaptation pulmonaire dans les 4 semaines, optimiser la bithérapie ou la trithérapie selon les éosinophiles et l’historique d’exacerbations, et mettre à jour la vaccination et le soutien tabagique.",
+        "en": "Refer to pulmonary rehabilitation within 4 weeks, optimize dual or triple therapy based on eosinophils and exacerbation history, and update vaccination and smoking support."
+      },
+      "monitoringInterval": {
+        "fr": "Contact à 48 à 72 heures, visite à 4 semaines, puis bilan à 3 mois.",
+        "en": "Contact at 48 to 72 hours, a visit at 4 weeks, then review at 3 months."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Réadmission, aggravation ou persistance de la dyspnée : revoir le diagnostic, l’observance, la technique et les comorbidités, et envisager une référence en pneumologie.",
+        "en": "Readmission, worsening, or persistent dyspnea: revisit diagnosis, adherence, technique, and comorbidities, and consider pulmonology referral."
+      },
+      "citationRef": "inesss-eampoc-pmn"
+    }
+  ],
+  "doseStepLadder": [
+    {
+      "currentDose": "Aucun entretien (BACA au besoin)",
+      "nextStepUp": "AMPA ou BALA quotidien",
+      "context": "Groupe A ou B peu symptomatique",
+      "note": {
+        "fr": "Un AMPA est souvent privilégié pour réduire les exacerbations; un BALA est une alternative. La monothérapie ne se justifie pas si la dyspnée est déjà importante.",
+        "en": "A LAMA is often preferred to reduce exacerbations; a LABA is an alternative. Monotherapy is not appropriate when dyspnea is already prominent."
+      }
+    },
+    {
+      "currentDose": "AMPA ou BALA en monothérapie",
+      "nextStepUp": "Association AMPA + BALA (dispositif unique)",
+      "context": "Dyspnée persistante, CAT >= 10 ou mMRC >= 2",
+      "note": {
+        "fr": "Vérifier la technique avant d’escalader. La double bronchodilatation améliore la dyspnée et la tolérance à l’effort sans augmenter le risque de pneumonie.",
+        "en": "Verify technique before escalating. Dual bronchodilation improves dyspnea and exercise tolerance without increasing pneumonia risk."
+      }
+    },
+    {
+      "currentDose": "AMPA + BALA",
+      "nextStepUp": "Trithérapie AMPA + BALA + CSI (dispositif unique)",
+      "context": "Exacerbations répétées ou éosinophiles >= 300 cellules/µL",
+      "note": {
+        "fr": "Ne pas ajouter un CSI pour la dyspnée isolée. Peser le bénéfice sur les exacerbations contre le risque de pneumonie, surtout si les éosinophiles sont < 100.",
+        "en": "Do not add an ICS for isolated dyspnea. Weigh exacerbation benefit against pneumonia risk, especially when eosinophils are < 100."
+      }
+    },
+    {
+      "currentDose": "Trithérapie inhalée",
+      "nextStepUp": "Roflumilast ou azithromycine (avis spécialisé)",
+      "context": "Exacerbations persistantes, VEMS < 50 %, bronchite chronique",
+      "note": {
+        "fr": "Le roflumilast convient à la bronchite chronique avec VEMS bas; l’azithromycine est surtout bénéfique chez l’ancien fumeur, après ECG et audiogramme.",
+        "en": "Roflumilast suits chronic bronchitis with low FEV1; azithromycin is most beneficial in former smokers, after ECG and audiogram."
+      }
+    },
+    {
+      "currentDose": "Trithérapie + adjuvant oral",
+      "nextStepUp": "Référence pneumologique (VNI, oxygène, greffe, essais)",
+      "context": "Déclin fonctionnel ou exacerbations réfractaires",
+      "note": {
+        "fr": "Réévaluer les objectifs de soins, dépister l’hypoxémie et l’hypercapnie, et discuter la réadaptation, la VNI à domicile et les soins palliatifs.",
+        "en": "Reassess goals of care, screen for hypoxemia and hypercapnia, and discuss rehabilitation, home NIV, and palliative care."
+      }
+    }
+  ],
+  "monitoringSchedule": [
+    {
+      "id": "suivi-initiation-4-8-semaines",
+      "phase": {
+        "fr": "Après l’amorce ou la modification du traitement d’entretien",
+        "en": "After starting or changing maintenance therapy"
+      },
+      "parameters": {
+        "fr": "CAT et mMRC, consommation de secours, technique d’inhalation observée, adhésion, tolérance (tremblements, bouche sèche, palpitations) et symptômes d’exacerbation.",
+        "en": "CAT and mMRC, rescue use, observed inhaler technique, adherence, tolerability (tremor, dry mouth, palpitations), and exacerbation symptoms."
+      },
+      "interval": {
+        "fr": "4 à 8 semaines après chaque changement, puis selon l’évolution.",
+        "en": "4 to 8 weeks after each change, then as clinically indicated."
+      },
+      "actionThresholds": {
+        "fr": "Absence d’amélioration du CAT d’au moins 2 points ou hausse du secours : revoir la technique, le dispositif et le diagnostic, puis escalader ou référer.",
+        "en": "No CAT improvement of at least 2 points or rising rescue use: review technique, device, and diagnosis, then escalate or refer."
+      },
+      "citationRef": "cts-mpoc-2023"
+    },
+    {
+      "id": "suivi-annuel-mpoc",
+      "phase": {
+        "fr": "Suivi annuel de la MPOC stable",
+        "en": "Annual review of stable COPD"
+      },
+      "parameters": {
+        "fr": "Spirométrie si changement clinique, exacerbations sur 12 mois, tabagisme, vaccins, comorbidités, état nutritionnel, activité physique, plan d’action et technique des dispositifs.",
+        "en": "Spirometry if clinical change, 12-month exacerbation count, smoking, vaccines, comorbidities, nutritional status, physical activity, action plan, and device technique."
+      },
+      "interval": {
+        "fr": "Au moins une fois par année, idéalement avant la saison respiratoire.",
+        "en": "At least once yearly, ideally before the respiratory season."
+      },
+      "actionThresholds": {
+        "fr": "Deux exacerbations modérées ou une exacerbation sévère : réévaluer le palier thérapeutique et envisager une référence.",
+        "en": "Two moderate exacerbations or one severe exacerbation: reassess the therapeutic step and consider referral."
+      },
+      "citationRef": "gold-2025"
+    },
+    {
+      "id": "suivi-post-exacerbation",
+      "phase": {
+        "fr": "Après une exacerbation traitée à domicile ou à l’hôpital",
+        "en": "After an exacerbation treated at home or in hospital"
+      },
+      "parameters": {
+        "fr": "Symptômes, saturation, retour au niveau d’activité de base, observance, compréhension du plan d’action et indication de réadaptation.",
+        "en": "Symptoms, saturation, return to baseline activity, adherence, understanding of the action plan, and rehabilitation indication."
+      },
+      "interval": {
+        "fr": "48 à 72 heures si traité à domicile; 1 à 4 semaines après une hospitalisation, puis 3 mois.",
+        "en": "48 to 72 hours if treated at home; 1 to 4 weeks after hospitalization, then at 3 months."
+      },
+      "actionThresholds": {
+        "fr": "Aggravation ou absence d’amélioration à 48 à 72 heures : réévaluation médicale urgente. Réadmission : revoir le diagnostic et le traitement de fond.",
+        "en": "Worsening or no improvement at 48 to 72 hours: urgent medical reassessment. Readmission: revisit the diagnosis and maintenance therapy."
+      },
+      "citationRef": "inesss-eampoc-pmn"
+    },
+    {
+      "id": "surveillance-csi",
+      "phase": {
+        "fr": "Patient sous corticostéroïde inhalé (bithérapie ou trithérapie)",
+        "en": "Patient on an inhaled corticosteroid (dual or triple therapy)"
+      },
+      "parameters": {
+        "fr": "Pneumonies, infections respiratoires, candidose buccale, dysphonie, glycémie, densité osseuse, cataracte et ecchymoses.",
+        "en": "Pneumonia, respiratory infections, oral candidiasis, dysphonia, glucose, bone density, cataract, and bruising."
+      },
+      "interval": {
+        "fr": "À chaque visite pour les infections; annuellement pour le risque osseux et oculaire chez les patients à risque.",
+        "en": "At each visit for infections; annually for bone and eye risk in at-risk patients."
+      },
+      "actionThresholds": {
+        "fr": "Deux pneumonies ou plus, ou éosinophiles < 100 : réévaluer la nécessité du CSI et envisager son retrait.",
+        "en": "Two or more pneumonias, or eosinophils < 100: reassess the need for ICS and consider withdrawal."
+      },
+      "citationRef": "drummond-csi-pneumonie-2008"
+    },
+    {
+      "id": "surveillance-azithromycine",
+      "phase": {
+        "fr": "Prophylaxie chronique par azithromycine",
+        "en": "Long-term azithromycin prophylaxis"
+      },
+      "parameters": {
+        "fr": "ECG et QTc, audition, enzymes hépatiques, diarrhée, signes d’infection résistante et adhésion au schéma hebdomadaire.",
+        "en": "ECG and QTc, hearing, liver enzymes, diarrhea, signs of resistant infection, and adherence to the weekly schedule."
+      },
+      "interval": {
+        "fr": "ECG avant l’amorce et à 3 mois si facteurs de risque; audiogramme au départ et à 6 à 12 mois.",
+        "en": "ECG before starting and at 3 months if risk factors are present; audiogram at baseline and at 6 to 12 months."
+      },
+      "actionThresholds": {
+        "fr": "QTc > 500 ms, allongement > 60 ms, baisse auditive ou hépatite : cesser l’azithromycine.",
+        "en": "QTc > 500 ms, prolongation > 60 ms, hearing loss, or hepatitis: stop azithromycin."
+      },
+      "citationRef": "poet-2011"
+    },
+    {
+      "id": "surveillance-roflumilast",
+      "phase": {
+        "fr": "Traitement par roflumilast",
+        "en": "Roflumilast therapy"
+      },
+      "parameters": {
+        "fr": "Poids, appétit, diarrhée, nausées, humeur et idées suicidaires, troubles du sommeil.",
+        "en": "Weight, appetite, diarrhea, nausea, mood and suicidal ideation, sleep disturbance."
+      },
+      "interval": {
+        "fr": "2 à 4 semaines après l’amorce, puis tous les 3 mois.",
+        "en": "2 to 4 weeks after starting, then every 3 months."
+      },
+      "actionThresholds": {
+        "fr": "Perte de poids cliniquement significative, dépression ou idées suicidaires : cesser le traitement et référer.",
+        "en": "Clinically significant weight loss, depression, or suicidal ideation: stop treatment and refer."
+      },
+      "citationRef": "react-roflumilast-2015"
+    }
+  ],
+  "specialPopulations": [
+    {
+      "id": "aine-fragile-polymedicamente",
+      "population": {
+        "fr": "Personne âgée fragile, polymédiquée ou vivant en milieu d’hébergement",
+        "en": "Frail, polymedicated older adult or long-term care resident"
+      },
+      "recommendations": {
+        "fr": "Simplifier le régime (une ou deux prises par jour), choisir un dispositif compatible avec la dextérité et la force inspiratoire, et privilégier les associations fixes. Revoir chaque année les bénéfices et les cibles fonctionnelles.",
+        "en": "Simplify the regimen (once or twice daily), choose a device compatible with dexterity and inspiratory effort, and prefer fixed combinations. Review benefits and functional goals yearly."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Risque de confusion et de rétention urinaire avec les anticholinergiques, de chutes et de fractures; éviter la trithérapie systématique si le risque de pneumonie ou la fragilité l’emportent sur le bénéfice.",
+        "en": "Risk of confusion and urinary retention with anticholinergics, and of falls and fractures; avoid routine triple therapy when pneumonia risk or frailty outweighs benefit."
+      },
+      "citationRef": "gold-2025"
+    },
+    {
+      "id": "cardiopathie-comorbide",
+      "population": {
+        "fr": "MPOC avec coronaropathie, insuffisance cardiaque ou fibrillation auriculaire",
+        "en": "COPD with coronary disease, heart failure, or atrial fibrillation"
+      },
+      "recommendations": {
+        "fr": "Maintenir les bêta-bloquants cardiosélectifs indiqués et traiter l’insuffisance cardiaque selon les lignes directrices. Rechercher une composante cardiaque devant une dyspnée disproportionnée ou des exacerbations atypiques.",
+        "en": "Continue indicated cardioselective beta-blockers and treat heart failure per guidelines. Look for a cardiac contribution with disproportionate dyspnea or atypical exacerbations."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Éviter les bêta-bloquants non sélectifs; surveiller l’hypokaliémie avec les diurétiques et les corticostéroïdes. Ne pas attribuer à tort une dyspnée à la MPOC sans évaluation cardiaque.",
+        "en": "Avoid non-selective beta-blockers; monitor potassium with diuretics and corticosteroids. Do not misattribute dyspnea to COPD without cardiac assessment."
+      },
+      "citationRef": "gold-2025"
+    },
+    {
+      "id": "osteoporose-risque-osseux",
+      "population": {
+        "fr": "MPOC avec ostéoporose, fractures de fragilité ou corticothérapie répétée",
+        "en": "COPD with osteoporosis, fragility fractures, or repeated corticosteroid courses"
+      },
+      "recommendations": {
+        "fr": "Évaluer le risque de fracture, assurer un apport suffisant de calcium et de vitamine D, et traiter l’ostéoporose selon les guides. Utiliser la dose de CSI la plus faible efficace et revoir son indication chaque année.",
+        "en": "Assess fracture risk, ensure adequate calcium and vitamin D, and treat osteoporosis per guidelines. Use the lowest effective ICS dose and review its indication annually."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Les corticostéroïdes systémiques répétés et les CSI à forte dose accélèrent la perte osseuse; éviter les cures inutiles et considérer un agent antirésorptif lorsque indiqué.",
+        "en": "Repeated systemic steroids and high-dose ICS accelerate bone loss; avoid unnecessary courses and consider an antiresorptive agent when indicated."
+      },
+      "citationRef": "gold-2025"
+    },
+    {
+      "id": "grossesse-allaitement",
+      "population": {
+        "fr": "Grossesse ou allaitement (MPOC rare, souvent sous-diagnostiquée)",
+        "en": "Pregnancy or breastfeeding (COPD is rare and often underdiagnosed)"
+      },
+      "recommendations": {
+        "fr": "Prioriser la cessation tabagique et la vaccination; maintenir les bronchodilatateurs nécessaires au contrôle de l’asthme ou de la MPOC. Une consultation obstétricale et pneumologique est souhaitable.",
+        "en": "Prioritize smoking cessation and vaccination; maintain bronchodilators needed for asthma or COPD control. Obstetric and pulmonology consultation is advisable."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Données limitées sur le roflumilast et l’azithromycine prolongée; éviter ces agents sauf avis spécialisé. Vérifier la compatibilité des molécules avec l’allaitement dans LactMed.",
+        "en": "Limited data on roflumilast and long-term azithromycin; avoid these agents unless specialist advice is obtained. Check drug compatibility with breastfeeding in LactMed."
+      },
+      "citationRef": "lactmed"
+    },
+    {
+      "id": "insuffisance-renale",
+      "population": {
+        "fr": "MPOC avec maladie rénale chronique ou dialyse",
+        "en": "COPD with chronic kidney disease or dialysis"
+      },
+      "recommendations": {
+        "fr": "La plupart des bronchodilatateurs inhalés ne nécessitent aucun ajustement. Ajuster les antibiotiques (amoxicilline-clavulanate), la varénicline et la théophylline selon la clairance, et surveiller le potassium.",
+        "en": "Most inhaled bronchodilators require no adjustment. Adjust antibiotics (amoxicillin-clavulanate), varenicline, and theophylline to clearance, and monitor potassium."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Prudence avec les AMPA en insuffisance rénale sévère (accumulation anticholinergique); éviter les doses élevées de BACA et corriger les désordres électrolytiques.",
+        "en": "Caution with LAMAs in severe renal impairment (anticholinergic accumulation); avoid high SABA doses and correct electrolyte disturbances."
+      },
+      "citationRef": "sante-canada-dpd"
+    },
+    {
+      "id": "insuffisance-hepatique",
+      "population": {
+        "fr": "MPOC avec cirrhose ou insuffisance hépatique",
+        "en": "COPD with cirrhosis or hepatic impairment"
+      },
+      "recommendations": {
+        "fr": "Le roflumilast est contre-indiqué en insuffisance modérée à sévère. Réduire la théophylline en cirrhose et surveiller les CSI à forte dose (exposition systémique accrue).",
+        "en": "Roflumilast is contraindicated in moderate to severe impairment. Reduce theophylline in cirrhosis and monitor high-dose ICS (increased systemic exposure)."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Éviter l’azithromycine prolongée en cas d’atteinte hépatique active; surveiller les enzymes et les signes d’encéphalopathie avec les sédatifs et la théophylline.",
+        "en": "Avoid long-term azithromycin with active liver disease; monitor enzymes and encephalopathy signs with sedatives and theophylline."
+      },
+      "citationRef": "sante-canada-dpd"
+    },
+    {
+      "id": "chevauchement-asthme-mpoc",
+      "population": {
+        "fr": "Chevauchement asthme-MPOC (ACO)",
+        "en": "Asthma-COPD overlap (ACO)"
+      },
+      "recommendations": {
+        "fr": "Maintenir une composante corticoïde inhalée et traiter comme un asthme en cas de composante réversible marquée, d’atopie ou d’éosinophilie. Éviter le retrait du CSI et documenter la réponse spirométrique.",
+        "en": "Keep an inhaled corticosteroid component and treat as asthma when marked reversibility, atopy, or eosinophilia is present. Avoid ICS withdrawal and document the spirometric response."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Ne pas étiqueter ACO sans preuve fonctionnelle ou clinique; un diagnostic erroné expose à une surutilisation de CSI et à un retard de traitement bronchodilatateur.",
+        "en": "Do not label ACO without functional or clinical evidence; a mistaken diagnosis leads to ICS overuse and delayed bronchodilator therapy."
+      },
+      "citationRef": "gold-2025"
+    },
+    {
+      "id": "mpoc-professionnelle",
+      "population": {
+        "fr": "MPOC liée à une exposition professionnelle (poussières, vapeurs, fumées)",
+        "en": "Occupational COPD (dusts, vapors, fumes)"
+      },
+      "recommendations": {
+        "fr": "Documenter les expositions professionnelles et les équipements de protection, soutenir la déclaration à la CNESST lorsque pertinent, et orienter vers les ressources de prévention. L’arrêt de l’exposition est prioritaire.",
+        "en": "Document occupational exposures and protective equipment, support workers’ compensation reporting when relevant, and direct patients to prevention resources. Ending exposure is a priority."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Ne pas conclure à une MPOC professionnelle sans histoire d’exposition cohérente; les comorbidités et le tabagisme doivent être évalués séparément.",
+        "en": "Do not conclude occupational COPD without a coherent exposure history; comorbidities and smoking must be assessed separately."
+      },
+      "citationRef": "ats-professionnel-2003"
+    },
+    {
+      "id": "acces-rural-autochtone",
+      "population": {
+        "fr": "Patient vivant en région éloignée ou en communauté autochtone",
+        "en": "Patient living in a remote region or Indigenous community"
+      },
+      "recommendations": {
+        "fr": "Adapter le plan de suivi à l’accès local : spirométrie délocalisée, téléconsultation, réadaptation à distance et ressources communautaires. Vérifier la couverture des dispositifs et prévoir un plan d’action écrit adapté à la littératie et à la langue.",
+        "en": "Adapt follow-up to local access: outreach spirometry, telehealth, remote rehabilitation, and community resources. Verify device coverage and provide a written action plan suited to literacy level and language."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Ne pas reporter indéfiniment l’évaluation fonctionnelle ou la réadaptation faute d’accès; documenter les barrières et les solutions convenues avec le patient.",
+        "en": "Do not indefinitely defer functional assessment or rehabilitation because of access barriers; document barriers and solutions agreed with the patient."
+      },
+      "citationRef": "gold-2025"
+    }
+  ],
+  "nonPharmacologicAndCounseling": [
+    {
+      "id": "cessation-tabagique-encadree",
+      "topic": {
+        "fr": "Cessation tabagique structurée",
+        "en": "Structured smoking cessation"
+      },
+      "guidance": {
+        "fr": "Offrir à chaque visite une intervention brève (demander, conseiller, évaluer la motivation) et proposer une pharmacothérapie : varénicline, TRN combinée ou bupropion. Fixer une date d’arrêt et planifier un suivi rapproché.",
+        "en": "Offer a brief intervention at every visit (ask, advise, assess motivation) and propose pharmacotherapy: varenicline, combination NRT, or bupropion. Set a quit date and schedule close follow-up."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Bénéfice sur le déclin du VEMS dès l’arrêt; réduction du risque d’exacerbation en quelques mois.",
+        "en": "Benefit on FEV1 decline begins at cessation; exacerbation risk falls within months."
+      },
+      "citationRef": "cochrane-varenicline-2016"
+    },
+    {
+      "id": "readaptation-pulmonaire",
+      "topic": {
+        "fr": "Réadaptation pulmonaire supervisée",
+        "en": "Supervised pulmonary rehabilitation"
+      },
+      "guidance": {
+        "fr": "Proposer un programme d’exercice aérobie et de renforcement, avec éducation et gestion des symptômes, d’une durée de 6 à 8 semaines (au moins deux séances par semaine). Faciliter l’accès après une hospitalisation.",
+        "en": "Offer an aerobic and resistance exercise program with education and symptom management, lasting 6 to 8 weeks (at least two sessions weekly). Facilitate access after hospitalization."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Amélioration de la dyspnée et de la qualité de vie en quelques semaines; réduction des réadmissions.",
+        "en": "Improved dyspnea and quality of life within weeks; fewer readmissions."
+      },
+      "citationRef": "cochrane-readaptation-2016"
+    },
+    {
+      "id": "vaccination-piq",
+      "topic": {
+        "fr": "Vaccination pneumococcique, dca-T, zona et COVID-19",
+        "en": "Pneumococcal, Tdap, zoster, and COVID-19 vaccination"
+      },
+      "guidance": {
+        "fr": "Vérifier chaque année le vaccin conjugué contre le pneumocoque (PCV20 ou PCV21 selon le calendrier du PIQ), la protection contre le tétanos et la coqueluche (dca-T), le zona et la COVID-19 selon les recommandations en vigueur. Profiter de chaque visite pour rattraper les doses manquantes.",
+        "en": "Check yearly the pneumococcal conjugate vaccine (PCV20 or PCV21 per the PIQ schedule), tetanus and pertussis protection (Tdap), zoster, and COVID-19 per current recommendations. Use every visit to catch up on missed doses."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Réduction des infections respiratoires invasives et des exacerbations infectieuses; protection optimale environ deux semaines après la vaccination.",
+        "en": "Fewer invasive respiratory infections and infective exacerbations; optimal protection about two weeks after vaccination."
+      },
+      "citationRef": "piq-pneumocoque"
+    },
+    {
+      "id": "vaccination-influenza",
+      "topic": {
+        "fr": "Vaccination antigrippale annuelle",
+        "en": "Annual influenza vaccination"
+      },
+      "guidance": {
+        "fr": "Offrir le vaccin antigrippal chaque automne, idéalement avant le début de la saison. La MPOC figure parmi les maladies chroniques admissibles au programme public; profiter du rendez-vous pour vérifier les autres vaccins et l’observance.",
+        "en": "Offer influenza vaccine every autumn, ideally before the season starts. COPD is among the chronic conditions eligible under the public program; use the visit to check other vaccines and adherence."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Réduction des exacerbations grippales et des complications respiratoires; efficacité variable selon les souches circulantes.",
+        "en": "Fewer influenza-related exacerbations and respiratory complications; effectiveness varies with circulating strains."
+      },
+      "citationRef": "piq-influenza"
+    },
+    {
+      "id": "vaccination-vrs",
+      "topic": {
+        "fr": "Vaccination contre le virus respiratoire syncytial",
+        "en": "Respiratory syncytial virus vaccination"
+      },
+      "guidance": {
+        "fr": "Évaluer l’admissibilité au vaccin anti-VRS selon l’âge et les critères de risque du PIQ (notamment 75 ans et plus, ou 60 à 74 ans avec maladie respiratoire chronique). Vérifier le statut vaccinal lors de la visite automnale.",
+        "en": "Assess RSV vaccine eligibility by age and PIQ risk criteria (notably age 75 and older, or 60 to 74 with chronic respiratory disease). Check vaccination status at the autumn visit."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Réduction du risque d’infection respiratoire basse à VRS et des exacerbations qui en découlent chez les personnes admissibles.",
+        "en": "Lower risk of RSV lower respiratory tract infection and resulting exacerbations in eligible people."
+      },
+      "citationRef": "piq-vrs"
+    },
+    {
+      "id": "plan-action-ecrit",
+      "topic": {
+        "fr": "Plan d’action écrit pour les exacerbations",
+        "en": "Written exacerbation action plan"
+      },
+      "guidance": {
+        "fr": "Remettre un plan personnalisé décrivant les signes précoces, l’augmentation des bronchodilatateurs, quand débuter prednisone ou un antibiotique, et quand consulter ou appeler le 911. Réviser le plan annuellement et après chaque exacerbation.",
+        "en": "Provide a personalized plan describing early signs, bronchodilator increase, when to start prednisone or an antibiotic, and when to seek care or call 911. Review it yearly and after each exacerbation."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Reconnaissance plus rapide des exacerbations et traitement précoce; réduction des hospitalisations évitables.",
+        "en": "Faster recognition of exacerbations and earlier treatment; fewer avoidable hospitalizations."
+      },
+      "citationRef": "inesss-eampoc-guo"
+    },
+    {
+      "id": "technique-dispositif",
+      "topic": {
+        "fr": "Choix du dispositif et enseignement de la technique",
+        "en": "Device selection and technique teaching"
+      },
+      "guidance": {
+        "fr": "Choisir le dispositif selon le débit inspiratoire, la dextérité, la préférence et la couverture. Faire une démonstration, demander un retour de démonstration, et ajouter une chambre d’espacement aux aérosols-doseurs. Éviter de multiplier les types de dispositifs.",
+        "en": "Choose the device based on inspiratory flow, dexterity, preference, and coverage. Demonstrate, request a teach-back, and add a valved holding chamber to metered-dose inhalers. Avoid multiplying device types."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Amélioration du dépôt pulmonaire dès la première séance d’enseignement; effet maximal après deux ou trois vérifications.",
+        "en": "Improved lung deposition from the first teaching session; maximal effect after two or three checks."
+      },
+      "citationRef": "inesss-mpoc-outils"
+    },
+    {
+      "id": "oxygenotherapie-domicile",
+      "topic": {
+        "fr": "Oxygénothérapie de longue durée",
+        "en": "Long-term oxygen therapy"
+      },
+      "guidance": {
+        "fr": "Réserver aux patients avec hypoxémie sévère documentée à distance d’une exacerbation, après deux mesures concordantes. Prescrire au moins 15 heures par jour, vérifier le débit, les lunettes, l’humidification et les consignes de sécurité.",
+        "en": "Reserve for patients with documented severe hypoxemia away from an exacerbation, after two concordant measurements. Prescribe at least 15 hours daily, and verify flow, cannula, humidification, and safety instructions."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Gain de survie chez les patients sévèrement hypoxémiques; pas de gain démontré en cas de désaturation modérée (LOTT).",
+        "en": "Survival benefit in severely hypoxemic patients; no proven benefit with moderate desaturation (LOTT)."
+      },
+      "citationRef": "lott-2016"
+    },
+    {
+      "id": "vni-domicile",
+      "topic": {
+        "fr": "Ventilation non invasive à domicile",
+        "en": "Home noninvasive ventilation"
+      },
+      "guidance": {
+        "fr": "Envisager chez un patient avec hypercapnie chronique persistante après une exacerbation, après exclusion d’une apnée obstructive du sommeil et évaluation spécialisée. Associer l’oxygène si indiqué et assurer un suivi technique rapproché.",
+        "en": "Consider in patients with persistent chronic hypercapnia after an exacerbation, after excluding obstructive sleep apnea and with specialist assessment. Add oxygen if indicated and ensure close technical follow-up."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Réduction des réadmissions et de la mortalité chez les patients hypercapniques sélectionnés (HOT-HMV).",
+        "en": "Fewer readmissions and lower mortality in selected hypercapnic patients (HOT-HMV)."
+      },
+      "citationRef": "hot-hmv-2017"
+    },
+    {
+      "id": "dyspnee-refractaire-opioides",
+      "topic": {
+        "fr": "Soulagement de la dyspnée réfractaire",
+        "en": "Relief of refractory breathlessness"
+      },
+      "guidance": {
+        "fr": "Chez un patient en fin de maladie avec dyspnée réfractaire malgré un traitement optimal, discuter de faibles doses d’opioïdes (morphine orale ou parentérale) avec surveillance de la somnolence et de la fonction respiratoire. Les benzodiazépines ne sont pas recommandées de routine.",
+        "en": "In end-stage disease with refractory dyspnea despite optimal therapy, discuss low-dose opioids (oral or parenteral morphine) with monitoring of sedation and respiratory function. Benzodiazepines are not routinely recommended."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Soulagement symptomatique en 30 à 60 minutes avec la morphine orale; effet modeste mais cliniquement pertinent.",
+        "en": "Symptom relief within 30 to 60 minutes with oral morphine; modest but clinically relevant effect."
+      },
+      "citationRef": "cochrane-opioides-2016"
+    },
+    {
+      "id": "nutrition-poids",
+      "topic": {
+        "fr": "Nutrition et statut pondéral",
+        "en": "Nutrition and weight status"
+      },
+      "guidance": {
+        "fr": "Dépister la dénutrition (IMC < 21, perte de poids involontaire) et orienter vers une nutritionniste. Fractionner les repas, optimiser les protéines et éviter les régimes restrictifs non justifiés chez le patient maigre.",
+        "en": "Screen for malnutrition (BMI < 21, unintentional weight loss) and refer to a dietitian. Use smaller meals, optimize protein, and avoid unjustified restrictive diets in underweight patients."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Amélioration de la force musculaire et de la tolérance à l’effort sur quelques semaines à mois.",
+        "en": "Improved muscle strength and exercise tolerance over weeks to months."
+      },
+      "citationRef": "gold-2025"
+    },
+    {
+      "id": "activite-physique-quotidienne",
+      "topic": {
+        "fr": "Activité physique et évitement du déconditionnement",
+        "en": "Physical activity and avoidance of deconditioning"
+      },
+      "guidance": {
+        "fr": "Encourager une marche quotidienne adaptée et des exercices simples à domicile, en visant une progression graduelle. Utiliser un podomètre ou une application, et intégrer l’activité aux activités quotidiennes.",
+        "en": "Encourage daily walking adapted to capacity and simple home exercises, aiming for gradual progression. Use a pedometer or app and integrate activity into daily routines."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Gain fonctionnel progressif en 6 à 12 semaines; réduction du risque de déconditionnement lors des exacerbations.",
+        "en": "Progressive functional gain over 6 to 12 weeks; less deconditioning during exacerbations."
+      },
+      "citationRef": "cochrane-readaptation-2016"
+    },
+    {
+      "id": "expositions-environnementales",
+      "topic": {
+        "fr": "Réduction des expositions respiratoires",
+        "en": "Reducing respiratory exposures"
+      },
+      "guidance": {
+        "fr": "Conseiller l’arrêt du cannabis fumé, l’éviction de la fumée de bois et des produits de nettoyage irritants, et le port d’une protection respiratoire au travail. Discuter du chauffage et de la ventilation du domicile.",
+        "en": "Advise stopping smoked cannabis, avoiding wood smoke and irritating cleaning products, and using respiratory protection at work. Discuss home heating and ventilation."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Diminution des symptômes irritatifs et des exacerbations déclenchées par l’environnement.",
+        "en": "Fewer irritative symptoms and environment-triggered exacerbations."
+      },
+      "citationRef": "ats-professionnel-2003"
+    }
+  ],
+  "publicPatientResources": [
+    {
+      "id": "poumon-quebec-mpoc",
+      "authority": "Association pulmonaire du Québec",
+      "title": {
+        "fr": "MPOC, emphysème et bronchite chronique — information pour les patients",
+        "en": "COPD, emphysema, and chronic bronchitis — patient information"
+      },
+      "url": "https://poumonquebec.ca/maladies/mpoc/"
+    },
+    {
+      "id": "poumon-quebec-readaptation",
+      "authority": "Association pulmonaire du Québec",
+      "title": {
+        "fr": "Réadaptation pulmonaire — programmes et services",
+        "en": "Pulmonary rehabilitation — programs and services"
+      },
+      "url": "https://poumonquebec.ca/programmes-et-services/readaptation-pulmonaire/"
+    },
+    {
+      "id": "lung-health-foundation-copd",
+      "authority": "Lung Health Foundation",
+      "title": {
+        "fr": "Comprendre la MPOC : causes, symptômes et soutien",
+        "en": "Understanding COPD: causes, symptoms, and support"
+      },
+      "url": "https://www.lunghealth.ca/lung-disease/copd/"
+    },
+    {
+      "id": "quebec-vaccination",
+      "authority": "Gouvernement du Québec",
+      "title": {
+        "fr": "Vaccination — renseignements et calendrier",
+        "en": "Vaccination — information and schedule"
+      },
+      "url": "https://www.quebec.ca/sante/conseils-et-prevention/vaccination"
+    },
+    {
+      "id": "poumon-quebec-alpha1",
+      "authority": "Association pulmonaire du Québec",
+      "title": {
+        "fr": "Déficit en alpha-1 antitrypsine — information pour les patients",
+        "en": "Alpha-1 antitrypsin deficiency — patient information"
+      },
+      "url": "https://poumonquebec.ca/maladies/deficit-en-alpha-1-antitrypsine/"
+    }
+  ],
+  "externalCatalogRefs": [
+    "societe-canadienne-de-thoracologie-cts-guidelines",
+    "inspq-protocole-d-immunisation-du-quebec-piq",
+    "sante-canada-base-de-donnees-sur-les-produits-pharmaceutiques-dpd",
+    "lactmed-nih-ncbi-drugs-and-lactation-database",
+    "inesss-outils-cliniques"
+  ]
+}

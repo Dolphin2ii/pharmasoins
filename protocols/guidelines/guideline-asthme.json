@@ -1,0 +1,2501 @@
+{
+  "schemaVersion": "pharmasoins-guideline-v1",
+  "id": "asthme",
+  "title": {
+    "fr": "Ligne directrice clinique — Diagnostic et prise en charge de l’asthme (adultes, adolescents et enfants)",
+    "en": "Clinical Practice Guideline — Diagnosis and Management of Asthma in Adults, Adolescents, and Children"
+  },
+  "conditionName": {
+    "fr": "Asthme allergique et non allergique, exacerbations aiguës et asthme sévère",
+    "en": "Allergic and non-allergic asthma, acute exacerbations, and severe asthma"
+  },
+  "clinicalDomains": [
+    "pneumologie",
+    "allergie",
+    "pediatrie",
+    "maladies-chroniques",
+    "perinatalite",
+    "geriatrie"
+  ],
+  "relatedProtocolIds": [
+    "chronic-asthme",
+    "pl31-salbutamol-urgence",
+    "chronic-mpoc",
+    "pl41-rhinite-allergique",
+    "pl41-cessation-tabagique"
+  ],
+  "framework": "chronic-guideline",
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-08",
+  "summary": {
+    "fr": "Synthèse bilingue de référence sur l’asthme : confirmation d’une limitation variable du débit expiratoire, évaluation de la maîtrise et du risque d’exacerbation, paliers de traitement de la petite enfance à l’âge adulte, stratégie de secours anti-inflammatoire (AIR) et MART, doses de corticostéroïdes inhalés, biologiques avec seuils d’éosinophiles et d’IgE, prise en charge de l’exacerbation aiguë, grossesse, pédiatrie, AERD et plan d’action écrit.",
+    "en": "Bilingual reference synthesis on asthma: confirmation of variable expiratory airflow limitation, assessment of symptom control and exacerbation risk, treatment steps from preschool to adulthood, anti-inflammatory reliever (AIR) and MART strategies, inhaled corticosteroid doses, biologics with eosinophil and IgE thresholds, acute exacerbation care, pregnancy, pediatrics, AERD, and the written action plan."
+  },
+  "keywords": [
+    "asthme",
+    "asthma",
+    "csi",
+    "ics",
+    "budesonide",
+    "budésonide",
+    "formoterol",
+    "formotérol",
+    "mart",
+    "smart",
+    "air",
+    "baca",
+    "saba",
+    "salbutamol",
+    "vems",
+    "fev1",
+    "spirometrie",
+    "spirometry",
+    "dep",
+    "pef",
+    "feno",
+    "methacholine",
+    "methacholine",
+    "act",
+    "acq",
+    "gina",
+    "sct",
+    "cts",
+    "montelukast",
+    "montélukast",
+    "tiotropium",
+    "omalizumab",
+    "mepolizumab",
+    "benralizumab",
+    "dupilumab",
+    "tezepelumab",
+    "exacerbation",
+    "grossesse",
+    "pregnancy",
+    "aerd",
+    "asthme professionnel",
+    "occupational asthma",
+    "plan d'action",
+    "action plan",
+    "biologiques",
+    "biologics"
+  ],
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer immédiatement le 911 devant une exacerbation grave ou potentiellement fatale : difficulté à parler ou à respirer, cyanose, silence auscultatoire, épuisement, confusion ou somnolence, SpO2 < 90 %, DEP < 40 % de la valeur prédite ou du meilleur résultat, bradycardie ou absence de réponse au bronchodilatateur de secours.",
+      "en": "Call 911 immediately for severe or life-threatening asthma: inability to speak or breathe, cyanosis, silent chest, exhaustion, confusion or drowsiness, SpO2 < 90%, PEF < 40% predicted or personal best, bradycardia, or no response to rescue bronchodilator."
+    },
+    "infoSanteGuidance": {
+      "fr": "En l’absence de signe de détresse vitale, orienter vers Info-Santé 811 pour un triage infirmier, notamment hors des heures d’ouverture, avant une réévaluation en pharmacie ou en clinique.",
+      "en": "In the absence of life-threatening features, direct patients to Info-Santé 811 for nurse triage, especially after hours, before pharmacist or clinic reassessment."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Rédaction originale en français et en anglais à partir de sources primaires vérifiées : ligne directrice 2021 de la Société canadienne de thoracologie (Yang et al., DOI 10.1080/24745332.2021.1945887), rapports GINA, énoncés ATS/ERS sur l’asthme sévère, le FeNO et les tests de provocation, essais SYGMA, Novel START, PRACTICAL, SABINA et essais de biologiques, avis de Santé Canada sur le montélukast, INESSS, SOGC, LactMed et Agence canadienne des médicaments. Aucun texte, tableau ni ordre d’idées de la boîte à outils tierce n’a été reproduit.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-08",
+    "reconstructedFromPrimarySources": true
+  },
+  "citations": [
+    {
+      "id": "cts-2021",
+      "authority": "Société canadienne de thoracologie (CTS) / Revue canadienne des soins respiratoires, critiques et de la médecine du sommeil",
+      "title": "Canadian Thoracic Society 2021 Guideline update: Diagnosis and management of asthma in preschoolers, children and adults (Yang CL et al., 2021;5(6):348-361)",
+      "url": "https://cts-sct.ca/wp-content/uploads/2021/08/CTS-2021-Guideline-Update_Diagnosis-and-management-of-asthma.pdf",
+      "publishedDate": "2021-08-19"
+    },
+    {
+      "id": "cts-guideline-library",
+      "authority": "Société canadienne de thoracologie (CTS)",
+      "title": "CTS Guideline Library — Asthma guidelines and position statements (including the 2026 severe asthma guideline)",
+      "url": "https://cts-sct.ca/guideline-library/",
+      "publishedDate": "2026-09-30"
+    },
+    {
+      "id": "gina-2026",
+      "authority": "Global Initiative for Asthma (GINA)",
+      "title": "Global Strategy for Asthma Management and Prevention — 2026 update",
+      "url": "https://ginasthma.org/2026-gina-strategy-report/",
+      "publishedDate": "2026-05-01"
+    },
+    {
+      "id": "cts-cps-preschool-2015",
+      "authority": "CTS / Société canadienne de pédiatrie / Paediatrics & Child Health",
+      "title": "Diagnosis and management of asthma in preschoolers: a Canadian Thoracic Society and Canadian Paediatric Society position paper (Ducharme FM et al., 2015;20(7):353-371; PMID 26526095)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/26526095/",
+      "publishedDate": "2015-10-01"
+    },
+    {
+      "id": "cts-mild-asthma-2024",
+      "authority": "CTS / Société canadienne de pédiatrie",
+      "title": "The management of very mild and mild asthma in preschoolers, children, and adolescents (Paediatr Child Health 2024; PMID 38586489)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/38586489/",
+      "publishedDate": "2024-05-01"
+    },
+    {
+      "id": "ats-ers-severe-asthma-2014",
+      "authority": "ATS/ERS / European Respiratory Journal",
+      "title": "International ERS/ATS guidelines on definition, evaluation and treatment of severe asthma (Chung KF et al., Eur Respir J 2014;43(2):343-373; PMID 24337046)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/24337046/",
+      "publishedDate": "2014-02-01"
+    },
+    {
+      "id": "ats-feno-2011",
+      "authority": "American Thoracic Society / Am J Respir Crit Care Med",
+      "title": "An official ATS clinical practice guideline: interpretation of exhaled nitric oxide levels (FENO) for clinical applications (Dweik RA et al., 2011;184(5):602-615; PMID 21885636)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/21885636/",
+      "publishedDate": "2011-09-01"
+    },
+    {
+      "id": "ers-methacholine-2017",
+      "authority": "European Respiratory Society / Eur Respir J",
+      "title": "ERS technical standard on bronchial challenge testing: general considerations and performance of methacholine challenge tests (Coates AL et al., 2017;49(5):1601526; PMID 28461290)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/28461290/",
+      "publishedDate": "2017-05-01"
+    },
+    {
+      "id": "ats-eib-2016",
+      "authority": "American Thoracic Society / J Allergy Clin Immunol",
+      "title": "Exercise-induced bronchoconstriction update—2016 (Parsons JP et al., J Allergy Clin Immunol 2016;138(5):1292-1295; PMID 27665489)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/27665489/",
+      "publishedDate": "2016-11-01"
+    },
+    {
+      "id": "symga1-2018",
+      "authority": "NEJM / SYGMA 1 investigators",
+      "title": "Inhaled combined budesonide-formoterol as needed in mild asthma (O'Byrne PM et al., N Engl J Med 2018;378(20):1865-1876; PMID 29768149)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/29768149/",
+      "publishedDate": "2018-05-17"
+    },
+    {
+      "id": "novel-start-2019",
+      "authority": "NEJM / Novel START investigators",
+      "title": "Controlled trial of budesonide-formoterol as needed for mild asthma (Beasley R et al., N Engl J Med 2019;380(21):2020-2030; PMID 31112386)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/31112386/",
+      "publishedDate": "2019-05-23"
+    },
+    {
+      "id": "practical-2019",
+      "authority": "The Lancet / PRACTICAL investigators",
+      "title": "Budesonide-formoterol reliever therapy versus maintenance budesonide plus terbutaline reliever in adults with mild to moderate asthma (PRACTICAL) (Hardy J et al., Lancet 2019;394(10202):919-928; PMID 31451207)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/31451207/",
+      "publishedDate": "2019-09-14"
+    },
+    {
+      "id": "sabina-2020",
+      "authority": "European Respiratory Journal / SABINA programme",
+      "title": "Overuse of short-acting beta2-agonists in asthma is associated with increased risk of exacerbation and mortality (Nwaru BI et al., Eur Respir J 2020;55(4):1901872; PMID 31949111)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/31949111/",
+      "publishedDate": "2020-04-16"
+    },
+    {
+      "id": "tiotropium-2012",
+      "authority": "NEJM / tiotropium asthma trial",
+      "title": "Tiotropium in asthma poorly controlled with standard combination therapy (Kerstjens HA et al., N Engl J Med 2012;367(13):1198-1207; PMID 22938706)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/22938706/",
+      "publishedDate": "2012-09-27"
+    },
+    {
+      "id": "tezepelumab-2021",
+      "authority": "NEJM / NAVIGATOR investigators",
+      "title": "Tezepelumab in adults and adolescents with severe, uncontrolled asthma (Menzies-Gow A et al., N Engl J Med 2021;384(19):1800-1809; PMID 33979488)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/33979488/",
+      "publishedDate": "2021-05-13"
+    },
+    {
+      "id": "dupilumab-2018",
+      "authority": "NEJM / LIBERTY ASTHMA QUEST",
+      "title": "Dupilumab efficacy and safety in moderate-to-severe uncontrolled asthma (Castro M et al., N Engl J Med 2018;378(26):2486-2496; PMID 29782217)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/29782217/",
+      "publishedDate": "2018-06-28"
+    },
+    {
+      "id": "mepolizumab-2014",
+      "authority": "NEJM / MENSA investigators",
+      "title": "Mepolizumab treatment in patients with severe eosinophilic asthma (Ortega HG et al., N Engl J Med 2014;371(13):1198-1207; PMID 25199059)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/25199059/",
+      "publishedDate": "2014-09-25"
+    },
+    {
+      "id": "benralizumab-2016",
+      "authority": "The Lancet / SIROCCO investigators",
+      "title": "Efficacy and safety of benralizumab for patients with severe asthma uncontrolled with high-dosage inhaled corticosteroids and long-acting beta2-agonists (SIROCCO) (Bleecker ER et al., Lancet 2016;388(10056):2115-2127; PMID 27609408)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/27609408/",
+      "publishedDate": "2016-10-29"
+    },
+    {
+      "id": "omalizumab-2011",
+      "authority": "Annals of Internal Medicine",
+      "title": "Omalizumab in severe allergic asthma inadequately controlled with standard therapy: a randomized trial (Hanania NA et al., Ann Intern Med 2011;154(9):573-582; PMID 21536936)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/21536936/",
+      "publishedDate": "2011-05-03"
+    },
+    {
+      "id": "iv-magnesium-2014",
+      "authority": "Cochrane Database of Systematic Reviews",
+      "title": "Intravenous magnesium sulfate for treating adults with acute asthma in the emergency department (Kew KM et al., 2014;5:CD010909; PMID 24865567)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/24865567/",
+      "publishedDate": "2014-05-28"
+    },
+    {
+      "id": "ipratropium-meta-1999",
+      "authority": "Annals of Emergency Medicine",
+      "title": "The role of ipratropium bromide in the emergency management of acute asthma exacerbation: a metaanalysis of randomized clinical trials (Rodrigo G et al., 1999;34(1):8-18; PMID 10381989)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/10381989/",
+      "publishedDate": "1999-07-01"
+    },
+    {
+      "id": "action-plan-2017",
+      "authority": "Cochrane Database of Systematic Reviews",
+      "title": "Personalised asthma action plans for adults with asthma (Pinnock H et al., 2017;4:CD011859; PMID 28394084)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/28394084/",
+      "publishedDate": "2017-04-10"
+    },
+    {
+      "id": "ics-growth-2014",
+      "authority": "Cochrane Database of Systematic Reviews",
+      "title": "Inhaled corticosteroids in children with persistent asthma: effects on growth (Zhang L et al., 2014;7:CD009471; PMID 25030198)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/25030198/",
+      "publishedDate": "2014-07-17"
+    },
+    {
+      "id": "slit-asthma-2020",
+      "authority": "Cochrane Database of Systematic Reviews",
+      "title": "Sublingual immunotherapy for asthma (Fortescue R et al., 2020;9:CD011293; PMID 32926419)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/32926419/",
+      "publishedDate": "2020-09-14"
+    },
+    {
+      "id": "occupational-asthma-2014",
+      "authority": "NEJM",
+      "title": "Occupational asthma (Tarlo SM, Lemiere C, N Engl J Med 2014;370(7):640-649; PMID 24521110)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/24521110/",
+      "publishedDate": "2014-02-13"
+    },
+    {
+      "id": "aerd-2021",
+      "authority": "Journal of Allergy and Clinical Immunology",
+      "title": "Clinical evaluation and diagnosis of aspirin-exacerbated respiratory disease (Stevens WW et al., J Allergy Clin Immunol 2021;148(2):350-358; PMID 34364538)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/34364538/",
+      "publishedDate": "2021-08-01"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Santé Canada",
+      "title": "Base de données sur les produits pharmaceutiques (DPD) — monographies canadiennes des CSI, BALA, BACA et biologiques",
+      "url": "https://health-products.canada.ca/dpd-bdpp/index-eng.jsp",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "hc-montelukast-2020",
+      "authority": "Santé Canada / InfoWatch sur les produits de santé",
+      "title": "Mise à jour de la monographie de Singulair (montélukast) : encadré sur les effets neuropsychiatriques graves (InfoWatch, août 2020)",
+      "url": "https://www.canada.ca/en/health-canada/services/drugs-health-products/medeffect-canada/health-product-infowatch/august-2020.html",
+      "publishedDate": "2020-08-01"
+    },
+    {
+      "id": "lactmed",
+      "authority": "NIH / NLM LactMed",
+      "title": "Drugs and Lactation Database (LactMed) — asthma medications and breastfeeding compatibility",
+      "url": "https://www.ncbi.nlm.nih.gov/books/NBK501922/",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "inesss-asthma-tool",
+      "authority": "INESSS",
+      "title": "Outil de prise en charge de l’asthme chez les enfants et les adultes (révision 2023)",
+      "url": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Rapports/Usage_optimal/Asthme_Outil_prise_en_charge_VF.pdf",
+      "publishedDate": "2023-09-25"
+    },
+    {
+      "id": "asthma-pregnancy-review",
+      "authority": "AAAAI / J Allergy Clin Immunol Pract",
+      "title": "Diagnosis and Management of Asthma During Pregnancy (J Allergy Clin Immunol Pract 2026; PMID 41903880)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/41903880/",
+      "publishedDate": "2026-06-01"
+    },
+    {
+      "id": "cda-tezepelumab",
+      "authority": "Agence canadienne des médicaments et des technologies de la santé (ACMTS / Canada's Drug Agency)",
+      "title": "Reimbursement review — Tezepelumab (Tezspire) for severe uncontrolled asthma",
+      "url": "https://www.cda-amc.ca/tezepelumab",
+      "publishedDate": "2022-11-01"
+    },
+    {
+      "id": "choosing-wisely-respiratory",
+      "authority": "Choosing Wisely Canada",
+      "title": "Respiratory recommendations — avoiding low-value asthma and COPD care",
+      "url": "https://choosingwiselycanada.org/recommendation/respiratory/",
+      "publishedDate": "2024-01-01"
+    },
+    {
+      "id": "canada-asthma",
+      "authority": "Agence de la santé publique du Canada",
+      "title": "Asthme — information sur la prévention, les symptômes et la prise en charge",
+      "url": "https://www.canada.ca/en/public-health/services/diseases/asthma.html",
+      "publishedDate": "2024-06-01"
+    }
+  ],
+  "diagnosticCriteria": [
+    {
+      "id": "variable-airflow-limitation",
+      "category": "airflow-limitation",
+      "title": {
+        "fr": "Limitation variable du débit expiratoire documentée",
+        "en": "Documented variable expiratory airflow limitation"
+      },
+      "criteria": {
+        "fr": "Le diagnostic exige des symptômes respiratoires variables dans le temps (sifflements, toux surtout nocturne, oppression, dyspnée) ET une preuve objective de limitation variable du débit. Une spirométrie normale entre les épisodes n’exclut pas l’asthme : répéter l’examen lorsque le patient est symptomatique.",
+        "en": "Diagnosis requires respiratory symptoms that vary over time (wheeze, predominantly nocturnal cough, chest tightness, dyspnea) AND objective evidence of variable airflow limitation. Normal spirometry between episodes does not exclude asthma: repeat testing while symptomatic."
+      },
+      "labThresholds": {
+        "fr": "Adulte : rapport VEMS/CVF < 0,70 (ou sous la limite inférieure de la normale). Enfant : VEMS/CVF < 0,90. Une augmentation du VEMS >= 12 % et >= 200 mL après bronchodilatateur confirme la variabilité.",
+        "en": "Adults: FEV1/FVC < 0.70 (or below the lower limit of normal). Children: FEV1/FVC < 0.90. A post-bronchodilator FEV1 increase >= 12% and >= 200 mL confirms variability."
+      },
+      "clinicalNotes": {
+        "fr": "Chez un patient déjà traité, un essai de 4 semaines avec CSI suivi d’une hausse du VEMS >= 12 % et >= 200 mL peut confirmer le diagnostic; documenter la technique et la qualité de l’effort avant d’interpréter.",
+        "en": "In an already treated patient, a 4-week ICS trial followed by an FEV1 rise >= 12% and >= 200 mL can confirm the diagnosis; document technique and effort quality before interpreting."
+      },
+      "citationRef": "cts-2021"
+    },
+    {
+      "id": "bronchodilator-reversibility",
+      "category": "reversibility-testing",
+      "title": {
+        "fr": "Réversibilité au bronchodilatateur",
+        "en": "Bronchodilator reversibility"
+      },
+      "criteria": {
+        "fr": "Mesurer le VEMS avant et 10 à 15 minutes après 400 µg de salbutamol (ou 200 µg si l’enfant tolère mal la dose). Une réversibilité positive appuie fortement l’asthme, mais son absence n’élimine pas le diagnostic, notamment sous CSI ou lors d’une exacerbation.",
+        "en": "Measure FEV1 before and 10–15 minutes after 400 µg salbutamol (or 200 µg if the child tolerates the higher dose poorly). Positive reversibility strongly supports asthma, but a negative result does not exclude it, particularly on ICS or during an exacerbation."
+      },
+      "labThresholds": {
+        "fr": "Adulte : hausse du VEMS >= 12 % et >= 200 mL. Enfant : hausse >= 12 % de la valeur prédite. Une variation >= 12 % entre deux visites renforce aussi la présomption.",
+        "en": "Adults: FEV1 increase >= 12% and >= 200 mL. Children: increase >= 12% of predicted. A >= 12% variation between visits also strengthens the diagnosis."
+      },
+      "clinicalNotes": {
+        "fr": "Suspendre les bronchodilatateurs de courte durée 4 à 6 heures et les bêta-2 agonistes de longue durée 12 à 24 heures avant le test, sauf en cas d’exacerbation où le test ne doit pas retarder le traitement.",
+        "en": "Withhold short-acting beta2-agonists for 4–6 hours and long-acting agents for 12–24 hours before testing, except during an exacerbation when testing must not delay treatment."
+      },
+      "citationRef": "cts-2021"
+    },
+    {
+      "id": "pef-variability",
+      "category": "peak-flow-monitoring",
+      "title": {
+        "fr": "Variabilité du débit expiratoire de pointe",
+        "en": "Peak expiratory flow variability"
+      },
+      "criteria": {
+        "fr": "Une variabilité diurne excessive du DEP, mesurée deux fois par jour pendant deux semaines, ou une amélioration du DEP après traitement anti-inflammatoire, objectivent la variabilité du débit lorsque la spirométrie n’est pas accessible ou est normale.",
+        "en": "Excessive diurnal PEF variability measured twice daily for two weeks, or PEF improvement after anti-inflammatory treatment, documents airflow variability when spirometry is unavailable or normal."
+      },
+      "labThresholds": {
+        "fr": "Variabilité diurne moyenne > 10 % chez l’adulte et > 13 % chez l’enfant; amélioration du DEP >= 20 % après 4 semaines de CSI. Un DEP < 80 % du meilleur résultat personnel suggère une perte de maîtrise.",
+        "en": "Mean diurnal variability > 10% in adults and > 13% in children; PEF improvement >= 20% after 4 weeks of ICS. A PEF < 80% of personal best suggests loss of control."
+      },
+      "clinicalNotes": {
+        "fr": "Le DEP est peu sensible pour un diagnostic isolé et dépend de l’effort, du dispositif et de la technique. Il est surtout utile au suivi des patients ayant une mauvaise perception de leurs symptômes ou un asthme sévère.",
+        "en": "PEF is insensitive for stand-alone diagnosis and depends on effort, device, and technique. It is most useful for monitoring patients with poor symptom perception or severe asthma."
+      },
+      "citationRef": "gina-2026"
+    },
+    {
+      "id": "bronchial-challenge",
+      "category": "airway-hyperresponsiveness",
+      "title": {
+        "fr": "Test de provocation bronchique à la méthacholine",
+        "en": "Methacholine bronchial challenge"
+      },
+      "criteria": {
+        "fr": "Chez un patient symptomatique dont la spirométrie est normale ou non concluante, une hyperréactivité bronchique démontrée par une provocation inhalée appuie le diagnostic d’asthme. Le test doit être réalisé selon un protocole standardisé, en milieu supervisé, chez un patient dont le VEMS est >= 60 % de la valeur prédite.",
+        "en": "In a symptomatic patient with normal or inconclusive spirometry, bronchial hyperresponsiveness demonstrated by inhaled challenge supports asthma. The test must follow a standardized protocol in a supervised setting when FEV1 is >= 60% predicted."
+      },
+      "labThresholds": {
+        "fr": "Méthacholine : PC20 <= 8 mg/mL chez l’adulte (seuil variable selon le protocole et l’âge); une PC20 > 16 mg/mL rend l’asthme actuel peu probable. La sensibilité est élevée, la spécificité faible.",
+        "en": "Methacholine: PC20 <= 8 mg/mL in adults (threshold varies by protocol and age); a PC20 > 16 mg/mL makes current asthma unlikely. Sensitivity is high, specificity low."
+      },
+      "clinicalNotes": {
+        "fr": "Contre-indications : VEMS < 60 %, infarctus récent, anévrisme connu, grossesse, incapacité à exécuter des manœuvres reproductibles. Un test négatif sous CSI n’exclut pas un asthme bien maîtrisé.",
+        "en": "Contraindications: FEV1 < 60%, recent myocardial infarction, known aneurysm, pregnancy, inability to perform reproducible maneuvers. A negative test on ICS does not exclude well-controlled asthma."
+      },
+      "citationRef": "ers-methacholine-2017"
+    },
+    {
+      "id": "symptom-pattern-and-atopy",
+      "category": "clinical-pattern-atopy",
+      "title": {
+        "fr": "Profil clinique et marqueurs atopiques",
+        "en": "Clinical pattern and atopic markers"
+      },
+      "criteria": {
+        "fr": "Rechercher un profil évocateur : symptômes récurrents déclenchés par les allergènes, l’effort, l’air froid, les infections virales ou les irritants; réveils nocturnes; antécédents personnels ou familiaux d’atopie. Un test cutané par piqûre ou des IgE spécifiques orientent le phénotype et l’éligibilité aux biologiques.",
+        "en": "Look for a suggestive pattern: recurrent symptoms triggered by allergens, exercise, cold air, viral infections, or irritants; night waking; personal or family atopy. Skin prick testing or specific IgE informs phenotyping and biologic eligibility."
+      },
+      "clinicalNotes": {
+        "fr": "L’atopie est fréquente mais ni nécessaire ni suffisante : un test cutané positif isolé ne diagnostique pas l’asthme. Chez l’enfant, rechercher rhinite, eczéma et allergie alimentaire, qui modifient le pronostic et la prise en charge.",
+        "en": "Atopy is common but neither necessary nor sufficient: an isolated positive skin test does not diagnose asthma. In children, assess rhinitis, eczema, and food allergy, which alter prognosis and management."
+      },
+      "citationRef": "gina-2026"
+    },
+    {
+      "id": "feno-role-and-limits",
+      "category": "biomarkers",
+      "title": {
+        "fr": "Fraction expirée de monoxyde d’azote : rôle et limites",
+        "en": "Fractional exhaled nitric oxide: role and limits"
+      },
+      "criteria": {
+        "fr": "Le FeNO est un marqueur non invasif d’inflammation éosinophilique de type 2. Il appuie le diagnostic et guide la surveillance, mais ne le confirme pas seul et ne remplace pas la spirométrie ou la réponse au traitement.",
+        "en": "FeNO is a non-invasive marker of type 2 eosinophilic inflammation. It supports diagnosis and monitoring but does not confirm asthma alone and does not replace spirometry or treatment response."
+      },
+      "labThresholds": {
+        "fr": "Adulte : faible < 25 ppb, intermédiaire 25–50 ppb, élevé > 50 ppb. Enfant : élevé > 35 ppb. Une valeur élevée sous CSI suggère une mauvaise observance, une technique inadéquate ou une inflammation persistante.",
+        "en": "Adults: low < 25 ppb, intermediate 25–50 ppb, high > 50 ppb. Children: high > 35 ppb. A high value on ICS suggests non-adherence, poor technique, or persistent inflammation."
+      },
+      "clinicalNotes": {
+        "fr": "Le tabagisme, une infection virale récente, l’atopie, l’alimentation et le débit expiratoire influencent le résultat. Mesurer avant la spirométrie, avec un débit standardisé et un appareil calibré.",
+        "en": "Smoking, recent viral infection, atopy, food, and expiratory flow influence results. Measure before spirometry with standardized flow and a calibrated device."
+      },
+      "citationRef": "ats-feno-2011"
+    },
+    {
+      "id": "differential-diagnosis",
+      "category": "differential-diagnosis",
+      "title": {
+        "fr": "Diagnostics différentiels à exclure",
+        "en": "Differential diagnoses to exclude"
+      },
+      "criteria": {
+        "fr": "Envisager la MPOC ou le syndrome de chevauchement asthme-MPOC chez l’adulte fumeur, l’insuffisance cardiaque, la dysfonction des cordes vocales (obstruction laryngée inductible), les bronchectasies, l’embolie pulmonaire, l’aspergillose bronchopulmonaire allergique et un corps étranger chez l’enfant.",
+        "en": "Consider COPD or asthma-COPD overlap in adult smokers, heart failure, vocal cord dysfunction (inducible laryngeal obstruction), bronchiectasis, pulmonary embolism, allergic bronchopulmonary aspergillosis, and foreign body in children."
+      },
+      "clinicalNotes": {
+        "fr": "Une dyspnée inspiratoire, des sibilances localisées, une réponse dissociée aux bronchodilatateurs ou une spirométrie normale malgré des symptômes invalidants doivent faire réévaluer le diagnostic avant d’intensifier le traitement.",
+        "en": "Inspiratory stridor, localized wheeze, discordant bronchodilator response, or normal spirometry despite disabling symptoms should prompt diagnostic re-evaluation before treatment intensification."
+      },
+      "citationRef": "ats-ers-severe-asthma-2014"
+    },
+    {
+      "id": "pediatric-and-preschool-diagnosis",
+      "category": "pediatric-diagnosis",
+      "title": {
+        "fr": "Particularités diagnostiques chez l’enfant et le nourrisson",
+        "en": "Diagnostic particularities in children and preschoolers"
+      },
+      "criteria": {
+        "fr": "Avant 6 ans, le diagnostic est surtout clinique : symptômes récurrents, réponse à un essai thérapeutique de CSI et exclusion d’autres causes. La spirométrie est faisable vers 5–6 ans; l’oscillométrie et le FeNO sont des appuis optionnels.",
+        "en": "Before age 6, diagnosis is mainly clinical: recurrent symptoms, response to an ICS therapeutic trial, and exclusion of other causes. Spirometry is feasible around 5–6 years; oscillometry and FeNO are optional supports."
+      },
+      "clinicalNotes": {
+        "fr": "Un essai de CSI de 8 à 12 semaines avec réévaluation planifiée est préférable à une escalade empirique prolongée. Chez le nourrisson, éliminer aspiration, reflux, malformation des voies aériennes et bronchiolite récurrente.",
+        "en": "An 8–12 week ICS trial with planned reassessment is preferable to prolonged empirical escalation. In infants, exclude aspiration, reflux, airway malformation, and recurrent bronchiolitis."
+      },
+      "citationRef": "cts-cps-preschool-2015"
+    }
+  ],
+  "therapeuticTargets": [
+    {
+      "id": "symptom-control-target",
+      "population": {
+        "fr": "Adulte, adolescent ou enfant de 6 ans et plus traité pour un asthme",
+        "en": "Adult, adolescent, or child aged 6 years or older treated for asthma"
+      },
+      "parameter": {
+        "fr": "Maîtrise des symptômes sur les 4 dernières semaines",
+        "en": "Symptom control over the past 4 weeks"
+      },
+      "targetRange": {
+        "fr": "Zéro critère GINA (symptômes diurnes <= 2 jours/semaine, aucun réveil nocturne, secours <= 2 doses/semaine, aucune limitation d’activité); ACT >= 20 ou ACQ <= 0,75.",
+        "en": "Zero GINA criteria (daytime symptoms <= 2 days/week, no night waking, reliever <= 2 doses/week, no activity limitation); ACT >= 20 or ACQ <= 0.75."
+      },
+      "rationale": {
+        "fr": "La maîtrise des symptômes est associée à moins d’exacerbations, à une meilleure qualité de vie et à une réduction de la mortalité liée à l’asthme. Un score partiel (1–2 critères) justifie une réévaluation de la technique, de l’observance et des déclencheurs avant toute escalade.",
+        "en": "Symptom control is associated with fewer exacerbations, better quality of life, and lower asthma mortality. A partial score (1–2 criteria) warrants review of technique, adherence, and triggers before escalation."
+      },
+      "citationRef": "cts-2021"
+    },
+    {
+      "id": "exacerbation-risk-target",
+      "population": {
+        "fr": "Tout patient asthmatique, en particulier celui ayant déjà eu une exacerbation sévère",
+        "en": "Any patient with asthma, especially those with prior severe exacerbation"
+      },
+      "parameter": {
+        "fr": "Risque d’exacerbation et exposition aux corticostéroïdes systémiques",
+        "en": "Exacerbation risk and systemic corticosteroid exposure"
+      },
+      "targetRange": {
+        "fr": "Aucune exacerbation sévère (CSO, urgence ou hospitalisation) sur 12 mois; consommation de BACA < 3 inhalateurs/an et aucune ordonnance de BACA seul.",
+        "en": "No severe exacerbation (OCS, emergency visit, or hospitalization) over 12 months; SABA use < 3 canisters/year and no SABA-only prescription."
+      },
+      "rationale": {
+        "fr": "Chaque exacerbation accélère la perte de fonction pulmonaire et augmente le risque de récidive. La surutilisation de BACA (>= 3 inhalateurs/an) est associée à une hausse dose-dépendante des exacerbations et de la mortalité (SABINA).",
+        "en": "Each exacerbation accelerates lung function loss and increases recurrence risk. SABA overuse (>= 3 canisters/year) is associated with a dose-dependent increase in exacerbations and mortality (SABINA)."
+      },
+      "citationRef": "sabina-2020"
+    },
+    {
+      "id": "lung-function-target",
+      "population": {
+        "fr": "Adulte et enfant de 6 ans et plus chez qui la spirométrie est fiable",
+        "en": "Adult and child aged 6 years or older with reliable spirometry"
+      },
+      "parameter": {
+        "fr": "VEMS et variabilité du DEP",
+        "en": "FEV1 and PEF variability"
+      },
+      "targetRange": {
+        "fr": "VEMS >= 90 % du meilleur résultat personnel (ou de la valeur post-bronchodilatateur de référence); variation diurne du DEP < 10–15 %.",
+        "en": "FEV1 >= 90% of personal best (or of the reference post-bronchodilator value); diurnal PEF variation < 10–15%."
+      },
+      "rationale": {
+        "fr": "Un VEMS persistant sous 90 % du meilleur résultat signale un risque accru d’exacerbation et de déclin fonctionnel, même si les symptômes paraissent acceptables. La cible doit être individualisée chez les patients ayant une obstruction fixée.",
+        "en": "Persistent FEV1 below 90% of personal best signals increased exacerbation and functional decline risk even when symptoms seem acceptable. Targets should be individualized in patients with fixed obstruction."
+      },
+      "citationRef": "gina-2026"
+    },
+    {
+      "id": "acute-oxygenation-target",
+      "population": {
+        "fr": "Patient en exacerbation aiguë d’asthme à l’urgence ou en soins aigus",
+        "en": "Patient with acute asthma exacerbation in emergency or acute care"
+      },
+      "parameter": {
+        "fr": "Saturation en oxygène (SpO2)",
+        "en": "Oxygen saturation (SpO2)"
+      },
+      "targetRange": {
+        "fr": "Adulte et adolescent : 93–95 %. Enfant de 6 à 11 ans : 94–98 %. Titrer l’oxygène pour éviter l’hyperoxie tout en corrigeant l’hypoxémie.",
+        "en": "Adult and adolescent: 93–95%. Child 6–11 years: 94–98%. Titrate oxygen to avoid hyperoxia while correcting hypoxemia."
+      },
+      "rationale": {
+        "fr": "Une cible de 93–95 % réduit le risque d’hyperoxie et de vasoconstriction coronarienne tout en maintenant une oxygénation tissulaire adéquate. Une SpO2 < 90 % constitue un critère de gravité et de transport urgent.",
+        "en": "A 93–95% target reduces hyperoxia and coronary vasoconstriction risk while maintaining adequate tissue oxygenation. SpO2 < 90% is a severity criterion requiring urgent transport."
+      },
+      "citationRef": "gina-2026"
+    },
+    {
+      "id": "pediatric-growth-target",
+      "population": {
+        "fr": "Enfant prépubère recevant un corticostéroïde inhalé au long cours",
+        "en": "Prepubertal child on long-term inhaled corticosteroid"
+      },
+      "parameter": {
+        "fr": "Vitesse de croissance staturale et dose de CSI",
+        "en": "Height velocity and ICS dose"
+      },
+      "targetRange": {
+        "fr": "Croissance dans le couloir génétique attendu; utiliser la plus faible dose de CSI maintenant la maîtrise (idéalement CSI faible ou modéré, sans CSO récurrent).",
+        "en": "Growth within the expected genetic channel; use the lowest ICS dose maintaining control (ideally low or medium ICS without recurrent OCS)."
+      },
+      "rationale": {
+        "fr": "Les CSI réduisent transitoirement la vitesse de croissance d’environ 0,5 cm/an la première année, effet dose-dépendant et généralement non cumulatif. Un asthme mal maîtrisé et les cures répétées de CSO nuisent davantage à la croissance que le CSI.",
+        "en": "ICS transiently reduce growth velocity by about 0.5 cm/year in the first year, a dose-dependent and generally non-cumulative effect. Poorly controlled asthma and repeated OCS courses harm growth more than ICS."
+      },
+      "citationRef": "ics-growth-2014"
+    },
+    {
+      "id": "biologic-response-target",
+      "population": {
+        "fr": "Asthme sévère sous biologique (anti-IgE, anti-IL-5/5R, anti-IL-4R, anti-TSLP)",
+        "en": "Severe asthma on a biologic (anti-IgE, anti-IL-5/5R, anti-IL-4R, anti-TSLP)"
+      },
+      "parameter": {
+        "fr": "Réponse clinique et épargne des corticostéroïdes oraux à 6–12 mois",
+        "en": "Clinical response and oral corticosteroid sparing at 6–12 months"
+      },
+      "targetRange": {
+        "fr": "Réduction >= 50 % des exacerbations, baisse ou arrêt des CSO, amélioration >= 0,5 point de l’ACQ ou >= 3 points de l’ACT, et stabilisation ou amélioration du VEMS.",
+        "en": ">= 50% reduction in exacerbations, OCS reduction or discontinuation, >= 0.5-point ACQ or >= 3-point ACT improvement, and stabilized or improved FEV1."
+      },
+      "rationale": {
+        "fr": "L’absence de réponse à 6 mois impose une réévaluation du phénotype, de l’observance et du diagnostic. Poursuivre un biologique inefficace expose à des coûts, des effets indésirables et à un retard d’alternative.",
+        "en": "Lack of response at 6 months requires reassessment of phenotype, adherence, and diagnosis. Continuing an ineffective biologic exposes patients to cost, adverse effects, and delayed alternatives."
+      },
+      "citationRef": "ats-ers-severe-asthma-2014"
+    }
+  ],
+  "pharmacotherapyOptions": [
+    {
+      "id": "budesonide-ics",
+      "drugClass": {
+        "fr": "Corticostéroïde inhalé (CSI) — traitement de fond de première intention",
+        "en": "Inhaled corticosteroid (ICS) — first-line controller"
+      },
+      "medicationInn": "Budesonide",
+      "brandExamplesCanada": [
+        "Pulmicort Turbuhaler",
+        "Pulmicort Nebuamp",
+        "Budesonide (générique)"
+      ],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "Adulte : 200 µg BID en inhalateur à poudre, ou 200–400 µg/jour en aérosol-doseur avec chambre d’espacement. Enfant de 6 à 11 ans : 100–200 µg/jour en 2 prises.",
+        "en": "Adult: 200 µg BID by dry-powder inhaler, or 200–400 µg/day by pMDI with spacer. Child 6–11 years: 100–200 µg/day in 2 doses."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Adulte : faible 200–400, modérée > 400–800, élevée > 800–1 600 µg/jour. Enfant : faible 100–200, modérée > 200–400, élevée > 400 µg/jour. La dose élevée exige une revue spécialisée.",
+        "en": "Adult: low 200–400, medium > 400–800, high > 800–1,600 µg/day. Child: low 100–200, medium > 200–400, high > 400 µg/day. High dose requires specialist review."
+      },
+      "titrationGuidance": {
+        "fr": "Réévaluer à 4–8 semaines. Si la maîtrise est insuffisante, vérifier d’abord la technique, l’observance et les déclencheurs, puis majorer la dose ou ajouter un agent. Après 3 mois de maîtrise stable, réduire progressivement à la dose minimale efficace.",
+        "en": "Reassess at 4–8 weeks. If control is inadequate, first verify technique, adherence, and triggers, then increase the dose or add an agent. After 3 months of stable control, step down gradually to the lowest effective dose."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal nécessaire; l’exposition systémique reste faible aux doses usuelles.",
+        "en": "No renal adjustment needed; systemic exposure remains low at usual doses."
+      },
+      "hepaticAdjustment": {
+        "fr": "Insuffisance hépatique grave : clairance réduite et exposition systémique accrue; surveiller les signes d’hypercorticisme et envisager une dose plus faible.",
+        "en": "Severe hepatic impairment: reduced clearance and increased systemic exposure; monitor for hypercortisolism and consider a lower dose."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité connue; ne soulage pas un bronchospasme aigu et ne remplace jamais un bronchodilatateur de secours.",
+        "en": "Known hypersensitivity; does not relieve acute bronchospasm and never replaces a rescue bronchodilator."
+      },
+      "adverseEffects": {
+        "fr": "Candidose oropharyngée, dysphonie, irritation de la gorge, toux; à forte dose prolongée : ecchymoses, suppression surrénalienne, cataracte, ostéopénie et ralentissement transitoire de la croissance chez l’enfant.",
+        "en": "Oropharyngeal candidiasis, dysphonia, throat irritation, cough; with prolonged high dose: bruising, adrenal suppression, cataract, osteopenia, and transient growth slowing in children."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (Turbuhaler 100, 200, 400 µg; nébulisation 0,5 et 1 mg/2 mL; génériques) et généralement couvert par la RAMQ.",
+        "en": "Marketed in Canada (Turbuhaler 100, 200, 400 µg; nebulizer 0.5 and 1 mg/2 mL; generics) and generally RAMQ-covered."
+      },
+      "clinicalPearls": {
+        "fr": "Rincer la bouche et cracher après chaque dose; toujours utiliser une chambre d’espacement avec un aérosol-doseur. Le budésonide est le CSI le mieux étudié pendant la grossesse. Un CSI seul ne suffit pas chez un patient non maîtrisé : ne pas retarder l’association CSI-formotérol.",
+        "en": "Rinse and spit after each dose; always use a spacer with a pMDI. Budesonide is the best-studied ICS in pregnancy. ICS monotherapy may be insufficient in uncontrolled patients: do not delay ICS-formoterol."
+      },
+      "citationRef": "cts-2021"
+    },
+    {
+      "id": "budesonide-formoterol",
+      "drugClass": {
+        "fr": "Association CSI-formotérol à action rapide — secours anti-inflammatoire (AIR) et traitement de fond avec secours (MART)",
+        "en": "ICS-formoterol combination with rapid onset — anti-inflammatory reliever (AIR) and maintenance-and-reliever therapy (MART)"
+      },
+      "medicationInn": "Budesonide / Formoterol",
+      "brandExamplesCanada": [
+        "Symbicort Turbuhaler",
+        "Symbicort aérosol-doseur",
+        "Budesonide/formotérol (générique)"
+      ],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "12 ans et plus, asthme léger : 100/6 ou 200/6 µg, 1 inhalation au besoin. Asthme modéré à sévère (MART) : 1–2 inhalations BID + 1 inhalation au besoin, sans dépasser la limite de la monographie.",
+        "en": "Ages 12+, mild asthma: 100/6 or 200/6 µg, 1 inhalation as needed. Moderate-to-severe asthma (MART): 1–2 inhalations BID plus 1 as needed, without exceeding the monograph limit."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Dose d’entretien habituelle 1–2 inhalations BID; maximum généralement 8 inhalations/jour au total (entretien + secours) avec le Turbuhaler. La dose de CSI varie de faible à élevée selon le nombre d’inhalations quotidiennes.",
+        "en": "Usual maintenance 1–2 inhalations BID; total generally capped at 8 inhalations/day (maintenance plus reliever) with the Turbuhaler. ICS dose ranges from low to high depending on daily inhalations."
+      },
+      "titrationGuidance": {
+        "fr": "Réévaluer à 4–8 semaines. Augmenter le nombre d’inhalations d’entretien ou passer à une teneur supérieure si la maîtrise demeure insuffisante; réduire après 3 mois de maîtrise stable en conservant le schéma de secours.",
+        "en": "Reassess at 4–8 weeks. Increase maintenance inhalations or move to a higher strength if control remains inadequate; step down after 3 months of stable control while retaining the reliever scheme."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal spécifique; le formotérol est largement métabolisé par glucuronidation et O-déméthylation.",
+        "en": "No specific renal adjustment; formoterol is extensively metabolized by glucuronidation and O-demethylation."
+      },
+      "hepaticAdjustment": {
+        "fr": "Insuffisance hépatique grave : surveiller l’exposition accrue au budésonide et au formotérol; réduire la dose si des effets bêta-2 ou corticoïdes apparaissent.",
+        "en": "Severe hepatic impairment: monitor increased budesonide and formoterol exposure; reduce dose if beta2 or corticosteroid effects appear."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité; au Canada, le schéma AIR/MART n’est pas approuvé avant 12 ans. Ne pas utiliser comme unique secours chez un patient dont le traitement d’entretien n’est pas un CSI-formotérol.",
+        "en": "Hypersensitivity; in Canada AIR/MART is not approved before age 12. Do not use as the sole reliever when maintenance therapy is not ICS-formoterol."
+      },
+      "adverseEffects": {
+        "fr": "Tremblements, palpitations, céphalées, crampes musculaires, nervosité; candidose et dysphonie; à forte dose, hypokaliémie et suppression surrénalienne.",
+        "en": "Tremor, palpitations, headache, muscle cramps, nervousness; candidiasis and dysphonia; at high dose, hypokalemia and adrenal suppression."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (Turbuhaler 100/6 et 200/6 µg; aérosol-doseur 100/6 et 200/6 µg; génériques) et couvert par la RAMQ selon des critères; vérifier le statut de remboursement des teneurs.",
+        "en": "Marketed in Canada (Turbuhaler 100/6 and 200/6 µg; pMDI 100/6 and 200/6 µg; generics) and RAMQ-covered under criteria; verify strength-specific reimbursement."
+      },
+      "clinicalPearls": {
+        "fr": "Le schéma AIR réduit les exacerbations par rapport au BACA seul dans l’asthme léger (SYGMA 1, Novel START) et le MART réduit les exacerbations par rapport à une dose fixe élevée. Le formotérol a un début d’action rapide, ce qui permet de l’utiliser comme secours. D’autres associations CSI-formotérol existent ailleurs dans le monde; vérifier la disponibilité canadienne.",
+        "en": "AIR reduces exacerbations versus SABA alone in mild asthma (SYGMA 1, Novel START), and MART reduces exacerbations versus fixed higher-dose therapy. Formoterol has a rapid onset, allowing reliever use. Other ICS-formoterol products exist internationally; verify Canadian availability."
+      },
+      "citationRef": "symga1-2018"
+    },
+    {
+      "id": "fluticasone-salmeterol",
+      "drugClass": {
+        "fr": "Association CSI-BALA d’entretien (salmétérol à action lente, non utilisable en secours)",
+        "en": "Maintenance ICS-LABA combination (slow-onset salmeterol, not for rescue)"
+      },
+      "medicationInn": "Fluticasone propionate / Salmeterol",
+      "brandExamplesCanada": [
+        "Advair Diskus",
+        "Advair aérosol-doseur",
+        "Fluticasone/salmétérol (générique)"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "Adulte et adolescent : 100/50 µg BID ou 250/50 µg BID selon la sévérité. Enfant de 4 à 11 ans : 100/50 µg BID.",
+        "en": "Adult and adolescent: 100/50 µg BID or 250/50 µg BID depending on severity. Child 4–11 years: 100/50 µg BID."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Maximum usuel 500/50 µg BID; ne pas dépasser une association fixe sans réévaluation spécialisée. Chaque palier doit être maintenu au moins 4 semaines avant d’être jugé.",
+        "en": "Usual maximum 500/50 µg BID; do not exceed a fixed combination without specialist review. Allow at least 4 weeks per step before judging response."
+      },
+      "titrationGuidance": {
+        "fr": "Réévaluer à 4–8 semaines. Le salmétérol n’a pas un début d’action assez rapide pour un usage au besoin : conserver un BACA ou un CSI-formotérol comme secours.",
+        "en": "Reassess at 4–8 weeks. Salmeterol onset is not rapid enough for as-needed use: keep a SABA or ICS-formoterol as reliever."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal requis.",
+        "en": "No renal adjustment required."
+      },
+      "hepaticAdjustment": {
+        "fr": "Insuffisance hépatique grave : exposition accrue au fluticasone; surveiller les effets systémiques et réduire la dose au besoin.",
+        "en": "Severe hepatic impairment: increased fluticasone exposure; monitor systemic effects and reduce dose if needed."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité; jamais de BALA seul dans l’asthme (risque d’exacerbation grave et de décès). Ne pas utiliser pour soulager une crise aiguë.",
+        "en": "Hypersensitivity; never LABA monotherapy in asthma (risk of severe exacerbation and death). Do not use to relieve acute symptoms."
+      },
+      "adverseEffects": {
+        "fr": "Candidose oropharyngée, dysphonie, céphalées, tremblements, palpitations, crampes; rare bronchospasme paradoxal et réactions d’hypersensibilité.",
+        "en": "Oropharyngeal candidiasis, dysphonia, headache, tremor, palpitations, cramps; rare paradoxical bronchospasm and hypersensitivity reactions."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (Diskus et aérosol-doseur, plusieurs teneurs; génériques) et couvert par la RAMQ.",
+        "en": "Marketed in Canada (Diskus and pMDI, multiple strengths; generics) and RAMQ-covered."
+      },
+      "clinicalPearls": {
+        "fr": "Association solide pour l’entretien, mais moins flexible que le MART puisque le salmétérol ne peut servir de secours. Rincer la bouche après chaque dose et privilégier un dispositif à poudre chez l’enfant capable d’une inhalation profonde.",
+        "en": "A solid maintenance combination, but less flexible than MART because salmeterol cannot serve as reliever. Rinse after each dose and prefer a dry-powder device in children able to inhale deeply."
+      },
+      "citationRef": "cts-2021"
+    },
+    {
+      "id": "fluticasone-furoate-vilanterol",
+      "drugClass": {
+        "fr": "Association CSI-BALA à une prise par jour (fluticasone furoate/vilanterol)",
+        "en": "Once-daily ICS-LABA combination (fluticasone furoate/vilanterol)"
+      },
+      "medicationInn": "Fluticasone furoate / Vilanterol",
+      "brandExamplesCanada": [
+        "Breo Ellipta 100/25",
+        "Breo Ellipta 200/25"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "Adulte de 18 ans et plus : 100/25 µg une fois par jour, à la même heure chaque jour. Passer à 200/25 µg si la maîtrise est insuffisante après revue de la technique et de l’observance.",
+        "en": "Adult 18 years and older: 100/25 µg once daily at the same time each day. Move to 200/25 µg if control is inadequate after reviewing technique and adherence."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "100/25 à 200/25 µg une fois par jour; ne pas dépasser 200/25 µg/jour. L’association n’est pas indiquée comme traitement de secours.",
+        "en": "100/25 to 200/25 µg once daily; do not exceed 200/25 µg/day. The combination is not indicated as rescue therapy."
+      },
+      "titrationGuidance": {
+        "fr": "Réévaluer à 4–8 semaines. La prise unique quotidienne favorise l’observance, mais une exacerbation sous traitement impose une réévaluation complète plutôt qu’une simple hausse de dose.",
+        "en": "Reassess at 4–8 weeks. Once-daily dosing supports adherence, but an exacerbation on therapy requires full reassessment rather than simple dose escalation."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal usuel; données limitées en insuffisance rénale sévère.",
+        "en": "No usual renal adjustment; limited data in severe renal impairment."
+      },
+      "hepaticAdjustment": {
+        "fr": "Insuffisance hépatique modérée ou grave : exposition accrue; ne pas dépasser 100/25 µg/jour et surveiller.",
+        "en": "Moderate or severe hepatic impairment: increased exposure; do not exceed 100/25 µg/day and monitor."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité; moins de 18 ans (indication canadienne); jamais en monothérapie de secours.",
+        "en": "Hypersensitivity; under 18 years (Canadian indication); never as rescue monotherapy."
+      },
+      "adverseEffects": {
+        "fr": "Candidose oropharyngée, dysphonie, céphalées, rhinopharyngite, tremblements; rare bronchospasme paradoxal.",
+        "en": "Oropharyngeal candidiasis, dysphonia, headache, nasopharyngitis, tremor; rare paradoxical bronchospasm."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (Ellipta 100/25 et 200/25 µg); couverture RAMQ variable selon la liste et le critère d’asthme.",
+        "en": "Marketed in Canada (Ellipta 100/25 and 200/25 µg); RAMQ coverage varies by listing and asthma criteria."
+      },
+      "clinicalPearls": {
+        "fr": "Un seul dispositif par jour simplifie l’observance chez l’adulte. Ne pas utiliser chez l’enfant ni comme secours; conserver un BACA ou un CSI-formotérol pour les symptômes aigus.",
+        "en": "A single daily device simplifies adherence in adults. Do not use in children or as rescue; keep a SABA or ICS-formoterol for acute symptoms."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "mometasone-formoterol",
+      "drugClass": {
+        "fr": "Association CSI-BALA d’entretien (mométasone/formotérol)",
+        "en": "Maintenance ICS-LABA combination (mometasone/formoterol)"
+      },
+      "medicationInn": "Mometasone furoate / Formoterol",
+      "brandExamplesCanada": [
+        "Zenhale 100/5",
+        "Zenhale 200/5"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "12 ans et plus : 100/5 µg BID, ou 200/5 µg BID selon la sévérité. Réévaluer après 4 semaines.",
+        "en": "Ages 12+: 100/5 µg BID, or 200/5 µg BID depending on severity. Reassess after 4 weeks."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "100/5 à 200/5 µg BID; maximum 200/5 µg BID. La teneur la plus faible est privilégiée lorsque la maîtrise le permet.",
+        "en": "100/5 to 200/5 µg BID; maximum 200/5 µg BID. Use the lowest strength that maintains control."
+      },
+      "titrationGuidance": {
+        "fr": "Augmenter après 4–8 semaines si la maîtrise demeure insuffisante malgré une technique et une observance validées; réduire après 3 mois de stabilité.",
+        "en": "Increase after 4–8 weeks if control remains inadequate despite validated technique and adherence; step down after 3 months of stability."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal spécifique.",
+        "en": "No specific renal adjustment."
+      },
+      "hepaticAdjustment": {
+        "fr": "Insuffisance hépatique grave : prudence, exposition accrue possible au mométasone.",
+        "en": "Severe hepatic impairment: caution, possible increased mometasone exposure."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité; moins de 12 ans; usage de secours interdit.",
+        "en": "Hypersensitivity; under 12 years; rescue use prohibited."
+      },
+      "adverseEffects": {
+        "fr": "Candidose orale, dysphonie, céphalées, tremblements, palpitations, irritation pharyngée.",
+        "en": "Oral candidiasis, dysphonia, headache, tremor, palpitations, throat irritation."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (Zenhale 100/5 et 200/5 µg); couverture RAMQ selon la liste provinciale.",
+        "en": "Marketed in Canada (Zenhale 100/5 and 200/5 µg); RAMQ coverage per provincial listing."
+      },
+      "clinicalPearls": {
+        "fr": "Alternative lorsqu’un patient préfère un dispositif à poudre sans avoir à changer de molécule de CSI. Vérifier la technique avec le dispositif à poudre, surtout chez l’adolescent.",
+        "en": "An alternative when a patient prefers a dry-powder device without changing ICS molecule. Verify dry-powder technique, especially in adolescents."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "tiotropium",
+      "drugClass": {
+        "fr": "Antagoniste muscarinique de longue durée (AMLA) — traitement d’appoint",
+        "en": "Long-acting muscarinic antagonist (LAMA) — add-on therapy"
+      },
+      "medicationInn": "Tiotropium",
+      "brandExamplesCanada": [
+        "Spiriva Respimat"
+      ],
+      "therapyRole": "adjunct",
+      "startingDose": {
+        "fr": "6 ans et plus : 2,5 µg, 2 inhalations une fois par jour (dose totale 5 µg/jour).",
+        "en": "Ages 6+: 2.5 µg, 2 inhalations once daily (total 5 µg/day)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "2,5 µg x 2 inhalations une fois par jour; ne pas dépasser cette dose. Efficacité démontrée en ajout à un CSI-BALA chez l’adulte et l’enfant plus âgé.",
+        "en": "2.5 µg x 2 inhalations once daily; do not exceed this dose. Efficacy shown as add-on to ICS-LABA in adults and older children."
+      },
+      "titrationGuidance": {
+        "fr": "Réévaluer à 4–8 semaines. Poursuivre seulement si un bénéfice clinique mesurable (symptômes, exacerbations, VEMS) est observé; sinon cesser.",
+        "en": "Reassess at 4–8 weeks. Continue only if a measurable clinical benefit (symptoms, exacerbations, FEV1) is observed; otherwise stop."
+      },
+      "renalAdjustment": {
+        "fr": "Excrétion rénale prédominante : prudence et surveillance en insuffisance rénale modérée à sévère.",
+        "en": "Predominantly renal excretion: caution and monitoring in moderate-to-severe renal impairment."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement hépatique requis.",
+        "en": "No hepatic adjustment required."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité à l’atropine ou aux dérivés; glaucome à angle fermé non maîtrisé et rétention urinaire symptomatique (prudence).",
+        "en": "Hypersensitivity to atropine or derivatives; uncontrolled narrow-angle glaucoma and symptomatic urinary retention (caution)."
+      },
+      "adverseEffects": {
+        "fr": "Sécheresse buccale, irritation pharyngée, céphalées, constipation; rare rétention urinaire et aggravation d’un glaucome.",
+        "en": "Dry mouth, throat irritation, headache, constipation; rare urinary retention and glaucoma worsening."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (Spiriva Respimat 2,5 µg); couverture RAMQ variable selon l’indication d’asthme.",
+        "en": "Marketed in Canada (Spiriva Respimat 2.5 µg); RAMQ coverage varies by asthma indication."
+      },
+      "clinicalPearls": {
+        "fr": "Utile chez l’adulte non maîtrisé malgré un CSI-BALA à dose modérée ou élevée (Kerstjens 2012). Ne pas utiliser en monothérapie de l’asthme et ne pas confondre avec le tiotropium en MPOC.",
+        "en": "Useful in adults uncontrolled despite medium- or high-dose ICS-LABA (Kerstjens 2012). Do not use as asthma monotherapy and do not confuse with COPD tiotropium dosing."
+      },
+      "citationRef": "tiotropium-2012"
+    },
+    {
+      "id": "montelukast",
+      "drugClass": {
+        "fr": "Antagoniste des récepteurs des leucotriènes (ARL) — traitement de deuxième intention ou d’appoint",
+        "en": "Leukotriene receptor antagonist (LTRA) — second-line or add-on therapy"
+      },
+      "medicationInn": "Montelukast",
+      "brandExamplesCanada": [
+        "Singulair",
+        "Montélukast (générique)"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "Adulte et adolescent de 15 ans et plus : 10 mg PO au coucher. Enfant de 6 à 14 ans : 5 mg au coucher. Enfant de 2 à 5 ans : 4 mg au coucher (granulés ou comprimé à croquer).",
+        "en": "Adult and adolescent 15+: 10 mg PO at bedtime. Child 6–14 years: 5 mg at bedtime. Child 2–5 years: 4 mg at bedtime (granules or chewable tablet)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Dose unique quotidienne; aucune titration ascendante n’est recommandée. Effet clinique modeste : réévaluer à 4–8 semaines et cesser si le bénéfice est absent.",
+        "en": "Single daily dose; no upward titration is recommended. Modest clinical effect: reassess at 4–8 weeks and stop if no benefit."
+      },
+      "titrationGuidance": {
+        "fr": "Ne pas utiliser comme substitut à un CSI. Chez l’enfant, réévaluer la croissance, le sommeil et le comportement après l’amorce et à chaque visite.",
+        "en": "Do not use as a substitute for ICS. In children, reassess growth, sleep, and behavior after initiation and at each visit."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal nécessaire.",
+        "en": "No renal adjustment required."
+      },
+      "hepaticAdjustment": {
+        "fr": "Insuffisance hépatique modérée : prudence (métabolisme hépatique); aucune donnée en insuffisance grave.",
+        "en": "Moderate hepatic impairment: caution (hepatic metabolism); no data in severe impairment."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité. En rhinite allergique, réserver aux patients ayant une réponse insuffisante ou une intolérance aux autres traitements.",
+        "en": "Hypersensitivity. In allergic rhinitis, reserve for patients with inadequate response or intolerance to other treatments."
+      },
+      "adverseEffects": {
+        "fr": "Céphalées, douleurs abdominales, infection des voies respiratoires supérieures; effets neuropsychiatriques graves (agitation, agressivité, dépression, cauchemars, insomnie, idées suicidaires) faisant l’objet d’un encadré au Canada.",
+        "en": "Headache, abdominal pain, upper respiratory infection; serious neuropsychiatric events (agitation, aggression, depression, nightmares, insomnia, suicidal ideation) carrying a Canadian boxed warning."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (10 mg, 5 mg et 4 mg; génériques) et couvert par la RAMQ.",
+        "en": "Marketed in Canada (10 mg, 5 mg, and 4 mg; generics) and RAMQ-covered."
+      },
+      "clinicalPearls": {
+        "fr": "Aviser patients et proches de surveiller tout changement d’humeur ou de comportement et de cesser le médicament en cas de symptômes neuropsychiatriques (Santé Canada 2020). Utile dans l’AERD, l’asthme induit par l’effort et la rhinite associée, mais inférieur au CSI en monothérapie.",
+        "en": "Advise patients and caregivers to watch for mood or behavior changes and stop the drug if neuropsychiatric symptoms occur (Health Canada 2020). Useful in AERD, exercise-induced asthma, and comorbid rhinitis, but inferior to ICS monotherapy."
+      },
+      "citationRef": "hc-montelukast-2020"
+    },
+    {
+      "id": "theophylline",
+      "drugClass": {
+        "fr": "Méthylxanthine à marge thérapeutique étroite — non recommandée en première intention",
+        "en": "Methylxanthine with a narrow therapeutic index — not recommended first-line"
+      },
+      "medicationInn": "Theophylline",
+      "brandExamplesCanada": [
+        "Uniphyl",
+        "Théophylline (formes prolongées, générique)"
+      ],
+      "therapyRole": "not-recommended-first-line",
+      "startingDose": {
+        "fr": "Adulte : 300 mg PO par jour en dose prolongée, après vérification du poids et des interactions. Enfant : 10–16 mg/kg/jour selon l’âge, en doses fractionnées.",
+        "en": "Adult: 300 mg PO daily as extended-release, after checking weight and interactions. Child: 10–16 mg/kg/day by age, in divided doses."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Ajuster pour une concentration sérique de 5–10 mg/L (28–55 µmol/L), jamais au-delà de 15 mg/L. Doses > 10 mg/kg/jour chez l’adulte rarement justifiées.",
+        "en": "Adjust to a serum concentration of 5–10 mg/L (28–55 µmol/L), never above 15 mg/L. Doses > 10 mg/kg/day in adults are rarely justified."
+      },
+      "titrationGuidance": {
+        "fr": "Doser la théophylline 3–5 jours après chaque changement de dose, puis selon les interactions et la clinique. Cesser si nausées, tachyarythmie, convulsions ou insomnie marquée.",
+        "en": "Measure theophylline 3–5 days after each dose change, then guided by interactions and clinical status. Stop if nausea, tachyarrhythmia, seizures, or marked insomnia occur."
+      },
+      "renalAdjustment": {
+        "fr": "Insuffisance rénale sévère : réduire la dose et surveiller les concentrations.",
+        "en": "Severe renal impairment: reduce dose and monitor concentrations."
+      },
+      "hepaticAdjustment": {
+        "fr": "Insuffisance hépatique : clairance réduite, réduire la dose de 50 % et doser fréquemment; éviter en cirrhose décompensée.",
+        "en": "Hepatic impairment: reduced clearance, halve the dose and monitor frequently; avoid in decompensated cirrhosis."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité; arythmies non maîtrisées, porphyrie, ulcère actif; association avec certains inhibiteurs puissants du CYP1A2 sans ajustement.",
+        "en": "Hypersensitivity; uncontrolled arrhythmias, porphyria, active ulcer; combination with strong CYP1A2 inhibitors without adjustment."
+      },
+      "adverseEffects": {
+        "fr": "Nausées, vomissements, tremblements, insomnie, tachycardie, arythmies, convulsions (toxiques), hypokaliémie.",
+        "en": "Nausea, vomiting, tremor, insomnia, tachycardia, arrhythmias, seizures (toxic), hypokalemia."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada en formes prolongées; couverture RAMQ variable. Usage devenu marginal dans l’asthme.",
+        "en": "Marketed in Canada as extended-release forms; variable RAMQ coverage. Use in asthma has become marginal."
+      },
+      "clinicalPearls": {
+        "fr": "Réservé à des situations spécialisées lorsque les traitements inhalés optimaux sont inaccessibles ou insuffisants. Le tabagisme induit le CYP1A2 et augmente les besoins; l’arrêt du tabac peut provoquer une toxicité si la dose n’est pas réduite.",
+        "en": "Reserved for specialist situations when optimal inhaled therapy is unavailable or insufficient. Smoking induces CYP1A2 and increases requirements; smoking cessation can cause toxicity if the dose is not reduced."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "salbutamol",
+      "drugClass": {
+        "fr": "Bêta-2 agoniste de courte durée (BACA) — secours, jamais en monothérapie de fond",
+        "en": "Short-acting beta2-agonist (SABA) — reliever, never as maintenance monotherapy"
+      },
+      "medicationInn": "Salbutamol",
+      "brandExamplesCanada": [
+        "Ventolin HFA",
+        "Ventolin Diskus",
+        "Salbutamol (générique)"
+      ],
+      "therapyRole": "not-recommended-first-line",
+      "startingDose": {
+        "fr": "100 µg/inhalation : 1–2 inhalations au besoin, aux 4–6 heures, ou 15 minutes avant l’effort. Utiliser une chambre d’espacement avec l’aérosol-doseur.",
+        "en": "100 µg/puff: 1–2 puffs as needed, every 4–6 hours, or 15 minutes before exercise. Use a spacer with the pMDI."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Maximum habituel 8 inhalations/jour sans réévaluation. Une consommation > 2 jours/semaine (hors prévention à l’effort) ou >= 3 inhalateurs/an signale une maîtrise insuffisante.",
+        "en": "Usual maximum 8 puffs/day without reassessment. Use > 2 days/week (excluding pre-exercise) or >= 3 canisters/year signals inadequate control."
+      },
+      "titrationGuidance": {
+        "fr": "Ne jamais laisser un patient sous BACA seul : instaurer ou optimiser un CSI (ou un schéma AIR). Chaque renouvellement de BACA est une occasion de revoir la maîtrise et la technique.",
+        "en": "Never leave a patient on SABA alone: start or optimize ICS (or an AIR regimen). Every SABA refill is an opportunity to review control and technique."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal usuel.",
+        "en": "No usual renal adjustment."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement hépatique usuel.",
+        "en": "No usual hepatic adjustment."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité; ne pas utiliser comme traitement de fond unique de l’asthme.",
+        "en": "Hypersensitivity; do not use as sole maintenance therapy for asthma."
+      },
+      "adverseEffects": {
+        "fr": "Tremblements, tachycardie, palpitations, nervosité, céphalées, hypokaliémie à forte dose, hyperglycémie légère.",
+        "en": "Tremor, tachycardia, palpitations, nervousness, headache, hypokalemia at high dose, mild hyperglycemia."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (aérosol-doseur 100 µg, Diskus 200 µg, solution pour nébulisation; génériques) et couvert par la RAMQ.",
+        "en": "Marketed in Canada (pMDI 100 µg, Diskus 200 µg, nebulizer solution; generics) and RAMQ-covered."
+      },
+      "clinicalPearls": {
+        "fr": "La surutilisation de BACA est un marqueur de risque et non un traitement : elle est associée à une hausse dose-dépendante des exacerbations et de la mortalité (SABINA). Chez l’enfant, la nébulisation n’est pas supérieure à un aérosol-doseur avec chambre d’espacement bien utilisé.",
+        "en": "SABA overuse is a risk marker, not a treatment: it is associated with a dose-dependent rise in exacerbations and mortality (SABINA). In children, nebulization is not superior to a well-used pMDI with spacer."
+      },
+      "citationRef": "sabina-2020"
+    },
+    {
+      "id": "prednisone",
+      "drugClass": {
+        "fr": "Corticostéroïde systémique — exacerbation aiguë",
+        "en": "Systemic corticosteroid — acute exacerbation"
+      },
+      "medicationInn": "Prednisone",
+      "brandExamplesCanada": [
+        "Winpred",
+        "Prednisone (générique)"
+      ],
+      "therapyRole": "special-use",
+      "startingDose": {
+        "fr": "Adulte : 40–50 mg PO par jour pendant 5–7 jours. Enfant : 1–2 mg/kg/jour (maximum 40 mg/jour) pendant 3–5 jours.",
+        "en": "Adult: 40–50 mg PO daily for 5–7 days. Child: 1–2 mg/kg/day (maximum 40 mg/day) for 3–5 days."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Aucune dose d’entretien. Une cure de moins de 14 jours ne nécessite pas de décroissance. Les cures répétées (>= 2/an) imposent une révision du traitement de fond.",
+        "en": "No maintenance dose. A course shorter than 14 days does not require tapering. Repeated courses (>= 2/year) require review of controller therapy."
+      },
+      "titrationGuidance": {
+        "fr": "Amorcer dès la première heure d’une exacerbation modérée à sévère. Un retard de prise augmente le risque d’hospitalisation. Réévaluer à 48–72 heures et planifier un suivi à 2–7 jours.",
+        "en": "Start within the first hour of a moderate-to-severe exacerbation. Delay increases hospitalization risk. Reassess at 48–72 hours and schedule follow-up at 2–7 days."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal nécessaire.",
+        "en": "No renal adjustment required."
+      },
+      "hepaticAdjustment": {
+        "fr": "Insuffisance hépatique : prudence, surveillance de la glycémie et des effets systémiques.",
+        "en": "Hepatic impairment: caution, monitor glycemia and systemic effects."
+      },
+      "contraindications": {
+        "fr": "Infection systémique non traitée, hypersensibilité; prudence en diabète, ostéoporose, ulcère et troubles psychiatriques.",
+        "en": "Untreated systemic infection, hypersensitivity; caution in diabetes, osteoporosis, ulcer, and psychiatric disorders."
+      },
+      "adverseEffects": {
+        "fr": "Hyperglycémie, insomnie, labilité de l’humeur, rétention hydrosodée, hypertension, dyspepsie; effets cumulatifs avec les cures répétées (ostéoporose, cataracte, suppression surrénalienne).",
+        "en": "Hyperglycemia, insomnia, mood lability, fluid retention, hypertension, dyspepsia; cumulative effects with repeated courses (osteoporosis, cataract, adrenal suppression)."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (1, 5, 25, 50 mg; génériques) et couvert par la RAMQ.",
+        "en": "Marketed in Canada (1, 5, 25, 50 mg; generics) and RAMQ-covered."
+      },
+      "clinicalPearls": {
+        "fr": "Une corticothérapie systémique précoce réduit les rechutes et les hospitalisations. Ne pas retarder la prise en attendant une radiographie ou des résultats de laboratoire. Vérifier la glycémie chez le diabétique.",
+        "en": "Early systemic corticosteroids reduce relapses and hospitalizations. Do not delay treatment for radiography or laboratory results. Check glycemia in diabetes."
+      },
+      "citationRef": "gina-2026"
+    },
+    {
+      "id": "ipratropium",
+      "drugClass": {
+        "fr": "Anticholinergique inhalé de courte durée — appoint dans l’exacerbation sévère",
+        "en": "Short-acting inhaled anticholinergic — adjunct in severe exacerbation"
+      },
+      "medicationInn": "Ipratropium bromide",
+      "brandExamplesCanada": [
+        "Atrovent HFA",
+        "Ipratropium (solution pour nébulisation)"
+      ],
+      "therapyRole": "adjunct",
+      "startingDose": {
+        "fr": "Adulte : 0,5 mg par nébulisation, à répéter aux 20–30 minutes pour un maximum de 3 doses, en association au salbutamol. Enfant : 0,25–0,5 mg par nébulisation selon le poids.",
+        "en": "Adult: 0.5 mg nebulized, repeated every 20–30 minutes for up to 3 doses, combined with salbutamol. Child: 0.25–0.5 mg nebulized by weight."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Usage aigu seulement; aucune place en entretien de l’asthme. Cesser après la phase initiale de l’exacerbation.",
+        "en": "Acute use only; no role in asthma maintenance. Stop after the initial exacerbation phase."
+      },
+      "titrationGuidance": {
+        "fr": "Associer au BACA dès la première heure dans l’exacerbation sévère; l’ajout améliore le VEMS et réduit les hospitalisations (méta-analyse).",
+        "en": "Combine with SABA in the first hour of severe exacerbation; the addition improves FEV1 and reduces hospitalizations (meta-analysis)."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal nécessaire.",
+        "en": "No renal adjustment required."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement hépatique nécessaire.",
+        "en": "No hepatic adjustment required."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité à l’ipratropium ou à l’atropine; prudence en glaucome à angle fermé et en rétention urinaire.",
+        "en": "Hypersensitivity to ipratropium or atropine; caution in narrow-angle glaucoma and urinary retention."
+      },
+      "adverseEffects": {
+        "fr": "Sécheresse buccale, irritation pharyngée, toux, céphalées; rare aggravation du glaucome ou rétention urinaire.",
+        "en": "Dry mouth, throat irritation, cough, headache; rare glaucoma worsening or urinary retention."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (aérosol-doseur et solution pour nébulisation) et couvert par la RAMQ.",
+        "en": "Marketed in Canada (pMDI and nebulizer solution) and RAMQ-covered."
+      },
+      "clinicalPearls": {
+        "fr": "Ne remplace pas le BACA et ne s’utilise pas en entretien. Éviter la nébulisation lorsque la chambre d’espacement est faisable, surtout en contexte d’aérosols infectieux.",
+        "en": "Does not replace SABA and is not for maintenance. Avoid nebulization when a spacer is feasible, especially with infectious aerosols."
+      },
+      "citationRef": "ipratropium-meta-1999"
+    },
+    {
+      "id": "magnesium-sulfate-iv",
+      "drugClass": {
+        "fr": "Sulfate de magnésium par voie intraveineuse — exacerbation sévère réfractaire",
+        "en": "Intravenous magnesium sulfate — severe refractory exacerbation"
+      },
+      "medicationInn": "Magnesium sulfate",
+      "brandExamplesCanada": [
+        "Sulfate de magnésium injectable (générique)"
+      ],
+      "therapyRole": "special-use",
+      "startingDose": {
+        "fr": "Adulte : 2 g IV sur 20 minutes. Enfant : 25–50 mg/kg IV (maximum 2 g) sur 20 minutes.",
+        "en": "Adult: 2 g IV over 20 minutes. Child: 25–50 mg/kg IV (maximum 2 g) over 20 minutes."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Dose unique; ne pas répéter en routine. Réservé aux exacerbations sévères ne répondant pas au BACA, à l’ipratropium et aux corticostéroïdes.",
+        "en": "Single dose; do not repeat routinely. Reserved for severe exacerbations not responding to SABA, ipratropium, and corticosteroids."
+      },
+      "titrationGuidance": {
+        "fr": "Surveiller la pression artérielle, la fréquence cardiaque, les réflexes ostéotendineux et la fonction respiratoire pendant la perfusion. Disposer de gluconate de calcium en cas de toxicité.",
+        "en": "Monitor blood pressure, heart rate, deep tendon reflexes, and respiratory function during infusion. Keep calcium gluconate available for toxicity."
+      },
+      "renalAdjustment": {
+        "fr": "Insuffisance rénale : excrétion réduite, risque de toxicité magnésienne; réduire la dose ou éviter.",
+        "en": "Renal impairment: reduced excretion and risk of magnesium toxicity; reduce dose or avoid."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement hépatique spécifique.",
+        "en": "No specific hepatic adjustment."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité; bloc cardiaque avancé, insuffisance rénale sévère, myasthénie grave (prudence).",
+        "en": "Hypersensitivity; advanced heart block, severe renal impairment, myasthenia gravis (caution)."
+      },
+      "adverseEffects": {
+        "fr": "Hypotension, bouffées vasomotrices, nausées, somnolence, bradycardie, dépression respiratoire et perte des réflexes en cas d’hypercalcémie magnésienne.",
+        "en": "Hypotension, flushing, nausea, drowsiness, bradycardia, respiratory depression, and loss of reflexes with hypermagnesemia."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Disponible dans les établissements canadiens comme médicament injectable générique; couverture hospitalière.",
+        "en": "Available in Canadian hospitals as generic injectable; hospital coverage."
+      },
+      "clinicalPearls": {
+        "fr": "Bénéfice modeste mais réel sur les hospitalisations dans l’exacerbation sévère de l’adulte (Cochrane 2014); ne retarde jamais le BACA, l’oxygène et les stéroïdes. Peu de données pédiatriques, usage au cas par cas.",
+        "en": "Modest but real hospitalization benefit in severe adult exacerbation (Cochrane 2014); never delays SABA, oxygen, and steroids. Limited pediatric data, use case by case."
+      },
+      "citationRef": "iv-magnesium-2014"
+    },
+    {
+      "id": "omalizumab",
+      "drugClass": {
+        "fr": "Anticorps monoclonal anti-IgE — asthme allergique sévère",
+        "en": "Anti-IgE monoclonal antibody — severe allergic asthma"
+      },
+      "medicationInn": "Omalizumab",
+      "brandExamplesCanada": [
+        "Xolair"
+      ],
+      "therapyRole": "special-use",
+      "startingDose": {
+        "fr": "6 ans et plus : 75–600 mg SC aux 2 ou 4 semaines selon le poids et l’IgE totale (30–700 UI/mL, parfois jusqu’à 1 300 UI/mL selon la table).",
+        "en": "Ages 6+: 75–600 mg SC every 2 or 4 weeks by weight and total IgE (30–700 IU/mL, sometimes up to 1,300 IU/mL per the dosing table)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Dose fixe selon la table poids-IgE; réévaluer la réponse à 4–6 mois. Poursuite si réduction des exacerbations et amélioration du contrôle.",
+        "en": "Fixed dose per weight-IgE table; assess response at 4–6 months. Continue if exacerbations fall and control improves."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration; ajuster si le poids change de façon importante. Surveiller 60 minutes après les premières injections (anaphylaxie) et documenter la sensibilisation à un allergène pérenne.",
+        "en": "No titration; adjust if weight changes substantially. Observe 60 minutes after initial injections (anaphylaxis) and document perennial allergen sensitization."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal connu.",
+        "en": "No known renal adjustment."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucune donnée formelle; surveillance clinique en insuffisance hépatique.",
+        "en": "No formal data; clinical monitoring in hepatic impairment."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité; asthme non allergique ou IgE hors table; ne pas utiliser en crise aiguë.",
+        "en": "Hypersensitivity; non-allergic asthma or IgE outside the table; do not use for acute attacks."
+      },
+      "adverseEffects": {
+        "fr": "Réactions au site d’injection, céphalées; anaphylaxie rare (0,1–0,2 %), syndrome de Churg-Strauss lors d’une réduction des stéroïdes, arthralgies.",
+        "en": "Injection-site reactions, headache; rare anaphylaxis (0.1–0.2%), Churg-Strauss syndrome during steroid reduction, arthralgia."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (Xolair 75 et 150 mg); couverture RAMQ sous critères d’asthme allergique sévère et d’IgE documentée.",
+        "en": "Marketed in Canada (Xolair 75 and 150 mg); RAMQ coverage under criteria for severe allergic asthma with documented IgE."
+      },
+      "clinicalPearls": {
+        "fr": "Premier biologique ayant démontré une réduction des exacerbations dans l’asthme allergique sévère. Vérifier l’observance et la technique avant de conclure à un échec; l’IgE totale doit être interprétée avec l’IgE spécifique.",
+        "en": "The first biologic to show exacerbation reduction in severe allergic asthma. Verify adherence and technique before concluding failure; interpret total IgE alongside specific IgE."
+      },
+      "citationRef": "omalizumab-2011"
+    },
+    {
+      "id": "mepolizumab",
+      "drugClass": {
+        "fr": "Anticorps monoclonal anti-IL-5 — asthme éosinophilique sévère",
+        "en": "Anti-IL-5 monoclonal antibody — severe eosinophilic asthma"
+      },
+      "medicationInn": "Mepolizumab",
+      "brandExamplesCanada": [
+        "Nucala"
+      ],
+      "therapyRole": "special-use",
+      "startingDose": {
+        "fr": "12 ans et plus : 100 mg SC aux 4 semaines. Enfant de 6 à 11 ans : 40 mg SC aux 4 semaines.",
+        "en": "Ages 12+: 100 mg SC every 4 weeks. Child 6–11 years: 40 mg SC every 4 weeks."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Dose fixe; aucun titrage. Critères habituels : éosinophiles >= 150 cellules/µL à l’amorce (ou >= 300 dans les 12 derniers mois) et >= 2 exacerbations dans l’année.",
+        "en": "Fixed dose; no titration. Usual criteria: eosinophils >= 150 cells/µL at initiation (or >= 300 in the past 12 months) and >= 2 exacerbations in the prior year."
+      },
+      "titrationGuidance": {
+        "fr": "Réévaluer à 6 mois : exacerbations, CSO, ACT/ACQ et VEMS. Une réponse insuffisante impose une revue du phénotype et du diagnostic.",
+        "en": "Reassess at 6 months: exacerbations, OCS, ACT/ACQ, and FEV1. Inadequate response requires review of phenotype and diagnosis."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal requis.",
+        "en": "No renal adjustment required."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement hépatique requis.",
+        "en": "No hepatic adjustment required."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité; asthme non éosinophilique; ne pas utiliser en exacerbation aiguë.",
+        "en": "Hypersensitivity; non-eosinophilic asthma; do not use for acute exacerbation."
+      },
+      "adverseEffects": {
+        "fr": "Céphalées, réactions au site d’injection, dorsalgies; rare anaphylaxie, réactivation d’herpès zoster et réactions d’hypersensibilité retardées.",
+        "en": "Headache, injection-site reactions, back pain; rare anaphylaxis, herpes zoster reactivation, and delayed hypersensitivity."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (Nucala 100 mg); couverture RAMQ selon les critères d’asthme éosinophilique sévère.",
+        "en": "Marketed in Canada (Nucala 100 mg); RAMQ coverage under severe eosinophilic asthma criteria."
+      },
+      "clinicalPearls": {
+        "fr": "Réduit les exacerbations et l’usage de CSO dans l’asthme éosinophilique sévère (MENSA). Vérifier l’observance du CSI avant l’amorce; la présence d’éosinophiles sous CSO est un marqueur utile.",
+        "en": "Reduces exacerbations and OCS use in severe eosinophilic asthma (MENSA). Verify ICS adherence before initiation; eosinophilia on OCS is a useful marker."
+      },
+      "citationRef": "mepolizumab-2014"
+    },
+    {
+      "id": "benralizumab",
+      "drugClass": {
+        "fr": "Anticorps monoclonal anti-IL-5Rα — asthme éosinophilique sévère",
+        "en": "Anti-IL-5Rα monoclonal antibody — severe eosinophilic asthma"
+      },
+      "medicationInn": "Benralizumab",
+      "brandExamplesCanada": [
+        "Fasenra"
+      ],
+      "therapyRole": "special-use",
+      "startingDose": {
+        "fr": "12 ans et plus : 30 mg SC aux 4 semaines pour les 3 premières doses, puis aux 8 semaines.",
+        "en": "Ages 12+: 30 mg SC every 4 weeks for the first 3 doses, then every 8 weeks."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "30 mg SC aux 8 semaines après la phase d’induction. Critère usuel : éosinophiles >= 300 cellules/µL.",
+        "en": "30 mg SC every 8 weeks after induction. Usual criterion: eosinophils >= 300 cells/µL."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration. Réévaluer à 6 mois; envisager l’arrêt si les exacerbations ne diminuent pas et si les CSO ne peuvent être réduits.",
+        "en": "No titration. Reassess at 6 months; consider stopping if exacerbations do not fall and OCS cannot be reduced."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal requis.",
+        "en": "No renal adjustment required."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement hépatique requis.",
+        "en": "No hepatic adjustment required."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité; asthme non éosinophilique; usage aigu interdit.",
+        "en": "Hypersensitivity; non-eosinophilic asthma; acute use prohibited."
+      },
+      "adverseEffects": {
+        "fr": "Pharyngite, céphalées, fièvre, réactions au site d’injection; rare anaphylaxie et réactions d’hypersensibilité.",
+        "en": "Pharyngitis, headache, fever, injection-site reactions; rare anaphylaxis and hypersensitivity reactions."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (Fasenra 30 mg); couverture RAMQ selon les critères d’asthme éosinophilique sévère.",
+        "en": "Marketed in Canada (Fasenra 30 mg); RAMQ coverage under severe eosinophilic asthma criteria."
+      },
+      "clinicalPearls": {
+        "fr": "Dose d’entretien espacée aux 8 semaines, appréciée des patients. L’effet sur les exacerbations est démontré chez les patients à éosinophiles élevés (SIROCCO); l’absence d’éosinophiles rend la réponse improbable.",
+        "en": "Eight-weekly maintenance dosing is valued by patients. Exacerbation benefit is demonstrated in patients with high eosinophils (SIROCCO); absence of eosinophils makes response unlikely."
+      },
+      "citationRef": "benralizumab-2016"
+    },
+    {
+      "id": "dupilumab",
+      "drugClass": {
+        "fr": "Anticorps monoclonal anti-IL-4Rα (blocage IL-4/IL-13) — asthme de type 2",
+        "en": "Anti-IL-4Rα monoclonal antibody (IL-4/IL-13 blockade) — type 2 asthma"
+      },
+      "medicationInn": "Dupilumab",
+      "brandExamplesCanada": [
+        "Dupixent"
+      ],
+      "therapyRole": "special-use",
+      "startingDose": {
+        "fr": "12 ans et plus : 200 mg SC aux 2 semaines (ou 300 mg aux 2 semaines selon le phénotype et la dose de CSO).",
+        "en": "Ages 12+: 200 mg SC every 2 weeks (or 300 mg every 2 weeks depending on phenotype and OCS dose)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Dose fixe toutes les 2 semaines. Critères usuels : éosinophiles >= 150 cellules/µL, FeNO >= 25 ppb ou dépendance aux CSO.",
+        "en": "Fixed dose every 2 weeks. Usual criteria: eosinophils >= 150 cells/µL, FeNO >= 25 ppb, or OCS dependence."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration. Réévaluer à 6 mois (exacerbations, CSO, fonction pulmonaire, contrôle). Utile en comorbidité de rhinosinusite avec polypes.",
+        "en": "No titration. Reassess at 6 months (exacerbations, OCS, lung function, control). Useful with comorbid rhinosinusitis with polyps."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal requis.",
+        "en": "No renal adjustment required."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement hépatique requis.",
+        "en": "No hepatic adjustment required."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité; usage en crise aiguë interdit.",
+        "en": "Hypersensitivity; acute use prohibited."
+      },
+      "adverseEffects": {
+        "fr": "Réactions au site d’injection, conjonctivite, herpès labial, éosinophilie transitoire; rare arthralgie et réactions d’hypersensibilité.",
+        "en": "Injection-site reactions, conjunctivitis, oral herpes, transient eosinophilia; rare arthralgia and hypersensitivity."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (Dupixent 200 et 300 mg); couverture RAMQ selon les critères d’asthme sévère de type 2.",
+        "en": "Marketed in Canada (Dupixent 200 and 300 mg); RAMQ coverage under severe type 2 asthma criteria."
+      },
+      "clinicalPearls": {
+        "fr": "Particulièrement utile en AERD et en rhinosinusite avec polypes associée. La conjonctivite est l’effet indésirable le plus fréquent; la traiter sans interrompre le biologique dans la majorité des cas.",
+        "en": "Particularly useful in AERD and comorbid rhinosinusitis with polyps. Conjunctivitis is the most frequent adverse effect; manage it without stopping the biologic in most cases."
+      },
+      "citationRef": "dupilumab-2018"
+    },
+    {
+      "id": "tezepelumab",
+      "drugClass": {
+        "fr": "Anticorps monoclonal anti-TSLP — asthme sévère indépendamment du phénotype",
+        "en": "Anti-TSLP monoclonal antibody — severe asthma regardless of phenotype"
+      },
+      "medicationInn": "Tezepelumab",
+      "brandExamplesCanada": [
+        "Tezspire"
+      ],
+      "therapyRole": "special-use",
+      "startingDose": {
+        "fr": "À partir de 12 ans : 210 mg par voie sous-cutanée toutes les 4 semaines.",
+        "en": "From age 12: 210 mg subcutaneously every 4 weeks."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "210 mg SC toutes les 4 semaines; aucun biomarqueur n’est requis pour l’éligibilité, bien qu’un phénotype de type 2 soit associé à une meilleure réponse.",
+        "en": "210 mg SC every 4 weeks; no biomarker is required for eligibility, although a type 2 phenotype predicts better response."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration. Réévaluer à 6–12 mois; l’absence de réduction des exacerbations doit conduire à une revue spécialisée.",
+        "en": "No titration. Reassess at 6–12 months; absence of exacerbation reduction should prompt specialist review."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal requis.",
+        "en": "No renal adjustment required."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement hépatique requis.",
+        "en": "No hepatic adjustment required."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité; usage en exacerbation aiguë interdit.",
+        "en": "Hypersensitivity; acute exacerbation use prohibited."
+      },
+      "adverseEffects": {
+        "fr": "Pharyngite, céphalées, arthralgie, réactions au site d’injection; rare anaphylaxie.",
+        "en": "Pharyngitis, headache, arthralgia, injection-site reactions; rare anaphylaxis."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (Tezspire 210 mg); couverture RAMQ sous critères d’asthme sévère, après avis de l’Agence canadienne des médicaments.",
+        "en": "Marketed in Canada (Tezspire 210 mg); RAMQ coverage under severe asthma criteria, following Canada's Drug Agency review."
+      },
+      "clinicalPearls": {
+        "fr": "Premier biologique efficace sans seuil d’éosinophiles ni d’IgE (NAVIGATOR), ce qui simplifie la sélection. Coût élevé : documenter l’échec des traitements inhalés optimaux avant l’amorce.",
+        "en": "First biologic effective without an eosinophil or IgE threshold (NAVIGATOR), simplifying selection. High cost: document failure of optimized inhaled therapy before initiation."
+      },
+      "citationRef": "tezepelumab-2021"
+    },
+    {
+      "id": "allergen-immunotherapy",
+      "drugClass": {
+        "fr": "Immunothérapie allergénique spécifique (sous-cutanée ou sublinguale) — traitement d’appoint",
+        "en": "Allergen-specific immunotherapy (subcutaneous or sublingual) — adjunct therapy"
+      },
+      "medicationInn": "Allergen extract (SCIT/SLIT)",
+      "brandExamplesCanada": [
+        "Extraits allergéniques standardisés (SCIT)",
+        "Comprimés sublinguaux (SLIT) pour graminées"
+      ],
+      "therapyRole": "adjunct",
+      "startingDose": {
+        "fr": "Initiée par un allergologue chez un patient sensibilisé avec symptômes concordants : phase d’augmentation puis dose d’entretien. La SLIT se prend quotidiennement, généralement pendant 3 ans.",
+        "en": "Initiated by an allergist in a sensitized patient with concordant symptoms: build-up phase then maintenance. SLIT is taken daily, generally for 3 years."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Durée usuelle de 3 ans; bénéfice persistant possible après l’arrêt. Ne pas utiliser comme substitut au CSI chez un patient non maîtrisé.",
+        "en": "Usual duration 3 years; benefit may persist after stopping. Do not use as a substitute for ICS in an uncontrolled patient."
+      },
+      "titrationGuidance": {
+        "fr": "Le patient doit être maîtrisé avant l’amorce (VEMS >= 70 % prédit). Réévaluer les symptômes, la médication de secours et la tolérance à chaque visite; interrompre en cas de réaction systémique.",
+        "en": "The patient must be controlled before initiation (FEV1 >= 70% predicted). Reassess symptoms, rescue medication, and tolerance at each visit; stop for systemic reactions."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal connu.",
+        "en": "No known renal adjustment."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucune donnée spécifique.",
+        "en": "No specific data."
+      },
+      "contraindications": {
+        "fr": "Asthme sévère ou non maîtrisé (risque d’anaphylaxie), maladies auto-immunes actives, grossesse (amorce déconseillée), hypersensibilité à l’extrait.",
+        "en": "Severe or uncontrolled asthma (anaphylaxis risk), active autoimmune disease, pregnancy (initiation discouraged), extract hypersensitivity."
+      },
+      "adverseEffects": {
+        "fr": "Réactions locales, rhinite, urticaire; rare anaphylaxie (davantage avec la SCIT), œdème laryngé, exacerbation d’asthme.",
+        "en": "Local reactions, rhinitis, urticaria; rare anaphylaxis (more with SCIT), laryngeal edema, asthma exacerbation."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Extraits disponibles au Canada en allergologie; la SLIT commerciale est limitée à certaines indications (graminées). Couverture variable, souvent privée.",
+        "en": "Extracts available in Canada through allergy practice; commercial SLIT is limited to certain indications (grasses, dust mites). Variable coverage, often private."
+      },
+      "clinicalPearls": {
+        "fr": "Peut réduire les symptômes et la médication chez des patients sélectionnés (Cochrane SLIT 2020), mais ne remplace pas un CSI. Les bêta-bloquants non sélectifs compliquent la prise en charge d’une anaphylaxie et doivent être réévalués.",
+        "en": "May reduce symptoms and medication in selected patients (Cochrane SLIT 2020) but does not replace ICS. Non-selective beta-blockers complicate anaphylaxis management and should be reassessed."
+      },
+      "citationRef": "slit-asthma-2020"
+    }
+  ],
+  "doseEquivalences": [
+    {
+      "id": "ics-potency-equivalents",
+      "summary": {
+        "fr": "Repères approximatifs de dose quotidienne chez l’adulte (faible / modérée / élevée, µg/j) : budésonide 200–400 / > 400–800 / > 800–1 600; fluticasone propionate 100–250 / > 250–500 / > 500–1 000; béclométhasone HFA 100–200 / > 200–400 / > 400; mométasone 110–220 / > 220–440 / > 440; ciclésonide 80–160 / > 160–320 / > 320.",
+        "en": "Approximate adult daily dose anchors (low / medium / high, µg/day): budesonide 200–400 / > 400–800 / > 800–1,600; fluticasone propionate 100–250 / > 250–500 / > 500–1,000; beclomethasone HFA 100–200 / > 200–400 / > 400; mometasone 110–220 / > 220–440 / > 440; ciclesonide 80–160 / > 160–320 / > 320."
+      },
+      "cautions": {
+        "fr": "Les équivalences varient selon le dispositif, la formulation et la technique; elles ne sont pas interchangeables d’une molécule à l’autre. Chez l’enfant, les seuils sont plus bas et une dose « élevée » exige une revue spécialisée. Ne jamais comparer des doses nominales sans tenir compte de la dose délivrée.",
+        "en": "Equivalences vary by device, formulation, and technique and are not interchangeable across molecules. In children, thresholds are lower and a 'high' dose requires specialist review. Never compare nominal doses without accounting for delivered dose."
+      },
+      "citationRef": "cts-2021"
+    },
+    {
+      "id": "acute-saba-delivery-equivalence",
+      "summary": {
+        "fr": "Exacerbation légère à modérée : 4–10 bouffées de salbutamol 100 µg par aérosol-doseur avec chambre d’espacement équivalent approximativement à 2,5–5 mg par nébulisation. Répéter aux 20 minutes pendant la première heure selon la réponse.",
+        "en": "Mild-to-moderate exacerbation: 4–10 puffs of salbutamol 100 µg by pMDI with spacer is approximately equivalent to 2.5–5 mg by nebulizer. Repeat every 20 minutes during the first hour according to response."
+      },
+      "cautions": {
+        "fr": "Un aérosol-doseur avec chambre d’espacement bien utilisé est au moins aussi efficace qu’une nébulisation et réduit l’exposition des soignants aux aérosols. La nébulisation reste utile en cas d’incapacité à coordonner l’inhalation ou de détresse sévère.",
+        "en": "A well-used pMDI with spacer is at least as effective as nebulization and reduces caregiver aerosol exposure. Nebulization remains useful when inhalation coordination is impossible or distress is severe."
+      },
+      "citationRef": "gina-2026"
+    }
+  ],
+  "interactions": [
+    {
+      "id": "nonselective-beta-blockers",
+      "category": "respiratory-bronchospasm",
+      "direction": {
+        "fr": "Antagonise les bêta-2 agonistes et peut précipiter un bronchospasme sévère",
+        "en": "Antagonizes beta2-agonists and may precipitate severe bronchospasm"
+      },
+      "interactingAgents": [
+        "Propranolol",
+        "Nadolol",
+        "Carvedilol",
+        "Labetalol",
+        "Timolol (voie orale et gouttes ophtalmiques)"
+      ],
+      "mechanism": {
+        "fr": "Le blocage des récepteurs bêta-2 bronchiques supprime la bronchodilatation et favorise la contraction du muscle lisse; l’effet est majeur chez l’asthmatique et peut être fatal. Les gouttes ophtalmiques de timolol sont absorbées par le canal lacrymal et exposent au même risque.",
+        "en": "Beta2-receptor blockade removes bronchodilation and promotes smooth-muscle contraction; the effect is major in asthma and can be fatal. Timolol eye drops are absorbed through the nasolacrimal duct and carry the same risk."
+      },
+      "clinicalManagement": {
+        "fr": "Éviter chez tout patient asthmatique. Si un bêta-bloquant est indispensable (post-infarctus, insuffisance cardiaque, migraine), privilégier un agent cardiosélectif à faible dose sous surveillance respiratoire et enseigner l’occlusion nasolacrymale pour les gouttes.",
+        "en": "Avoid in all asthma patients. If a beta-blocker is essential (post-MI, heart failure, migraine), prefer a low-dose cardioselective agent with respiratory monitoring and teach nasolacrimal occlusion for eye drops."
+      },
+      "citationRef": "gina-2026"
+    },
+    {
+      "id": "cardioselective-beta-blockers",
+      "category": "respiratory-bronchospasm",
+      "direction": {
+        "fr": "Risque bronchospastique plus faible mais réel, dose-dépendant",
+        "en": "Lower but real dose-dependent bronchospastic risk"
+      },
+      "interactingAgents": [
+        "Bisoprolol",
+        "Metoprolol",
+        "Atenolol",
+        "Betaxolol (ophtalmique)"
+      ],
+      "mechanism": {
+        "fr": "La sélectivité bêta-1 diminue mais n’élimine pas l’antagonisme bêta-2; la perte de sélectivité survient aux doses élevées. Les patients à obstruction sévère ou à composante bronchospastique marquée restent vulnérables.",
+        "en": "Beta1 selectivity reduces but does not eliminate beta2 antagonism; selectivity is lost at higher doses. Patients with severe obstruction or a marked bronchospastic component remain vulnerable."
+      },
+      "clinicalManagement": {
+        "fr": "Utiliser seulement lorsque l’indication cardiaque est forte, à la plus faible dose efficace, avec un VEMS de référence et une réévaluation à 2–4 semaines. En cas de chute du VEMS ou de symptômes, réduire la dose ou changer de classe.",
+        "en": "Use only when the cardiac indication is strong, at the lowest effective dose, with baseline FEV1 and reassessment at 2–4 weeks. If FEV1 falls or symptoms appear, reduce the dose or change class."
+      },
+      "citationRef": "cts-2021"
+    },
+    {
+      "id": "nsaid-asa-aerd",
+      "category": "respiratory-bronchospasm",
+      "direction": {
+        "fr": "Déclenche une exacerbation sévère chez les patients atteints d’AERD",
+        "en": "Triggers severe exacerbation in patients with AERD"
+      },
+      "interactingAgents": [
+        "Acide acétylsalicylique (AAS)",
+        "Ibuprofène",
+        "Naproxène",
+        "Diclofénac",
+        "Inhibiteurs sélectifs de la COX-2 (risque moindre)"
+      ],
+      "mechanism": {
+        "fr": "Chez les patients sensibles, l’inhibition de la COX-1 dévie le métabolisme de l’acide arachidonique vers les leucotriènes, ce qui déclenche rhinite, congestion nasale et bronchospasme habituellement entre 30 minutes et 3 heures après l’ingestion.",
+        "en": "In susceptible patients, COX-1 inhibition shifts arachidonic acid metabolism toward leukotrienes, causing rhinitis, nasal congestion, and bronchospasm within 30 minutes to 3 hours of ingestion."
+      },
+      "clinicalManagement": {
+        "fr": "Rechercher systématiquement un antécédent de réaction aux AINS et des polypes nasaux. Éviter l’AAS et les AINS non sélectifs en AERD; privilégier l’acétaminophène ou un COX-2 sélectif à faible dose. Une désensibilisation à l’AAS se fait uniquement en milieu spécialisé.",
+        "en": "Systematically screen for prior NSAID reactions and nasal polyps. Avoid ASA and non-selective NSAIDs in AERD; prefer acetaminophen or low-dose selective COX-2 inhibitors. ASA desensitization is performed only in specialist settings."
+      },
+      "citationRef": "aerd-2021"
+    },
+    {
+      "id": "cyp3a4-inhibitors-ics",
+      "category": "metabolism-clearance",
+      "direction": {
+        "fr": "Augmente l’exposition systémique aux CSI et le risque de suppression surrénalienne",
+        "en": "Increases systemic ICS exposure and adrenal suppression risk"
+      },
+      "interactingAgents": [
+        "Kétoconazole",
+        "Itraconazole",
+        "Ritonavir et inhibiteurs de la protéase",
+        "Clarithromycine",
+        "Diltiazem (inhibiteur modéré)"
+      ],
+      "mechanism": {
+        "fr": "Les CSI inhalés sont métabolisés par le CYP3A4 (surtout le budésonide et le fluticasone). L’inhibition enzymatique augmente la concentration plasmatique et peut provoquer un syndrome de Cushing iatrogène, une suppression surrénalienne et des ecchymoses.",
+        "en": "Inhaled ICS are metabolized by CYP3A4 (especially budesonide and fluticasone). Enzyme inhibition raises plasma concentrations and can cause iatrogenic Cushing syndrome, adrenal suppression, and bruising."
+      },
+      "clinicalManagement": {
+        "fr": "Chez un patient sous CSI à dose modérée ou élevée et inhibiteur puissant du CYP3A4, surveiller les signes d’hypercorticisme et réduire la dose de CSI si possible. Éviter l’association fluticasone-ritonavir; privilégier un CSI moins dépendant du CYP3A4 lorsque disponible.",
+        "en": "In patients on medium- or high-dose ICS plus a strong CYP3A4 inhibitor, monitor for hypercortisolism and reduce ICS when possible. Avoid fluticasone-ritonavir; prefer an ICS less dependent on CYP3A4 when available."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "cyp3a4-inducers-ics",
+      "category": "metabolism-clearance",
+      "direction": {
+        "fr": "Diminue l’exposition aux CSI et peut réduire l’efficacité clinique",
+        "en": "Reduces ICS exposure and may lower clinical efficacy"
+      },
+      "interactingAgents": [
+        "Rifampine",
+        "Carbamazépine",
+        "Phénytoïne",
+        "Millepertuis (St. John's wort)",
+        "Modafinil"
+      ],
+      "mechanism": {
+        "fr": "L’induction du CYP3A4 accélère la clairance du budésonide et du fluticasone, ce qui abaisse la concentration pulmonaire et systémique et peut faire perdre la maîtrise de l’asthme.",
+        "en": "CYP3A4 induction accelerates budesonide and fluticasone clearance, lowering pulmonary and systemic exposure and potentially causing loss of asthma control."
+      },
+      "clinicalManagement": {
+        "fr": "Si l’association est inévitable, surveiller les symptômes et la fonction pulmonaire après l’amorce et à l’arrêt de l’inducteur; une hausse de dose peut être temporairement nécessaire. Éviter le millepertuis chez l’asthmatique.",
+        "en": "If unavoidable, monitor symptoms and lung function after starting and after stopping the inducer; a temporary dose increase may be needed. Avoid St. John's wort in asthma."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "theophylline-cyp1a2",
+      "category": "metabolism-clearance",
+      "direction": {
+        "fr": "Modifie fortement la théophylline sérique (toxicité ou perte d’efficacité)",
+        "en": "Strongly alters serum theophylline (toxicity or loss of efficacy)"
+      },
+      "interactingAgents": [
+        "Ciprofloxacine",
+        "Fluvoxamine",
+        "Érythromycine et clarithromycine",
+        "Rifampine (inducteur)",
+        "Tabagisme (inducteur du CYP1A2)"
+      ],
+      "mechanism": {
+        "fr": "La théophylline est métabolisée par le CYP1A2 et la xanthine oxydase. Les inhibiteurs du CYP1A2 augmentent les concentrations (nausées, arythmies, convulsions); le tabagisme les diminue et l’arrêt du tabac provoque une hausse rapide.",
+        "en": "Theophylline is metabolized by CYP1A2 and xanthine oxidase. CYP1A2 inhibitors raise levels (nausea, arrhythmias, seizures); smoking lowers them and smoking cessation causes a rapid rise."
+      },
+      "clinicalManagement": {
+        "fr": "Doser la théophylline avant et 3–5 jours après tout changement d’interacteur. Réduire la dose de 30–50 % à l’amorce d’un inhibiteur puissant; augmenter prudemment sous inducteur. Réévaluer la dose dans les 2 semaines suivant l’arrêt du tabac.",
+        "en": "Measure theophylline before and 3–5 days after any interacting change. Reduce dose by 30–50% when starting a strong inhibitor; increase cautiously with inducers. Reassess dose within 2 weeks of smoking cessation."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "beta2-agonist-hypokalemia",
+      "category": "renal-electrolyte",
+      "direction": {
+        "fr": "Hypokaliémie additive, surtout en exacerbation aiguë",
+        "en": "Additive hypokalemia, especially in acute exacerbation"
+      },
+      "interactingAgents": [
+        "Salbutamol à forte dose",
+        "Corticostéroïdes systémiques",
+        "Diurétiques de l’anse et thiazidiques",
+        "Théophylline",
+        "Insuline à forte dose"
+      ],
+      "mechanism": {
+        "fr": "La stimulation bêta-2 favorise l’entrée intracellulaire du potassium; les stéroïdes et les diurétiques accentuent les pertes. L’hypokaliémie peut provoquer des arythmies, surtout en présence d’hypoxie ou de cardiopathie.",
+        "en": "Beta2 stimulation shifts potassium intracellularly; steroids and diuretics worsen losses. Hypokalemia can cause arrhythmias, particularly with hypoxia or heart disease."
+      },
+      "clinicalManagement": {
+        "fr": "Mesurer le potassium en exacerbation sévère et chez les patients à risque; corriger si < 3,5 mmol/L. Éviter les doses répétées élevées de BACA sans surveillance et réévaluer les diurétiques.",
+        "en": "Measure potassium in severe exacerbation and at-risk patients; correct if < 3.5 mmol/L. Avoid repeated high-dose SABA without monitoring and review diuretics."
+      },
+      "citationRef": "gina-2026"
+    },
+    {
+      "id": "allergen-immunotherapy-beta-blocker",
+      "category": "pharmacodynamic-effect-on-other-drugs",
+      "direction": {
+        "fr": "Complique le traitement d’une réaction anaphylactique à l’immunothérapie",
+        "en": "Complicates treatment of an anaphylactic reaction to immunotherapy"
+      },
+      "interactingAgents": [
+        "Propranolol et autres bêta-bloquants non sélectifs",
+        "Bêta-bloquants cardiosélectifs (risque moindre)",
+        "Inhibiteurs de l’enzyme de conversion (IECA)"
+      ],
+      "mechanism": {
+        "fr": "L’adrénaline, traitement de première ligne de l’anaphylaxie, agit par les récepteurs bêta-2; un bêta-bloquant bloque cet effet et peut rendre la réaction réfractaire. Les IECA peuvent majorer l’angio-œdème.",
+        "en": "Epinephrine, first-line treatment of anaphylaxis, acts through beta2 receptors; beta-blockade blunts this effect and can make the reaction refractory. ACE inhibitors may worsen angioedema."
+      },
+      "clinicalManagement": {
+        "fr": "Réévaluer la nécessité du bêta-bloquant avant d’amorcer une immunothérapie; si maintenu, prévoir un protocole d’anaphylaxie avec glucagon et surveillance prolongée. Documenter l’association au dossier d’allergie.",
+        "en": "Reassess the need for the beta-blocker before starting immunotherapy; if maintained, plan an anaphylaxis protocol including glucagon and prolonged observation. Document the combination in the allergy record."
+      },
+      "citationRef": "slit-asthma-2020"
+    }
+  ],
+  "titrationAndAlgorithms": [
+    {
+      "id": "adult-adolescent-stepwise-air",
+      "profile": {
+        "fr": "Adulte et adolescent — escalade par paliers à partir de 12 ans, avec stratégie de secours anti-inflammatoire",
+        "en": "Adult and adolescent — stepwise escalation from age 12 with an anti-inflammatory reliever strategy"
+      },
+      "initialDose": {
+        "fr": "Palier 1–2 : CSI-formotérol à faible dose au besoin (AIR); ou CSI faible dose quotidien + BACA au besoin. Éviter le BACA seul.",
+        "en": "Step 1–2: low-dose ICS-formoterol as needed (AIR); or daily low-dose ICS plus as-needed SABA. Avoid SABA alone."
+      },
+      "stepAdjustment": {
+        "fr": "Palier 3 : CSI-formotérol faible dose en entretien + secours (MART) ou CSI-BALA faible dose + BACA. Palier 4 : CSI-formotérol modéré MART ou CSI-BALA modéré/élevé; ajouter tiotropium ou un ARL. Palier 5 : avis spécialisé, phénotypage et biologique.",
+        "en": "Step 3: low-dose ICS-formoterol maintenance plus reliever (MART), or low-dose ICS-LABA plus SABA. Step 4: medium-dose ICS-formoterol MART or medium/high ICS-LABA; add tiotropium or LTRA. Step 5: specialist referral, phenotyping, and biologic."
+      },
+      "monitoringInterval": {
+        "fr": "Réévaluation à 4–8 semaines après chaque changement, puis aux 3–6 mois lorsque la maîtrise est stable.",
+        "en": "Reassess 4–8 weeks after each change, then every 3–6 months once control is stable."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Référer si exacerbation sévère malgré un palier 4, >= 2 cures de CSO/an, nécessité d’un biologique, doute diagnostique ou mauvaise maîtrise persistante malgré une technique et une observance validées.",
+        "en": "Refer for severe exacerbation despite step 4, >= 2 OCS courses/year, biologic need, diagnostic uncertainty, or persistent poor control despite validated technique and adherence."
+      },
+      "citationRef": "gina-2026"
+    },
+    {
+      "id": "mart-strategy",
+      "profile": {
+        "fr": "Adulte et adolescent — traitement d’entretien et de secours avec le même CSI-formotérol (MART)",
+        "en": "Adult and adolescent — maintenance and reliever therapy with the same ICS-formoterol inhaler (MART)"
+      },
+      "initialDose": {
+        "fr": "Débuter avec 1 inhalation de budésonide-formotérol 100/6 ou 200/6 µg BID, plus 1 inhalation au besoin pour les symptômes.",
+        "en": "Start with 1 inhalation of budesonide-formoterol 100/6 or 200/6 µg BID, plus 1 inhalation as needed for symptoms."
+      },
+      "stepAdjustment": {
+        "fr": "Augmenter le nombre d’inhalations d’entretien (jusqu’à 2 BID) ou la teneur avant d’ajouter une classe. Le nombre total d’inhalations (entretien + secours) ne doit pas dépasser la limite de la monographie, généralement 8 par jour.",
+        "en": "Increase maintenance inhalations (up to 2 BID) or strength before adding a class. Total inhalations (maintenance plus reliever) must not exceed the monograph limit, generally 8 per day."
+      },
+      "monitoringInterval": {
+        "fr": "Suivi à 4–8 semaines, puis aux 3–6 mois; compter les inhalateurs utilisés et vérifier que le patient ne confond pas le dispositif de secours.",
+        "en": "Follow-up at 4–8 weeks, then every 3–6 months; count canisters used and verify the patient is not confusing rescue devices."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Un patient nécessitant plus de 8 inhalations/jour de façon répétée, ou une exacerbation sévère sous MART, doit être réévalué médicalement ou en spécialité.",
+        "en": "A patient repeatedly needing more than 8 inhalations/day, or with severe exacerbation on MART, requires medical or specialist reassessment."
+      },
+      "citationRef": "practical-2019"
+    },
+    {
+      "id": "pediatric-6-11-stepwise",
+      "profile": {
+        "fr": "Enfant de 6 à 11 ans — paliers adaptés, sans AIR/MART avec budésonide-formotérol",
+        "en": "Child 6–11 years — adapted steps, without budesonide-formoterol AIR/MART"
+      },
+      "initialDose": {
+        "fr": "CSI faible dose quotidien + BACA au besoin (palier 2). Le budésonide-formotérol au besoin ou en MART n’est pas approuvé au Canada avant 12 ans.",
+        "en": "Daily low-dose ICS plus as-needed SABA (step 2). As-needed or MART budesonide-formoterol is not approved in Canada before age 12."
+      },
+      "stepAdjustment": {
+        "fr": "Palier 3 : CSI dose modérée ou CSI-BALA faible dose. Palier 4 : CSI dose modérée/élevée ou ajout d’un ARL. Référer en pneumologie pédiatrique avant le palier 5.",
+        "en": "Step 3: medium-dose ICS or low-dose ICS-LABA. Step 4: medium/high-dose ICS or add LTRA. Refer to pediatric pulmonology before step 5."
+      },
+      "monitoringInterval": {
+        "fr": "Réévaluation à 4–8 semaines, puis aux 3–6 mois; mesurer la taille à chaque visite et vérifier la technique avec chambre d’espacement.",
+        "en": "Reassess at 4–8 weeks, then every 3–6 months; measure height at each visit and verify spacer technique."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Référer si >= 2 cures de CSO/an, exacerbation avec hospitalisation, recours à une dose élevée de CSI, retard de croissance ou doute diagnostique.",
+        "en": "Refer for >= 2 OCS courses/year, hospitalized exacerbation, high-dose ICS use, growth delay, or diagnostic uncertainty."
+      },
+      "citationRef": "cts-2021"
+    },
+    {
+      "id": "preschool-under-6",
+      "profile": {
+        "fr": "Enfant de moins de 6 ans — diagnostic clinique et essai thérapeutique structuré",
+        "en": "Child under 6 years — clinical diagnosis and structured therapeutic trial"
+      },
+      "initialDose": {
+        "fr": "CSI faible dose quotidien (budésonide 200 µg/jour ou équivalent) pendant 8–12 semaines avec réévaluation planifiée; BACA au besoin.",
+        "en": "Daily low-dose ICS (budesonide 200 µg/day or equivalent) for 8–12 weeks with planned reassessment; SABA as needed."
+      },
+      "stepAdjustment": {
+        "fr": "Si la maîtrise n’est pas obtenue, vérifier la technique (masque, chambre d’espacement), l’observance et les déclencheurs, puis augmenter à dose modérée. Éviter l’escalade prolongée sans diagnostic confirmé.",
+        "en": "If control is not achieved, verify technique (mask, spacer), adherence, and triggers, then increase to medium dose. Avoid prolonged escalation without a confirmed diagnosis."
+      },
+      "monitoringInterval": {
+        "fr": "Réévaluation à 4–8 semaines puis aux 3–6 mois; croissance et développement à chaque visite.",
+        "en": "Reassess at 4–8 weeks then every 3–6 months; growth and development at each visit."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Référer en pédiatrie/pneumologie si symptômes persistants sous CSI modéré, exacerbations répétées, mauvaise croissance ou signes d’une autre maladie (aspiration, mucoviscidose, immunodéficience).",
+        "en": "Refer to pediatrics/pulmonology for persistent symptoms on medium ICS, recurrent exacerbations, poor growth, or signs of another disease (aspiration, cystic fibrosis, immunodeficiency)."
+      },
+      "citationRef": "cts-cps-preschool-2015"
+    },
+    {
+      "id": "step-down-rules",
+      "profile": {
+        "fr": "Réduction du traitement après maîtrise stable",
+        "en": "Treatment reduction after stable control"
+      },
+      "initialDose": {
+        "fr": "Envisager une réduction après au moins 3 mois de maîtrise complète, sans exacerbation sévère et avec une fonction pulmonaire stable.",
+        "en": "Consider reduction after at least 3 months of complete control, without severe exacerbation and with stable lung function."
+      },
+      "stepAdjustment": {
+        "fr": "Réduire le CSI de 25–50 % à la fois (ou retirer l’agent ajouté en premier); ne jamais cesser complètement le CSI chez un adulte ou un enfant symptomatique. Revoir à 4–8 semaines après chaque baisse.",
+        "en": "Reduce ICS by 25–50% at a time (or remove the most recently added agent first); never stop ICS completely in a symptomatic adult or child. Review 4–8 weeks after each reduction."
+      },
+      "monitoringInterval": {
+        "fr": "Contrôle des symptômes, du DEP/VEMS et de la consommation de secours à 4–8 semaines, puis aux 3 mois.",
+        "en": "Check symptoms, PEF/FEV1, and reliever use at 4–8 weeks, then at 3 months."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Remonter au palier précédent en cas de perte de maîtrise, d’exacerbation ou de chute du VEMS; ne pas réduire pendant la grossesse, la saison allergique ou un épisode viral.",
+        "en": "Return to the previous step for loss of control, exacerbation, or FEV1 decline; do not reduce during pregnancy, allergy season, or a viral illness."
+      },
+      "citationRef": "cts-2021"
+    },
+    {
+      "id": "acute-exacerbation-algorithm",
+      "profile": {
+        "fr": "Exacerbation aiguë — triage et traitement initial",
+        "en": "Acute exacerbation — triage and initial treatment"
+      },
+      "initialDose": {
+        "fr": "Évaluer la gravité (parole, fréquence respiratoire, SpO2, DEP, signes de détresse). Oxygène titré (93–95 % adulte; 94–98 % enfant), salbutamol 4–10 bouffées avec chambre ou 2,5–5 mg nébulisé, aux 20 minutes pendant 1 heure.",
+        "en": "Assess severity (speech, respiratory rate, SpO2, PEF, distress signs). Titrated oxygen (93–95% adult; 94–98% child), salbutamol 4–10 puffs with spacer or 2.5–5 mg nebulized, every 20 minutes for 1 hour."
+      },
+      "stepAdjustment": {
+        "fr": "Ajouter ipratropium 0,5 mg aux 20–30 minutes (max 3 doses) et prednisone 40–50 mg PO (enfant 1–2 mg/kg) dès la première heure. Si réponse insuffisante : magnésium IV 2 g sur 20 minutes, avis urgent et transport.",
+        "en": "Add ipratropium 0.5 mg every 20–30 minutes (max 3 doses) and prednisone 40–50 mg PO (child 1–2 mg/kg) within the first hour. If inadequate response: IV magnesium 2 g over 20 minutes, urgent review, and transport."
+      },
+      "monitoringInterval": {
+        "fr": "Réévaluer la SpO2, la fréquence respiratoire, la parole et le DEP toutes les 15–30 minutes pendant la première heure, puis selon l’évolution.",
+        "en": "Reassess SpO2, respiratory rate, speech, and PEF every 15–30 minutes during the first hour, then as clinically indicated."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Appeler le 911 si silence auscultatoire, épuisement, confusion, SpO2 < 90 %, DEP < 40 %, bradycardie ou absence de réponse au traitement. Admettre si besoin de magnésium, d’oxygène prolongé ou de soins intensifs.",
+        "en": "Call 911 for silent chest, exhaustion, confusion, SpO2 < 90%, PEF < 40%, bradycardia, or no treatment response. Admit if magnesium, prolonged oxygen, or intensive care is needed."
+      },
+      "citationRef": "gina-2026"
+    },
+    {
+      "id": "severe-asthma-biologic-pathway",
+      "profile": {
+        "fr": "Asthme sévère non maîtrisé sous traitement inhalé optimal — phénotypage et biologiques",
+        "en": "Severe asthma uncontrolled on optimal inhaled therapy — phenotyping and biologics"
+      },
+      "initialDose": {
+        "fr": "Confirmer le diagnostic, l’observance et la technique; optimiser le CSI-BALA à dose élevée et traiter les comorbidités (rhinosinusite, RGO, obésité, apnée). Mesurer éosinophiles sanguins, IgE totale et spécifiques, et FeNO.",
+        "en": "Confirm diagnosis, adherence, and technique; optimize high-dose ICS-LABA and treat comorbidities (rhinosinusitis, GERD, obesity, apnea). Measure blood eosinophils, total and specific IgE, and FeNO."
+      },
+      "stepAdjustment": {
+        "fr": "Choisir selon le phénotype : anti-IgE si allergie et IgE 30–700 UI/mL; anti-IL-5/5R si éosinophiles >= 150–300; anti-IL-4R si éosinophiles >= 150, FeNO >= 25 ou dépendance aux CSO; anti-TSLP sans seuil. Un seul biologique à la fois.",
+        "en": "Choose by phenotype: anti-IgE if allergy and IgE 30–700 IU/mL; anti-IL-5/5R if eosinophils >= 150–300; anti-IL-4R if eosinophils >= 150, FeNO >= 25, or OCS dependence; anti-TSLP without threshold. One biologic at a time."
+      },
+      "monitoringInterval": {
+        "fr": "Évaluer la réponse à 4–6 mois (exacerbations, CSO, ACT/ACQ, VEMS); poursuivre si bénéfice, sinon réévaluer le phénotype ou changer de cible.",
+        "en": "Assess response at 4–6 months (exacerbations, OCS, ACT/ACQ, FEV1); continue if benefit, otherwise reassess phenotype or change target."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Référer en pneumologie spécialisée pour tout patient de palier 5, dépendant des CSO, avec >= 2 exacerbations sévères/an ou une incertitude diagnostique.",
+        "en": "Refer to specialist pulmonology for any step-5 patient, OCS-dependent patient, >= 2 severe exacerbations/year, or diagnostic uncertainty."
+      },
+      "citationRef": "ats-ers-severe-asthma-2014"
+    }
+  ],
+  "doseStepLadder": [
+    {
+      "currentDose": "Budésonide 200 µg/jour",
+      "nextStepUp": "Budésonide 400 µg/jour",
+      "context": "ics-low-to-medium-adult",
+      "note": {
+        "fr": "Vérifier la technique et l’observance avant de majorer; une dose modérée suffit souvent à restaurer la maîtrise.",
+        "en": "Check technique and adherence before increasing; a medium dose often restores control."
+      }
+    },
+    {
+      "currentDose": "Budésonide 400 µg/jour",
+      "nextStepUp": "Budésonide 800 µg/jour",
+      "context": "ics-medium-to-high-adult"
+    },
+    {
+      "currentDose": "Budésonide 800 µg/jour",
+      "nextStepUp": "Ajout d’un BALA ou d’un ARL, ou avis spécialisé",
+      "context": "ics-high-ceiling-adult",
+      "note": {
+        "fr": "Au-delà de 800 µg/jour, les bénéfices additionnels sont faibles et les effets systémiques augmentent; envisager une association ou une revue spécialisée.",
+        "en": "Above 800 µg/day, additional benefit is small and systemic effects increase; consider combination therapy or specialist review."
+      }
+    },
+    {
+      "currentDose": "Fluticasone propionate 100 µg/jour",
+      "nextStepUp": "Fluticasone propionate 250 µg/jour",
+      "context": "ics-low-to-medium-adult"
+    },
+    {
+      "currentDose": "Fluticasone propionate 250 µg/jour",
+      "nextStepUp": "Fluticasone propionate 500 µg/jour",
+      "context": "ics-medium-to-high-adult"
+    },
+    {
+      "currentDose": "Budésonide-formotérol 100/6, 1 inh BID + PRN",
+      "nextStepUp": "Budésonide-formotérol 200/6, 1 inh BID + PRN",
+      "context": "mart-strength-step"
+    },
+    {
+      "currentDose": "Budésonide-formotérol 200/6, 1 inh BID + PRN",
+      "nextStepUp": "Budésonide-formotérol 200/6, 2 inh BID + PRN",
+      "context": "mart-frequency-step",
+      "note": {
+        "fr": "Ne pas dépasser 8 inhalations/jour au total; une exacerbation sous MART impose une réévaluation médicale.",
+        "en": "Do not exceed 8 total inhalations/day; an exacerbation on MART requires medical reassessment."
+      }
+    },
+    {
+      "currentDose": "Budésonide 100 µg/jour (enfant 6–11 ans)",
+      "nextStepUp": "Budésonide 200 µg/jour (enfant 6–11 ans)",
+      "context": "pediatric-ics-low-to-medium"
+    },
+    {
+      "currentDose": "Budésonide 200 µg/jour (enfant 6–11 ans)",
+      "nextStepUp": "Budésonide 400 µg/jour (enfant 6–11 ans)",
+      "context": "pediatric-ics-medium-to-high"
+    },
+    {
+      "currentDose": "Budésonide 400 µg/jour (enfant 6–11 ans)",
+      "nextStepUp": "Avis en pneumologie pédiatrique",
+      "context": "pediatric-ics-ceiling",
+      "note": {
+        "fr": "Au-delà de 400 µg/jour, l’enfant doit être évalué par un spécialiste; vérifier la croissance et la technique.",
+        "en": "Above 400 µg/day, the child should be assessed by a specialist; check growth and technique."
+      }
+    },
+    {
+      "currentDose": "Budésonide 200 µg/jour (moins de 6 ans)",
+      "nextStepUp": "Budésonide 400 µg/jour (moins de 6 ans)",
+      "context": "preschool-ics-step",
+      "note": {
+        "fr": "Essai de 8–12 semaines avec réévaluation obligatoire; éviter l’escalade prolongée sans diagnostic confirmé.",
+        "en": "8–12 week trial with mandatory reassessment; avoid prolonged escalation without a confirmed diagnosis."
+      }
+    },
+    {
+      "currentDose": "Salbutamol 1–2 bouffées au besoin",
+      "nextStepUp": "CSI faible dose quotidien ou budésonide-formotérol au besoin",
+      "context": "no-controller-to-ics",
+      "note": {
+        "fr": "Le BACA seul n’est plus acceptable comme traitement de fond : instaurer un traitement contenant un CSI.",
+        "en": "SABA alone is no longer acceptable as maintenance: start ICS-containing therapy."
+      }
+    }
+  ],
+  "monitoringSchedule": [
+    {
+      "id": "baseline-assessment",
+      "phase": {
+        "fr": "Évaluation initiale au diagnostic",
+        "en": "Initial assessment at diagnosis"
+      },
+      "parameters": {
+        "fr": "Spirométrie avec test de réversibilité, symptômes et fréquence du secours, ACT/ACQ, antécédents d’exacerbation, technique d’inhalation, comorbidités (rhinite, RGO, obésité, apnée), éosinophiles et IgE si biologique envisagé, FeNO optionnel.",
+        "en": "Spirometry with reversibility, symptoms and reliever frequency, ACT/ACQ, exacerbation history, inhaler technique, comorbidities (rhinitis, GERD, obesity, apnea), eosinophils and IgE if biologic considered, optional FeNO."
+      },
+      "interval": {
+        "fr": "Au moment du diagnostic, avant l’amorce du traitement et avant toute décision de biologique.",
+        "en": "At diagnosis, before starting treatment, and before any biologic decision."
+      },
+      "actionThresholds": {
+        "fr": "VEMS < 60 % prédit, SpO2 < 90 % ou symptômes de repos : évaluation médicale urgente. Éosinophiles ou IgE hors seuils : revoir l’éligibilité aux biologiques.",
+        "en": "FEV1 < 60% predicted, SpO2 < 90%, or resting symptoms: urgent medical assessment. Eosinophils or IgE outside thresholds: review biologic eligibility."
+      },
+      "citationRef": "cts-2021"
+    },
+    {
+      "id": "post-initiation-review",
+      "phase": {
+        "fr": "Réévaluation après amorce ou changement de palier",
+        "en": "Review after initiation or step change"
+      },
+      "parameters": {
+        "fr": "Symptômes, consommation de secours, technique d’inhalation avec chambre d’espacement, effets indésirables locaux, observance, VEMS ou DEP si disponible.",
+        "en": "Symptoms, reliever use, inhaler technique with spacer, local adverse effects, adherence, FEV1 or PEF if available."
+      },
+      "interval": {
+        "fr": "4 à 8 semaines après chaque amorce ou majoration.",
+        "en": "4 to 8 weeks after each initiation or step-up."
+      },
+      "actionThresholds": {
+        "fr": "Si la maîtrise n’est pas atteinte : corriger la technique et l’observance avant de majorer; si elle est atteinte : maintenir 3 mois avant d’envisager une réduction.",
+        "en": "If control is not achieved: correct technique and adherence before stepping up; if achieved: maintain for 3 months before considering reduction."
+      },
+      "citationRef": "gina-2026"
+    },
+    {
+      "id": "stable-maintenance-review",
+      "phase": {
+        "fr": "Suivi de maintenance stable",
+        "en": "Stable maintenance follow-up"
+      },
+      "parameters": {
+        "fr": "ACT/ACQ, exacerbations et CSO, VEMS annuel ou bisannuel, technique, observance, tabagisme/vapotage, comorbidités, vaccinations.",
+        "en": "ACT/ACQ, exacerbations and OCS, annual or biennial FEV1, technique, adherence, smoking/vaping, comorbidities, vaccinations."
+      },
+      "interval": {
+        "fr": "Aux 3 à 6 mois la première année, puis aux 6 à 12 mois selon la stabilité.",
+        "en": "Every 3–6 months in the first year, then every 6–12 months depending on stability."
+      },
+      "actionThresholds": {
+        "fr": "Deux exacerbations ou plus par année, ou une baisse du VEMS sous 90 % du meilleur résultat, imposent une réévaluation du palier et des comorbidités.",
+        "en": "Two or more exacerbations per year, or FEV1 below 90% of personal best, require review of step and comorbidities."
+      },
+      "citationRef": "cts-2021"
+    },
+    {
+      "id": "post-exacerbation-follow-up",
+      "phase": {
+        "fr": "Suivi après une exacerbation",
+        "en": "Follow-up after an exacerbation"
+      },
+      "parameters": {
+        "fr": "Symptômes, DEP/VEMS, observance de la corticothérapie orale, technique, plan d’action écrit, réévaluation du traitement de fond.",
+        "en": "Symptoms, PEF/FEV1, oral corticosteroid adherence, technique, written action plan, controller review."
+      },
+      "interval": {
+        "fr": "2 à 7 jours après l’urgence ou le congé, puis 1 à 2 semaines et 1 à 3 mois.",
+        "en": "2–7 days after the emergency visit or discharge, then 1–2 weeks and 1–3 months."
+      },
+      "actionThresholds": {
+        "fr": "Aggravation ou absence d’amélioration à 48–72 heures : réévaluation médicale urgente. Une exacerbation doit déclencher une révision du plan d’action et du traitement de fond.",
+        "en": "Worsening or no improvement at 48–72 hours: urgent medical reassessment. Every exacerbation should trigger review of the action plan and controller therapy."
+      },
+      "citationRef": "action-plan-2017"
+    },
+    {
+      "id": "pregnancy-monitoring",
+      "phase": {
+        "fr": "Grossesse et post-partum",
+        "en": "Pregnancy and postpartum"
+      },
+      "parameters": {
+        "fr": "Maîtrise des symptômes, technique, observance, exacerbations, croissance fœtale et pression artérielle; spirométrie si nécessaire.",
+        "en": "Symptom control, technique, adherence, exacerbations, fetal growth, and blood pressure; spirometry if needed."
+      },
+      "interval": {
+        "fr": "Aux 4 à 6 semaines pendant la grossesse, plus fréquemment si l’asthme est instable; visite dans les 2 semaines suivant une exacerbation.",
+        "en": "Every 4–6 weeks during pregnancy, more often if unstable; visit within 2 weeks of any exacerbation."
+      },
+      "actionThresholds": {
+        "fr": "Ne jamais réduire le CSI pendant la grossesse en l’absence de maîtrise stable prolongée; une exacerbation exige un traitement rapide pour protéger la mère et le fœtus.",
+        "en": "Never reduce ICS during pregnancy without prolonged stable control; an exacerbation requires prompt treatment to protect mother and fetus."
+      },
+      "citationRef": "asthma-pregnancy-review"
+    },
+    {
+      "id": "biologic-safety-monitoring",
+      "phase": {
+        "fr": "Surveillance sous biologique",
+        "en": "Monitoring on biologic therapy"
+      },
+      "parameters": {
+        "fr": "Réponse clinique (exacerbations, CSO, ACT/ACQ, VEMS), réactions au site d’injection, anaphylaxie, infections, éosinophiles et IgE selon l’agent.",
+        "en": "Clinical response (exacerbations, OCS, ACT/ACQ, FEV1), injection-site reactions, anaphylaxis, infections, eosinophils and IgE depending on agent."
+      },
+      "interval": {
+        "fr": "À chaque injection pour la tolérance; bilan formel de réponse à 4–6 mois puis aux 6–12 mois.",
+        "en": "At each injection for tolerability; formal response assessment at 4–6 months then every 6–12 months."
+      },
+      "actionThresholds": {
+        "fr": "Anaphylaxie ou réaction systémique : cesser et ne pas réadministrer sans avis allergologique. Absence de bénéfice à 6 mois : réévaluer et envisager l’arrêt.",
+        "en": "Anaphylaxis or systemic reaction: stop and do not readminister without allergy review. No benefit at 6 months: reassess and consider stopping."
+      },
+      "citationRef": "cda-tezepelumab"
+    },
+    {
+      "id": "pediatric-growth-and-vaccines",
+      "phase": {
+        "fr": "Suivi pédiatrique de croissance et d’immunisation",
+        "en": "Pediatric growth and immunization follow-up"
+      },
+      "parameters": {
+        "fr": "Taille, poids, vitesse de croissance, stade pubertaire, technique d’inhalation, observance, statut vaccinal (influenza, COVID-19, pneumocoque selon l’âge et le risque).",
+        "en": "Height, weight, growth velocity, pubertal stage, inhaler technique, adherence, immunization status (influenza, COVID-19, pneumococcal by age and risk)."
+      },
+      "interval": {
+        "fr": "Aux 3 à 6 mois pendant la croissance, puis annuellement; vaccination antigrippale chaque automne.",
+        "en": "Every 3–6 months during growth, then annually; annual influenza vaccination each fall."
+      },
+      "actionThresholds": {
+        "fr": "Cassure de la courbe de croissance : revoir la dose de CSI, l’observance et rechercher une autre cause. Vaccins manquants : planifier selon le calendrier provincial.",
+        "en": "Growth curve break: review ICS dose and adherence and investigate other causes. Missing vaccines: schedule per the provincial calendar."
+      },
+      "citationRef": "ics-growth-2014"
+    }
+  ],
+  "specialPopulations": [
+    {
+      "id": "preschool-children",
+      "population": {
+        "fr": "Enfant de moins de 6 ans (asthme du nourrisson et du jeune enfant)",
+        "en": "Child under 6 years (infant and preschool asthma)"
+      },
+      "recommendations": {
+        "fr": "Diagnostic clinique, essai de CSI faible dose de 8 à 12 semaines avec réévaluation, chambre d’espacement avec masque adapté et éducation des parents. Traiter les exacerbations avec du salbutamol et des stéroïdes systémiques selon la gravité.",
+        "en": "Clinical diagnosis, 8–12 week low-dose ICS trial with reassessment, spacer with appropriately sized mask, and parent education. Treat exacerbations with salbutamol and systemic steroids according to severity."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Éliminer aspiration, reflux, malformation des voies aériennes, mucoviscidose et immunodéficience. Éviter les diagnostics définitifs avant 2 ans et l’escalade prolongée sans réponse documentée; surveiller la croissance.",
+        "en": "Exclude aspiration, reflux, airway malformation, cystic fibrosis, and immunodeficiency. Avoid definitive diagnosis before age 2 and prolonged escalation without documented response; monitor growth."
+      },
+      "citationRef": "cts-cps-preschool-2015"
+    },
+    {
+      "id": "school-age-children",
+      "population": {
+        "fr": "Enfant de 6 à 11 ans",
+        "en": "Child 6–11 years"
+      },
+      "recommendations": {
+        "fr": "CSI faible dose quotidien comme base; CSI-BALA ou CSI modéré au palier suivant; vérifier la technique et l’observance à chaque visite. Le budésonide-formotérol au besoin ou en MART n’est pas approuvé avant 12 ans au Canada.",
+        "en": "Daily low-dose ICS as the foundation; ICS-LABA or medium-dose ICS at the next step; verify technique and adherence at each visit. As-needed or MART budesonide-formoterol is not approved before age 12 in Canada."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Référer en spécialité si >= 2 cures de CSO/an, hospitalisation, dose élevée de CSI, retard de croissance ou symptômes persistants malgré une bonne technique.",
+        "en": "Refer to specialty care for >= 2 OCS courses/year, hospitalization, high-dose ICS, growth delay, or persistent symptoms despite good technique."
+      },
+      "citationRef": "cts-mild-asthma-2024"
+    },
+    {
+      "id": "adolescents",
+      "population": {
+        "fr": "Adolescent de 12 à 17 ans",
+        "en": "Adolescent 12–17 years"
+      },
+      "recommendations": {
+        "fr": "Proposer le schéma AIR/MART (approuvé dès 12 ans au Canada), discuter des risques du BACA seul, dépister le vapotage, la consommation de cannabis et les troubles de santé mentale, et planifier la transition vers les soins adultes.",
+        "en": "Offer AIR/MART (approved from age 12 in Canada), discuss the risks of SABA-only therapy, screen for vaping, cannabis use, and mental health disorders, and plan transition to adult care."
+      },
+      "cautionsAndExclusions": {
+        "fr": "L’observance chute fréquemment à l’adolescence; ne pas conclure à un asthme sévère avant d’avoir vérifié l’observance et la technique. Attention aux dispositifs nécessitant une inhalation profonde.",
+        "en": "Adherence often declines in adolescence; do not label severe asthma before verifying adherence and technique. Consider device requirements for deep inhalation."
+      },
+      "citationRef": "gina-2026"
+    },
+    {
+      "id": "pregnancy",
+      "population": {
+        "fr": "Grossesse",
+        "en": "Pregnancy"
+      },
+      "recommendations": {
+        "fr": "Maintenir ou optimiser le CSI (budésonide privilégié) et ne jamais interrompre un traitement de fond efficace. Traiter les exacerbations sans délai avec oxygène, BACA, stéroïdes systémiques et antibiothérapie seulement si indication infectieuse. Vacciner contre l’influenza et la COVID-19.",
+        "en": "Maintain or optimize ICS (budesonide preferred) and never stop effective controller therapy. Treat exacerbations promptly with oxygen, SABA, systemic steroids, and antibiotics only for infection. Vaccinate against influenza and COVID-19."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Un asthme mal maîtrisé expose à la prématurité, à la prééclampsie et au retard de croissance; le risque du traitement inhalé est bien inférieur. Éviter les nouveaux biologiques sans avis spécialisé et les cures de CSO répétées non nécessaires.",
+        "en": "Poorly controlled asthma risks prematurity, preeclampsia, and growth restriction; inhaled treatment risk is far lower. Avoid new biologics without specialist advice and unnecessary repeated OCS courses."
+      },
+      "citationRef": "asthma-pregnancy-review"
+    },
+    {
+      "id": "lactation",
+      "population": {
+        "fr": "Allaitement",
+        "en": "Breastfeeding"
+      },
+      "recommendations": {
+        "fr": "Les CSI inhalés (budésonide, fluticasone), le salbutamol, l’ipratropium et la prednisone à dose usuelle sont compatibles avec l’allaitement. Poursuivre le traitement de fond et traiter les exacerbations normalement.",
+        "en": "Inhaled ICS (budesonide, fluticasone), salbutamol, ipratropium, and usual-dose prednisone are compatible with breastfeeding. Continue controller therapy and treat exacerbations normally."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Surveiller le nourrisson en cas de doses élevées de CSO répétées (irritabilité, prise de poids). Les données sur les biologiques sont limitées; décision individualisée avec l’équipe traitante.",
+        "en": "Monitor the infant with repeated high-dose OCS (irritability, weight gain). Biologic data are limited; individualize with the treating team."
+      },
+      "citationRef": "lactmed"
+    },
+    {
+      "id": "older-adults",
+      "population": {
+        "fr": "Personne âgée de 65 ans et plus",
+        "en": "Adult 65 years and older"
+      },
+      "recommendations": {
+        "fr": "Vérifier la capacité d’utiliser le dispositif (force, dextérité, cognition), simplifier le schéma, traiter les comorbidités cardiaques et l’apnée, et réévaluer le diagnostic devant une dyspnée atypique. La spirométrie reste interprétable avec des valeurs de référence adaptées.",
+        "en": "Assess device ability (strength, dexterity, cognition), simplify the regimen, treat cardiac comorbidities and apnea, and reconsider the diagnosis with atypical dyspnea. Spirometry remains interpretable with appropriate reference values."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Risque accru de cataracte, glaucome, ostéoporose et ecchymoses sous CSI; utiliser la dose minimale efficace. Éviter les bêta-bloquants non sélectifs et revoir les interactions (théophylline, warfarine, diurétiques).",
+        "en": "Increased risk of cataract, glaucoma, osteoporosis, and bruising on ICS; use the lowest effective dose. Avoid non-selective beta-blockers and review interactions (theophylline, warfarin, diuretics)."
+      },
+      "citationRef": "gina-2026"
+    },
+    {
+      "id": "smokers-and-vaping",
+      "population": {
+        "fr": "Fumeur actif, ancien fumeur ou utilisateur de vapotage",
+        "en": "Current smoker, former smoker, or vaper"
+      },
+      "recommendations": {
+        "fr": "Offrir un soutien intensif à la cessation (conseil, pharmacothérapie, ressources) à chaque visite. Les fumeurs répondent moins bien aux CSI : envisager une dose plus élevée, un ARL ou un avis spécialisé, et rechercher une MPOC associée.",
+        "en": "Offer intensive cessation support (counseling, pharmacotherapy, resources) at every visit. Smokers respond less well to ICS: consider a higher dose, LTRA, or specialist review, and screen for comorbid COPD."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Le vapotage n’est pas un traitement de sevrage et son innocuité respiratoire à long terme est inconnue; ne pas le recommander. L’arrêt du tabac modifie la clairance de la théophylline et de certains médicaments.",
+        "en": "Vaping is not a cessation treatment and its long-term respiratory safety is unknown; do not recommend it. Smoking cessation alters theophylline and other drug clearance."
+      },
+      "citationRef": "cts-2021"
+    },
+    {
+      "id": "obesity",
+      "population": {
+        "fr": "Asthme et obésité",
+        "en": "Asthma and obesity"
+      },
+      "recommendations": {
+        "fr": "Traiter l’asthme selon les mêmes paliers, en tenant compte du RGO, de l’apnée du sommeil et du déconditionnement. Une perte pondérale de 5–10 % peut améliorer les symptômes et la fonction pulmonaire; proposer un programme structuré.",
+        "en": "Treat asthma with the same steps while addressing GERD, sleep apnea, and deconditioning. A 5–10% weight loss can improve symptoms and lung function; offer a structured program."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Les symptômes peuvent être attribués à tort à l’obésité : ne pas retarder l’évaluation de la fonction pulmonaire. Vérifier la taille du brassard et la qualité de la spirométrie.",
+        "en": "Symptoms may be wrongly attributed to obesity: do not delay lung function assessment. Check cuff size and spirometry quality."
+      },
+      "citationRef": "gina-2026"
+    },
+    {
+      "id": "aerd",
+      "population": {
+        "fr": "Maladie respiratoire exacerbée par l’AAS et les AINS (AERD)",
+        "en": "Aspirin-exacerbated respiratory disease (AERD)"
+      },
+      "recommendations": {
+        "fr": "Éviter l’AAS et les AINS non sélectifs; privilégier l’acétaminophène ou un COX-2 sélectif. Optimiser le CSI, considérer le montélukast et un biologique (dupilumab) en cas d’asthme sévère ou de polypose; la désensibilisation à l’AAS se fait en centre expert.",
+        "en": "Avoid ASA and non-selective NSAIDs; prefer acetaminophen or a selective COX-2 inhibitor. Optimize ICS, consider montelukast and a biologic (dupilumab) for severe asthma or polyposis; ASA desensitization is done in expert centers."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Une réaction peut survenir même après des années de tolérance apparente. Ne pas réaliser de test de provocation à l’AAS en dehors d’un milieu spécialisé; documenter l’allergie au dossier et au plan d’action.",
+        "en": "A reaction can occur even after years of apparent tolerance. Do not perform ASA challenge outside a specialist setting; document the allergy in the chart and action plan."
+      },
+      "citationRef": "aerd-2021"
+    },
+    {
+      "id": "exercise-induced-bronchoconstriction",
+      "population": {
+        "fr": "Asthme induit par l’exercice et bronchoconstriction induite par l’exercice",
+        "en": "Exercise-induced asthma and exercise-induced bronchoconstriction"
+      },
+      "recommendations": {
+        "fr": "Maintenir un CSI de fond (l’exercice ne doit pas être évité), faire un échauffement progressif, utiliser 1–2 bouffées de salbutamol 10–15 minutes avant l’effort ou le CSI-formotérol, et préférer un environnement chaud et humide.",
+        "en": "Maintain ICS controller therapy (exercise should not be avoided), perform a gradual warm-up, use 1–2 puffs of salbutamol 10–15 minutes before exercise or ICS-formoterol, and prefer warm, humid environments."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Une bronchoconstriction qui ne répond pas au traitement ou qui survient au repos doit faire réévaluer le diagnostic (dysfonction des cordes vocales, arythmie, cardiopathie). Éviter le froid sec et la pollution aux heures de pointe.",
+        "en": "Bronchoconstriction unresponsive to treatment or occurring at rest warrants diagnostic review (vocal cord dysfunction, arrhythmia, cardiac disease). Avoid cold dry air and rush-hour pollution."
+      },
+      "citationRef": "ats-eib-2016"
+    },
+    {
+      "id": "occupational-asthma",
+      "population": {
+        "fr": "Asthme professionnel et asthme aggravé par le travail",
+        "en": "Occupational asthma and work-aggravated asthma"
+      },
+      "recommendations": {
+        "fr": "Rechercher un lien temporel entre les symptômes et le travail (amélioration lors des congés), documenter les expositions et orienter rapidement vers un médecin du travail ou un allergologue. La réduction précoce de l’exposition améliore le pronostic.",
+        "en": "Look for a temporal relationship between symptoms and work (improvement on days off), document exposures, and refer promptly to occupational medicine or allergy. Early exposure reduction improves prognosis."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Ne pas attendre la confirmation pour retirer le patient de l’exposition si le lien est plausible. Les tests de provocation spécifique se font en milieu spécialisé; déclarer selon les règles provinciales (CNESST au Québec).",
+        "en": "Do not wait for confirmation to remove the patient from exposure when the link is plausible. Specific challenge testing is done in specialist settings; report per provincial rules (CNESST in Québec)."
+      },
+      "citationRef": "occupational-asthma-2014"
+    }
+  ],
+  "nonPharmacologicAndCounseling": [
+    {
+      "id": "written-action-plan",
+      "topic": {
+        "fr": "Plan d’action écrit personnalisé (zones verte, jaune, rouge)",
+        "en": "Personalized written asthma action plan (green, yellow, red zones)"
+      },
+      "guidance": {
+        "fr": "Remettre un plan écrit précisant les doses de fond, le secours, la conduite à tenir en cas d’aggravation et les signes imposant le 911. Le plan doit être lisible, adapté au dispositif et révisé à chaque changement de traitement ou exacerbation.",
+        "en": "Provide a written plan specifying controller doses, reliever use, actions for worsening, and signs requiring 911. The plan must be readable, device-specific, and revised with every treatment change or exacerbation."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Réduit les exacerbations, les visites à l’urgence et les hospitalisations, et améliore l’autogestion (Cochrane 2017).",
+        "en": "Reduces exacerbations, emergency visits, and hospitalizations and improves self-management (Cochrane 2017)."
+      },
+      "citationRef": "action-plan-2017"
+    },
+    {
+      "id": "inhaler-technique-and-spacer",
+      "topic": {
+        "fr": "Technique d’inhalation et chambre d’espacement",
+        "en": "Inhaler technique and valved holding chamber"
+      },
+      "guidance": {
+        "fr": "Démontrer puis faire redémontrer la technique à chaque visite : secouer l’aérosol, expirer, déclencher en début d’inspiration lente et profonde, retenir 10 secondes, attendre 30 secondes entre les bouffées. Utiliser une chambre d’espacement avec l’aérosol-doseur et rincer la bouche après le CSI.",
+        "en": "Demonstrate and have the patient demonstrate technique at each visit: shake the pMDI, exhale, actuate at the start of a slow deep inhalation, hold 10 seconds, wait 30 seconds between puffs. Use a spacer with pMDIs and rinse after ICS."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Une technique correcte augmente la dose pulmonaire, réduit la candidose et les exacerbations; une mauvaise technique est l’une des premières causes d’échec thérapeutique apparent.",
+        "en": "Correct technique increases lung dose and reduces candidiasis and exacerbations; poor technique is a leading cause of apparent treatment failure."
+      },
+      "citationRef": "inesss-asthma-tool"
+    },
+    {
+      "id": "trigger-avoidance-indoor-air",
+      "topic": {
+        "fr": "Évitement des déclencheurs et qualité de l’air intérieur",
+        "en": "Trigger avoidance and indoor air quality"
+      },
+      "guidance": {
+        "fr": "Réduire l’exposition au tabac, aux acariens (housses, lavage à l’eau chaude), aux moisissures, aux animaux et aux irritants professionnels. Éviter les produits de nettoyage parfumés et la fumée de bois; aérer et utiliser une filtration adaptée si nécessaire.",
+        "en": "Reduce exposure to tobacco, dust mites (encasings, hot-water washing), mold, pets, and occupational irritants. Avoid scented cleaning products and wood smoke; ventilate and use appropriate filtration when needed."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "L’évitement des allergènes auxquels le patient est sensibilisé réduit les symptômes; les mesures non spécifiques (purificateurs seuls) ont un effet modeste.",
+        "en": "Avoiding allergens to which the patient is sensitized reduces symptoms; non-specific measures (air purifiers alone) have modest effect."
+      },
+      "citationRef": "gina-2026"
+    },
+    {
+      "id": "smoking-and-vaping-cessation",
+      "topic": {
+        "fr": "Cessation du tabagisme et du vapotage",
+        "en": "Smoking and vaping cessation"
+      },
+      "guidance": {
+        "fr": "Offrir à chaque visite un conseil bref structuré, une pharmacothérapie (substituts nicotiniques, varénicline, cytisinicline selon disponibilité) et un suivi. Éviter de banaliser le vapotage : il n’est pas recommandé comme outil de sevrage en soins primaires.",
+        "en": "Offer brief structured advice at every visit, pharmacotherapy (nicotine replacement, varenicline, cytisinicline per availability), and follow-up. Do not normalize vaping: it is not recommended as a cessation tool in primary care."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "L’arrêt du tabac améliore la fonction pulmonaire et la réponse aux CSI en quelques semaines à quelques mois et réduit le déclin du VEMS.",
+        "en": "Smoking cessation improves lung function and ICS response within weeks to months and reduces FEV1 decline."
+      },
+      "citationRef": "cts-2021"
+    },
+    {
+      "id": "vaccination",
+      "topic": {
+        "fr": "Vaccination des patients asthmatiques",
+        "en": "Vaccination in asthma"
+      },
+      "guidance": {
+        "fr": "Recommander la vaccination antigrippale annuelle, la vaccination contre la COVID-19 selon les recommandations en vigueur et le vaccin antipneumococcique selon l’âge et les comorbidités. Vérifier le statut vaccinal à chaque visite de suivi.",
+        "en": "Recommend annual influenza vaccination, COVID-19 vaccination per current recommendations, and pneumococcal vaccination by age and comorbidities. Check immunization status at each follow-up visit."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "La vaccination antigrippale réduit les exacerbations liées à l’influenza; elle est particulièrement importante en grossesse et chez les patients à risque élevé.",
+        "en": "Influenza vaccination reduces influenza-related exacerbations and is particularly important in pregnancy and high-risk patients."
+      },
+      "citationRef": "canada-asthma"
+    },
+    {
+      "id": "weight-and-physical-activity",
+      "topic": {
+        "fr": "Poids santé et activité physique",
+        "en": "Healthy weight and physical activity"
+      },
+      "guidance": {
+        "fr": "Encourager 150 minutes d’activité aérobique modérée par semaine et un renforcement musculaire 2 fois par semaine; l’exercice est sécuritaire lorsque l’asthme est maîtrisé. Proposer une perte pondérale structurée en cas d’obésité.",
+        "en": "Encourage 150 minutes of moderate aerobic activity weekly and muscle strengthening twice weekly; exercise is safe when asthma is controlled. Offer a structured weight-loss program in obesity."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Une perte de 5–10 % du poids corporel peut améliorer le contrôle et la qualité de vie; l’activité physique améliore la capacité cardiorespiratoire sans aggraver l’asthme maîtrisé.",
+        "en": "A 5–10% body weight loss can improve control and quality of life; physical activity improves cardiorespiratory fitness without worsening controlled asthma."
+      },
+      "citationRef": "gina-2026"
+    },
+    {
+      "id": "adherence-and-self-management",
+      "topic": {
+        "fr": "Observance et autogestion",
+        "en": "Adherence and self-management"
+      },
+      "guidance": {
+        "fr": "Expliquer que le CSI agit sur l’inflammation et prévient les crises même en l’absence de symptômes. Simplifier (une prise par jour, association fixe), synchroniser les renouvellements, utiliser des rappels et discuter des croyances sur les stéroïdes. Rechercher activement les causes de non-observance.",
+        "en": "Explain that ICS treats inflammation and prevents attacks even without symptoms. Simplify (once daily, fixed combination), synchronize refills, use reminders, and address steroid beliefs. Actively explore reasons for non-adherence."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Une meilleure observance réduit les exacerbations et la mortalité; l’entretien motivationnel et les rappels améliorent la persistance.",
+        "en": "Better adherence reduces exacerbations and mortality; motivational interviewing and reminders improve persistence."
+      },
+      "citationRef": "cts-2021"
+    },
+    {
+      "id": "breathing-exercises-and-self-monitoring",
+      "topic": {
+        "fr": "Exercices respiratoires et auto-surveillance du DEP",
+        "en": "Breathing exercises and PEF self-monitoring"
+      },
+      "guidance": {
+        "fr": "Proposer des exercices respiratoires (respiration diaphragmatique, technique de Buteyko) comme complément chez les patients symptomatiques malgré un traitement optimal. Réserver la mesure quotidienne du DEP aux patients à mauvaise perception des symptômes ou à asthme sévère.",
+        "en": "Offer breathing exercises (diaphragmatic breathing, Buteyko technique) as adjuncts for symptomatic patients despite optimal therapy. Reserve daily PEF monitoring for poor perceivers or severe asthma."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Effet modeste sur les symptômes et la qualité de vie, sans modification du VEMS; le DEP aide à détecter une détérioration précoce chez certains patients.",
+        "en": "Modest effect on symptoms and quality of life without FEV1 change; PEF helps detect early deterioration in selected patients."
+      },
+      "citationRef": "gina-2026"
+    }
+  ],
+  "publicPatientResources": [
+    {
+      "id": "asthma-canada",
+      "authority": "Asthma Canada",
+      "title": {
+        "fr": "Asthme Canada — Information, programmes et outils pour les patients",
+        "en": "Asthma Canada — Patient information, programs, and tools"
+      },
+      "url": "https://asthma.ca/"
+    },
+    {
+      "id": "poumon-quebec",
+      "authority": "Poumon Québec",
+      "title": {
+        "fr": "L’asthme — Comprendre la maladie et sa prise en charge",
+        "en": "Asthma — Understanding the disease and its management (French)"
+      },
+      "url": "https://poumonquebec.ca/maladie/asthme/"
+    },
+    {
+      "id": "canada-asthma-patient",
+      "authority": "Agence de la santé publique du Canada",
+      "title": {
+        "fr": "Asthme — Symptômes, prévention et ressources",
+        "en": "Asthma — Symptoms, prevention, and resources"
+      },
+      "url": "https://www.canada.ca/en/public-health/services/diseases/asthma.html"
+    },
+    {
+      "id": "info-sante-811",
+      "authority": "Gouvernement du Québec",
+      "title": {
+        "fr": "Info-Santé 811 — Trouver une ressource et obtenir un avis infirmier",
+        "en": "Info-Santé 811 — Find a resource and get nurse advice (French)"
+      },
+      "url": "https://www.quebec.ca/sante/trouver-une-ressource/info-sante-811"
+    },
+    {
+      "id": "asthma-control-test",
+      "authority": "QualityMetric / Asthma Control Test",
+      "title": {
+        "fr": "Test de contrôle de l’asthme (ACT) — Version canadienne-française",
+        "en": "Asthma Control Test (ACT) — Canadian French version"
+      },
+      "url": "https://www.asthmacontroltest.com/fr-ca/welcome/"
+    }
+  ],
+  "externalCatalogRefs": [
+    "societe-canadienne-de-thoracologie-cts-guidelines",
+    "sante-canada-base-de-donnees-sur-les-produits-pharmaceutiques-dpd",
+    "ramq-portail-pharmaciens-et-listes-des-medicaments",
+    "lactmed-nih-ncbi-drugs-and-lactation-database",
+    "inspq-protocole-d-immunisation-du-quebec-piq",
+    "inesss-repertoire-des-guides-d-usage-optimal-et-publications",
+    "sogc-directives-cliniques-en-obstetrique-et-gynecologie",
+    "opq-ordre-des-pharmaciens-du-quebec",
+    "chest-guidelines-and-consensus-statements"
+  ]
+}

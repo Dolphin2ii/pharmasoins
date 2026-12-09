@@ -1,0 +1,1897 @@
+{
+  "schemaVersion": "pharmasoins-guideline-v1",
+  "id": "dyslipidemie",
+  "title": {
+    "fr": "Ligne directrice clinique — Évaluation et prise en charge des dyslipidémies",
+    "en": "Clinical Practice Guideline — Dyslipidemia Assessment and Management"
+  },
+  "conditionName": {
+    "fr": "Dyslipidémies athérogènes, hypercholestérolémie familiale et hypertriglycéridémie",
+    "en": "Atherogenic dyslipidemia, familial hypercholesterolemia, and hypertriglyceridemia"
+  },
+  "clinicalDomains": [
+    "cardiologie",
+    "metabolisme",
+    "soins-chroniques",
+    "prevention",
+    "geriatrie"
+  ],
+  "relatedProtocolIds": [
+    "chronic-dyslipidemie"
+  ],
+  "framework": "chronic-guideline",
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-08",
+  "summary": {
+    "fr": "Synthèse clinique bilingue de référence sur les dyslipidémies : bilan lipidique non à jeun vs à jeun, causes secondaires, Lp(a), conditions indiquant une statine et score de Framingham (SCC 2021), seuils C-LDL/C-non-HDL/ApoB, pharmacothérapie canadienne complète, interactions CYP3A4/OATP1B1/résines, prise en charge des myalgies (SAMS), suivi biologique, populations particulières et nutrition cardioprotectrice.",
+    "en": "Bilingual clean-room clinical practice guideline for dyslipidemia: non-fasting vs fasting lipid testing, secondary causes, lifetime Lp(a), CCS 2021 statin-indicated conditions and Framingham stratification, LDL-C/non-HDL-C/ApoB intensification thresholds, full Canadian lipid pharmacotherapy, CYP3A4/OATP1B1/sequestrant interactions, SAMS algorithms, lab stewardship, special populations, and cardioprotective nutrition."
+  },
+  "keywords": [
+    "dyslipidemie",
+    "dyslipidemia",
+    "cholesterol",
+    "ldl-c",
+    "non-hdl-c",
+    "apob",
+    "triglycerides",
+    "lipoprotein a",
+    "statines",
+    "statins",
+    "atorvastatin",
+    "rosuvastatin",
+    "simvastatin",
+    "pravastatin",
+    "fluvastatin",
+    "ezetimibe",
+    "evolocumab",
+    "alirocumab",
+    "inclisiran",
+    "icosapent ethyl",
+    "fenofibrate",
+    "cholestyramine",
+    "colestipol",
+    "colesevelam",
+    "framingham",
+    "sams",
+    "myalgie",
+    "rhabdomyolyse",
+    "pancreatitis",
+    "hypercholesterolemie familiale",
+    "ccs 2021",
+    "pl67"
+  ],
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Composer le 911 ou diriger sans délai vers les urgences devant une douleur thoracique évocatrice d’un syndrome coronarien aigu, des déficits neurologiques d’AVC, une douleur épigastrique sévère irradiant au dos avec vomissements (pancréatite aiguë sur triglycérides >= 10 mmol/L) ou une myalgie diffuse grave avec faiblesse marquée et urines foncées (rhabdomyolyse).",
+      "en": "Call 911 or transfer immediately to the emergency department for suspected acute coronary syndrome or stroke symptoms, severe epigastric pain radiating to the back with vomiting (acute pancreatitis when triglycerides >= 10 mmol/L), or severe diffuse myalgia with weakness and dark urine (suspected rhabdomyolysis)."
+    },
+    "infoSanteGuidance": {
+      "fr": "En l’absence de drapeau rouge aigu, orienter le patient vers Info-Santé 811 hors des heures d’ouverture pour un triage infirmier devant des douleurs musculaires légères à modérées ou une intolérance digestive en attendant la réévaluation clinique.",
+      "en": "When acute emergency signs are absent, direct patients to Info-Santé 811 after hours for nurse triage of mild-to-moderate myalgia or GI upset pending scheduled clinical reassessment."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Reconstructed clean-room in original bilingual prose from primary authorities: CCS 2021 Dyslipidemia Guidelines (PMID 33781847) and 2018 FH Update (PMID 30527143); INESSS PMN Hypolipémiants (2025); OPQ Bill 67 guide; Health Canada DPD; Diabetes Canada (PMID 29650093); KDIGO CKD lipids (PMID 24196177); EAS/EFLM non-fasting and SAMS consensus (PMID 27122137, 25694464, 28421332); IMPROVE-IT, FOURIER, ODYSSEY OUTCOMES, ORION-10/11, REDUCE-IT, Portfolio meta-analysis; Choosing Wisely Canada; and FDA pregnancy guidance.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-08",
+    "reconstructedFromPrimarySources": true
+  },
+  "citations": [
+    {
+      "id": "ccs-2021-dyslipidemia",
+      "authority": "Canadian Cardiovascular Society",
+      "title": "2021 Canadian Cardiovascular Society Guidelines for the Management of Dyslipidemia for the Prevention of Cardiovascular Disease in Adults (Pearson et al., Can J Cardiol 2021; PMID 33781847)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/33781847/",
+      "publishedDate": "2021-08-01"
+    },
+    {
+      "id": "ccs-fh-2018",
+      "authority": "Canadian Cardiovascular Society",
+      "title": "Canadian Cardiovascular Society Position Statement on Familial Hypercholesterolemia: Update 2018 (Brunham et al., Can J Cardiol 2018; PMID 30527143)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/30527143/",
+      "publishedDate": "2018-12-01"
+    },
+    {
+      "id": "inesss-pmn-hypolipemiants",
+      "authority": "INESSS",
+      "title": "Protocole médical national — Ajustement des hypolipémiants (statines et ézétimibe) dans la prise en charge du risque cardiovasculaire",
+      "url": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Ordonnances_collectives/Hypolipemiants/INESSS_PMN_hypolipemiants.pdf",
+      "publishedDate": "2025-04-01"
+    },
+    {
+      "id": "inesss-tableau-hypolipemiants",
+      "authority": "INESSS",
+      "title": "Tableaux comparatifs des hypolipémiants — Prévention du risque cardiovasculaire",
+      "url": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Rapports/Medicaments/PrevRisqueCV-tableau-imprimable.pdf",
+      "publishedDate": "2025-04-01"
+    },
+    {
+      "id": "opq-pl67-guide",
+      "authority": "Ordre des pharmaciens du Québec",
+      "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/",
+      "publishedDate": "2026-10-14"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Health Canada",
+      "title": "Drug Product Database (DPD) — Authorized Canadian Lipid-Lowering Formulations and Product Monographs",
+      "url": "https://health-products.canada.ca/dpd-bdpp/index-eng.jsp",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "diabetes-canada-dyslipidemia-2018",
+      "authority": "Diabetes Canada",
+      "title": "Diabetes Canada Clinical Practice Guidelines: Dyslipidemia (Mancini et al., Can J Diabetes 2018; PMID 29650093)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/29650093/",
+      "publishedDate": "2018-04-01"
+    },
+    {
+      "id": "kdigo-ckd-lipids-2013",
+      "authority": "KDIGO",
+      "title": "KDIGO Clinical Practice Guideline for Lipid Management in Chronic Kidney Disease (Wanner et al., Kidney Int Suppl 2013; PMID 24196177)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/24196177/",
+      "publishedDate": "2013-11-01"
+    },
+    {
+      "id": "framingham-dagostino-2008",
+      "authority": "Framingham Heart Study / Circulation",
+      "title": "General cardiovascular risk profile for use in primary care: the Framingham Heart Study (D'Agostino et al., Circulation 2008; PMID 18212285)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/18212285/",
+      "publishedDate": "2008-02-12"
+    },
+    {
+      "id": "eas-eflm-nonfasting-2016",
+      "authority": "European Atherosclerosis Society / EFLM",
+      "title": "Fasting is not routinely required for determination of a lipid profile: joint consensus statement (Nordestgaard et al., Eur Heart J 2016; PMID 27122137)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/27122137/",
+      "publishedDate": "2016-07-01"
+    },
+    {
+      "id": "eas-sams-consensus-2015",
+      "authority": "European Atherosclerosis Society",
+      "title": "Statin-associated muscle symptoms: impact on statin therapy — EAS Consensus Panel Statement (Stroes et al., Eur Heart J 2015; PMID 25694464)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/25694464/",
+      "publishedDate": "2015-05-01"
+    },
+    {
+      "id": "sams-ci-rosenson-2017",
+      "authority": "Cardiovascular Drugs and Therapy / PubMed",
+      "title": "The Statin-Associated Muscle Symptom Clinical Index (SAMS-CI): Revision for Clinical Use, Content Validation, and Inter-rater Reliability (Rosenson et al., 2017; PMID 28421332)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/28421332/",
+      "publishedDate": "2017-04-01"
+    },
+    {
+      "id": "improve-it-ezetimibe-2015",
+      "authority": "New England Journal of Medicine / PubMed",
+      "title": "Ezetimibe Added to Statin Therapy after Acute Coronary Syndromes (IMPROVE-IT, Cannon et al., N Engl J Med 2015; PMID 26039521)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/26039521/",
+      "publishedDate": "2015-06-18"
+    },
+    {
+      "id": "fourier-evolocumab-2017",
+      "authority": "New England Journal of Medicine / PubMed",
+      "title": "Evolocumab and Clinical Outcomes in Patients with Cardiovascular Disease (FOURIER, Sabatine et al., N Engl J Med 2017; PMID 28306389)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/28306389/",
+      "publishedDate": "2017-05-04"
+    },
+    {
+      "id": "odyssey-alirocumab-2018",
+      "authority": "New England Journal of Medicine / PubMed",
+      "title": "Alirocumab and Cardiovascular Outcomes after Acute Coronary Syndrome (ODYSSEY OUTCOMES, Schwartz et al., N Engl J Med 2018; PMID 30403574)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/30403574/",
+      "publishedDate": "2018-11-29"
+    },
+    {
+      "id": "orion-inclisiran-2020",
+      "authority": "New England Journal of Medicine / PubMed",
+      "title": "Two Phase 3 Trials of Inclisiran in Patients with Elevated LDL Cholesterol (ORION-10 and ORION-11, Ray et al., N Engl J Med 2020; PMID 32187462)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/32187462/",
+      "publishedDate": "2020-04-16"
+    },
+    {
+      "id": "reduce-it-icosapent-2019",
+      "authority": "New England Journal of Medicine / PubMed",
+      "title": "Cardiovascular Risk Reduction with Icosapent Ethyl for Hypertriglyceridemia (REDUCE-IT, Bhatt et al., N Engl J Med 2019; PMID 30418607)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/30418607/",
+      "publishedDate": "2019-01-03"
+    },
+    {
+      "id": "portfolio-diet-meta-2018",
+      "authority": "Progress in Cardiovascular Diseases / PubMed",
+      "title": "Portfolio Dietary Pattern and Cardiovascular Disease: A Systematic Review and Meta-analysis of Controlled Trials (Chiavaroli et al., 2018; PMID 29807048)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/29807048/",
+      "publishedDate": "2018-07-01"
+    },
+    {
+      "id": "cwc-cardiology",
+      "authority": "Choosing Wisely Canada",
+      "title": "Cardiology Recommendations — Appropriate Cardiac Risk Stratification, Testing, and Lipid Management",
+      "url": "https://choosingwiselycanada.org/recommendation/cardiology/",
+      "publishedDate": "2024-01-01"
+    },
+    {
+      "id": "fda-statin-pregnancy-2021",
+      "authority": "U.S. Food and Drug Administration",
+      "title": "FDA Requests Removal of Strongest Warning Against Using Cholesterol-Lowering Statins During Pregnancy (Drug Safety Communication)",
+      "url": "https://www.fda.gov/drugs/drug-safety-and-availability/fda-requests-removal-strongest-warning-against-using-cholesterol-lowering-statins-during-pregnancy",
+      "publishedDate": "2021-07-20"
+    }
+  ],
+  "diagnosticCriteria": [
+    {
+      "id": "nonfasting-vs-fasting-lipid-testing",
+      "category": "laboratory-screening",
+      "title": {
+        "fr": "Bilan lipidique non à jeun vs prélèvement à jeun et biais analytiques",
+        "en": "Non-fasting vs fasting lipid panel indications and analytic confounders"
+      },
+      "criteria": {
+        "fr": "Un prélèvement non à jeun convient au dépistage initial et au suivi courant chez la majorité des adultes. Lorsque les triglycérides (TG) dépassent 4,5 mmol/L, le calcul de Friedewald du C-LDL devient invalide : un bilan à jeun (sans alcool depuis 48 h) est requis.",
+        "en": "Non-fasting lipid testing is appropriate for routine initial screening and follow-up in most adults. When non-fasting triglycerides exceed 4.5 mmol/L, calculated Friedewald LDL-C is invalid and a fasting repeat (with 48 h alcohol abstinence) is required."
+      },
+      "labThresholds": {
+        "fr": "TG > 4,5 mmol/L -> contrôle à jeun obligatoire; TG > 1,5 mmol/L -> privilégier C-non-HDL ou ApoB plutôt que le C-LDL seul. TG >= 1,7 mmol/L avec obésité abdominale évoque un syndrome métabolique.",
+        "en": "TG > 4.5 mmol/L -> mandatory fasting repeat; TG > 1.5 mmol/L -> prefer non-HDL-C or ApoB over LDL-C alone. TG >= 1.7 mmol/L with central adiposity suggests metabolic syndrome."
+      },
+      "clinicalNotes": {
+        "fr": "Éviter d’interpréter un bilan de référence durant un infarctus récent (<= 12 sem.), une chirurgie ou infection aiguë, une variation pondérale/diète cétogène récente (< 2 sem.) ou une grossesse / post-partum (< 8 sem.).",
+        "en": "Defer baseline lipid interpretation during recent acute MI (<= 12 weeks), trauma, surgery, acute infection, abrupt diet/ketogenic shifts (< 2 weeks), or pregnancy and within 8 weeks postpartum."
+      },
+      "citationRef": "eas-eflm-nonfasting-2016"
+    },
+    {
+      "id": "secondary-dyslipidemia-and-drug-causes",
+      "category": "secondary-etiology",
+      "title": {
+        "fr": "Causes métaboliques et médicamenteuses de dyslipidémie secondaire",
+        "en": "Secondary metabolic and medication-induced dyslipidemia causes"
+      },
+      "criteria": {
+        "fr": "Avant d’amorcer un hypolipémiant, dépister les causes réversibles : hypothyroïdie non traitée (élève C-LDL et risque de myalgie), diabète mal équilibré, syndrome néphrotique ou MRC avancée, cholestase/hépatopathie obstructive, obésité, consommation excessive d’alcool et grossesse.",
+        "en": "Before initiating lipid therapy, screen reversible causes: untreated hypothyroidism (raises LDL-C and myalgia risk), poorly controlled diabetes, nephrotic syndrome or advanced CKD, cholestatic liver disease, obesity, heavy alcohol intake, and pregnancy."
+      },
+      "labThresholds": {
+        "fr": "Vérifier TSH, HbA1c, créatinine/DFGe, ratio albumine/créatinine et ALT dans les 3 à 12 mois précédant l’amorce.",
+        "en": "Verify baseline TSH, HbA1c, serum creatinine/eGFR, urine ACR, and ALT within 3 to 12 months prior to starting therapy."
+      },
+      "clinicalNotes": {
+        "fr": "Médicaments aggravants fréquents : corticostéroïdes, ciclosporine, tacrolimus, sirolimus, inhibiteurs de protéase, rétinoïdes oraux, antipsychotiques atypiques, diurétiques thiazidiques à forte dose, bêtabloquants sans ASI, œstrogènes oraux/tamoxifène (haussent TG) et androgènes (abaissent HDL).",
+        "en": "Common lipid-raising drugs: systemic corticosteroids, cyclosporine, tacrolimus, sirolimus, protease inhibitors, oral retinoids, atypical antipsychotics, high-dose thiazides, non-ISA beta-blockers, oral estrogens/tamoxifen (raise TG), and anabolic androgens (lower HDL-C)."
+      },
+      "citationRef": "ccs-2021-dyslipidemia"
+    },
+    {
+      "id": "lipoprotein-a-lifetime-screening",
+      "category": "genetic-risk-enhancer",
+      "title": {
+        "fr": "Mesure unique à vie de la lipoprotéine(a) [Lp(a)]",
+        "en": "Once-in-a-lifetime Lipoprotein(a) [Lp(a)] measurement"
+      },
+      "criteria": {
+        "fr": "La SCC 2021 recommande de doser la Lp(a) au moins une fois au cours de la vie chez tout adulte évalué pour le risque cardiovasculaire, car ce marqueur génétique indépendant demeure largement stable et insensible aux statines.",
+        "en": "CCS 2021 recommends measuring Lp(a) at least once in an adult’s lifetime during initial cardiovascular risk assessment, as levels are genetically determined and unaffected by standard statin therapy."
+      },
+      "labThresholds": {
+        "fr": "Lp(a) >= 50 mg/dL ou >= 100 nmol/L : facteur amplificateur majeur du risque athérosclérotique; Lp(a) >= 120 nmol/L en MCV établie appuie une intensification plus agressive du C-LDL.",
+        "en": "Lp(a) >= 50 mg/dL or >= 100 nmol/L: clinically significant ASCVD risk enhancer; Lp(a) >= 120 nmol/L in established ASCVD supports intensified LDL-C lowering (including PCSK9i consideration)."
+      },
+      "clinicalNotes": {
+        "fr": "Une Lp(a) élevée peut reclasser un patient à risque faible ou intermédiaire vers une indication de statine et justifie la correction rigoureuse de tous les autres facteurs de risque modifiables.",
+        "en": "Elevated Lp(a) helps reclassify borderline or intermediate-risk individuals toward statin initiation and reinforces strict control of modifiable risk factors."
+      },
+      "citationRef": "ccs-2021-dyslipidemia"
+    },
+    {
+      "id": "ccs-statin-indicated-conditions",
+      "category": "statin-indications",
+      "title": {
+        "fr": "Conditions justifiant d’emblée une statine sans calcul de Framingham (SCC 2021)",
+        "en": "CCS 2021 statin-indicated conditions bypassing risk scoring"
+      },
+      "criteria": {
+        "fr": "Une statine est recommandée d’emblée devant : (1) MCV athérosclérotique clinique (SCA, infarctus, angine, coronaropathie angiographique, revascularisation, AVC/ICT, sténose carotidienne, MAP avec ITB < 0,9 ou anévrisme aorte abdominale > 3 cm ou opéré); (2) diabète (>= 40 ans, OU >= 30 ans avec durée >= 15 ans, OU atteinte microvasculaire); (3) MRC non dialysée >= 50 ans (DFGe < 60 mL/min ou RAC >= 3 mg/mmol); (4) C-LDL >= 5,0 mmol/L ou hypercholestérolémie familiale.",
+        "en": "Statin therapy is indicated without FRS scoring for: (1) clinical ASCVD (ACS, MI, angina, angiographic CAD, revascularization, stroke/TIA, carotid disease, PAD/ABI < 0.9, or AAA > 3 cm/repaired); (2) diabetes (age >= 40y, OR age >= 30y with >= 15y duration, OR microvascular complications); (3) non-dialysis CKD age >= 50y (eGFR < 60 mL/min/1.73m2 or ACR >= 3 mg/mmol); or (4) LDL-C >= 5.0 mmol/L or familial hypercholesterolemia."
+      },
+      "labThresholds": {
+        "fr": "Équivalents athérogènes génétiques sans traitement : C-LDL >= 5,0 mmol/L, C-non-HDL >= 5,8 mmol/L ou ApoB >= 1,45 g/L.",
+        "en": "Genetic/severe untreated lipid thresholds: LDL-C >= 5.0 mmol/L, non-HDL-C >= 5.8 mmol/L, or ApoB >= 1.45 g/L."
+      },
+      "citationRef": "ccs-2021-dyslipidemia"
+    },
+    {
+      "id": "familial-hypercholesterolemia-diagnosis",
+      "category": "genetic-dyslipidemia",
+      "title": {
+        "fr": "Critères de dépistage de l’hypercholestérolémie familiale (HF)",
+        "en": "Familial hypercholesterolemia (FH) diagnostic screening criteria"
+      },
+      "criteria": {
+        "fr": "Soupçonner une HF hétérozygote (~1:250, plus fréquente par effet fondateur au Québec) devant une élévation marquée du C-LDL non traité selon l’âge, surtout avec xanthomes tendineux, gérontoxon précoce ou MCV familiale prématurée. La forme homozygote est rare (C-LDL > 12 mmol/L).",
+        "en": "Suspect heterozygous FH (~1:250, higher founder prevalence in Québec) when untreated LDL-C exceeds age-adjusted cutoffs, especially alongside tendon xanthomas, premature corneal arcus, or early family ASCVD. Homozygous FH causes severe childhood atherosclerosis (LDL-C > 12 mmol/L)."
+      },
+      "labThresholds": {
+        "fr": "C-LDL de base non traité : >= 5,0 mmol/L (>= 40 ans), >= 4,5 mmol/L (18–39 ans), >= 4,0 mmol/L (< 18 ans); estimer la valeur pré-traitement si déjà sous statine.",
+        "en": "Untreated LDL-C thresholds: >= 5.0 mmol/L (age >= 40y), >= 4.5 mmol/L (18–39y), >= 4.0 mmol/L (< 18y); impute pre-treatment baseline if already on lipid-lowering therapy."
+      },
+      "clinicalNotes": {
+        "fr": "Confirmer selon les critères cliniques ou génétiques (clinique des lipides) et offrir un dépistage en cascade aux apparentés du premier degré.",
+        "en": "Confirm using validated clinical criteria or genotyping and arrange cascade screening of first-degree relatives."
+      },
+      "citationRef": "ccs-fh-2018"
+    },
+    {
+      "id": "framingham-risk-score-stratification",
+      "category": "cardiovascular-risk-scoring",
+      "title": {
+        "fr": "Stratification par score de risque de Framingham (SRF) et modificateurs",
+        "en": "Framingham Risk Score (FRS) stratification and risk enhancers"
+      },
+      "criteria": {
+        "fr": "Chez l’adulte de 40 à 75 ans sans condition justifiant d’emblée une statine, calculer le risque CV à 10 ans (SRF modifié) avec les valeurs pré-traitement : faible (< 10 %), intermédiaire (10–19,9 %), élevé (>= 20 %). Doubler le SRF (30–59 ans non diabétiques) si antécédent familial prématuré au 1er degré (< 55 ans H, < 65 ans F).",
+        "en": "In adults aged 40–75 years without a statin-indicated condition, estimate 10-year CV risk via modified FRS using pre-treatment lipids: Low (< 10%), Intermediate (10–19.9%), High (>= 20%). Double FRS in non-diabetic adults aged 30–59 with premature 1st-degree family ASCVD (< 55y M, < 65y F)."
+      },
+      "labThresholds": {
+        "fr": "SRF >= 20 % : statine indiquée. SRF 10–19,9 % : traiter si C-LDL >= 3,5 mmol/L (C-non-HDL >= 4,2 ou ApoB >= 1,05), ou H >= 50 / F >= 60 ans avec >= 1 facteur de risque, ou modificateur positif (CAC > 0 UA, hsCRP >= 2,0 mg/L, Lp(a) >= 50 mg/dL ou >= 100 nmol/L).",
+        "en": "FRS >= 20%: statin indicated. FRS 10–19.9%: initiate if LDL-C >= 3.5 mmol/L (non-HDL-C >= 4.2 or ApoB >= 1.05), men >= 50 / women >= 60 with >= 1 CV risk factor, or positive risk modifier (CAC > 0 AU, hsCRP >= 2.0 mg/L, Lp(a) >= 50 mg/dL or >= 100 nmol/L)."
+      },
+      "clinicalNotes": {
+        "fr": "Un multiplicateur de 1,5x du SRF peut être considéré en polyarthrite rhumatoïde (EULAR). Les calculateurs ACC ASCVD et QRISK3 servent uniquement d’outils complémentaires.",
+        "en": "A 1.5x FRS multiplier may be applied in rheumatoid arthritis (EULAR). ACC ASCVD and QRISK3 calculators may complement clinical discussion when comorbidities like RA/SLE or antipsychotics apply."
+      },
+      "citationRef": "framingham-dagostino-2008"
+    },
+    {
+      "id": "severe-hypertriglyceridemia-pancreatitis-risk",
+      "category": "triglyceride-stratification",
+      "title": {
+        "fr": "Hypertriglycéridémie sévère (>= 10 mmol/L) et fenêtre résiduelle (1,5–5,6 mmol/L)",
+        "en": "Severe hypertriglyceridemia (>= 10 mmol/L) and residual risk (1.5–5.6 mmol/L)"
+      },
+      "criteria": {
+        "fr": "Distinguer l’hypertriglycéridémie légère à modérée (1,5–5,6 mmol/L), témoin d’un risque athérogène résiduel riche en lipoprotéines rémanentes, de l’hypertriglycéridémie sévère (>= 10,0 mmol/L) exposant à la pancréatite aiguë.",
+        "en": "Distinguish mild-to-moderate hypertriglyceridemia (1.5–5.6 mmol/L), reflecting remnant-driven residual ASCVD risk, from severe hypertriglyceridemia (>= 10.0 mmol/L), which carries acute pancreatitis risk."
+      },
+      "labThresholds": {
+        "fr": "TG à jeun 1,5–5,6 mmol/L sous statine (MCV ou diabète + facteur de risque) -> évaluer icosapent éthyl; TG >= 10,0 mmol/L -> intervention diététique stricte immédiate + fénofibrate.",
+        "en": "Fasting TG 1.5–5.6 mmol/L on statin (ASCVD or diabetes + risk factor) -> evaluate icosapent ethyl; TG >= 10.0 mmol/L -> urgent strict fat restriction plus fenofibrate."
+      },
+      "citationRef": "ccs-2021-dyslipidemia"
+    }
+  ],
+  "therapeuticTargets": [
+    {
+      "id": "secondary-prevention-ascvd-thresholds",
+      "population": {
+        "fr": "Prévention secondaire — Maladie cardiovasculaire athérosclérotique établie (MCV)",
+        "en": "Secondary prevention — Established atherosclerotic cardiovascular disease (ASCVD)"
+      },
+      "parameter": {
+        "fr": "Seuils d’intensification : C-LDL, C-non-HDL et ApoB (SCC 2021)",
+        "en": "Intensification thresholds: LDL-C, non-HDL-C, and ApoB (CCS 2021)"
+      },
+      "targetRange": {
+        "fr": "Intensifier au-delà de la statine maximale tolérée si C-LDL >= 1,8 mmol/L, C-non-HDL >= 2,4 mmol/L ou ApoB >= 0,70 g/L (viser < 1,8 / < 2,4 / < 0,70).",
+        "en": "Intensify beyond maximally tolerated statin if LDL-C >= 1.8 mmol/L, non-HDL-C >= 2.4 mmol/L, or ApoB >= 0.70 g/L (aim for < 1.8 / < 2.4 / < 0.70)."
+      },
+      "rationale": {
+        "fr": "Chez le patient avec MCV, l’ajout d’ézétimibe et/ou d’un modulateur PCSK9 sous ces seuils réduit davantage les infarctus, AVC et revascularisations.",
+        "en": "In established ASCVD, stepping up with ezetimibe and/or PCSK9-directed therapy whenever thresholds remain exceeded yields incremental MACE reduction."
+      },
+      "citationRef": "ccs-2021-dyslipidemia"
+    },
+    {
+      "id": "diabetes-ckd-high-risk-primary",
+      "population": {
+        "fr": "Prévention primaire — Diabète, MRC >= 50 ans ou SRF >= 20 %",
+        "en": "Primary prevention — Diabetes, CKD >= 50 years, or FRS >= 20%"
+      },
+      "parameter": {
+        "fr": "Baisse en % du C-LDL et seuils d’intensification",
+        "en": "LDL-C percentage reduction and intensification thresholds"
+      },
+      "targetRange": {
+        "fr": "Baisse >= 50 % du C-LDL (ou C-LDL < 2,0 mmol/L); envisager l’ajout d’ézétimibe si C-LDL >= 2,0 mmol/L, C-non-HDL >= 2,6 mmol/L ou ApoB >= 0,80 g/L malgré la statine tolérée.",
+        "en": ">= 50% LDL-C reduction (or LDL-C < 2.0 mmol/L); consider adding ezetimibe if LDL-C >= 2.0 mmol/L, non-HDL-C >= 2.6 mmol/L, or ApoB >= 0.80 g/L on maximally tolerated statin."
+      },
+      "rationale": {
+        "fr": "Aligne les recommandations de la SCC 2021 et de Diabète Canada pour limiter les premiers événements vasculaires chez les patients à risque élevé.",
+        "en": "Aligns CCS 2021 and Diabetes Canada recommendations to lower first major cardiovascular events in high-risk primary prevention."
+      },
+      "citationRef": "diabetes-canada-dyslipidemia-2018"
+    },
+    {
+      "id": "familial-hypercholesterolemia-and-intermediate-risk",
+      "population": {
+        "fr": "Hypercholestérolémie familiale / C-LDL >= 5,0 mmol/L et risque intermédiaire traité",
+        "en": "Familial hypercholesterolemia / baseline LDL-C >= 5.0 mmol/L and treated intermediate risk"
+      },
+      "parameter": {
+        "fr": "Pourcentage de baisse du C-LDL et seuils d’intensification",
+        "en": "LDL-C percentage reduction and intensification cutoffs"
+      },
+      "targetRange": {
+        "fr": "Viser une réduction >= 50 % du C-LDL et C-LDL < 2,5 mmol/L (C-non-HDL < 3,2 mmol/L, ApoB < 0,85 g/L); intensifier en HF primaire si C-LDL >= 2,5 mmol/L ou baisse < 50 %.",
+        "en": "Target >= 50% LDL-C reduction and LDL-C < 2.5 mmol/L (non-HDL-C < 3.2 mmol/L, ApoB < 0.85 g/L); escalate in primary-prevention FH if LDL-C >= 2.5 mmol/L or < 50% drop."
+      },
+      "rationale": {
+        "fr": "Les patients porteurs d’HF présentent une exposition cumulative à vie très élevée aux particules athérogènes et nécessitent fréquemment statine + ézétimibe +/- anti-PCSK9.",
+        "en": "Lifelong LDL-C burden in FH confers high premature coronary risk, frequently necessitating combination statin, ezetimibe, and PCSK9-directed therapy."
+      },
+      "citationRef": "ccs-fh-2018"
+    },
+    {
+      "id": "residual-hypertriglyceridemia-reduce-it",
+      "population": {
+        "fr": "MCV établie ou diabète (>= 50 ans + >= 1 facteur CV) sous statine avec TG 1,5–5,6 mmol/L",
+        "en": "Statin-treated ASCVD or diabetes (age >= 50 + >= 1 CV risk factor) with TG 1.5–5.6 mmol/L"
+      },
+      "parameter": {
+        "fr": "Triglycérides à jeun et réduction du risque cardiovasculaire résiduel",
+        "en": "Fasting triglycerides and residual cardiovascular risk reduction"
+      },
+      "targetRange": {
+        "fr": "Lorsque TG à jeun restent entre 1,5 et 5,6 mmol/L malgré une statine maximale tolérée (même si C-LDL < 1,8 mmol/L), ajouter l’icosapent éthyl 2 g BID.",
+        "en": "When fasting TG remain 1.5 to 5.6 mmol/L despite maximally tolerated statin (even when LDL-C < 1.8 mmol/L), add icosapent ethyl 2 g BID."
+      },
+      "rationale": {
+        "fr": "L’essai REDUCE-IT a montré une réduction relative de 25 % des événements CV majeurs avec l’icosapent éthyl purifié, non reproduite avec les mélanges EPA/DHA.",
+        "en": "REDUCE-IT demonstrated a 25% relative reduction in major adverse CV events with purified icosapent ethyl, a benefit not established for mixed EPA/DHA supplements."
+      },
+      "citationRef": "reduce-it-icosapent-2019"
+    },
+    {
+      "id": "severe-hypertriglyceridemia-pancreatitis",
+      "population": {
+        "fr": "Hypertriglycéridémie sévère (TG >= 10,0 mmol/L)",
+        "en": "Severe hypertriglyceridemia (TG >= 10.0 mmol/L)"
+      },
+      "parameter": {
+        "fr": "Triglycérides à jeun — Prévention de la pancréatite aiguë",
+        "en": "Fasting triglycerides — Acute pancreatitis prevention"
+      },
+      "targetRange": {
+        "fr": "Abaisser rapidement les triglycérides nettement sous 10,0 mmol/L (idéalement < 5,6 mmol/L) par diète très pauvre en lipides/sucres, arrêt complet de l’alcool et fénofibrate.",
+        "en": "Rapidly reduce triglycerides well below 10.0 mmol/L (ideally < 5.6 mmol/L) via strict very-low-fat/low-sugar diet, complete alcohol abstinence, and fenofibrate."
+      },
+      "rationale": {
+        "fr": "Réduit le risque de chylomicronémie aiguë et de pancréatite nécrosante potentiellement mortelle.",
+        "en": "Prevents chylomicronemia syndrome and life-threatening acute necrotizing pancreatitis."
+      },
+      "citationRef": "ccs-2021-dyslipidemia"
+    }
+  ],
+  "pharmacotherapyOptions": [
+    {
+      "id": "atorvastatin",
+      "drugClass": {
+        "fr": "Statine — Inhibiteur de l’HMG-CoA réductase (haute/modérée intensité)",
+        "en": "Statin — HMG-CoA reductase inhibitor (high/moderate intensity)"
+      },
+      "medicationInn": "Atorvastatin",
+      "brandExamplesCanada": [
+        "Lipitor"
+      ],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "40 à 80 mg PO DIE en haute intensité (baisse C-LDL >= 50 %); 10 à 20 mg PO DIE en intensité modérée (30–49 %).",
+        "en": "40–80 mg PO once daily for high intensity (>= 50% LDL-C drop); 10–20 mg PO once daily for moderate intensity (30–49% drop)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Entretien 10 à 80 mg/jour; max 80 mg/jour (réduire à <= 10–20 mg/j ou éviter selon certains inhibiteurs puissants du CYP3A4).",
+        "en": "Maintenance 10–80 mg/day; max 80 mg/day (cap or pause when co-administered with certain CYP3A4 inhibitors)."
+      },
+      "titrationGuidance": {
+        "fr": "Amorcer directement à l’intensité visée (INESSS 2025); réévaluer à 4–12 sem. si prévention secondaire/haut risque et ajuster au besoin.",
+        "en": "Initiate directly at target therapeutic intensity (INESSS 2025); reassess at 4–12 weeks in ASCVD/high risk and titrate or add ezetimibe if threshold exceeded."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement requis en insuffisance rénale (élimination rénale < 2 %); statine de choix en MRC avancée.",
+        "en": "No dosage adjustment required across CKD stages (< 2% renal excretion); preferred statin in advanced CKD."
+      },
+      "hepaticAdjustment": {
+        "fr": "Contre-indiquée en hépatopathie active ou élévation inexpliquée des transaminases > 3x LSN; sûre si stéatose compensée.",
+        "en": "Contraindicated in active liver disease or unexplained transaminases > 3x ULN; safe in stable compensated MASLD."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité, hépatopathie évolutive, grossesse (cesser sauf exception spécialisée rarissime) et allaitement.",
+        "en": "Hypersensitivity, active liver disease, pregnancy (discontinue unless rare specialist high-risk exception), and lactation."
+      },
+      "adverseEffects": {
+        "fr": "Myalgies, céphalées, troubles digestifs; rares : élévation ALT/AST, myosite/rhabdomyolyse (~1:23 000), hausse modeste de l’HbA1c.",
+        "en": "Myalgia, headache, dyspepsia/GI upset; rare: ALT/AST rise, myositis/rhabdomyolysis, modest HbA1c increase."
+      },
+      "onsetAndPeak": {
+        "fr": "Demi-vie ~14 h (métabolites actifs 20–30 h); effet lipidique maximal atteint en 2–4 semaines; prise à toute heure du jour.",
+        "en": "Half-life ~14 h (active metabolites 20–30 h); near-maximal LDL-C lowering within 2–4 weeks; administer any time of day."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisée au Canada (10, 20, 40, 80 mg) et couverte sur la liste régulière de la RAMQ.",
+        "en": "Widely marketed in Canada (10, 20, 40, 80 mg) and covered as a regular benefit on RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Substrat du CYP3A4 et d’OATP1B1; sa longue demi-vie permet une prise matinale ou vespérale (et un schéma 20 mg aux 2 jours en cas d’intolérance).",
+        "en": "CYP3A4 and OATP1B1 substrate; long half-life supports flexible morning/evening dosing as well as alternate-day 20 mg rechallenge in SAMS."
+      },
+      "citationRef": "ccs-2021-dyslipidemia"
+    },
+    {
+      "id": "rosuvastatin",
+      "drugClass": {
+        "fr": "Statine — Inhibiteur de l’HMG-CoA réductase (haute/modérée intensité)",
+        "en": "Statin — HMG-CoA reductase inhibitor (high/moderate intensity)"
+      },
+      "medicationInn": "Rosuvastatin",
+      "brandExamplesCanada": [
+        "Crestor"
+      ],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "20 à 40 mg PO DIE en haute intensité (>= 50 % baisse C-LDL); 5 à 10 mg PO DIE en intensité modérée; débuter à 5 mg chez les patients d’origine asiatique.",
+        "en": "20–40 mg PO once daily for high intensity (>= 50% LDL-C drop); 5–10 mg daily for moderate intensity; start at 5 mg daily in patients of Asian ancestry."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Entretien 5 à 40 mg/jour; dose de 40 mg contre-indiquée si origine asiatique, MRC sévère (DFGe < 30 : max 10–20 mg selon monographie; prudence) ou interactions OATP1B1.",
+        "en": "Maintenance 5–40 mg/day; 40 mg dose contraindicated in Asian ancestry, severe renal impairment (cap <= 10–20 mg if non-dialysis eGFR < 30 mL/min per monograph), or OATP1B1 inhibitors."
+      },
+      "titrationGuidance": {
+        "fr": "Amorcer directement à 20 mg en prévention secondaire si aucun facteur de risque de myopathie; en SAMS, essai à 5 mg DIE ou 2–3 fois/semaine.",
+        "en": "Start directly at 20 mg in ASCVD when free of myopathy risk factors; for SAMS rechallenge, 5 mg daily or 2–3x/week lowers LDL-C ~30%."
+      },
+      "renalAdjustment": {
+        "fr": "Si ClCr/DFGe < 30 mL/min (non dialysé) : amorcer à 5 mg/jour et ne pas dépasser 10–20 mg/jour (éviter 40 mg); éviter d’initier de novo en hémodialyse.",
+        "en": "If non-dialysis CrCl/eGFR < 30 mL/min: initiate 5 mg/day and avoid 40 mg (max 10 mg per Canadian monograph; avoid > 20 mg); do not initiate de novo on dialysis."
+      },
+      "hepaticAdjustment": {
+        "fr": "Contre-indiquée en hépatopathie active ou ALT > 3x LSN; prudence en insuffisance hépatique sévère (exposition doublée si Child-Pugh >= 8).",
+        "en": "Contraindicated in active liver disease or ALT > 3x ULN; caution in severe hepatic impairment (increased exposure in Child-Pugh B/C)."
+      },
+      "contraindications": {
+        "fr": "Association avec la ciclosporine (contre-indication absolue), hépatopathie évolutive, grossesse/allaitement; dose 40 mg contre-indiquée si facteurs de myopathie ou origine asiatique.",
+        "en": "Concurrent cyclosporine (contraindicated), active liver disease, pregnancy/lactation; 40 mg contraindicated with Asian ancestry or severe myopathy predispositions."
+      },
+      "adverseEffects": {
+        "fr": "Myalgies, céphalées, nausées, rarement protéinurie/hématurie bénigne transitoire à 40 mg, élévation HbA1c, myopathie/rhabdomyolyse.",
+        "en": "Myalgia, headache, nausea, rare transient dipstick proteinuria at 40 mg, modest glycemic rise, rare myopathy/rhabdomyolysis."
+      },
+      "onsetAndPeak": {
+        "fr": "Demi-vie ~19 h; pic d’efficacité lipidique en 2–4 semaines; prise à toute heure du jour indépendamment des repas.",
+        "en": "Half-life ~19 h; near-maximal lipid reduction in 2–4 weeks; administer any time of day with or without food."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisée au Canada (5, 10, 20, 40 mg) et couverte sur la liste régulière de la RAMQ.",
+        "en": "Widely marketed in Canada (5, 10, 20, 40 mg) and covered as a regular benefit on RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Métabolisme minimal par le CYP2C9 (non CYP3A4), donc moins d’interactions CYP3A4; substrat majeur d’OATP1B1 et BCRP (éviter gemfibrozil/ciclosporine).",
+        "en": "Minimal CYP2C9 metabolism avoids CYP3A4 drug interactions; major OATP1B1/BCRP substrate (avoid gemfibrozil; cyclosporine contraindicated)."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "simvastatin",
+      "drugClass": {
+        "fr": "Statine — Inhibiteur de l’HMG-CoA réductase (modérée/faible intensité)",
+        "en": "Statin — HMG-CoA reductase inhibitor (moderate/low intensity)"
+      },
+      "medicationInn": "Simvastatin",
+      "brandExamplesCanada": [
+        "Zocor"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "10 à 20 mg PO HS (au coucher); 40 mg PO HS en intensité modérée; éviter d’amorcer ou d’escalader à 80 mg (risque élevé de myopathie).",
+        "en": "10–20 mg PO once daily at bedtime; 40 mg at bedtime for moderate intensity; avoid initiating or titrating to 80 mg due to excess myopathy risk."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Entretien usuel 10–40 mg HS; plafonds stricts : max 10 mg/j avec diltiazem/vérapamil, max 20 mg/j avec amlodipine/amiodarone.",
+        "en": "Usual maintenance 10–40 mg HS; strict interaction caps: max 10 mg/day with diltiazem/verapamil, max 20 mg/day with amlodipine/amiodarone."
+      },
+      "titrationGuidance": {
+        "fr": "Si les seuils ne sont pas atteints sous 40 mg HS, passer à l’atorvastatine ou la rosuvastatine plutôt que de monter à 80 mg.",
+        "en": "If lipid targets are unmet on 40 mg HS, switch to atorvastatin or rosuvastatin rather than escalating to 80 mg."
+      },
+      "renalAdjustment": {
+        "fr": "Si ClCr < 30 mL/min : amorcer prudemment à 5 mg/jour sous surveillance étroite.",
+        "en": "If CrCl < 30 mL/min: initiate cautiously at 5 mg/day with close monitoring."
+      },
+      "hepaticAdjustment": {
+        "fr": "Contre-indiquée en hépatopathie active ou élévation persistante des transaminases > 3x LSN.",
+        "en": "Contraindicated in active liver disease or persistent unexplained ALT > 3x ULN."
+      },
+      "contraindications": {
+        "fr": "Inhibiteurs puissants du CYP3A4 (itraconazole, kétoconazole, posaconazole, clarithromycine, érythromycine, inhibiteurs de protéase, cobicistat), gemfibrozil, ciclosporine, danazol, grossesse/allaitement.",
+        "en": "Strong CYP3A4 inhibitors (itraconazole, ketoconazole, posaconazole, clarithromycin, erythromycin, HIV PIs, cobicistat), gemfibrozil, cyclosporine, danazol, pregnancy/lactation."
+      },
+      "adverseEffects": {
+        "fr": "Myalgies, myopathie dose-dépendante (nettement accrue à 80 mg ou sous inhibiteurs CYP3A4), élévation ALT/CK.",
+        "en": "Myalgia, dose-dependent myopathy/rhabdomyolysis (markedly higher at 80 mg or with CYP3A4 inhibitors), elevated ALT/CK."
+      },
+      "onsetAndPeak": {
+        "fr": "Demi-vie courte (~2–3 h); administrer le soir au coucher pour coïncider avec le pic nocturne de synthèse du cholestérol.",
+        "en": "Short half-life (~2–3 h); administer in the evening to match nocturnal hepatic cholesterol synthesis."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisée au Canada (5, 10, 20, 40 mg) et couverte sur la liste régulière de la RAMQ.",
+        "en": "Marketed in Canada (5, 10, 20, 40 mg) and covered on the regular RAMQ formulary."
+      },
+      "clinicalPearls": {
+        "fr": "Forte vulnérabilité aux interactions CYP3A4 et OATP1B1; limiter le jus de pamplemousse et privilégier atorvastatine/rosuvastatine pour toute nouvelle initiation.",
+        "en": "High CYP3A4 and OATP1B1 interaction liability; avoid large grapefruit intake and prefer atorvastatin or rosuvastatin for new initiations."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "pravastatin",
+      "drugClass": {
+        "fr": "Statine — Inhibiteur de l’HMG-CoA réductase (modérée/faible intensité)",
+        "en": "Statin — HMG-CoA reductase inhibitor (moderate/low intensity)"
+      },
+      "medicationInn": "Pravastatin",
+      "brandExamplesCanada": [
+        "Pravachol"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "10 à 40 mg PO DIE (40 à 80 mg/j pour intensité modérée; 10 mg/j si dysfonction rénale ou hépatique significative ou prise de ciclosporine).",
+        "en": "10–40 mg PO daily (40–80 mg/day for moderate intensity; start 10 mg/day in significant renal/hepatic dysfunction or concurrent cyclosporine)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Entretien 10 à 80 mg/jour; max 20 mg/j si association prudente avec la ciclosporine; max 40 mg/j avec clarithromycine.",
+        "en": "Maintenance 10–80 mg/day; cap at 20 mg/day if cautiously combined with cyclosporine; max 40 mg/day with clarithromycin."
+      },
+      "titrationGuidance": {
+        "fr": "Option utile lors d’intolérance musculaire (SAMS) ou de polypharmacie sur CYP3A4, bien que sa puissance sur le C-LDL soit moindre.",
+        "en": "Useful alternative for statin myalgia rechallenge or complex CYP3A4 polypharmacy, recognizing lower peak LDL-C reduction than atorvastatin/rosuvastatin."
+      },
+      "renalAdjustment": {
+        "fr": "Dysfonction rénale significative : débuter à 10 mg PO DIE et ajuster prudemment selon la réponse.",
+        "en": "Significant renal impairment: start at 10 mg PO once daily and titrate cautiously."
+      },
+      "hepaticAdjustment": {
+        "fr": "Contre-indiquée en hépatopathie évolutive; si antécédent d’atteinte hépatique stable, amorcer à 10 mg/jour.",
+        "en": "Contraindicated in active liver disease; initiate at 10 mg/day with monitoring if stable prior hepatic dysfunction."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité, maladie hépatique évolutive, grossesse/allaitement.",
+        "en": "Hypersensitivity, active liver disease, pregnancy/lactation."
+      },
+      "adverseEffects": {
+        "fr": "Généralement bien tolérée; myalgies (souvent moins fréquentes qu’avec simvastatine), céphalées, troubles digestifs légers.",
+        "en": "Generally well tolerated; myalgia (often lower incidence than simvastatin), headache, mild GI discomfort."
+      },
+      "onsetAndPeak": {
+        "fr": "Effet maximal vers 4 semaines; peut être prise à toute heure du jour (souvent le soir), avec ou sans aliments.",
+        "en": "Peak LDL-C response in ~4 weeks; may be taken any time of day (traditionally evening), with or without meals."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisée au Canada (10, 20, 40 mg) et couverte par la RAMQ.",
+        "en": "Marketed in Canada (10, 20, 40 mg) and covered on the RAMQ formulary."
+      },
+      "clinicalPearls": {
+        "fr": "Évite la voie du CYP3A4 (sulfatation et excrétion biliaire/rénale via OATP1B1); utile chez les patients recevant des inhibiteurs puissants du CYP3A4.",
+        "en": "Bypasses CYP3A4 metabolism (cleared via sulfation and OATP1B1); practical switch when patients require strong CYP3A4 inhibitors."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "fluvastatin",
+      "drugClass": {
+        "fr": "Statine — Inhibiteur de l’HMG-CoA réductase (modérée/faible intensité)",
+        "en": "Statin — HMG-CoA reductase inhibitor (moderate/low intensity)"
+      },
+      "medicationInn": "Fluvastatin",
+      "brandExamplesCanada": [
+        "Lescol",
+        "Lescol XL"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "20 à 40 mg PO HS (libération immédiate; <= 40 mg = faible intensité); 80 mg/j (40 mg BID ou XL 80 mg DIE) pour intensité modérée.",
+        "en": "20–40 mg PO at bedtime (IR; <= 40 mg = low intensity); 80 mg/day (40 mg BID or XL 80 mg daily) for moderate intensity."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Entretien 20–80 mg/jour; max 20 mg BID si prise concomitante de fluconazole ou de ciclosporine.",
+        "en": "Maintenance 20–80 mg/day; cap at 20 mg BID when co-administered with fluconazole or cyclosporine."
+      },
+      "titrationGuidance": {
+        "fr": "Réservée principalement au rechallenge en cas de SAMS réfractaire aux autres statines ou d’interactions CYP3A4 incontournables.",
+        "en": "Reserved chiefly for SAMS rechallenge after intolerance to higher-potency statins or unavoidable CYP3A4 interactions."
+      },
+      "renalAdjustment": {
+        "fr": "ClCr > 30 mL/min : aucun ajustement (< 6 % excrété dans l’urine); prudence aux doses > 40 mg/j si ClCr < 30 mL/min.",
+        "en": "CrCl > 30 mL/min: no dose adjustment (< 6% urinary excretion); use caution above 40 mg/day if CrCl < 30 mL/min."
+      },
+      "hepaticAdjustment": {
+        "fr": "Contre-indiquée en hépatopathie évolutive ou élévation persistante des transaminases > 3x LSN.",
+        "en": "Contraindicated in active liver disease or persistent unexplained transaminases > 3x ULN."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité, maladie hépatique évolutive, grossesse et allaitement.",
+        "en": "Hypersensitivity, active liver disease, pregnancy, and lactation."
+      },
+      "adverseEffects": {
+        "fr": "Dyspepsie, céphalées, nausées, faible taux de myalgies; rares hausses des transaminases.",
+        "en": "Dyspepsia, headache, nausea, comparatively low myalgia rates; rare transaminase elevation."
+      },
+      "onsetAndPeak": {
+        "fr": "Forme IR prise au coucher (demi-vie < 3 h); forme XL 80 mg à toute heure du jour (ne pas écraser ni croquer).",
+        "en": "IR capsules taken at bedtime (short half-life < 3 h); XL 80 mg tablet taken any time of day (do not crush or chew)."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisée au Canada (capsules 20 et 40 mg; comprimé XL 80 mg) et remboursée par la RAMQ.",
+        "en": "Marketed in Canada (20 mg, 40 mg capsules; 80 mg XL tablets) and covered by RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Métabolisée par le CYP2C9 (et non le CYP3A4) : vérifier les interactions avec fluconazole, phénytoïne, rifampicine et warfarine.",
+        "en": "Metabolized via CYP2C9 rather than CYP3A4: screen interactions with fluconazole, phenytoin, rifampin, and warfarin."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "ezetimibe",
+      "drugClass": {
+        "fr": "Inhibiteur de l’absorption intestinale du cholestérol (transporteur NPC1L1)",
+        "en": "Intestinal cholesterol absorption inhibitor (NPC1L1 blocker)"
+      },
+      "medicationInn": "Ezetimibe",
+      "brandExamplesCanada": [
+        "Ezetrol"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "10 mg PO DIE, à toute heure du jour, avec ou sans nourriture.",
+        "en": "10 mg PO once daily, any time of day, with or without food."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Dose fixe unique de 10 mg/jour en ajout à la statine tolérée maximale ou en monothérapie si intolérance confirmée aux statines.",
+        "en": "Fixed 10 mg/day added to maximally tolerated statin (or monotherapy in confirmed statin intolerance)."
+      },
+      "titrationGuidance": {
+        "fr": "Aucune titration posologique; ajoute ~18–25 % de baisse supplémentaire du C-LDL sur statine (IMPROVE-IT NNT ~50 sur 7 ans en post-SCA).",
+        "en": "No dose titration; delivers ~18–25% incremental LDL-C lowering on statin (IMPROVE-IT NNT ~50 over 7 yrs post-ACS) and ~18% as monotherapy."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement requis en insuffisance rénale.",
+        "en": "No dosage adjustment required in renal impairment."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement si insuffisance hépatique légère; non recommandé / contre-indiqué en insuffisance hépatique modérée à sévère.",
+        "en": "No adjustment in mild hepatic impairment; not recommended / contraindicated in moderate-to-severe hepatic impairment."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité; insuffisance hépatique modérée à sévère; grossesse et allaitement (notamment en bithérapie avec statine).",
+        "en": "Hypersensitivity; moderate-to-severe hepatic impairment; pregnancy and breastfeeding (especially combined with statins)."
+      },
+      "adverseEffects": {
+        "fr": "Diarrhée, douleurs abdominales, fatigue, céphalées; rares : élévation des transaminases en association avec statine, myalgie.",
+        "en": "Diarrhea, abdominal discomfort, fatigue, headache; rare: transaminase elevation when paired with statin, myalgia."
+      },
+      "onsetAndPeak": {
+        "fr": "Effet maximal sur le C-LDL atteint en ~2 semaines.",
+        "en": "Maximal LDL-C lowering achieved within ~2 weeks."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisée au Canada (10 mg) et couverte sans restriction sur la liste régulière de la RAMQ; prescriptible sous PMN INESSS / PL 67.",
+        "en": "Marketed in Canada (10 mg) as an open regular benefit on RAMQ; pharmacist-prescribable under INESSS lipid PMN / Bill 67."
+      },
+      "clinicalPearls": {
+        "fr": "Espacer d’au moins 2 h avant ou 4 h après un séquestrant d’acides biliaires; concentration fortement accrue par la ciclosporine.",
+        "en": "Administer >= 2 h before or >= 4 h after bile acid sequestrants; cyclosporine markedly increases systemic ezetimibe exposure."
+      },
+      "citationRef": "improve-it-ezetimibe-2015"
+    },
+    {
+      "id": "evolocumab",
+      "drugClass": {
+        "fr": "Inhibiteur PCSK9 — Anticorps monoclonal humain",
+        "en": "PCSK9 inhibitor — Human monoclonal antibody"
+      },
+      "medicationInn": "Evolocumab",
+      "brandExamplesCanada": [
+        "Repatha"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "140 mg SC aux 2 semaines (auto-injecteur) ou 420 mg SC aux 4 semaines (minidoseur en HF homozygote ou préférence posologique).",
+        "en": "140 mg SC every 2 weeks (autoinjector) or 420 mg SC every 4 weeks (on-body infusor for HoFH or monthly preference)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "140 mg SC q2sem ou 420 mg SC q4sem; en HF homozygote, 420 mg SC q4sem pouvant être augmenté à 420 mg q2sem.",
+        "en": "140 mg SC q2wk or 420 mg SC q4wk; in homozygous FH, 420 mg q4wk may be escalated to 420 mg q2wk if needed."
+      },
+      "titrationGuidance": {
+        "fr": "Réservé aux patients en MCV établie ou HF demeurant au-dessus des seuils malgré statine maximale tolérée + ézétimibe (baisse C-LDL de 50–65 %; FOURIER).",
+        "en": "Indicated in established ASCVD or FH exceeding thresholds despite maximally tolerated statin plus ezetimibe (50–65% LDL-C reduction; FOURIER)."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement si insuffisance rénale légère à modérée; données limitées en IR sévère ou dialyse.",
+        "en": "No adjustment needed in mild-to-moderate CKD; limited safety data in severe CKD or dialysis."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement si insuffisance hépatique légère à modérée; non étudié en atteinte hépatique sévère (Child-Pugh C).",
+        "en": "No adjustment in mild-to-moderate hepatic impairment; unstudied in severe hepatic impairment (Child-Pugh C)."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité grave à l’évolocumab; prudence si allergie sévère au latex (le capuchon d’aiguille de certains dispositifs contient du caoutchouc naturel sec).",
+        "en": "Serious hypersensitivity to evolocumab; check dry natural rubber/latex allergy as some prefilled needle caps contain a latex derivative."
+      },
+      "adverseEffects": {
+        "fr": "Réactions au site d’injection, rhinopharyngite, symptômes pseudo-grippaux, dorsalgies, rares réactions d’hypersensibilité.",
+        "en": "Injection-site erythema/pain, nasopharyngitis, flu-like symptoms, back pain, rare hypersensitivity reactions."
+      },
+      "onsetAndPeak": {
+        "fr": "Réduction maximale du C-LDL dès 1 à 2 semaines après l’injection.",
+        "en": "Maximal LDL-C reduction observed within 1–2 weeks post-injection."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisée au Canada; médicament d’exception à la RAMQ (critères MCV haut risque ou HF; minidoseur 420 mg habituellement non couvert).",
+        "en": "Marketed in Canada; RAMQ médicament d’exception for qualifying high-risk ASCVD or FH (420 mg infusor typically excluded)."
+      },
+      "clinicalPearls": {
+        "fr": "Conserver au réfrigérateur (2–8 °C); laisser réchauffer ~30 min avant injection; stable jusqu’à 30 jours à température ambiante (<= 25 °C) dans son carton.",
+        "en": "Refrigerate at 2–8 °C; warm at room temperature ~30 min prior to injection; stable up to 30 days at room temperature (<= 25 °C) in original carton."
+      },
+      "citationRef": "fourier-evolocumab-2017"
+    },
+    {
+      "id": "alirocumab",
+      "drugClass": {
+        "fr": "Inhibiteur PCSK9 — Anticorps monoclonal humain",
+        "en": "PCSK9 inhibitor — Human monoclonal antibody"
+      },
+      "medicationInn": "Alirocumab",
+      "brandExamplesCanada": [
+        "Praluent"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "75 mg SC aux 2 semaines (ou 300 mg SC aux 4 semaines en schéma alternatif selon la réponse visée).",
+        "en": "75 mg SC every 2 weeks (or 300 mg SC every 4 weeks as an alternative starting regimen)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "75 mg SC q2sem; si la baisse du C-LDL est insuffisante après 4–8 semaines, majorer à 150 mg SC q2sem.",
+        "en": "75 mg SC q2wk; if LDL-C lowering is inadequate after 4–8 weeks, increase to 150 mg SC q2wk."
+      },
+      "titrationGuidance": {
+        "fr": "Baisse du C-LDL de 45–60 % (ODYSSEY OUTCOMES post-SCA); coordonner la prescription et l’autorisation RAMQ avec le médecin/spécialiste.",
+        "en": "Reduces LDL-C by 45–60% (ODYSSEY OUTCOMES post-ACS); coordinate specialist prescribing and RAMQ exception approval."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement en IR légère à modérée; expérience limitée si DFGe < 30 mL/min.",
+        "en": "No adjustment in mild-to-moderate CKD; limited experience when eGFR < 30 mL/min."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement en IH légère à modérée; non étudié en insuffisance hépatique sévère.",
+        "en": "No adjustment in mild-to-moderate hepatic impairment; not studied in severe hepatic impairment."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité grave à l’alirocumab; éviter durant la grossesse et l’allaitement faute de données suffisantes.",
+        "en": "Serious hypersensitivity to alirocumab; avoid during pregnancy and breastfeeding due to insufficient safety data."
+      },
+      "adverseEffects": {
+        "fr": "Érythème/prurit au site d’injection, symptômes rhinopharyngés, myalgies légères, rares réactions allergiques.",
+        "en": "Injection-site reactions, nasopharyngitis, mild myalgia, rare hypersensitivity reactions."
+      },
+      "onsetAndPeak": {
+        "fr": "Baisse maximale du C-LDL en 2 à 4 semaines; évaluer la réponse lipidique à 4–8 semaines avant d’ajuster à 150 mg.",
+        "en": "Maximal LDL-C reduction within 2–4 weeks; reassess lipids at 4–8 weeks before stepping up to 150 mg."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisée au Canada (stylos préremplis 75 et 150 mg); médicament d’exception à la RAMQ pour MCV haut risque ou HF.",
+        "en": "Marketed in Canada (75 mg and 150 mg prefilled pens); RAMQ médicament d’exception for qualifying high-risk ASCVD or FH."
+      },
+      "clinicalPearls": {
+        "fr": "Capuchon exempt de latex (atout chez l’allergique au latex); réfrigérer à 2–8 °C, laisser tempérer 30–40 min avant injection; stable jusqu’à 30 jours à <= 25 °C.",
+        "en": "Latex-free cap (advantageous for latex-allergic patients); refrigerate at 2–8 °C, warm 30–40 min before injecting; stable up to 30 days at <= 25 °C."
+      },
+      "citationRef": "odyssey-alirocumab-2018"
+    },
+    {
+      "id": "inclisiran",
+      "drugClass": {
+        "fr": "Modulateur PCSK9 — Petit ARN interférent (siRNA) ciblant l’ARNm PCSK9 hépatique",
+        "en": "PCSK9 siRNA — Small interfering RNA silencing hepatic PCSK9 synthesis"
+      },
+      "medicationInn": "Inclisiran",
+      "brandExamplesCanada": [
+        "Leqvio"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "284 mg SC au jour 1, puis à 3 mois, puis tous les 6 mois en entretien (administré par un professionnel de la santé).",
+        "en": "284 mg SC at day 1, repeated at month 3, then every 6 months thereafter (administered by a healthcare professional)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "284 mg SC aux 6 mois (aucun ajustement de palier).",
+        "en": "284 mg SC every 6 months (no dose titration)."
+      },
+      "titrationGuidance": {
+        "fr": "Réduit le C-LDL d’environ 50 % en ajout à une statine tolérée maximale (ORION-10/11); essais cliniques d’issues CV majeures encore en cours.",
+        "en": "Lowers LDL-C by ~50% on maximally tolerated statins (ORION-10/11); dedicated long-term MACE outcome trials remain ongoing."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement requis en IR légère, modérée ou sévère (non étudié en dialyse).",
+        "en": "No dose adjustment required in mild, moderate, or severe renal impairment (unstudied on chronic hemodialysis)."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement en IH légère à modérée; prudence en atteinte sévère (Child-Pugh C).",
+        "en": "No adjustment in mild-to-moderate hepatic impairment; use caution in severe hepatic impairment."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité à l’inclisiran; éviter durant la grossesse et l’allaitement.",
+        "en": "Hypersensitivity to inclisiran; avoid during pregnancy and breastfeeding."
+      },
+      "adverseEffects": {
+        "fr": "Réactions légères au site d’injection, arthralgies, bronchite/infections respiratoires hautes.",
+        "en": "Mild injection-site reactions, arthralgia, bronchitis or upper respiratory symptoms."
+      },
+      "onsetAndPeak": {
+        "fr": "Effet soutenu sur 6 mois grâce au ciblage hépatique par GalNAc; conservation à température ambiante (20–25 °C).",
+        "en": "Sustained 6-month LDL-C suppression via GalNAc hepatocyte targeting; stored at room temperature (20–25 °C)."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Autorisée au Canada (284 mg/1,5 mL); inscrite à la RAMQ comme médicament d’exception selon critères ciblés (notamment HF hétérozygote).",
+        "en": "Authorized in Canada (284 mg/1.5 mL); listed on RAMQ as médicament d’exception under targeted criteria (notably heterozygous FH)."
+      },
+      "clinicalPearls": {
+        "fr": "Ne jamais associer à un anticorps anti-PCSK9; l’administration semestrielle favorise l’observance chez les patients déjà suivis en clinique.",
+        "en": "Never co-administer with anti-PCSK9 monoclonal antibodies; biannual clinic dosing supports adherence when daily/biweekly injections fail."
+      },
+      "citationRef": "orion-inclisiran-2020"
+    },
+    {
+      "id": "icosapent-ethyl",
+      "drugClass": {
+        "fr": "Ester éthylique purifié d’acide eicosapentaénoïque (oméga-3 EPA de prescription)",
+        "en": "Purified eicosapentaenoic acid ethyl ester (prescription EPA)"
+      },
+      "medicationInn": "Icosapent ethyl",
+      "brandExamplesCanada": [
+        "Vascepa"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "2 g (2 capsules de 1 g) PO BID avec de la nourriture (4 g/jour au total).",
+        "en": "2 g (two 1 g capsules) PO twice daily with meals (4 g/day total)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Dose unique de 4 g/jour; avaler les capsules entières sans les ouvrir ni les croquer.",
+        "en": "Fixed 4 g/day maintenance; swallow capsules whole without crushing, dissolving, or chewing."
+      },
+      "titrationGuidance": {
+        "fr": "Indiquée (SCC 2021) en ajout à la statine en MCV établie ou diabète + >= 1 facteur de risque lorsque les TG à jeun restent entre 1,5 et 5,6 mmol/L.",
+        "en": "Indicated per CCS 2021 on top of statin in ASCVD or diabetes + >= 1 CV risk factor with fasting TG 1.5–5.6 mmol/L (REDUCE-IT NNT ~21 over 5y)."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal spécifique exigé (données limitées en dialyse).",
+        "en": "No formal renal dose adjustment required (limited data in dialysis)."
+      },
+      "hepaticAdjustment": {
+        "fr": "Non étudié spécifiquement en insuffisance hépatique; surveiller périodiquement les transaminases en cas d’atteinte préalable.",
+        "en": "Unstudied in hepatic impairment; monitor ALT/AST periodically if pre-existing liver disease exists."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité au produit; prudence en cas d’allergie connue au poisson ou aux fruits de mer.",
+        "en": "Hypersensitivity to active or excipients; use caution in known fish or shellfish allergy."
+      },
+      "adverseEffects": {
+        "fr": "Œdème périphérique, constipation, arthralgies; léger surrisque d’hospitalisation pour fibrillation/flutter auriculaire et de saignements.",
+        "en": "Peripheral edema, constipation, arthralgia; small increased risk of atrial fibrillation/flutter and bleeding events."
+      },
+      "onsetAndPeak": {
+        "fr": "Réduit les TG d’environ 18–25 %; bénéfice cardiovasculaire indépendant de l’ampleur de la baisse des TG.",
+        "en": "Lowers triglycerides ~18–25%; MACE reduction correlates with EPA levels rather than baseline TG drop alone."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisée au Canada (1 g); inscrite à la RAMQ comme médicament d’exception en prévention secondaire selon critères de l’INESSS.",
+        "en": "Marketed in Canada (1 g capsules); listed on RAMQ as médicament d’exception for qualifying secondary prevention criteria."
+      },
+      "clinicalPearls": {
+        "fr": "Ne pas substituer par des suppléments oméga-3 EPA/DHA en vente libre (aucun bénéfice CV démontré dans STRENGTH/VITAL); surveiller FA et anticoagulants.",
+        "en": "Do not substitute with OTC fish-oil/EPA-DHA supplements (no MACE benefit shown in trials); monitor AFib symptoms and antithrombotic bleeding."
+      },
+      "citationRef": "reduce-it-icosapent-2019"
+    },
+    {
+      "id": "fenofibrate",
+      "drugClass": {
+        "fr": "Fibrate — Agoniste PPAR-alpha stimulant la lipoprotéine lipase",
+        "en": "Fibrate — PPAR-alpha agonist enhancing lipoprotein lipase activity"
+      },
+      "medicationInn": "Fenofibrate",
+      "brandExamplesCanada": [
+        "Lipidil Supra",
+        "Lipidil EZ"
+      ],
+      "therapyRole": "special-use",
+      "startingDose": {
+        "fr": "Lipidil EZ 145 mg PO DIE (avec ou sans repas) ou Supra 160 mg PO DIE avec repas (ou micronisé 200 mg DIE).",
+        "en": "Nanocrystal 145 mg PO daily (regardless of meals) or Supra 160 mg PO daily with food (or micronized 200 mg daily)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "145 à 200 mg/jour (jusqu’à 267 mg micronisé); réduire à 48 mg/j (EZ) si DFGe 30–59 mL/min.",
+        "en": "145–200 mg/day (max 267 mg micronized); reduce to 48 mg/day (EZ) if eGFR 30–59 mL/min."
+      },
+      "titrationGuidance": {
+        "fr": "Réservé surtout à l’hypertriglycéridémie >= 10 mmol/L (prévention de la pancréatite); ne pas ajouter systématiquement à une statine pour réduire le risque CV (ACCORD).",
+        "en": "Reserved primarily for severe hypertriglyceridemia >= 10 mmol/L (pancreatitis prevention); do not routinely add to statin for ASCVD reduction."
+      },
+      "renalAdjustment": {
+        "fr": "DFGe 30–59 mL/min : amorcer à 48 mg/j; DFGe < 30 mL/min : strictement contre-indiqué (risque d’accumulation et rhabdomyolyse).",
+        "en": "eGFR 30–59 mL/min: initiate at 48 mg/day; eGFR < 30 mL/min: strictly contraindicated due to accumulation and rhabdomyolysis risk."
+      },
+      "hepaticAdjustment": {
+        "fr": "Contre-indiqué en insuffisance hépatique sévère, cirrhose biliaire primitive ou cholélithiase préexistante.",
+        "en": "Contraindicated in severe hepatic impairment, primary biliary cholangitis, or pre-existing gallbladder disease."
+      },
+      "contraindications": {
+        "fr": "Insuffisance rénale sévère (DFGe < 30), hépatopathie sévère, lithiase biliaire, grossesse et allaitement.",
+        "en": "Severe renal impairment (eGFR < 30), severe liver disease, cholelithiasis, pregnancy, and breastfeeding."
+      },
+      "adverseEffects": {
+        "fr": "Hausse réversible de la créatinine sérique, élévation des transaminases, lithiase biliaire, myalgies, rares cytopénies.",
+        "en": "Reversible serum creatinine elevation, ALT/AST elevation, cholelithiasis, myalgia, rare cytopenias."
+      },
+      "onsetAndPeak": {
+        "fr": "Baisse des TG de 30–50 % dès 2–4 semaines; réévaluer créatinine et ALT à 3 mois, 6 mois puis annuellement.",
+        "en": "Lowers TG by 30–50% within 2–4 weeks; recheck SCr and ALT at 3 months, 6 months, and every 6–12 months."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisée au Canada (48, 145, 160, 200 mg) et couverte sur la liste régulière de la RAMQ.",
+        "en": "Marketed in Canada (48, 145, 160, 200 mg) and covered on the regular RAMQ formulary."
+      },
+      "clinicalPearls": {
+        "fr": "Si un fibrate doit être associé à une statine (TG >= 10 mmol/L), toujours préférer le fénofibrate (ou bézafibrate SR) et éviter absolument le gemfibrozil.",
+        "en": "Whenever fibrate + statin co-therapy is unavoidable (TG >= 10 mmol/L), choose fenofibrate and strictly avoid gemfibrozil."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "cholestyramine",
+      "drugClass": {
+        "fr": "Séquestrant des acides biliaires (résine échangeuse d’ions)",
+        "en": "Bile acid sequestrant (anion-exchange resin)"
+      },
+      "medicationInn": "Cholestyramine",
+      "brandExamplesCanada": [
+        "Questran",
+        "Olestyr"
+      ],
+      "therapyRole": "special-use",
+      "startingDose": {
+        "fr": "4 g (1 sachet ou mesure de résine) PO DIE à BID mélangé dans >= 120–180 mL de liquide avant ou avec un repas; augmenter lentement.",
+        "en": "4 g resin PO once or twice daily mixed thoroughly in >= 120–180 mL fluid before or with meals; titrate slowly for GI tolerance."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Entretien 8 à 16 g/jour en 2–3 prises; maximum 24 g/jour (baisse C-LDL de ~10–25 %).",
+        "en": "Maintenance 8–16 g/day in divided doses; maximum 24 g/day (lowers LDL-C by ~10–25%)."
+      },
+      "titrationGuidance": {
+        "fr": "Hausser par paliers de 4 g aux 1–4 semaines selon tolérance digestive; utile en grossesse/allaitement ou ajout si autres agents insuffisants.",
+        "en": "Step up by 4 g every 1–4 weeks as tolerated; preferred non-systemic option if lipid-lowering therapy is required during pregnancy or lactation."
+      },
+      "renalAdjustment": {
+        "fr": "Non absorbée; prudence en insuffisance rénale (risque rare d’acidose métabolique hyperchlorémique).",
+        "en": "Not systemically absorbed; monitor electrolytes in renal impairment due to rare hyperchloremic metabolic acidosis."
+      },
+      "hepaticAdjustment": {
+        "fr": "Non absorbée; contre-indiquée en obstruction biliaire complète.",
+        "en": "Not systemically absorbed; contraindicated in complete biliary obstruction."
+      },
+      "contraindications": {
+        "fr": "Obstruction biliaire complète, hypertriglycéridémie sévère (> 4,5–5,6 mmol/L, car les résines élèvent les TG) ou phénylcétonurie (formes à l’aspartame).",
+        "en": "Complete biliary obstruction, severe hypertriglyceridemia (> 4.5–5.6 mmol/L, as resins raise TG), or phenylketonuria (aspartame-sweetened packets)."
+      },
+      "adverseEffects": {
+        "fr": "Constipation fréquente, ballonnements, flatulences, dyspepsie, élévation des triglycérides, malabsorption des vitamines liposolubles (A, D, E, K) à haute dose.",
+        "en": "Frequent constipation, bloating, flatulence, dyspepsia, triglyceride elevation, fat-soluble vitamin (A, D, E, K) depletion at high doses."
+      },
+      "onsetAndPeak": {
+        "fr": "Réduction du C-LDL en ~2–4 semaines; augmenter l’hydratation et les fibres alimentaires pour limiter la constipation.",
+        "en": "LDL-C reduction within 2–4 weeks; encourage hydration and dietary fiber to mitigate constipation."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisée au Canada (poudre 4 g/dose) et couverte sur la liste régulière de la RAMQ.",
+        "en": "Marketed in Canada (4 g powder packets/scoops) and covered as a regular benefit on RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Médicament non absorbé sûr en grossesse/allaitement; administrer les autres médicaments >= 1 h avant ou >= 4 h après la cholestyramine.",
+        "en": "Non-absorbed pregnancy/lactation option; administer concomitant oral drugs >= 1 hour before or >= 4 hours after cholestyramine."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "colestipol",
+      "drugClass": {
+        "fr": "Séquestrant des acides biliaires (résine échangeuse d’ions)",
+        "en": "Bile acid sequestrant (anion-exchange resin)"
+      },
+      "medicationInn": "Colestipol",
+      "brandExamplesCanada": [
+        "Colestid"
+      ],
+      "therapyRole": "special-use",
+      "startingDose": {
+        "fr": "5 g de granulés (1 sachet) PO DIE à BID (dans >= 90 mL de liquide) ou 2 g en comprimés DIE à BID avec eau.",
+        "en": "5 g granules PO once or twice daily (in >= 90 mL liquid) or 2 g tablets once or twice daily with plenty of water."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Entretien usuel 5–20 g/j (granulés) ou 2–16 g/j (comprimés); max 30 g/j (granulés) ou 16 g/j (comprimés).",
+        "en": "Usual maintenance 5–20 g/day (granules) or 2–16 g/day (tablets); max 30 g/day (granules) or 16 g/day (tablets)."
+      },
+      "titrationGuidance": {
+        "fr": "Augmenter lentement toutes les 4 semaines selon tolérance GI; baisse du C-LDL de ~10–25 % en monothérapie ou ajout.",
+        "en": "Titrate slowly every 4 weeks based on GI tolerance; lowers LDL-C by ~10–25% as monotherapy or adjunct."
+      },
+      "renalAdjustment": {
+        "fr": "Aucune absorption systémique; ajustement rénal non requis.",
+        "en": "No systemic absorption; no renal dose adjustment required."
+      },
+      "hepaticAdjustment": {
+        "fr": "Contre-indiquée en obstruction biliaire complète.",
+        "en": "Contraindicated in complete biliary tract obstruction."
+      },
+      "contraindications": {
+        "fr": "Obstruction biliaire complète, hypertriglycéridémie marquée (> 4,5 mmol/L), dysphagie sévère pour les comprimés (risque d’impaction œsophagienne).",
+        "en": "Complete biliary obstruction, marked hypertriglyceridemia (> 4.5 mmol/L), or severe dysphagia with large tablets."
+      },
+      "adverseEffects": {
+        "fr": "Constipation, ballonnements, nausées, hausse des triglycérides, interférence d’absorption médicamenteuse.",
+        "en": "Constipation, bloating, nausea, elevated triglycerides, drug-absorption binding."
+      },
+      "onsetAndPeak": {
+        "fr": "Effet lipidique maximal en ~1 mois; avaler les comprimés entiers sans les couper ni les écraser.",
+        "en": "Peak LDL-C response in ~1 month; swallow tablets whole without crushing or chewing."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisée au Canada (granulés 5 g et comprimés 1 g) et remboursée par la RAMQ.",
+        "en": "Marketed in Canada (5 g granules, 1 g tablets) and covered by RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Espacer tout médicament concomitant d’au moins 1 h avant ou 4 h après la prise de colestipol.",
+        "en": "Separate co-administered oral medications at least 1 hour before or 4 hours after colestipol."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "colesevelam",
+      "drugClass": {
+        "fr": "Séquestrant des acides biliaires (polymère non absorbé de deuxième génération)",
+        "en": "Bile acid sequestrant (second-generation non-absorbed polymer)"
+      },
+      "medicationInn": "Colesevelam",
+      "brandExamplesCanada": [
+        "Lodalis"
+      ],
+      "therapyRole": "special-use",
+      "startingDose": {
+        "fr": "3 comprimés de 625 mg PO BID (ou 6 comprimés DIE = 3,75 g/jour) pris avec repas et liquide.",
+        "en": "Three 625 mg tablets PO twice daily (or six tablets = 3.75 g once daily) taken with a meal and liquid."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "3,75 g/jour (6 comprimés de 625 mg/j); max 7 comprimés/j (4,375 g/j) ou 1 sachet de 3,75 g/jour.",
+        "en": "3.75 g/day (six 625 mg tablets/day); maximum 7 tablets/day (4.375 g/day) or 3.75 g oral suspension packet once daily."
+      },
+      "titrationGuidance": {
+        "fr": "Résine la mieux tolérée sur le plan digestif; abaisse le C-LDL de ~15–19 % en monothérapie et ~10–16 % en ajout à une statine.",
+        "en": "Best GI-tolerated bile acid sequestrant; lowers LDL-C by ~15–19% alone and ~10–16% added to statin."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement requis en insuffisance rénale légère à modérée.",
+        "en": "No dose adjustment required in mild-to-moderate renal impairment."
+      },
+      "hepaticAdjustment": {
+        "fr": "Non absorbée; contre-indiquée en obstruction biliaire ou intestinale.",
+        "en": "Not systemically absorbed; contraindicated in biliary or bowel obstruction."
+      },
+      "contraindications": {
+        "fr": "Obstruction intestinale ou biliaire, antécédent de pancréatite sur hypertriglycéridémie ou TG > 5,6 mmol/L.",
+        "en": "Bowel or biliary obstruction, history of hypertriglyceridemia-induced pancreatitis, or baseline TG > 5.6 mmol/L."
+      },
+      "adverseEffects": {
+        "fr": "Constipation et dyspepsie plus modérées qu’avec les résines anciennes; hausse possible des TG.",
+        "en": "Milder constipation and dyspepsia compared with older resins; potential modest TG increase."
+      },
+      "onsetAndPeak": {
+        "fr": "Baisse du C-LDL maximale en 2 semaines; aide aussi modestement au contrôle glycémique en diabète de type 2.",
+        "en": "Maximal LDL-C reduction by week 2; also provides modest HbA1c lowering in type 2 diabetes."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisée au Canada (comprimés 625 mg; sachets 3,75 g); médicament d’exception à la RAMQ (code CV 163 / critères particuliers).",
+        "en": "Marketed in Canada (625 mg tablets, 3.75 g packets); covered on RAMQ via exceptional/coded authorization."
+      },
+      "clinicalPearls": {
+        "fr": "Administrer les médicaments à marge thérapeutique étroite (lévothyroxine, warfarine, phénytoïne, contraceptifs oraux, ézétimibe) >= 4 heures avant ou après le colésévélam.",
+        "en": "Administer narrow-therapeutic-index or interacting oral drugs (levothyroxine, warfarin, phenytoin, oral contraceptives, ezetimibe) >= 4 hours prior to or after colesevelam."
+      },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "doseEquivalences": [
+    {
+      "id": "statin-intensity-ldl-potency",
+      "summary": {
+        "fr": "Haute intensité (>= 50 % baisse C-LDL) : atorvastatine 40–80 mg ≈ rosuvastatine 20–40 mg. Intensité modérée (30–49 %) : atorvastatine 10–20 mg ≈ rosuvastatine 5–10 mg ≈ simvastatine 20–40 mg ≈ pravastatine 40–80 mg ≈ fluvastatine 80 mg/j (ou XL 80 mg). Faible intensité (< 30 %) : simvastatine 10 mg ≈ pravastatine 10–20 mg ≈ fluvastatine 20–40 mg.",
+        "en": "High intensity (>= 50% LDL-C drop): atorvastatin 40–80 mg ≈ rosuvastatin 20–40 mg. Moderate intensity (30–49%): atorvastatin 10–20 mg ≈ rosuvastatin 5–10 mg ≈ simvastatin 20–40 mg ≈ pravastatin 40–80 mg ≈ fluvastatin 80 mg/day (XL 80 mg). Low intensity (< 30%): simvastatin 10 mg ≈ pravastatin 10–20 mg ≈ fluvastatin 20–40 mg."
+      },
+      "cautions": {
+        "fr": "Chaque doublement de dose d’une statine n’ajoute qu’environ 6 % de baisse supplémentaire du C-LDL (« règle des 6 % ») tout en majorant les effets musculaires; éviter simvastatine 80 mg. Note : la lovastatine demeure peu utilisée/souvent discontinuée au Canada.",
+        "en": "Doubling a statin dose yields only ~6% incremental LDL-C reduction ('rule of 6') while increasing myopathy risk; avoid simvastatin 80 mg. Note: lovastatin is largely discontinued/rarely stocked in Canada."
+      },
+      "citationRef": "ccs-2021-dyslipidemia"
+    },
+    {
+      "id": "nonstatin-incremental-ldl-reduction",
+      "summary": {
+        "fr": "Réductions additionnelles moyennes du C-LDL en ajout à une statine : ézétimibe 10 mg (~18–25 %), séquestrants biliaires (~10–20 %), inclisiran 284 mg (~50 %), alirocumab 75–150 mg (~45–60 %), évolocumab 140 mg (~50–65 %).",
+        "en": "Expected incremental LDL-C reduction when added to maximally tolerated statin: ezetimibe 10 mg (~18–25%), bile acid sequestrants (~10–20%), inclisiran 284 mg (~50%), alirocumab 75–150 mg (~45–60%), evolocumab 140 mg (~50–65%)."
+      },
+      "cautions": {
+        "fr": "L’icosapent éthyl et le fénofibrate abaissent peu le C-LDL en ajout à une statine et ciblent respectivement la réduction du risque CV résiduel (TG 1,5–5,6) et la prévention de la pancréatite (TG >= 10).",
+        "en": "Icosapent ethyl and fenofibrate produce minimal additional LDL-C lowering on statins; they target residual CV risk (TG 1.5–5.6 mmol/L) and pancreatitis prevention (TG >= 10 mmol/L), respectively."
+      },
+      "citationRef": "ccs-2021-dyslipidemia"
+    }
+  ],
+  "interactions": [
+    {
+      "id": "cyp3a4-inhibitors-simvastatin-atorvastatin",
+      "category": "metabolism-clearance",
+      "direction": {
+        "fr": "Augmente fortement l’exposition plasmatique de la simvastatine (et modérément de l’atorvastatine) et le risque de rhabdomyolyse",
+        "en": "Markedly raises simvastatin (and moderately raises atorvastatin) systemic exposure and myopathy/rhabdomyolysis risk"
+      },
+      "interactingAgents": [
+        "Clarithromycin / Erythromycin",
+        "Itraconazole / Ketoconazole / Posaconazole / Voriconazole / Fluconazole",
+        "Ritonavir / Cobicistat / HIV and HCV protease inhibitors",
+        "Diltiazem",
+        "Verapamil",
+        "Amlodipine",
+        "Amiodarone",
+        "Dronedarone"
+      ],
+      "mechanism": {
+        "fr": "Inhibition du métabolisme intestinal et hépatique médié par le CYP3A4 (et souvent de la P-gp/OATP1B1). L’effet est maximal avec la simvastatine (biodisponibilité multipliée), intermédiaire avec l’atorvastatine et nul avec rosuvastatine/pravastatine/fluvastatine.",
+        "en": "Inhibition of intestinal and hepatic CYP3A4 metabolism (often paired with P-gp/OATP1B1 inhibition). Impact is highest with simvastatin, moderate with atorvastatin, and negligible with rosuvastatin, pravastatin, or fluvastatin."
+      },
+      "clinicalManagement": {
+        "fr": "Simvastatine contre-indiquée avec macrolides/azolés forts/IP; plafonner simvastatine <= 10 mg avec diltiazem/vérapamil et <= 20 mg avec amlodipine/amiodarone. Sous macrolide bref, suspendre temporairement la simvastatine/atorvastatine ou relayer par rosuvastatine/pravastatine.",
+        "en": "Simvastatin is contraindicated with strong macrolides, azoles, and boosted PIs; cap simvastatin <= 10 mg with diltiazem/verapamil and <= 20 mg with amlodipine/amiodarone. During brief clarithromycin courses, hold simvastatin/atorvastatin or switch to rosuvastatin/pravastatin."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "cyp3a4-and-cyp2c9-inducers-statins",
+      "category": "metabolism-clearance",
+      "direction": {
+        "fr": "Diminue l’exposition des statines sensibles au CYP3A4 ou CYP2C9 (ou modifie la fluvastatine)",
+        "en": "Reduces exposure of CYP3A4- or CYP2C9-metabolized statins (or alters fluvastatin clearance)"
+      },
+      "interactingAgents": [
+        "Rifampin",
+        "Carbamazepine",
+        "Phenytoin",
+        "Phenobarbital",
+        "St. John's wort (millepertuis)",
+        "Fluconazole (CYP2C9 inhibitor with fluvastatin)"
+      ],
+      "mechanism": {
+        "fr": "Les inducteurs enzymatiques (rifampicine, carbamazépine, phénytoïne, millepertuis) accélèrent la clairance d’atorvastatine, simvastatine et fluvastatine; à l’inverse, le fluconazole inhibe le CYP2C9 et hausse la fluvastatine.",
+        "en": "Enzyme inducers (rifampin, carbamazepine, phenytoin, St. John's wort) accelerate clearance of atorvastatin, simvastatin, and fluvastatin; conversely, fluconazole inhibits CYP2C9 and elevates fluvastatin concentrations."
+      },
+      "clinicalManagement": {
+        "fr": "Vérifier l’efficacité lipidique après ajout d’un inducteur et envisager la rosuvastatine ou pravastatine; plafonner la fluvastatine à 20 mg BID avec le fluconazole.",
+        "en": "Reassess lipid response after adding strong inducers and consider switching to rosuvastatin or pravastatin; cap fluvastatin at 20 mg BID with fluconazole."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "oatp1b1-bcrp-cyclosporine-gemfibrozil",
+      "category": "myopathy-hepatic",
+      "direction": {
+        "fr": "Multiplie dangereusement les concentrations de statines — risque majeur de rhabdomyolyse",
+        "en": "Critically elevates statin systemic exposure — severe myopathy and rhabdomyolysis risk"
+      },
+      "interactingAgents": [
+        "Cyclosporine",
+        "Gemfibrozil",
+        "Glecaprevir / pibrentasvir",
+        "Elbasvir / grazoprevir",
+        "Sacubitril / valsartan (modest OATP1B1 effect with atorvastatin)"
+      ],
+      "mechanism": {
+        "fr": "Inhibition puissante des transporteurs hépatiques d’entrée/efflux OATP1B1 et BCRP (et de la glucuronidation UGT par le gemfibrozil), augmentant de 2 à > 7 fois l’ASC de la rosuvastatine, simvastatine, atorvastatine et pravastatine.",
+        "en": "Potent inhibition of hepatic uptake/efflux transporters OATP1B1 and BCRP (plus UGT glucuronidation inhibition by gemfibrozil), boosting statin AUC 2- to > 7-fold across rosuvastatin, simvastatin, atorvastatin, and pravastatin."
+      },
+      "clinicalManagement": {
+        "fr": "Éviter absolument le gemfibrozil avec toute statine (utiliser le fénofibrate si un fibrate est indispensable). Ciclosporine : contre-indique rosuvastatine et simvastatine; plafonner atorvastatine <= 10 mg, pravastatine <= 20 mg, fluvastatine <= 40 mg.",
+        "en": "Never combine gemfibrozil with any statin (choose fenofibrate if a fibrate is essential). Cyclosporine contraindicates rosuvastatin and simvastatin; restrict atorvastatin <= 10 mg, pravastatin <= 20 mg, or fluvastatin <= 40 mg."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "grapefruit-and-alcohol-interactions",
+      "category": "food-supplement",
+      "direction": {
+        "fr": "Le pamplemousse élève les taux de simvastatine/atorvastatine; l’alcool majore toxicité hépatique et TG",
+        "en": "Grapefruit raises simvastatin/atorvastatin exposure; excess alcohol worsens hepatotoxicity and TG"
+      },
+      "interactingAgents": [
+        "Grapefruit and grapefruit juice (> 250 mL–1 L/day)",
+        "Excess ethanol / heavy alcohol use"
+      ],
+      "mechanism": {
+        "fr": "Les furanocoumarines du pamplemousse inhibent de façon irréversible le CYP3A4 intestinal (impact majeur sur simvastatine, moindre sur atorvastatine, nul sur rosuvastatine/pravastatine/fluvastatine). L’alcool chronique favorise hépatotoxicité, myopathie et hausse des TG.",
+        "en": "Grapefruit furanocoumarins irreversibly inhibit intestinal CYP3A4 (markedly raising simvastatin, modestly raising atorvastatin, sparing rosuvastatin/pravastatin/fluvastatin). Heavy alcohol raises hepatic, muscular, and triglyceride toxicity."
+      },
+      "clinicalManagement": {
+        "fr": "Éviter le pamplemousse sous simvastatine et limiter à <= 250 mL/jour sous atorvastatine (ou passer à rosuvastatine). Limiter l’alcool et imposer une abstinence totale si TG >= 10 mmol/L ou transaminases élevées.",
+        "en": "Avoid grapefruit with simvastatin and cap at <= 250 mL/day with atorvastatin (or switch to rosuvastatin). Counsel alcohol moderation and strict abstinence if TG >= 10 mmol/L or transaminases are elevated."
+      },
+      "citationRef": "ccs-2021-dyslipidemia"
+    },
+    {
+      "id": "warfarin-and-antithrombotic-effects",
+      "category": "pharmacodynamic-effect-on-other-drugs",
+      "direction": {
+        "fr": "Potentialise l’effet anticoagulant des antivitamines K (hausse du RNI) ou le risque hémorragique",
+        "en": "Potentiates vitamin K antagonist anticoagulation (elevated INR) or additive bleeding risk"
+      },
+      "interactingAgents": [
+        "Warfarin / acenocoumarol (with fibrates, simvastatin, fluvastatin, rosuvastatin)",
+        "Antiplatelets / DOACs (with icosapent ethyl)"
+      ],
+      "mechanism": {
+        "fr": "Déplacement protéique ou inhibition métabolique (CYP2C9) par les fibrates et certaines statines (fluvastatine, simvastatine, rosuvastatine) prolongeant le temps de prothrombine; effet antiplaquettaire additif léger sous icosapent éthyl.",
+        "en": "Plasma protein displacement or CYP2C9 inhibition by fibrates and select statins (fluvastatin, simvastatin, rosuvastatin) raises prothrombin time; mild additive bleeding tendency with icosapent ethyl plus antithrombotics."
+      },
+      "clinicalManagement": {
+        "fr": "Contrôler le RNI plus fréquemment dans les 1–2 semaines suivant l’amorce, l’ajustement ou l’arrêt d’un fibrate ou d’une statine sous warfarine et adapter la dose d’AVK; surveiller les signes de saignement sous icosapent éthyl.",
+        "en": "Monitor INR closely within 1–2 weeks of starting, changing, or stopping fibrates or interacting statins on warfarin and adjust VKA dose accordingly; monitor bleeding signs on icosapent ethyl."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "bile-acid-sequestrant-gi-binding",
+      "category": "absorption",
+      "direction": {
+        "fr": "Réduit fortement l’absorption gastro-intestinale de nombreux médicaments et vitamines liposolubles",
+        "en": "Markedly decreases GI absorption of co-administered medications and fat-soluble vitamins"
+      },
+      "interactingAgents": [
+        "Levothyroxine",
+        "Warfarin",
+        "Digoxin",
+        "Ezetimibe",
+        "Phenytoin / valproic acid",
+        "Oral contraceptives",
+        "Thiazide and loop diuretics / propranolol",
+        "Fat-soluble vitamins (A, D, E, K)"
+      ],
+      "mechanism": {
+        "fr": "Liaison ionique et piégeage intraluminal des médicaments anioniques/lipophiles et interruption de leur cycle entérohépatique par la cholestyramine, le colestipol et le colésévélam.",
+        "en": "Intraluminal ion-exchange binding of anionic/lipophilic drugs and interruption of enterohepatic recirculation by cholestyramine, colestipol, and colesevelam."
+      },
+      "clinicalManagement": {
+        "fr": "Espacer les autres médicaments oraux d’au moins 4 heures après ou 1 heure avant cholestyramine/colestipol, et d’au moins 4 heures avec le colésévélam.",
+        "en": "Separate co-administered oral medications by at least 4 hours after or 1 hour before cholestyramine/colestipol, and by at least 4 hours with colesevelam."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "ezetimibe-cyclosporine-and-fibrates",
+      "category": "myopathy-hepatic",
+      "direction": {
+        "fr": "Augmente l’exposition à l’ézétimibe ou le risque de lithiase biliaire",
+        "en": "Increases systemic ezetimibe exposure or biliary cholelithiasis risk"
+      },
+      "interactingAgents": [
+        "Cyclosporine",
+        "Fenofibrate",
+        "Gemfibrozil"
+      ],
+      "mechanism": {
+        "fr": "La ciclosporine inhibe le transport hépatobiliaire et multiplie par 3 à 12 l’ASC de l’ézétimibe; l’association ézétimibe + fibrate accroît l’excrétion biliaire du cholestérol et le risque de calculs biliaires.",
+        "en": "Cyclosporine impairs hepatobiliary clearance and boosts ezetimibe AUC 3- to 12-fold; combining fibrates with ezetimibe increases biliary cholesterol saturation and cholelithiasis risk."
+      },
+      "clinicalManagement": {
+        "fr": "Surveiller étroitement les concentrations de ciclosporine et la tolérance en cas d’association avec l’ézétimibe; éviter l’association gemfibrozil + ézétimibe et réserver le fénofibrate + ézétimibe aux indications spécialisées.",
+        "en": "Monitor cyclosporine trough levels and clinical tolerance closely if combined with ezetimibe; avoid gemfibrozil + ezetimibe and reserve fenofibrate + ezetimibe for specialist indications."
+      },
+      "citationRef": "health-canada-dpd"
+    }
+  ],
+  "titrationAndAlgorithms": [
+    {
+      "id": "initial-target-intensity-statin",
+      "profile": {
+        "fr": "Amorce directe à l’intensité visée (prévention secondaire et primaire à risque)",
+        "en": "Direct initiation at target statin intensity (ASCVD and high-risk primary prevention)"
+      },
+      "initialDose": {
+        "fr": "MCV, HF, diabète/MRC >= 50 ans ou SRF >= 20 % : amorcer d’emblée une statine de haute intensité (atorvastatine 40–80 mg ou rosuvastatine 20–40 mg DIE; éviter les faibles doses initiales inefficaces selon INESSS 2025). SRF intermédiaire : intensité modérée ou haute selon seuil initial.",
+        "en": "ASCVD, FH, diabetes/CKD >= 50y, or FRS >= 20%: initiate high-intensity statin up front (atorvastatin 40–80 mg or rosuvastatin 20–40 mg daily; avoid sub-therapeutic low starting doses per INESSS 2025). Intermediate FRS: moderate-to-high intensity."
+      },
+      "stepAdjustment": {
+        "fr": "Optimiser d’abord jusqu’à la dose maximale tolérée de statine (ex. atorvastatine 80 mg ou rosuvastatine 40 mg si tolérée et sans contre-indication) avant d’ajouter un agent non statinique.",
+        "en": "Advance to maximally tolerated statin intensity (e.g., atorvastatin 80 mg or rosuvastatin 40 mg where safe) prior to adding non-statin agents."
+      },
+      "monitoringInterval": {
+        "fr": "Bilan lipidique à 4–12 semaines en MCV/haut risque/HF (facultatif en prévention primaire simple selon INESSS 2025).",
+        "en": "Repeat lipid panel at 4–12 weeks in ASCVD, FH, or high-risk settings (optional in uncomplicated primary prevention per INESSS 2025)."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Passer à l’algorithme d’intensification si seuils dépassés ou à l’algorithme SAMS en cas de douleurs musculaires.",
+        "en": "Transition to non-statin intensification if thresholds remain exceeded or to the SAMS pathway if muscle intolerance develops."
+      },
+      "citationRef": "inesss-pmn-hypolipemiants"
+    },
+    {
+      "id": "ascvd-and-fh-nonstatin-intensification",
+      "profile": {
+        "fr": "Escalation non statinique en MCV établie ou HF hors seuils (SCC 2021)",
+        "en": "CCS 2021 non-statin intensification in ASCVD or FH above thresholds"
+      },
+      "initialDose": {
+        "fr": "Sous statine maximale tolérée, si C-LDL >= 1,8 mmol/L (C-non-HDL >= 2,4 ou ApoB >= 0,70 g/L) en MCV — ou C-LDL >= 2,5 / baisse < 50 % en HF — ajouter l’ézétimibe 10 mg PO DIE.",
+        "en": "On maximally tolerated statin, if ASCVD LDL-C >= 1.8 mmol/L (non-HDL-C >= 2.4 or ApoB >= 0.70 g/L) — or FH LDL-C >= 2.5 / < 50% drop — add ezetimibe 10 mg PO daily."
+      },
+      "stepAdjustment": {
+        "fr": "Si les seuils restent dépassés sous statine + ézétimibe (notamment SCA < 52 sem., maladie polyvasculaire, MAP, IM récurrent, pontage, diabète, C-LDL >= 2,6, HF ou Lp(a) >= 120 nmol/L), ajouter un inhibiteur PCSK9 (évolocumab/alirocumab) ou l’inclisiran. Si TG 1,5–5,6 mmol/L en MCV ou diabète+risque -> ajouter l’icosapent éthyl 2 g BID.",
+        "en": "If thresholds persist on statin + ezetimibe (especially ACS < 52 wk, polyvascular disease, PAD, recurrent MI, CABG, diabetes, LDL >= 2.6, HeFH, or Lp(a) >= 120 nmol/L), add evolocumab, alirocumab, or inclisiran. If TG 1.5–5.6 mmol/L in ASCVD or diabetes+risk -> add icosapent ethyl 2 g BID."
+      },
+      "monitoringInterval": {
+        "fr": "Contrôler le bilan lipidique 4–12 semaines après l’ajout d’ézétimibe ou de modulateur PCSK9.",
+        "en": "Recheck lipid panel 4–12 weeks after adding ezetimibe or initiating PCSK9-directed therapy."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Orienter vers le médecin traitant ou spécialiste pour initier un anti-PCSK9/inclisiran et remplir les critères d’exception RAMQ.",
+        "en": "Coordinate with treating physician or lipid/cardiology specialist for PCSK9i/inclisiran prescribing and RAMQ exception documentation."
+      },
+      "citationRef": "ccs-2021-dyslipidemia"
+    },
+    {
+      "id": "sams-dechallenge-rechallenge-pathway",
+      "profile": {
+        "fr": "Prise en charge des symptômes musculaires associés aux statines (SAMS)",
+        "en": "Management algorithm for statin-associated muscle symptoms (SAMS)"
+      },
+      "initialDose": {
+        "fr": "Évaluer la probabilité (symétrie proximale, apparition <= 3 mois, indice SAMS-CI), exclure les facteurs confondants (TSH, exercice intense, interactions CYP3A4/OATP1B1) et doser la CK. En l’absence de rhabdomyolyse ou CK > 10x LSN, suspendre la statine 2–4 semaines jusqu’à disparition des symptômes.",
+        "en": "Assess clinical likelihood (bilateral proximal symmetry, onset <= 3 months, SAMS-CI), exclude confounders (TSH, intense exercise, CYP/OATP interactions), and check CK. Absent rhabdomyolysis or CK > 10x ULN, hold statin for a 2–4 week washout until symptoms resolve."
+      },
+      "stepAdjustment": {
+        "fr": "Réintroduire à dose plus faible de la même statine ou changer vers rosuvastatine, pravastatine ou fluvastatine. Si la prise quotidienne échoue, tenter un schéma intermittent (rosuvastatine 5 mg 2–3x/sem ou atorvastatine 20 mg aux 2 jours). Note : les preuves sur la CoQ10 demeurent conflictuelles.",
+        "en": "Rechallenge at a lower dose or switch to rosuvastatin, pravastatin, or fluvastatin. If daily dosing fails, trial intermittent dosing (rosuvastatin 5 mg 2–3x/week or atorvastatin 20 mg q48h). Note: CoQ10 supplementation shows inconsistent efficacy vs structured rechallenge."
+      },
+      "monitoringInterval": {
+        "fr": "Réévaluer les symptômes à 2–6 semaines post-réintroduction puis contrôler les lipides à 6–12 semaines.",
+        "en": "Reassess muscle tolerance at 2–6 weeks post-rechallenge and check lipid panel at 6–12 weeks."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Ne JAMAIS réintroduire après une rhabdomyolyse; si >= 2 statines échouent (dont prise intermittente), documenter l’intolérance vraie et traiter par ézétimibe +/- avis médical pour anti-PCSK9.",
+        "en": "NEVER rechallenge after rhabdomyolysis; if >= 2 statins fail (including intermittent dosing), document true statin intolerance and transition to ezetimibe +/- physician referral for PCSK9i."
+      },
+      "citationRef": "sams-ci-rosenson-2017"
+    },
+    {
+      "id": "severe-htg-and-pl67-exclusions",
+      "profile": {
+        "fr": "Hypertriglycéridémie >= 10 mmol/L et limites d’autonomie (PL 67 / INESSS)",
+        "en": "Severe hypertriglyceridemia >= 10 mmol/L and Bill 67 / INESSS referral boundaries"
+      },
+      "initialDose": {
+        "fr": "Devant TG >= 10,0 mmol/L : instaurer immédiatement une diète très pauvre en lipides/sucres et l’arrêt complet de l’alcool, et coordonner le fénofibrate le jour même.",
+        "en": "For TG >= 10.0 mmol/L: initiate immediate strict low-fat/low-sugar diet plus complete alcohol abstinence, and arrange same-day medical initiation of fenofibrate."
+      },
+      "stepAdjustment": {
+        "fr": "Sous PMN INESSS / PL 67, le pharmacien ajuste statines et ézétimibe chez l’adulte (>= 18 ans) selon diagnostic préalable ou ordonnance active; toute autre classe ou exclusion requiert une collaboration médicale.",
+        "en": "Under INESSS lipid PMN / Bill 67, pharmacists manage adult (>= 18y) statins and ezetimibe with prior diagnosis or collective order; other classes and exclusions require physician coordination."
+      },
+      "monitoringInterval": {
+        "fr": "Contrôler TG, créatinine et ALT à 4–12 semaines lors de l’instauration d’un fibrate.",
+        "en": "Check fasting TG, creatinine, and ALT within 4–12 weeks after initiating fenofibrate."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Exclusions imposant une référence : âge < 18 ans, grossesse/allaitement, hépatopathie active ou ALT > 3x LSN, CK > 10x LSN, HF complexe, TG >= 10 mmol/L ou amorce d’anti-PCSK9/inclisiran.",
+        "en": "Mandatory medical exclusions: age < 18 years, pregnancy/lactation, active liver disease or ALT > 3x ULN, CK > 10x ULN, complex FH, TG >= 10 mmol/L, or PCSK9i/inclisiran initiation."
+      },
+      "citationRef": "opq-pl67-guide"
+    }
+  ],
+  "doseStepLadder": [
+    {
+      "currentDose": "Low-intensity statin",
+      "nextStepUp": "Moderate-intensity statin (e.g., Atorvastatin 10–20 mg or Rosuvastatin 5–10 mg)",
+      "context": "intensity-escalation",
+      "note": {
+        "fr": "Éviter d’amorcer à faible intensité sauf tolérance/SAMS; viser directement l’intensité thérapeutique.",
+        "en": "Avoid low-intensity initiation unless SAMS/frailty; start directly at target intensity."
+      }
+    },
+    {
+      "currentDose": "Atorvastatin 10–20 mg/day",
+      "nextStepUp": "Atorvastatin 40 mg/day -> 80 mg/day",
+      "context": "high-intensity-statin-escalation",
+      "note": {
+        "fr": "Passage en haute intensité (>= 50 % baisse C-LDL); 40 -> 80 mg n’apporte que ~6 % de baisse additionnelle.",
+        "en": "Escalation to high intensity (>= 50% LDL-C drop); 40 -> 80 mg adds ~6% incremental lowering."
+      }
+    },
+    {
+      "currentDose": "Rosuvastatin 5–10 mg/day",
+      "nextStepUp": "Rosuvastatin 20 mg/day -> 40 mg/day",
+      "context": "high-intensity-statin-escalation",
+      "note": {
+        "fr": "Vérifier DFGe >= 30 mL/min et absence d’origine asiatique ou d’interaction OATP1B1 avant 40 mg.",
+        "en": "Confirm eGFR >= 30 mL/min, non-Asian ancestry, and no OATP1B1 inhibitors before 40 mg."
+      }
+    },
+    {
+      "currentDose": "Maximally tolerated statin (thresholds unmet)",
+      "nextStepUp": "Add Ezetimibe 10 mg PO daily",
+      "context": "non-statin-step-1",
+      "note": {
+        "fr": "Si C-LDL >= 1,8 (MCV), >= 2,0 (diabète/MRC/haut risque) ou >= 2,5 (HF).",
+        "en": "Add when LDL-C >= 1.8 (ASCVD), >= 2.0 (diabetes/CKD/high risk), or >= 2.5 mmol/L (FH)."
+      }
+    },
+    {
+      "currentDose": "Max statin + Ezetimibe 10 mg (ASCVD/FH unmet)",
+      "nextStepUp": "Add Evolocumab, Alirocumab, or Inclisiran",
+      "context": "non-statin-step-2-pcsk9",
+      "note": {
+        "fr": "Coordination médicale et demande de médicament d’exception RAMQ requises.",
+        "en": "Requires physician/specialist coordination and RAMQ exception authorization."
+      }
+    },
+    {
+      "currentDose": "Max statin (ASCVD or DM+risk, TG 1.5–5.6 mmol/L)",
+      "nextStepUp": "Add Icosapent ethyl 2 g PO BID with meals",
+      "context": "residual-tg-cardioprotection",
+      "note": {
+        "fr": "Recommandé même si C-LDL < 1,8 mmol/L; vérifier les critères d’exception RAMQ.",
+        "en": "Recommended even when LDL-C < 1.8 mmol/L; verify RAMQ exception criteria."
+      }
+    },
+    {
+      "currentDose": "SAMS washout complete (daily statin not tolerated)",
+      "nextStepUp": "Rosuvastatin 5 mg 2-3x/wk or Atorvastatin 20 mg q48h + Ezetimibe",
+      "context": "sams-intermittent-rechallenge",
+      "note": {
+        "fr": "Schéma intermittent possible grâce aux longues demi-vies (~14–19 h); compléter par ézétimibe si hors seuil.",
+        "en": "Intermittent dosing leverages long half-lives (~14–19 h); add ezetimibe if lipid targets remain unmet."
+      }
+    }
+  ],
+  "monitoringSchedule": [
+    {
+      "id": "baseline-pre-initiation-panel",
+      "phase": {
+        "fr": "Bilan de base avant initiation (< 3 à 12 mois)",
+        "en": "Baseline pre-initiation screening (< 3 to 12 months prior)"
+      },
+      "parameters": {
+        "fr": "Bilan lipidique (non à jeun ou à jeun si TG > 4,5; inclure C-non-HDL et ApoB si TG > 1,5), Lp(a) une fois à vie, ALT, créatinine/DFGe, HbA1c et TSH. CK de base uniquement si antécédent personnel/familial d’intolérance ou haut risque de myopathie.",
+        "en": "Lipid panel (non-fasting or fasting if TG > 4.5; include non-HDL-C and ApoB if TG > 1.5), once-in-a-lifetime Lp(a), ALT, SCr/eGFR, HbA1c, and TSH. Baseline CK only if personal/family statin-intolerance history or high myopathy risk."
+      },
+      "interval": {
+        "fr": "Dans les 3 mois précédant l’amorce (HbA1c/TSH acceptées dans les 12 derniers mois).",
+        "en": "Within 3 months prior to initiation (HbA1c/TSH acceptable within past 12 months)."
+      },
+      "actionThresholds": {
+        "fr": "Reporter la statine si ALT > 3x LSN, grossesse ou hypothyroïdie franche non corrigée (corriger la TSH pour limiter le risque de myalgie).",
+        "en": "Defer statin if ALT > 3x ULN, pregnancy, or uncorrected overt hypothyroidism (treat hypothyroidism to lower myalgia risk)."
+      },
+      "citationRef": "inesss-pmn-hypolipemiants"
+    },
+    {
+      "id": "post-initiation-titration-4-12wk",
+      "phase": {
+        "fr": "Réévaluation post-amorce ou post-ajustement",
+        "en": "Post-initiation or post-titration follow-up"
+      },
+      "parameters": {
+        "fr": "Bilan lipidique (C-LDL, C-non-HDL, ApoB si TG > 1,5 mmol/L) et adhésion; créatinine + ALT à 3 et 6 mois si un fibrate a été amorcé.",
+        "en": "Lipid panel (LDL-C, non-HDL-C, ApoB if TG > 1.5 mmol/L) and adherence check; SCr plus ALT at 3 and 6 months if fenofibrate initiated."
+      },
+      "interval": {
+        "fr": "4 à 12 semaines (souvent 6–8 sem.) après amorce ou changement en MCV/haut risque/HF. Note INESSS 2025 : contrôle post-initiation facultatif en prévention primaire simple.",
+        "en": "4 to 12 weeks (typically 6–8 wk) after starting or adjusting in ASCVD, FH, or high-risk settings. Per INESSS 2025, routine repeat lipids are optional in uncomplicated primary prevention."
+      },
+      "actionThresholds": {
+        "fr": "Si seuil dépassé (MCV >= 1,8 / DM >= 2,0 / HF >= 2,5) : vérifier l’observance, optimiser l’intensité de statine ou ajouter l’ézétimibe.",
+        "en": "If above threshold (ASCVD >= 1.8 / DM >= 2.0 / FH >= 2.5): check adherence, optimize statin intensity, or add ezetimibe."
+      },
+      "citationRef": "ccs-2021-dyslipidemia"
+    },
+    {
+      "id": "symptom-driven-ck-alt-testing",
+      "phase": {
+        "fr": "Surveillance ciblée sur symptômes (CK et ALT)",
+        "en": "Symptom-driven safety testing (CK and ALT)"
+      },
+      "parameters": {
+        "fr": "CK sérique (et créatinine/bandelette urinaire) si myalgie ou faiblesse nouvelle; ALT/bilirubine si ictère, fatigue inhabituelle, urines foncées ou douleur HCD.",
+        "en": "Serum CK (plus SCr/urinalysis) if new myalgia or weakness; ALT/bilirubin if jaundice, malaise, dark urine, or RUQ abdominal pain."
+      },
+      "interval": {
+        "fr": "Dès l’apparition des symptômes (éviter les dosages systématiques de CK ou d’ALT chez le patient asymptomatique selon SCC/INESSS/Choisir avec soin).",
+        "en": "Promptly upon symptom onset (do NOT order routine asymptomatic CK or ALT monitoring per CCS, INESSS, and Choosing Wisely stewardship)."
+      },
+      "actionThresholds": {
+        "fr": "CK > 10x LSN ou urines foncées -> arrêt immédiat et 911/urgence; CK 5–10x LSN ou myalgie intolérable -> suspendre et rechercher causes non statiniques (hypothyroïdie, trauma, effort intense, infection); ALT > 3x LSN -> suspendre et référer.",
+        "en": "CK > 10x ULN or dark urine -> stop immediately and refer to ED/911; CK 5–10x ULN or intolerable symptoms -> hold and rule out non-statin CK rises (hypothyroidism, trauma, strenuous exercise, infection); ALT > 3x ULN -> withhold and refer."
+      },
+      "citationRef": "cwc-cardiology"
+    },
+    {
+      "id": "chronic-maintenance-monitoring",
+      "phase": {
+        "fr": "Suivi chronique de maintien",
+        "en": "Long-term chronic maintenance"
+      },
+      "parameters": {
+        "fr": "Observance, interactions médicamenteuses (macrolides, azolés, inhibiteurs calciques, ciclosporine), profil métabolique (HbA1c, PA) et bilan lipidique annuel au besoin.",
+        "en": "Adherence, CYP3A4/OATP1B1 drug-interaction screening, cardiometabolic risk check (HbA1c, BP), and annual lipid panel when clinically indicated."
+      },
+      "interval": {
+        "fr": "Aux 6 à 12 mois (sans répéter inutilement le bilan chez le patient stable à cible).",
+        "en": "Every 6 to 12 months (avoiding low-value frequent repeat panels once stable at target)."
+      },
+      "actionThresholds": {
+        "fr": "Réévaluer le schéma devant tout nouvel événement cardiovasculaire, baisse d’adhésion ou nouvelle interaction médicamenteuse majeure.",
+        "en": "Reassess therapy upon any new CV event, declining adherence, or introduction of a major interacting medication."
+      },
+      "citationRef": "cwc-cardiology"
+    }
+  ],
+  "specialPopulations": [
+    {
+      "id": "pregnancy-and-breastfeeding",
+      "population": {
+        "fr": "Grossesse, projet de conception et allaitement",
+        "en": "Pregnancy, preconception planning, and lactation"
+      },
+      "recommendations": {
+        "fr": "Cesser statines, ézétimibe, anti-PCSK9 et fibrates avant la conception (ou dès la grossesse confirmée) et durant tout l’allaitement. Si un traitement hypolipémiant demeure indispensable (ex. HF sévère), utiliser uniquement un séquestrant des acides biliaires (cholestyramine ou colésévélam).",
+        "en": "Discontinue statins, ezetimibe, PCSK9i, and fibrates prior to conception (or upon pregnancy confirmation) and throughout lactation. If active LDL lowering remains essential (e.g., severe FH), use non-absorbed bile acid sequestrants (cholestyramine or colesevelam)."
+      },
+      "cautionsAndExclusions": {
+        "fr": "L’exposition involontaire précoce aux statines entraîne un faible risque tératogène (mise à jour FDA 2021 : rares exceptions spécialisées possibles en HF homozygote/MCV très grave), mais l’allaitement sous statine reste contre-indiqué. Exclusion PL 67.",
+        "en": "Unintended early-pregnancy statin exposure carries low malformation risk (FDA 2021 update recognizes rare specialist exceptions in HoFH or extreme ASCVD risk), yet breastfeeding on statins remains contraindicated. Outside autonomous pharmacist scope."
+      },
+      "citationRef": "fda-statin-pregnancy-2021"
+    },
+    {
+      "id": "ckd-and-dialysis",
+      "population": {
+        "fr": "Maladie rénale chronique (MRC) et dialyse chronique",
+        "en": "Chronic kidney disease (CKD) and maintenance dialysis"
+      },
+      "recommendations": {
+        "fr": "En MRC non dialysée >= 50 ans (DFGe < 60 ou RAC >= 3 mg/mmol), initier une statine ou statine + ézétimibe (KDIGO/CCS). Privilégier l’atorvastatine (sans ajustement rénal) ou plafonner la rosuvastatine (<= 10–20 mg si DFGe < 30).",
+        "en": "In non-dialysis CKD age >= 50y (eGFR < 60 or ACR >= 3 mg/mmol), start a statin or statin + ezetimibe (KDIGO/CCS). Prefer atorvastatin (no renal cap) or cap rosuvastatin (<= 10–20 mg when eGFR < 30 mL/min)."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Ne PAS amorcer de statine de novo en hémodialyse chronique (essais 4D/AURORA négatifs), mais poursuivre si le patient la prenait déjà avant la dialyse. Réduire le fénofibrate à 48 mg si DFGe 30–59 et proscrire si DFGe < 30.",
+        "en": "Do NOT initiate de novo statin therapy in prevalent chronic hemodialysis patients (4D/AURORA neutral), though continuing pre-existing statins is reasonable. Cap fenofibrate at 48 mg if eGFR 30–59 and contraindicate if < 30."
+      },
+      "citationRef": "kdigo-ckd-lipids-2013"
+    },
+    {
+      "id": "older-adults-over-75",
+      "population": {
+        "fr": "Personnes âgées (> 75–80 ans) et aînés fragiles",
+        "en": "Older adults (> 75–80 years) and frail seniors"
+      },
+      "recommendations": {
+        "fr": "En prévention secondaire (MCV établie), poursuivre ou amorcer une statine si tolérée car le bénéfice sur les événements ischémiques persiste. En prévention primaire > 75 ans (hors validité du SRF), décider au cas par cas selon espérance de vie, fragilité et valeurs du patient.",
+        "en": "In established ASCVD, continue or initiate statin therapy when tolerated as MACE benefits persist. In primary prevention > 75 years (beyond validated FRS limits), apply shared decision-making weighing frailty, life expectancy, and patient goals."
+      },
+      "cautionsAndExclusions": {
+        "fr": "L’âge > 75–80 ans accroît la vulnérabilité aux SAMS et aux interactions médicamenteuses; envisager la déprescription en prévention primaire devant une fragilité avancée ou un pronostic limité (Choisir avec soin / RUSHGQ).",
+        "en": "Age > 75–80 raises SAMS and polypharmacy interaction risk; consider deprescribing primary-prevention statins in advanced frailty or limited life expectancy (Choosing Wisely)."
+      },
+      "citationRef": "cwc-cardiology"
+    },
+    {
+      "id": "hepatic-impairment-and-masld",
+      "population": {
+        "fr": "Maladie hépatique chronique et stéatose métabolique (MASLD)",
+        "en": "Chronic liver disease and metabolic dysfunction-associated steatotic liver disease (MASLD)"
+      },
+      "recommendations": {
+        "fr": "Une stéatose hépatique compensée ou cirrhose compensée (Child-Pugh A) avec transaminases < 3x LSN n’est PAS une contre-indication aux statines; le traitement protège contre la mortalité cardiovasculaire majeure dans cette population.",
+        "en": "Compensated MASLD/NAFLD or compensated cirrhosis (Child-Pugh A) with transaminases < 3x ULN is NOT a contraindication to statin therapy; statins safely reduce elevated CV morbidity in these patients."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Contre-indication stricte en hépatite aiguë, cirrhose décompensée ou élévation inexpliquée persistante de l’ALT > 3x LSN; éviter également l’ézétimibe et les fibrates en insuffisance hépatique modérée à sévère.",
+        "en": "Strictly contraindicated in acute hepatitis, decompensated cirrhosis, or persistent unexplained ALT > 3x ULN; also avoid ezetimibe and fibrates in moderate-to-severe hepatic impairment."
+      },
+      "citationRef": "ccs-2021-dyslipidemia"
+    },
+    {
+      "id": "fh-and-asian-ancestry",
+      "population": {
+        "fr": "Hypercholestérolémie familiale et patients d’origine asiatique",
+        "en": "Familial hypercholesterolemia (FH) and patients of Asian ancestry"
+      },
+      "recommendations": {
+        "fr": "HF : amorcer tôt une statine de haute intensité + ézétimibe et orienter vers un anti-PCSK9 si C-LDL >= 2,5 mmol/L (ou baisse < 50 %). Origine asiatique : amorcer la rosuvastatine à 5 mg/jour en raison d’une exposition plasmatique doublée.",
+        "en": "FH: start high-intensity statin early, add ezetimibe, and refer for PCSK9i if LDL-C >= 2.5 mmol/L or < 50% drop. Asian ancestry: initiate rosuvastatin at 5 mg daily due to ~2-fold higher systemic exposure."
+      },
+      "cautionsAndExclusions": {
+        "fr": "La dose de rosuvastatine 40 mg/jour est contre-indiquée chez les patients d’origine asiatique en raison du risque accru de myopathie; préférer l’atorvastatine ou l’ajout d’ézétimibe si une intensité supérieure est requise.",
+        "en": "Rosuvastatin 40 mg/day is contraindicated in patients of Asian ancestry due to heightened myopathy risk; use atorvastatin or add ezetimibe when greater LDL-C lowering is needed."
+      },
+      "citationRef": "ccs-fh-2018"
+    }
+  ],
+  "nonPharmacologicAndCounseling": [
+    {
+      "id": "mediterranean-portfolio-dash-nutrition",
+      "topic": {
+        "fr": "Diète méditerranéenne, Portfolio, DASH et remplacement des gras saturés",
+        "en": "Mediterranean, Portfolio, and DASH dietary patterns and fat quality"
+      },
+      "guidance": {
+        "fr": "Privilégier la diète méditerranéenne (huile d’olive/canola, légumes >= 5 portions/j, grains entiers >= 3 portions/j, légumineuses, poissons gras, noix >= 30 g/j) et les composantes Portfolio (stérols végétaux ~2 g/j, fibres solubles visqueuses 10–20 g/j comme avoine, orge et psyllium, protéines végétales/soya). Remplacer les gras saturés et éliminer les gras trans.",
+        "en": "Adopt a Mediterranean pattern (olive/canola oil, vegetables/fruit >= 5 servings/day, whole grains >= 3/day, legumes, fatty fish, nuts >= 30 g/day) and Portfolio elements (~2 g/day plant sterols, 10–20 g/day viscous soluble fiber such as oats, barley, psyllium, plus plant/soy proteins). Replace saturated fats with polyunsaturated/monounsaturated fats and avoid trans fats."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Diète méditerranéenne : ~28–30 % de baisse relative des MACE; diète Portfolio : baisse du C-LDL de ~10–30 % (fibres solubles ~5–10 %, phytostérols ~6–12 %, noix ~5–7 %).",
+        "en": "Mediterranean diet: ~28–30% relative MACE reduction; Portfolio diet: ~10–30% LDL-C drop (viscous fiber ~5–10%, plant sterols ~6–12%, nuts ~5–7%)."
+      },
+      "citationRef": "portfolio-diet-meta-2018"
+    },
+    {
+      "id": "triglyceride-diet-and-alcohol-counseling",
+      "topic": {
+        "fr": "Mesures diététiques ciblant les triglycérides et l’alcool",
+        "en": "Lifestyle interventions for hypertriglyceridemia and alcohol moderation"
+      },
+      "guidance": {
+        "fr": "En cas d’hypertriglycéridémie, réduire fortement les sucres ajoutés, boissons sucrées et glucides raffinés, privilégier un faible indice glycémique et limiter l’alcool (abstinence complète exigée si TG >= 10,0 mmol/L avec diète très pauvre en lipides). Les acides gras oméga-3 marins (2–4 g/j) abaissent les TG mais ne remplacent pas l’icosapent éthyl pour les issues CV.",
+        "en": "For elevated triglycerides, cut added sugars, sweetened beverages, and refined carbohydrates, favor low-glycemic-index whole foods, and limit alcohol (complete abstinence plus very-low-fat diet if TG >= 10.0 mmol/L). Dietary/OTC marine omega-3s (2–4 g/day) lower TG by 25–30% but do not substitute for prescription icosapent ethyl."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Réponse rapide des triglycérides en 2 à 6 semaines lors du retrait de l’alcool et des sucres simples (perte de 5–10 % du poids -> baisse TG jusqu’à ~20–30 %).",
+        "en": "Triglycerides respond within 2–6 weeks of removing excess alcohol and simple sugars (5–10% weight loss lowers TG by ~20–30% and LDL-C up to ~10%)."
+      },
+      "citationRef": "ccs-2021-dyslipidemia"
+    },
+    {
+      "id": "exercise-weight-smoking-cessation",
+      "topic": {
+        "fr": "Activité physique régulière, gestion pondérale et cessation tabagique",
+        "en": "Physical activity, healthy weight, and proactive smoking cessation"
+      },
+      "guidance": {
+        "fr": "Viser >= 150 minutes/semaine d’activité aérobique d’intensité modérée à vigoureuse (par blocs >= 10 minutes, ~15 MET-h/sem) plus >= 2 séances de renforcement musculaire par semaine, un sommeil adéquat (6–8 h) et un accompagnement actif d’abandon du tabac (substituts nicotiniques, varénicline ou bupropion selon PL 67).",
+        "en": "Target >= 150 minutes/week of moderate-to-vigorous aerobic activity (in >= 10 min bouts, ~15 MET-h/week) plus >= 2 resistance training sessions weekly, adequate sleep, and proactive smoking cessation support (NRT, varenicline, or bupropion)."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "L’exercice régulier réduit l’incidence des MCV de 20–30 % et hausse le HDL de 5–10 %; l’arrêt du tabac élève le HDL et réduit nettement la mortalité CV.",
+        "en": "Regular exercise lowers CV events by 20–30% and boosts HDL-C 5–10%; smoking cessation raises HDL-C and substantially cuts CV mortality."
+      },
+      "citationRef": "ccs-2021-dyslipidemia"
+    },
+    {
+      "id": "statin-timing-and-nocebo-education",
+      "topic": {
+        "fr": "Horaire d’administration, adhésion et gestion de l’effet nocébo",
+        "en": "Dosing time counseling, adherence, and addressing nocebo expectations"
+      },
+      "guidance": {
+        "fr": "Prendre l’atorvastatine et la rosuvastatine à toute heure fixe de la journée (avec ou sans repas); prendre la simvastatine et la fluvastatine IR le soir au coucher. Expliquer que les courbatures légères transitoires sont fréquentes (effet nocébo courant) et indiquer clairement quand cesser et consulter (myalgies intenses, faiblesse, urines foncées).",
+        "en": "Take atorvastatin and rosuvastatin at any consistent time of day (with or without food); take simvastatin and fluvastatin IR in the evening. Counsel transparently on mild aches vs nocebo expectations and give clear red-flag stop rules (severe diffuse pain, weakness, dark urine)."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Favorise la persistance thérapeutique à long terme (la majorité des patients intolérants tolèrent une réintroduction ou une rotation structurée).",
+        "en": "Supports long-term persistence; over half of patients reporting mild SAMS tolerate rechallenge or structured statin rotation."
+      },
+      "citationRef": "eas-sams-consensus-2015"
+    }
+  ],
+  "publicPatientResources": [
+    {
+      "id": "coeuretavc-cholesterol-fr",
+      "authority": "Fondation des maladies du cœur et de l’AVC (Cœur + AVC)",
+      "title": {
+        "fr": "Taux élevé de cholestérol — Facteurs de risque, dépistage et gestion",
+        "en": "High Cholesterol — Risk Factors and Management (French Guide)"
+      },
+      "url": "https://www.coeuretavc.ca/maladies-du-coeur/risque-et-prevention/affections-qui-sont-des-facteurs-de-risque/taux-eleve-de-cholesterol"
+    },
+    {
+      "id": "heartandstroke-cholesterol-en",
+      "authority": "Heart & Stroke Foundation of Canada",
+      "title": {
+        "fr": "Taux élevé de cholestérol — Fiche patient (anglais)",
+        "en": "High Cholesterol — Prevention, Testing, and Management"
+      },
+      "url": "https://www.heartandstroke.ca/heart-disease/risk-and-prevention/condition-risk-factors/high-cholesterol"
+    },
+    {
+      "id": "heartandstroke-manage-cholesterol-pdf-fr",
+      "authority": "Cœur + AVC",
+      "title": {
+        "fr": "Brochure : Prendre en charge son taux de cholestérol (PDF français)",
+        "en": "How to Manage Your Cholesterol Brochure (French PDF)"
+      },
+      "url": "https://www.heartandstroke.ca/-/media/pdf-files/canada/heart/how-to-manage-your-cholesterol-fr.ashx"
+    },
+    {
+      "id": "heartandstroke-manage-cholesterol-pdf-en",
+      "authority": "Heart & Stroke Foundation of Canada",
+      "title": {
+        "fr": "Brochure : Prendre en charge son taux de cholestérol (PDF anglais)",
+        "en": "How to Manage Your Cholesterol Brochure (English PDF)"
+      },
+      "url": "https://www.heartandstroke.ca/-/media/pdf-files/canada/heart/how-to-manage-your-cholesterol-en.ashx"
+    },
+    {
+      "id": "inesss-statin-followup-fr",
+      "authority": "INESSS",
+      "title": {
+        "fr": "Feuille de suivi pour le patient — Prise de statine et risque cardiovasculaire",
+        "en": "Patient Follow-Up Sheet — Statin Therapy and Cardiovascular Risk (French PDF)"
+      },
+      "url": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Rapports/Medicaments/Statine_Feuille-suivi-Interactive_.pdf"
+    },
+    {
+      "id": "canada-food-guide-fr",
+      "authority": "Santé Canada",
+      "title": {
+        "fr": "Guide alimentaire canadien — Alimentation saine et choix de lipides",
+        "en": "Canada’s Food Guide — Healthy Eating and Fat Choices (French)"
+      },
+      "url": "https://www.canada.ca/fr/sante-canada/services/guide-alimentaire.html"
+    },
+    {
+      "id": "canada-food-guide-en",
+      "authority": "Health Canada",
+      "title": {
+        "fr": "Guide alimentaire canadien (anglais)",
+        "en": "Canada’s Food Guide — Heart-Healthy Nutrition"
+      },
+      "url": "https://www.canada.ca/en/health-canada/services/food-guide.html"
+    },
+    {
+      "id": "canada-fats-nutrition-en",
+      "authority": "Health Canada",
+      "title": {
+        "fr": "Santé Canada — Les lipides : gras saturés, trans et insaturés (anglais)",
+        "en": "Health Canada — Dietary Fats: Saturated, Trans, and Unsaturated Fats"
+      },
+      "url": "https://www.canada.ca/en/health-canada/services/nutrients/fats.html"
+    },
+    {
+      "id": "choisiravecsoin-cardiologie-fr",
+      "authority": "Choisir avec soin",
+      "title": {
+        "fr": "Recommandations en cardiologie — Examens et traitements pertinents",
+        "en": "Choosing Wisely Canada Cardiology Recommendations (French)"
+      },
+      "url": "https://choisiravecsoin.org/recommendation/cardiologie/"
+    }
+  ],
+  "externalCatalogRefs": [
+    "sante-canada-base-de-donnees-sur-les-produits-pharmaceutiques-dpd",
+    "ramq-portail-pharmaciens-et-listes-des-medicaments",
+    "inesss-protocole-medical-national-hypolipemiants",
+    "inesss-pmn-ordonnances-associees",
+    "diabetes-canada-clinical-practice-guidelines",
+    "societe-canadienne-de-cardiologie-ccs-guidelines",
+    "ccs-dyslipidemie-2022-pocket-guide",
+    "rushgq-regroupement-des-unites-de-soins-pharmaceutiques-en-geriatrie",
+    "opq-ordre-des-pharmaciens-du-quebec",
+    "opq-pratique-professionnelle"
+  ]
+}

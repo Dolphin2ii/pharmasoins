@@ -3,16 +3,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateClinicalProtocol, validateRamqCodeCatalog } from '../clinical/shared/protocols.mjs';
+import { validateClinicalGuideline } from '../clinical/shared/guidelines.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 /**
- * Validate all protocol condition JSON files and protocols/ramq-codes.json under root.
+ * Validate all protocol condition JSON files, clinical guidelines, and protocols/ramq-codes.json under root.
  */
 export function validateAllProtocols({ root = ROOT } = {}) {
   const condDir = path.join(root, 'protocols', 'conditions');
+  const guideDir = path.join(root, 'protocols', 'guidelines');
   const ramqPath = path.join(root, 'protocols', 'ramq-codes.json');
-  const report = { ok: true, conditionFiles: 0, ramqCodes: 0, errors: [] };
+  const report = { ok: true, conditionFiles: 0, guidelineFiles: 0, ramqCodes: 0, errors: [] };
 
   if (fs.existsSync(condDir)) {
     const files = fs.readdirSync(condDir).filter((f) => f.endsWith('.json')).sort();
@@ -29,6 +31,25 @@ export function validateAllProtocols({ root = ROOT } = {}) {
       } catch (err) {
         report.ok = false;
         report.errors.push({ file: `protocols/conditions/${file}`, errors: [err.message] });
+      }
+    }
+  }
+
+  if (fs.existsSync(guideDir)) {
+    const files = fs.readdirSync(guideDir).filter((f) => f.endsWith('.json') && !f.endsWith('.template.json')).sort();
+    for (const file of files) {
+      report.guidelineFiles += 1;
+      const full = path.join(guideDir, file);
+      try {
+        const parsed = JSON.parse(fs.readFileSync(full, 'utf8'));
+        const res = validateClinicalGuideline(parsed);
+        if (!res.ok) {
+          report.ok = false;
+          report.errors.push({ file: `protocols/guidelines/${file}`, errors: res.errors });
+        }
+      } catch (err) {
+        report.ok = false;
+        report.errors.push({ file: `protocols/guidelines/${file}`, errors: [err.message] });
       }
     }
   }

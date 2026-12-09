@@ -1,0 +1,2495 @@
+{
+  "schemaVersion": "pharmasoins-guideline-v1",
+  "id": "hypertension-arterielle",
+  "title": {
+    "fr": "Ligne directrice clinique — Évaluation et prise en charge de l’hypertension artérielle",
+    "en": "Clinical Practice Guideline — Adult Hypertension Assessment and Pharmacotherapy"
+  },
+  "conditionName": {
+    "fr": "Hypertension artérielle primaire, résistante et populations particulières",
+    "en": "Primary, resistant, and special-population arterial hypertension"
+  },
+  "clinicalDomains": [
+    "cardiologie",
+    "nephrologie",
+    "maladies-chroniques",
+    "perinatalite",
+    "geriatrie"
+  ],
+  "relatedProtocolIds": [
+    "chronic-hypertension-arterielle"
+  ],
+  "framework": "chronic-guideline",
+  "verificationStatus": "community-proposed",
+  "effectiveDate": "2026-12-08",
+  "summary": {
+    "fr": "Synthèse clinique bilingue de référence sur l’hypertension artérielle adulte : seuils diagnostiques (MPAC-OS, MPAC, MPAD, MAPA) et mise à jour 2025, cibles stratifiées selon le risque (SPRINT, diabète, fragilité), classes antihypertensives canadiennes, équivalences posologiques, interactions (SRAA, hyperkaliémie, lithium, CYP3A4, SADMANS), algorithmes de titration, grossesse/allaitement, gériatrie (Beers/STOPP) et conseils DASH/MPAD.",
+    "en": "Bilingual clean-room guideline for adult hypertension: diagnostic BP thresholds (AOBP, OBPM, HBPM, ABPM) including 2025 updates, risk-stratified targets (SPRINT, diabetes, frailty), Canadian drug classes, dose equivalences, drug interactions (RAAS, hyperkalemia, lithium, CYP3A4, SADMANS), titration pathways, pregnancy/lactation care, older-adult Beers/STOPP safety, and DASH/HBPM counseling."
+  },
+  "keywords": [
+    "hypertension arterielle",
+    "arterial hypertension",
+    "pression arterielle",
+    "blood pressure",
+    "mpac",
+    "aobp",
+    "mpad",
+    "hbpm",
+    "mapa",
+    "abpm",
+    "sprint",
+    "hypertension canada",
+    "sqha",
+    "inesss",
+    "ieca",
+    "acei",
+    "ara",
+    "arb",
+    "amlodipine",
+    "chlorthalidone",
+    "indapamide",
+    "perindopril",
+    "ramipril",
+    "candesartan",
+    "valsartan",
+    "spironolactone",
+    "labetalol",
+    "nifedipine xl",
+    "methyldopa",
+    "dash",
+    "sadmans",
+    "resistant hypertension",
+    "orthostatic hypotension",
+    "preeclampsia",
+    "pl67"
+  ],
+  "emergencyRouting": {
+    "emergencyNumber": "911",
+    "infoSanteNumber": "811",
+    "emergencyGuidance": {
+      "fr": "Appeler immédiatement le 911 ou diriger vers l’urgence en cas d’urgence hypertensive (TA >= 180/120 mmHg ou > 180/110 mmHg avec atteinte aiguë d’organe : douleur thoracique, œdème pulmonaire/dyspnée, déficit neurologique focal, AVC, céphalée brutale, insuffisance rénale aiguë, dissection aortique ou éclampsie/prééclampsie sévère >= 160/110 mmHg), ou d’hypotension grave avec syncope.",
+      "en": "Call 911 or transfer immediately to the emergency department for hypertensive emergency (BP >= 180/120 mmHg or > 180/110 mmHg with acute end-organ injury: chest pain, pulmonary edema/dyspnea, focal neurologic deficit, stroke, acute kidney injury, aortic dissection, or severe preeclampsia/eclampsia >= 160/110 mmHg) or severe hypotension with syncope."
+    },
+    "infoSanteGuidance": {
+      "fr": "En l’absence de drapeau rouge aigu d’atteinte d’organe ou de syncope, orienter vers Info-Santé 811 pour un triage infirmier hors des heures d’ouverture avant une réévaluation clinique ou pharmaceutique.",
+      "en": "When acute target-organ symptoms and syncope are absent, direct patients to Info-Santé 811 for after-hours nurse triage pending scheduled medical or pharmacist reassessment."
+    }
+  },
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Reconstructed clean-room in original bilingual prose from primary authorities: Hypertension Canada 2020 (PMID 32389335) and 2025 Primary Care CMAJ Guideline (PMID 40419299), INESSS PMN 628002, SQHA guides, SPRINT (PMID 26551272), SOGC 2022 Guideline 426 (PMID 35577426), PATHWAY-2 (PMID 26414968), CCS/CHFS HF (PMID 33827756), BedMed (PMID 40354045), Juraschek orthostasis meta-analysis (PMID 32909814), AGS Beers 2023 (PMID 37139824), Diabetes Canada, Health Canada DPD, NIH LactMed, and OPQ Bill 67 guide.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-08",
+    "reconstructedFromPrimarySources": true
+  },
+  "citations": [
+    {
+      "id": "hypertension-canada-2020",
+      "authority": "Hypertension Canada / Can J Cardiol",
+      "title": "Hypertension Canada's 2020 Comprehensive Guidelines (Rabi DM et al., Can J Cardiol 2020;36(5):596-624; PMID 32389335)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/32389335/",
+      "publishedDate": "2020-05-01"
+    },
+    {
+      "id": "hypertension-canada-2025",
+      "authority": "Hypertension Canada / CMAJ",
+      "title": "Hypertension Canada guideline for the diagnosis and treatment of hypertension in adults in primary care (Goupil R et al., CMAJ 2025;197(20):E549-E564; PMID 40419299)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/40419299/",
+      "publishedDate": "2025-05-26"
+    },
+    {
+      "id": "hypertension-canada-portal",
+      "authority": "Hypertension Canada",
+      "title": "Hypertension Canada — Clinical Practice Guidelines Portal",
+      "url": "https://hypertension.ca/guidelines",
+      "publishedDate": "2025-05-26"
+    },
+    {
+      "id": "inesss-pmn-hta",
+      "authority": "INESSS",
+      "title": "Protocole médical national N° 628002 — Ajustement et suivi de la médication antihypertensive",
+      "url": "https://www.inesss.qc.ca/thematiques/medicaments/protocoles-medicaux-nationaux-et-ordonnances-associees/hypertension-arterielle.html",
+      "publishedDate": "2026-08-01"
+    },
+    {
+      "id": "sqha-clinical-guides",
+      "authority": "SQHA",
+      "title": "Société québécoise d'hypertension artérielle — Publications et guides cliniques",
+      "url": "https://sqha2.hypertension.qc.ca/publications-2/",
+      "publishedDate": "2025-06-01"
+    },
+    {
+      "id": "sprint-trial-2015",
+      "authority": "NEJM / SPRINT Research Group",
+      "title": "A Randomized Trial of Intensive versus Standard Blood-Pressure Control (Wright JT Jr et al., N Engl J Med 2015;373(22):2103-2116; PMID 26551272)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/26551272/",
+      "publishedDate": "2015-11-26"
+    },
+    {
+      "id": "sogc-pregnancy-2022",
+      "authority": "SOGC / JOGC",
+      "title": "Guideline No. 426: Hypertensive Disorders of Pregnancy: Diagnosis, Prediction, Prevention, and Management (Magee LA et al., JOGC 2022;44(5):547-571.e1; PMID 35577426)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/35577426/",
+      "publishedDate": "2022-05-01"
+    },
+    {
+      "id": "pathway2-spironolactone-2015",
+      "authority": "The Lancet / PATHWAY-2",
+      "title": "Spironolactone versus placebo, bisoprolol, and doxazosin for drug-resistant hypertension (Williams B et al., Lancet 2015;386(10008):2059-2068; PMID 26414968)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/26414968/",
+      "publishedDate": "2015-11-21"
+    },
+    {
+      "id": "chen-thiazide-like-2015",
+      "authority": "Am J Hypertens / PubMed",
+      "title": "Cardioprotective Effect of Thiazide-Like Diuretics: A Meta-Analysis (Chen P et al., Am J Hypertens 2015;28(12):1453-1463; PMID 25926533)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/25926533/",
+      "publishedDate": "2015-12-01"
+    },
+    {
+      "id": "juraschek-orthostasis-2020",
+      "authority": "Ann Intern Med / PubMed",
+      "title": "Effects of Intensive Blood Pressure Treatment on Orthostatic Hypotension (Juraschek SP et al., Ann Intern Med 2021;174(1):58-68; PMID 32909814)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/32909814/",
+      "publishedDate": "2021-01-01"
+    },
+    {
+      "id": "bedmed-timing-2025",
+      "authority": "JAMA / Pragmatic Trials Collaborative",
+      "title": "Antihypertensive Medication Timing and Cardiovascular Events and Death: The BedMed Randomized Clinical Trial (Garrison SR et al., JAMA 2025; PMID 40354045)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/40354045/",
+      "publishedDate": "2025-05-12"
+    },
+    {
+      "id": "ccs-hf-update-2021",
+      "authority": "Canadian Cardiovascular Society",
+      "title": "CCS/CHFS Heart Failure Guidelines Update (McDonald M et al., Can J Cardiol 2021;37(4):531-546; PMID 33827756)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/33827756/",
+      "publishedDate": "2021-04-01"
+    },
+    {
+      "id": "diabetes-canada-cpg",
+      "authority": "Diabetes Canada",
+      "title": "Diabetes Canada Clinical Practice Guidelines — Chapter 26: Treatment of Hypertension and Vascular Protection",
+      "url": "https://guidelines.diabetes.ca/cpg/chapter26",
+      "publishedDate": "2024-01-01"
+    },
+    {
+      "id": "ags-beers-2023",
+      "authority": "American Geriatrics Society",
+      "title": "2023 Updated AGS Beers Criteria for Potentially Inappropriate Medication Use in Older Adults (J Am Geriatr Soc 2023;71(7):2052-2081; PMID 37139824)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/37139824/",
+      "publishedDate": "2023-07-01"
+    },
+    {
+      "id": "apes-orthostasis-2020",
+      "authority": "APES Québec",
+      "title": "Prise en charge du traitement de l'hypotension orthostatique de la personne âgée",
+      "url": "https://www.apesquebec.org/sites/default/files/services-membres/guides-outils/20200327_HTO.pdf",
+      "publishedDate": "2020-03-27"
+    },
+    {
+      "id": "health-canada-dpd",
+      "authority": "Health Canada",
+      "title": "Drug Product Database (DPD) — Authorized Canadian Antihypertensive Product Monographs",
+      "url": "https://health-products.canada.ca/dpd-bdpp/index-eng.jsp",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "lactmed-nih",
+      "authority": "NIH / NLM LactMed",
+      "title": "Drugs and Lactation Database (LactMed) — Antihypertensive Compatibility in Breastfeeding",
+      "url": "https://www.ncbi.nlm.nih.gov/books/NBK501922/",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "opq-pl67-guide",
+      "authority": "Ordre des pharmaciens du Québec",
+      "title": "Guide d'exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/",
+      "publishedDate": "2026-10-14"
+    }
+  ],
+  "diagnosticCriteria": [
+    {
+      "id": "bp-measurement-diagnostic-thresholds",
+      "category": "measurement-thresholds",
+      "title": {
+        "fr": "Seuils diagnostiques selon la méthode de mesure et mise à jour 2025",
+        "en": "Diagnostic BP thresholds by measurement modality and 2025 update"
+      },
+      "criteria": {
+        "fr": "Privilégier des mesures automatisées hors présence clinique ou ambulatoires pour confirmer l’HTA. L’actualisation 2025 en première ligne harmonise le seuil diagnostique standardisé à >= 130/80 mmHg tout en maintenant la confirmation hors clinique.",
+        "en": "Prefer automated unattended office or out-of-office measurements to confirm hypertension. The 2025 primary care update establishes a uniform standardized diagnostic threshold of >= 130/80 mmHg while retaining out-of-office confirmation."
+      },
+      "labThresholds": {
+        "fr": "Référentiel 2020 : MPAC-OS >= 135/85 mmHg; MPAC standard >= 140/90 mmHg (>= 130/80 si diabète); MPAD >= 135/85 mmHg; MAPA 24 h >= 130/80 mmHg et MAPA diurne >= 135/85 mmHg. Mise à jour 2025 : seuil unifié >= 130/80 mmHg sous technique validée.",
+        "en": "2020 framework: AOBP >= 135/85 mmHg; attended OBPM >= 140/90 mmHg (>= 130/80 in diabetes); 7-day HBPM >= 135/85 mmHg; 24-h ABPM >= 130/80 mmHg and awake ABPM >= 135/85 mmHg. 2025 update: unified >= 130/80 mmHg threshold with standardized technique."
+      },
+      "clinicalNotes": {
+        "fr": "En MPAC avec clinicien, effectuer au moins 3 lectures après 5 min de repos, écarter la 1re et calculer la moyenne des suivantes. En MPAD, calculer la moyenne sur 7 jours (2 lectures matin et soir) en retirant le jour 1.",
+        "en": "For attended OBPM, obtain >= 3 readings after 5 min quiet rest, discard the first, and average the remainder. For HBPM, take 2 morning and 2 evening readings over 7 days, discarding Day 1 before averaging."
+      },
+      "citationRef": "hypertension-canada-2025"
+    },
+    {
+      "id": "white-coat-vs-masked-hypertension",
+      "category": "ambulatory-phenotypes",
+      "title": {
+        "fr": "Hypertension du sarrau blanc versus hypertension masquée",
+        "en": "White-coat hypertension versus masked hypertension"
+      },
+      "criteria": {
+        "fr": "Une valeur élevée en clinique mais normale à l’extérieur (MAPA diurne < 135/85 ou MPAD < 135/85) traduit un phénomène du sarrau blanc; l’inverse (clinique normale avec charge hors clinique élevée) définit l’HTA masquée.",
+        "en": "Elevated clinic readings paired with normal out-of-office averages (awake ABPM < 135/85 or HBPM < 135/85) indicate white-coat hypertension; normal office BP with elevated HBPM/ABPM defines masked hypertension."
+      },
+      "clinicalNotes": {
+        "fr": "Le MAPA sur 24 heures offre la meilleure valeur prédictive cardiovasculaire; la MPAD standardisée sur 7 jours constitue l’alternative privilégiée si le MAPA est inaccessible ou mal toléré.",
+        "en": "24-hour ABPM carries the strongest cardiovascular prognostic accuracy; standardized 7-day HBPM is the preferred alternative when ABPM is unavailable or poorly tolerated."
+      },
+      "citationRef": "hypertension-canada-2020"
+    },
+    {
+      "id": "orthostatic-hypotension-and-hypoperfusion",
+      "category": "hypotension-orthostasis",
+      "title": {
+        "fr": "Hypotension générale et hypotension orthostatique",
+        "en": "Systemic hypotension and orthostatic hypotension"
+      },
+      "criteria": {
+        "fr": "L’hypotension générale est habituellement évoquée sous < 90/60 mmHg avec étourdissements, faiblesse ou présyncope. L’hypotension orthostatique correspond à une chute soutenue >= 20 mmHg de PAS ou >= 10 mmHg de PAD dans les 3 minutes suivant le passage couché (5 min) à debout.",
+        "en": "General hypotension typically reflects BP < 90/60 mmHg with dizziness, weakness, or presyncope. Orthostatic hypotension is defined as a sustained drop >= 20 mmHg SBP or >= 10 mmHg DBP within 3 minutes of standing from 5 min supine rest."
+      },
+      "clinicalNotes": {
+        "fr": "Une méta-analyse (Juraschek 2021) montre qu’un contrôle tensionnel intensif chronique réduit le risque d’HTO à long terme; l’HTO aiguë à l’amorce ou sous alpha-bloquant exige toutefois une réévaluation des cibles et des doses.",
+        "en": "Individual-patient meta-analysis (Juraschek 2021) indicates chronic intensive BP control lowers orthostatic hypotension risk overall; however, acute post-start drops or alpha-blocker orthostasis require dose and target review."
+      },
+      "citationRef": "juraschek-orthostasis-2020"
+    },
+    {
+      "id": "cv-risk-and-target-organ-screening",
+      "category": "risk-stratification",
+      "title": {
+        "fr": "Évaluation du risque cardiovasculaire global et lésions des organes cibles",
+        "en": "Global cardiovascular risk stratification and target-organ injury"
+      },
+      "criteria": {
+        "fr": "Classer le risque à 10 ans : faible (< 10 %, sans lésion d’organe cible), modéré (10–14 % avec facteurs de risque), élevé (>= 15 %, âge >= 75 ans, diabète, MRC ou lésion d’organe cible établie).",
+        "en": "Stratify 10-year CV risk as low (< 10%, no target-organ injury), moderate (10–14% with risk factors), or high (>= 15%, age >= 75 years, diabetes, CKD, or established target-organ damage)."
+      },
+      "clinicalNotes": {
+        "fr": "Rechercher coronaropathie, hypertrophie ventriculaire gauche, insuffisance cardiaque, AVC/AIT, maladie carotidienne, rétinopathie hypertensive, albuminurie ou DFGe < 60, et artériopathie périphérique (IPS < 0,9).",
+        "en": "Screen for coronary disease, LV hypertrophy, heart failure, stroke/TIA, carotid disease, hypertensive retinopathy, albuminuria or eGFR < 60, and peripheral arterial disease (ABI < 0.9)."
+      },
+      "citationRef": "hypertension-canada-2020"
+    },
+    {
+      "id": "secondary-hypertension-clues",
+      "category": "secondary-hypertension",
+      "title": {
+        "fr": "Indices cliniques d’hypertension artérielle secondaire",
+        "en": "Screening clues for secondary hypertension"
+      },
+      "criteria": {
+        "fr": "Suspecter une cause secondaire devant une HTA résistante sous trithérapie, une apparition brusque (< 30 ans ou > 55 ans), une hypokaliémie spontanée ou une détérioration rénale marquée après blocage du SRAA.",
+        "en": "Suspect secondary hypertension in resistant HTN on triple therapy, abrupt onset (age < 30 or > 55), unprovoked hypokalemia, or acute SCr surge following RAAS blockade."
+      },
+      "clinicalNotes": {
+        "fr": "Principales étiologies : hyperaldostéronisme primitif (doser aldostérone et rénine), maladie rénale ou rénovasculaire, apnée obstructive du sommeil, dysthyroïdie, phéochromocytome et médicaments vasopresseurs.",
+        "en": "Key causes: primary aldosteronism (obtain aldosterone/renin ratio), renal parenchymal or renovascular disease, obstructive sleep apnea, thyroid disease, pheochromocytoma, and offending drugs."
+      },
+      "citationRef": "inesss-pmn-hta"
+    },
+    {
+      "id": "non-response-verification-checklist",
+      "category": "treatment-nonresponse",
+      "title": {
+        "fr": "Vérification structurée avant d’évoquer une résistance thérapeutique",
+        "en": "Structured pseudo-resistance checklist prior to escalation"
+      },
+      "criteria": {
+        "fr": "Avant d’ajouter une classe ou de conclure à un échec, écarter les erreurs de brassard ou de technique, l’effet sarrau blanc, les oublis thérapeutiques, les associations redondantes et les substances hypertensives.",
+        "en": "Before escalating pharmacotherapy or diagnosing resistant HTN, exclude cuff/technique error, white-coat effect, non-adherence, suboptimal dosing, and BP-raising medications or dietary triggers."
+      },
+      "clinicalNotes": {
+        "fr": "Vérifier systématiquement apports en sodium (> 2 000 mg/j), alcool excessif, prise de poids, douleur chronique non maîtrisée, AINS en vente libre, décongestionnants et réglisse.",
+        "en": "Audit excess sodium intake, heavy alcohol consumption, weight gain, untreated chronic pain, OTC NSAIDs, oral decongestants, and black licorice."
+      },
+      "citationRef": "hypertension-canada-2025"
+    }
+  ],
+  "therapeuticTargets": [
+    {
+      "id": "sprint-high-cv-risk-target",
+      "population": {
+        "fr": "Adulte à risque cardiovasculaire élevé admissible aux critères SPRINT (non diabétique)",
+        "en": "High-CV-risk adult meeting SPRINT eligibility criteria (non-diabetic)"
+      },
+      "parameter": {
+        "fr": "Pression artérielle systolique (MPAC-OS automatisée)",
+        "en": "Systolic blood pressure (automated AOBP)"
+      },
+      "targetRange": {
+        "fr": "PAS < 120 mmHg (mesurée par MPAC-OS si tolérée et consentement éclairé)",
+        "en": "SBP < 120 mmHg (measured via AOBP if tolerated with shared decision-making)"
+      },
+      "rationale": {
+        "fr": "SPRINT (>= 50 ans avec PAS >= 130 et MCV, MRC DFGe 20–59 avec protéinurie < 1 g/j, Framingham >= 15 % ou >= 75 ans) a réduit de 25 % les événements CV et de 27 % la mortalité. Exclut diabète, AVC antérieur, FE < 35 %, IM < 3 mois, DFGe < 20 et PAS debout < 110.",
+        "en": "SPRINT (age >= 50 with SBP >= 130 plus CVD, non-diabetic CKD eGFR 20–59, FRS >= 15%, or age >= 75) cut CV events by 25% and mortality by 27%. Exclude diabetes, prior stroke, EF < 35%, MI < 3 mo, eGFR < 20, and standing SBP < 110."
+      },
+      "citationRef": "sprint-trial-2015"
+    },
+    {
+      "id": "diabetes-bp-target",
+      "population": {
+        "fr": "Adulte atteint de diabète de type 1 ou de type 2",
+        "en": "Adult with type 1 or type 2 diabetes mellitus"
+      },
+      "parameter": {
+        "fr": "Pression artérielle clinique (PAS / PAD)",
+        "en": "Clinic blood pressure (SBP / DBP)"
+      },
+      "targetRange": {
+        "fr": "< 130 / 80 mmHg",
+        "en": "< 130 / 80 mmHg"
+      },
+      "rationale": {
+        "fr": "Réduit les complications microvasculaires (néphropathie, rétinopathie) et macrovasculaires (AVC, coronaropathie); associer préférentiellement un IECA/ARA lorsqu’albuminurie ou risque vasculaire présent.",
+        "en": "Reduces microvascular nephropathy/retinopathy and macrovascular stroke/coronary risk; anchor therapy with an ACEi or ARB when albuminuria or vascular risk factors coexist."
+      },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "standard-adult-and-2025-target",
+      "population": {
+        "fr": "Adulte hypertendu standard non fragile (contexte 2020 et mise à jour 2025)",
+        "en": "Non-frail adult with uncomplicated hypertension (2020 and 2025 updates)"
+      },
+      "parameter": {
+        "fr": "Pression artérielle (PAS / PAD)",
+        "en": "Blood pressure (SBP / DBP)"
+      },
+      "targetRange": {
+        "fr": "< 140 / 90 mmHg (seuil 2020) ; diagnostic >= 130/80 mmHg et cible universelle PAS < 130 mmHg par décision partagée selon Hypertension Canada 2025",
+        "en": "< 140 / 90 mmHg (classic 2020 target); diagnostic threshold >= 130/80 mmHg and universal SBP < 130 mmHg via shared decision-making per Hypertension Canada 2025"
+      },
+      "rationale": {
+        "fr": "Les lignes directrices 2025 recommandent d’amorcer un traitement dès >= 140/90 mmHg (ou 130–139 si risque élevé) et de viser PAS < 130 mmHg par décision partagée, sauf hypotension, fragilité ou intolérance.",
+        "en": "The 2025 primary care guideline recommends pharmacotherapy at >= 140/90 mmHg (or SBP 130–139 if high CV risk) targeting SBP < 130 mmHg via shared decision-making unless limited by frailty or adverse effects."
+      },
+      "citationRef": "hypertension-canada-2025"
+    },
+    {
+      "id": "frail-elderly-individualized-target",
+      "population": {
+        "fr": "Aîné fragile, perte d’autonomie ou hypotension orthostatique",
+        "en": "Frail older adult, institutional care, or orthostatic vulnerability"
+      },
+      "parameter": {
+        "fr": "Pression artérielle assise et debout",
+        "en": "Seated and standing blood pressure"
+      },
+      "targetRange": {
+        "fr": "Cible individualisée (souvent <= 140–150/90 mmHg, parfois <= 160/90 mmHg en fragilité marquée) tout en gardant PAS debout >= 110 mmHg",
+        "en": "Individualized target (often <= 140–150/90 mmHg, or <= 160/90 mmHg in advanced frailty) while preserving standing SBP >= 110 mmHg"
+      },
+      "rationale": {
+        "fr": "Prévient les chutes, fractures, confusions et épisodes syncopaux chez les patients polymédiqués ou institutionnalisés chez qui le bénéfice d’une baisse stricte n’est pas établi.",
+        "en": "Prevents falls, fractures, delirium, and syncope in frail polymedicated seniors where aggressive targets lack proven net benefit."
+      },
+      "citationRef": "ags-beers-2023"
+    },
+    {
+      "id": "primary-prevention-statin-cue",
+      "population": {
+        "fr": "Patient hypertendu en prévention cardiovasculaire primaire",
+        "en": "Hypertensive adult evaluated for primary CV prevention"
+      },
+      "parameter": {
+        "fr": "Indication conjointe d’une statine (profil lipidique et facteurs de risque)",
+        "en": "Adjunctive statin candidacy alongside BP control"
+      },
+      "targetRange": {
+        "fr": "Envisager une statine dès >= 3 facteurs de risque CV associés (ou selon score de risque global)",
+        "en": "Consider statin therapy when >= 3 CV risk factors coexist (or per global CV risk calculator)"
+      },
+      "rationale": {
+        "fr": "Facteurs retenus : sexe masculin, âge >= 55 ans, HVG/anomalie ECG ischémique, AOP, ATCD AVC/AIT, microalbuminurie/protéinurie, diabète type 2, tabagisme, ATCD familiaux précoces ou ratio CT/C-HDL >= 6.",
+        "en": "Key risk factors include male sex, age >= 55 yrs, LVH/ischemic ECG, PAD, prior stroke/TIA, albuminuria, type 2 diabetes, smoking, premature family CVD, or total/HDL cholesterol ratio >= 6."
+      },
+      "citationRef": "hypertension-canada-2020"
+    },
+    {
+      "id": "pregnancy-chronic-gestational-target",
+      "population": {
+        "fr": "Hypertension chronique ou gestationnelle pendant la grossesse",
+        "en": "Chronic or gestational hypertension during pregnancy"
+      },
+      "parameter": {
+        "fr": "Pression artérielle diastolique et prévention de la prééclampsie",
+        "en": "Diastolic blood pressure and preeclampsia prophylaxis"
+      },
+      "targetRange": {
+        "fr": "PAD cible < 85 mmHg sous traitement oral (hospitalisation/IV urgente si >= 160/110 mmHg)",
+        "en": "Target DBP < 85 mmHg on oral agents (urgent inpatient IV therapy if BP >= 160/110 mmHg)"
+      },
+      "rationale": {
+        "fr": "Viser PAD < 85 mmHg réduit de moitié la progression vers une hypertension sévère maternelle sans nuire à la croissance fœtale (SOGC 2022).",
+        "en": "Targeting DBP < 85 mmHg halves progression to severe maternal hypertension without compromising fetal growth (SOGC 2022)."
+      },
+      "citationRef": "sogc-pregnancy-2022"
+    }
+  ],
+  "pharmacotherapyOptions": [
+    {
+      "id": "chlorthalidone",
+      "drugClass": {
+        "fr": "Diurétique apparenté aux thiazidiques (préféré au HCTZ)",
+        "en": "Thiazide-like diuretic (preferred over HCTZ)"
+      },
+      "medicationInn": "Chlorthalidone",
+      "brandExamplesCanada": [
+        "Hygroton",
+        "Chlorthalidone (générique)",
+        "Edarbyclor (+ azilsartan)"
+      ],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "12,5 mg PO 1 fois/jour le matin.",
+        "en": "12.5 mg PO once daily in the morning."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "12,5 à 25 mg PO DIE (doses > 25 mg ajoutent peu d’effet tout en majorant l’hypokaliémie).",
+        "en": "12.5–25 mg PO daily (doses > 25 mg add little BP drop while raising hypokalemia risk)."
+      },
+      "titrationGuidance": {
+        "fr": "Réévaluer TA, Na+, K+ et créatinine à 2–4 semaines; à mi-dose (12,5 mg), préférer souvent l’ajout d’un IECA/ARA ou BCC plutôt que dépasser 25 mg.",
+        "en": "Check BP, Na+, K+, and SCr in 2–4 weeks; prefer adding an ACEi/ARB or DHP-CCB rather than exceeding 25 mg/day."
+      },
+      "renalAdjustment": {
+        "fr": "Éviter si ClCr < 10–30 mL/min (perte d’efficacité, sauf association spécialisée à un diurétique de l’anse).",
+        "en": "Avoid if CrCl < 10–30 mL/min (reduced natriuretic efficacy unless paired with a loop diuretic under specialist care)."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement usuel; prudence en cirrhose vu le risque d’encéphalopathie sur hypokaliémie.",
+        "en": "No routine adjustment; use cautiously in cirrhosis as hypokalemia can precipitate encephalopathy."
+      },
+      "contraindications": {
+        "fr": "Anurie, hypersensibilité aux sulfamides/thiazidiques, hypokaliémie ou hyponatrémie réfractaires, goutte active non maîtrisée.",
+        "en": "Anuria, severe sulfonamide/thiazide allergy, refractory hypokalemia or hyponatremia, uncontrolled acute gout."
+      },
+      "adverseEffects": {
+        "fr": "Hypokaliémie, hyponatrémie, hyperuricémie/goutte, hypomagnésémie, hypercalcémie légère, déshydratation, dysfonction érectile.",
+        "en": "Hypokalemia, hyponatremia, hyperuricemia/gout, hypomagnesemia, mild hypercalcemia, volume depletion, erectile dysfunction."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Disponible au Canada (comprimés 50 mg sécables pour obtenir 12,5–25 mg; association azilsartan/chlorthalidone non couverte régulièrement RAMQ); chlorthalidone seule couverte RAMQ.",
+        "en": "Marketed in Canada (scored tablets/generics; chlorthalidone monotherapy covered by RAMQ; azilsartan/chlorthalidone combo has restricted public coverage)."
+      },
+      "clinicalPearls": {
+        "fr": "Demi-vie longue (~40–60 h) procurant une protection CV et un abaissement sur 24 h supérieurs à l’hydrochlorothiazide (Chen 2015); très efficace en profil à rénine basse.",
+        "en": "Long half-life (~40–60 h) delivers stronger 24-hour BP control and CV event reduction than hydrochlorothiazide (Chen 2015); effective in low-renin hypertension."
+      },
+      "citationRef": "chen-thiazide-like-2015"
+    },
+    {
+      "id": "indapamide",
+      "drugClass": {
+        "fr": "Diurétique apparenté aux thiazidiques (préféré au HCTZ)",
+        "en": "Thiazide-like diuretic (preferred over HCTZ)"
+      },
+      "medicationInn": "Indapamide",
+      "brandExamplesCanada": [
+        "Lozide",
+        "Coversyl Plus (+ périndopril)"
+      ],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "1,25 mg PO 1 fois/jour le matin (ou 0,625 mg en association fixe).",
+        "en": "1.25 mg PO once daily in the morning (or 0.625 mg within fixed combinations)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "1,25 à 2,5 mg PO DIE (maximum 2,5 mg/jour en HTA).",
+        "en": "1.25–2.5 mg PO daily (max 2.5 mg/day for hypertension)."
+      },
+      "titrationGuidance": {
+        "fr": "Évaluer à 2–4 semaines avec bilan K+/Na+/créatinine; souvent associée en comprimé unique au périndopril (Coversyl Plus).",
+        "en": "Review BP and K+/Na+/SCr at 2–4 weeks; commonly co-formulated with perindopril for stroke and vascular protection."
+      },
+      "renalAdjustment": {
+        "fr": "Efficacité réduite si ClCr < 30 mL/min; éviter si < 10–30 mL/min hors co-gestion néphrologique.",
+        "en": "Reduced efficacy below CrCl 30 mL/min; avoid when eGFR < 30 mL/min outside nephrology co-management."
+      },
+      "hepaticAdjustment": {
+        "fr": "Métabolisme hépatique majeur : prudence et dose minimale (ou éviter) en insuffisance hépatique sévère.",
+        "en": "Extensive hepatic metabolism: use caution/lower dose or avoid in severe hepatic impairment."
+      },
+      "contraindications": {
+        "fr": "Anurie, insuffisance rénale sévère, encéphalopathie hépatique, hypokaliémie sévère, allergie sévère aux sulfamides.",
+        "en": "Anuria, severe renal failure, hepatic encephalopathy, severe hypokalemia, severe sulfonamide hypersensitivity."
+      },
+      "adverseEffects": {
+        "fr": "Hypokaliémie, hyponatrémie, hyperuricémie; impact glycémique et lipidique généralement neutre aux faibles doses.",
+        "en": "Hypokalemia, hyponatremia, hyperuricemia; generally neutral effect on glucose and lipids at low doses."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (1,25 mg et 2,5 mg; et périndopril/indapamide 4/1,25 et 8/2,5 couverts RAMQ, 2/0,625 non remboursé RAMQ).",
+        "en": "Marketed in Canada (1.25 mg and 2.5 mg; perindopril/indapamide 4/1.25 and 8/2.5 RAMQ-listed, while 2/0.625 mg lacks regular RAMQ coverage)."
+      },
+      "clinicalPearls": {
+        "fr": "Diurétique apparenté de choix avec données solides post-AVC/AIT en association au périndopril (étude PROGRESS) et moindre dysglycémie que le HCTZ.",
+        "en": "Preferred thiazide-like diuretic with strong post-stroke evidence paired with perindopril (PROGRESS) and minimal dysglycemia compared with HCTZ."
+      },
+      "citationRef": "chen-thiazide-like-2015"
+    },
+    {
+      "id": "hydrochlorothiazide",
+      "drugClass": {
+        "fr": "Diurétique thiazidique à action plus brève (inférieur aux apparentés)",
+        "en": "Thiazide-type diuretic (shorter acting; thiazide-like preferred)"
+      },
+      "medicationInn": "Hydrochlorothiazide",
+      "brandExamplesCanada": [
+        "Hydrochlorothiazide (générique)",
+        "Atacand Plus / Diovan HCT / Avalide"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "12,5 mg PO 1 fois/jour le matin.",
+        "en": "12.5 mg PO once daily in the morning."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "12,5 à 25 mg PO DIE (doses > 25 mg augmentent surtout l’hypokaliémie et l’uricémie).",
+        "en": "12.5–25 mg PO daily (doses > 25 mg mainly worsen hypokalemia and hyperuricemia)."
+      },
+      "titrationGuidance": {
+        "fr": "En monothérapie, préférer la chlorthalidone ou l’indapamide; le HCTZ demeure fréquent dans les comprimés combinés avec ARA ou IECA.",
+        "en": "Prefer chlorthalidone or indapamide for monotherapy; HCTZ remains widely used inside fixed-dose ACEi/ARB single-pill combinations."
+      },
+      "renalAdjustment": {
+        "fr": "Efficacité diurétique faible si DFGe < 30 mL/min; éviter < 30 mL/min hors suivi spécialisé.",
+        "en": "Minimal diuretic efficacy if eGFR < 30 mL/min; avoid below eGFR 30 mL/min outside specialist care."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement initial requis; éviter la déplétion électrolytique en cirrhose.",
+        "en": "No initial dose change required; monitor electrolytes closely in cirrhosis."
+      },
+      "contraindications": {
+        "fr": "Anurie, réaction allergique sévère aux thiazidiques, hyponatrémie/hypokaliémie sévères, goutte aiguë.",
+        "en": "Anuria, severe thiazide allergy, severe hyponatremia/hypokalemia, acute gout."
+      },
+      "adverseEffects": {
+        "fr": "Hypokaliémie, hyponatrémie, hyperuricémie, photosensibilité cutanée, légère hausse glycémique dose-dépendante.",
+        "en": "Hypokalemia, hyponatremia, hyperuricemia, photosensitivity rash, mild dose-dependent dysglycemia."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Largement disponible (12,5 mg, 25 mg et nombreuses associations fixes) et remboursé par la RAMQ.",
+        "en": "Widely marketed in Canada (12.5 mg, 25 mg, and fixed-dose combos) and covered on RAMQ regular formulary."
+      },
+      "clinicalPearls": {
+        "fr": "Couverture nocturne plus courte et efficacité CV inférieure à dose équivalente comparativement à la chlorthalidone et à l’indapamide.",
+        "en": "Shorter 24-hour coverage and inferior CV outcome reduction at equivalent doses compared with chlorthalidone or indapamide."
+      },
+      "citationRef": "hypertension-canada-2020"
+    },
+    {
+      "id": "amlodipine",
+      "drugClass": {
+        "fr": "Bloquant des canaux calciques dihydropyridinique (BCC-DHP)",
+        "en": "Dihydropyridine calcium channel blocker (DHP-CCB)"
+      },
+      "medicationInn": "Amlodipine",
+      "brandExamplesCanada": [
+        "Norvasc",
+        "Twynsta (+ telmisartan)",
+        "Viacoram (+ périndopril)"
+      ],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "2,5 à 5 mg PO 1 fois/jour (amorcer à 2,5 mg chez l’aîné fragile ou en atteinte hépatique).",
+        "en": "2.5–5 mg PO once daily (start at 2.5 mg in frail older adults or hepatic impairment)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "5 à 10 mg PO DIE (maximum 10 mg/jour).",
+        "en": "5–10 mg PO daily (max 10 mg/day)."
+      },
+      "titrationGuidance": {
+        "fr": "Augmenter par paliers de 2,5–5 mg après 2–4 semaines; associer un IECA ou ARA si œdème malléolaire apparaît (réduit la pression veineuse capillaire).",
+        "en": "Titrate by 2.5–5 mg after 2–4 weeks; pair with an ACEi or ARB if ankle edema emerges (mitigates precapillary dilation)."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement requis même en insuffisance rénale avancée ou dialyse.",
+        "en": "No dose adjustment required across any stage of CKD or dialysis."
+      },
+      "hepaticAdjustment": {
+        "fr": "Clairance réduite : débuter à 2,5 mg DIE et augmenter prudemment.",
+        "en": "Reduced hepatic clearance: initiate at 2.5 mg daily and titrate cautiously."
+      },
+      "contraindications": {
+        "fr": "Hypersensibilité aux dihydropyridines, choc cardiogénique, sténose aortique sévère symptomatique, angor instable.",
+        "en": "DHP hypersensitivity, cardiogenic shock, severe symptomatic aortic stenosis, unstable angina."
+      },
+      "adverseEffects": {
+        "fr": "Œdème malléolaire dose-dépendant, bouffées vasomotrices, céphalées, palpitations réflexes, hyperplasie gingivale rare.",
+        "en": "Dose-dependent peripheral edema, flushing, headache, mild reflex palpitations, rare gingival hyperplasia."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (2,5 mg, 5 mg, 10 mg et associations fixes) et couvert par la RAMQ.",
+        "en": "Marketed in Canada (2.5, 5, 10 mg and fixed-dose combos) and covered by RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Aucun suivi électrolytique requis en monothérapie; éviter > 20 mg/j de simvastatine en concomitance.",
+        "en": "Requires no routine electrolyte labs in monotherapy; limit concurrent simvastatin to <= 20 mg/day."
+      },
+      "citationRef": "hypertension-canada-2025"
+    },
+    {
+      "id": "nifedipine-xl",
+      "drugClass": {
+        "fr": "Bloquant des canaux calciques dihydropyridinique à libération prolongée",
+        "en": "Extended-release dihydropyridine calcium channel blocker"
+      },
+      "medicationInn": "Nifedipine extended-release",
+      "brandExamplesCanada": [
+        "Adalat XL"
+      ],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "20 à 30 mg PO 1 fois/jour (ou 20–30 mg DIE-BID en grossesse).",
+        "en": "20–30 mg PO once daily (or 20–30 mg daily–BID in pregnancy)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "30 à 90 mg PO DIE en HTA chronique (jusqu’à 120 mg/jour en contexte obstétrical).",
+        "en": "30–90 mg PO daily for chronic HTN (up to 120 mg/day in pregnancy)."
+      },
+      "titrationGuidance": {
+        "fr": "Avaler entier sans croquer ni écraser; réévaluer aux 2–4 semaines; éviter les formes à libération immédiate en HTA chronique.",
+        "en": "Swallow tablets whole (never crush or chew); reassess every 2–4 weeks; avoid immediate-release capsules for chronic HTN."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal spécifique habituellement requis.",
+        "en": "No specific renal dose adjustment typically required."
+      },
+      "hepaticAdjustment": {
+        "fr": "Prudence si atteinte légère; contre-indiqué en insuffisance hépatique modérée à sévère.",
+        "en": "Caution in mild hepatic impairment; contraindicated in moderate to severe hepatic dysfunction."
+      },
+      "contraindications": {
+        "fr": "Choc cardiogénique, sténose aortique sévère, insuffisance hépatique modérée/grave, sténose digestive sévère (comprimé matriciel).",
+        "en": "Cardiogenic shock, severe aortic stenosis, moderate/severe hepatic failure, severe GI stricture (osmotic shell)."
+      },
+      "adverseEffects": {
+        "fr": "Œdème périphérique, céphalées, bouffées de chaleur, étourdissements, constipation, tachycardie réflexe.",
+        "en": "Peripheral edema, headache, flushing, dizziness, constipation, reflex tachycardia."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (20 mg, 30 mg, 60 mg XL) et inscrit à la RAMQ.",
+        "en": "Marketed in Canada (20, 30, 60 mg XL) and covered by RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Option orale de 1re intention en grossesse et durant l’allaitement; prévenir le patient que l’enveloppe inerte peut apparaître dans les selles.",
+        "en": "First-line oral option in pregnancy and breastfeeding; warn patients that empty tablet shells may appear in stool."
+      },
+      "citationRef": "sogc-pregnancy-2022"
+    },
+    {
+      "id": "diltiazem-er",
+      "drugClass": {
+        "fr": "Inhibiteur calcique bradycardisant non dihydropyridinique (non-DHP)",
+        "en": "Non-dihydropyridine calcium channel blocker (non-DHP CCB)"
+      },
+      "medicationInn": "Diltiazem extended-release",
+      "brandExamplesCanada": [
+        "Cardizem CD",
+        "Tiazac",
+        "Tiazac XC"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "120 à 180 mg PO 1 fois/jour.",
+        "en": "120–180 mg PO once daily."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "180 à 360 mg PO DIE (vérifier la formulation : Cardizem CD et Tiazac à heure fixe; Tiazac XC au coucher).",
+        "en": "180–360 mg PO daily (match brand timing: Cardizem CD/Tiazac consistent daily time; Tiazac XC at bedtime)."
+      },
+      "titrationGuidance": {
+        "fr": "Contrôler pouls et pression avant chaque palier (120 -> 180 -> 240 -> 360 mg); interrompre ou référer si FC <= 60 bpm.",
+        "en": "Check heart rate and BP prior to each step (120 -> 180 -> 240 -> 360 mg); hold/refer if HR <= 60 bpm."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement formel requis; utiliser avec prudence en insuffisance rénale.",
+        "en": "No formal renal dose adjustment; monitor closely in CKD."
+      },
+      "hepaticAdjustment": {
+        "fr": "Métabolisme hépatique important : amorcer à faible dose et surveiller bradycardie/hypotension.",
+        "en": "Extensive hepatic metabolism: initiate low and monitor HR/BP in hepatic impairment."
+      },
+      "contraindications": {
+        "fr": "Bloc AV 2e/3e degré ou maladie du sinus sans stimulateur, dysfonction VG sévère (FEVG < 35–40 %), hypotension grave, association avec ivabradine.",
+        "en": "2nd/3rd-degree AV block or sick sinus syndrome without pacemaker, severe HFrEF (LVEF < 35–40%), severe hypotension, co-use with ivabradine."
+      },
+      "adverseEffects": {
+        "fr": "Bradycardie, bloc AV, œdème périphérique, céphalées, étourdissements, constipation légère.",
+        "en": "Bradycardia, AV conduction block, peripheral edema, headache, dizziness, mild constipation."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada en formes prolongées (CD, Tiazac, XC) et couvert par la RAMQ.",
+        "en": "Marketed in Canada across CD, Tiazac, and XC extended-release formulations and covered by RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Inhibiteur modéré du CYP3A4 et de la P-gp : éviter avec bêta-bloquants (risque de bloc AV), et revoir statines, AOD, digoxine et colchicine.",
+        "en": "Moderate CYP3A4/P-gp inhibitor: avoid pairing with beta-blockers (AV block risk) and review statins, DOACs, digoxin, and colchicine."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "verapamil-sr",
+      "drugClass": {
+        "fr": "Inhibiteur calcique bradycardisant non dihydropyridinique (non-DHP)",
+        "en": "Non-dihydropyridine calcium channel blocker (non-DHP CCB)"
+      },
+      "medicationInn": "Verapamil sustained-release",
+      "brandExamplesCanada": [
+        "Isoptin SR",
+        "Verelan"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "120 mg PO 1 fois/jour avec aliment.",
+        "en": "120 mg PO once daily with food."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "120 à 240 mg PO DIE jusqu’à 240 mg BID (480 mg/jour max).",
+        "en": "120–240 mg PO daily up to 240 mg BID (max 480 mg/day)."
+      },
+      "titrationGuidance": {
+        "fr": "Vérifier fréquence cardiaque et PR/conduction avant toute augmentation; ne pas associer à un bêta-bloquant en soins primaires.",
+        "en": "Verify heart rate and conduction prior to titration; avoid co-prescribing with beta-blockers."
+      },
+      "renalAdjustment": {
+        "fr": "Prudence si ClCr < 10–30 mL/min; surveiller signes d’accumulation et bradycardie.",
+        "en": "Use cautiously in advanced CKD; monitor HR and ECG conduction."
+      },
+      "hepaticAdjustment": {
+        "fr": "Réduire la dose de 60 à 70 % en insuffisance hépatique grave (effet de premier passage marqué).",
+        "en": "Reduce dose by 60–70% in severe hepatic impairment due to high first-pass clearance."
+      },
+      "contraindications": {
+        "fr": "Insuffisance cardiaque à fraction d’éjection réduite (< 35–40 %), blocs AV 2e/3e degré ou maladie du sinus sans stimulateur, WPW avec FA.",
+        "en": "HFrEF (LVEF < 35–40%), 2nd/3rd-degree AV block or sick sinus syndrome without pacemaker, WPW with atrial fibrillation."
+      },
+      "adverseEffects": {
+        "fr": "Constipation fréquente (plus marquée qu’avec diltiazem), bradycardie, bloc AV, œdème malléolaire, étourdissements.",
+        "en": "Frequent constipation (more prominent than diltiazem), bradycardia, AV block, ankle edema, dizziness."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (comprimés LP 120 mg, 180 mg, 240 mg) et couvert par la RAMQ.",
+        "en": "Marketed in Canada (SR 120, 180, 240 mg tablets) and covered by RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Inhibiteur CYP3A4 et P-gp : plafonner simvastatine <= 10 mg/j, majorer risque digoxine/dabigatran/colchicine; utile parfois en prophylaxie migraineuse.",
+        "en": "Inhibits CYP3A4 and P-gp: cap simvastatin at <= 10 mg/day, increases digoxin/dabigatran/colchicine levels; alternative when DHP-CCBs or BBs are unsuitable."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "perindopril",
+      "drugClass": {
+        "fr": "Inhibiteur de l’enzyme de conversion de l’angiotensine (IECA)",
+        "en": "Angiotensin-converting enzyme inhibitor (ACEi)"
+      },
+      "medicationInn": "Perindopril",
+      "brandExamplesCanada": [
+        "Coversyl",
+        "Coversyl Plus (+ indapamide)",
+        "Viacoram (+ amlodipine)"
+      ],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "2 à 4 mg PO 1 fois/jour le matin (2 mg si âge avancé, diurétique actif ou ClCr < 60 mL/min).",
+        "en": "2–4 mg PO once daily in the morning (2 mg if elderly, on diuretic, or CrCl < 60 mL/min)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "4 à 8 mg PO DIE (dose cible coronarienne/diabétique 8 mg/jour selon EUROPA).",
+        "en": "4–8 mg PO daily (EUROPA vascular protection target 8 mg/day)."
+      },
+      "titrationGuidance": {
+        "fr": "Titrer aux 2–4 semaines avec bilan K+ et créatinine 10–14 jours après chaque palier; souvent associé à l’indapamide ou l’amlodipine.",
+        "en": "Titrate every 2–4 weeks checking K+ and SCr 10–14 days after dose shifts; frequently paired with indapamide or amlodipine."
+      },
+      "renalAdjustment": {
+        "fr": "Entre ClCr 30 et 60 mL/min : amorcer prudemment à 2 mg par jour (maximum 8 mg). Entre 15 et 30 mL/min : 2 mg un jour sur deux. Éviter sous 15 mL/min.",
+        "en": "CrCl 30–60 mL/min: start 2 mg daily (max 8 mg). CrCl 15–30 mL/min: 2 mg every 2 days. Avoid if CrCl < 15."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement spécifique requis; surveiller tolérance si ascite.",
+        "en": "No specific adjustment needed; monitor BP closely in cirrhosis with ascites."
+      },
+      "contraindications": {
+        "fr": "Grossesse, antécédent d’angio-œdème sous IECA ou héréditaire, sténose bilatérale des artères rénales, association ARA ou aliskiren ou sacubitril (< 36 h).",
+        "en": "Pregnancy, prior ACEi or hereditary angioedema, bilateral renal artery stenosis, co-administration with ARB, aliskiren, or sacubitril (< 36 h washout)."
+      },
+      "adverseEffects": {
+        "fr": "Toux sèche (5–10 %), hyperkaliémie, hausse fonctionnelle de créatinine (<= 30 % tolérable si stable), étourdissements, angio-œdème rare.",
+        "en": "Dry cough (5–10%), hyperkalemia, functional SCr increase (<= 30% tolerated if stable), dizziness, rare angioedema."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (2 mg, 4 mg, 8 mg et associations indapamide/amlodipine) et couvert RAMQ (sauf perindopril/indapamide 2/0,625 mg).",
+        "en": "Marketed in Canada (2, 4, 8 mg and combos with indapamide or amlodipine) and RAMQ covered (excluding 2/0.625 mg combo)."
+      },
+      "clinicalPearls": {
+        "fr": "Preuve solide en coronaropathie stable (EUROPA 8 mg) et prévention secondaire de l’AVC avec indapamide (PROGRESS); privilégier un ARA si toux sèche.",
+        "en": "Strong outcome evidence in stable CAD (EUROPA 8 mg) and post-stroke prevention with indapamide (PROGRESS); switch to ARB if ACEi cough occurs."
+      },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "ramipril",
+      "drugClass": {
+        "fr": "Inhibiteur de l’enzyme de conversion de l’angiotensine (IECA)",
+        "en": "Angiotensin-converting enzyme inhibitor (ACEi)"
+      },
+      "medicationInn": "Ramipril",
+      "brandExamplesCanada": [
+        "Altace",
+        "Altace HCT (+ HCTZ)"
+      ],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "2,5 mg PO 1 fois/jour (1,25 mg si ClCr < 40 mL/min, IC ou hypovolémie).",
+        "en": "2.5 mg PO once daily (1.25 mg if CrCl < 40 mL/min, HF, or volume depletion)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "2,5 à 10 mg PO DIE (cible HOPE 10 mg/j en protection vasculaire; 5 mg BID en HFrEF).",
+        "en": "2.5–10 mg PO daily (HOPE vascular protection target 10 mg/day; 5 mg BID in HFrEF)."
+      },
+      "titrationGuidance": {
+        "fr": "Doubler aux 2–4 semaines selon tolérance, K+ et DFGe; si prise vespérale ou BID en IC, surveiller l’hypotension initiale.",
+        "en": "Titrate every 2–4 weeks guided by BP, K+, and eGFR; monitor first-dose hypotension when splitting BID in heart failure."
+      },
+      "renalAdjustment": {
+        "fr": "Sous ClCr 40 mL/min, débuter à 1,25 mg par jour et plafonner généralement à 5 mg quotidiens selon la réponse rénale.",
+        "en": "If CrCl < 40 mL/min: initiate 1.25 mg daily and titrate cautiously (usual max 5 mg/day)."
+      },
+      "hepaticAdjustment": {
+        "fr": "Conversion hépatique réduite en ramiprilate : limiter à 2,5 mg DIE en atteinte hépatique.",
+        "en": "Impaired hepatic prodrug activation: do not exceed 2.5 mg/day in hepatic impairment."
+      },
+      "contraindications": {
+        "fr": "Grossesse, antécédent d’angio-œdème, sténose bilatérale des artères rénales, double blocage ARA/aliskiren, intervalle < 36 h avec sacubitril/valsartan.",
+        "en": "Pregnancy, angioedema history, bilateral renal artery stenosis, dual RAAS blockade, < 36 h washout with sacubitril/valsartan."
+      },
+      "adverseEffects": {
+        "fr": "Toux sèche, hyperkaliémie, élévation de créatinine, hypotension orthostatique, angio-œdème rare.",
+        "en": "Dry cough, hyperkalemia, SCr elevation, orthostatic hypotension, rare angioedema."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (1,25 mg, 2,5 mg, 5 mg, 10 mg et Altace HCT) et remboursé RAMQ.",
+        "en": "Marketed in Canada (1.25, 2.5, 5, 10 mg and HCTZ combos) and covered on RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Étude HOPE/Micro-HOPE : 10 mg/jour réduit décès CV, infarctus, AVC et néphropathie diabétique chez les patients à haut risque vasculaire.",
+        "en": "HOPE/Micro-HOPE: 10 mg/day reduces CV death, MI, stroke, and diabetic nephropathy in high-vascular-risk adults."
+      },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "lisinopril",
+      "drugClass": {
+        "fr": "Inhibiteur de l’enzyme de conversion de l’angiotensine (IECA)",
+        "en": "Angiotensin-converting enzyme inhibitor (ACEi)"
+      },
+      "medicationInn": "Lisinopril",
+      "brandExamplesCanada": [
+        "Zestril",
+        "Prinivil",
+        "Zestoretic (+ HCTZ)"
+      ],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "5 à 10 mg PO 1 fois/jour (2,5–5 mg si ClCr < 30 mL/min ou IC).",
+        "en": "5–10 mg PO once daily (2.5–5 mg if CrCl < 30 mL/min or heart failure)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "10 à 40 mg PO DIE (cible HFrEF 20–35 mg DIE).",
+        "en": "10–40 mg PO daily (HFrEF target 20–35 mg daily)."
+      },
+      "titrationGuidance": {
+        "fr": "Titrer aux 2–4 semaines avec K+ et créatinine; aucun métabolisme hépatique requis (molécule active directe).",
+        "en": "Titrate every 2–4 weeks with K+ and SCr; active parent drug requiring no hepatic activation."
+      },
+      "renalAdjustment": {
+        "fr": "Excrétion rénale exclusive : entre 10 et 30 mL/min de ClCr, amorcer à 2,5–5 mg par jour; sous 10 mL/min, débuter à 2,5 mg quotidiens.",
+        "en": "Exclusively renally cleared: CrCl 10–30 mL/min start 2.5–5 mg daily; CrCl < 10 mL/min start 2.5 mg daily."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement posologique requis en insuffisance hépatique.",
+        "en": "No dosage adjustment required in hepatic impairment."
+      },
+      "contraindications": {
+        "fr": "Grossesse, antécédent d’angio-œdème, sténose artérielle rénale bilatérale, association ARA/aliskiren/sacubitril (< 36 h).",
+        "en": "Pregnancy, prior angioedema, bilateral renal artery stenosis, concurrent ARB/aliskiren or sacubitril (< 36 h)."
+      },
+      "adverseEffects": {
+        "fr": "Toux sèche, hyperkaliémie, hypotension, hausse de créatinine, angio-œdème rare.",
+        "en": "Dry cough, hyperkalemia, hypotension, SCr rise, rare angioedema."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (5 mg, 10 mg, 20 mg et Zestoretic) et couvert RAMQ.",
+        "en": "Marketed in Canada (5, 10, 20 mg and HCTZ combos) and covered on RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Utile en insuffisance hépatique car non-prodrogue; dans l’essai ALLHAT, la chlorthalidone a surclassé le lisinopril en prévention de l’IC et de l’AVC.",
+        "en": "Advantageous in hepatic impairment as an active non-prodrug; in ALLHAT, chlorthalidone outperformed lisinopril for heart failure and stroke outcomes."
+      },
+      "citationRef": "ccs-hf-update-2021"
+    },
+    {
+      "id": "enalapril",
+      "drugClass": {
+        "fr": "Inhibiteur de l’enzyme de conversion de l’angiotensine (IECA)",
+        "en": "Angiotensin-converting enzyme inhibitor (ACEi)"
+      },
+      "medicationInn": "Enalapril",
+      "brandExamplesCanada": [
+        "Vasotec",
+        "Vaseretic (+ HCTZ 10/25 mg)"
+      ],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "2,5 à 5 mg PO 1 fois/jour (1,25–2,5 mg BID en IC ou ClCr < 30 mL/min).",
+        "en": "2.5–5 mg PO once daily (1.25–2.5 mg BID in HF or CrCl < 30 mL/min)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "5 à 40 mg/jour (DIE ou divisé BID; cible HFrEF 10–20 mg BID).",
+        "en": "5–40 mg/day (once daily or divided BID; HFrEF target 10–20 mg BID)."
+      },
+      "titrationGuidance": {
+        "fr": "Contrôler K+ et créatinine 10–14 jours après chaque palier; prise BID fréquente si couverture sur 24 h insuffisante ou en IC.",
+        "en": "Check K+ and SCr 10–14 days after dose increases; split BID when 24-hour coverage wanes or in HFrEF."
+      },
+      "renalAdjustment": {
+        "fr": "Sous ClCr 30 mL/min, débuter prudemment à 2,5 mg par jour et augmenter graduellement.",
+        "en": "If CrCl < 30 mL/min: initiate at 2.5 mg daily and titrate cautiously."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement initial standard; surveiller réponse si cirrhose décompensée.",
+        "en": "No routine starting adjustment; monitor clinical response in severe cirrhosis."
+      },
+      "contraindications": {
+        "fr": "Grossesse, angio-œdème antérieur, sténose rénale bilatérale, association ARA/aliskiren/sacubitril (< 36 h).",
+        "en": "Pregnancy, angioedema history, bilateral renal artery stenosis, concurrent ARB/aliskiren/sacubitril (< 36 h)."
+      },
+      "adverseEffects": {
+        "fr": "Toux sèche, hyperkaliémie, hypotension, élévation de créatinine, angio-œdème rare.",
+        "en": "Dry cough, hyperkalemia, hypotension, SCr increase, rare angioedema."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (2,5 à 20 mg; énalapril/HCTZ 10/25 mg couvert RAMQ).",
+        "en": "Marketed in Canada (2.5–20 mg; enalapril/HCTZ 10/25 mg listed on RAMQ)."
+      },
+      "clinicalPearls": {
+        "fr": "Passage très faible dans le lait maternel : compatible en post-partum/allaitement sous suivi médical (LactMed), tout en demeurant contre-indiqué durant la grossesse.",
+        "en": "Minimal milk transfer makes enalapril a viable postpartum/lactation ACEi option under medical oversight (LactMed), though strictly contraindicated in pregnancy."
+      },
+      "citationRef": "lactmed-nih"
+    },
+    {
+      "id": "candesartan",
+      "drugClass": {
+        "fr": "Antagoniste des récepteurs de l’angiotensine II (ARA)",
+        "en": "Angiotensin II receptor blocker (ARB)"
+      },
+      "medicationInn": "Candesartan",
+      "brandExamplesCanada": [
+        "Atacand",
+        "Atacand Plus (+ HCTZ)"
+      ],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "8 mg PO 1 fois/jour (4 mg si ClCr < 60 mL/min, HFrEF ou hypovolémie).",
+        "en": "8 mg PO once daily (4 mg if CrCl < 60 mL/min, HFrEF, or volume depletion)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "8 à 32 mg PO DIE (cible HFrEF 32 mg DIE selon CHARM).",
+        "en": "8–32 mg PO daily (CHARM HFrEF target 32 mg daily)."
+      },
+      "titrationGuidance": {
+        "fr": "Réévaluer BP, K+ et créatinine à 2–4 semaines; alternative de premier plan si toux sous IECA.",
+        "en": "Recheck BP, K+, and SCr in 2–4 weeks; preferred substitute when ACEi causes dry cough."
+      },
+      "renalAdjustment": {
+        "fr": "Sous ClCr 60 mL/min, débuter à 4 mg par jour avec surveillance rapprochée de la kaliémie et de la créatinine.",
+        "en": "If CrCl < 60 mL/min: start at 4 mg daily with close K+/SCr monitoring."
+      },
+      "hepaticAdjustment": {
+        "fr": "Insuffisance hépatique modérée/grave ou cholestase : initier à 4 mg DIE (éviter si sévère).",
+        "en": "Moderate hepatic impairment or cholestasis: start 4 mg daily (avoid in severe failure)."
+      },
+      "contraindications": {
+        "fr": "Grossesse, allaitement (données insuffisantes), sténose bilatérale des artères rénales, association avec IECA ou aliskiren.",
+        "en": "Pregnancy, lactation (insufficient safety data), bilateral renal artery stenosis, concurrent ACEi or aliskiren."
+      },
+      "adverseEffects": {
+        "fr": "Étourdissements, hyperkaliémie, hausse de créatinine; toux sèche rare (< 5 %); angio-œdème très rare.",
+        "en": "Dizziness, hyperkalemia, SCr elevation; low cough incidence (< 5%); rare angioedema."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (4 mg, 8 mg, 16 mg, 32 mg et Atacand Plus) et couvert RAMQ.",
+        "en": "Marketed in Canada (4, 8, 16, 32 mg and HCTZ combos) and covered on RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Efficacité démontrée en HFrEF (étude CHARM) à 32 mg/j et utilité fréquente en prévention de la migraine.",
+        "en": "Proven morbidity/mortality benefit in HFrEF at 32 mg/day (CHARM) and additional utility in migraine prophylaxis."
+      },
+      "citationRef": "ccs-hf-update-2021"
+    },
+    {
+      "id": "irbesartan",
+      "drugClass": {
+        "fr": "Antagoniste des récepteurs de l’angiotensine II (ARA)",
+        "en": "Angiotensin II receptor blocker (ARB)"
+      },
+      "medicationInn": "Irbesartan",
+      "brandExamplesCanada": [
+        "Avapro",
+        "Avalide (+ HCTZ)"
+      ],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "150 mg PO 1 fois/jour (75 mg si déplétion volémique ou ClCr < 15 mL/min).",
+        "en": "150 mg PO once daily (75 mg if volume-depleted or CrCl < 15 mL/min)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "150 à 300 mg PO DIE (cible néphroprotection diabétique 300 mg/jour).",
+        "en": "150–300 mg PO daily (diabetic nephropathy target 300 mg/day)."
+      },
+      "titrationGuidance": {
+        "fr": "Titrer à 300 mg selon TA et tolérance rénale/kaliémie après 2–4 semaines.",
+        "en": "Titrate to 300 mg daily based on BP and 2–4 week K+/SCr labs."
+      },
+      "renalAdjustment": {
+        "fr": "Initier à 75 mg DIE si hémodialyse ou ClCr < 15 mL/min; surveiller K+.",
+        "en": "Start 75 mg daily if on hemodialysis or CrCl < 15 mL/min; monitor K+."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement en atteinte légère à modérée; prudence si grave.",
+        "en": "No adjustment in mild-to-moderate hepatic disease; use cautiously if severe."
+      },
+      "contraindications": {
+        "fr": "Grossesse, allaitement, sténose rénale bilatérale, association IECA ou aliskiren.",
+        "en": "Pregnancy, breastfeeding, bilateral renal artery stenosis, dual RAAS blockade."
+      },
+      "adverseEffects": {
+        "fr": "Étourdissements, hyperkaliémie, élévation de créatinine, fatigue.",
+        "en": "Dizziness, hyperkalemia, SCr elevation, mild fatigue."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (75, 150, 300 mg et Avalide) et couvert RAMQ.",
+        "en": "Marketed in Canada (75, 150, 300 mg and HCTZ combos) and covered on RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Données solides de ralentissement de la néphropathie diabétique de type 2 avec protéinurie (IDNT/IRMA-2) à 300 mg/jour.",
+        "en": "Strong evidence for slowing type 2 diabetic nephropathy progression (IDNT/IRMA-2) at 300 mg/day."
+      },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "losartan",
+      "drugClass": {
+        "fr": "Antagoniste des récepteurs de l’angiotensine II (ARA)",
+        "en": "Angiotensin II receptor blocker (ARB)"
+      },
+      "medicationInn": "Losartan",
+      "brandExamplesCanada": [
+        "Cozaar",
+        "Hyzaar (+ HCTZ)"
+      ],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "25 à 50 mg PO 1 fois/jour (25 mg si insuffisance hépatique ou déplétion volémique).",
+        "en": "25–50 mg PO once daily (25 mg in hepatic impairment or volume depletion)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "50 à 100 mg PO DIE (ou divisé BID si effet tensionnel raccourci en fin de dose).",
+        "en": "50–100 mg PO daily (may divide BID if end-of-dose BP control wanes)."
+      },
+      "titrationGuidance": {
+        "fr": "Contrôler K+ et créatinine à 2–4 semaines; envisager prise BID ou ARA à plus longue demi-vie si couverture de 24 h incomplète.",
+        "en": "Monitor K+ and SCr at 2–4 weeks; consider BID dosing or longer-acting ARB if 24-hour coverage is incomplete."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement initial obligatoire, mais prudence et suivi étroit de la créatinine/K+.",
+        "en": "No mandatory starting adjustment, but use caution and monitor SCr/K+ closely."
+      },
+      "hepaticAdjustment": {
+        "fr": "Exposition accrue : initier à 25 mg DIE.",
+        "en": "Elevated plasma exposure: start at 25 mg once daily."
+      },
+      "contraindications": {
+        "fr": "Grossesse, allaitement, sténose rénale bilatérale, association IECA ou aliskiren.",
+        "en": "Pregnancy, lactation, bilateral renal artery stenosis, dual RAAS blockade."
+      },
+      "adverseEffects": {
+        "fr": "Étourdissements, hyperkaliémie, hausse de créatinine.",
+        "en": "Dizziness, hyperkalemia, elevated SCr."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (25, 50, 100 mg et Hyzaar) et remboursé RAMQ.",
+        "en": "Marketed in Canada (25, 50, 100 mg and HCTZ combos) and covered on RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Effet uricosurique léger utile en hyperuricémie/goutte et protection rénale documentée en néphropathie diabétique (RENAAL), bien que plus faible sur 24 h que telmisartan/olmésartan.",
+        "en": "Modest uricosuric effect advantageous in gout and renal protection in diabetic nephropathy (RENAAL), though slightly shorter acting than telmisartan or olmesartan."
+      },
+      "citationRef": "hypertension-canada-2020"
+    },
+    {
+      "id": "olmesartan",
+      "drugClass": {
+        "fr": "Antagoniste des récepteurs de l’angiotensine II (ARA)",
+        "en": "Angiotensin II receptor blocker (ARB)"
+      },
+      "medicationInn": "Olmesartan",
+      "brandExamplesCanada": [
+        "Olmetec",
+        "Olmetec Plus (+ HCTZ)"
+      ],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "20 mg PO 1 fois/jour.",
+        "en": "20 mg PO once daily."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "20 à 40 mg PO DIE.",
+        "en": "20–40 mg PO daily."
+      },
+      "titrationGuidance": {
+        "fr": "Titrer à 40 mg après 2–4 semaines si cible non atteinte et bilan rénal/K+ stable.",
+        "en": "Increase to 40 mg after 2–4 weeks if BP remains above target with stable renal labs."
+      },
+      "renalAdjustment": {
+        "fr": "ClCr < 40 mL/min : prudence; ClCr < 20 mL/min : dose maximale 20 mg DIE.",
+        "en": "CrCl < 40 mL/min: caution; CrCl < 20 mL/min: maximum 20 mg daily."
+      },
+      "hepaticAdjustment": {
+        "fr": "Atteinte modérée : débuter plus bas et limiter à 20 mg DIE; éviter en insuffisance grave.",
+        "en": "Moderate impairment: start lower and cap at 20 mg daily; avoid in severe hepatic disease."
+      },
+      "contraindications": {
+        "fr": "Grossesse, allaitement, sténose rénale bilatérale, association IECA/aliskiren, entéropathie sprue-like active à l’olmésartan.",
+        "en": "Pregnancy, lactation, bilateral renal artery stenosis, ACEi/aliskiren co-use, prior olmesartan-induced sprue-like enteropathy."
+      },
+      "adverseEffects": {
+        "fr": "Étourdissements, hyperkaliémie, hausse de créatinine; rare entéropathie sprue-like (diarrhée chronique sévère et perte de poids).",
+        "en": "Dizziness, hyperkalemia, SCr rise; rare sprue-like enteropathy (severe chronic diarrhea and weight loss)."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (20 mg, 40 mg et Olmetec Plus) et couvert RAMQ.",
+        "en": "Marketed in Canada (20, 40 mg and HCTZ combos) and covered on RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Effet antihypertenseur soutenu sur 24 h; cesser immédiatement et référer si diarrhée chronique inexpliquée (entéropathie réversible à l’arrêt).",
+        "en": "Potent 24-hour BP lowering; discontinue immediately and refer medically if unexplained chronic diarrhea develops."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "telmisartan",
+      "drugClass": {
+        "fr": "Antagoniste des récepteurs de l’angiotensine II (ARA)",
+        "en": "Angiotensin II receptor blocker (ARB)"
+      },
+      "medicationInn": "Telmisartan",
+      "brandExamplesCanada": [
+        "Micardis",
+        "Micardis Plus (+ HCTZ)",
+        "Twynsta (+ amlodipine)"
+      ],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "40 mg PO 1 fois/jour.",
+        "en": "40 mg PO once daily."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "40 à 80 mg PO DIE (cible ONTARGET 80 mg/j en protection vasculaire).",
+        "en": "40–80 mg PO daily (ONTARGET vascular protection target 80 mg/day)."
+      },
+      "titrationGuidance": {
+        "fr": "Titrer à 80 mg aux 2–4 semaines avec suivi K+/créatinine; excellente durée d’action sur 24 h.",
+        "en": "Titrate to 80 mg after 2–4 weeks with K+/SCr check; provides true 24-hour coverage."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement initial requis; suivre K+ et créatinine si DFGe < 60 mL/min.",
+        "en": "No initial adjustment required; monitor K+ and SCr closely if eGFR < 60 mL/min."
+      },
+      "hepaticAdjustment": {
+        "fr": "Élimination biliaire prédominante : ne pas dépasser 40 mg DIE en atteinte hépatique légère à modérée; éviter si grave.",
+        "en": "Primarily biliary elimination: do not exceed 40 mg/day in mild-to-moderate hepatic impairment; avoid if severe."
+      },
+      "contraindications": {
+        "fr": "Grossesse, allaitement, obstruction biliaire ou insuffisance hépatique grave, association IECA/aliskiren.",
+        "en": "Pregnancy, lactation, biliary obstruction or severe hepatic failure, dual RAAS blockade."
+      },
+      "adverseEffects": {
+        "fr": "Étourdissements, hyperkaliémie, élévation de créatinine, rarement diarrhée ou myalgies.",
+        "en": "Dizziness, hyperkalemia, SCr elevation, rare GI upset."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (40 mg, 80 mg, Micardis Plus, Twynsta) et couvert RAMQ.",
+        "en": "Marketed in Canada (40, 80 mg, Micardis Plus, Twynsta) and covered on RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Seul ARA démontré non-inférieur au ramipril 10 mg pour la réduction des événements CV à haut risque (étude ONTARGET à 80 mg/j); sensibilise la digoxine (surveiller digoxinémie).",
+        "en": "Demonstrated non-inferiority to ramipril 10 mg for high-risk vascular protection (ONTARGET 80 mg/day); may raise serum digoxin levels."
+      },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "valsartan",
+      "drugClass": {
+        "fr": "Antagoniste des récepteurs de l’angiotensine II (ARA)",
+        "en": "Angiotensin II receptor blocker (ARB)"
+      },
+      "medicationInn": "Valsartan",
+      "brandExamplesCanada": [
+        "Diovan",
+        "Diovan HCT (+ HCTZ)"
+      ],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "80 mg PO 1 fois/jour (40 mg BID en insuffisance cardiaque ou post-IM).",
+        "en": "80 mg PO once daily (40 mg BID in HFrEF or post-MI)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "80 à 320 mg PO DIE en HTA (cible HFrEF 160 mg BID).",
+        "en": "80–320 mg PO daily for HTN (HFrEF target 160 mg BID)."
+      },
+      "titrationGuidance": {
+        "fr": "Titrer aux 2–4 semaines avec suivi K+/créatinine; souvent co-prescrit avec HCTZ ou en relais vers sacubitril/valsartan en HFrEF.",
+        "en": "Titrate every 2–4 weeks with K+/SCr labs; also serves as ARA moiety when transitioning HFrEF patients."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement initial obligatoire si ClCr > 10 mL/min; surveiller K+/DFGe.",
+        "en": "No mandatory starting adjustment above CrCl 10 mL/min; monitor K+/eGFR."
+      },
+      "hepaticAdjustment": {
+        "fr": "Exposition doublée en atteinte légère/modérée : limiter prudemment à 80 mg DIE et éviter en cirrhose biliaire sévère.",
+        "en": "Exposure doubles in mild-to-moderate hepatic disease: cap cautiously at 80 mg daily; avoid in severe biliary cirrhosis."
+      },
+      "contraindications": {
+        "fr": "Grossesse, allaitement, sténose rénale bilatérale, cirrhose biliaire/cholestase sévère, association IECA ou aliskiren.",
+        "en": "Pregnancy, lactation, bilateral renal artery stenosis, severe biliary cirrhosis, dual RAAS blockade."
+      },
+      "adverseEffects": {
+        "fr": "Étourdissements, hyperkaliémie, hausse de créatinine, céphalées.",
+        "en": "Dizziness, hyperkalemia, SCr rise, headache."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (40 à 320 mg et Diovan HCT) et couvert RAMQ.",
+        "en": "Marketed in Canada (40–320 mg and HCTZ combos) and covered on RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Protection cardiovasculaire comparable à l’amlodipine dans l’essai VALUE et données robustes en HFrEF/post-infarctus (Val-HeFT, VALIANT).",
+        "en": "Comparable CV event protection vs amlodipine in VALUE and established benefit in HFrEF/post-MI (Val-HeFT, VALIANT)."
+      },
+      "citationRef": "ccs-hf-update-2021"
+    },
+    {
+      "id": "metoprolol",
+      "drugClass": {
+        "fr": "Bêta-bloquant cardiosélectif (bêta-1) — non indiqué en 1re intention >= 60 ans sans indication cardiaque",
+        "en": "Cardioselective beta-1 blocker — NOT first-line >= 60y without cardiac indication"
+      },
+      "medicationInn": "Metoprolol",
+      "brandExamplesCanada": [
+        "Lopressor (LI)",
+        "Lopressor SR (LP)",
+        "Metoprolol (générique)"
+      ],
+      "therapyRole": "not-recommended-first-line",
+      "startingDose": {
+        "fr": "LI : 25–50 mg PO BID ; LP : 100 mg PO DIE (12,5–25 mg DIE en HFrEF).",
+        "en": "IR: 25–50 mg PO BID; SR: 100 mg PO daily (12.5–25 mg daily in HFrEF)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "LI : 50–100 mg BID ; LP : 100–200 mg DIE (cardiosélectif jusqu’à ~100 mg/j; max 400 mg/j en angor).",
+        "en": "IR: 50–100 mg BID; SR: 100–200 mg daily (beta-1 selective up to ~100 mg/day)."
+      },
+      "titrationGuidance": {
+        "fr": "Contrôler FC et TA avant chaque palier; ne jamais cesser brusquement (sevrer sur 1–2 semaines pour éviter angor ou HTA rebond).",
+        "en": "Check HR and BP prior to each increase; never discontinue abruptly (taper over 1–2 weeks to prevent rebound angina/HTN)."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement rénal requis.",
+        "en": "No renal dose adjustment required."
+      },
+      "hepaticAdjustment": {
+        "fr": "Métabolisme hépatique CYP2D6 : débuter bas et titrer avec prudence en cirrhose.",
+        "en": "Hepatic CYP2D6 clearance: start low and titrate cautiously in cirrhosis."
+      },
+      "contraindications": {
+        "fr": "Bradycardie sinusale marquée, bloc AV 2e/3e degré, maladie du sinus sans stimulateur, choc cardiogénique, IC décompensée aiguë.",
+        "en": "Severe sinus bradycardia, 2nd/3rd-degree AV block, sick sinus syndrome without pacemaker, cardiogenic shock, acute decompensated HF."
+      },
+      "adverseEffects": {
+        "fr": "Bradycardie, fatigue, intolérance à l’effort, troubles du sommeil/cauchemars, masquage de l’hypoglycémie, dysfonction érectile, extrémités froides.",
+        "en": "Bradycardia, fatigue, exercise intolerance, vivid dreams/insomnia, masked hypoglycemia signs, erectile dysfunction, cold extremities."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (comprimés LI 25/50/100 mg et SR 100/200 mg) et couvert RAMQ.",
+        "en": "Marketed in Canada (IR 25/50/100 mg and SR 100/200 mg) and covered on RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Non recommandé en 1re intention chez >= 60 ans (protection AVC moindre) ni en monothérapie standard 2025; privilégié si coronaropathie, post-IM, HFrEF ou FA.",
+        "en": "Avoid as first-line monotherapy >= 60y (inferior stroke reduction) or routine 2025 monotherapy; indicated for CAD, post-MI, HFrEF, or AFib rate control."
+      },
+      "citationRef": "hypertension-canada-2025"
+    },
+    {
+      "id": "bisoprolol",
+      "drugClass": {
+        "fr": "Bêta-bloquant hautement cardiosélectif (bêta-1)",
+        "en": "Highly cardioselective beta-1 blocker"
+      },
+      "medicationInn": "Bisoprolol",
+      "brandExamplesCanada": [
+        "Monocor",
+        "Bisoprolol (générique)"
+      ],
+      "therapyRole": "not-recommended-first-line",
+      "startingDose": {
+        "fr": "2,5 à 5 mg PO 1 fois/jour (1,25 mg DIE en HFrEF).",
+        "en": "2.5–5 mg PO once daily (1.25 mg daily in HFrEF)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "5 à 10 mg PO DIE (cible HFrEF 10 mg/jour).",
+        "en": "5–10 mg PO daily (HFrEF target 10 mg/day)."
+      },
+      "titrationGuidance": {
+        "fr": "Vérifier pouls (>= 60 bpm) et dyspnée avant d’augmenter; sevrer graduellement sur 1–2 semaines à l’arrêt.",
+        "en": "Verify pulse (>= 60 bpm) and dyspnea before escalating; taper over 1–2 weeks if stopping."
+      },
+      "renalAdjustment": {
+        "fr": "Sous ClCr 40 mL/min, débuter à 2,5 mg par jour et espacer les paliers (max usuel 10 mg).",
+        "en": "If CrCl < 40 mL/min: initiate at 2.5 mg daily and titrate gradually."
+      },
+      "hepaticAdjustment": {
+        "fr": "Si insuffisance hépatique notable : débuter à 2,5 mg DIE.",
+        "en": "If moderate-to-severe hepatic impairment: start at 2.5 mg daily."
+      },
+      "contraindications": {
+        "fr": "Bradycardie sévère, bloc AV 2e/3e degré, choc cardiogénique, IC aiguë décompensée.",
+        "en": "Severe bradycardia, 2nd/3rd-degree AV block, cardiogenic shock, acute decompensated HF."
+      },
+      "adverseEffects": {
+        "fr": "Bradycardie, fatigue, étourdissements, extrémités froides, aggravation possible de Raynaud ou asthme sévère.",
+        "en": "Bradycardia, fatigue, dizziness, cold extremities, potential worsening of Raynaud phenomenon or severe asthma."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (comprimés 5 mg et 10 mg sécables) et remboursé RAMQ.",
+        "en": "Marketed in Canada (5 mg and 10 mg scored tablets) and covered on RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Bêta-bloquant de choix en HFrEF ou MPOC nécessitant un bêta-bloquant grâce à sa sélectivité bêta-1; exclu comme 1re intention d’HTA non compliquée >= 60 ans.",
+        "en": "Preferred beta-blocker in HFrEF and COPD needing beta-blockade due to high beta-1 selectivity; not first-line in uncomplicated HTN >= 60y."
+      },
+      "citationRef": "ccs-hf-update-2021"
+    },
+    {
+      "id": "carvedilol",
+      "drugClass": {
+        "fr": "Bêta-bloquant vasodilatateur (alpha-1 et bêta non sélectif)",
+        "en": "Vasodilating alpha-1 and non-selective beta-blocker"
+      },
+      "medicationInn": "Carvedilol",
+      "brandExamplesCanada": [
+        "Coreg",
+        "Carvedilol (générique)"
+      ],
+      "therapyRole": "not-recommended-first-line",
+      "startingDose": {
+        "fr": "3,125 à 6,25 mg PO BID avec nourriture (3,125 mg BID en HFrEF).",
+        "en": "3.125–6.25 mg PO BID with food (3.125 mg BID in HFrEF)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "12,5 à 25 mg PO BID (50 mg BID en HFrEF si poids > 85 kg).",
+        "en": "12.5–25 mg PO BID (50 mg BID in HFrEF if weight > 85 kg)."
+      },
+      "titrationGuidance": {
+        "fr": "Prendre avec repas pour limiter l’hypotension orthostatique liée au blocage alpha-1; vérifier TA debout et FC aux 2 semaines en titration.",
+        "en": "Administer with meals to blunt alpha-1 orthostasis; check standing BP and HR every 2 weeks during titration."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement initial requis; surveiller TA si hypovolémie.",
+        "en": "No initial adjustment required; monitor BP closely if volume-depleted."
+      },
+      "hepaticAdjustment": {
+        "fr": "Contre-indiqué en insuffisance hépatique sévère; prudence en atteinte modérée.",
+        "en": "Contraindicated in severe hepatic impairment; titrate cautiously in moderate disease."
+      },
+      "contraindications": {
+        "fr": "Asthme ou bronchospasme actif (blocage bêta-2), insuffisance hépatique sévère, bloc AV 2e/3e degré, bradycardie sévère, IC décompensée.",
+        "en": "Asthma or active bronchospasm (non-selective beta blockade), severe hepatic failure, 2nd/3rd-degree AV block, severe bradycardia, acute HF."
+      },
+      "adverseEffects": {
+        "fr": "Hypotension orthostatique, étourdissements, fatigue, bradycardie, bronchospasme, prise pondérale.",
+        "en": "Orthostatic hypotension, dizziness, fatigue, bradycardia, bronchospasm, mild weight gain."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (3,125 à 25 mg) et couvert RAMQ (surtout indiqué en HFrEF).",
+        "en": "Marketed in Canada (3.125–25 mg) and RAMQ-covered."
+      },
+      "clinicalPearls": {
+        "fr": "Réduit davantage la PA périphérique que les bêta-bloquants non vasodilatateurs avec effet métabolique favorable, mais non cardiosélectif (éviter en asthme).",
+        "en": "Greater peripheral vasodilation and neutral glycemic profile vs standard beta-blockers, but non-selective (avoid in asthma)."
+      },
+      "citationRef": "ccs-hf-update-2021"
+    },
+    {
+      "id": "labetalol",
+      "drugClass": {
+        "fr": "Bêta-bloquant vasodilatateur (alpha-1 et bêta) — usage obstétrical privilégié",
+        "en": "Mixed alpha-1/beta blocker — preferred obstetric antihypertensive"
+      },
+      "medicationInn": "Labetalol",
+      "brandExamplesCanada": [
+        "Trandate",
+        "Labetalol (générique)"
+      ],
+      "therapyRole": "special-use",
+      "startingDose": {
+        "fr": "100 mg PO BID.",
+        "en": "100 mg PO BID."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "100 à 400 mg PO BID–TID (maximum usuel 1 200 mg/j en ambulatoire; ad 2 400 mg/j en obstétrique spécialisée).",
+        "en": "100–400 mg PO BID–TID (typical outpatient max 1,200 mg/day; up to 2,400 mg/day under specialist obstetric care)."
+      },
+      "titrationGuidance": {
+        "fr": "Surveiller TA assise/debout, fréquence cardiaque et croissance/bien-être fœtal en grossesse.",
+        "en": "Monitor seated/standing BP, pulse, and maternal-fetal status closely during pregnancy."
+      },
+      "renalAdjustment": {
+        "fr": "Aucun ajustement en IR légère à modérée; passer parfois à une prise DIE si dialyse.",
+        "en": "No adjustment in mild-to-moderate CKD; once-daily spacing occasionally used in dialysis."
+      },
+      "hepaticAdjustment": {
+        "fr": "Clairance hépatique importante : réduire la dose et surveiller les transaminases devant tout signe hépatique.",
+        "en": "Extensive hepatic metabolism: lower doses may be needed; investigate any liver enzyme symptoms."
+      },
+      "contraindications": {
+        "fr": "Asthme bronchique actif, bloc AV 2e/3e degré, bradycardie sévère, choc cardiogénique.",
+        "en": "Active asthma, 2nd/3rd-degree AV block, severe bradycardia, cardiogenic shock."
+      },
+      "adverseEffects": {
+        "fr": "Étourdissements, fatigue, picotements du cuir chevelu, nausées, bradycardie, hypotension posturale.",
+        "en": "Dizziness, fatigue, scalp tingling, nausea, bradycardia, postural hypotension."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (comprimés 100 mg et 200 mg) et remboursé RAMQ.",
+        "en": "Marketed in Canada (100 mg and 200 mg tablets) and covered on RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Traitement oral de 1re ligne durant la grossesse et l’allaitement (SOGC 2022 / LactMed) grâce au faible passage lacté; réserver en dehors de l’obstétrique.",
+        "en": "First-line oral therapy in pregnancy and breastfeeding (SOGC 2022 / LactMed) with minimal breast milk transfer."
+      },
+      "citationRef": "sogc-pregnancy-2022"
+    },
+    {
+      "id": "spironolactone",
+      "drugClass": {
+        "fr": "Antagoniste des récepteurs minéralocorticoïdes (ARM) — 4e intention HTA résistante",
+        "en": "Mineralocorticoid receptor antagonist (MRA) — 4th-line resistant HTN"
+      },
+      "medicationInn": "Spironolactone",
+      "brandExamplesCanada": [
+        "Aldactone",
+        "Spironolactone (générique)"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "12,5 à 25 mg PO 1 fois/jour (12,5 mg q2j si ClCr 30–50 mL/min); doser aldostérone et rénine AVANT l’amorce.",
+        "en": "12.5–25 mg PO once daily (12.5 mg every 2 days if CrCl 30–50 mL/min); check baseline aldosterone and renin BEFORE start."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "12,5 à 50 mg PO DIE en HTA résistante ou HFrEF (doses > 50–75 mg/j n’apportent guère plus d’effet antihypertenseur).",
+        "en": "12.5–50 mg PO daily in resistant HTN or HFrEF (doses > 50–75 mg/day add minimal further BP drop)."
+      },
+      "titrationGuidance": {
+        "fr": "Initier seulement si K+ < 4,5 mmol/L et DFGe >= 30 mL/min après bilan aldostérone/rénine; contrôler K+ et créatinine à 1–2 sem. puis 4 sem.",
+        "en": "Initiate only if K+ < 4.5 mmol/L and eGFR >= 30 mL/min post-aldosterone/renin screen; check K+ and SCr at 1–2 wk and 4 wk."
+      },
+      "renalAdjustment": {
+        "fr": "Prudence à 12,5 mg q2j si ClCr 30–50 mL/min; contre-indiqué/éviter si DFGe < 30 mL/min.",
+        "en": "Start 12.5 mg q48h if CrCl 30–50 mL/min; avoid if eGFR < 30 mL/min."
+      },
+      "hepaticAdjustment": {
+        "fr": "Aucun ajustement usuel; débuter bas en cirrhose.",
+        "en": "No routine reduction; start low in hepatic cirrhosis."
+      },
+      "contraindications": {
+        "fr": "Hyperkaliémie (K+ >= 5,0 ou >= 4,5 à l’initiation en HTA résistante), DFGe < 30 mL/min, maladie d’Addison, anurie, grossesse.",
+        "en": "Hyperkalemia (K+ >= 5.0, or >= 4.5 at resistant-HTN start), eGFR < 30 mL/min, Addison disease, anuria, pregnancy."
+      },
+      "adverseEffects": {
+        "fr": "Hyperkaliémie (+0,4 mmol/L en moyenne), hyponatrémie, hausse de créatinine, gynécomastie dose-dépendante, mastodynie, dysfonction érectile.",
+        "en": "Hyperkalemia (~+0.4 mmol/L mean rise), hyponatremia, SCr rise, dose-dependent gynecomastia, breast tenderness, sexual dysfunction."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (25 mg et 100 mg) et remboursé RAMQ.",
+        "en": "Marketed in Canada (25 mg and 100 mg) and covered on RAMQ."
+      },
+      "clinicalPearls": {
+        "fr": "Agent de 4e intention le plus efficace en HTA résistante (essai PATHWAY-2, supérieur au bisoprolol et à la doxazosine); doser aldostérone/rénine au préalable pour ne pas masquer un hyperaldostéronisme.",
+        "en": "Most effective 4th-line agent for resistant HTN (PATHWAY-2, beating bisoprolol and doxazosin); draw aldosterone/renin beforehand to avoid confounding."
+      },
+      "citationRef": "pathway2-spironolactone-2015"
+    },
+    {
+      "id": "eplerenone",
+      "drugClass": {
+        "fr": "Antagoniste sélectif des récepteurs minéralocorticoïdes (ARM)",
+        "en": "Selective mineralocorticoid receptor antagonist (MRA)"
+      },
+      "medicationInn": "Eplerenone",
+      "brandExamplesCanada": [
+        "Inspra",
+        "Eplerenone (générique)"
+      ],
+      "therapyRole": "second-line",
+      "startingDose": {
+        "fr": "25 mg PO 1 fois/jour en IC ; 50 mg PO DIE en HTA (25 mg q2j si ClCr 30–50 mL/min).",
+        "en": "25 mg PO once daily in HF; 50 mg PO daily in HTN (25 mg q48h if CrCl 30–50 mL/min)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "50 mg DIE (IC) à 50–100 mg DIE (HTA).",
+        "en": "50 mg daily (HF) to 50–100 mg daily (HTN)."
+      },
+      "titrationGuidance": {
+        "fr": "Réservé habituellement aux patients tolérant mal la spironolactone (gynécomastie); même surveillance stricte K+ et créatinine à 1–4 semaines.",
+        "en": "Usually reserved for spironolactone-intolerant patients (gynecomastia); apply identical 1–4 week K+/SCr monitoring."
+      },
+      "renalAdjustment": {
+        "fr": "Éviter si DFGe < 30 mL/min (ou ClCr < 50 mL/min en HTA avec diabète/protéinurie selon monographie).",
+        "en": "Avoid if eGFR < 30 mL/min (and avoid in diabetic proteinuric HTN when CrCl < 50 mL/min per monograph)."
+      },
+      "hepaticAdjustment": {
+        "fr": "Prudence à partir d’insuffisance hépatique modérée (Child-Pugh B); éviter si grave (Child-Pugh C).",
+        "en": "Caution in Child-Pugh B impairment; avoid in severe hepatic failure (Child-Pugh C)."
+      },
+      "contraindications": {
+        "fr": "K+ > 5,0–5,5 mmol/L, DFGe < 30 mL/min, inhibiteurs puissants du CYP3A4 (kétoconazole, clarithromycine, ritonavir).",
+        "en": "K+ > 5.0–5.5 mmol/L, eGFR < 30 mL/min, strong CYP3A4 inhibitors (ketoconazole, clarithromycin, ritonavir)."
+      },
+      "adverseEffects": {
+        "fr": "Hyperkaliémie, hausse de créatinine, étourdissements; nette diminution de gynécomastie comparée à la spironolactone.",
+        "en": "Hyperkalemia, SCr elevation, dizziness; markedly lower gynecomastia rate vs spironolactone."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisé au Canada (25 mg et 50 mg); médicament d’exception à la RAMQ.",
+        "en": "Marketed in Canada (25 mg and 50 mg); RAMQ exceptional-status coverage."
+      },
+      "clinicalPearls": {
+        "fr": "Alternative sélective sans effet anti-androgénique si gynécomastie sous spironolactone; attention aux interactions CYP3A4 (diltiazem, vérapamil, macrolides).",
+        "en": "Selective alternative without anti-androgenic gynecomastia; screen CYP3A4 inhibitors carefully."
+      },
+      "citationRef": "ccs-hf-update-2021"
+    },
+    {
+      "id": "alpha-blockers-and-central-agents",
+      "drugClass": {
+        "fr": "Alpha-bloquants et agonistes alpha-2 centraux (dernier recours / Beers)",
+        "en": "Alpha-1 blockers and central alpha-2 agonists (last-line / Beers risk)"
+      },
+      "medicationInn": "Doxazosin / Terazosin / Clonidine / Methyldopa",
+      "brandExamplesCanada": [
+        "Cardura",
+        "Hytrin",
+        "Catapres",
+        "Aldomet"
+      ],
+      "therapyRole": "not-recommended-first-line",
+      "startingDose": {
+        "fr": "Doxazosine 1 mg HS; térazosine 1 mg HS; clonidine 0,1 mg BID; méthyldopa 250 mg BID–TID (usage obstétrical).",
+        "en": "Doxazosin 1 mg bedtime; terazosin 1 mg bedtime; clonidine 0.1 mg BID; methyldopa 250 mg BID–TID (obstetric use)."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Doxazosine 1–8 mg DIE; clonidine 0,1–0,3 mg BID; méthyldopa 250–500 mg BID–QID (max 2 g/j).",
+        "en": "Doxazosin 1–8 mg daily; clonidine 0.1–0.3 mg BID; methyldopa 250–500 mg BID–QID (max 2 g/day)."
+      },
+      "titrationGuidance": {
+        "fr": "Éviter en HTA non compliquée; prendre la 1re dose d’alpha-bloquant au coucher (syncope). Sevrer la clonidine lentement sur >= 2–4 jours.",
+        "en": "Avoid in routine HTN; give first alpha-blocker dose at bedtime (first-dose syncope). Taper clonidine gradually to avoid severe rebound crisis."
+      },
+      "renalAdjustment": {
+        "fr": "Prudence si ClCr < 30 mL/min avec méthyldopa (espacer aux 8–12 h) ou clonidine.",
+        "en": "Extend dosing interval cautiously with methyldopa if CrCl < 30 mL/min."
+      },
+      "hepaticAdjustment": {
+        "fr": "Méthyldopa contre-indiquée en hépatopathie active; prudence si cirrhose.",
+        "en": "Methyldopa contraindicated in active liver disease."
+      },
+      "contraindications": {
+        "fr": "Hypotension orthostatique, incontinence urinaire féminine (alpha-bloquants), dépression/hépatite active (méthyldopa), arrêt brusque (clonidine).",
+        "en": "Orthostatic hypotension, female stress incontinence (alpha-blockers), active liver disease (methyldopa), abrupt withdrawal (clonidine)."
+      },
+      "adverseEffects": {
+        "fr": "HTO sévère, syncope, sédation, xérostomie, bradycardie, crise hypertensive rebond (clonidine), anémie hémolytique/hépatotoxicité (méthyldopa).",
+        "en": "Severe orthostasis, syncope, sedation, dry mouth, bradycardia, rebound hypertensive crisis (clonidine), hemolytic anemia/hepatitis (methyldopa)."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Commercialisés au Canada et couverts RAMQ selon la molécule (usage restreint en HTA sauf grossesse pour méthyldopa).",
+        "en": "Marketed in Canada and RAMQ-listed; reserved as last-line except methyldopa in pregnancy/lactation."
+      },
+      "clinicalPearls": {
+        "fr": "Inscrits aux critères de Beers 2023 : les alpha-bloquants ont doublé l’IC vs chlorthalidone (ALLHAT); réserver la méthyldopa à la grossesse/allaitement si labétalol/nifédipine insuffisants.",
+        "en": "Flagged by 2023 AGS Beers Criteria: doxazosin raised HF risk in ALLHAT; restrict methyldopa mainly to pregnancy/lactation."
+      },
+      "citationRef": "ags-beers-2023"
+    },
+    {
+      "id": "single-pill-combinations",
+      "drugClass": {
+        "fr": "Associations en monocomprimé (AMM / SPC — privilégiées en bithérapie)",
+        "en": "Single-pill combinations (SPCs — preferred initial or dual therapy)"
+      },
+      "medicationInn": "ACEi/ARB + DHP-CCB or Thiazide-like SPC",
+      "brandExamplesCanada": [
+        "Coversyl Plus (périndopril/indapamide)",
+        "Viacoram (périndopril/amlodipine)",
+        "Twynsta (telmisartan/amlodipine)",
+        "Atacand Plus / Diovan HCT"
+      ],
+      "therapyRole": "first-line",
+      "startingDose": {
+        "fr": "Initier à faible dose combinée lorsque bithérapie indiquée (Hypertension Canada 2025, ou PA >= 20/10 mmHg au-dessus de la cible hors fragilité).",
+        "en": "Start low-dose SPC when pharmacotherapy begins per Hypertension Canada 2025, or when BP >= 20/10 mmHg above goal in non-frail adults."
+      },
+      "maintenanceAndMaxDose": {
+        "fr": "Titrer les deux composantes selon les teneurs commerciales jusqu’à la dose tolérée ou cible atteinte.",
+        "en": "Step up fixed-dose strengths until BP reaches target or maximum tolerated component dose."
+      },
+      "titrationGuidance": {
+        "fr": "Privilégier IECA/ARA + BCC-DHP ou IECA/ARA + diurétique apparenté; en diabète/MCV, l’association IECA/ARA + BCC-DHP est souvent préférée au diurétique.",
+        "en": "Favor ACEi/ARB + DHP-CCB or ACEi/ARB + thiazide-like diuretic; in diabetes/CAD, ACEi/ARB + DHP-CCB is often favored over diuretic pairings."
+      },
+      "renalAdjustment": {
+        "fr": "Éviter les associations fixes contenant un thiazidique si DFGe < 30 mL/min; vérifier l’ajustement de l’IECA.",
+        "en": "Avoid thiazide-containing SPCs if eGFR < 30 mL/min; verify ACEi renal ceiling."
+      },
+      "hepaticAdjustment": {
+        "fr": "Appliquer la limite de la composante la plus restrictive (ex. telmisartan max 40 mg, amlodipine 2,5 mg).",
+        "en": "Follow the most restrictive component ceiling (e.g., telmisartan 40 mg, amlodipine 2.5 mg)."
+      },
+      "contraindications": {
+        "fr": "Grossesse, allaitement (si SRAA/thiazidique), hyperkaliémie sévère, angio-œdème, jamais associer IECA + ARA.",
+        "en": "Pregnancy, breastfeeding (if RAAS/thiazide), severe hyperkalemia, angioedema; never pair ACEi + ARB."
+      },
+      "adverseEffects": {
+        "fr": "Profil combiné atténué : l’IECA/ARA diminue l’œdème malléolaire du BCC-DHP et contrebalance la perte potassique du diurétique.",
+        "en": "Balanced tolerability: ACEi/ARB blunts DHP-CCB ankle edema and offsets diuretic hypokalemia."
+      },
+      "canadianAvailabilityAndCoverage": {
+        "fr": "Nombreuses AMM couvertes par la RAMQ (noter périndopril/indapamide 2/0,625 mg et azilsartan/chlorthalidone non couverts régulièrement).",
+        "en": "Broad RAMQ coverage for major SPCs (note perindopril/indapamide 2/0.625 mg and azilsartan/chlorthalidone lack regular listing)."
+      },
+      "clinicalPearls": {
+        "fr": "Améliore nettement l’observance, accélère l’atteinte des cibles et réduit les événements cardiovasculaires comparativement aux comprimés séparés.",
+        "en": "Improves medication adherence, speeds target attainment, and lowers CV events compared with free-pill regimens."
+      },
+      "citationRef": "hypertension-canada-2025"
+    }
+  ],
+  "doseEquivalences": [
+    {
+      "id": "acei-dose-equivalences",
+      "summary": {
+        "fr": "Équivalences usuelles entre IECA (HTA) : ramipril 2,5 mg ≈ périndopril 2 mg ≈ énalapril 5 mg ≈ lisinopril 10 mg ≈ quinapril 10 mg ≈ bénazépril 10 mg ≈ fosinopril 10 mg ≈ cilazapril 2,5 mg ≈ trandolapril 1 mg ≈ captopril 50–75 mg/j (divisé).",
+        "en": "Approximate ACEi daily equivalences (HTN): ramipril 2.5 mg ≈ perindopril 2 mg ≈ enalapril 5 mg ≈ lisinopril 10 mg ≈ quinapril 10 mg ≈ benazepril 10 mg ≈ fosinopril 10 mg ≈ cilazapril 2.5 mg ≈ trandolapril 1 mg ≈ captopril 50–75 mg/day (divided)."
+      },
+      "cautions": {
+        "fr": "Les doses cibles d’essais (ramipril 10 mg HOPE, périndopril 8 mg EUROPA, doses cibles en HFrEF) priment sur l’équivalence arithmétique; contrôler K+ et créatinine 1–4 semaines après tout changement.",
+        "en": "Clinical trial target doses (ramipril 10 mg HOPE, perindopril 8 mg EUROPA, HFrEF targets) supersede mathematical equivalences; recheck K+ and SCr 1–4 weeks after switching."
+      },
+      "citationRef": "inesss-pmn-hta"
+    },
+    {
+      "id": "arb-dose-equivalences",
+      "summary": {
+        "fr": "Équivalences usuelles entre ARA (HTA) : candésartan 8 mg ≈ valsartan 80 mg ≈ irbésartan 150 mg ≈ losartan 50 mg ≈ telmisartan 40 mg ≈ olmésartan 20 mg ≈ éprosartan 600 mg (azilsartan 40 mg en haute puissance).",
+        "en": "Approximate ARB daily equivalences (HTN): candesartan 8 mg ≈ valsartan 80 mg ≈ irbesartan 150 mg ≈ losartan 50 mg ≈ telmisartan 40 mg ≈ olmesartan 20 mg ≈ eprosartan 600 mg (azilsartan 40 mg high potency)."
+      },
+      "cautions": {
+        "fr": "Vérifier les plafonds rénaux et hépatiques propres à chaque ARA (ex. olmésartan max 20 mg si ClCr < 20 ou IH modérée; telmisartan max 40 mg en IH; losartan 25 mg initial en IH) et vérifier K+/créatinine à 1–4 semaines.",
+        "en": "Respect agent-specific renal/hepatic limits (olmesartan 20 mg max if CrCl < 20 or moderate HI; telmisartan 40 mg max in HI; losartan 25 mg start in HI) and recheck K+/SCr in 1–4 weeks."
+      },
+      "citationRef": "inesss-pmn-hta"
+    },
+    {
+      "id": "ccb-and-thiazide-dose-equivalences",
+      "summary": {
+        "fr": "BCC-DHP : amlodipine 5 mg ≈ félodipine LP 5 mg ≈ nifédipine XL 30 mg. Diurétiques : chlorthalidone 12,5 mg ≈ indapamide 2,5 mg (1,25–2,5 mg) ≈ hydrochlorothiazide 25 mg.",
+        "en": "DHP-CCBs: amlodipine 5 mg ≈ felodipine ER 5 mg ≈ nifedipine XL 30 mg. Diuretics: chlorthalidone 12.5 mg ≈ indapamide 2.5 mg (1.25–2.5 mg) ≈ hydrochlorothiazide 25 mg."
+      },
+      "cautions": {
+        "fr": "La chlorthalidone et l’indapamide réduisent davantage la PA sur 24 h et les événements CV que le HCTZ à dose équivalente; surveiller K+ et Na+ lors d’une conversion vers la chlorthalidone.",
+        "en": "Chlorthalidone and indapamide sustain 24-hour BP lowering and CV risk reduction better than HCTZ at equivalent doses; monitor K+ and Na+ closely when switching to chlorthalidone."
+      },
+      "citationRef": "chen-thiazide-like-2015"
+    },
+    {
+      "id": "beta-blocker-maintenance-equivalences",
+      "summary": {
+        "fr": "Repères d’entretien bêta-bloquants : bisoprolol 5 mg DIE ≈ aténolol 50 mg DIE ≈ métoprolol LI 50 mg BID (SR 100 mg DIE) ≈ labétalol 100 mg BID ≈ carvédilol 12,5 mg BID ≈ propranolol LA 80 mg DIE ≈ nadolol 80 mg DIE.",
+        "en": "Beta-blocker maintenance guide: bisoprolol 5 mg daily ≈ atenolol 50 mg daily ≈ metoprolol IR 50 mg BID (SR 100 mg daily) ≈ labetalol 100 mg BID ≈ carvedilol 12.5 mg BID ≈ propranolol LA 80 mg daily ≈ nadolol 80 mg daily."
+      },
+      "cautions": {
+        "fr": "Les bêta-bloquants diffèrent par leur demi-vie, leur cardiosélectivité et leur rôle en HFrEF; convertir graduellement sur 1–2 semaines en surveillant FC, PA et signes respiratoires.",
+        "en": "Beta-blockers differ in beta-1 selectivity, half-life, and HFrEF efficacy; cross-taper over 1–2 weeks while monitoring pulse, BP, and bronchospasm."
+      },
+      "citationRef": "ccs-hf-update-2021"
+    }
+  ],
+  "interactions": [
+    {
+      "id": "bp-raising-medications-and-otc",
+      "category": "hemodynamic-bp-hr",
+      "direction": {
+        "fr": "Élève la pression artérielle et atténue l’efficacité de tous les antihypertenseurs",
+        "en": "Elevates blood pressure and blunts efficacy across antihypertensive classes"
+      },
+      "interactingAgents": [
+        "NSAIDs & COX-2 inhibitors (ibuprofen, naproxen, celecoxib)",
+        "Systemic decongestants (pseudoephedrine, phenylephrine)",
+        "CNS stimulants (methylphenidate, amphetamines, excess caffeine)",
+        "Combined oral contraceptives (estrogens)",
+        "Systemic corticosteroids & anabolic steroids",
+        "SNRIs (venlafaxine, duloxetine) & MAOIs",
+        "Calcineurin inhibitors (cyclosporine, tacrolimus)",
+        "Erythropoiesis-stimulating agents (EPO)",
+        "Midodrine"
+      ],
+      "mechanism": {
+        "fr": "Rétention hydrosodée rénale et inhibition des prostaglandines (AINS, corticoïdes), activation sympathique/noradrénergique (décongestionnants, stimulants, IRSN), stimulation de l’angiotensinogène (œstrogènes) et vasoconstriction artériolaire (inhibiteurs de la calcineurine).",
+        "en": "Renal sodium/water retention and prostaglandin blockade (NSAIDs, steroids), sympathetic stimulation (decongestants, stimulants, SNRIs), hepatic renin-substrate induction (oral estrogens), and arteriolar vasoconstriction (calcineurin inhibitors)."
+      },
+      "clinicalManagement": {
+        "fr": "Dépister l’automédication (AINS, remèdes rhume/sinus) à chaque suivi; préférer l’acétaminophène ou un vaporisateur salin, substituer ou réévaluer les agents vasopresseurs lorsque possible et recontrôler la MPAD.",
+        "en": "Screen OTC NSAIDs and cold decongestants at every encounter; substitute acetaminophen or intranasal saline where suitable, review offending prescriptions, and recheck HBPM."
+      },
+      "citationRef": "hypertension-canada-2020"
+    },
+    {
+      "id": "bp-raising-food-alcohol-and-herbs",
+      "category": "food-supplement",
+      "direction": {
+        "fr": "Élève la PA (réglisse, alcool, stimulants) ou modifie la réponse aux BCC/bêta-bloquants",
+        "en": "Raises BP (licorice, alcohol, stimulants) or alters CCB/beta-blocker response"
+      },
+      "interactingAgents": [
+        "Black licorice root (glycyrrhizin)",
+        "Excess alcohol",
+        "Ginseng & yohimbe",
+        "St. John's wort (millepertuis)",
+        "Grapefruit and grapefruit juice (with nifedipine/felodipine)"
+      ],
+      "mechanism": {
+        "fr": "La réglisse noire bloque la 11-bêta-HSD2 (HTA, hypokaliémie, inhibition de la spironolactone); l’alcool excessif stimule le tonus sympathique; le pamplemousse inhibe le CYP3A4 intestinal (hausse des BCC-DHP sauf amlodipine minime); le millepertuis induit le CYP3A4.",
+        "en": "Black licorice inhibits 11-beta-HSD2 (HTN, hypokalemia, antagonizes spironolactone); heavy alcohol raises sympathetic tone; grapefruit inhibits gut CYP3A4 (boosting nifedipine/felodipine levels); St. John's wort induces CYP3A4."
+      },
+      "clinicalManagement": {
+        "fr": "Déconseiller la réglisse noire, le yohimbe et le millepertuis; limiter l’alcool selon les cibles; éviter le pamplemousse avec nifédipine XL, félodipine, diltiazem et vérapamil.",
+        "en": "Advise avoiding black licorice, yohimbe, and St. John's wort; limit alcohol; avoid grapefruit juice with nifedipine XL, felodipine, diltiazem, and verapamil."
+      },
+      "citationRef": "hypertension-canada-2025"
+    },
+    {
+      "id": "contraindicated-dual-raas-blockade",
+      "category": "renal-electrolyte",
+      "direction": {
+        "fr": "Association STRICTEMENT contre-indiquée : majore l’IRA, l’hyperkaliémie et l’hypotension",
+        "en": "STRICTLY contraindicated combination raising AKI, hyperkalemia, and hypotension risk"
+      },
+      "interactingAgents": [
+        "ACE inhibitors (all)",
+        "Angiotensin II receptor blockers (ARBs, all)",
+        "Aliskiren (direct renin inhibitor)",
+        "Sacubitril/valsartan (with ACEi < 36 h washout)"
+      ],
+      "mechanism": {
+        "fr": "Le double blocage du système rénine-angiotensine-aldostérone effondre l’autorégulation glomérulaire et l’excrétion rénale du potassium sans gain cardiovasculaire additionnel (ONTARGET).",
+        "en": "Dual RAAS blockade impairs glomerular filtration autoregulation and renal potassium excretion without reducing cardiovascular events (ONTARGET)."
+      },
+      "clinicalManagement": {
+        "fr": "Ne jamais associer IECA + ARA ni IECA/ARA + aliskiren. Cesser sans délai un des deux agents et respecter un intervalle de 36 heures entre un IECA et le sacubitril/valsartan.",
+        "en": "Never combine an ACEi with an ARB or aliskiren. Discontinue one agent promptly and maintain a 36-hour washout when switching between an ACEi and sacubitril/valsartan."
+      },
+      "citationRef": "inesss-pmn-hta"
+    },
+    {
+      "id": "hyperkalemia-additive-agents",
+      "category": "renal-electrolyte",
+      "direction": {
+        "fr": "Risque accru d’hyperkaliémie cliniquement grave",
+        "en": "Increases risk of clinically significant hyperkalemia"
+      },
+      "interactingAgents": [
+        "ACE inhibitors / ARBs / MRAs (spironolactone, eplerenone)",
+        "Potassium-sparing diuretics (amiloride, triamterene)",
+        "Potassium supplements & KCl salt substitutes",
+        "Trimethoprim / TMP-SMX",
+        "NSAIDs & COX-2 inhibitors",
+        "Heparin / LMWH",
+        "Cyclosporine / tacrolimus"
+      ],
+      "mechanism": {
+        "fr": "Inhibition additive de l’aldostérone et blocage du canal ENaC du tube collecteur (triméthoprime, amiloride) réduisant l’élimination urinaire de K+, surtout si DFGe < 45–60 mL/min ou diabète.",
+        "en": "Additive aldosterone suppression and collecting-duct ENaC inhibition (trimethoprim, amiloride) impair urinary potassium excretion, heightened by CKD or diabetes."
+      },
+      "clinicalManagement": {
+        "fr": "Éviter suppléments de K+ et substituts de sel potassiques sous IECA/ARA/ARM; contrôler K+ et créatinine 1–2 semaines après ajout (ex. TMP-SMX ou ARM) et suspendre si K+ >= 5,5 mmol/L.",
+        "en": "Avoid potassium supplements and KCl salt substitutes on ACEi/ARB/MRA; monitor K+ and SCr 1–2 weeks after adding interactors (e.g., TMP-SMX or MRA) and hold if K+ >= 5.5 mmol/L."
+      },
+      "citationRef": "inesss-pmn-hta"
+    },
+    {
+      "id": "triple-whammy-and-sadmans-aki",
+      "category": "renal-electrolyte",
+      "direction": {
+        "fr": "Synergie néphrotoxique aiguë (« triple whammy ») et règles de congé temporaire SADMANS",
+        "en": "Acute kidney injury synergy ('triple whammy') and SADMANS sick-day pause"
+      },
+      "interactingAgents": [
+        "ACE inhibitors / ARBs",
+        "Thiazide, thiazide-like, and loop diuretics",
+        "MRAs (spironolactone, eplerenone)",
+        "NSAIDs & COX-2 inhibitors",
+        "SGLT2 inhibitors / metformin / sulfonylureas (concurrent diabetes)"
+      ],
+      "mechanism": {
+        "fr": "L’association IECA/ARA (dilatation efférente) + diurétique (hypovolémie) + AINS (vasoconstriction afférente) chute la pression de filtration glomérulaire et déclenche une IRA prérénale ou intrinsèque.",
+        "en": "Combining ACEi/ARB (efferent dilation) + diuretic (hypovolemia) + NSAID (afferent constriction) collapses glomerular filtration pressure and triggers acute kidney injury."
+      },
+      "clinicalManagement": {
+        "fr": "Proscrire les AINS chez tout patient sous diurétique + IECA/ARA. Enseigner le protocole SADMANS : suspendre temporairement IECA, ARA, diurétiques, ARM et AINS (et iSGLT2/metformine si diabète) lors de vomissements, diarrhées ou déshydratation jusqu’à réhydratation de 24–48 h.",
+        "en": "Avoid NSAIDs in patients taking diuretics plus ACEi/ARB. Teach SADMANS sick-day holds: pause ACEi, ARB, diuretics, MRAs, and NSAIDs during vomiting, diarrhea, or dehydration until hydration stabilizes for 24–48 h."
+      },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "lithium-renal-clearance-toxicity",
+      "category": "pharmacodynamic-effect-on-other-drugs",
+      "direction": {
+        "fr": "Diminue la clairance rénale du lithium et expose à une toxicité neurologique/rénale",
+        "en": "Reduces renal lithium clearance, precipitating lithium toxicity"
+      },
+      "interactingAgents": [
+        "Lithium",
+        "Thiazide and thiazide-like diuretics",
+        "ACE inhibitors / ARBs",
+        "NSAIDs"
+      ],
+      "mechanism": {
+        "fr": "La déplétion sodée induite par les thiazidiques accroît la réabsorption tubulaire proximale du sodium et du lithium (+25 à 40 % de lithémie); les IECA/ARA (-25 % de clairance) et les AINS abaissent le DFG et la clairance du lithium.",
+        "en": "Thiazide-induced sodium loss stimulates compensatory proximal tubular lithium reabsorption (+25–40% serum levels); ACEi/ARBs (~25% clearance drop) and NSAIDs further impair renal lithium elimination."
+      },
+      "clinicalManagement": {
+        "fr": "Éviter les thiazidiques sous lithium (privilégier un BCC-DHP); si un IECA/ARA est requis, prévenir le prescripteur, envisager une baisse préventive du lithium et doser la lithémie à 5–7 jours puis régulièrement.",
+        "en": "Avoid thiazides with lithium (prefer a DHP-CCB); if an ACEi/ARB is required, coordinate with prescriber, consider preemptive lithium reduction, and recheck serum lithium within 5–7 days."
+      },
+      "citationRef": "hypertension-canada-2020"
+    },
+    {
+      "id": "ccb-cyp3a4-pgp-statin-doac",
+      "category": "metabolism-clearance",
+      "direction": {
+        "fr": "Inhibition CYP3A4 / P-gp augmentant l’exposition aux statines, AOD, digoxine et immunosuppresseurs",
+        "en": "CYP3A4 / P-gp inhibition raising exposure to statins, DOACs, digoxin, and immunosuppressants"
+      },
+      "interactingAgents": [
+        "Diltiazem / Verapamil (moderate CYP3A4 & P-gp inhibitors)",
+        "Amlodipine (weak CYP3A4 effect)",
+        "Simvastatin / Atorvastatin / Lovastatin",
+        "Apixaban / Rivaroxaban / Dabigatran",
+        "Digoxin / Colchicine / Tacrolimus / Cyclosporine",
+        "Clarithromycin / Carbamazepine / Rifampin"
+      ],
+      "mechanism": {
+        "fr": "Le diltiazem et le vérapamil inhibent le CYP3A4 et la P-gp (hausse importante de simvastatine, colchicine, tacrolimus, cyclosporine, digoxine et AOD); l’amlodipine augmente modérément l’aire sous la courbe de la simvastatine.",
+        "en": "Diltiazem and verapamil inhibit CYP3A4 and P-gp (raising levels of simvastatin, colchicine, tacrolimus, cyclosporine, digoxin, and DOACs); amlodipine increases simvastatin systemic exposure."
+      },
+      "clinicalManagement": {
+        "fr": "Plafonner la simvastatine à <= 20 mg/j avec l’amlodipine et <= 10 mg/j avec le vérapamil (ou passer à la rosuvastatine/pravastatine avec diltiazem/vérapamil); vérifier les limites colchicine/AOD et éviter les inducteurs forts du CYP3A4 avec les BCC.",
+        "en": "Cap simvastatin at <= 20 mg/day with amlodipine and <= 10 mg/day with verapamil (prefer rosuvastatin/pravastatin with diltiazem/verapamil); verify colchicine/DOAC bleeding risk and avoid strong CYP3A4 inducers with CCBs."
+      },
+      "citationRef": "health-canada-dpd"
+    },
+    {
+      "id": "nodal-bradycardia-and-clonidine-rebound",
+      "category": "hemodynamic-bp-hr",
+      "direction": {
+        "fr": "Bradycardie ou bloc AV additif; crise hypertensive rebond si retrait brutal clonidine/bêta-bloquant",
+        "en": "Additive bradycardia/AV block; severe rebound crisis upon abrupt clonidine/BB withdrawal"
+      },
+      "interactingAgents": [
+        "Beta-blockers",
+        "Diltiazem / Verapamil",
+        "Amiodarone / Digoxin / Ivabradine",
+        "Cholinesterase inhibitors (donepezil, rivastigmine)",
+        "Clonidine"
+      ],
+      "mechanism": {
+        "fr": "Dépression additive du nœud sinusal et de la conduction AV (critère STOPP contre BB + vérapamil/diltiazem). L’arrêt subit de la clonidine sous bêta-bloquant libère les catécholamines sur les récepteurs alpha non bloqués.",
+        "en": "Additive sinoatrial and AV nodal suppression (STOPP warning against BB + verapamil/diltiazem). Abrupt clonidine cessation during beta-blockade triggers unopposed alpha-mediated catecholamine surge."
+      },
+      "clinicalManagement": {
+        "fr": "Éviter l’association bêta-bloquant + diltiazem/vérapamil en pratique ambulatoire et surveiller la FC (< 60 bpm). Pour cesser la clonidine chez un patient sous bêta-bloquant, retirer d’abord le bêta-bloquant puis diminuer la clonidine sur plusieurs jours.",
+        "en": "Avoid beta-blocker + verapamil/diltiazem combinations and monitor pulse (< 60 bpm). To discontinue clonidine when on a beta-blocker, taper off the beta-blocker first, then taper clonidine gradually."
+      },
+      "citationRef": "ags-beers-2023"
+    },
+    {
+      "id": "additive-hypotension-sglt2-alpha-pde5",
+      "category": "hemodynamic-bp-hr",
+      "direction": {
+        "fr": "Majoration de l’hypotension orthostatique ou de la déplétion volémique",
+        "en": "Increases orthostatic hypotension and volume depletion risk"
+      },
+      "interactingAgents": [
+        "SGLT2 inhibitors (empagliflozin, dapagliflozin, canagliflozin)",
+        "Alpha-1 blockers (tamsulosin, terazosin, doxazosin)",
+        "Nitrates & PDE5 inhibitors",
+        "Antipsychotics / tricyclic antidepressants"
+      ],
+      "mechanism": {
+        "fr": "La diurèse osmotique des iSGLT2 et la vasodilatation veino-artérielle des alpha-bloquants ou dérivés nitrés s’additionnent aux diurétiques, IECA/ARA et BCC.",
+        "en": "Osmotic diuresis from SGLT2 inhibitors and vasodilation from alpha-blockers or nitrates compound BP reductions from diuretics, RAAS blockers, or CCBs."
+      },
+      "clinicalManagement": {
+        "fr": "Évaluer la TA debout chez l’aîné et lors de l’ajout d’un iSGLT2 ou alpha-bloquant urologique; ajuster la dose du diurétique si déplétion volémique ou vertiges posturaux.",
+        "en": "Assess standing BP in older adults and when adding SGLT2 inhibitors or urologic alpha-blockers; reduce diuretic dose if postural dizziness develops."
+      },
+      "citationRef": "apes-orthostasis-2020"
+    }
+  ],
+  "titrationAndAlgorithms": [
+    {
+      "id": "initiation-and-spc-pathway",
+      "profile": {
+        "fr": "Amorce thérapeutique chez l’adulte (seuils et bithérapie initiale en comprimé unique)",
+        "en": "Initial adult pharmacotherapy thresholds and single-pill combination strategy"
+      },
+      "initialDose": {
+        "fr": "Amorcer sous seuil : >= 160/100 mmHg (faible risque 2020), >= 140/90 mmHg (risque modéré/élevé ou norme 2025) ou PAS 130–139 mmHg si diabète, LOC ou risque CV élevé. Privilégier d’emblée une AMM à faible dose (IECA/ARA + BCC-DHP ou thiazidique apparenté), surtout si PA >= 20/10 mmHg au-dessus de la cible.",
+        "en": "Initiate at >= 160/100 mmHg (low-risk 2020), >= 140/90 mmHg (moderate/high risk or 2025 universal threshold), or SBP 130–139 mmHg if diabetes, TOD, or high CV risk. Prefer low-dose single-pill combination (ACEi/ARB + DHP-CCB or thiazide-like), especially if >= 20/10 mmHg above goal."
+      },
+      "stepAdjustment": {
+        "fr": "La moitié de la dose maximale procure ~80 % de l’effet hypotenseur maximal : après une dose faible à modérée, associer une 2e puis une 3e classe complémentaire (IECA/ARA + BCC-DHP + diurétique apparenté) plutôt que pousser chaque monothérapie au maximum.",
+        "en": "Half-maximal dose achieves ~80% of maximal BP reduction: step to a 2nd and 3rd complementary class (ACEi/ARB + DHP-CCB + thiazide-like) rather than pushing monotherapy to ceiling doses."
+      },
+      "monitoringInterval": {
+        "fr": "Suivi clinique/MPAD aux 2–4 semaines durant la titration (bilan K+/créatinine à 10–14 jours après IECA/ARA/diurétique).",
+        "en": "Reassess BP/HBPM every 2–4 weeks during titration (obtain K+/SCr 10–14 days after starting or increasing ACEi/ARB/diuretic)."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Ne jamais associer IECA + ARA; privilégier IECA/ARA + BCC-DHP en diabète ou coronaropathie; référer si cible non atteinte après 3 mois ou intolérance.",
+        "en": "Never combine ACEi + ARB; favor ACEi/ARB + DHP-CCB in diabetes or CAD; refer medically if target remains unmet after 3 months or drug intolerance persists."
+      },
+      "citationRef": "hypertension-canada-2025"
+    },
+    {
+      "id": "resistant-htn-pathway-spironolactone",
+      "profile": {
+        "fr": "Hypertension résistante (>= 3 classes optimisées dont un diurétique)",
+        "en": "Resistant hypertension (>= 3 optimized classes including a diuretic)"
+      },
+      "initialDose": {
+        "fr": "Confirmer trithérapie optimisée (IECA/ARA + BCC-DHP + chlorthalidone/indapamide), vérifier observance, MPAD/MAPA et retrait des agents interférents (AINS, sodium, décongestionnants).",
+        "en": "Verify maximally tolerated triple therapy (ACEi/ARB + DHP-CCB + thiazide-like diuretic), adherence, HBPM/ABPM, and removal of NSAIDs/decongestants/excess sodium."
+      },
+      "stepAdjustment": {
+        "fr": "Avant tout ajout, exiger un dosage d’aldostérone et de rénine (rapport aldostérone/rénine). Si K+ < 4,5 mmol/L et DFGe >= 30 mL/min, ajouter spironolactone 12,5–25 mg DIE (4e intention la plus efficace selon PATHWAY-2).",
+        "en": "Obtain baseline aldosterone and renin (aldosterone-to-renin ratio) BEFORE starting spironolactone. If K+ < 4.5 mmol/L and eGFR >= 30 mL/min, add spironolactone 12.5–25 mg daily (most effective 4th-line agent per PATHWAY-2)."
+      },
+      "monitoringInterval": {
+        "fr": "Contrôler K+, Na+ et créatinine à 1–2 semaines puis à 4 semaines après ajout de spironolactone (ou éplérénone si gynécomastie).",
+        "en": "Check K+, Na+, and SCr at 1–2 weeks and 4 weeks after adding spironolactone (or eplerenone if gynecomastia develops)."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Référer en médecine ou spécialité si K+ >= 4,5 mmol/L, DFGe < 30 mL/min, rapport aldostérone/rénine anormal ou persistance hors cible sous 4 classes.",
+        "en": "Refer to physician or hypertension specialist if K+ >= 4.5 mmol/L, eGFR < 30 mL/min, abnormal aldosterone/renin ratio, or BP remains uncontrolled on 4 classes."
+      },
+      "citationRef": "pathway2-spironolactone-2015"
+    },
+    {
+      "id": "timing-and-chronopharmacology-update",
+      "profile": {
+        "fr": "Horaire d’administration des antihypertenseurs (actualisation TIME & BedMed)",
+        "en": "Antihypertensive dosing timing (TIME and BedMed trial update)"
+      },
+      "initialDose": {
+        "fr": "Les grands essais randomisés TIME (2022) et canadiens BedMed/BedMed-Frail (2025) montrent que la prise au coucher n’abaisse pas les événements CV comparativement à la prise matinale.",
+        "en": "Large pragmatic RCTs TIME (2022) and Canadian BedMed/BedMed-Frail (2025) proved bedtime dosing does NOT reduce CV events vs morning dosing."
+      },
+      "stepAdjustment": {
+        "fr": "Individualiser l’horaire selon la préférence et l’observance du patient (administrer les diurétiques le matin pour éviter la nycturie; respecter la prise vespérale spécifique de Tiazac XC).",
+        "en": "Align timing with patient preference and adherence (give diuretics in the morning to avoid nocturia; follow Tiazac XC bedtime labeling)."
+      },
+      "monitoringInterval": {
+        "fr": "Vérifier l’horaire réel des prises et la tolérance matinale ou nocturne à chaque suivi de 4 semaines.",
+        "en": "Verify actual dosing schedule and morning/nocturnal symptom tolerance at routine 4-week follow-ups."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Envisager un fractionnement d’horaire seulement en cas d’hypotension post-dose ou d’HTA matinale rebelle documentée par MAPA.",
+        "en": "Separate multi-drug dosing times only when post-dose hypotension or ABPM-proven morning surge complicates tolerability."
+      },
+      "citationRef": "bedmed-timing-2025"
+    },
+    {
+      "id": "frail-elderly-stepdown-and-pl67-triggers",
+      "profile": {
+        "fr": "Aîné fragile, déprescription sécuritaire et drapeaux de référence INESSS / PL 67",
+        "en": "Frail older adult step-down and INESSS / Bill 67 referral triggers"
+      },
+      "initialDose": {
+        "fr": "Chez l’aîné fragile à risque de chute ou d’HTO, privilégier l’amorce lente d’une monothérapie à faible dose (« start low, go slow ») plutôt qu’une bithérapie d’emblée.",
+        "en": "In frail older adults prone to falls or orthostasis, initiate low-dose monotherapy slowly rather than upfront dual combinations."
+      },
+      "stepAdjustment": {
+        "fr": "Réduire ou déprescrire les classes à risque (alpha-bloquants, clonidine, diurétique de l’anse sans surcharge) en cas d’HTO symptomatique ou de PAS debout < 110 mmHg.",
+        "en": "Step down or deprescribe high-risk agents (alpha-blockers, clonidine, loop diuretics lacking congestion) if symptomatic orthostasis or standing SBP < 110 mmHg develops."
+      },
+      "monitoringInterval": {
+        "fr": "Mesurer la TA assise et debout (1–3 min) après toute modification et vérifier le bilan rénal/ionogramme.",
+        "en": "Measure seated and standing BP (1–3 min) plus renal/electrolyte panels after every adjustment or step-down."
+      },
+      "escalationOrReferralCriteria": {
+        "fr": "Référence médicale obligatoire (PMN 628002 / OPQ PL 67) : TA > 180/110 mmHg, âge < 18 ans, grossesse/allaitement, DFGe < 30, K+ >= 5,5 mmol/L, hausse créatinine > 30 % (ou revue > 20 %), FC <= 60 bpm sous BB/BCC non-DHP, PAS < 110 mmHg ou échec après 3 mois.",
+        "en": "Mandatory medical referral (INESSS PMN / OPQ Bill 67): BP > 180/110 mmHg, age < 18, pregnancy/lactation, eGFR < 30, K+ >= 5.5 mmol/L, > 30% SCr rise (> 20% post-init review), HR <= 60 bpm on BB/non-DHP CCB, SBP < 110 mmHg, or failure after 3 months."
+      },
+      "citationRef": "opq-pl67-guide"
+    }
+  ],
+  "doseStepLadder": [
+    {
+      "currentDose": "Perindopril 2 mg daily",
+      "nextStepUp": "Perindopril 4 mg daily",
+      "context": "acei-titration"
+    },
+    {
+      "currentDose": "Perindopril 4 mg daily",
+      "nextStepUp": "Perindopril 8 mg daily",
+      "context": "acei-titration-vascular-target"
+    },
+    {
+      "currentDose": "Ramipril 2.5 mg daily",
+      "nextStepUp": "Ramipril 5 mg daily",
+      "context": "acei-titration"
+    },
+    {
+      "currentDose": "Ramipril 5 mg daily",
+      "nextStepUp": "Ramipril 10 mg daily",
+      "context": "acei-titration-vascular-target"
+    },
+    {
+      "currentDose": "Candesartan 8 mg daily",
+      "nextStepUp": "Candesartan 16 mg daily",
+      "context": "arb-titration"
+    },
+    {
+      "currentDose": "Candesartan 16 mg daily",
+      "nextStepUp": "Candesartan 32 mg daily",
+      "context": "arb-titration-hf-target"
+    },
+    {
+      "currentDose": "Valsartan 80 mg daily",
+      "nextStepUp": "Valsartan 160 mg daily",
+      "context": "arb-titration"
+    },
+    {
+      "currentDose": "Valsartan 160 mg daily",
+      "nextStepUp": "Valsartan 320 mg daily",
+      "context": "arb-titration"
+    },
+    {
+      "currentDose": "Amlodipine 2.5 mg daily",
+      "nextStepUp": "Amlodipine 5 mg daily",
+      "context": "dhp-ccb-titration"
+    },
+    {
+      "currentDose": "Amlodipine 5 mg daily",
+      "nextStepUp": "Amlodipine 10 mg daily",
+      "context": "dhp-ccb-titration",
+      "note": {
+        "fr": "Si œdème malléolaire à 10 mg ou cible non atteinte dès 5 mg, privilégier l’association à un IECA ou ARA.",
+        "en": "If ankle edema occurs at 10 mg or BP remains above target at 5 mg, prefer pairing with an ACEi or ARB."
+      }
+    },
+    {
+      "currentDose": "Indapamide 1.25 mg daily",
+      "nextStepUp": "Indapamide 2.5 mg daily",
+      "context": "thiazide-like-titration"
+    },
+    {
+      "currentDose": "Chlorthalidone 12.5 mg daily",
+      "nextStepUp": "Chlorthalidone 25 mg daily",
+      "context": "thiazide-like-titration"
+    },
+    {
+      "currentDose": "Spironolactone 12.5 mg daily",
+      "nextStepUp": "Spironolactone 25 mg daily",
+      "context": "resistant-htn-post-aldosterone-renin",
+      "note": {
+        "fr": "Exiger aldostérone/rénine préalables, K+ < 4,5 mmol/L et DFGe >= 30 mL/min; contrôler K+ et créatinine à 1–2 et 4 semaines.",
+        "en": "Require baseline aldosterone/renin, K+ < 4.5 mmol/L, and eGFR >= 30 mL/min; recheck K+ and SCr at 1–2 and 4 weeks."
+      }
+    }
+  ],
+  "monitoringSchedule": [
+    {
+      "id": "baseline-diagnostic-panel",
+      "phase": {
+        "fr": "Bilan initial au diagnostic et avant traitement",
+        "en": "Baseline diagnostic and pre-treatment evaluation"
+      },
+      "parameters": {
+        "fr": "Électrolytes (Na+, K+), créatinine/DFGe, glycémie à jeun ou HbA1c, bilan lipidique, analyse d’urine/RAC et ECG 12 dérivations.",
+        "en": "Serum electrolytes (Na+, K+), SCr/eGFR, fasting glucose or HbA1c, lipid panel, urinalysis/ACR, and 12-lead ECG."
+      },
+      "interval": {
+        "fr": "Au moment du diagnostic et avant l’amorce d’un IECA, ARA, diurétique ou ARM.",
+        "en": "At diagnosis and prior to initiating an ACEi, ARB, diuretic, or MRA."
+      },
+      "actionThresholds": {
+        "fr": "Si DFGe < 30 mL/min ou K+ >= 5,5 mmol/L, exclure thiazidiques/ARM et coordonner un suivi médical/néphrologique.",
+        "en": "If eGFR < 30 mL/min or K+ >= 5.5 mmol/L, withhold thiazides/MRAs and coordinate medical/nephrology care."
+      },
+      "citationRef": "inesss-pmn-hta"
+    },
+    {
+      "id": "raas-diuretic-mra-safety-labs",
+      "phase": {
+        "fr": "Surveillance rénale et ionogramme après amorce ou titration (IECA, ARA, diurétique, ARM)",
+        "en": "Renal and electrolyte check after starting or titrating ACEi, ARB, diuretic, or MRA"
+      },
+      "parameters": {
+        "fr": "Créatinine sérique, DFGe, K+ et Na+.",
+        "en": "Serum creatinine, eGFR, potassium (K+), and sodium (Na+)."
+      },
+      "interval": {
+        "fr": "1 à 4 semaines après amorce ou hausse (usuellement 10–14 jours; 1–2 sem. puis 4 sem. sous spironolactone; jusqu’à 4 sem. si faible risque).",
+        "en": "1 to 4 weeks post-initiation or escalation (typically 10–14 days; 1–2 wk then 4 wk for spironolactone; up to 4 wk if low baseline risk)."
+      },
+      "actionThresholds": {
+        "fr": "Hausse Cr <= 30 % et K+ < 5,5 mmol/L : tolérer et recontrôler 2–3 sem. Hausse Cr 30–50 % (K+ < 5,5) : réduire dose de 50 %, cesser AINS, hydrater et répéter q5–7j. Hausse Cr > 30 % persistante à 4 sem., > 50 % ou K+ >= 5,5 : cesser l’agent, suspecter sténose rénale et référer.",
+        "en": "SCr rise <= 30% & K+ < 5.5: tolerate if stable and recheck 2–3 wk. SCr rise 30–50% (K+ < 5.5): halve dose, stop NSAIDs, hydrate, repeat q5–7d. Persistent > 30% rise at 4 wk, > 50% rise, or K+ >= 5.5: discontinue culprit, evaluate renal artery stenosis, and refer."
+      },
+      "citationRef": "inesss-pmn-hta"
+    },
+    {
+      "id": "titration-bp-and-hr-checks",
+      "phase": {
+        "fr": "Suivi tensionnel et de tolérance en titration active",
+        "en": "BP and clinical tolerability follow-up during active titration"
+      },
+      "parameters": {
+        "fr": "Moyenne MPAD 7 jours (ou MPAC-OS), TA debout si vertiges/aîné, FC (si BB ou BCC non-DHP), œdème, toux et observance.",
+        "en": "7-day HBPM average (or AOBP), standing BP if dizzy/older adult, HR (if BB/non-DHP CCB), edema, cough, and adherence."
+      },
+      "interval": {
+        "fr": "Toutes les 2 à 4 semaines jusqu’à l’atteinte de la cible tensionnelle.",
+        "en": "Every 2 to 4 weeks until target BP is achieved."
+      },
+      "actionThresholds": {
+        "fr": "Référer/ajuster si FC <= 60 bpm sous BB/BCC non-DHP, PAS < 110 mmHg symptomatique ou cible non atteinte après 3 mois.",
+        "en": "Hold/refer if HR <= 60 bpm on BB/non-DHP CCB, symptomatic SBP < 110 mmHg, or target remains unmet after 3 months."
+      },
+      "citationRef": "hypertension-canada-2025"
+    },
+    {
+      "id": "resistant-htn-pre-mra-screen",
+      "phase": {
+        "fr": "Bilan préalable en HTA résistante (avant spironolactone)",
+        "en": "Pre-MRA workup in resistant hypertension"
+      },
+      "parameters": {
+        "fr": "Aldostérone sérique, rénine plasmatique (rapport aldostérone/rénine), K+ et DFGe.",
+        "en": "Serum aldosterone, plasma renin (aldosterone-to-renin ratio), K+, and eGFR."
+      },
+      "interval": {
+        "fr": "Obligatoire avant d’introduire la spironolactone comme 4e classe.",
+        "en": "Mandatory prior to initiating spironolactone as 4th-line therapy."
+      },
+      "actionThresholds": {
+        "fr": "Ne pas amorcer en soins autonomes si K+ >= 4,5 mmol/L, DFGe < 30 mL/min ou ratio évocateur d’hyperaldostéronisme primitif (référer).",
+        "en": "Do not start autonomously if K+ >= 4.5 mmol/L, eGFR < 30 mL/min, or ratio suggests primary aldosteronism (refer medically)."
+      },
+      "citationRef": "inesss-pmn-hta"
+    },
+    {
+      "id": "stable-maintenance-and-annual",
+      "phase": {
+        "fr": "Maintien thérapeutique après stabilisation",
+        "en": "Stable long-term maintenance"
+      },
+      "parameters": {
+        "fr": "TA contrôlée (MPAD/clinique), observance, revue des MVL (AINS/décongestionnants), orthostatisme annuel chez l’aîné, Na+/K+/créatinine, HbA1c et lipides.",
+        "en": "Controlled BP (HBPM/clinic), adherence, OTC screening (NSAIDs/decongestants), annual orthostatics in seniors, Na+/K+/SCr, HbA1c, and lipids."
+      },
+      "interval": {
+        "fr": "Suivi clinique/MPAD aux 3 à 6 mois; bilan biologique au moins 1 fois par année.",
+        "en": "Clinical/HBPM check every 3 to 6 months; laboratory panel at least annually."
+      },
+      "actionThresholds": {
+        "fr": "Devant une perte de contrôle, refaire une grille MPAD sur 7 jours et vérifier adhésion, sel et agents interférents avant d’escalader.",
+        "en": "If BP drifts above goal, obtain a fresh 7-day HBPM log and verify adherence, sodium, and interfering drugs before escalating."
+      },
+      "citationRef": "sqha-clinical-guides"
+    }
+  ],
+  "specialPopulations": [
+    {
+      "id": "pregnancy-hypertensive-disorders",
+      "population": {
+        "fr": "Grossesse (HTA chronique, HTA gestationnelle et prééclampsie)",
+        "en": "Pregnancy (chronic HTN, gestational HTN, and preeclampsia prevention)"
+      },
+      "recommendations": {
+        "fr": "Cibles et choix sûrs : viser PAD < 85 mmHg avec labétalol (100–400 mg BID–TID), nifédipine XL (20–120 mg/j) ou méthyldopa (250–2 000 mg/j divisés). Pour la prévention de la prééclampsie chez les femmes à haut risque (ATCD prééclampsie, HTA chronique, diabète, néphropathie), amorcer l’AAS faible dose (81–162 mg HS) avant 16 semaines jusqu’à l’accouchement (plus calcium 1 g/j si apport faible).",
+        "en": "Target DBP < 85 mmHg with oral labetalol (100–400 mg BID–TID), nifedipine XL (20–120 mg/day), or methyldopa (250–2,000 mg/day divided). For preeclampsia prevention in high-risk pregnancies (prior preeclampsia, chronic HTN, diabetes, CKD), start bedtime low-dose ASA (81–162 mg/day) before 16 weeks until delivery (plus calcium 1 g/day if dietary intake low)."
+      },
+      "cautionsAndExclusions": {
+        "fr": "CONTRE-INDICATION absolue des IECA, ARA, ARM et de l’aliskiren à tous les trimestres (tératogénicité/fœtotoxicité : interrompre dès la conception/projet de grossesse) et éviter l’aténolol (retard de croissance) ainsi que les thiazidiques d’emblée. Urgence 911/hospitalisation IV si TA >= 160/110 mmHg ou céphalées sévères, troubles visuels ou douleur épigastrique.",
+        "en": "STRICT contraindication to ACEi, ARB, MRA, and aliskiren across all trimesters (fetotoxic — stop preconception or immediately upon pregnancy); avoid atenolol (fetal growth restriction) and routine thiazides. Call 911 / urgent IV inpatient care if BP >= 160/110 mmHg or headache, visual changes, or epigastric pain."
+      },
+      "citationRef": "sogc-pregnancy-2022"
+    },
+    {
+      "id": "postpartum-and-breastfeeding",
+      "population": {
+        "fr": "Post-partum et allaitement",
+        "en": "Postpartum care and breastfeeding compatibility"
+      },
+      "recommendations": {
+        "fr": "L’HTA gestationnelle se résout souvent en 6 semaines post-partum (ad 3–6 mois après prééclampsie). Options compatibles avec l’allaitement : labétalol, nifédipine XL, méthyldopa, métoprolol, propranolol, captopril et énalapril (faible passage lacté selon LactMed/SOGC).",
+        "en": "Gestational HTN typically resolves within 6 weeks postpartum (up to 3–6 months after preeclampsia). Lactation-compatible choices include labetalol, nifedipine XL, methyldopa, metoprolol, propranolol, captopril, and enalapril (low milk transfer per LactMed/SOGC)."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Éviter les ARA (données insuffisantes), les diurétiques thiazidiques à dose modérée/élevée (risque de baisse lactée), l’aténolol et l’acébutolol (passage lacté accru) et les autres IECA non documentés; surveiller l’état d’éveil et la prise de poids du nourrisson.",
+        "en": "Avoid ARBs (insufficient data), moderate/high-dose thiazides (milk suppression risk), atenolol/acebutolol (higher milk levels), and unstudied ACEi; monitor the breastfed infant for lethargy, bradycardia, or poor feeding."
+      },
+      "citationRef": "lactmed-nih"
+    },
+    {
+      "id": "diabetes-and-proteinuric-ckd",
+      "population": {
+        "fr": "Diabète et néphropathie chronique protéinurique",
+        "en": "Diabetes mellitus and proteinuric chronic kidney disease"
+      },
+      "recommendations": {
+        "fr": "IECA ou ARA en 1re intention devant microalbuminurie, néphropathie (RAC > 3 mg/mmol ou protéinurie > 150 mg/j), MCV ou facteurs de risque vasculaires, en visant les doses d’essais (ramipril 10 mg, périndopril 8 mg, telmisartan 80 mg). En bithérapie diabétique, associer préférentiellement IECA/ARA + BCC-DHP.",
+        "en": "Use an ACEi or ARB first-line when albuminuria (ACR > 3 mg/mmol or proteinuria > 150 mg/day), CKD, CVD, or vascular risk factors exist, aiming for trial-proven doses (ramipril 10 mg, perindopril 8 mg, telmisartan 80 mg). Prefer ACEi/ARB + DHP-CCB for dual diabetic therapy."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Envisager un diurétique de l’anse plutôt qu’un thiazidique si surcharge liquidienne et DFGe < 30 mL/min; référer en médecine/néphrologie sous DFGe < 30 mL/min et surveiller étroitement K+ et créatinine.",
+        "en": "Switch from thiazides to loop diuretics for volume overload if eGFR < 30 mL/min; refer for medical/nephrology co-management when eGFR < 30 mL/min and monitor K+/SCr closely."
+      },
+      "citationRef": "diabetes-canada-cpg"
+    },
+    {
+      "id": "cad-hf-lvh-stroke-pad",
+      "population": {
+        "fr": "Coronaropathie, insuffisance cardiaque, HVG, AVC/AIT et artériopathie périphérique",
+        "en": "Coronary artery disease, heart failure, LVH, stroke/TIA, and PAD"
+      },
+      "recommendations": {
+        "fr": "Coronaropathie/post-IM : IECA/ARA + bêta-bloquant (+/- BCC-DHP en angor stable). HFrEF : trithérapie/quadrithérapie pronostique aux doses cibles (IECA/ARA/ARNI + bisoprolol/carvédilol/métoprolol + ARM + iSGLT2). HVG : IECA/ARA, BCC ou thiazidique apparenté. Post-AVC/AIT (hors phase aiguë) : IECA/ARA + diurétique thiazidique/apparenté (ex. périndopril + indapamide).",
+        "en": "CAD/post-MI: ACEi/ARB + beta-blocker (+/- DHP-CCB in stable angina). HFrEF: GDMT at trial target doses (ACEi/ARB/ARNI + bisoprolol/carvedilol/metoprolol + MRA + SGLT2i). LVH: ACEi/ARB, CCB, or thiazide-like. Post-stroke/TIA (chronic phase): ACEi/ARB + thiazide-like (e.g., perindopril + indapamide)."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Éviter diltiazem/vérapamil en HFrEF (FEVG < 35–40 %), éviter hydralazine/minoxidil en HVG, éviter bêta-bloquants en AOP symptomatique sévère, ne pas abaisser brutalement la PA en AVC aigu et éviter PAD <= 60 mmHg en coronaropathie/HVG.",
+        "en": "Avoid diltiazem/verapamil in HFrEF (LVEF < 35–40%), avoid hydralazine/minoxidil in LVH, avoid beta-blockers in severe symptomatic PAD, avoid acute BP drops during acute stroke, and watch DBP <= 60 mmHg in CAD/LVH."
+      },
+      "citationRef": "ccs-hf-update-2021"
+    },
+    {
+      "id": "older-adults-beers-stopp",
+      "population": {
+        "fr": "Personnes âgées (>= 60–75 ans) et critères de Beers / STOPP",
+        "en": "Older adults (>= 60–75 years) and AGS Beers / STOPP safety"
+      },
+      "recommendations": {
+        "fr": "Chez les adultes >= 60 ans sans indication cardiaque impérative, privilégier diurétiques apparentés, BCC-DHP, IECA ou ARA et exclure les bêta-bloquants en 1re intention. En HTA systolique isolée, privilégier thiazidiques/apparentés, ARA ou BCC-DHP. Vérifier la TA debout et amorcer bas chez l’aîné fragile.",
+        "en": "In adults >= 60 years without compelling cardiac indications, choose thiazide-like diuretics, DHP-CCBs, ACEis, or ARBs and avoid first-line beta-blockers. For isolated systolic HTN, prefer thiazides, ARBs, or DHP-CCBs. Assess standing BP and start low in frailty."
+      },
+      "cautionsAndExclusions": {
+        "fr": "Critères Beers/STOPP : éviter alpha-bloquants (syncope, incontinence), clonidine/méthyldopa (confusion, bradycardie), diurétiques de l’anse pour œdème veineux isolé ou incontinence, diltiazem/vérapamil en IC NYHA III–IV, thiazidiques en goutte/hyponatrémie, et ARM si ClCr < 30 mL/min.",
+        "en": "Beers/STOPP exclusions: avoid alpha-blockers (syncope, incontinence), clonidine/methyldopa (sedation, bradycardia), loop diuretics for isolated venous ankle edema, diltiazem/verapamil in NYHA III–IV HF, thiazides in gout/hyponatremia, and MRAs if CrCl < 30 mL/min."
+      },
+      "citationRef": "ags-beers-2023"
+    }
+  ],
+  "nonPharmacologicAndCounseling": [
+    {
+      "id": "dash-sodium-potassium-diet",
+      "topic": {
+        "fr": "Alimentation DASH, restriction sodée et potassium alimentaire",
+        "en": "DASH eating pattern, sodium restriction, and dietary potassium"
+      },
+      "guidance": {
+        "fr": "Adopter le modèle DASH (abondance de légumes, fruits, fibres, protéines végétales et produits laitiers faibles en gras; peu de gras saturés), réduire le sodium sous 2 000 mg/jour (environ 1 c. à thé de sel total) et enrichir le potassium alimentaire (> 3 500 mg/j) sauf en présence de MRC avancée ou d’hyperkaliémie.",
+        "en": "Adopt the DASH eating pattern (rich in vegetables, fruits, whole grains, plant proteins, and low-fat dairy; low in saturated fat), restrict sodium to < 2,000 mg/day (~1 tsp salt total), and increase dietary potassium (> 3,500 mg/day) unless contraindicated by advanced CKD or hyperkalemia."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Effets attendus moyens : régime DASH ~ -11,4 / -5,5 mmHg; réduction du sodium ~ -7,2 / -3,8 mmHg; apport accru en potassium ~ -5 / -3 mmHg.",
+        "en": "Expected BP lowering: DASH pattern ~ -11.4 / -5.5 mmHg; sodium reduction ~ -7.2 / -3.8 mmHg; dietary potassium increase ~ -5 / -3 mmHg."
+      },
+      "citationRef": "hypertension-canada-2025"
+    },
+    {
+      "id": "exercise-weight-alcohol-tobacco",
+      "topic": {
+        "fr": "Activité physique, gestion pondérale, alcool, tabac et stress",
+        "en": "Physical activity, healthy weight, alcohol moderation, smoking, and stress"
+      },
+      "guidance": {
+        "fr": "Pratiquer 30 à 60 min d’activité aérobique modérée 4 à 7 jours/semaine (>= 150 min/semaine) avec renforcement musculaire; viser un poids santé (IMC 18,5–24,9; tour de taille < 102 cm homme / < 88 cm femme); limiter l’alcool (<= 2 verres/j, < 14/sem. homme, < 9/sem. femme); offrir soutien pharmacologique pour l’abandon tabagique et techniques de relaxation/TCC si stress.",
+        "en": "Perform 30–60 min of moderate dynamic exercise 4–7 days/week (>= 150 min/week) plus resistance training; pursue healthy BMI (18.5–24.9) and waist circumference (< 102 cm men / < 88 cm women); cap alcohol (<= 2/day, < 14/wk men, < 9/wk women); offer smoking cessation pharmacotherapy and stress-management/CBT."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Exercice ~ -4,9 / -3,7 mmHg; perte pondérale ~ -1,1 / -0,9 mmHg par kg perdu; modération de l’alcool ~ -3,9 / -2,4 mmHg en cas de réduction d’excès.",
+        "en": "Exercise ~ -4.9 / -3.7 mmHg; weight loss ~ -1.1 / -0.9 mmHg per kg lost; reducing excess alcohol ~ -3.9 / -2.4 mmHg."
+      },
+      "citationRef": "hypertension-canada-2020"
+    },
+    {
+      "id": "standardized-hbpm-technique",
+      "topic": {
+        "fr": "Technique standardisée de mesure de la pression artérielle à domicile (MPAD)",
+        "en": "Standardized home blood pressure monitoring (HBPM) technique"
+      },
+      "guidance": {
+        "fr": "Choisir un appareil brachial automatique validé par Hypertension Canada avec brassard adapté au tour de bras. Vider la vessie, éviter caféine, tabac et exercice dans les 30 min précédentes, puis s’asseoir au calme 5 min, dos appuyé, pieds à plat non croisés et bras posé à hauteur du cœur. Effectuer 2 lectures à 1–2 min d’intervalle matin et soir pendant 7 jours avant les suivis (écarter le jour 1).",
+        "en": "Use an upper-arm oscillometric cuff validated by Hypertension Canada with correct bladder size. Empty bladder, avoid caffeine, smoking, and exercise for 30 min prior, and sit quietly for 5 min with back supported, feet flat uncrossed, and arm at heart level. Take 2 readings 1–2 min apart morning and evening for 7 days before visits (discard Day 1)."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Élimine l’effet sarrau blanc et fournit 24 lectures fiables (jours 2 à 7) pour guider la prise de décision partagée.",
+        "en": "Eliminates white-coat artifacts and generates 24 reliable readings (Days 2–7) for shared clinical decisions."
+      },
+      "citationRef": "sqha-clinical-guides"
+    },
+    {
+      "id": "adherence-sick-day-and-risk-education",
+      "topic": {
+        "fr": "Éducation au risque silencieux, observance, MVL et protocole SADMANS",
+        "en": "Silent cardiovascular risk counseling, adherence, OTC safety, and SADMANS"
+      },
+      "guidance": {
+        "fr": "Expliquer que l’HTA est souvent asymptomatique mais augmente fortement AVC, infarctus, insuffisance cardiaque, démence vasculaire et IRC (baisser la PA de 5 mmHg diminue déjà le risque CV relatif d’environ 10 %). Associer la prise à une routine quotidienne fixe, privilégier les comprimés combinés, éviter AINS/décongestionnants en MVL et enseigner l’arrêt temporaire SADMANS lors de gastro-entérite.",
+        "en": "Counsel that HTN is typically silent yet drives stroke, MI, HF, vascular dementia, and CKD (even a 5 mmHg reduction lowers relative CV event risk by ~10%). Tie dosing to a consistent daily routine, use single-pill combinations, avoid OTC NSAIDs/decongestants, and review temporary SADMANS sick-day holds."
+      },
+      "expectedTimelineOrEffect": {
+        "fr": "Réduit l’inertie thérapeutique, améliore la persistance à long terme et prévient les hospitalisations pour IRA ou urgence hypertensive.",
+        "en": "Overcomes therapeutic inertia, strengthens long-term persistence, and prevents AKI or hypertensive emergency admissions."
+      },
+      "citationRef": "hypertension-canada-2025"
+    }
+  ],
+  "publicPatientResources": [
+    {
+      "id": "hc-recommended-devices",
+      "authority": "Hypertension Canada",
+      "title": {
+        "fr": "Tensiomètres validés recommandés pour la mesure à domicile",
+        "en": "Recommended Validated Home Blood Pressure Devices"
+      },
+      "url": "https://hypertension.ca/public/recommended-devices"
+    },
+    {
+      "id": "hc-hbpm-log-fr",
+      "authority": "Hypertension Canada",
+      "title": {
+        "fr": "Mesure de la pression artérielle à domicile — Carnet de suivi imprimable",
+        "en": "Home Blood Pressure Monitoring — Printable Tracking Log (French)"
+      },
+      "url": "https://hypertension.ca/wp-content/uploads/2021/02/HTC_BP-Tear-Off-Log_FRE.pdf"
+    },
+    {
+      "id": "sqha-patient-documents",
+      "authority": "SQHA",
+      "title": {
+        "fr": "SQHA — Dépliants patients (MAPA, alimentation, sel, activité physique et grilles MPAD)",
+        "en": "SQHA — Patient Booklets (ABPM, Nutrition, Sodium, Exercise, and HBPM Logs)"
+      },
+      "url": "https://sqha2.hypertension.qc.ca/info-patients/documents-utiles/"
+    },
+    {
+      "id": "sqha-publications",
+      "authority": "SQHA",
+      "title": {
+        "fr": "SQHA — Guides de mesure à domicile et ressources éducatives",
+        "en": "SQHA — Home BP Measurement Guides and Educational Tools"
+      },
+      "url": "https://sqha2.hypertension.qc.ca/publications-2/"
+    },
+    {
+      "id": "coeuretavc-hypertension-fr",
+      "authority": "Cœur + AVC",
+      "title": {
+        "fr": "Hypertension artérielle — Comprendre, prévenir et maîtriser sa pression",
+        "en": "High Blood Pressure — Patient Overview (French)"
+      },
+      "url": "https://www.coeuretavc.ca/maladies-du-coeur/risque-et-prevention/affections-qui-sont-des-facteurs-de-risque/hypertension-arterielle"
+    },
+    {
+      "id": "heartandstroke-hypertension-en",
+      "authority": "Heart & Stroke",
+      "title": {
+        "fr": "Hypertension artérielle — Information aux patients (anglais)",
+        "en": "High Blood Pressure — Patient Information & Management Guide"
+      },
+      "url": "https://www.heartandstroke.ca/heart-disease/risk-and-prevention/condition-risk-factors/high-blood-pressure"
+    },
+    {
+      "id": "coeuretavc-dash-fr",
+      "authority": "Cœur + AVC",
+      "title": {
+        "fr": "Le régime DASH pour abaisser la pression artérielle",
+        "en": "The DASH Diet to Lower Blood Pressure (French)"
+      },
+      "url": "https://www.coeuretavc.ca/vivez-sainement/saine-alimentation/dash-diet"
+    },
+    {
+      "id": "heartandstroke-dash-en",
+      "authority": "Heart & Stroke",
+      "title": {
+        "fr": "Alimentation DASH — Ressource patients (anglais)",
+        "en": "The DASH Diet for Healthy Blood Pressure"
+      },
+      "url": "https://www.heartandstroke.ca/healthy-living/healthy-eating/dash-diet"
+    },
+    {
+      "id": "fondation-rein-cuisine",
+      "authority": "Fondation canadienne du rein",
+      "title": {
+        "fr": "Cuisine et santé rénale — Recettes faibles en sodium et adaptées aux reins",
+        "en": "Kidney Community Kitchen — Low-Sodium Renal Meal Planning (French)"
+      },
+      "url": "https://rein.ca/Soutien/Ressources/Cuisine-et-sante-renale"
+    }
+  ],
+  "externalCatalogRefs": [
+    "inesss-protocole-medical-national-hta",
+    "hypertension-canada-clinical-guidelines",
+    "sqha-hta-lignes-directrices",
+    "diabetes-canada-clinical-practice-guidelines",
+    "societe-canadienne-de-cardiologie-ccs-guidelines",
+    "sante-canada-base-de-donnees-sur-les-produits-pharmaceutiques-dpd",
+    "ramq-portail-pharmaciens-et-listes-des-medicaments",
+    "lactmed-nih-ncbi-drugs-and-lactation-database",
+    "ags-beers-criteria-geriatrie",
+    "opq-ordre-des-pharmaciens-du-quebec"
+  ]
+}

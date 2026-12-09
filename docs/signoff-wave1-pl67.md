@@ -113,7 +113,7 @@
 | `aafp-conjunctivitis-2024` | `AAFP` | `2024-08-15` | [Conjunctivitis: Diagnosis and Management (Am Fam Physician 2024;110(2):134-144)](https://www.aafp.org/pubs/afp/issues/2024/0800/conjunctivitis.html) |
 | `aao-conjunctivitis-2024` | `AAO` | `2024-02-12` | [Conjunctivitis Preferred Practice Pattern (2024)](https://pubmed.ncbi.nlm.nih.gov/38349295/) |
 | `qc-milieu-garde` | `Gouvernement du Québec` | `2019-01-01` | [Les infections en milieu de garde — Conjonctivite bactérienne](https://cdn-contenu.quebec.ca/cdn-contenu/adm/min/famille/publications-adm/Service_de_garde/sante-securite/affiche_infection_infection-milieu-garde.pdf) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -228,7 +228,7 @@ node scripts/signoff-protocol.mjs --id pl67-conjonctivite-bacterienne --reviewer
 | `aafp-acute-pain-2021` | `AAFP` | `2021-07-01` | [Pharmacologic Therapy for Acute Pain (Am Fam Physician 2021;104(1):63-72)](https://www.aafp.org/pubs/afp/issues/2021/0700/p63.pdf) |
 | `bc-pain-part2-2022` | `BC Guidelines` | `2022-02-23` | [Managing Patients with Pain in Primary Care — Part 2](https://www2.gov.bc.ca/assets/gov/health/practitioner-pro/bc-guidelines/managing_pain_part2_2022_v2.pdf) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Monographies canadiennes et innocuité AINS >= 20 semaines](https://health-products.canada.ca/dpd-bdpp) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Ordre des pharmaciens du Québec — Guide d’exercice : Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Ordre des pharmaciens du Québec — Guide d’exercice : Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -331,7 +331,7 @@ node scripts/signoff-protocol.mjs --id pl67-douleur-legere-a-moderee --reviewer 
 | `medsask-ed-2024` | `MedSask` | `2024-07-29` | [Minor Ailment and Self-Care Guidelines — Erectile Dysfunction](https://medsask.usask.ca/professional-practice/minor-ailment-guidelines.php) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Monographies iPDE5](https://health-products.canada.ca/dpd-bdpp) |
 | `ramq-liste-medicaments` | `RAMQ` | `2026-01-01` | [Liste des médicaments — Section 6.2.4.1 / Règle 30 (exclusion dysfonction érectile)](https://www.ramq.gouv.qc.ca/fr/professionnels/pharmaciens) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Ordre des pharmaciens du Québec — Guide d’exercice : Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Ordre des pharmaciens du Québec — Guide d’exercice : Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -432,7 +432,7 @@ node scripts/signoff-protocol.mjs --id pl67-dysfonction-erectile --reviewer "Pr�
 | `qc-milieu-garde` | `Gouvernement du Québec` | `2019-01-01` | [Les infections en milieu de garde — Guide de prévention et contrôle](https://cdn-contenu.quebec.ca/cdn-contenu/adm/min/famille/publications-adm/Service_de_garde/sante-securite/affiche_infection_infection-milieu-garde.pdf) |
 | `medsask-minor-ailments` | `MedSask` | `2024-07-29` | [Minor Ailment and Self-Care Guidelines — Impetigo (College of Pharmacy and Nutrition, University of Saskatchewan)](https://medsask.usask.ca/professional-practice/minor-ailment-guidelines.php) |
 | `nhs-impetigo` | `NHS` | `2024-06-06` | [Health A to Z — Impetigo](https://www.nhs.uk/conditions/impetigo/) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -538,7 +538,7 @@ node scripts/signoff-protocol.mjs --id pl67-impetigo --reviewer "Prénom Nom, ph
 | `inesss-pen-allergy` | `INESSS` | `2025-11-01` | [Allergie présumée aux pénicillines — Évaluer les risques et optimiser l’usage des bêta-lactamines](https://www.inesss.qc.ca/fileadmin/doc/INESSS/Rapports/Medicaments/Outil_allergies_penicillines_vfinale.pdf) |
 | `nice-ng184` | `NICE` | `2020-11-04` | [Human and animal bites: antimicrobial prescribing (NICE guideline NG184)](https://www.nice.org.uk/guidance/ng184/resources/human-and-animal-bites-antimicrobial-prescribing-pdf-66142021681861) |
 | `aafp-bites-2014` | `AAFP` | `2014-08-15` | [Dog and Cat Bites (Ellis R, Ellis C, Am Fam Physician 2014;90(4):239-243)](https://www.aafp.org/pubs/afp/issues/2014/0815/p239.pdf) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -640,7 +640,7 @@ node scripts/signoff-protocol.mjs --id pl67-morsures-cutanees --reviewer "Préno
 | `aafp-onychomycosis-2021` | `AAFP` | `2021-10-15` | [Onychomycosis: Rapid Evidence Review (Frazier WT et al., Am Fam Physician 2021;104(4):359-367)](https://www.aafp.org/pubs/afp/issues/2021/1000/p359.html) |
 | `ciusss-estrie-dermato` | `CIUSSS de l’Estrie — CHUS` | `2019-10-01` | [Algorithmes de traitements pour l’approche de la première ligne dermatologique (2e éd.)](https://www.santeestrie.qc.ca/professionnels/ressources-pour-les-professionnels/algorithmes) |
 | `medsask-minor-ailments` | `MedSask` | `2024-07-29` | [Minor Ailment and Self-Care Guidelines — Onychomycosis (College of Pharmacy and Nutrition, University of Saskatchewan)](https://medsask.usask.ca/professional-practice/minor-ailment-guidelines.php) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -744,7 +744,7 @@ node scripts/signoff-protocol.mjs --id pl67-onychomycose --reviewer "Prénom Nom
 | `inesss-pen-allergy` | `INESSS` | `2025-11-01` | [Allergie présumée aux pénicillines — Évaluer les risques et optimiser l’usage des bêta-lactamines](https://www.inesss.qc.ca/fileadmin/doc/INESSS/Rapports/Medicaments/Outil_allergies_penicillines_vfinale.pdf) |
 | `cps-gas-2021` | `Société canadienne de pédiatrie` | `2021-07-29` | [La pharyngite à streptocoque du groupe A : guide pratique pour le diagnostic et le traitement](https://cps.ca/fr/documents/position/la-pharyngite-a-streptocoque) |
 | `qc-milieu-garde` | `Gouvernement du Québec` | `2019-01-01` | [Les infections en milieu de garde — Guide de prévention et contrôle](https://cdn-contenu.quebec.ca/cdn-contenu/adm/min/famille/publications-adm/Service_de_garde/sante-securite/affiche_infection_infection-milieu-garde.pdf) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -846,7 +846,7 @@ node scripts/signoff-protocol.mjs --id pl67-pharyngite-streptocoque --reviewer "
 | `bccfe-prep-2025` | `BC-CfE` | `2025-10-09` | [Guidance for the Use of Pre-Exposure Prophylaxis (PrEP) for the Prevention of HIV Acquisition in British Columbia](https://bccfe.ca/wp-content/uploads/2020/06/prep_guidelines_09-oct-2025.pdf) |
 | `catie-prep-2026` | `CATIE` | `2026-02-11` | [Lignes directrices canadiennes sur la PrEP au VIH, le dépistage, le traitement et les soins](https://www.catie.ca/fr/point-de-mire-sur-la-prevention/lignes-directrices-canadiennes-sur-la-prep-au-vih-le-depistage-le) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Monographies PrEP (TDF/FTC, TAF/FTC, cabotégravir)](https://health-products.canada.ca/dpd-bdpp) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Ordre des pharmaciens du Québec — Guide d’exercice : Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Ordre des pharmaciens du Québec — Guide d’exercice : Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -952,7 +952,7 @@ node scripts/signoff-protocol.mjs --id pl67-prophylaxie-pre-exposition-vih --rev
 | `inesss-pen-allergy` | `INESSS` | `2025-11-01` | [Allergie présumée aux pénicillines — Évaluer les risques et optimiser l’usage des bêta-lactamines](https://www.inesss.qc.ca/fileadmin/doc/INESSS/Rapports/Medicaments/Outil_allergies_penicillines_vfinale.pdf) |
 | `cfp-abrs-2014` | `Canadian Family Physician` | `2014-03-01` | [Canadian guidelines for acute bacterial rhinosinusitis (Kaplan A, Can Fam Physician 2014;60(3):227-234)](https://www.cfp.ca/content/cfp/60/3/227.full.pdf) |
 | `qc-milieu-garde` | `Gouvernement du Québec` | `2019-01-01` | [Les infections en milieu de garde — Guide de prévention et contrôle](https://cdn-contenu.quebec.ca/cdn-contenu/adm/min/famille/publications-adm/Service_de_garde/sante-securite/affiche_infection_infection-milieu-garde.pdf) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -1054,7 +1054,7 @@ node scripts/signoff-protocol.mjs --id pl67-sinusite-bacterienne-aigue --reviewe
 | `inesss-pertes-vaginales-2024` | `INESSS` | `2025-01-01` | [Protocole médical national — Pertes vaginales inhabituelles : mesures diagnostiques et traitement pharmacologique](https://www.inesss.qc.ca/fileadmin/doc/INESSS/Ordonnances_collectives/Vaginite/INESSS_Protocole_medical_national_pertes-vaginales-inhabituelles_Final.pdf) |
 | `cdc-bv-2021` | `CDC` | `2021-07-23` | [Sexually Transmitted Infections Treatment Guidelines — Bacterial Vaginosis](https://www.cdc.gov/std/treatment-guidelines/bv.htm) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Monographies canadiennes](https://health-products.canada.ca/dpd-bdpp) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Ordre des pharmaciens du Québec — Guide d’exercice : Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Ordre des pharmaciens du Québec — Guide d’exercice : Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 

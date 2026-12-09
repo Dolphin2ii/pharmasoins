@@ -120,7 +120,7 @@
 | `inesss-guo-chlamydia-gono` | `INESSS` | `2024-09-01` | [Guide d’usage optimal — Traitement pharmacologique des ITSS : Infection confirmée à Chlamydia trachomatis ou à Neisseria gonorrhoeae](https://www.inesss.qc.ca/fileadmin/doc/INESSS/Outils/Guides_ITSS/Guide_ITSS-Chlamydia_gonorrhoeae.pdf) |
 | `inesss-pmn-itss` | `INESSS` | `2024-09-01` | [Protocole médical national — Traitement d’une infection à Chlamydia trachomatis ou à Neisseria gonorrhoeae chez une personne asymptomatique](https://www.inesss.qc.ca/thematiques/medicaments/protocoles-medicaux-nationaux-et-ordonnances-associees/chlamydia-et-gonorrhoeae.html) |
 | `inspq-tap-ept` | `INSPQ` | `2023-01-01` | [Traitement accéléré des partenaires (TAP) — Chlamydia trachomatis et Neisseria gonorrhoeae](https://www.inspq.qc.ca/espace-itss/traitement-accelere-des-partenaires-tap-de-personnes-atteintes-d-infection-chlamydia-trachomatis-ou-neisseria-gonorrhoeae) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -217,7 +217,7 @@ node scripts/signoff-protocol.mjs --id pl31-gonorrhee-chlamydia --reviewer "Pré
 |---|---|---|---|
 | `inesss-influenza` | `INESSS` | `2025-02-01` | [Traitement et prophylaxie de l’influenza chez l’enfant et l’adulte](https://www.inesss.qc.ca/fileadmin/doc/INESSS/Outils/COVID19/Guide_Influenza_enfant_adulte_web_FR.pdf) |
 | `cdc-flu-antivirals` | `CDC` | `2026-03-10` | [Influenza Antiviral Medications: Summary for Clinicians](https://www.cdc.gov/flu/hcp/antivirals/summary-clinicians.html) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -326,7 +326,7 @@ node scripts/signoff-protocol.mjs --id pl31-influenza-prophylaxie-contacts --rev
 |---|---|---|---|
 | `inesss-influenza` | `INESSS` | `2025-02-01` | [Traitement et prophylaxie de l’influenza chez l’enfant et l’adulte](https://www.inesss.qc.ca/fileadmin/doc/INESSS/Outils/COVID19/Guide_Influenza_enfant_adulte_web_FR.pdf) |
 | `cdc-flu-antivirals` | `CDC` | `2026-03-10` | [Influenza Antiviral Medications: Summary for Clinicians](https://www.cdc.gov/flu/hcp/antivirals/summary-clinicians.html) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -422,7 +422,7 @@ node scripts/signoff-protocol.mjs --id pl31-influenza-traitement-risque --review
 | `inesss-pmn-lyme` | `INESSS` | `2025-08-26` | [Protocole médical national — Prophylaxie post-exposition (PPE) de la maladie de Lyme](https://www.inesss.qc.ca/thematiques/medicaments/protocoles-medicaux-nationaux-et-ordonnances-associees/maladie-de-lyme-ppe.html) |
 | `msss-lyme-ppe` | `MSSS / Québec.ca` | `2025-05-01` | [Maladie de Lyme — Information aux professionnels et prophylaxie post-exposition](https://www.quebec.ca/sante/problemes-de-sante/a-z/maladie-de-lyme/professionnels/a-propos) |
 | `inspq-lyme` | `INSPQ` | `2025-05-01` | [Maladie de Lyme — Surveillance, cartographie des zones à risque et prévention](https://www.inspq.qc.ca/zoonoses/maladie-de-lyme) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -525,7 +525,7 @@ node scripts/signoff-protocol.mjs --id pl31-maladie-lyme-prophylaxie --reviewer 
 | `cps-soins-deshydratation` | `Société canadienne de pédiatrie (Soins de nos enfants)` | `2018-07-01` | [La déshydratation et la diarrhée chez l’enfant — Réhydratation orale (SRO)](https://soinsdenosenfants.cps.ca/handouts/health-conditions-and-treatments/dehydration_and_diarrhea) |
 | `apes-qt-tool` | `APES` | `2024-12-05` | [Outil d’évaluation du risque d’allongement de l’intervalle QT](https://www.apesquebec.org/system/files/2024-12/20241205_RPECA_outil_QT.pdf) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Avis et monographies d’antiémétiques (dompéridone, métoclopramide, ondansétron)](https://health-products.canada.ca/dpd-bdpp) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -616,7 +616,7 @@ node scripts/signoff-protocol.mjs --id pl31-nausees-vomissements --reviewer "Pr�
 |---|---|---|---|
 | `cts-guidelines` | `Société canadienne de thoracologie (CTS)` | `2021-08-01` | [Canadian Thoracic Society 2021 Guideline Update: Diagnosis and Management of Asthma in Preschoolers, Children and Adults — CTS Guideline Library](https://cts-sct.ca/guideline-library/) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Salbutamol 100 mcg AD et Épinéphrine IM](https://health-products.canada.ca/dpd-bdpp) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -714,7 +714,7 @@ node scripts/signoff-protocol.mjs --id pl31-salbutamol-urgence --reviewer "Prén
 | `inesss-pharyngite` | `INESSS` | `2016-03-01` | [Guide d’usage optimal — Pharyngite-amygdalite chez l’enfant et l’adulte](https://www.inesss.qc.ca/formations-et-outils-cliniques/outils-cliniques/outils-par-thematiques/outils/pharyngite-amygdalite-infections-respiratoires.html) |
 | `cps-gas-2021` | `Société canadienne de pédiatrie` | `2021-07-29` | [La pharyngite à streptocoque du groupe A : guide pratique pour le diagnostic et le traitement](https://cps.ca/fr/documents/position/la-pharyngite-a-streptocoque) |
 | `cdc-gas` | `CDC` | `2024-04-01` | [Clinical Guidance for Group A Streptococcal Pharyngitis](https://www.cdc.gov/group-a-strep/hcp/clinical-guidance/strep-throat.html) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 
 #### Pharmacist Sign-Off Checklist
 
@@ -815,7 +815,7 @@ node scripts/signoff-protocol.mjs --id pl31-strep-test-prelevement --reviewer "P
 | `msss-ppe-2025` | `MSSS` | `2025-02-10` | [Guide pour la prophylaxie et le suivi après une exposition au VIH, au VHB et au VHC](https://publications.msss.gouv.qc.ca/msss/fichiers/2024/24-338-01W.pdf) |
 | `cmaj-prep-pep-2025` | `CMAJ / CTN+` | `2025-12-01` | [Canadian guideline on HIV pre- and postexposure prophylaxis: 2025 update (CMAJ 2025;197:E1374–E1391)](https://doi.org/10.1503/cmaj.250511) |
 | `inspq-espace-itss-vih` | `INSPQ` | `2025-01-01` | [Espace ITSS — Outils cliniques VIH (PPE / PrEP)](https://www.inspq.qc.ca/espace-itss/outils-vih) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (PL 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Bictégravir/FTC/TAF, Dolutégravir, Raltégravir et TDF/FTC](https://health-products.canada.ca/dpd-bdpp) |
 
 #### Pharmacist Sign-Off Checklist
@@ -920,7 +920,7 @@ node scripts/signoff-protocol.mjs --id pl31-vih-post-exposition --reviewer "Pré
 | `inesss-zona` | `INESSS` | `2018-06-01` | [Guide d’usage optimal : Zona ophtalmique](https://www.inesss.qc.ca/fileadmin/doc/INESSS/Outils/GUO/Zona/Guide_ZonaOphtalmique_web_FR_VF.pdf) |
 | `msss-guide-infections` | `MSSS Québec` | `2019-12-01` | [Prévention et contrôle des infections dans les services de garde et écoles du Québec — Guide d’intervention (document-000374)](https://publications.msss.gouv.qc.ca/msss/document-000374/) |
 | `inspq-piq-shingrix` | `INSPQ` | `2026-01-01` | [Protocole d’immunisation du Québec (PIQ) — Vaccin contre le zona (Zona-SU / Shingrix)](https://www.inspq.qc.ca/publications/protocole-d-immunisation-du-quebec-piq) |
-| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/) |
+| `opq-pl67` | `OPQ` | `2026-10-14` | [Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)](https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/) |
 | `health-canada-dpd` | `Santé Canada` | `2026-01-01` | [Base de données sur les produits pharmaceutiques (DPD) — Monographies valacyclovir, famciclovir et acyclovir](https://health-products.canada.ca/dpd-bdpp) |
 
 #### Pharmacist Sign-Off Checklist

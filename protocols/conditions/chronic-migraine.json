@@ -53,7 +53,7 @@
           "fr": "Évaluation de la fréquence mensuelle des céphalées, de la présence d’aura, des jours de prise d’analgésiques/triptans et des comorbidités cardiovasculaires.",
           "en": "Assessment of monthly headache days, aura history, monthly acute analgesic/triptan days, and cardiovascular comorbidities."
         },
-        "citationRef": "chs-2024-guideline"
+        "citationRef": "chs-migraine-prevention-2025"
       }
     ],
     "legalExclusions": [
@@ -99,17 +99,17 @@
       "publishedDate": "2025-01-01"
     },
     {
-      "id": "chs-2024-guideline",
+      "id": "chs-migraine-prevention-2025",
       "authority": "Canadian Headache Society",
-      "title": "Canadian Headache Society Guideline for Migraine Prevention (Medrea et al., Can J Neurol Sci 2024)",
-      "url": "https://pubmed.ncbi.nlm.nih.gov/39511674/",
-      "publishedDate": "2024-11-08"
+      "title": "Updated Canadian Headache Society Migraine Prevention Guideline with Systematic Review and Meta-analysis (Medrea et al., Can J Neurol Sci 2025;52(3):450-472; PMID 39506371)",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/39506371/",
+      "publishedDate": "2025-05-01"
     },
     {
       "id": "opq-pl67",
       "authority": "OPQ",
       "title": "Guide d’exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)",
-      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "url": "https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/",
       "publishedDate": "2026-10-14"
     }
   ],
@@ -342,7 +342,7 @@
           { "questionId": "simple_analgesic_days_mo", "gte": 15 }
         ]
       },
-      "citationRef": "chs-2024-guideline"
+      "citationRef": "chs-migraine-prevention-2025"
     },
     {
       "id": "switch-or-escalate-prophylaxis",
@@ -360,7 +360,7 @@
           { "questionId": "disabling_or_uncontrolled_attacks", "equals": true }
         ]
       },
-      "citationRef": "chs-2024-guideline"
+      "citationRef": "chs-migraine-prevention-2025"
     },
     {
       "id": "initiate-or-adjust-prophylaxis",
@@ -377,7 +377,7 @@
           { "questionId": "disabling_or_uncontrolled_attacks", "equals": true }
         ]
       },
-      "citationRef": "chs-2024-guideline"
+      "citationRef": "chs-migraine-prevention-2025"
     },
     {
       "id": "episodic-acute-optimization-diary",
@@ -456,7 +456,7 @@
         "fr": "Approuvé >= 18 ans seulement; vérifier inhibiteurs/inducteurs puissants CYP3A4/P-gp, insuffisance hépatique/rénale sévère et couverture RAMQ.",
         "en": "Approved for adults >= 18 yrs only; check strong CYP3A4/P-gp inhibitors/inducers, severe hepatic/renal impairment, and RAMQ coverage."
       },
-      "citationRef": "chs-2024-guideline"
+      "citationRef": "chs-migraine-prevention-2025"
     },
     {
       "id": "propranolol-candesartan-amitriptyline-prophylaxis",
@@ -490,7 +490,7 @@
         "fr": "Réduire la dose de 50 % si ClCr < 70 mL/min; surveiller paresthésies, ralentissement cognitif et lithiase rénale; tératogène (contraception requise) et baisse l’éthinylestradiol à >= 200 mg/j.",
         "en": "Reduce dose by 50% if CrCl < 70 mL/min; monitor paresthesias, cognitive slowing, and nephrolithiasis; teratogenic (contraception required) and lowers ethinylestradiol at >= 200 mg/day."
       },
-      "citationRef": "chs-2024-guideline"
+      "citationRef": "chs-migraine-prevention-2025"
     },
     {
       "id": "anti-cgrp-monoclonal-or-atogepant",
@@ -507,7 +507,7 @@
         "fr": "Indiqué >= 18 ans seulement; érénumab : surveiller constipation sévère et HTA nouvelle; éviter en grossesse/allaitement; vérifier autorisation RAMQ.",
         "en": "Indicated for >= 18 yrs only; erenumab: monitor severe constipation and new hypertension; avoid in pregnancy/lactation; verify RAMQ exception."
       },
-      "citationRef": "chs-2024-guideline"
+      "citationRef": "chs-migraine-prevention-2025"
     }
   ],
   "nonPharmacologic": [

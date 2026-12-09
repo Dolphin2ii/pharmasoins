@@ -28,6 +28,8 @@ import { searchCatalog, getDocument, listTopics, searchProducts, CATALOG_TYPES }
 import {
   searchProtocols,
   getProtocol,
+  listGuidelines,
+  getGuideline,
   searchClinicalKnowledge,
   listPharmasoinsProtocols,
   listDecisionTrees,
@@ -177,6 +179,8 @@ const READ_TOOLS = [
   "search_products",
   "search_protocols",
   "get_protocol",
+  "list_guidelines",
+  "get_guideline",
   "list_decision_trees",
   "get_decision_tree",
   "semantic_clinical_search",
@@ -295,6 +299,26 @@ function mountTools(server, { owner = false, access = owner ? "owner-staging" : 
     },
   }, async (input) => readCatalog(async () => (await getProtocol(input.id, input)) || { error: "Protocol not found", id: input.id }));
 
+  server.registerTool("list_guidelines", {
+    description: "List or search clean-room Pharmasoins clinical practice guidelines (lignes directrices cliniques) in the pharmasoins DKG context graph by query or clinical domain. Content is automatically curated; not human verified and requires pharmacist verification at use time. Zero patient data.",
+    inputSchema: {
+      query: z.string().max(300).optional(),
+      domain: z.string().max(120).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+      offset: z.number().int().min(0).max(5000).optional(),
+      language: z.enum(["fr", "en"]).optional(),
+    },
+  }, async (input) => readCatalog(() => listGuidelines(input)));
+
+  server.registerTool("get_guideline", {
+    description: "Retrieve one complete clean-room Pharmasoins clinical practice guideline (or a specific section: diagnostic, targets, pharmacotherapy, interactions, titration, monitoring, special-populations, counseling) with verified primary citations and 911/811 routing. Automatically curated; not human verified.",
+    inputSchema: {
+      id: z.string().min(2).max(200),
+      section: z.enum(["all", "diagnostic", "targets", "pharmacotherapy", "interactions", "titration", "monitoring", "special-populations", "counseling"]).optional(),
+      language: z.enum(["fr", "en"]).optional(),
+    },
+  }, async (input) => readCatalog(async () => (await getGuideline(input.id, input)) || { error: "Guideline not found", id: input.id }));
+
   server.registerTool("list_decision_trees", {
     description: "List structured Bill 67 / RAMQ clinical billing decision trees in the pharmasoins DKG context graph (Règles 30, 31, 32, 38, 10 and cessation pathways). Decision-tree data is automatically curated; not human verified and requires pharmacist verification at use time. Zero patient data.",
     inputSchema: {
@@ -313,7 +337,7 @@ function mountTools(server, { owner = false, access = owner ? "owner-staging" : 
   }, async (input) => readCatalog(async () => (await getDecisionTree(input.id, input)) || { error: "Decision tree not found", id: input.id }));
 
   server.registerTool("semantic_clinical_search", {
-    description: "Perform bilingual French/English clinical semantic search across Pharmasoins DKG protocols (symptoms, motifs, medications, PL-67 eligibility, red flags, therapeutic options), Bill 67 / RAMQ billing decision trees (matchedDecisionTrees), and reference catalog. Material is automatically curated; not human verified and requires pharmacist verification at use time. Never accepts patient-identifying information.",
+    description: "Perform bilingual French/English clinical semantic search across Pharmasoins DKG protocols (symptoms, motifs, medications, PL-67 eligibility, red flags, therapeutic options), clinical practice guidelines (matchedGuidelines), Bill 67 / RAMQ billing decision trees (matchedDecisionTrees), and reference catalog. Material is automatically curated; not human verified and requires pharmacist verification at use time. Never accepts patient-identifying information.",
     inputSchema: {
       query: z.string().max(600).optional(),
       motifs: z.array(z.string().max(120)).max(20).optional(),
@@ -427,6 +451,17 @@ const PROTOCOLS_QUERY_SCHEMA = z.object({
 
 const DECISION_TREES_QUERY_SCHEMA = z.object({
   id: z.string().trim().min(2).max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  offset: z.coerce.number().int().min(0).max(5000).optional(),
+  language: z.enum(["fr", "en"]).optional(),
+});
+
+const GUIDELINES_QUERY_SCHEMA = z.object({
+  id: z.string().trim().min(2).max(200).optional(),
+  q: z.string().max(300).optional(),
+  query: z.string().max(300).optional(),
+  domain: z.string().max(120).optional(),
+  section: z.enum(["all", "diagnostic", "targets", "pharmacotherapy", "interactions", "titration", "monitoring", "special-populations", "counseling"]).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
   offset: z.coerce.number().int().min(0).max(5000).optional(),
   language: z.enum(["fr", "en"]).optional(),
@@ -564,6 +599,45 @@ function createApp() {
       });
       if (result.found === false) {
         res.status(404).json({ error: "Decision tree not found" });
+        return;
+      }
+      res.json(result);
+    } catch (err) {
+      sendApiError(res, err);
+    }
+  });
+  app.get("/api/guidelines", async (req, res) => {
+    const auth = authorizeRead(req, res, { readerTok, ownerTok });
+    if (!auth) return;
+    res.set({ "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+    const parsed = GUIDELINES_QUERY_SCHEMA.safeParse(req.query ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid request parameters" });
+      return;
+    }
+    const input = parsed.data;
+    try {
+      const language = input.language ?? "fr";
+      const result = await authStore.run({ key: clientKey(req, auth.token) }, async () => {
+        const release = takeSlot();
+        try {
+          if (input.id) {
+            const guide = await getGuideline(input.id, { section: input.section ?? "all", language });
+            return guide ? { found: true, ...guide } : { found: false };
+          }
+          return await listGuidelines({
+            query: input.q ?? input.query ?? "",
+            domain: input.domain ?? "",
+            limit: input.limit,
+            offset: input.offset,
+            language,
+          });
+        } finally {
+          release();
+        }
+      });
+      if (result.found === false) {
+        res.status(404).json({ error: "Guideline not found" });
         return;
       }
       res.json(result);

@@ -31,6 +31,7 @@ function addCitationSource(byUrl, rawUrl, source) {
 export function collectCitationUrls({ root = ROOT, includeCatalog = true } = {}) {
   const byUrl = new Map();
   const condDir = path.join(root, 'protocols', 'conditions');
+  const guideDir = path.join(root, 'protocols', 'guidelines');
 
   if (fs.existsSync(condDir)) {
     const files = fs.readdirSync(condDir).filter((f) => f.endsWith('.json')).sort();
@@ -41,6 +42,23 @@ export function collectCitationUrls({ root = ROOT, includeCatalog = true } = {})
       for (const cit of proto.citations ?? []) {
         const citId = typeof cit?.id === 'string' && cit.id.trim() ? cit.id.trim() : 'citation';
         addCitationSource(byUrl, cit?.url, `protocol:${protoId}#${citId}`);
+      }
+    }
+  }
+
+  if (fs.existsSync(guideDir)) {
+    const files = fs.readdirSync(guideDir).filter((f) => f.endsWith('.json') && !f.endsWith('.template.json')).sort();
+    for (const file of files) {
+      const guide = JSON.parse(fs.readFileSync(path.join(guideDir, file), 'utf8'));
+      if (guide?.schemaVersion !== 'pharmasoins-guideline-v1') continue;
+      const guideId = typeof guide.id === 'string' && guide.id.trim() ? guide.id.trim() : file;
+      for (const cit of guide.citations ?? []) {
+        const citId = typeof cit?.id === 'string' && cit.id.trim() ? cit.id.trim() : 'citation';
+        addCitationSource(byUrl, cit?.url, `guideline:${guideId}#${citId}`);
+      }
+      for (const res of guide.publicPatientResources ?? []) {
+        const resId = typeof res?.id === 'string' && res.id.trim() ? res.id.trim() : 'resource';
+        addCitationSource(byUrl, res?.url, `guideline:${guideId}#resource:${resId}`);
       }
     }
   }
