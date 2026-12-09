@@ -1582,6 +1582,7 @@ export class PublicInboxClient {
     this.fetchImpl = fetchImpl;
     this.session = null;
     this.unavailableUntil = 0;
+    this.socketEnabled = null;
   }
 
   _fetch(path, init = {}) {
@@ -1711,6 +1712,56 @@ export class PublicInboxClient {
       body: JSON.stringify({ submissionId, envelope }),
     }, authOpts);
     return Boolean(res?.ok);
+  }
+
+  /**
+   * Open the hibernating public-inbox hub when the deployment advertises it. The session token is
+   * offered as a WebSocket subprotocol, never as a URL parameter. Returns null when the hub is not
+   * enabled so the vault keeps its polling loop.
+   */
+  async connect(authOpts, { onEvent } = {}) {
+    if (typeof WebSocket !== 'function') return null;
+    if (this.socketEnabled === null) {
+      try {
+        const res = await this._fetch('/status', { method: 'GET' });
+        const json = res.ok ? await res.json().catch(() => null) : null;
+        this.socketEnabled = Boolean(json?.socket);
+      } catch {
+        this.socketEnabled = false;
+      }
+    }
+    if (!this.socketEnabled) return null;
+    const crypto = authOpts?.crypto;
+    if (typeof crypto?.computePublicInboxMailboxId !== 'function'
+        || typeof crypto?.encodePublicKeyCompact !== 'function') return null;
+    const token = await this.ensureSession(authOpts);
+    if (!token) return null;
+    const mailboxId = await crypto.computePublicInboxMailboxId(
+      authOpts.vaultId,
+      crypto.encodePublicKeyCompact(authOpts.publicJwk),
+    );
+    const base = this.baseUrl || (typeof location !== 'undefined' ? location.origin : 'https://pharmasoins.ca');
+    let url;
+    try {
+      url = new URL('/relay/v1/public-inbox/socket', base);
+    } catch {
+      return null;
+    }
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    url.searchParams.set('mailboxId', mailboxId);
+    let socket;
+    try {
+      socket = new WebSocket(url, ['ps-inbox', token]);
+    } catch {
+      return null;
+    }
+    socket.addEventListener('message', (event) => {
+      if (typeof event.data !== 'string') return;
+      let message = null;
+      try { message = JSON.parse(event.data); } catch { return; }
+      if (message && typeof message.type === 'string') onEvent?.(message);
+    });
+    return socket;
   }
 
   async readFile(name, authOpts) {

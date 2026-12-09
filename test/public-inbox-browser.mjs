@@ -154,6 +154,14 @@ try {
   assert.match(await patient.locator('#direct-sent-note').innerText(), /Uniprix Nada Test/);
   assert.equal(await patient.locator('#handoff-tracking-card').isVisible(), true, 'local zero-knowledge progress card is live');
   assert.equal(await patient.locator('#handoff-progress-list li').count(), 6);
+  assert.equal(await patient.locator('#direct-track-box').isVisible(), true, 'resume tracking link offered');
+  const resumeUrl = await patient.locator('#direct-track-open').getAttribute('data-resume-url');
+  assert.ok(resumeUrl && resumeUrl.includes('/suivi#mb=pub-'), `expected a resume URL, got ${resumeUrl}`);
+  const resumePage = await patientCtx.newPage();
+  await resumePage.goto(resumeUrl);
+  await resumePage.waitForFunction(() => document.querySelectorAll('#suivi-progress li').length === 6);
+  assert.match(await resumePage.locator('#suivi-status').innerText(), /Reçue/);
+  await resumePage.close();
   assert.equal(await patient.locator('#handoff-notify-box').isVisible(), false, 'no web-push box on direct drop');
   assert.equal(await patient.locator('#qr-result').isVisible(), false, 'backup QR starts collapsed');
   await patient.locator('#direct-backup-qr-toggle').waitFor({ state: 'visible' });

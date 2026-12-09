@@ -167,10 +167,10 @@ try {
   await walkin.locator('#handoff-pin-box').waitFor({ state: 'visible' });
 
   const pinDisplay1 = (await walkin.locator('#handoff-pin-code').innerText()).trim();
-  assert.match(pinDisplay1, /^[23456789A-HJ-NP-Z]{4}(?:-[23456789A-HJ-NP-Z]{4}){2}$/,
-    `offline access code must use the 12-char Base32 XXXX-XXXX-XXXX format, got ${pinDisplay1}`);
+  assert.match(pinDisplay1, /^[a-z]{3,12}(?:-[a-z]{3,12}){3}$/,
+    `offline access code must use the 4-word format, got ${pinDisplay1}`);
   const pinCode1 = pinDisplay1.replace(/[\s-]+/g, '');
-  assert.match(pinCode1, /^[23456789A-HJ-NP-Z]{12}$/);
+  assert.equal(pinDisplay1.split('-').length, 4);
   const decodedUrl1 = decodePngQr(await walkin.locator('#handoff-qr').screenshot());
   assert.ok(decodedUrl1 && decodedUrl1.startsWith(`${srv.origin}/remise#q=PSQ1:`));
 
@@ -194,8 +194,9 @@ try {
     reason: 'Douleur dorsale',
     expectPin: true,
   });
-  const pinCode2 = (await walkin.locator('#handoff-pin-code').innerText()).replace(/[\s-]+/g, '');
-  assert.match(pinCode2, /^[23456789A-HJ-NP-Z]{12}$/);
+  const pinDisplay2 = (await walkin.locator('#handoff-pin-code').innerText()).trim();
+  assert.match(pinDisplay2, /^[a-z]{3,12}(?:-[a-z]{3,12}){3}$/);
+  const pinCode2 = pinDisplay2.replace(/[\s-]+/g, '');
   const decodedUrl2 = decodePngQr(await walkin.locator('#handoff-qr').screenshot());
   assert.ok(decodedUrl2 && decodedUrl2.startsWith(`${srv.origin}/remise#q=PSQ1:`));
 
@@ -269,7 +270,7 @@ try {
   await ws1.locator('#claim-pin-field').waitFor({ state: 'visible' });
   assert.equal(await ws1.locator('#claim-terms').isChecked(), true, 'terms pre-accepted on newly created vault');
 
-  await ws1.locator('#claim-pin').fill(pinCode1);
+  await ws1.locator('#claim-pin').fill(pinDisplay1);
   await ws1.locator('#claim-confirm').click();
   await ws1.locator('#case-detail').waitFor({ state: 'visible' });
   const case1Text = await ws1.locator('#case-answers').innerText();
@@ -405,7 +406,7 @@ try {
   assert.equal(await scanPage.locator('#settings-panel').isVisible(), false);
   assert.equal(await scanPage.locator('#claim-dialog #claim-panel').isVisible(), true);
   assert.ok((await scanPage.locator('#claim-ref').inputValue()).startsWith('PSQ1:'));
-  await scanPage.locator('#claim-pin').fill(pinCode2);
+  await scanPage.locator('#claim-pin').fill(pinDisplay2);
   await scanPage.locator('#claim-confirm').click();
   await scanPage.locator('#case-detail').waitFor({ state: 'visible' });
   assert.match(await scanPage.locator('#case-answers').innerText(), /Marc Deuxieme/);

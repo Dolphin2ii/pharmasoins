@@ -46,6 +46,16 @@ function allowedHeadersFor(path, method) {
     headers.push('cookie', 'x-relay-poll');
     return headers;
   }
+  if (path === '/relay/v1/public-inbox/socket') {
+    headers.push(
+      'upgrade', 'sec-websocket-key', 'sec-websocket-version', 'sec-websocket-protocol',
+    );
+    return headers;
+  }
+  if (path === '/relay/v1/public-inbox/notify') {
+    headers.push('x-ps-notify-token');
+    return headers;
+  }
   if (path === '/relay/v1/connector/socket') {
     headers.push(
       'authorization', 'upgrade', 'sec-websocket-key',

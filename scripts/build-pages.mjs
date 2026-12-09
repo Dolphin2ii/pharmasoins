@@ -25,6 +25,7 @@ const HTML_PAGES = [
   '/', '/index.html', '/patient.html', '/professionnel.html', '/documents.html', '/faq.html',
   '/formulaire.html', '/remise.html', '/connexion.html', '/inscription.html', '/invitation.html',
   '/patient-demo.html', '/demo-origin.html', '/conditions.html', '/tableau.html', '/demandes.html', '/don.html',
+  '/suivi.html',
 ];
 
 // Pages answers `/x.html` with a 308 to `/x`, so both forms need the no-store block or the served
@@ -42,7 +43,7 @@ const STATIC_MODULE_PATHS = [
 ];
 
 // The generic QR landing must not be indexed; the header rides in its no-store block below.
-const REMISE_PATHS = new Set(['/remise', '/remise.html']);
+const REMISE_PATHS = new Set(['/remise', '/remise.html', '/suivi', '/suivi.html']);
 
 export function buildPages({ root = ROOT, outDir = path.join(ROOT, 'dist') } = {}) {
   fs.rmSync(outDir, { recursive: true, force: true });

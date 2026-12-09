@@ -210,8 +210,8 @@ test('hardened PSQ1/PSV1 payloads carry 7-day expiry and decode case/space/hyphe
   const weekMs = 7 * 24 * 60 * 60 * 1000;
 
   const pinQr = await vaultCrypto.encodePinQr(SAMPLE_FORM, { iterations: FAST_KDF, nowMs: NOW });
-  assert.match(pinQr.pin, /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$/);
-  assert.equal(pinQr.pin.replace(/-/g, '').length, 12, '60-bit unambiguous Base32 access code');
+  assert.match(pinQr.pin, /^[a-z]{3,12}(?:-[a-z]{3,12}){3}$/);
+  assert.equal(pinQr.pin.split('-').length, 4, '4-word access code (~44 bits, PBKDF2-stretched)');
   assert.ok(pinQr.expiresAt);
   const pinExpiry = Date.parse(pinQr.expiresAt);
   assert.ok(Number.isFinite(pinExpiry));
@@ -234,6 +234,12 @@ test('hardened PSQ1/PSV1 payloads carry 7-day expiry and decode case/space/hyphe
   assert.equal(legacyPin.pin, '482 910');
   const legacyPinDecoded = await vaultCrypto.decodePinQr(legacyPin.payload, '482910', { nowMs: NOW });
   assert.equal(legacyPinDecoded.form.identity.lastName, 'Fictive');
+
+  // Legacy 12-char Base32 codes also stay decodable.
+  const legacyBase32 = await vaultCrypto.encodePinQr(SAMPLE_FORM, { pin: 'K7M9P4X2Q8NR', iterations: FAST_KDF, nowMs: NOW });
+  assert.equal(legacyBase32.pin, 'K7M9-P4X2-Q8NR');
+  const legacyBase32Decoded = await vaultCrypto.decodePinQr(legacyBase32.payload, 'k7m9 p4x2 q8nr', { nowMs: NOW });
+  assert.equal(legacyBase32Decoded.form.identity.firstName, 'Camille');
 
   const created = await vaultCrypto.createVaultMeta({
     pharmacy: { name: 'Pharmacie Expiry' },

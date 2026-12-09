@@ -9,6 +9,7 @@ import { composeDirectLinkSms, isGsm7, sendDirectLinkSms } from '../cloudflare/w
 import { purgeConsultations } from '../cloudflare/worker/consultation-handoff.mjs';
 import { onRequest as onDirectLink } from '../functions/api/direct-link.js';
 import { onRequest as onShortLink } from '../functions/p/[id].js';
+import { sha256Hex } from '../cloudflare/worker/pages-guard.mjs';
 import { buildPages } from '../scripts/build-pages.mjs';
 import { startVaultServer } from '../scripts/pharmacy-vault-server.mjs';
 import { consultationWorker, derivationKey, fixtureOtp, origin, prefix } from './helpers/consultation-handoff.mjs';
@@ -674,6 +675,68 @@ test('functions/api/direct-link GET and POST enforce security, URL allowlist, an
   });
   assert.equal(capHit.status, 429);
   assert.equal((await capHit.json()).code, 'pharmacy-rate-limited');
+});
+
+test('direct-link accepts the pharmacy public-inbox session as the live send gate', async () => {
+  const token = 'a'.repeat(64);
+  const sessionHash = await sha256Hex(`pubinbox-sess|${token}`);
+  const mockDb = {
+    prepare() {
+      return {
+        bind(key) {
+          return {
+            async first() {
+              return key === sessionHash
+                ? { vault_id: `pub-${'b'.repeat(32)}`, expires_at: Date.now() + 60_000 }
+                : null;
+            },
+            async run() {
+              return { success: true };
+            },
+          };
+        },
+      };
+    },
+  };
+  const env = {
+    RESEND_API_KEY: 're_test_key_12345',
+    RESEND_FROM: 'receipts@example.invalid',
+    REMOTE_VAULT_DB: mockDb,
+  };
+  const headers = {
+    origin: 'https://pharmasoins.ca',
+    'content-type': 'application/json',
+    'x-ps-inbox-token': token,
+    'cf-connecting-ip': '203.0.113.55',
+  };
+  const getRes = await onDirectLink({
+    request: new Request('https://pharmasoins.ca/api/direct-link', { method: 'GET', headers }),
+    env,
+  });
+  assert.equal(getRes.status, 200);
+  assert.equal((await getRes.json()).email.mode, 'live');
+
+  const calls = [];
+  const fakeFetch = async (url, init) => {
+    calls.push({ url, init });
+    return new Response(JSON.stringify({ id: 'resend-session-1' }), { status: 200 });
+  };
+  const postRes = await onDirectLink({
+    request: new Request('https://pharmasoins.ca/api/direct-link', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        channel: 'email',
+        destination: 'patient.fictif@example.invalid',
+        url: 'https://pharmasoins.ca/formulaire?pharmacy=ph-demo-1',
+        locale: 'fr',
+      }),
+    }),
+    env,
+    fetchImpl: fakeFetch,
+  });
+  assert.equal(postRes.status, 200, await postRes.text());
+  assert.equal(calls.length, 1);
 });
 
 test('pharmacy-vault-server mounts /api/direct-link GET and POST over HTTP', async () => {

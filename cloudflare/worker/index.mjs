@@ -27,6 +27,7 @@ import {
 } from './util.mjs';
 
 export { PharmacyRelay } from './pharmacy.mjs';
+export { PublicInboxHub } from './public-inbox-hub.mjs';
 
 const PUBLIC_OPERATIONS = new Set([
   'intake.verifyKey', 'intake.create', 'intake.load', 'intake.save', 'intake.submit', 'intake.slots',
@@ -40,6 +41,12 @@ function publicOrigin(env) {
 
 function stubFor(env, pharmacyId) {
   return env.PHARMACY.get(env.PHARMACY.idFromName(String(pharmacyId)));
+}
+
+function publicInboxStubFor(env, mailboxId) {
+  const ns = env?.PUBLIC_INBOX;
+  if (!ns || typeof ns.idFromName !== 'function') return null;
+  return ns.get(ns.idFromName(String(mailboxId)));
 }
 
 async function doJson(stub, path, body) {
@@ -433,6 +440,58 @@ async function route(request, env) {
     });
     if (result.status !== 200) return json(result.status, result.body ?? { ok: false, code: 'relay-unavailable' });
     return json(200, { ok: true, requests: result.body?.requests ?? [] });
+  }
+
+  // ---- hibernating public-inbox / patient-status WebSocket hub ----
+  if (path === '/relay/v1/public-inbox/socket' && request.method === 'GET') {
+    if (await limited(env, request, 'pubinbox-socket', 120)) return json(429, { ok: false, code: 'rate-limited' });
+    if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') {
+      return json(426, { ok: false, code: 'upgrade-required' });
+    }
+    const mailboxId = String(url.searchParams.get('mailboxId') ?? '');
+    if (!/^pub-[a-f0-9]{32}$/.test(mailboxId)) return json(400, { ok: false, code: 'mailbox-invalid' });
+    const protocols = String(request.headers.get('sec-websocket-protocol') ?? '')
+      .split(',').map((part) => part.trim());
+    const token = protocols.find((part) => /^[a-f0-9]{64}$/.test(part));
+    if (!token) return json(401, { ok: false, code: 'inbox-unauthenticated' });
+    let session = null;
+    try {
+      session = await env.DB.prepare(
+        'SELECT vault_id, expires_at FROM remote_vault_sessions WHERE session_hash = ?',
+      ).bind(await sha256(`pubinbox-sess|${token}`)).first();
+    } catch {
+      session = null;
+    }
+    if (!session || session.vault_id !== mailboxId || Number(session.expires_at ?? 0) <= Date.now()) {
+      return json(401, { ok: false, code: 'inbox-unauthenticated' });
+    }
+    const stub = publicInboxStubFor(env, mailboxId);
+    if (!stub) return json(503, { ok: false, code: 'public-inbox-hub-unconfigured' });
+    return stub.fetch(new Request('https://do/connect', {
+      headers: { upgrade: 'websocket', 'x-ps-mailbox-id': mailboxId },
+    }));
+  }
+  if (path === '/relay/v1/public-inbox/notify' && request.method === 'POST') {
+    const expected = typeof env?.PUBLIC_INBOX_NOTIFY_TOKEN === 'string'
+      ? env.PUBLIC_INBOX_NOTIFY_TOKEN.trim() : '';
+    if (!expected) return json(503, { ok: false, code: 'notify-unconfigured' });
+    const presented = String(request.headers.get('x-ps-notify-token') ?? '');
+    if (!constantTimeEqual(presented, expected)) return json(401, { ok: false, code: 'notify-unauthorized' });
+    let body;
+    try {
+      body = await readJson(request, 8192);
+    } catch (error) {
+      return json(error.message === 'body-too-large' ? 413 : 400, { ok: false, code: error.message });
+    }
+    const mailboxId = String(body?.mailboxId ?? '');
+    if (!/^pub-[a-f0-9]{32}$/.test(mailboxId)) return json(400, { ok: false, code: 'mailbox-invalid' });
+    const stub = publicInboxStubFor(env, mailboxId);
+    if (!stub) return json(503, { ok: false, code: 'public-inbox-hub-unconfigured' });
+    const result = await doJson(stub, '/notify', {
+      type: body?.type === 'status' ? 'status' : 'inbox',
+      submissionId: typeof body?.submissionId === 'string' ? body.submissionId : null,
+    });
+    return json(result.status, result.body ?? { ok: true });
   }
 
   // ---- hibernating WebSocket connector transport ----

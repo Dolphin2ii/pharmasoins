@@ -234,6 +234,25 @@ function jsonError(status, code, extra = {}, headers = {}) {
   return apiJson(status, { ok: false, code, ...extra }, headers);
 }
 
+/**
+ * Best-effort wake-up for the hibernating public-inbox hub. If the Worker or notify secret is not
+ * configured, the pharmacy keeps polling; the blob remains the authority either way.
+ */
+async function notifyPublicInbox(env, mailboxId, type, submissionId) {
+  const relay = env?.RELAY;
+  const token = typeof env?.PUBLIC_INBOX_NOTIFY_TOKEN === 'string' ? env.PUBLIC_INBOX_NOTIFY_TOKEN.trim() : '';
+  if (!relay || typeof relay.fetch !== 'function' || !token) return;
+  try {
+    await relay.fetch(new Request('https://relay/relay/v1/public-inbox/notify', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-ps-notify-token': token },
+      body: JSON.stringify({ mailboxId, type, submissionId }),
+    }));
+  } catch {
+    // Polling remains the fallback.
+  }
+}
+
 async function checkRateLimitBatch(env, checks, now) {
   const limits = await takeDurableRateLimits(env, checks, { now });
   const blocked = limits.find((l) => !l.allowed);
@@ -913,6 +932,7 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
       ok: true,
       configured: true,
       authenticated: Boolean(sessionAuth),
+      socket: env?.PUBLIC_INBOX_SOCKET_ENABLED === 'true',
       ...(sessionAuth ? { vaultId: sessionAuth.account.vaultId, updatedAt: sessionAuth.account.updatedAt } : {}),
     });
   }
@@ -1060,6 +1080,7 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
           updatedAt: now,
         });
       }
+      void notifyPublicInbox(env, pkInfo.mailboxId, 'inbox', envelope.submissionId);
       return apiJson(201, {
         ok: true,
         submissionId: envelope.submissionId,
@@ -1209,6 +1230,7 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
         payloadText: JSON.stringify(body.envelope),
         updatedAt: now,
       });
+      void notifyPublicInbox(env, sess.mailboxId, 'status', submissionId);
       return apiJson(200, { ok: true, updatedAt: now });
     }
 

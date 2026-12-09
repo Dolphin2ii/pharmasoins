@@ -5853,11 +5853,27 @@ function setDirectLinkChannel(channel, { clearInput = false } = {}) {
   updateDirectLinkUi();
 }
 
+async function directLinkAuthHeaders() {
+  if (!activeVault?.publicInboxClient || typeof activeVault.publicInboxClient.ensureSession !== 'function') return {};
+  try {
+    const token = await activeVault.publicInboxClient.ensureSession({
+      vaultId: activeVault.meta?.vaultId,
+      publicJwk: activeVault.meta?.inboxIdentity?.publicJwk,
+      privateJwk: activeVault.inboxPrivateJwk,
+      crypto: activeVault.crypto,
+    });
+    return token ? { 'x-ps-inbox-token': token } : {};
+  } catch {
+    return {};
+  }
+}
+
 async function refreshDirectLinkStatus() {
   try {
     let reply = null;
     if (activeVault) {
-      const res = await fetch('/api/direct-link', { method: 'GET', cache: 'no-store' });
+      const headers = await directLinkAuthHeaders();
+      const res = await fetch('/api/direct-link', { method: 'GET', cache: 'no-store', headers });
       reply = res.ok ? await res.json().catch(() => null) : null;
     } else {
       reply = await api('pharmacy-direct-link-status');
@@ -5907,9 +5923,10 @@ async function sendDirectLink() {
       if (locale === 'en') u.searchParams.set('lang', 'en');
       const sendUrl = u.toString();
       const pharmacyName = currentPharmacy?.name || activeVault?.meta?.pharmacy?.name || '';
+      const headers = { 'content-type': 'application/json', ...(await directLinkAuthHeaders()) };
       const res = await fetch('/api/direct-link', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers,
         body: JSON.stringify({
           channel: directLinkChannel,
           destination: raw,

@@ -19,8 +19,27 @@ const text = () => handoffCopy(document.documentElement.lang);
 // Display-only formatting for the patient-held access code: 12-char Base32 codes group
 // as XXXX-XXXX-XXXX, legacy 6-digit PINs as XXX XXX. Never used for encryption.
 const ACCESS_CODE_RE = /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]+$/;
+function publicStatusResumeUrl(receipt) {
+  const ps = receipt?.publicStatus;
+  if (!ps?.mailboxId || !ps?.submissionId || !ps?.statusKey || !ps?.statusAuth) return '';
+  const params = new URLSearchParams({
+    mb: ps.mailboxId,
+    sid: ps.submissionId,
+    k: ps.statusKey,
+    a: ps.statusAuth,
+  });
+  if (receipt.caseCode) params.set('cc', receipt.caseCode);
+  if (receipt.pharmacyName) params.set('pn', receipt.pharmacyName);
+  const lang = document.documentElement?.lang || 'fr';
+  if (lang) params.set('l', lang);
+  return `${location.origin}/suivi#${params.toString()}`;
+}
 function formatHandoffPin(raw) {
   const value = String(raw ?? '').trim();
+  const words = value.toLowerCase().split(/[\s-]+/).filter(Boolean);
+  if (words.length >= 2 && words.length <= 8 && words.every((word) => /^[a-z]{3,12}$/.test(word))) {
+    return words.join('-');
+  }
   const compact = value.replace(/[\s-]+/g, '').toUpperCase();
   if (/^\d{6}$/.test(compact)) return `${compact.slice(0, 3)} ${compact.slice(3, 6)}`;
   if (compact.length === 12 && ACCESS_CODE_RE.test(compact)) {
@@ -505,6 +524,7 @@ export function bindHandoff({
   let attempt;
   let receipt;
   let backupQrVisible = false;
+  let resumeUrl = '';
   let failed = false;
   let customFailure = '';
   let pharmacies = [];
@@ -594,6 +614,17 @@ export function bindHandoff({
               ? extra.directSentCode.replace('{code}', receipt.caseCode)
               : '';
           }
+        }
+        resumeUrl = publicStatusResumeUrl(receipt);
+        if ($('direct-track-box')) $('direct-track-box').hidden = !resumeUrl;
+        if ($('direct-track-status')) $('direct-track-status').textContent = '';
+        if (resumeUrl) {
+          const en = locale === 'en';
+          if ($('direct-track-open')) {
+            $('direct-track-open').textContent = en ? 'Track my request' : 'Suivre ma demande';
+            $('direct-track-open').dataset.resumeUrl = resumeUrl;
+          }
+          if ($('direct-track-copy')) $('direct-track-copy').textContent = en ? 'Copy tracking link' : 'Copier le lien de suivi';
         }
         const toggleBtn = $('direct-backup-qr-toggle');
         if (toggleBtn && (receipt.matrix || typeof receipt.buildQrMatrix === 'function')) {
@@ -879,6 +910,19 @@ export function bindHandoff({
       $('handoff-copy-result').textContent = en ? 'Code copied.' : 'Code copié.';
     } catch {
       $('handoff-copy-result').textContent = en ? 'Copy failed.' : 'Copie impossible.';
+    }
+  });
+  $('direct-track-open')?.addEventListener('click', () => {
+    if (resumeUrl) location.href = resumeUrl;
+  });
+  $('direct-track-copy')?.addEventListener('click', async () => {
+    if (!resumeUrl) return;
+    const en = document.documentElement?.lang === 'en';
+    try {
+      await navigator.clipboard.writeText(resumeUrl);
+      $('direct-track-status').textContent = en ? 'Tracking link copied.' : 'Lien de suivi copié.';
+    } catch {
+      $('direct-track-status').textContent = en ? 'Copy failed.' : 'Copie impossible.';
     }
   });
   const hasDirectParam = /^[a-z0-9][a-z0-9-]{0,62}$/.test(new URLSearchParams(location.search).get('pharmacy')?.trim() || '');

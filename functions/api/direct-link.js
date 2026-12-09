@@ -49,11 +49,34 @@ const destSendLog = new Map();
 const ipSendLog = new Map();
 const globalSendLog = new Map();
 
-function hasLiveAuthGate(env) {
-  return Boolean(
-    (typeof env?.DIRECT_LINK_AUTH_TOKEN === 'string' && env.DIRECT_LINK_AUTH_TOKEN.trim())
-    || (typeof env?.TURNSTILE_SECRET_KEY === 'string' && env.TURNSTILE_SECRET_KEY.trim()),
-  );
+async function hasValidInboxSession(env, request) {
+  const db = env?.REMOTE_VAULT_DB;
+  if (!db || typeof db.prepare !== 'function') return false;
+  const token = String(request.headers.get('x-ps-inbox-token') ?? '').trim();
+  if (!/^[a-f0-9]{64}$/.test(token)) return false;
+  const hash = await sha256Hex(`pubinbox-sess|${token}`);
+  let row = null;
+  try {
+    row = await db.prepare(
+      'SELECT vault_id, expires_at FROM remote_vault_sessions WHERE session_hash = ?',
+    ).bind(hash).first();
+  } catch {
+    return false;
+  }
+  if (!row) return false;
+  if (Number(row.expires_at ?? 0) <= Date.now()) {
+    try {
+      await db.prepare('DELETE FROM remote_vault_sessions WHERE session_hash = ?').bind(hash).run();
+    } catch { /* ignore */ }
+    return false;
+  }
+  return /^pub-[a-f0-9]{32}$/.test(String(row.vault_id ?? ''));
+}
+
+async function hasLiveAuthGate(env, request) {
+  if (typeof env?.DIRECT_LINK_AUTH_TOKEN === 'string' && env.DIRECT_LINK_AUTH_TOKEN.trim()) return true;
+  if (typeof env?.TURNSTILE_SECRET_KEY === 'string' && env.TURNSTILE_SECRET_KEY.trim()) return true;
+  return hasValidInboxSession(env, request);
 }
 
 // Non-secret diagnostics so the dashboard can say why a channel is disabled instead of guessing.
@@ -186,7 +209,7 @@ export const onRequest = async ({ request, env = {}, fetchImpl = fetch }) => {
 
   if (request.method === 'GET') {
     const simulatedFallback = env?.CONSULTATION_PHARMACY_MODE === 'isolated-fixtures';
-    const liveAllowed = loopback || hasLiveAuthGate(env);
+    const liveAllowed = loopback || await hasLiveAuthGate(env, request);
     const emailReady = Boolean(emailConfigured(env) && emailFrom(env));
     const smsReady = Boolean(smsConfigured(env));
     const emailMode = emailReady
@@ -290,7 +313,10 @@ export const onRequest = async ({ request, env = {}, fetchImpl = fetch }) => {
     const turnstileOk = !tokenOk && env?.TURNSTILE_SECRET_KEY
       ? await verifyTurnstile(env.TURNSTILE_SECRET_KEY, body.turnstileToken, rawIp, fetchImpl)
       : false;
-    if (!tokenOk && !turnstileOk) {
+    const inboxSessionOk = !tokenOk && !turnstileOk
+      ? await hasValidInboxSession(env, request)
+      : false;
+    if (!tokenOk && !turnstileOk && !inboxSessionOk) {
       return apiJson(403, { ok: false, code: 'direct-link-auth-required' });
     }
   }

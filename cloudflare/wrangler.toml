@@ -19,9 +19,17 @@ migrations_dir = "migrations"
 name = "PHARMACY"
 class_name = "PharmacyRelay"
 
+[[durable_objects.bindings]]
+name = "PUBLIC_INBOX"
+class_name = "PublicInboxHub"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["PharmacyRelay"]
+
+[[migrations]]
+tag = "v2"
+new_classes = ["PublicInboxHub"]
 
 [triggers]
 crons = ["*/5 * * * *"]
@@ -38,6 +46,9 @@ DEMO_NOTICE = ""
 #   wrangler secret put OPERATOR_TOKEN
 # Use a dedicated high-entropy value generated for this Worker. Never reuse other project
 # tokens or local relay credentials.
+# Public-inbox WebSocket notifications (Pages Function -> this Worker). Set the same value as
+# PUBLIC_INBOX_NOTIFY_TOKEN on the Pages project; the hub stays disabled if it is absent.
+#   wrangler secret put PUBLIC_INBOX_NOTIFY_TOKEN
 # Optional pharmacy address search (Google Places API New; the key is server-side only):
 #   wrangler secret put GOOGLE_PLACES_API_KEY
 # Local preview uses PLACES_STUB=1 when no key is present; never set PLACES_STUB in production.

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Suivi de votre demande de consultation Pharmasoins.">
+  <title>Suivi de votre demande — Pharmasoins</title>
+  <link rel="icon" href="/favicon.svg?v=20261204-logo" type="image/svg+xml">
+  <link rel="stylesheet" href="/intake.css?v=20261213-word">
+  <script src="/theme.js?v=20261207-audit"></script>
+</head>
+<body class="suivi-body">
+  <main class="suivi-main">
+    <p class="eyebrow">Pharmasoins</p>
+    <h1 id="suivi-title">Suivi de votre demande</h1>
+    <p id="suivi-subtitle" class="home-lede"></p>
+    <section id="suivi-card" class="patient-tracking-card" hidden>
+      <div class="patient-tracking-head">
+        <h2 id="suivi-progress-title">Progression de votre consultation</h2>
+        <p id="suivi-status" role="status" aria-live="polite"></p>
+      </div>
+      <ol id="suivi-progress" class="patient-progress"></ol>
+      <p id="suivi-updated" class="small muted"></p>
+      <p id="suivi-appointment" hidden></p>
+      <p id="suivi-summary" hidden></p>
+    </section>
+    <p id="suivi-error" class="error" role="alert" hidden></p>
+    <div class="actions suivi-actions">
+      <a id="suivi-refresh" class="secondary" href="/suivi">Actualiser</a>
+      <a id="suivi-new-request" class="secondary" href="/formulaire">Nouvelle demande</a>
+    </div>
+    <p class="small muted">Urgence : 911 · Info-Santé : 811, option 1.</p>
+  </main>
+  <script type="module" src="/suivi.js?v=20261213-word"></script>
+</body>
+</html>

@@ -1361,6 +1361,7 @@ export class PharmacyVault {
             allowCloud
             && this.publicInboxClient
             && !this.kiosk?.offlineOnly
+            && (!this._inboxSocket || forceCloud || initial)
             && (forceCloud || initial || Date.now() - this._lastPublicInboxPollAt >= intervals.publicInboxMs),
           );
           if (shouldPollPublicInbox) this._lastPublicInboxPollAt = Date.now();
@@ -1415,11 +1416,47 @@ export class PharmacyVault {
     this._pollTimer?.unref?.();
   }
 
+  connectInboxSocketIfAvailable() {
+    if (this.locked || this._inboxSocket || this._inboxSocketConnecting) return;
+    if (!this.publicInboxClient || typeof this.publicInboxClient.connect !== 'function') return;
+    if (this.kiosk?.offlineOnly) return;
+    this._inboxSocketConnecting = true;
+    void this.publicInboxClient.connect(this.publicInboxAuthOpts(), {
+      onEvent: (event) => {
+        if (event?.type === 'inbox' || event?.type === 'status') {
+          void this.syncNow({ forceCloud: true });
+        }
+      },
+    }).then((socket) => {
+      this._inboxSocketConnecting = false;
+      if (!socket) return;
+      this._inboxSocket = socket;
+      this._inboxSocketFailures = 0;
+      void this.syncNow({ forceCloud: true });
+      socket.addEventListener('close', () => {
+        if (this._inboxSocket === socket) this._inboxSocket = null;
+        this._inboxSocketFailures = (this._inboxSocketFailures ?? 0) + 1;
+        if (this.locked || this._inboxSocketRetry) return;
+        const delay = this._inboxSocketFailures >= 3 ? 300_000 : 30_000;
+        this._inboxSocketRetry = setTimeout(() => {
+          this._inboxSocketRetry = null;
+          this.connectInboxSocketIfAvailable();
+        }, delay);
+      });
+      socket.addEventListener('error', () => {
+        try { socket.close(); } catch { /* already gone */ }
+      });
+    }).catch(() => {
+      this._inboxSocketConnecting = false;
+    });
+  }
+
   startSyncLoop(intervalMs = 3000) {
     this.stopSyncLoop();
     this._baseLoopMs = Math.max(250, Number(intervalMs) || 3000);
     this._syncLoopActive = true;
     this.touchActivity();
+    this.connectInboxSocketIfAvailable();
     this._tabLeader = new VaultTabLeader({
       vaultId: this.meta.vaultId,
       onSyncChanged: () => {
@@ -1473,6 +1510,12 @@ export class PharmacyVault {
   stopSyncLoop() {
     this._syncLoopActive = false;
     if (this._pollTimer) { clearTimeout(this._pollTimer); this._pollTimer = null; }
+    if (this._inboxSocketRetry) { clearTimeout(this._inboxSocketRetry); this._inboxSocketRetry = null; }
+    if (this._inboxSocket) {
+      try { this._inboxSocket.close(); } catch { /* already closed */ }
+      this._inboxSocket = null;
+    }
+    this._inboxSocketConnecting = false;
     if (this._unsubAdapter) { try { this._unsubAdapter(); } catch { /* ignore */ } this._unsubAdapter = null; }
     if (this._activityHandler && typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
       document.removeEventListener('pointerdown', this._activityHandler);

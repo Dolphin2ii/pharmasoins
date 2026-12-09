@@ -68,6 +68,7 @@ Start from [`releases/TEMPLATE.md`](releases/TEMPLATE.md); the requirement is re
 - [`releases/2026-12-10.md`](releases/2026-12-10.md) — dashboard/toolbox fixes, sync performance, chronic guidelines
 - [`releases/2026-12-11.md`](releases/2026-12-11.md) — zero-knowledge patient status back-channel for local-first receipts
 - [`releases/2026-12-12.md`](releases/2026-12-12.md) — photo-sized submissions and access-code UX
+- [`releases/2026-12-13.md`](releases/2026-12-13.md) — word access code, resume tracking, authenticated sends
 
 ## Archive
 
