@@ -62,6 +62,8 @@ here is a clinical approval, a legal opinion or a Law 25 certification.
 
 Release notes are kept per live deployment under [`releases/`](releases/). Each note lists the shipped
 commits, user-facing changes, operational requirements, verification, known limitations, and rollback.
+Start from [`releases/TEMPLATE.md`](releases/TEMPLATE.md); the requirement is recorded in
+[`CONTRIBUTING.md`](../CONTRIBUTING.md).
 
 - [`releases/2026-12-10.md`](releases/2026-12-10.md) — dashboard/toolbox fixes, sync performance, chronic guidelines
 
