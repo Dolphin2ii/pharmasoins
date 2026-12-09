@@ -71,6 +71,7 @@ Start from [`releases/TEMPLATE.md`](releases/TEMPLATE.md); the requirement is re
 - [`releases/2026-12-13.md`](releases/2026-12-13.md) — word access code, resume tracking, authenticated sends
 - [`releases/2026-12-14.md`](releases/2026-12-14.md) — live `PublicInboxHub` DO WebSocket hibernation activation & hardening
 - [`releases/2026-12-15.md`](releases/2026-12-15.md) — vector SVG QR printing fix, consolidated waiting-room poster UI & upgraded templates
+- [`releases/2026-12-16.md`](releases/2026-12-16.md) — legacy Réclamacie suivis import, Rx-only scheduling & follow-up identity editor
 
 ## Archive
 
