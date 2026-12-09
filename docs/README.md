@@ -58,6 +58,13 @@ here is a clinical approval, a legal opinion or a Law 25 certification.
 - [`legal/avis-patient-non-urgent.md`](legal/avis-patient-non-urgent.md)
 - [`legal/conditions-participation-pharmacie.md`](legal/conditions-participation-pharmacie.md)
 
+## Releases
+
+Release notes are kept per live deployment under [`releases/`](releases/). Each note lists the shipped
+commits, user-facing changes, operational requirements, verification, known limitations, and rollback.
+
+- [`releases/2026-12-10.md`](releases/2026-12-10.md) — dashboard/toolbox fixes, sync performance, chronic guidelines
+
 ## Archive
 
 Point-in-time review snapshots are kept for traceability only. They are **not** current guidance.
