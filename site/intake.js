@@ -4475,6 +4475,13 @@ async function startKioskMode(kioskConfig) {
       const submissionId = [...randBytes].map((b) => b.toString(16).padStart(2, '0')).join('');
       const statusKey = createPublicStatusKey();
       const statusAuth = await publicStatusAuth(statusKey);
+      const hasPhoto = Boolean(form?.answers?.photoAttachment?.dataUrl);
+      const photoSendFailed = state.locale === 'en'
+        ? 'The photo could not be sent. Check the pharmacy network connection or remove the photo.'
+        : 'La photo n’a pas pu être transmise. Vérifiez la connexion au réseau de la pharmacie ou retirez la photo.';
+      const offlinePhotoUnsupported = state.locale === 'en'
+        ? 'A photo cannot be sent with an offline QR code. Remove the photo or use the pharmacy link.'
+        : 'Une photo ne peut pas être transmise par code QR hors ligne. Retirez la photo ou utilisez le lien de la pharmacie.';
       let payload = '';
       let url = '';
       if (!kioskConfig.offlineOnly && String(location?.protocol ?? '').startsWith('http')) {
@@ -4487,10 +4494,10 @@ async function startKioskMode(kioskConfig) {
             approach: kioskConfig.kioskTablet ? 'tablet' : 'web',
             urgency: 'non-urgent',
           }),
-          encodeVaultQr(form, recipientPublicJwk, kioskConfig.vaultId, { submissionId }),
+          hasPhoto ? Promise.resolve('') : encodeVaultQr(form, recipientPublicJwk, kioskConfig.vaultId, { submissionId }),
         ]);
         payload = qrPayload;
-        url = `${location.origin}/remise#v=${payload}`;
+        url = payload ? `${location.origin}/remise#v=${payload}` : '';
         try {
           const submitRes = await fetch('/api/remote-vault/public-inbox/submit', {
             method: 'POST',
@@ -4501,7 +4508,7 @@ async function startKioskMode(kioskConfig) {
               statusAuth,
               envelope,
             }),
-            signal: AbortSignal.timeout(6000),
+            signal: AbortSignal.timeout(20000),
           });
           if (submitRes.ok) {
             const submitJson = await submitRes.json().catch(() => null);
@@ -4523,10 +4530,14 @@ async function startKioskMode(kioskConfig) {
                 payload,
                 url,
                 matrix: null,
-                buildQrMatrix: async () => {
-                  const { qrMatrixAuto } = await import('/relay/v1/qr.js');
-                  return qrMatrixAuto(url).rows;
-                },
+                ...(url
+                  ? {
+                    buildQrMatrix: async () => {
+                      const { qrMatrixAuto } = await import('/relay/v1/qr.js');
+                      return qrMatrixAuto(url).rows;
+                    },
+                  }
+                  : {}),
                 kioskTablet: Boolean(kioskConfig.kioskTablet),
               };
             }
@@ -4534,12 +4545,19 @@ async function startKioskMode(kioskConfig) {
         } catch {
           // Offline, timeout, or unconfigured server: fall back seamlessly to offline PSV1: QR.
         }
-      } else {
-        payload = await encodeVaultQr(form, recipientPublicJwk, kioskConfig.vaultId, { submissionId });
-        url = `${location.origin}/remise#v=${payload}`;
+      } else if (hasPhoto) {
+        return { ok: false, message: offlinePhotoUnsupported };
       }
-      const { qrMatrixAuto } = await import('/relay/v1/qr.js');
-      const matrix = qrMatrixAuto(url).rows;
+      if (hasPhoto) return { ok: false, message: photoSendFailed };
+      payload = await encodeVaultQr(form, recipientPublicJwk, kioskConfig.vaultId, { submissionId });
+      url = `${location.origin}/remise#v=${payload}`;
+      let matrix;
+      try {
+        const { qrMatrixAuto } = await import('/relay/v1/qr.js');
+        matrix = qrMatrixAuto(url).rows;
+      } catch {
+        return { ok: false, message: offlinePhotoUnsupported };
+      }
       return {
         ok: true,
         kind: 'vault-qr',
@@ -4570,15 +4588,34 @@ async function startOfflinePinQr() {
         import('/relay/v1/vault-crypto.js'),
         import('/relay/v1/qr.js'),
       ]);
+      if (form?.answers?.photoAttachment?.dataUrl) {
+        return {
+          ok: false,
+          message: state.locale === 'en'
+            ? 'A photo cannot be sent with an offline QR code. Remove the photo or use the pharmacy link.'
+            : 'Une photo ne peut pas être transmise par code QR hors ligne. Retirez la photo ou utilisez le lien de la pharmacie.',
+        };
+      }
       const { payload, pin } = await encodePinQr(form);
       const url = `${location.origin}/remise#q=${payload}`;
+      let matrix;
+      try {
+        matrix = qrMatrixAuto(url).rows;
+      } catch {
+        return {
+          ok: false,
+          message: state.locale === 'en'
+            ? 'This form is too large for an offline QR code. Remove a field or use the pharmacy link.'
+            : 'Ce formulaire est trop volumineux pour un code QR hors ligne. Retirez un champ ou utilisez le lien de la pharmacie.',
+        };
+      }
       return {
         ok: true,
         kind: 'pin-qr',
         payload,
         url,
         pin,
-        matrix: qrMatrixAuto(url).rows,
+        matrix,
       };
     },
   });

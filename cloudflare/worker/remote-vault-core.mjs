@@ -26,7 +26,7 @@ const CODE_RE = /^\d{6}$/;
 const HEX_64_RE = /^[a-f0-9]{64}$/;
 
 const MAX_SMALL_BODY = 256 * 1024;
-const MAX_PUBLIC_INBOX_BODY = 64 * 1024;
+const MAX_PUBLIC_INBOX_BODY = 512 * 1024;
 const MAX_SNAPSHOT_BODY = 10 * 1024 * 1024;
 const CHALLENGE_TTL_MS = 15 * 60_000;
 const CHALLENGE_MAX_ATTEMPTS = 5;

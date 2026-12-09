@@ -8,6 +8,16 @@ export const consultationStates = {
 };
 
 const TORONTO_ZONE = 'America/Toronto';
+const PHOTO_LABELS = {
+  fr: 'Photo jointe',
+  en: 'Attached photo',
+  vi: 'Ảnh đính kèm',
+  es: 'Foto adjunta',
+  el: 'Συνημμένη φωτογραφία',
+  it: 'Foto allegata',
+  'zh-Hans': '附图',
+  'zh-Hant': '附圖',
+};
 const SEX_LABELS = {
   fr: { female: 'Féminin', f: 'Féminin', male: 'Masculin', m: 'Masculin', other: 'Autre' },
   en: { female: 'Female', f: 'Female', male: 'Male', m: 'Male', other: 'Other' },
@@ -134,6 +144,27 @@ export function renderAnswers(host, form, definition, options = {}) {
       const flag = qa.isRedFlag && /^(oui|yes)\b/i.test(String(qa.answer)) ? (options.locale === 'en' ? ' [Red flag]' : ' [Drapeau rouge]') : '';
       show(qa.question, `${qa.answer}${flag}`);
     }
+  }
+  const photo = form.answers?.photoAttachment;
+  if (options.includePhoto !== false && photo && typeof photo.dataUrl === 'string'
+      && /^data:image\/(?:jpeg|png|webp);base64,/i.test(photo.dataUrl)) {
+    const photoLabel = PHOTO_LABELS[options.locale] ?? PHOTO_LABELS.fr;
+    const term = document.createElement('dt');
+    term.textContent = photoLabel;
+    const value = document.createElement('dd');
+    const img = document.createElement('img');
+    img.className = 'answer-photo';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.alt = photoLabel;
+    img.src = photo.dataUrl;
+    const link = document.createElement('a');
+    link.className = 'answer-photo-link';
+    link.href = photo.dataUrl;
+    link.download = 'photo-jointe.jpg';
+    link.textContent = options.locale === 'en' ? 'Download photo' : 'Télécharger la photo';
+    value.append(img, link);
+    host.append(term, value);
   }
   // Legacy cases stored one name field. Show it once instead of a silent blank when no split name exists.
   const identity = form.identity ?? {};

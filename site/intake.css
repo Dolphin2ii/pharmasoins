@@ -2651,11 +2651,14 @@ body.kiosk-mode .top nav.lang a[href="/"] {
 .handoff-pin-code {
   margin: 0.1rem 0 0;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 1.9rem;
+  font-size: 1.55rem;
   font-weight: 800;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.1em;
   line-height: 1.15;
   color: var(--ps-ink);
+}
+.handoff-pin-box .compact-btn {
+  margin-top: 0.4rem;
 }
 .kiosk-sent-box {
   margin: 0.85rem 0;
@@ -8437,4 +8440,19 @@ button.a11y-text-toggle[aria-pressed="true"] {
     font-size: 11pt;
     font-weight: 600;
   }
+}
+
+.answer-photo {
+  display: block;
+  width: auto;
+  max-width: min(100%, 420px);
+  max-height: 320px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #ffffff;
+}
+.answer-photo-link {
+  display: inline-block;
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
 }

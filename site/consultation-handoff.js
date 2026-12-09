@@ -666,6 +666,10 @@ export function bindHandoff({
         if (receipt.kind === 'pin-qr' && $('handoff-pin-code')) {
           $('handoff-pin-code').textContent = formatHandoffPin(receipt.pin);
         }
+        if ($('handoff-pin-copy')) {
+          $('handoff-pin-copy').hidden = receipt.kind !== 'pin-qr' || !receipt.pin;
+          $('handoff-pin-copy').textContent = document.documentElement?.lang === 'en' ? 'Copy code' : 'Copier le code';
+        }
         if ($('kiosk-qr-actions')) $('kiosk-qr-actions').hidden = !(receipt.kind === 'vault-qr' && receipt.kioskTablet);
         if ($('handoff-download-qr')) $('handoff-download-qr').hidden = Boolean(receipt.kioskTablet);
         if ($('handoff-copy')) $('handoff-copy').hidden = Boolean(receipt.kioskTablet);
@@ -864,6 +868,17 @@ export function bindHandoff({
         : extraText(document.documentElement.lang).copiedEncrypted;
     } catch {
       $('handoff-link').focus();
+    }
+  });
+  $('handoff-pin-copy')?.addEventListener('click', async () => {
+    const code = formatHandoffPin(receipt?.pin);
+    if (!code) return;
+    const en = document.documentElement?.lang === 'en';
+    try {
+      await navigator.clipboard.writeText(code);
+      $('handoff-copy-result').textContent = en ? 'Code copied.' : 'Code copié.';
+    } catch {
+      $('handoff-copy-result').textContent = en ? 'Copy failed.' : 'Copie impossible.';
     }
   });
   const hasDirectParam = /^[a-z0-9][a-z0-9-]{0,62}$/.test(new URLSearchParams(location.search).get('pharmacy')?.trim() || '');

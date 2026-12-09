@@ -131,6 +131,34 @@ test('patient display masks RAMQ and localizes DOB while pharmacist display keep
   }
 });
 
+test('renderAnswers shows an attached photo as a data-URL image without leaking it into identity fields', () => {
+  const node = (tag) => ({ tag, children: [], textContent: '', replaceChildren(...children) { this.children = children; }, append(...children) { this.children.push(...children); } });
+  const previous = globalThis.document;
+  globalThis.document = { createElement: (tag) => node(tag) };
+  try {
+    const definition = { intent: { label: 'Catégorie', values: [] }, identity: [], questions: [] };
+    const dataUrl = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+    const form = {
+      identity: {},
+      answers: { photoAttachment: { dataUrl, width: 800, height: 600, bytes: 12 } },
+    };
+    const host = node('dl');
+    renderAnswers(host, form, definition, { locale: 'fr' });
+    const termIndex = host.children.findIndex((entry) => entry.textContent === 'Photo jointe');
+    assert.ok(termIndex >= 0, 'photo label is rendered');
+    const value = host.children[termIndex + 1];
+    const img = value.children.find((entry) => entry.tag === 'img');
+    assert.equal(img?.src, dataUrl);
+    assert.equal(img?.className, 'answer-photo');
+    assert.equal(img?.loading, 'lazy');
+    const link = value.children.find((entry) => entry.tag === 'a');
+    assert.equal(link?.download, 'photo-jointe.jpg');
+    assert.equal(value.textContent, '', 'photo is not serialized as text');
+  } finally {
+    globalThis.document = previous;
+  }
+});
+
 test('renderPharmacistSummary classifies negative intolerances as ok and missing answers as missing', () => {
   const makeNode = (tag) => ({
     tag,
