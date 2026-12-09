@@ -10,6 +10,7 @@ import {
   enforceTurnstileIfConfigured,
   readBoundedJsonWithSize,
   takeDurableRateLimit,
+  takeDurableRateLimits,
 } from '../../../cloudflare/worker/pages-guard.mjs';
 
 const MAX_BODY_BYTES = 16 * 1024;
@@ -29,33 +30,39 @@ export const onRequest = async ({ request, env, fetchImpl = fetch }) => {
   if (!originCheck.ok) {
     return apiJson(403, { ok: false, code: originCheck.code });
   }
-  const rl = await takeDurableRateLimit(env, 'places-search', clientIpFromRequest(request), { limit: 30 });
-  if (!rl.allowed) {
-    return apiJson(429, { ok: false, code: 'rate-limited' }, { 'retry-after': String(rl.retryAfterSec) });
-  }
+  const ip = clientIpFromRequest(request);
   let body;
   try {
     ({ data: body } = await readBoundedJsonWithSize(request, MAX_BODY_BYTES));
   } catch (err) {
+    const rl = await takeDurableRateLimit(env, 'places-search', ip, { limit: 30 });
+    if (!rl.allowed) {
+      return apiJson(429, { ok: false, code: 'rate-limited' }, { 'retry-after': String(rl.retryAfterSec) });
+    }
     return apiJson(err?.message === 'body-too-large' ? 413 : 400, { ok: false, code: err?.message || 'body-invalid' });
   }
   const turnstile = await enforceTurnstileIfConfigured(request, env, body?.turnstileToken, { fetchImpl });
   if (!turnstile.ok) {
+    const rl = await takeDurableRateLimit(env, 'places-search', ip, { limit: 30 });
+    if (!rl.allowed) {
+      return apiJson(429, { ok: false, code: 'rate-limited' }, { 'retry-after': String(rl.retryAfterSec) });
+    }
     return apiJson(403, { ok: false, code: turnstile.code });
   }
   const globalCap = Math.max(1, Number(env?.GLOBAL_PLACES_HOURLY_LIMIT) || 600);
-  const grl = await takeDurableRateLimit(env, 'places-global', 'global', {
-    limit: globalCap,
-    windowMs: 3_600_000,
-  });
-  if (!grl.allowed) {
-    return apiJson(429, { ok: false, code: 'rate-limited' }, { 'retry-after': String(grl.retryAfterSec) });
+  const limits = await takeDurableRateLimits(env, [
+    { bucketName: 'places-search', key: ip, limit: 30 },
+    { bucketName: 'places-global', key: 'global', limit: globalCap, windowMs: 3_600_000 },
+  ]);
+  const blocked = limits.find((l) => !l.allowed);
+  if (blocked) {
+    return apiJson(429, { ok: false, code: 'rate-limited' }, { 'retry-after': String(blocked.retryAfterSec) });
   }
   const mode = body?.mode === 'address' ? 'address' : 'pharmacy';
   const cleanBody = body && typeof body === 'object' && !Array.isArray(body) && 'turnstileToken' in body
     ? (({ turnstileToken: _t, ...rest }) => rest)(body)
     : body;
-  const upstream = await placesSearch(env ?? {}, cleanBody, fetch, { mode });
+  const upstream = await placesSearch(env ?? {}, cleanBody, fetchImpl, { mode });
   const text = await upstream.text();
   return new Response(text, {
     status: upstream.status,

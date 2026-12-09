@@ -289,3 +289,172 @@ test('formatPlacePhone and isPharmacyPlace normalize QC phones and reject malfor
   assert.equal(isPharmacyPlace({ name: 'Uniprix Masson' }, { street: '3245 Rue Masson' }), true);
   assert.equal(isPharmacyPlace({ name: '3245 Rue Masson' }, { street: '3245 Rue Masson' }), false);
 });
+
+test('selectItem optimistically fills input, toggles aria-busy and pending callbacks while fetchPlaceDetail runs', async () => {
+  const prevFetch = globalThis.fetch;
+  const prevDoc = globalThis.document;
+  try {
+    resetPlacesStatusCache();
+    globalThis.document = {
+      documentElement: { lang: 'fr-CA' },
+      createElement: (tag) => createMockElement(tag),
+      addEventListener() {},
+      removeEventListener() {},
+    };
+
+    let resolveDetail = null;
+    globalThis.fetch = async (url, init) => {
+      if (url === '/api/places/search' && init.method === 'GET') {
+        return new Response(JSON.stringify({ ok: true, enabled: true, stub: false }), { status: 200 });
+      }
+      if (url === '/api/places/search' && init.method === 'POST') {
+        return new Response(JSON.stringify({
+          ok: true,
+          suggestions: [
+            { placeId: 'pl_peel', text: '200 Rue Peel, Montréal' },
+          ],
+        }), { status: 200 });
+      }
+      if (url === '/api/places/detail' && init.method === 'POST') {
+        return await new Promise((resolve) => {
+          resolveDetail = resolve;
+        });
+      }
+      return new Response('{}', { status: 404 });
+    };
+
+    const input = createMockElement('input', 'opt-address');
+    const classes = new Set();
+    input.classList = {
+      add: (name) => classes.add(name),
+      remove: (name) => classes.delete(name),
+      contains: (name) => classes.has(name),
+    };
+    const listEl = createMockElement('div', 'opt-address-list');
+    listEl.hidden = true;
+
+    const events = [];
+    const selected = [];
+    const detach = attachPlacesAutocomplete({
+      input,
+      listEl,
+      mode: 'address',
+      debounceMs: 0,
+      onPendingSelect: (item) => events.push(['pending-start', item.placeId, input.value, input.getAttribute('aria-busy')]),
+      onPendingDone: (item) => events.push(['pending-done', item?.placeId ?? null, input.getAttribute('aria-busy')]),
+      onSelect: (res) => {
+        selected.push(res);
+        events.push(['selected', res.formatted]);
+      },
+    });
+
+    input.value = 'Peel';
+    input.dispatch('input');
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(listEl.children.length, 1);
+
+    // Click suggestion while detail fetch stays pending.
+    listEl.children[0].click();
+    await new Promise((r) => setTimeout(r, 0));
+
+    assert.equal(listEl.hidden, true);
+    assert.equal(input.value, '200 Rue Peel, Montréal');
+    assert.equal(input.getAttribute('aria-busy'), 'true');
+    assert.equal(classes.has('is-places-loading'), true);
+    assert.equal(selected.length, 0);
+    assert.deepEqual(events, [
+      ['pending-start', 'pl_peel', '200 Rue Peel, Montréal', 'true'],
+    ]);
+
+    // Resolve detail lookup and confirm cleanup + onSelect.
+    resolveDetail(new Response(JSON.stringify({
+      ok: true,
+      address: { street: '200 Rue Peel', city: 'Montréal', province: 'QC', postalCode: 'H3A 1W5' },
+      place: { name: '200 Rue Peel' },
+    }), { status: 200 }));
+    await new Promise((r) => setTimeout(r, 20));
+
+    assert.equal(input.getAttribute('aria-busy'), null);
+    assert.equal(classes.has('is-places-loading'), false);
+    assert.equal(selected.length, 1);
+    assert.equal(selected[0].formatted, '200 Rue Peel, Montréal, QC H3A 1W5');
+    assert.deepEqual(events, [
+      ['pending-start', 'pl_peel', '200 Rue Peel, Montréal', 'true'],
+      ['selected', '200 Rue Peel, Montréal, QC H3A 1W5'],
+      ['pending-done', 'pl_peel', null],
+    ]);
+
+    // Also verify cleanup runs when detail lookup returns non-ok.
+    input.value = 'Peel';
+    input.dispatch('input');
+    await new Promise((r) => setTimeout(r, 20));
+    listEl.children[0].click();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(input.getAttribute('aria-busy'), 'true');
+    resolveDetail(new Response(JSON.stringify({ ok: false }), { status: 200 }));
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(input.getAttribute('aria-busy'), null);
+    assert.equal(classes.has('is-places-loading'), false);
+    assert.equal(selected.length, 1);
+
+    detach();
+  } finally {
+    resetPlacesStatusCache();
+    globalThis.fetch = prevFetch;
+    globalThis.document = prevDoc;
+  }
+});
+
+test('handoff-disabled response caches handoffDisabled across searchPlaces and fetchPlaceDetail until resetPlacesStatusCache', async () => {
+  const prevFetch = globalThis.fetch;
+  try {
+    resetPlacesStatusCache();
+    const hfCalls = [];
+    const fetchCalls = [];
+    const handoffFetch = async (action, payload) => {
+      hfCalls.push({ action, payload });
+      return { ok: false, code: 'handoff-disabled' };
+    };
+    globalThis.fetch = async (url, init) => {
+      fetchCalls.push({ url, method: init.method });
+      if (url === '/api/places/search' && init.method === 'GET') {
+        return new Response(JSON.stringify({ ok: true, enabled: true, stub: false }), { status: 200 });
+      }
+      if (url === '/api/places/search' && init.method === 'POST') {
+        return new Response(JSON.stringify({ ok: true, suggestions: [{ placeId: 'p_qc', text: '100 Rue Principale, Québec' }] }), { status: 200 });
+      }
+      if (url === '/api/places/detail' && init.method === 'POST') {
+        return new Response(JSON.stringify({ ok: true, address: { street: '100 Rue Principale', city: 'Québec', province: 'QC', postalCode: 'G1R 1A1' } }), { status: 200 });
+      }
+      return new Response('{}', { status: 404 });
+    };
+
+    const firstSearch = await searchPlaces({ query: '100 Rue', mode: 'address', handoffFetch });
+    assert.equal(firstSearch.ok, true);
+    assert.equal(hfCalls.length, 1);
+    assert.equal(hfCalls[0].action, 'address-search');
+
+    // Subsequent searchPlaces and fetchPlaceDetail must skip handoffFetch completely.
+    const secondSearch = await searchPlaces({ query: '200 Rue', mode: 'address', handoffFetch: () => handoffFetch });
+    assert.equal(secondSearch.ok, true);
+    const detail = await fetchPlaceDetail({ placeId: 'p_qc', mode: 'address', handoffFetch });
+    assert.equal(detail.address.city, 'Québec');
+    assert.equal(hfCalls.length, 1, 'handoffFetch should be skipped once handoffDisabled is cached');
+    assert.equal(fetchCalls.filter((c) => c.url === '/api/places/search' && c.method === 'POST').length, 2);
+    assert.equal(fetchCalls.filter((c) => c.url === '/api/places/detail' && c.method === 'POST').length, 1);
+
+    // resetPlacesStatusCache clears handoffDisabled so fetchPlaceDetail probes handoffFetch again and caches on disabled.
+    resetPlacesStatusCache();
+    const detailAfterReset = await fetchPlaceDetail({ placeId: 'p_qc', mode: 'address', handoffFetch });
+    assert.equal(detailAfterReset.address.postalCode, 'G1R 1A1');
+    assert.equal(hfCalls.length, 2);
+    assert.equal(hfCalls[1].action, 'address-detail');
+
+    const thirdSearch = await searchPlaces({ query: '300 Rue', mode: 'address', handoffFetch });
+    assert.equal(thirdSearch.ok, true);
+    assert.equal(hfCalls.length, 2, 'fetchPlaceDetail handoff-disabled must also cache handoffDisabled');
+  } finally {
+    resetPlacesStatusCache();
+    globalThis.fetch = prevFetch;
+  }
+});

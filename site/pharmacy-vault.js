@@ -360,6 +360,151 @@ function mapVaccError(error) {
   throw error;
 }
 
+const VAULT_LEADER_CHANNEL = 'pharmasoins-vault-sync';
+const VAULT_LEADER_TTL_MS = 25_000;
+const VAULT_LEADER_RENEW_MS = 10_000;
+
+/**
+ * Coordinates multi-tab cloud polling on one workstation via BroadcastChannel and a
+ * localStorage lease so only one visible tab polls Cloudflare while followers read locally.
+ */
+class VaultTabLeader {
+  constructor({ vaultId, onSyncChanged = null } = {}) {
+    this.vaultId = String(vaultId || '');
+    this.tabId = randomHex(6);
+    this.leaseKey = `ps_vault_leader_${this.vaultId}`;
+    this.onSyncChanged = onSyncChanged;
+    this._leader = true;
+    this._channel = null;
+    this._renewTimer = null;
+    this._unloadHandler = null;
+    this._started = false;
+  }
+
+  _storage() {
+    try {
+      const s = globalThis.localStorage;
+      if (s && typeof s.getItem === 'function' && typeof s.setItem === 'function' && typeof s.removeItem === 'function') {
+        return s;
+      }
+    } catch { /* ignore */ }
+    return null;
+  }
+
+  _isDocumentHidden() {
+    return typeof document !== 'undefined' && Boolean(document.hidden);
+  }
+
+  tryAcquire(now = Date.now()) {
+    if (this._isDocumentHidden()) {
+      this._leader = false;
+      return false;
+    }
+    const storage = this._storage();
+    if (!storage || !this.vaultId) {
+      this._leader = true;
+      return true;
+    }
+    try {
+      const raw = storage.getItem(this.leaseKey);
+      let current = null;
+      if (raw) {
+        try { current = JSON.parse(raw); } catch { current = null; }
+      }
+      const expired = !current || Number(current.expiresAt ?? 0) <= now;
+      if (expired || current.tabId === this.tabId) {
+        storage.setItem(this.leaseKey, JSON.stringify({ tabId: this.tabId, expiresAt: now + VAULT_LEADER_TTL_MS }));
+        const verifyRaw = storage.getItem(this.leaseKey);
+        const verified = verifyRaw ? JSON.parse(verifyRaw) : null;
+        this._leader = verified?.tabId === this.tabId;
+        return this._leader;
+      }
+      this._leader = false;
+      return false;
+    } catch {
+      this._leader = true;
+      return true;
+    }
+  }
+
+  isLeader() {
+    if (this._isDocumentHidden()) return false;
+    if (!this._storage() || !this.vaultId) return true;
+    return this.tryAcquire();
+  }
+
+  release() {
+    this._leader = false;
+    const storage = this._storage();
+    if (storage && this.vaultId) {
+      try {
+        const raw = storage.getItem(this.leaseKey);
+        const current = raw ? JSON.parse(raw) : null;
+        if (current?.tabId === this.tabId) {
+          storage.removeItem(this.leaseKey);
+        }
+      } catch { /* ignore */ }
+    }
+    try {
+      this._channel?.postMessage?.({ type: 'leader-released', vaultId: this.vaultId, tabId: this.tabId });
+    } catch { /* ignore */ }
+  }
+
+  broadcastChange() {
+    try {
+      this._channel?.postMessage?.({ type: 'sync-changed', vaultId: this.vaultId, tabId: this.tabId });
+    } catch { /* ignore */ }
+  }
+
+  start() {
+    this.stop();
+    this._started = true;
+    if (!this._isDocumentHidden()) this.tryAcquire();
+    if (typeof globalThis.BroadcastChannel === 'function') {
+      try {
+        this._channel = new globalThis.BroadcastChannel(VAULT_LEADER_CHANNEL);
+        this._channel.onmessage = (event) => {
+          const msg = event?.data;
+          if (!msg || msg.vaultId !== this.vaultId || msg.tabId === this.tabId) return;
+          if (msg.type === 'sync-changed') {
+            this.onSyncChanged?.();
+          } else if (msg.type === 'leader-released' && !this._isDocumentHidden()) {
+            this.tryAcquire();
+          }
+        };
+      } catch {
+        this._channel = null;
+      }
+    }
+    this._renewTimer = setInterval(() => {
+      if (!this._started || this._isDocumentHidden()) return;
+      this.tryAcquire();
+    }, VAULT_LEADER_RENEW_MS);
+    this._renewTimer?.unref?.();
+    if (typeof globalThis.addEventListener === 'function') {
+      this._unloadHandler = () => { this.release(); };
+      globalThis.addEventListener('beforeunload', this._unloadHandler);
+    }
+  }
+
+  stop() {
+    this._started = false;
+    if (this._renewTimer) {
+      clearInterval(this._renewTimer);
+      this._renewTimer = null;
+    }
+    this.release();
+    if (this._unloadHandler && typeof globalThis.removeEventListener === 'function') {
+      globalThis.removeEventListener('beforeunload', this._unloadHandler);
+      this._unloadHandler = null;
+    }
+    if (this._channel) {
+      try { this._channel.close?.(); } catch { /* ignore */ }
+      this._channel = null;
+    }
+  }
+}
+
 export class PharmacyVault {
   constructor({
     adapter,
@@ -442,14 +587,22 @@ export class PharmacyVault {
     this.syncState = 'syncing';
     this.syncError = null;
     this.locked = false;
+    this.lastUserInteractionAt = Date.now();
 
     this._syncInFlight = null;
     this._syncQueued = false;
+    this._syncQueuedOpts = null;
     this._pollTimer = null;
+    this._baseLoopMs = 3000;
+    this._syncLoopActive = false;
     this._unsubAdapter = null;
     this._idleTimer = null;
     this._visHandler = null;
+    this._focusHandler = null;
     this._onlineHandler = null;
+    this._activityHandler = null;
+    this._tabLeader = null;
+    this._lastWakeupSyncAt = 0;
     this._lastPublicInboxPollAt = 0;
   }
 
@@ -586,13 +739,14 @@ export class PharmacyVault {
     return { vault, recoveryKey, header };
   }
 
-  setStatus(state, error = null) {
+  setStatus(state, error = null, meta = null) {
     this.syncState = this.locked ? 'locked' : state;
     this.syncError = error;
     if (state === 'synced') this.lastSyncedAt = Date.now();
     this.onStatus?.({
       state: this.syncState,
       error: this.syncError,
+      background: Boolean(meta?.background),
       lastSyncedAt: this.lastSyncedAt,
       revision: this.revision,
       cases: this.cases.size,
@@ -601,6 +755,30 @@ export class PharmacyVault {
       adapterLabel: this.adapter.label,
       ...(this.adapter?.remoteState ? { remoteState: this.adapter.remoteState } : {}),
     });
+  }
+
+  recordUserActivity(now = Date.now()) {
+    if (this.locked) return;
+    const prevIdleMs = Math.max(0, now - (this.lastUserInteractionAt || 0));
+    this.lastUserInteractionAt = now;
+    if (this._syncLoopActive && prevIdleMs >= 120_000) {
+      this._scheduleNextPoll();
+    }
+  }
+
+  getCloudPollIntervals(now = Date.now()) {
+    const idleMs = Math.max(0, now - (this.lastUserInteractionAt || 0));
+    if (idleMs < 120_000) {
+      return { publicInboxMs: 12_000, mirrorMs: 30_000, localLoopMs: this._baseLoopMs || 3000 };
+    }
+    if (idleMs < 480_000) {
+      return { publicInboxMs: 45_000, mirrorMs: 90_000, localLoopMs: Math.max(this._baseLoopMs || 3000, 10_000) };
+    }
+    return { publicInboxMs: 120_000, mirrorMs: 120_000, localLoopMs: Math.max(this._baseLoopMs || 3000, 15_000) };
+  }
+
+  _isCloudLeader() {
+    return this._tabLeader ? this._tabLeader.isLeader() : true;
   }
 
   setIdleTimeoutMs(ms) {
@@ -614,7 +792,9 @@ export class PharmacyVault {
   }
 
   touchActivity() {
-    if (this.locked || this.idleTimeoutMs <= 0) return;
+    if (this.locked) return;
+    this.recordUserActivity();
+    if (this.idleTimeoutMs <= 0) return;
     if (this._idleTimer) clearTimeout(this._idleTimer);
     this._idleTimer = setTimeout(() => {
       this.lock('idle-timeout');
@@ -938,10 +1118,11 @@ export class PharmacyVault {
   }
 
   async ingestInboxFiles({ pollPublicInbox = false } = {}) {
-    const inboxNames = await this.adapter.listInboxFiles();
+    const readAdapter = this.adapter.localReadAdapter || this.adapter;
+    const inboxNames = await readAdapter.listInboxFiles();
     const received = [];
     for (const name of inboxNames) {
-      const sealed = await this.adapter.readInboxFile(name);
+      const sealed = await readAdapter.readInboxFile(name);
       if (!sealed) continue;
       if (!(await this._ingestSealedSubmission(sealed, received))) continue;
       await this.adapter.deleteInboxFile(name);
@@ -954,13 +1135,26 @@ export class PharmacyVault {
         crypto: this.crypto,
       };
       try {
-        const pubNames = await this.publicInboxClient.listFiles(authOpts);
-        for (const name of pubNames) {
-          const sealed = await this.publicInboxClient.readFile(name, authOpts);
-          if (!sealed) continue;
-          const ok = await this._ingestSealedSubmission(sealed, received);
-          if (ok) {
-            await this.publicInboxClient.deleteFile(name, authOpts);
+        if (typeof this.publicInboxClient.listMessages === 'function') {
+          const messages = await this.publicInboxClient.listMessages(authOpts);
+          for (const entry of messages) {
+            const name = entry?.file;
+            const sealed = entry?.envelope;
+            if (!name || !sealed) continue;
+            const ok = await this._ingestSealedSubmission(sealed, received);
+            if (ok) {
+              await this.publicInboxClient.deleteFile(name, authOpts);
+            }
+          }
+        } else {
+          const pubNames = await this.publicInboxClient.listFiles(authOpts);
+          for (const name of pubNames) {
+            const sealed = await this.publicInboxClient.readFile(name, authOpts);
+            if (!sealed) continue;
+            const ok = await this._ingestSealedSubmission(sealed, received);
+            if (ok) {
+              await this.publicInboxClient.deleteFile(name, authOpts);
+            }
           }
         }
       } catch {
@@ -970,144 +1164,228 @@ export class PharmacyVault {
     return received;
   }
 
-  async syncNow({ initial = false } = {}) {
+  async syncNow({ initial = false, background = false, forceCloud = false, localOnly = false } = {}) {
     if (this.locked) return { changed: false, received: [] };
     if (this._syncInFlight) {
+      const prev = this._syncQueuedOpts;
       this._syncQueued = true;
+      this._syncQueuedOpts = {
+        initial: Boolean(prev?.initial || initial),
+        forceCloud: Boolean(prev?.forceCloud || forceCloud),
+        background: prev ? (prev.background && background && !forceCloud && !initial) : (background && !forceCloud && !initial),
+        localOnly: prev ? (prev.localOnly && localOnly && !forceCloud && !initial) : (localOnly && !forceCloud && !initial),
+      };
       return this._syncInFlight;
     }
     this._syncInFlight = (async () => {
-      this.setStatus('syncing');
+      this.setStatus('syncing', null, { background });
       let changed = false;
       let restored = false;
       let received = [];
       try {
-        if (typeof this.adapter.syncMirror === 'function') {
-          await this.adapter.syncMirror().catch(() => null);
-        }
-        // 1. Check for a newer remote snapshot (initial open or remote restore/compaction).
-        const sealedSnap = await this.adapter.readLatestSnapshot();
-        if (sealedSnap && sealedSnap.revision > this.revision) {
-          const snap = await this.crypto.openSnapshot(this.vmk, this.meta.vaultId, sealedSnap);
-          const wasEmpty = this.revision === 0 && this.cases.size === 0;
-          this.loadSnapshotObject(snap);
-          changed = true;
-          if (!wasEmpty) restored = true;
+        const intervals = this.getCloudPollIntervals();
+        const allowCloud = !localOnly && (forceCloud || initial || !background || this._isCloudLeader());
+        const readAdapter = this.adapter.localReadAdapter || this.adapter;
+        const canReadAdapter = !localOnly || this.adapter.kind !== 'remote';
+
+        if (typeof this.adapter.syncMirror === 'function' && allowCloud) {
+          await this.adapter.syncMirror({
+            force: Boolean(forceCloud || initial),
+            minIntervalMs: background && !forceCloud ? intervals.mirrorMs : 0,
+          }).catch(() => null);
         }
 
-        // 2. Pull any unseen encrypted events (full scan on first sync without snapshot, recent months afterward).
-        const months = initial && this.revision === 0 ? null : recentMonths();
-        const files = await this.adapter.listEventFiles(months);
-        const unseen = files.filter((relPath) => {
-          const id = parseEventIdFromFilename(relPath);
-          return !id || !this.seenEventIds.has(id);
-        });
-        if (unseen.length > 0) {
-          const loaded = [];
-          for (const relPath of unseen) {
-            const sealed = await this.adapter.readEventFile(relPath);
-            if (!sealed) continue;
-            try {
-              const ev = await this.crypto.openEvent(this.vmk, this.meta.vaultId, sealed);
-              loaded.push(ev);
-            } catch { /* skip unreadable event */ }
+        if (canReadAdapter) {
+          // 1. Check for a newer remote snapshot (initial open or remote restore/compaction).
+          const sealedSnap = await readAdapter.readLatestSnapshot();
+          if (sealedSnap && sealedSnap.revision > this.revision) {
+            const snap = await this.crypto.openSnapshot(this.vmk, this.meta.vaultId, sealedSnap);
+            const wasEmpty = this.revision === 0 && this.cases.size === 0;
+            this.loadSnapshotObject(snap);
+            changed = true;
+            if (!wasEmpty) restored = true;
           }
-          loaded.sort((a, b) => (a.ts - b.ts) || String(a.deviceId).localeCompare(String(b.deviceId)) || String(a.id).localeCompare(String(b.id)));
-          for (const ev of loaded) {
-            if (ev.type === 'snapshot.restore' && ev.payload?.snapshotId && ev.payload.snapshotId !== this.loadedSnapshotId) {
-              const newerSnap = await this.adapter.readLatestSnapshot();
-              if (newerSnap) {
-                const opened = await this.crypto.openSnapshot(this.vmk, this.meta.vaultId, newerSnap);
-                if (ev.payload.scope === 'vaccination') {
-                  this.vaccination = normalizeVaccSnapshot(opened.vaccination);
-                  this.loadedSnapshotId = opened.snapshotId ?? this.loadedSnapshotId;
-                  this.revision = Math.max(this.revision, Number(opened.revision ?? 0));
-                } else {
-                  this.loadSnapshotObject(opened);
+
+          // 2. Pull any unseen encrypted events (full scan on first sync without snapshot, recent months afterward).
+          const months = initial && this.revision === 0 ? null : recentMonths();
+          const files = await readAdapter.listEventFiles(months);
+          const unseen = files.filter((relPath) => {
+            const id = parseEventIdFromFilename(relPath);
+            return !id || !this.seenEventIds.has(id);
+          });
+          if (unseen.length > 0) {
+            const loaded = [];
+            for (const relPath of unseen) {
+              const sealed = await readAdapter.readEventFile(relPath);
+              if (!sealed) continue;
+              try {
+                const ev = await this.crypto.openEvent(this.vmk, this.meta.vaultId, sealed);
+                loaded.push(ev);
+              } catch { /* skip unreadable event */ }
+            }
+            loaded.sort((a, b) => (a.ts - b.ts) || String(a.deviceId).localeCompare(String(b.deviceId)) || String(a.id).localeCompare(String(b.id)));
+            for (const ev of loaded) {
+              if (ev.type === 'snapshot.restore' && ev.payload?.snapshotId && ev.payload.snapshotId !== this.loadedSnapshotId) {
+                const newerSnap = await readAdapter.readLatestSnapshot();
+                if (newerSnap) {
+                  const opened = await this.crypto.openSnapshot(this.vmk, this.meta.vaultId, newerSnap);
+                  if (ev.payload.scope === 'vaccination') {
+                    this.vaccination = normalizeVaccSnapshot(opened.vaccination);
+                    this.loadedSnapshotId = opened.snapshotId ?? this.loadedSnapshotId;
+                    this.revision = Math.max(this.revision, Number(opened.revision ?? 0));
+                  } else {
+                    this.loadSnapshotObject(opened);
+                  }
+                  changed = true;
+                  restored = true;
                 }
-                changed = true;
-                restored = true;
               }
+              if (this.restoredAt && ev.ts < this.restoredAt) {
+                this.seenEventIds.add(ev.id);
+                continue;
+              }
+              if (this.applyEvent(ev, { fromRemote: true })) changed = true;
             }
-            if (this.restoredAt && ev.ts < this.restoredAt) {
-              this.seenEventIds.add(ev.id);
-              continue;
-            }
-            if (this.applyEvent(ev, { fromRemote: true })) changed = true;
           }
+
+          // 3. Process any encrypted iPad / kiosk or zero-knowledge waiting-room inbox drops.
+          const shouldPollPublicInbox = Boolean(
+            allowCloud
+            && this.publicInboxClient
+            && !this.kiosk?.offlineOnly
+            && (forceCloud || initial || Date.now() - this._lastPublicInboxPollAt >= intervals.publicInboxMs),
+          );
+          if (shouldPollPublicInbox) this._lastPublicInboxPollAt = Date.now();
+          received = await this.ingestInboxFiles({ pollPublicInbox: shouldPollPublicInbox });
+          if (received.length > 0) changed = true;
         }
 
-        // 3. Process any encrypted iPad / kiosk or zero-knowledge waiting-room inbox drops.
-        const shouldPollPublicInbox = Boolean(
-          this.publicInboxClient
-          && !this.kiosk?.offlineOnly
-          && (initial || Date.now() - this._lastPublicInboxPollAt >= 6000),
-        );
-        if (shouldPollPublicInbox) this._lastPublicInboxPollAt = Date.now();
-        received = await this.ingestInboxFiles({ pollPublicInbox: shouldPollPublicInbox });
-        if (received.length > 0) changed = true;
-
-        this.setStatus('synced');
+        this.setStatus('synced', null, { background });
         if (changed) {
+          if (allowCloud) this._tabLeader?.broadcastChange();
           this.onChange?.({ reason: restored ? 'restore' : (received.length ? 'inbox' : 'sync'), received });
           for (const item of received) this.onInboxReceived?.(item);
         }
         return { changed, received };
       } catch (err) {
-        this.setStatus('offline', err?.message || 'sync-failed');
+        this.setStatus('offline', err?.message || 'sync-failed', { background });
         return { changed: false, received: [], error: err };
       } finally {
         this._syncInFlight = null;
         if (this._syncQueued && !this.locked) {
+          const nextOpts = this._syncQueuedOpts ?? {};
           this._syncQueued = false;
-          queueMicrotask(() => { void this.syncNow(); });
+          this._syncQueuedOpts = null;
+          queueMicrotask(() => { void this.syncNow(nextOpts); });
+        } else {
+          this._syncQueued = false;
+          this._syncQueuedOpts = null;
         }
       }
     })();
     return this._syncInFlight;
   }
 
+  _scheduleNextPoll() {
+    if (this._pollTimer) {
+      clearTimeout(this._pollTimer);
+      this._pollTimer = null;
+    }
+    if (this.locked || !this._syncLoopActive) return;
+    const delay = this.getCloudPollIntervals().localLoopMs;
+    this._pollTimer = setTimeout(() => {
+      this._pollTimer = null;
+      if (this.locked || !this._syncLoopActive) return;
+      const hidden = typeof document !== 'undefined' && Boolean(document.hidden);
+      const run = hidden ? Promise.resolve() : this.syncNow({ background: true });
+      Promise.resolve(run).finally(() => {
+        if (!this.locked && this._syncLoopActive) {
+          this._scheduleNextPoll();
+        }
+      });
+    }, delay);
+    this._pollTimer?.unref?.();
+  }
+
   startSyncLoop(intervalMs = 3000) {
     this.stopSyncLoop();
+    this._baseLoopMs = Math.max(250, Number(intervalMs) || 3000);
+    this._syncLoopActive = true;
     this.touchActivity();
+    this._tabLeader = new VaultTabLeader({
+      vaultId: this.meta.vaultId,
+      onSyncChanged: () => {
+        if (!this.locked) void this.syncNow({ localOnly: true, background: true });
+      },
+    });
+    this._tabLeader.start();
     if (typeof this.adapter.subscribe === 'function') {
-      this._unsubAdapter = this.adapter.subscribe(() => { void this.syncNow(); });
+      this._unsubAdapter = this.adapter.subscribe(() => { void this.syncNow({ background: true }); });
     }
-    this._pollTimer = setInterval(() => {
+    this._scheduleNextPoll();
+
+    const triggerWakeupSync = () => {
       if (this.locked) return;
       if (typeof document !== 'undefined' && document.hidden) return;
-      void this.syncNow();
-    }, intervalMs);
+      this.recordUserActivity();
+      this._tabLeader?.tryAcquire?.();
+      const now = Date.now();
+      if (now - this._lastWakeupSyncAt < 5000) return;
+      this._lastWakeupSyncAt = now;
+      void this.syncNow({ forceCloud: true });
+    };
+
     if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      let lastActivityEventAt = 0;
+      this._activityHandler = () => {
+        const now = Date.now();
+        if (now - lastActivityEventAt < 1000) return;
+        lastActivityEventAt = now;
+        this.recordUserActivity(now);
+      };
+      document.addEventListener('pointerdown', this._activityHandler, { passive: true });
+      document.addEventListener('keydown', this._activityHandler, { passive: true });
       this._visHandler = () => {
-        if (!document.hidden && !this.locked) {
-          this._lastPublicInboxPollAt = 0;
-          void this.syncNow();
+        if (document.hidden) {
+          this._tabLeader?.release?.();
+        } else {
+          triggerWakeupSync();
         }
       };
       document.addEventListener('visibilitychange', this._visHandler);
     }
     if (typeof globalThis.addEventListener === 'function') {
-      this._onlineHandler = () => {
-        if (!this.locked) {
-          this._lastPublicInboxPollAt = 0;
-          void this.syncNow();
-        }
-      };
+      this._focusHandler = () => { triggerWakeupSync(); };
+      this._onlineHandler = () => { triggerWakeupSync(); };
+      globalThis.addEventListener('focus', this._focusHandler);
       globalThis.addEventListener('online', this._onlineHandler);
     }
   }
 
   stopSyncLoop() {
-    if (this._pollTimer) { clearInterval(this._pollTimer); this._pollTimer = null; }
+    this._syncLoopActive = false;
+    if (this._pollTimer) { clearTimeout(this._pollTimer); this._pollTimer = null; }
     if (this._unsubAdapter) { try { this._unsubAdapter(); } catch { /* ignore */ } this._unsubAdapter = null; }
-    if (this._visHandler && typeof document !== 'undefined') {
+    if (this._activityHandler && typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+      document.removeEventListener('pointerdown', this._activityHandler);
+      document.removeEventListener('keydown', this._activityHandler);
+      this._activityHandler = null;
+    }
+    if (this._visHandler && typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
       document.removeEventListener('visibilitychange', this._visHandler);
       this._visHandler = null;
+    }
+    if (this._focusHandler && typeof globalThis.removeEventListener === 'function') {
+      globalThis.removeEventListener('focus', this._focusHandler);
+      this._focusHandler = null;
     }
     if (this._onlineHandler && typeof globalThis.removeEventListener === 'function') {
       globalThis.removeEventListener('online', this._onlineHandler);
       this._onlineHandler = null;
+    }
+    if (this._tabLeader) {
+      this._tabLeader.stop();
+      this._tabLeader = null;
     }
   }
 
@@ -1210,14 +1488,15 @@ export class PharmacyVault {
     if (this.locked) throw new Error('vault-locked');
     if (!newAdapter) throw new Error('vault-adapter-required');
     this.touchActivity();
-    const wasRunning = Boolean(this._pollTimer || this._unsubAdapter);
+    const wasRunning = Boolean(this._syncLoopActive || this._pollTimer || this._unsubAdapter);
+    const prevBaseLoopMs = this._baseLoopMs;
     this.stopSyncLoop();
     await newAdapter.writeMeta(this.meta);
     const snap = this.exportPlainState();
     const sealedSnap = await this.crypto.sealSnapshot(this.vmk, this.meta.vaultId, snap);
     await newAdapter.writeLatestSnapshot(sealedSnap);
     this.adapter = newAdapter;
-    if (wasRunning) this.startSyncLoop();
+    if (wasRunning) this.startSyncLoop(prevBaseLoopMs);
     this.setStatus('synced');
     return { ok: true, kind: newAdapter.kind, label: newAdapter.label };
   }

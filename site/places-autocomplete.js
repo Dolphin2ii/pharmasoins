@@ -3,10 +3,12 @@
 // `handoffFetch` in cloud mode), keeping all Google API keys strictly server-side.
 
 let cachedStatusPromise = null;
+let handoffDisabled = false;
 let instanceSeq = 0;
 
 export function resetPlacesStatusCache() {
   cachedStatusPromise = null;
+  handoffDisabled = false;
 }
 
 export async function getPlacesStatus() {
@@ -59,11 +61,14 @@ export function isPharmacyPlace(place, address = null) {
 export async function searchPlaces({ query, mode = 'pharmacy', lang = 'fr', handoffFetch = null } = {}) {
   const clean = String(query ?? '').trim();
   if (clean.length < 3) return { ok: true, suggestions: [] };
-  const resolveHandoff = typeof handoffFetch === 'function' && handoffFetch.length === 0 ? handoffFetch() : handoffFetch;
-  if (typeof resolveHandoff === 'function') {
+  const resolveHandoff = handoffDisabled
+    ? null
+    : (typeof handoffFetch === 'function' && handoffFetch.length === 0 ? handoffFetch() : handoffFetch);
+  if (!handoffDisabled && typeof resolveHandoff === 'function') {
     const action = mode === 'address' ? 'address-search' : 'pharmacy-address-search';
     const hfRes = await resolveHandoff(action, { query: clean, lang }).catch(() => null);
     if (hfRes?.ok) return hfRes;
+    if (hfRes?.code === 'handoff-disabled') handoffDisabled = true;
   }
   if (typeof fetch === 'function') {
     try {
@@ -83,11 +88,14 @@ export async function searchPlaces({ query, mode = 'pharmacy', lang = 'fr', hand
 
 export async function fetchPlaceDetail({ placeId, mode = 'pharmacy', handoffFetch = null } = {}) {
   if (!placeId) return null;
-  const resolveHandoff = typeof handoffFetch === 'function' && handoffFetch.length === 0 ? handoffFetch() : handoffFetch;
-  if (typeof resolveHandoff === 'function') {
+  const resolveHandoff = handoffDisabled
+    ? null
+    : (typeof handoffFetch === 'function' && handoffFetch.length === 0 ? handoffFetch() : handoffFetch);
+  if (!handoffDisabled && typeof resolveHandoff === 'function') {
     const action = mode === 'address' ? 'address-detail' : 'pharmacy-address-detail';
     const hfRes = await resolveHandoff(action, { placeId }).catch(() => null);
     if (hfRes?.ok) return hfRes;
+    if (hfRes?.code === 'handoff-disabled') handoffDisabled = true;
   }
   if (typeof fetch === 'function') {
     try {
@@ -113,6 +121,8 @@ export function attachPlacesAutocomplete({
   debounceMs = 240,
   onSelect,
   onInputChange,
+  onPendingSelect,
+  onPendingDone,
 } = {}) {
   if (!input || !listEl) return () => {};
   let timer = null;
@@ -155,18 +165,32 @@ export function attachPlacesAutocomplete({
     if (!item?.placeId) return;
     hide();
     const seq = ++selectSeq;
-    const hf = typeof handoffFetch === 'function' && handoffFetch.length === 0 ? handoffFetch() : handoffFetch;
-    const detail = await fetchPlaceDetail({ placeId: item.placeId, mode, handoffFetch: hf });
-    if (seq !== selectSeq) return;
-    if (!detail?.ok || !detail.address) return;
-    const formatted = formatQuebecAddress(detail.address);
-    await onSelect?.({
-      address: detail.address,
-      place: detail.place ?? null,
-      formatted,
-      item,
-      input,
-    });
+    input.value = String(item.text ?? '').trim();
+    input.setAttribute?.('aria-busy', 'true');
+    input.classList?.add?.('is-places-loading');
+    onPendingSelect?.(item);
+    try {
+      const hf = handoffDisabled
+        ? null
+        : (typeof handoffFetch === 'function' && handoffFetch.length === 0 ? handoffFetch() : handoffFetch);
+      const detail = await fetchPlaceDetail({ placeId: item.placeId, mode, handoffFetch: hf });
+      if (seq !== selectSeq) return;
+      if (!detail?.ok || !detail.address) return;
+      const formatted = formatQuebecAddress(detail.address);
+      await onSelect?.({
+        address: detail.address,
+        place: detail.place ?? null,
+        formatted,
+        item,
+        input,
+      });
+    } finally {
+      if (seq === selectSeq) {
+        input.removeAttribute?.('aria-busy');
+        input.classList?.remove?.('is-places-loading');
+        onPendingDone?.(item);
+      }
+    }
   };
 
   const render = (items) => {
@@ -258,13 +282,21 @@ export function attachPlacesAutocomplete({
   };
 
   const onInput = () => {
+    const wasPending = input.getAttribute?.('aria-busy') === 'true';
     selectSeq += 1;
+    if (wasPending) {
+      input.removeAttribute?.('aria-busy');
+      input.classList?.remove?.('is-places-loading');
+      onPendingDone?.(null);
+    }
     onInputChange?.(input.value);
     hide();
     const query = String(input.value ?? '').trim();
     if (query.length < minLength) return;
     const seq = ++searchSeq;
-    const hf = typeof handoffFetch === 'function' && handoffFetch.length === 0 ? handoffFetch() : handoffFetch;
+    const hf = handoffDisabled
+      ? null
+      : (typeof handoffFetch === 'function' && handoffFetch.length === 0 ? handoffFetch() : handoffFetch);
     timer = globalThis.setTimeout?.(async () => {
       const res = await searchPlaces({ query, mode, lang: langFn(), handoffFetch: hf });
       if (seq !== searchSeq) return;

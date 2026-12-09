@@ -7,7 +7,7 @@
   <title>Tableau de la pharmacie — Pharmasoins</title>
   <link rel="icon" href="/favicon.svg?v=20261204-logo" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="stylesheet" href="/intake.css?v=20261208-tools">
+  <link rel="stylesheet" href="/intake.css?v=20261209-perf">
   <link rel="stylesheet" href="/vaccination.css?v=20261204-v1">
   <script src="/theme.js?v=20261207-audit"></script>
 </head>
@@ -27,6 +27,7 @@
     <div class="dashboard-title-row">
       <h1>Tableau de la pharmacie</h1>
       <span id="vault-sync-pill" class="sync-pill is-synced" role="status" aria-live="polite" hidden><span class="sync-dot" aria-hidden="true"></span><span id="vault-sync-text">Synchronisé</span></span>
+      <button type="button" id="vault-sync-refresh" class="ghost small-button" title="Actualiser les demandes maintenant" hidden>Actualiser</button>
     </div>
     <p id="closed" hidden>Connectez-vous pour accéder au tableau.</p>
     <p id="signin-link" hidden><a href="/connexion">Se connecter</a></p>
@@ -2507,7 +2508,7 @@
     </details>
   </dialog>
 
-  <script type="module" src="/tableau.js?v=20261209-inbox"></script>
+  <script type="module" src="/tableau.js?v=20261209-perf"></script>
   <script type="module" src="/site-lang.js?v=20261207-audit"></script>
 </body>
 </html>

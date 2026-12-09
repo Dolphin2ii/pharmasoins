@@ -26,7 +26,9 @@ import {
   createD1RemoteVaultStore,
   handleRemoteVaultRequest,
 } from '../cloudflare/worker/remote-vault-core.mjs';
-import { resetPagesRateLimits } from '../cloudflare/worker/pages-guard.mjs';
+import { resetPagesRateLimits, takeDurableRateLimits } from '../cloudflare/worker/pages-guard.mjs';
+import { onRequest as onPlacesDetail } from '../functions/api/places/detail.js';
+import { onRequest as onPlacesSearch } from '../functions/api/places/search.js';
 
 const MODULES = {
   crypto: vaultCrypto,
@@ -833,5 +835,419 @@ test('public-inbox enforces zero-knowledge PoP auth, origin/rate guards, validat
     assert.equal((await limitedRes.json()).code, 'rate-limited');
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('GET /public-inbox/messages?include=envelopes returns files and messages in 1 call across stores while auto-purging expired blobs', async () => {
+  resetPagesRateLimits();
+  const publicOrigin = 'https://pharmasoins.ca';
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'public-inbox-env-'));
+  try {
+    const keyPair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+    const privJwk = await crypto.subtle.exportKey('jwk', keyPair.privateKey);
+    const pubJwk = await crypto.subtle.exportKey('jwk', keyPair.publicKey);
+    const pk = vaultCrypto.encodePublicKeyCompact(pubJwk);
+    const vaultId = 'c'.repeat(32);
+    const mailboxId = await vaultCrypto.computePublicInboxMailboxId(vaultId, pk);
+
+    const freshEnvelope = await vaultCrypto.sealInboxSubmission(pubJwk, vaultId, {
+      submissionId: '4'.repeat(32),
+      form: SAMPLE_FORM,
+      approach: 'web',
+    });
+    const staleEnvelope = await vaultCrypto.sealInboxSubmission(pubJwk, vaultId, {
+      submissionId: '5'.repeat(32),
+      form: SAMPLE_FORM,
+      approach: 'web',
+    });
+
+    const d1Blobs = new Map();
+    const d1Queries = [];
+    const mockD1 = {
+      prepare(sql) {
+        return {
+          bind(...args) {
+            d1Queries.push({ sql, args });
+            return {
+              first: async () => null,
+              all: async () => {
+                if (sql.includes('FROM remote_vault_blobs')) {
+                  const [vid, kind] = args;
+                  const results = [];
+                  for (const row of d1Blobs.values()) {
+                    if (row.vault_id === vid && (!kind || row.kind === kind)) {
+                      results.push({ ...row });
+                    }
+                  }
+                  results.sort((a, b) => a.blob_key.localeCompare(b.blob_key));
+                  return { results };
+                }
+                return { results: [] };
+              },
+              run: async () => {
+                if (sql.includes('INSERT INTO remote_vault_blobs')) {
+                  const [vid, blobKey, kind, payload, r2Key, updatedAt] = args;
+                  d1Blobs.set(`${vid}|${blobKey}`, {
+                    vault_id: vid,
+                    blob_key: blobKey,
+                    kind,
+                    payload,
+                    r2_key: r2Key,
+                    updated_at: updatedAt,
+                  });
+                } else if (sql.includes('DELETE FROM remote_vault_blobs WHERE vault_id = ? AND blob_key = ?')) {
+                  d1Blobs.delete(`${args[0]}|${args[1]}`);
+                }
+                return { success: true };
+              },
+            };
+          },
+        };
+      },
+    };
+
+    const stores = [
+      { name: 'memory', store: createMemoryRemoteVaultStore() },
+      { name: 'fs', store: createFsRemoteVaultStore(dir) },
+      { name: 'd1', store: createD1RemoteVaultStore(mockD1) },
+    ];
+    const env = { PUBLIC_ORIGIN: publicOrigin, CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' };
+
+    for (const { name, store } of stores) {
+      d1Queries.length = 0;
+      const now = Date.now();
+      const freshFile = `${String(now).padStart(15, '0')}_${'4'.repeat(32)}.inbox.enc`;
+      const staleTs = now - (25 * 60 * 60_000);
+      const staleFile = `${String(staleTs).padStart(15, '0')}_${'5'.repeat(32)}.inbox.enc`;
+      const sessionToken = 'd'.repeat(64);
+      const sessionHash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`pubinbox-sess|${sessionToken}`));
+      const sessionHashHex = [...new Uint8Array(sessionHash)].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+      if (name === 'd1') {
+        // Seed session directly in mock store wrapper for D1 test
+        const baseStore = store;
+        const wrappedStore = {
+          ...baseStore,
+          async getSession(hash) {
+            return hash === sessionHashHex ? { sessionHash, vaultId: mailboxId, expiresAt: now + 60_000, createdAt: now } : null;
+          },
+        };
+        await wrappedStore.putBlob({
+          vaultId: mailboxId,
+          blobKey: `pubinbox:${freshFile}`,
+          kind: 'public_inbox',
+          payloadText: JSON.stringify(freshEnvelope),
+          updatedAt: now,
+        });
+        await wrappedStore.putBlob({
+          vaultId: mailboxId,
+          blobKey: `pubinbox:${staleFile}`,
+          kind: 'public_inbox',
+          payloadText: JSON.stringify(staleEnvelope),
+          updatedAt: staleTs,
+        });
+        d1Queries.length = 0;
+        const res = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/messages?include=envelopes`, {
+          method: 'GET',
+          headers: { 'x-ps-inbox-token': sessionToken },
+        }), env, { store: wrappedStore });
+        assert.equal(res.status, 200);
+        const body = await res.json();
+        assert.deepEqual(body.files, [freshFile]);
+        assert.equal(body.messages.length, 1);
+        assert.equal(body.messages[0].file, freshFile);
+        assert.deepEqual(body.messages[0].envelope, freshEnvelope);
+        const selectQueries = d1Queries.filter((q) => q.sql.includes('SELECT blob_key, kind, payload, updated_at'));
+        assert.equal(selectQueries.length, 1, 'D1 include=envelopes uses 1 single SELECT query');
+        assert.equal(d1Blobs.has(`${mailboxId}|pubinbox:${staleFile}`), false, 'D1 stale blob auto-purged');
+        continue;
+      }
+
+      await store.createSession({ sessionHash: sessionHashHex, vaultId: mailboxId, expiresAt: now + 60_000, createdAt: now });
+      await store.putBlob({
+        vaultId: mailboxId,
+        blobKey: `pubinbox:${freshFile}`,
+        kind: 'public_inbox',
+        payloadText: JSON.stringify(freshEnvelope),
+        updatedAt: now,
+      });
+      await store.putBlob({
+        vaultId: mailboxId,
+        blobKey: `pubinbox:${staleFile}`,
+        kind: 'public_inbox',
+        payloadText: JSON.stringify(staleEnvelope),
+        updatedAt: staleTs,
+      });
+
+      const plainRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/messages`, {
+        method: 'GET',
+        headers: { 'x-ps-inbox-token': sessionToken },
+      }), env, { store });
+      assert.equal(plainRes.status, 200);
+      const plainJson = await plainRes.json();
+      assert.deepEqual(plainJson.files, [freshFile]);
+      assert.equal('messages' in plainJson, false, `${name}: default endpoint omits messages`);
+      assert.equal(await store.getBlob({ vaultId: mailboxId, blobKey: `pubinbox:${staleFile}` }), null, `${name}: stale blob purged`);
+
+      await store.putBlob({
+        vaultId: mailboxId,
+        blobKey: `pubinbox:${staleFile}`,
+        kind: 'public_inbox',
+        payloadText: JSON.stringify(staleEnvelope),
+        updatedAt: staleTs,
+      });
+      const envRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/messages?include=envelopes`, {
+        method: 'GET',
+        headers: { 'x-ps-inbox-token': sessionToken },
+      }), env, { store });
+      assert.equal(envRes.status, 200);
+      const envJson = await envRes.json();
+      assert.deepEqual(envJson.files, [freshFile]);
+      assert.equal(envJson.messages.length, 1, `${name}: returns 1 live message`);
+      assert.equal(envJson.messages[0].file, freshFile);
+      const opened = await vaultCrypto.openInboxSubmission(privJwk, vaultId, envJson.messages[0].envelope);
+      assert.equal(opened.form.identity.firstName, 'Camille');
+      assert.equal(await store.getBlob({ vaultId: mailboxId, blobKey: `pubinbox:${staleFile}` }), null, `${name}: stale blob purged with include=envelopes`);
+    }
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('takeDurableRateLimits batches via db.batch() when available and falls back cleanly when absent', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const d1Sql = await fs.readFile(new URL('../cloudflare/remote-vault-migrations/0002_rate_limits.sql', import.meta.url), 'utf8');
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec(d1Sql);
+
+  let batchCalls = 0;
+  let prepareCalls = 0;
+  const makeBoundStmt = (sql, args) => ({
+    _sql: sql,
+    _args: args,
+    first: async () => sqlite.prepare(sql).get(...args) ?? null,
+    all: async () => ({ results: sqlite.prepare(sql).all(...args) }),
+    run: async () => {
+      const info = sqlite.prepare(sql).run(...args);
+      return { success: true, meta: { changes: Number(info.changes ?? 0) } };
+    },
+  });
+
+  const dbWithBatch = {
+    prepare(sql) {
+      prepareCalls += 1;
+      return {
+        bind(...args) {
+          return makeBoundStmt(sql, args);
+        },
+      };
+    },
+    async batch(stmts) {
+      batchCalls += 1;
+      return stmts.map((s) => ({
+        results: sqlite.prepare(s._sql).all(...s._args),
+        success: true,
+      }));
+    },
+  };
+
+  const now = Date.now();
+  assert.deepEqual(await takeDurableRateLimits({ RATE_LIMIT_DB: dbWithBatch }, [], { now }), []);
+  assert.equal(batchCalls, 0);
+
+  const first = await takeDurableRateLimits({ RATE_LIMIT_DB: dbWithBatch }, [
+    { bucketName: 'batch-ip', key: '198.51.100.1', limit: 1 },
+    { bucketName: 'batch-global', key: 'global', limit: 5, windowMs: 3_600_000 },
+  ], { now });
+  assert.equal(batchCalls, 1);
+  assert.equal(prepareCalls, 2);
+  assert.deepEqual(first, [
+    { allowed: true, retryAfterSec: 0, backend: 'd1' },
+    { allowed: true, retryAfterSec: 0, backend: 'd1' },
+  ]);
+
+  const second = await takeDurableRateLimits({ RATE_LIMIT_DB: dbWithBatch }, [
+    { bucketName: 'batch-ip', key: '198.51.100.1', limit: 1 },
+    { bucketName: 'batch-global', key: 'global', limit: 5, windowMs: 3_600_000 },
+  ], { now });
+  assert.equal(batchCalls, 2);
+  assert.equal(second[0].allowed, false);
+  assert.equal(second[0].backend, 'd1');
+  assert.ok(second[0].retryAfterSec >= 1);
+  assert.deepEqual(second[1], { allowed: true, retryAfterSec: 0, backend: 'd1' });
+
+  // Fallback when db.batch is absent (legacy mock DB without .batch)
+  const dbWithoutBatch = { prepare: dbWithBatch.prepare };
+  const withoutBatchRes = await takeDurableRateLimits({ RATE_LIMIT_DB: dbWithoutBatch }, [
+    { bucketName: 'nobatch-a', key: '198.51.100.2', limit: 1 },
+    { bucketName: 'nobatch-b', key: 'global', limit: 2 },
+  ], { now });
+  assert.equal(batchCalls, 2, 'db.batch not called when absent');
+  assert.deepEqual(withoutBatchRes, [
+    { allowed: true, retryAfterSec: 0, backend: 'd1' },
+    { allowed: true, retryAfterSec: 0, backend: 'd1' },
+  ]);
+
+  // Fallback when db.batch throws -> falls back cleanly to memory/individual checks
+  resetPagesRateLimits();
+  const brokenBatchDb = {
+    prepare() {
+      return {
+        bind() {
+          return {
+            first: async () => { throw new Error('no such table: api_rate_limits'); },
+          };
+        },
+      };
+    },
+    async batch() {
+      throw new Error('no such table: api_rate_limits');
+    },
+  };
+  const memFallback1 = await takeDurableRateLimits({ RATE_LIMIT_DB: brokenBatchDb }, [
+    { bucketName: 'fallback-ip', key: '198.51.100.3', limit: 1 },
+    { bucketName: 'fallback-global', key: 'global', limit: 2 },
+  ], { now });
+  assert.deepEqual(memFallback1, [
+    { allowed: true, retryAfterSec: 0, backend: 'memory' },
+    { allowed: true, retryAfterSec: 0, backend: 'memory' },
+  ]);
+  const memFallback2 = await takeDurableRateLimits({}, [
+    { bucketName: 'fallback-ip', key: '198.51.100.3', limit: 1 },
+    { bucketName: 'fallback-global', key: 'global', limit: 2 },
+  ], { now });
+  assert.equal(memFallback2[0].allowed, false);
+  assert.equal(memFallback2[0].backend, 'memory');
+  assert.deepEqual(memFallback2[1], { allowed: true, retryAfterSec: 0, backend: 'memory' });
+  resetPagesRateLimits();
+});
+
+test('places/detail caches 200 lookups in caches.default and places endpoints batch D1 rate limits', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const d1Sql = await fs.readFile(new URL('../cloudflare/remote-vault-migrations/0002_rate_limits.sql', import.meta.url), 'utf8');
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec(d1Sql);
+  let batchCalls = 0;
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...args) {
+          return {
+            _sql: sql,
+            _args: args,
+            first: async () => sqlite.prepare(sql).get(...args) ?? null,
+          };
+        },
+      };
+    },
+    async batch(stmts) {
+      batchCalls += 1;
+      return stmts.map((s) => ({ results: sqlite.prepare(s._sql).all(...s._args), success: true }));
+    },
+  };
+
+  const prevCaches = globalThis.caches;
+  const cacheStore = new Map();
+  globalThis.caches = {
+    default: {
+      async match(req) {
+        return cacheStore.get(req.url)?.clone() ?? undefined;
+      },
+      async put(req, res) {
+        cacheStore.set(req.url, res.clone());
+      },
+    },
+  };
+
+  let googleDetailCalls = 0;
+  const mockFetch = async () => {
+    googleDetailCalls += 1;
+    return Response.json({
+      id: 'ChIJ_Quebec_Pharmacy_123',
+      displayName: { text: 'Pharmacie Cache Test' },
+      nationalPhoneNumber: '(514) 555-0101',
+      primaryType: 'pharmacy',
+      types: ['pharmacy'],
+      businessStatus: 'OPERATIONAL',
+      addressComponents: [
+        { longText: '123', types: ['street_number'] },
+        { longText: 'Rue Principale', types: ['route'] },
+        { longText: 'Montréal', types: ['locality'] },
+        { shortText: 'QC', types: ['administrative_area_level_1'] },
+        { longText: 'H2X 1A1', types: ['postal_code'] },
+      ],
+    });
+  };
+
+  try {
+    const env = {
+      RATE_LIMIT_DB: db,
+      GOOGLE_PLACES_API_KEY: 'AIzaTestGooglePlacesKey_1234567890',
+    };
+    const pending = [];
+    const waitUntil = (p) => pending.push(p);
+
+    const missRes = await onPlacesDetail({
+      request: new Request('https://pharmasoins.ca/api/places/detail', {
+        method: 'POST',
+        headers: { origin: 'https://pharmasoins.ca', 'cf-connecting-ip': '198.51.100.40', 'content-type': 'application/json' },
+        body: JSON.stringify({ placeId: 'ChIJ_Quebec_Pharmacy_123' }),
+      }),
+      env,
+      waitUntil,
+      fetchImpl: mockFetch,
+    });
+    await Promise.all(pending);
+    assert.equal(missRes.status, 200);
+    assert.equal(missRes.headers.get('x-ps-places-cache'), 'miss');
+    assert.equal(missRes.headers.get('cache-control'), 'no-store');
+    assert.equal(googleDetailCalls, 1);
+    assert.equal(batchCalls, 1);
+    assert.equal(cacheStore.has('https://cache.pharmasoins.ca/places-detail/v1/ChIJ_Quebec_Pharmacy_123'), true);
+
+    const hitRes = await onPlacesDetail({
+      request: new Request('https://pharmasoins.ca/api/places/detail', {
+        method: 'POST',
+        headers: { origin: 'https://pharmasoins.ca', 'cf-connecting-ip': '198.51.100.40', 'content-type': 'application/json' },
+        body: JSON.stringify({ placeId: 'ChIJ_Quebec_Pharmacy_123' }),
+      }),
+      env,
+      waitUntil,
+      fetchImpl: mockFetch,
+    });
+    assert.equal(hitRes.status, 200);
+    assert.equal(hitRes.headers.get('x-ps-places-cache'), 'hit');
+    assert.equal(hitRes.headers.get('cache-control'), 'no-store');
+    assert.equal(googleDetailCalls, 1, 'cache hit avoids upstream Google Places API call');
+    assert.equal(batchCalls, 2);
+    assert.equal((await hitRes.json()).place.name, 'Pharmacie Cache Test');
+
+    // Stub mode never reads/writes edge cache
+    const stubRes = await onPlacesDetail({
+      request: new Request('https://pharmasoins.ca/api/places/detail', {
+        method: 'POST',
+        headers: { origin: 'https://pharmasoins.ca', 'cf-connecting-ip': '198.51.100.40', 'content-type': 'application/json' },
+        body: JSON.stringify({ placeId: 'ChIJ_Quebec_Pharmacy_123' }),
+      }),
+      env: { ...env, PLACES_STUB: '1' },
+      waitUntil,
+      fetchImpl: mockFetch,
+    });
+    assert.equal(stubRes.status, 200);
+    assert.equal(stubRes.headers.get('x-ps-places-cache'), null);
+
+    // Search uses 1 batch call too
+    const searchRes = await onPlacesSearch({
+      request: new Request('https://pharmasoins.ca/api/places/search', {
+        method: 'POST',
+        headers: { origin: 'https://pharmasoins.ca', 'cf-connecting-ip': '198.51.100.41', 'content-type': 'application/json' },
+        body: JSON.stringify({ query: 'Pharmacie' }),
+      }),
+      env: { ...env, PLACES_STUB: '1' },
+    });
+    assert.equal(searchRes.status, 200);
+    assert.equal(batchCalls, 4);
+  } finally {
+    globalThis.caches = prevCaches;
   }
 });

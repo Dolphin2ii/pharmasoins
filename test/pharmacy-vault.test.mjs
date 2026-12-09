@@ -11,7 +11,7 @@ import * as vaultCrypto from '../clinical/shared/vault-crypto.mjs';
 import * as clinicalMetrics from '../clinical/shared/clinical-metrics.mjs';
 import * as vaccDomain from '../clinical/shared/vaccination-domain.mjs';
 import { standaloneDefinition } from '../clinical/consultation/handoff-definition.mjs';
-import { createSharedMemoryStore, MemoryVaultAdapter, LanVaultAdapter, PublicInboxClient } from '../site/vault-adapters.js';
+import { createSharedMemoryStore, MemoryVaultAdapter, LanVaultAdapter, PublicInboxClient, RemoteCloudAdapter, HybridMirrorAdapter } from '../site/vault-adapters.js';
 import { createMemoryRemoteVaultStore, handleRemoteVaultRequest } from '../cloudflare/worker/remote-vault-core.mjs';
 import { resetPagesRateLimits } from '../cloudflare/worker/pages-guard.mjs';
 import { PharmacyVault } from '../site/pharmacy-vault.js';
@@ -1638,4 +1638,335 @@ test('PharmacyVault polls PublicInboxClient, deletes server ciphertext, deduplic
   assert.equal((await remoteStore.listBlobs({ vaultId: mailboxId, kind: 'public_inbox' })).length, 1);
 
   vault.lock('done');
+});
+
+test('PublicInboxClient.listMessages uses ?include=envelopes in 1 request without /status preflight and falls back to files', async () => {
+  const keyPair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const privJwk = await crypto.subtle.exportKey('jwk', keyPair.privateKey);
+  const pubJwk = await crypto.subtle.exportKey('jwk', keyPair.publicKey);
+  const vaultId = 'a'.repeat(32);
+  const sampleEnvelope = { v: 1, submissionId: 'd4'.repeat(16), ciphertext: 'abc' };
+
+  const calls = [];
+  let mode = 'messages';
+  const fetchImpl = async (url, init = {}) => {
+    const u = new URL(url);
+    const key = `${init.method || 'GET'} ${u.pathname}${u.search}`;
+    calls.push(key);
+    if (u.pathname.endsWith('/status')) {
+      throw new Error('unexpected /status preflight');
+    }
+    if (u.pathname.endsWith('/public-inbox/challenge')) {
+      return new Response(JSON.stringify({ ok: true, challengeId: 'c'.repeat(32), serverEpk: 'epk' }), { status: 200 });
+    }
+    if (u.pathname.endsWith('/public-inbox/session')) {
+      return new Response(JSON.stringify({ ok: true, token: 't'.repeat(64), expiresAt: Date.now() + 3_600_000 }), { status: 200 });
+    }
+    if (u.pathname.endsWith('/public-inbox/messages')) {
+      if (mode === 'messages') {
+        return new Response(JSON.stringify({ ok: true, messages: [{ file: 'msg1.inbox.enc', envelope: sampleEnvelope }] }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ ok: true, files: ['msg2.inbox.enc'] }), { status: 200 });
+    }
+    if (u.pathname.endsWith('/public-inbox/messages/msg2.inbox.enc')) {
+      return new Response(JSON.stringify({ ok: true, envelope: sampleEnvelope }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ ok: false }), { status: 404 });
+  };
+  const fakeCrypto = {
+    encodePublicKeyCompact: () => 'compact-pk',
+    computePublicInboxProof: async () => 'proof-hex',
+  };
+  const client = new PublicInboxClient({ baseUrl: 'https://pharmasoins.example', fetchImpl });
+  const authOpts = { vaultId, publicJwk: pubJwk, privateJwk: privJwk, crypto: fakeCrypto };
+
+  const first = await client.listMessages(authOpts);
+  assert.equal(first.length, 1);
+  assert.equal(first[0].file, 'msg1.inbox.enc');
+  assert.deepEqual(first[0].envelope, sampleEnvelope);
+  assert.equal(calls.some((c) => c.includes('/status')), false, 'must never call /status preflight');
+  assert.deepEqual(calls, [
+    'POST /api/remote-vault/public-inbox/challenge',
+    'POST /api/remote-vault/public-inbox/session',
+    'GET /api/remote-vault/public-inbox/messages?include=envelopes',
+  ]);
+
+  calls.length = 0;
+  const second = await client.listMessages(authOpts);
+  assert.equal(second.length, 1);
+  assert.deepEqual(calls, ['GET /api/remote-vault/public-inbox/messages?include=envelopes']);
+
+  calls.length = 0;
+  mode = 'files-fallback';
+  const fallback = await client.listMessages(authOpts);
+  assert.equal(fallback.length, 1);
+  assert.equal(fallback[0].file, 'msg2.inbox.enc');
+  assert.deepEqual(calls, [
+    'GET /api/remote-vault/public-inbox/messages?include=envelopes',
+    'GET /api/remote-vault/public-inbox/messages/msg2.inbox.enc',
+  ]);
+});
+
+test('PharmacyVault.getCloudPollIntervals scales active -> idle -> deep idle and touchActivity resets even when idleTimeoutMs=0', async () => {
+  const store = createSharedMemoryStore();
+  const adapter = new MemoryVaultAdapter(store, 'Comptoir');
+  const modules = { crypto: vaultCrypto, metrics: clinicalMetrics, definitions: { fr: standaloneDefinition('fr') } };
+  const { vault } = await PharmacyVault.create({
+    adapter,
+    pharmacy: { name: 'Pharmacie Quota' },
+    accessMode: 'direct',
+    iterations: 310_000,
+    modules,
+    idleTimeoutMs: 0,
+  });
+
+  const base = 1_700_000_000_000;
+  vault.lastUserInteractionAt = base;
+  assert.deepEqual(vault.getCloudPollIntervals(base + 30_000), {
+    publicInboxMs: 12_000,
+    mirrorMs: 30_000,
+    localLoopMs: 3000,
+  });
+  assert.deepEqual(vault.getCloudPollIntervals(base + 120_000), {
+    publicInboxMs: 45_000,
+    mirrorMs: 90_000,
+    localLoopMs: 10_000,
+  });
+  assert.deepEqual(vault.getCloudPollIntervals(base + 480_000), {
+    publicInboxMs: 120_000,
+    mirrorMs: 120_000,
+    localLoopMs: 15_000,
+  });
+
+  vault.lastUserInteractionAt = Date.now() - 600_000;
+  vault.touchActivity();
+  assert.equal(vault.getCloudPollIntervals(Date.now()).publicInboxMs, 12_000);
+  vault.lock('done');
+});
+
+test('HybridMirrorAdapter.syncMirror throttles by minIntervalMs, skips unchanged manifest, syncs on change/force, and pulls remote inbox', async () => {
+  const localStore = createSharedMemoryStore();
+  const localAdapter = new MemoryVaultAdapter(localStore, 'Local');
+  const remoteStore = createSharedMemoryStore();
+  const remoteBase = new MemoryVaultAdapter(remoteStore, 'RemoteBacking');
+  let remoteEventsUpdatedAt = 1000;
+  let remoteDown = false;
+  const remoteCalls = [];
+
+  const remoteAdapter = {
+    kind: 'remote',
+    async readManifest() {
+      remoteCalls.push('manifest');
+      if (remoteDown) throw new Error('network-down');
+      const [events, snap, inbox] = await Promise.all([
+        remoteBase.listEventFiles(),
+        remoteBase.readLatestSnapshot(),
+        remoteBase.listInboxFiles(),
+      ]);
+      return {
+        ok: true,
+        updatedAt: remoteEventsUpdatedAt,
+        hasSnapshot: Boolean(snap),
+        eventCount: events.length,
+        inboxCount: inbox.length,
+      };
+    },
+    async readMeta() { remoteCalls.push('readMeta'); return remoteBase.readMeta(); },
+    async writeMeta(m) {
+      remoteCalls.push('writeMeta');
+      if (remoteDown) throw new Error('network-down');
+      return remoteBase.writeMeta(m);
+    },
+    async listEventFiles(m) { remoteCalls.push('listEventFiles'); return remoteBase.listEventFiles(m); },
+    async readEventFile(p) { remoteCalls.push('readEventFile'); return remoteBase.readEventFile(p); },
+    async writeEventFile(p, o) {
+      remoteCalls.push('writeEventFile');
+      if (remoteDown) throw new Error('network-down');
+      return remoteBase.writeEventFile(p, o);
+    },
+    async readLatestSnapshot() { remoteCalls.push('readLatestSnapshot'); return remoteBase.readLatestSnapshot(); },
+    async writeLatestSnapshot(o) {
+      remoteCalls.push('writeLatestSnapshot');
+      if (remoteDown) throw new Error('network-down');
+      return remoteBase.writeLatestSnapshot(o);
+    },
+    async listInboxFiles() { remoteCalls.push('listInboxFiles'); return remoteBase.listInboxFiles(); },
+    async readInboxFile(n) { remoteCalls.push('readInboxFile'); return remoteBase.readInboxFile(n); },
+    async deleteInboxFile(n) {
+      remoteCalls.push('deleteInboxFile');
+      if (remoteDown) throw new Error('network-down');
+      return remoteBase.deleteInboxFile(n);
+    },
+  };
+
+  const hybrid = new HybridMirrorAdapter({ localAdapter, remoteAdapter });
+  assert.equal(hybrid.localReadAdapter, localAdapter);
+
+  // First sync runs manifest + full mirror check.
+  const first = await hybrid.syncMirror({ minIntervalMs: 30_000 });
+  assert.equal(first.ok, true);
+  assert.equal(first.skipped, false);
+  assert.ok(remoteCalls.includes('manifest'));
+  assert.ok(remoteCalls.includes('listEventFiles'));
+
+  // Within minIntervalMs -> 0 remote calls, skipped: true.
+  remoteCalls.length = 0;
+  const throttled = await hybrid.syncMirror({ minIntervalMs: 30_000 });
+  assert.deepEqual(throttled, { ok: true, skipped: true, pushedEvents: 0, pulledEvents: 0 });
+  assert.deepEqual(remoteCalls, []);
+
+  // Past minIntervalMs with unchanged manifest -> 1 manifest call only, skipped: true.
+  hybrid._lastMirrorCheckAt = Date.now() - 40_000;
+  const cached = await hybrid.syncMirror({ minIntervalMs: 30_000 });
+  assert.deepEqual(cached, { ok: true, skipped: true, pushedEvents: 0, pulledEvents: 0 });
+  assert.deepEqual(remoteCalls, ['manifest']);
+
+  // force: true bypasses both minIntervalMs and unchanged manifest signature.
+  remoteCalls.length = 0;
+  const forced = await hybrid.syncMirror({ force: true, minIntervalMs: 30_000 });
+  assert.equal(forced.ok, true);
+  assert.equal(forced.skipped, false);
+  assert.ok(remoteCalls.includes('listEventFiles'));
+
+  // Remote change (new event + remote inbox file) is pulled down to localAdapter.
+  await remoteBase.writeEventFile('2026-12/000000000001000_rem_evt1.enc', { ct: 'remote-ev' });
+  await remoteBase.writeInboxFile('drop1.inbox.enc', { ct: 'remote-inbox' });
+  remoteEventsUpdatedAt = 2000;
+  hybrid._lastMirrorCheckAt = Date.now() - 40_000;
+  remoteCalls.length = 0;
+  const pulled = await hybrid.syncMirror({ minIntervalMs: 30_000 });
+  assert.equal(pulled.ok, true);
+  assert.equal(pulled.skipped, false);
+  assert.equal(pulled.pulledEvents, 1);
+  assert.deepEqual(await localAdapter.readEventFile('2026-12/000000000001000_rem_evt1.enc'), { ct: 'remote-ev' });
+  assert.deepEqual(await localAdapter.readInboxFile('drop1.inbox.enc'), { ct: 'remote-inbox' });
+
+  // Failed remote write marks _hasPendingLocalPush = true so next syncMirror does not skip even within minIntervalMs.
+  remoteDown = true;
+  await hybrid.writeEventFile('2026-12/000000000002000_loc_evt2.enc', { ct: 'local-ev' });
+  assert.equal(hybrid._hasPendingLocalPush, true);
+  assert.equal(hybrid.remoteState, 'offline');
+  remoteDown = false;
+  const pushed = await hybrid.syncMirror({ minIntervalMs: 30_000 });
+  assert.equal(pushed.ok, true);
+  assert.equal(pushed.pushedEvents, 1);
+  assert.equal(hybrid._hasPendingLocalPush, false);
+  assert.deepEqual(await remoteBase.readEventFile('2026-12/000000000002000_loc_evt2.enc'), { ct: 'local-ev' });
+});
+
+test('syncNow({ background: true }) tags onStatus, respects publicInboxMs cooldown unless forceCloud, and coordinates via VaultTabLeader', async () => {
+  const localStore = createSharedMemoryStore();
+  const localAdapter = new MemoryVaultAdapter(localStore, 'Local');
+  const remoteStore = createSharedMemoryStore();
+  const remoteBase = new MemoryVaultAdapter(remoteStore, 'Remote');
+  const remoteAdapter = {
+    kind: 'remote',
+    async readManifest() {
+      const [events, snap, inbox] = await Promise.all([
+        remoteBase.listEventFiles(),
+        remoteBase.readLatestSnapshot(),
+        remoteBase.listInboxFiles(),
+      ]);
+      return { ok: true, updatedAt: 1, hasSnapshot: Boolean(snap), eventCount: events.length, inboxCount: inbox.length };
+    },
+    readMeta: () => remoteBase.readMeta(),
+    writeMeta: (m) => remoteBase.writeMeta(m),
+    listEventFiles: (m) => remoteBase.listEventFiles(m),
+    readEventFile: (p) => remoteBase.readEventFile(p),
+    writeEventFile: (p, o) => remoteBase.writeEventFile(p, o),
+    readLatestSnapshot: () => remoteBase.readLatestSnapshot(),
+    writeLatestSnapshot: (o) => remoteBase.writeLatestSnapshot(o),
+    listInboxFiles: () => remoteBase.listInboxFiles(),
+    readInboxFile: (n) => remoteBase.readInboxFile(n),
+    deleteInboxFile: (n) => remoteBase.deleteInboxFile(n),
+  };
+  const hybrid = new HybridMirrorAdapter({ localAdapter, remoteAdapter });
+
+  let inboxPollCount = 0;
+  const fakeInboxClient = {
+    async listMessages() {
+      inboxPollCount += 1;
+      return [];
+    },
+    async deleteFile() { return true; },
+  };
+  const statusEvents = [];
+  const modules = { crypto: vaultCrypto, metrics: clinicalMetrics, definitions: { fr: standaloneDefinition('fr') } };
+  const { vault } = await PharmacyVault.create({
+    adapter: hybrid,
+    pharmacy: { name: 'Pharmacie Background' },
+    passphrase: 'passphrase-secrete-1234',
+    iterations: 310_000,
+    modules,
+    publicInboxClient: fakeInboxClient,
+    onStatus: (s) => statusEvents.push(s),
+    idleTimeoutMs: 0,
+  });
+
+  // 1. Background sync tags onStatus with background: true and obeys 12s publicInboxMs cooldown.
+  statusEvents.length = 0;
+  vault._lastPublicInboxPollAt = Date.now();
+  await vault.syncNow({ background: true });
+  assert.equal(statusEvents.length >= 2, true);
+  assert.equal(statusEvents.every((e) => e.background === true), true);
+  assert.equal(inboxPollCount, 0, 'background sync within 12s cooldown skips publicInboxClient');
+
+  // 2. forceCloud: true tags background: false and bypasses cooldown.
+  statusEvents.length = 0;
+  await vault.syncNow({ forceCloud: true });
+  assert.equal(statusEvents.every((e) => e.background === false), true);
+  assert.equal(inboxPollCount, 1, 'forceCloud bypasses publicInboxMs cooldown');
+
+  // 3. Multi-tab leader coordination via localStorage + BroadcastChannel skips cloud polls on follower tab.
+  const storageMap = new Map();
+  const hadStorage = Object.hasOwn(globalThis, 'localStorage');
+  const prevStorage = globalThis.localStorage;
+  const hadChannel = Object.hasOwn(globalThis, 'BroadcastChannel');
+  const prevChannel = globalThis.BroadcastChannel;
+  const channels = [];
+  class MockBroadcastChannel {
+    constructor(name) { this.name = name; this.onmessage = null; channels.push(this); }
+    postMessage(data) {
+      for (const ch of channels) {
+        if (ch !== this && ch.name === this.name) ch.onmessage?.({ data });
+      }
+    }
+    close() {
+      const idx = channels.indexOf(this);
+      if (idx >= 0) channels.splice(idx, 1);
+    }
+  }
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
+      setItem: (k, v) => { storageMap.set(k, String(v)); },
+      removeItem: (k) => { storageMap.delete(k); },
+    },
+  });
+  Object.defineProperty(globalThis, 'BroadcastChannel', { configurable: true, value: MockBroadcastChannel });
+  try {
+    storageMap.set(
+      `ps_vault_leader_${vault.meta.vaultId}`,
+      JSON.stringify({ tabId: 'other-tab', expiresAt: Date.now() + 25_000 }),
+    );
+    vault.startSyncLoop(60_000);
+    vault._lastPublicInboxPollAt = 0;
+    inboxPollCount = 0;
+    await vault.syncNow({ background: true });
+    assert.equal(inboxPollCount, 0, 'follower tab must not hit publicInboxClient on background sync');
+
+    // Releasing other-tab lease lets this tab acquire leadership and poll on background sync.
+    storageMap.delete(`ps_vault_leader_${vault.meta.vaultId}`);
+    await vault.syncNow({ background: true });
+    assert.equal(inboxPollCount, 1, 'leader tab polls publicInboxClient on background sync');
+    vault.stopSyncLoop();
+    assert.equal(storageMap.has(`ps_vault_leader_${vault.meta.vaultId}`), false, 'stopSyncLoop releases leader lease');
+  } finally {
+    vault.lock('done');
+    if (hadStorage) Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: prevStorage });
+    else delete globalThis.localStorage;
+    if (hadChannel) Object.defineProperty(globalThis, 'BroadcastChannel', { configurable: true, writable: true, value: prevChannel });
+    else delete globalThis.BroadcastChannel;
+  }
 });

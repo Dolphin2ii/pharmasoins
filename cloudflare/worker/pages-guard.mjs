@@ -61,8 +61,12 @@ export function constantTimeStringEqual(a, b) {
   return diff === 0;
 }
 
+function resolveRateLimitDb(env) {
+  return env?.RATE_LIMIT_DB || env?.REMOTE_VAULT_DB || env?.CONSULTATION_DB;
+}
+
 export function describeRateLimitBackend(env) {
-  const db = env?.RATE_LIMIT_DB || env?.REMOTE_VAULT_DB || env?.CONSULTATION_DB;
+  const db = resolveRateLimitDb(env);
   if (typeof db?.prepare === 'function') return 'd1';
   if (typeof env?.RL?.limit === 'function') return 'cf-ratelimit';
   return 'memory';
@@ -139,34 +143,38 @@ async function durableBucketKey(bucketName, normKey) {
   return `${String(bucketName ?? '').slice(0, 64)}:${await sha256Hex(normKey)}`;
 }
 
+const RATE_LIMIT_UPSERT_SQL = `
+  INSERT INTO api_rate_limits (bucket_key, window_start, count, expires_at)
+  VALUES (?1, ?2, 1, ?3)
+  ON CONFLICT(bucket_key) DO UPDATE SET
+    count = CASE WHEN expires_at <= ?2 THEN 1 ELSE count + 1 END,
+    window_start = CASE WHEN expires_at <= ?2 THEN ?2 ELSE window_start END,
+    expires_at = CASE WHEN expires_at <= ?2 THEN ?3 ELSE expires_at END
+  RETURNING count, expires_at
+`;
+
+function formatD1RateLimitRow(row, maxHits, winMs, now) {
+  const count = Number(row?.count ?? 1);
+  const expiresAt = Number(row?.expires_at ?? (now + winMs));
+  const allowed = count <= maxHits;
+  return {
+    allowed,
+    retryAfterSec: allowed ? 0 : Math.max(1, Math.ceil((expiresAt - now) / 1000)),
+    backend: 'd1',
+  };
+}
+
 export async function takeDurableRateLimit(env, bucketName, key, { limit, windowMs = 60_000, now = Date.now() } = {}) {
   const maxHits = Math.max(1, Number(limit) || 1);
   const winMs = Math.max(1000, Number(windowMs) || 60_000);
   const normKey = normalizeRateKey(key);
 
-  const db = env?.RATE_LIMIT_DB || env?.REMOTE_VAULT_DB || env?.CONSULTATION_DB;
+  const db = resolveRateLimitDb(env);
   if (typeof db?.prepare === 'function') {
     try {
       const bucketKey = await durableBucketKey(bucketName, normKey);
-      const row = await db.prepare(`
-        INSERT INTO api_rate_limits (bucket_key, window_start, count, expires_at)
-        VALUES (?1, ?2, 1, ?3)
-        ON CONFLICT(bucket_key) DO UPDATE SET
-          count = CASE WHEN expires_at <= ?2 THEN 1 ELSE count + 1 END,
-          window_start = CASE WHEN expires_at <= ?2 THEN ?2 ELSE window_start END,
-          expires_at = CASE WHEN expires_at <= ?2 THEN ?3 ELSE expires_at END
-        RETURNING count, expires_at
-      `).bind(bucketKey, now, now + winMs).first();
-      const count = Number(row?.count ?? 1);
-      const expiresAt = Number(row?.expires_at ?? (now + winMs));
-      if (count > maxHits) {
-        return {
-          allowed: false,
-          retryAfterSec: Math.max(1, Math.ceil((expiresAt - now) / 1000)),
-          backend: 'd1',
-        };
-      }
-      return { allowed: true, retryAfterSec: 0, backend: 'd1' };
+      const row = await db.prepare(RATE_LIMIT_UPSERT_SQL).bind(bucketKey, now, now + winMs).first();
+      return formatD1RateLimitRow(row, maxHits, winMs, now);
     } catch (err) {
       if (!/no such table/i.test(String(err?.message ?? ''))) {
         throw err;
@@ -189,10 +197,42 @@ export async function takeDurableRateLimit(env, bucketName, key, { limit, window
   return { ...takeRateLimit(bucketName, normKey, { limit: maxHits, windowMs: winMs, now }), backend: 'memory' };
 }
 
+export async function takeDurableRateLimits(env, checks, { now = Date.now() } = {}) {
+  if (!Array.isArray(checks) || checks.length === 0) return [];
+  const fallback = () => Promise.all(checks.map((c) => takeDurableRateLimit(env, c.bucketName, c.key, {
+    limit: c.limit,
+    windowMs: c.windowMs,
+    now,
+  })));
+
+  const db = resolveRateLimitDb(env);
+  if (typeof db?.prepare === 'function' && typeof db?.batch === 'function') {
+    try {
+      const prepared = await Promise.all(checks.map(async (c) => {
+        const maxHits = Math.max(1, Number(c.limit) || 1);
+        const winMs = Math.max(1000, Number(c.windowMs) || 60_000);
+        const bucketKey = await durableBucketKey(c.bucketName, normalizeRateKey(c.key));
+        return {
+          maxHits,
+          winMs,
+          stmt: db.prepare(RATE_LIMIT_UPSERT_SQL).bind(bucketKey, now, now + winMs),
+        };
+      }));
+      const results = await db.batch(prepared.map((p) => p.stmt));
+      if (!Array.isArray(results)) throw new Error('d1-batch-invalid');
+      return prepared.map((p, i) => formatD1RateLimitRow(results[i]?.results?.[0], p.maxHits, p.winMs, now));
+    } catch {
+      return fallback();
+    }
+  }
+
+  return fallback();
+}
+
 export async function releaseDurableRateLimit(env, bucketName, key, { windowMs = 60_000, now = Date.now() } = {}) {
   const winMs = Math.max(1000, Number(windowMs) || 60_000);
   const normKey = normalizeRateKey(key);
-  const db = env?.RATE_LIMIT_DB || env?.REMOTE_VAULT_DB || env?.CONSULTATION_DB;
+  const db = resolveRateLimitDb(env);
   if (typeof db?.prepare === 'function') {
     try {
       const bucketKey = await durableBucketKey(bucketName, normKey);

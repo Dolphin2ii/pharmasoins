@@ -46,6 +46,7 @@ const RECEIPT_EXTRA = {
     defaultPharmacy: 'votre pharmacie',
     copyEncrypted: 'Copier le code chiffré',
     copiedEncrypted: 'Code chiffré copié.',
+    sending: 'Envoi chiffré en cours…',
   },
   en: {
     directSentHeading: 'Request sent directly to your pharmacy',
@@ -60,6 +61,7 @@ const RECEIPT_EXTRA = {
     defaultPharmacy: 'your pharmacy',
     copyEncrypted: 'Copy encrypted code',
     copiedEncrypted: 'Encrypted code copied.',
+    sending: 'Encrypting and sending…',
   },
   vi: {
     directSentHeading: 'Yêu cầu đã được gửi trực tiếp đến nhà thuốc',
@@ -74,6 +76,7 @@ const RECEIPT_EXTRA = {
     defaultPharmacy: 'nhà thuốc của bạn',
     copyEncrypted: 'Sao chép mã đã mã hóa',
     copiedEncrypted: 'Đã sao chép mã đã mã hóa.',
+    sending: 'Đang mã hóa và gửi…',
   },
   es: {
     directSentHeading: 'Solicitud enviada directamente a la farmacia',
@@ -88,6 +91,7 @@ const RECEIPT_EXTRA = {
     defaultPharmacy: 'su farmacia',
     copyEncrypted: 'Copiar código cifrado',
     copiedEncrypted: 'Código cifrado copiado.',
+    sending: 'Cifrando y enviando…',
   },
   el: {
     directSentHeading: 'Το αίτημα στάλθηκε απευθείας στο φαρμακείο',
@@ -102,6 +106,7 @@ const RECEIPT_EXTRA = {
     defaultPharmacy: 'το φαρμακείο σας',
     copyEncrypted: 'Αντιγραφή κρυπτογραφημένου κωδικού',
     copiedEncrypted: 'Ο κρυπτογραφημένος κωδικός αντιγράφηκε.',
+    sending: 'Κρυπτογράφηση και αποστολή…',
   },
   it: {
     directSentHeading: 'Richiesta inviata direttamente alla farmacia',
@@ -116,6 +121,7 @@ const RECEIPT_EXTRA = {
     defaultPharmacy: 'la sua farmacia',
     copyEncrypted: 'Copia codice cifrato',
     copiedEncrypted: 'Codice cifrato copiato.',
+    sending: 'Crittografia e invio in corso…',
   },
   'zh-Hans': {
     directSentHeading: '请求已直接发送至药房',
@@ -130,6 +136,7 @@ const RECEIPT_EXTRA = {
     defaultPharmacy: '您的药房',
     copyEncrypted: '复制加密代码',
     copiedEncrypted: '加密代码已复制。',
+    sending: '正在加密并发送…',
   },
   'zh-Hant': {
     directSentHeading: '請求已直接傳送至藥局',
@@ -144,6 +151,7 @@ const RECEIPT_EXTRA = {
     defaultPharmacy: '您的藥局',
     copyEncrypted: '複製加密代碼',
     copiedEncrypted: '加密代碼已複製。',
+    sending: '正在加密並傳送…',
   },
 };
 const extraText = (locale) => RECEIPT_EXTRA[locale] ?? RECEIPT_EXTRA.fr;
@@ -526,14 +534,20 @@ export function bindHandoff({
     const direct = directPharmacy();
     const consentChecked = $('storage-consent').checked;
     if (!callbackAvailable()) callbackOpen = false;
-    if (offline) {
-      $('handoff-submit').textContent = directOffline ? 'Envoyer à la pharmacie' : copy.create;
-    } else if (direct?.id) {
-      $('handoff-submit').textContent = locale === 'en'
-        ? `Send directly to ${direct.name || 'the pharmacy'}`
-        : `Envoyer directement à ${direct.name || 'la pharmacie'}`;
+    if (busy) {
+      $('handoff-submit').textContent = extraText(locale).sending;
+      $('handoff-submit').setAttribute('aria-busy', 'true');
     } else {
-      $('handoff-submit').textContent = callbackAvailable() ? copy.visit : copy.create;
+      $('handoff-submit')?.removeAttribute?.('aria-busy');
+      if (offline) {
+        $('handoff-submit').textContent = directOffline ? 'Envoyer à la pharmacie' : copy.create;
+      } else if (direct?.id) {
+        $('handoff-submit').textContent = locale === 'en'
+          ? `Send directly to ${direct.name || 'the pharmacy'}`
+          : `Envoyer directement à ${direct.name || 'la pharmacie'}`;
+      } else {
+        $('handoff-submit').textContent = callbackAvailable() ? copy.visit : copy.create;
+      }
     }
     $('handoff-callback-btn').hidden = !callbackAvailable();
     $('form-error').textContent = failed ? (customFailure || copy.createFailed) : '';
@@ -582,9 +596,9 @@ export function bindHandoff({
           }
         }
         const toggleBtn = $('direct-backup-qr-toggle');
-        if (toggleBtn && receipt.matrix) {
+        if (toggleBtn && (receipt.matrix || typeof receipt.buildQrMatrix === 'function')) {
           toggleBtn.hidden = false;
-          toggleBtn.textContent = backupQrVisible ? extra.backupQrHide : extra.backupQrShow;
+          toggleBtn.textContent = backupQrVisible && receipt.matrix ? extra.backupQrHide : extra.backupQrShow;
         }
         if (receipt.matrix) {
           $('receipt-qr-expiry').textContent = extra.vaultQrExpiry
@@ -799,18 +813,45 @@ export function bindHandoff({
     void loadDirectory();
   });
   $('callback-confirm-submit').addEventListener('click', () => void submit('callback'));
-  $('handoff-download-qr')?.addEventListener('click', () => {
-    const isVaultQr = receipt?.kind === 'vault-qr' || receipt?.kind === 'vault-inbox-direct';
+  $('handoff-download-qr')?.addEventListener('click', async () => {
+    const currentReceipt = receipt;
+    const isVaultQr = currentReceipt?.kind === 'vault-qr' || currentReceipt?.kind === 'vault-inbox-direct';
+    if (isVaultQr && !currentReceipt?.matrix && typeof currentReceipt?.buildQrMatrix === 'function') {
+      try {
+        currentReceipt.matrix = await currentReceipt.buildQrMatrix();
+      } catch {
+        return;
+      }
+      if (receipt !== currentReceipt) return;
+      if (currentReceipt.matrix) {
+        drawHandoff($('handoff-qr'), currentReceipt.matrix, { withLogo: false });
+      }
+    }
     const fileName = isVaultQr ? 'pharmasoins-comptoir-qr.png' : 'pharmasoins-demande-qr.png';
     downloadQrPng($('handoff-qr'), fileName, {
-      matrix: receipt?.matrix,
-      withLogo: receipt?.kind !== 'pin-qr' && !isVaultQr,
+      matrix: currentReceipt?.matrix,
+      withLogo: currentReceipt?.kind !== 'pin-qr' && !isVaultQr,
       locale: document.documentElement.lang,
       expiryText: $('receipt-qr-expiry')?.textContent || '',
-      hasPinSecret: receipt?.kind === 'pin-qr',
+      hasPinSecret: currentReceipt?.kind === 'pin-qr',
     });
   });
-  $('direct-backup-qr-toggle')?.addEventListener('click', () => {
+  $('direct-backup-qr-toggle')?.addEventListener('click', async () => {
+    const toggle = $('direct-backup-qr-toggle');
+    const currentReceipt = receipt;
+    if (!backupQrVisible && !currentReceipt?.matrix && typeof currentReceipt?.buildQrMatrix === 'function') {
+      toggle.disabled = true;
+      toggle.setAttribute('aria-busy', 'true');
+      try {
+        currentReceipt.matrix = await currentReceipt.buildQrMatrix();
+      } catch {
+        return;
+      } finally {
+        toggle.disabled = false;
+        toggle.removeAttribute('aria-busy');
+      }
+      if (receipt !== currentReceipt) return;
+    }
     backupQrVisible = !backupQrVisible;
     paint();
   });

@@ -1234,6 +1234,13 @@ export class HybridMirrorAdapter {
     this.onRemoteStatus = onRemoteStatus;
     this.remoteState = 'synced';
     this.label = `${localAdapter.label || 'Dossier local'} + Accès à distance`;
+    this._lastManifestSig = null;
+    this._lastMirrorCheckAt = 0;
+    this._hasPendingLocalPush = false;
+  }
+
+  get localReadAdapter() {
+    return this.localAdapter;
   }
 
   setRemoteState(next) {
@@ -1274,6 +1281,7 @@ export class HybridMirrorAdapter {
         await this.remoteAdapter.writeMeta(meta);
         this.setRemoteState('synced');
       } catch (err) {
+        this._hasPendingLocalPush = true;
         this._classifyRemoteError(err);
       }
     }
@@ -1313,6 +1321,7 @@ export class HybridMirrorAdapter {
       await this.remoteAdapter.writeEventFile(relPath, obj);
       this.setRemoteState('synced');
     } catch (err) {
+      this._hasPendingLocalPush = true;
       this._classifyRemoteError(err);
     }
   }
@@ -1339,6 +1348,7 @@ export class HybridMirrorAdapter {
       await this.remoteAdapter.writeLatestSnapshot(obj);
       this.setRemoteState('synced');
     } catch (err) {
+      this._hasPendingLocalPush = true;
       this._classifyRemoteError(err);
     }
   }
@@ -1378,6 +1388,7 @@ export class HybridMirrorAdapter {
       await this.remoteAdapter.deleteInboxFile(name);
       this.setRemoteState('synced');
     } catch (err) {
+      this._hasPendingLocalPush = true;
       this._classifyRemoteError(err);
     }
   }
@@ -1387,12 +1398,30 @@ export class HybridMirrorAdapter {
   }
 
   /**
-   * Synchronize missed events and snapshots bidirectionally between localAdapter and remoteAdapter.
+   * Synchronize missed events, snapshots, metadata, and remote inbox items bidirectionally
+   * between localAdapter and remoteAdapter, using the remote manifest signature to skip
+   * redundant pulls when nothing changed.
    */
-  async syncMirror() {
+  async syncMirror({ force = false, minIntervalMs = 0 } = {}) {
     let pushedEvents = 0;
     let pulledEvents = 0;
+    if (!force && minIntervalMs > 0 && !this._hasPendingLocalPush && (Date.now() - this._lastMirrorCheckAt < minIntervalMs)) {
+      return { ok: true, skipped: true, pushedEvents: 0, pulledEvents: 0 };
+    }
     try {
+      const manifest = typeof this.remoteAdapter.readManifest === 'function'
+        ? await this.remoteAdapter.readManifest()
+        : null;
+      this._lastMirrorCheckAt = Date.now();
+      const sig = manifest?.ok
+        ? `${manifest.updatedAt}|${manifest.hasSnapshot}|${manifest.eventCount}|${manifest.inboxCount}`
+        : null;
+      if (!force && sig && !this._hasPendingLocalPush && this._lastManifestSig === sig) {
+        this.setRemoteState('synced');
+        return { ok: true, skipped: true, pushedEvents: 0, pulledEvents: 0 };
+      }
+
+      let pushedRemote = false;
       const [localFiles, remoteFiles] = await Promise.all([
         this.localAdapter.listEventFiles(),
         this.remoteAdapter.listEventFiles(),
@@ -1405,6 +1434,7 @@ export class HybridMirrorAdapter {
         if (sealed) {
           await this.remoteAdapter.writeEventFile(relPath, sealed);
           pushedEvents += 1;
+          pushedRemote = true;
         }
       }
       for (const relPath of remoteFiles) {
@@ -1421,6 +1451,7 @@ export class HybridMirrorAdapter {
       ]);
       if (localSnap && (!remoteSnap || Number(localSnap.revision ?? 0) > Number(remoteSnap.revision ?? 0))) {
         await this.remoteAdapter.writeLatestSnapshot(localSnap);
+        pushedRemote = true;
       } else if (remoteSnap && (!localSnap || Number(remoteSnap.revision ?? 0) > Number(localSnap.revision ?? 0))) {
         await this.localAdapter.writeLatestSnapshot(remoteSnap);
       }
@@ -1430,9 +1461,33 @@ export class HybridMirrorAdapter {
       ]);
       if (localMeta && localMeta.accessMode === 'passphrase' && !remoteMeta) {
         await this.remoteAdapter.writeMeta(localMeta);
+        pushedRemote = true;
+      }
+      if (Number(manifest?.inboxCount ?? 0) > 0) {
+        const [localInbox, remoteInbox] = await Promise.all([
+          this.localAdapter.listInboxFiles().catch(() => []),
+          this.remoteAdapter.listInboxFiles(),
+        ]);
+        const localInboxSet = new Set(localInbox);
+        for (const name of remoteInbox) {
+          if (localInboxSet.has(name)) continue;
+          const sealed = await this.remoteAdapter.readInboxFile(name);
+          if (sealed) {
+            await this.localAdapter.writeInboxFile(name, sealed);
+          }
+        }
+      }
+      this._hasPendingLocalPush = false;
+      if (pushedRemote && typeof this.remoteAdapter.readManifest === 'function') {
+        const refreshed = await this.remoteAdapter.readManifest().catch(() => null);
+        this._lastManifestSig = refreshed?.ok
+          ? `${refreshed.updatedAt}|${refreshed.hasSnapshot}|${refreshed.eventCount}|${refreshed.inboxCount}`
+          : null;
+      } else {
+        this._lastManifestSig = sig;
       }
       this.setRemoteState('synced');
-      return { ok: true, pushedEvents, pulledEvents };
+      return { ok: true, skipped: false, pushedEvents, pulledEvents };
     } catch (err) {
       this._classifyRemoteError(err);
       return { ok: false, pushedEvents, pulledEvents, error: err };
@@ -1527,8 +1582,6 @@ export class PublicInboxClient {
     this.fetchImpl = fetchImpl;
     this.session = null;
     this.unavailableUntil = 0;
-    this._statusChecked = false;
-    this._statusCheckedAt = 0;
   }
 
   _fetch(path, init = {}) {
@@ -1553,27 +1606,6 @@ export class PublicInboxClient {
     if (!force && this.session && this.session.mailboxKey === mailboxKey
         && this.session.expiresAt > now + 5 * 60_000) {
       return this.session.token;
-    }
-
-    if (!this._statusChecked || force || now - this._statusCheckedAt > 5 * 60_000) {
-      let configured = false;
-      try {
-        const statusRes = await this._fetch('/status', { method: 'GET' });
-        if (statusRes.ok) {
-          const statusJson = await statusRes.json().catch(() => null);
-          configured = Boolean(statusJson?.ok && statusJson?.configured);
-        }
-      } catch {
-        configured = false;
-      }
-      this._statusChecked = true;
-      this._statusCheckedAt = now;
-      if (!configured) {
-        this.unavailableUntil = now + 5 * 60_000;
-        this.session = null;
-        return null;
-      }
-      this.unavailableUntil = 0;
     }
 
     try {
@@ -1610,6 +1642,7 @@ export class PublicInboxClient {
       if (!sessRes.ok) return null;
       const sess = await sessRes.json().catch(() => null);
       if (!sess?.ok || !sess.token) return null;
+      this.unavailableUntil = 0;
       this.session = {
         token: sess.token,
         expiresAt: Number(sess.expiresAt ?? (now + 2 * 60 * 60_000)),
@@ -1651,6 +1684,22 @@ export class PublicInboxClient {
     if (!res || !res.ok) return [];
     const data = await res.json().catch(() => null);
     return Array.isArray(data?.files) ? data.files : [];
+  }
+
+  async listMessages(authOpts) {
+    const res = await this._authedFetch('/public-inbox/messages?include=envelopes', { method: 'GET' }, authOpts);
+    if (!res || !res.ok) return [];
+    const data = await res.json().catch(() => null);
+    if (Array.isArray(data?.messages)) return data.messages;
+    if (Array.isArray(data?.files)) {
+      const messages = [];
+      for (const file of data.files) {
+        const envelope = await this.readFile(file, authOpts);
+        if (envelope) messages.push({ file, envelope });
+      }
+      return messages;
+    }
+    return [];
   }
 
   async readFile(name, authOpts) {

@@ -780,7 +780,9 @@ function result(msg, focus = false) {
   if (focus) el.focus?.({ preventScroll: true });
 }
 
-function panel(name) {
+let lastPanelCloudSyncAt = 0;
+
+function panel(name, { sync = true } = {}) {
   for (const id of ['schedule', 'cases', 'vaccination', 'history', 'tools', 'settings', 'patients']) {
     const node = $(`${id}-panel`);
     if (node) node.hidden = id !== name;
@@ -789,6 +791,13 @@ function panel(name) {
     button.setAttribute('aria-pressed', String(button.dataset.panel === name));
   }
   if (name === 'cases') clearCasesBadge();
+  if (sync && (name === 'cases' || name === 'schedule') && activeVault && !activeVault.locked) {
+    const now = Date.now();
+    if (now - lastPanelCloudSyncAt >= 5000) {
+      lastPanelCloudSyncAt = now;
+      void activeVault.syncNow?.({ forceCloud: true });
+    }
+  }
   if (name === 'settings') {
     if (!$('opening-hours-grid')?.children?.length) renderOpeningHours();
     void renderSettingsQrStudio();
@@ -5053,15 +5062,38 @@ function renderVaultStorageMeta(status = null) {
   text('vault-storage-meta', `${s.adapterLabel ?? activeVault.adapter?.label ?? 'Dossier'} · Révision ${s.revision ?? 0} · ${s.cases ?? 0} consultation(s) · ${s.followUps ?? 0} suivi(s) · Dernière synchro ${when}${remoteSuffix}`);
 }
 
+let syncPillDelayTimer = null;
+
 function updateVaultSyncUi(status) {
   const pill = $('vault-sync-pill');
   const syncText = $('vault-sync-text');
   if (!pill || !syncText) return;
-  pill.classList?.remove('is-synced', 'is-syncing', 'is-offline');
+  if (syncPillDelayTimer) {
+    globalThis.clearTimeout?.(syncPillDelayTimer);
+    syncPillDelayTimer = null;
+  }
   if (status?.state === 'syncing') {
-    pill.classList?.add('is-syncing');
-    syncText.textContent = 'Synchronisation…';
-  } else if (status?.state === 'offline' || status?.state === 'error') {
+    const isCurrentlySynced = Boolean(pill.classList?.contains('is-synced'));
+    if (isCurrentlySynced || status?.background) {
+      syncPillDelayTimer = globalThis.setTimeout?.(() => {
+        syncPillDelayTimer = null;
+        const p = $('vault-sync-pill');
+        const t = $('vault-sync-text');
+        if (!p || !t) return;
+        p.classList?.remove('is-synced', 'is-syncing', 'is-offline');
+        p.classList?.add('is-syncing');
+        t.textContent = 'Synchronisation…';
+      }, 500) ?? null;
+    } else {
+      pill.classList?.remove('is-synced', 'is-syncing', 'is-offline');
+      pill.classList?.add('is-syncing');
+      syncText.textContent = 'Synchronisation…';
+    }
+    renderVaultStorageMeta(status);
+    return;
+  }
+  pill.classList?.remove('is-synced', 'is-syncing', 'is-offline');
+  if (status?.state === 'offline' || status?.state === 'error') {
     pill.classList?.add('is-offline');
     syncText.textContent = 'Synchronisation interrompue';
   } else {
@@ -6421,10 +6453,15 @@ async function handleVaultLock(reason = 'manual') {
   pendingAiFollowUpItems = [];
   pendingQuickAiItems = [];
   setCaseDetailMinimized(false);
+  if (syncPillDelayTimer) {
+    globalThis.clearTimeout?.(syncPillDelayTimer);
+    syncPillDelayTimer = null;
+  }
   if ($('vault-restore-summary')) $('vault-restore-summary').hidden = true;
   if ($('vault-restore-confirm')) $('vault-restore-confirm').hidden = true;
   if ($('dashboard')) $('dashboard').hidden = true;
   if ($('vault-sync-pill')) $('vault-sync-pill').hidden = true;
+  if ($('vault-sync-refresh')) $('vault-sync-refresh').hidden = true;
   if ($('vault-lock')) $('vault-lock').hidden = true;
   if ($('vault-gate')) $('vault-gate').hidden = false;
   if ($('vault-test-mode-banner')) $('vault-test-mode-banner').hidden = true;
@@ -8178,9 +8215,27 @@ function bindDashboardOnce() {
     activeVault.lock(reason);
   };
   $('vault-lock')?.addEventListener('click', () => { void lockWithOptionalBackup('manual'); });
+  $('vault-sync-refresh')?.addEventListener('click', async () => {
+    const btn = $('vault-sync-refresh');
+    if (!activeVault || btn?.disabled) return;
+    const prevText = btn?.textContent || 'Actualiser';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Actualisation…';
+    }
+    try {
+      await activeVault.syncNow({ forceCloud: true });
+      await refreshAll();
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = prevText;
+      }
+    }
+  });
   onClick('vault-sync-now', async () => {
     if (!activeVault) return;
-    await activeVault.syncNow();
+    await activeVault.syncNow({ forceCloud: true });
     await refreshAll();
     text('vault-settings-message', 'Synchronisation terminée.');
   });
@@ -8625,7 +8680,7 @@ function bindDashboardOnce() {
 
   onClick('vault-remote-sync-now', async () => {
     if (!activeVault) return;
-    await activeVault.syncNow();
+    await activeVault.syncNow({ forceCloud: true });
     await refreshAll();
     await renderRemoteVaultUi();
     text('vault-settings-message', 'Synchronisation distante terminée.');
@@ -9327,6 +9382,7 @@ async function launchDashboard(pharmacy) {
   const isVault = Boolean(activeVault);
   const isRemoteVault = isVault && activeVault.adapter?.kind === 'remote';
   if ($('vault-sync-pill')) $('vault-sync-pill').hidden = !isVault;
+  if ($('vault-sync-refresh')) $('vault-sync-refresh').hidden = !isVault;
   if ($('vault-lock')) $('vault-lock').hidden = !isVault || isRemoteVault;
   if ($('vault-test-mode-banner')) $('vault-test-mode-banner').hidden = activeVault?.adapter?.kind !== 'browser';
   if ($('settings-tab-storage')) $('settings-tab-storage').hidden = !isVault;
@@ -9369,7 +9425,7 @@ async function launchDashboard(pharmacy) {
     panel('settings');
     setSettingsTab('ai');
   } else {
-    panel('schedule');
+    panel('schedule', { sync: false });
   }
   void renderSettingsQrStudio();
   startIncomingPoll();

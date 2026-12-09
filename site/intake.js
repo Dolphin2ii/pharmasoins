@@ -3274,7 +3274,7 @@ function renderAiQuestionsSkeleton() {
 }
 
 async function fetchAiQuestionsPayload(payload, { timeoutMs = 9_000 } = {}) {
-  if (!state.offlineQr && !state.localFirst) {
+  if (!state.offlineQr && !state.localFirst && !state.kiosk) {
     const relayReply = await handoffFetch('ai-questions', payload, { timeoutMs });
     if (relayReply?.ok && Array.isArray(relayReply.questions)) return relayReply;
     if (Array.isArray(relayReply?.fallback)) return { ok: true, questions: relayReply.fallback };
@@ -3604,8 +3604,20 @@ function attachAddressAutocomplete() {
     listEl: list,
     mode: 'address',
     langFn: () => state.locale,
-    handoffFetch: () => (state.offlineQr ? null : handoffFetch),
+    handoffFetch: () => (state.offlineQr || state.kiosk || state.localFirst ? null : handoffFetch),
     debounceMs: 220,
+    onPendingSelect: (item) => {
+      const optimistic = String(item?.text ?? '').trim();
+      if (optimistic) {
+        state.privateAnswers.address = optimistic;
+        address.removeAttribute('aria-invalid');
+        state.controls['private-address']?.error?.setAttribute('hidden', '');
+      }
+      postal?.setAttribute?.('aria-busy', 'true');
+    },
+    onPendingDone: () => {
+      postal?.removeAttribute?.('aria-busy');
+    },
     onSelect: ({ address: addr }) => {
       if (!addr) return;
       const fullAddr = [addr.street, addr.city].filter(Boolean).join(', ');
@@ -4442,56 +4454,60 @@ async function startKioskMode(kioskConfig) {
       }
       const randBytes = crypto.getRandomValues(new Uint8Array(16));
       const submissionId = [...randBytes].map((b) => b.toString(16).padStart(2, '0')).join('');
-      const payload = await encodeVaultQr(form, recipientPublicJwk, kioskConfig.vaultId, { submissionId });
-      const url = `${location.origin}/remise#v=${payload}`;
-      const { qrMatrixAuto } = await import('/relay/v1/qr.js');
-      const matrix = qrMatrixAuto(url).rows;
+      let payload = '';
+      let url = '';
       if (!kioskConfig.offlineOnly && String(location?.protocol ?? '').startsWith('http')) {
+        const [envelope, qrPayload] = await Promise.all([
+          sealInboxSubmission(recipientPublicJwk, kioskConfig.vaultId, {
+            submissionId,
+            form,
+            approach: kioskConfig.kioskTablet ? 'tablet' : 'web',
+            urgency: 'non-urgent',
+          }),
+          encodeVaultQr(form, recipientPublicJwk, kioskConfig.vaultId, { submissionId }),
+        ]);
+        payload = qrPayload;
+        url = `${location.origin}/remise#v=${payload}`;
         try {
-          const statusRes = await fetch('/api/remote-vault/status', {
-            method: 'GET',
-            cache: 'no-store',
-            signal: AbortSignal.timeout(4000),
+          const submitRes = await fetch('/api/remote-vault/public-inbox/submit', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              vaultId: kioskConfig.vaultId,
+              pk: kioskConfig.publicKeyCompact,
+              envelope,
+            }),
+            signal: AbortSignal.timeout(6000),
           });
-          const statusJson = statusRes.ok ? await statusRes.json().catch(() => null) : null;
-          if (statusJson?.ok && statusJson?.configured) {
-            const envelope = await sealInboxSubmission(recipientPublicJwk, kioskConfig.vaultId, {
-              submissionId,
-              form,
-              approach: kioskConfig.kioskTablet ? 'tablet' : 'web',
-              urgency: 'non-urgent',
-            });
-            const submitRes = await fetch('/api/remote-vault/public-inbox/submit', {
-              method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({
-                vaultId: kioskConfig.vaultId,
-                pk: kioskConfig.publicKeyCompact,
-                envelope,
-              }),
-              signal: AbortSignal.timeout(8000),
-            });
-            if (submitRes.ok) {
-              const submitJson = await submitRes.json().catch(() => null);
-              if (submitJson?.ok) {
-                return {
-                  ok: true,
-                  kind: 'vault-inbox-direct',
-                  deliveredOnline: true,
-                  pharmacyName: kioskConfig.pharmacyName,
-                  caseCode: submissionId.slice(0, 6).toUpperCase(),
-                  payload,
-                  url,
-                  matrix,
-                  kioskTablet: Boolean(kioskConfig.kioskTablet),
-                };
-              }
+          if (submitRes.ok) {
+            const submitJson = await submitRes.json().catch(() => null);
+            if (submitJson?.ok) {
+              return {
+                ok: true,
+                kind: 'vault-inbox-direct',
+                deliveredOnline: true,
+                pharmacyName: kioskConfig.pharmacyName,
+                caseCode: submissionId.slice(0, 6).toUpperCase(),
+                payload,
+                url,
+                matrix: null,
+                buildQrMatrix: async () => {
+                  const { qrMatrixAuto } = await import('/relay/v1/qr.js');
+                  return qrMatrixAuto(url).rows;
+                },
+                kioskTablet: Boolean(kioskConfig.kioskTablet),
+              };
             }
           }
         } catch {
           // Offline, timeout, or unconfigured server: fall back seamlessly to offline PSV1: QR.
         }
+      } else {
+        payload = await encodeVaultQr(form, recipientPublicJwk, kioskConfig.vaultId, { submissionId });
+        url = `${location.origin}/remise#v=${payload}`;
       }
+      const { qrMatrixAuto } = await import('/relay/v1/qr.js');
+      const matrix = qrMatrixAuto(url).rows;
       return {
         ok: true,
         kind: 'vault-qr',

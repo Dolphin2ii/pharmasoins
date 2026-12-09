@@ -13,6 +13,7 @@ import {
   readBoundedJsonWithSize,
   releaseDurableRateLimit,
   takeDurableRateLimit,
+  takeDurableRateLimits,
 } from './pages-guard.mjs';
 
 const VAULT_ID_RE = /^[a-f0-9]{32}$/;
@@ -225,6 +226,18 @@ function jsonError(status, code, extra = {}, headers = {}) {
   return apiJson(status, { ok: false, code, ...extra }, headers);
 }
 
+async function checkRateLimitBatch(env, checks, now) {
+  const limits = await takeDurableRateLimits(env, checks, { now });
+  const blocked = limits.find((l) => !l.allowed);
+  return blocked ? jsonError(429, 'rate-limited', { retryAfterSec: blocked.retryAfterSec }) : null;
+}
+
+async function rejectWithIpRateLimit(env, bucketName, ip, { limit, windowMs, now }, status, code) {
+  const ipLimit = await takeDurableRateLimit(env, bucketName, ip, { limit, windowMs, now });
+  if (!ipLimit.allowed) return jsonError(429, 'rate-limited', { retryAfterSec: ipLimit.retryAfterSec });
+  return jsonError(status, code);
+}
+
 function pad32Bytes(bytes) {
   if (bytes.length === 32) return bytes;
   const out = new Uint8Array(32);
@@ -346,11 +359,13 @@ export function createMemoryRemoteVaultStore() {
       const row = blobs.get(blobCompositeKey(vaultId, blobKey));
       return row ? structuredClone(row) : null;
     },
-    async listBlobs({ vaultId, kind }) {
+    async listBlobs({ vaultId, kind, includePayload = false }) {
       const out = [];
       for (const row of blobs.values()) {
         if (row.vaultId === vaultId && (!kind || row.kind === kind)) {
-          out.push({ blobKey: row.blobKey, kind: row.kind, updatedAt: row.updatedAt });
+          out.push(includePayload
+            ? { blobKey: row.blobKey, kind: row.kind, updatedAt: row.updatedAt, payload: row.payload }
+            : { blobKey: row.blobKey, kind: row.kind, updatedAt: row.updatedAt });
         }
       }
       out.sort((a, b) => a.blobKey.localeCompare(b.blobKey));
@@ -533,14 +548,21 @@ export function createFsRemoteVaultStore(dir, deps = {}) {
         return null;
       }
     },
-    async listBlobs({ vaultId, kind }) {
+    async listBlobs({ vaultId, kind, includePayload = false }) {
       const vaultDir = path.join(blobsRoot, vaultId);
       const out = [];
       const addIfExists = (blobKey, k, file) => {
         if (fs.existsSync(file)) {
           let updatedAt = 0;
-          try { updatedAt = JSON.parse(fs.readFileSync(file, 'utf8')).updatedAt ?? 0; } catch { /* ignore */ }
-          out.push({ blobKey, kind: k, updatedAt });
+          let payload = null;
+          try {
+            const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+            updatedAt = parsed?.updatedAt ?? 0;
+            if (includePayload) payload = parsed?.payload ?? null;
+          } catch { /* ignore */ }
+          out.push(includePayload
+            ? { blobKey, kind: k, updatedAt, payload }
+            : { blobKey, kind: k, updatedAt });
         }
       };
       if (!kind || kind === 'meta') addIfExists('meta', 'meta', path.join(vaultDir, 'meta.json'));
@@ -756,15 +778,18 @@ export function createD1RemoteVaultStore(db, r2Bucket = null) {
       }
       return { blobKey: row.blob_key, kind: row.kind, payload, updatedAt: Number(row.updated_at ?? 0) };
     },
-    async listBlobs({ vaultId, kind }) {
+    async listBlobs({ vaultId, kind, includePayload = false }) {
+      const cols = includePayload ? 'blob_key, kind, payload, updated_at' : 'blob_key, kind, updated_at';
       const stmt = kind
-        ? db.prepare('SELECT blob_key, kind, updated_at FROM remote_vault_blobs WHERE vault_id = ? AND kind = ? ORDER BY blob_key ASC')
+        ? db.prepare(`SELECT ${cols} FROM remote_vault_blobs WHERE vault_id = ? AND kind = ? ORDER BY blob_key ASC`)
           .bind(vaultId, kind)
-        : db.prepare('SELECT blob_key, kind, updated_at FROM remote_vault_blobs WHERE vault_id = ? ORDER BY blob_key ASC')
+        : db.prepare(`SELECT ${cols} FROM remote_vault_blobs WHERE vault_id = ? ORDER BY blob_key ASC`)
           .bind(vaultId);
       const res = await stmt.all();
       const rows = Array.isArray(res?.results) ? res.results : [];
-      return rows.map((row) => ({ blobKey: row.blob_key, kind: row.kind, updatedAt: Number(row.updated_at ?? 0) }));
+      return rows.map((row) => (includePayload
+        ? { blobKey: row.blob_key, kind: row.kind, payload: row.payload ?? null, updatedAt: Number(row.updated_at ?? 0) }
+        : { blobKey: row.blob_key, kind: row.kind, updatedAt: Number(row.updated_at ?? 0) }));
     },
     async deleteBlob({ vaultId, blobKey }) {
       await db.prepare('DELETE FROM remote_vault_blobs WHERE vault_id = ? AND blob_key = ?').bind(vaultId, blobKey).run();
@@ -885,24 +910,33 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
     };
 
     if (sub === '/public-inbox/submit' && method === 'POST') {
-      const ipLimit = await takeDurableRateLimit(env, 'pubinbox-submit-ip', ip, { limit: 20, windowMs: 10 * 60_000, now });
-      if (!ipLimit.allowed) return jsonError(429, 'rate-limited', { retryAfterSec: ipLimit.retryAfterSec });
+      const ipOpts = { limit: 20, windowMs: 10 * 60_000, now };
       let body;
       try { ({ data: body } = await readBoundedJsonWithSize(request, MAX_PUBLIC_INBOX_BODY)); } catch (err) {
-        return jsonError(err?.message === 'body-too-large' ? 413 : 400, err?.message || 'body-invalid');
+        return rejectWithIpRateLimit(
+          env,
+          'pubinbox-submit-ip',
+          ip,
+          ipOpts,
+          err?.message === 'body-too-large' ? 413 : 400,
+          err?.message || 'body-invalid',
+        );
       }
       if (!isPlainObject(body) || Object.keys(body).some((k) => k !== 'vaultId' && k !== 'pk' && k !== 'envelope')) {
-        return jsonError(400, 'body-invalid');
+        return rejectWithIpRateLimit(env, 'pubinbox-submit-ip', ip, ipOpts, 400, 'body-invalid');
       }
       const vaultId = String(body.vaultId ?? '').trim();
       let pkInfo;
       try {
         pkInfo = await parseAndValidateCompactP256(vaultId, body.pk);
       } catch (err) {
-        return jsonError(400, err?.message || 'pk-invalid');
+        return rejectWithIpRateLimit(env, 'pubinbox-submit-ip', ip, ipOpts, 400, err?.message || 'pk-invalid');
       }
-      const mboxLimit = await takeDurableRateLimit(env, 'pubinbox-submit-mailbox', pkInfo.mailboxId, { limit: 60, windowMs: 60 * 60_000, now });
-      if (!mboxLimit.allowed) return jsonError(429, 'rate-limited', { retryAfterSec: mboxLimit.retryAfterSec });
+      const rateErr = await checkRateLimitBatch(env, [
+        { bucketName: 'pubinbox-submit-ip', key: ip, limit: 20, windowMs: 10 * 60_000 },
+        { bucketName: 'pubinbox-submit-mailbox', key: pkInfo.mailboxId, limit: 60, windowMs: 60 * 60_000 },
+      ], now);
+      if (rateErr) return rateErr;
 
       const envelope = body.envelope;
       const envErr = validateCipherBlob(envelope, 'inbox');
@@ -961,21 +995,30 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
     }
 
     if (sub === '/public-inbox/challenge' && method === 'POST') {
-      const ipLimit = await takeDurableRateLimit(env, 'pubinbox-chal-ip', ip, { limit: 30, windowMs: 10 * 60_000, now });
-      if (!ipLimit.allowed) return jsonError(429, 'rate-limited', { retryAfterSec: ipLimit.retryAfterSec });
+      const ipOpts = { limit: 30, windowMs: 10 * 60_000, now };
       let body;
       try { ({ data: body } = await readBoundedJsonWithSize(request, MAX_SMALL_BODY)); } catch (err) {
-        return jsonError(err?.message === 'body-too-large' ? 413 : 400, err?.message || 'body-invalid');
+        return rejectWithIpRateLimit(
+          env,
+          'pubinbox-chal-ip',
+          ip,
+          ipOpts,
+          err?.message === 'body-too-large' ? 413 : 400,
+          err?.message || 'body-invalid',
+        );
       }
       const vaultId = String(body?.vaultId ?? '').trim();
       let pkInfo;
       try {
         pkInfo = await parseAndValidateCompactP256(vaultId, body?.pk);
       } catch (err) {
-        return jsonError(400, err?.message || 'pk-invalid');
+        return rejectWithIpRateLimit(env, 'pubinbox-chal-ip', ip, ipOpts, 400, err?.message || 'pk-invalid');
       }
-      const mboxLimit = await takeDurableRateLimit(env, 'pubinbox-chal-mailbox', pkInfo.mailboxId, { limit: 30, windowMs: 10 * 60_000, now });
-      if (!mboxLimit.allowed) return jsonError(429, 'rate-limited', { retryAfterSec: mboxLimit.retryAfterSec });
+      const rateErr = await checkRateLimitBatch(env, [
+        { bucketName: 'pubinbox-chal-ip', key: ip, limit: 30, windowMs: 10 * 60_000 },
+        { bucketName: 'pubinbox-chal-mailbox', key: pkInfo.mailboxId, limit: 30, windowMs: 10 * 60_000 },
+      ], now);
+      if (rateErr) return rateErr;
 
       const existingChals = await store.listBlobs({ vaultId: pkInfo.mailboxId, kind: 'public_inbox_challenge' });
       const chalCutoff = now - PUBLIC_INBOX_CHALLENGE_TTL_MS;
@@ -1057,18 +1100,32 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
     if (sub === '/public-inbox/messages' && method === 'GET') {
       const sess = await resolvePublicInboxSession();
       if (!sess) return jsonError(401, 'unauthorized');
-      const rows = await store.listBlobs({ vaultId: sess.mailboxId, kind: 'public_inbox' });
+      const includeEnvelopes = url.searchParams.get('include') === 'envelopes';
+      const rows = await store.listBlobs({
+        vaultId: sess.mailboxId,
+        kind: 'public_inbox',
+        includePayload: includeEnvelopes,
+      });
       const expiryCutoff = now - PUBLIC_INBOX_TTL_MS;
       const files = [];
+      const messages = includeEnvelopes ? [] : null;
       for (const row of rows) {
         if (Number(row.updatedAt ?? 0) < expiryCutoff) {
           await store.deleteBlob({ vaultId: sess.mailboxId, blobKey: row.blobKey });
           continue;
         }
         const name = parseBlobListKey(row.blobKey, 'pubinbox:');
-        if (name) files.push(name);
+        if (!name) continue;
+        files.push(name);
+        if (includeEnvelopes && typeof row.payload === 'string' && row.payload) {
+          let envelope = null;
+          try { envelope = JSON.parse(row.payload); } catch { envelope = null; }
+          if (isPlainObject(envelope)) {
+            messages.push({ file: name, envelope });
+          }
+        }
       }
-      return apiJson(200, { ok: true, files });
+      return apiJson(200, includeEnvelopes ? { ok: true, files, messages } : { ok: true, files });
     }
 
     const pubMsgMatch = /^\/public-inbox\/messages\/([A-Za-z0-9._-]+\.(?:enc|json))$/.exec(sub);
