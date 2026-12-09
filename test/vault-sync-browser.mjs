@@ -96,6 +96,10 @@ try {
     await page.locator('#stage-next').click();
     await page.locator('#storage-consent').check();
     await page.locator('#handoff-submit').click();
+    await page.waitForFunction(() => !document.getElementById('qr-result')?.hidden || !document.getElementById('direct-sent-box')?.hidden);
+    if (await page.locator('#direct-backup-qr-toggle').isVisible()) {
+      await page.locator('#direct-backup-qr-toggle').click();
+    }
     await page.locator('#qr-result').waitFor({ state: 'visible' });
     if (expectPin) await page.locator('#handoff-pin-box').waitFor({ state: 'visible' });
   }

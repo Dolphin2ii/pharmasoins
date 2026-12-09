@@ -33,7 +33,7 @@ const HEX_32 = /^[a-f0-9]{32}$/;
 const PK_COMPACT = /^(?:[A-Za-z0-9_-]{8,128}\.[A-Za-z0-9_-]{8,128}|[A-Za-z0-9_-]{8,128})$/;
 const FORMULAIRE_QUERY_KEYS = new Set(['pharmacy', 'lang', 'l']);
 const SHORT_QUERY_KEYS = new Set(['l', 'lang', 'c']);
-const QR_HASH_KEYS = new Set(['mode', 'patient', 'v', 'pk', 'pn']);
+const QR_HASH_KEYS = new Set(['mode', 'patient', 'v', 'pk', 'pn', 'offline']);
 
 const DEST_COOLDOWN_MS = 60_000;
 const DEST_WINDOW_MS = 15 * 60_000;
@@ -114,6 +114,7 @@ function validWaitingRoomHash(rawHash) {
     const pn = hashParams.get('pn') ?? '';
     if (!pn || pn.length > 160 || /[\u0000-\u001f\u007f]/.test(pn)) return false;
   }
+  if (hashParams.has('offline') && hashParams.get('offline') !== '1') return false;
   return true;
 }
 

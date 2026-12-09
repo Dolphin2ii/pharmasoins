@@ -37,10 +37,12 @@ const RECEIPT_EXTRA = {
     directSentHeading: 'Demande transmise directement à la pharmacie',
     directSentNote: 'Votre dossier confidentiel a été transmis à {pharmacy}.',
     directSentCode: 'Référence : {code}',
+    backupQrShow: 'Afficher le code QR de secours',
+    backupQrHide: 'Masquer le code QR de secours',
     pinQrHeading: 'Présentez ce code QR et le code d’accès au comptoir',
     vaultQrHeading: 'Présentez ce code QR au comptoir',
     pinQrExpiry: 'Le code d’accès est valide 7 jours et doit être conservé séparément de l’image.',
-    vaultQrExpiry: 'Pour {pharmacy}.',
+    vaultQrExpiry: 'Votre demande est chiffrée hors ligne sur votre appareil pour {pharmacy} et n’a pas encore été envoyée. Présentez ce code QR au comptoir pour qu’il soit balayé.',
     defaultPharmacy: 'votre pharmacie',
     copyEncrypted: 'Copier le code chiffré',
     copiedEncrypted: 'Code chiffré copié.',
@@ -49,10 +51,12 @@ const RECEIPT_EXTRA = {
     directSentHeading: 'Request sent directly to your pharmacy',
     directSentNote: 'Your confidential dossier was delivered to {pharmacy}.',
     directSentCode: 'Reference: {code}',
+    backupQrShow: 'Show backup QR code',
+    backupQrHide: 'Hide backup QR code',
     pinQrHeading: 'Present this QR code and the access code at the counter',
     vaultQrHeading: 'Present this QR code at the counter',
     pinQrExpiry: 'The access code is valid for 7 days and must be kept separately from the image.',
-    vaultQrExpiry: 'For {pharmacy}.',
+    vaultQrExpiry: 'Your form is encrypted offline on this device for {pharmacy} and has not been transmitted yet. Show this QR code at the counter to be scanned.',
     defaultPharmacy: 'your pharmacy',
     copyEncrypted: 'Copy encrypted code',
     copiedEncrypted: 'Encrypted code copied.',
@@ -61,10 +65,12 @@ const RECEIPT_EXTRA = {
     directSentHeading: 'Yêu cầu đã được gửi trực tiếp đến nhà thuốc',
     directSentNote: 'Hồ sơ bảo mật của bạn đã được chuyển đến {pharmacy}.',
     directSentCode: 'Mã tham chiếu: {code}',
+    backupQrShow: 'Hiện mã QR dự phòng',
+    backupQrHide: 'Ẩn mã QR dự phòng',
     pinQrHeading: 'Xuất trình mã QR và mã truy cập này tại quầy',
     vaultQrHeading: 'Xuất trình mã QR này tại quầy',
     pinQrExpiry: 'Mã truy cập có hiệu lực 7 ngày và phải được giữ riêng khỏi hình ảnh.',
-    vaultQrExpiry: 'Dành cho {pharmacy}.',
+    vaultQrExpiry: 'Biểu mẫu của bạn đã được mã hóa ngoại tuyến trên thiết bị cho {pharmacy} và chưa được gửi đi. Hãy xuất trình mã QR này tại quầy để quét.',
     defaultPharmacy: 'nhà thuốc của bạn',
     copyEncrypted: 'Sao chép mã đã mã hóa',
     copiedEncrypted: 'Đã sao chép mã đã mã hóa.',
@@ -73,10 +79,12 @@ const RECEIPT_EXTRA = {
     directSentHeading: 'Solicitud enviada directamente a la farmacia',
     directSentNote: 'Su expediente confidencial se ha enviado a {pharmacy}.',
     directSentCode: 'Referencia: {code}',
+    backupQrShow: 'Mostrar el código QR de respaldo',
+    backupQrHide: 'Ocultar el código QR de respaldo',
     pinQrHeading: 'Presente este código QR y el código de acceso en el mostrador',
     vaultQrHeading: 'Presente este código QR en el mostrador',
     pinQrExpiry: 'El código de acceso es válido durante 7 días y debe conservarse por separado de la imagen.',
-    vaultQrExpiry: 'Para {pharmacy}.',
+    vaultQrExpiry: 'Su formulario está cifrado sin conexión en su dispositivo para {pharmacy} y aún no se ha enviado. Muestre este código QR en el mostrador para escanearlo.',
     defaultPharmacy: 'su farmacia',
     copyEncrypted: 'Copiar código cifrado',
     copiedEncrypted: 'Código cifrado copiado.',
@@ -85,10 +93,12 @@ const RECEIPT_EXTRA = {
     directSentHeading: 'Το αίτημα στάλθηκε απευθείας στο φαρμακείο',
     directSentNote: 'Ο εμπιστευτικός σας φάκελος διαβιβάστηκε στο {pharmacy}.',
     directSentCode: 'Αναφορά: {code}',
+    backupQrShow: 'Εμφάνιση εφεδρικού κωδικού QR',
+    backupQrHide: 'Απόκρυψη εφεδρικού κωδικού QR',
     pinQrHeading: 'Παρουσιάστε αυτόν τον κωδικό QR και τον κωδικό πρόσβασης στο ταμείο',
     vaultQrHeading: 'Παρουσιάστε αυτόν τον κωδικό QR στο ταμείο',
     pinQrExpiry: 'Ο κωδικός πρόσβασης ισχύει για 7 ημέρες και πρέπει να φυλάσσεται χωριστά από την εικόνα.',
-    vaultQrExpiry: 'Για {pharmacy}.',
+    vaultQrExpiry: 'Η αίτησή σας έχει κρυπτογραφηθεί εκτός σύνδεσης στη συσκευή σας για {pharmacy} και δεν έχει σταλεί ακόμη. Δείξτε αυτόν τον κωδικό QR στο ταμείο για σάρωση.',
     defaultPharmacy: 'το φαρμακείο σας',
     copyEncrypted: 'Αντιγραφή κρυπτογραφημένου κωδικού',
     copiedEncrypted: 'Ο κρυπτογραφημένος κωδικός αντιγράφηκε.',
@@ -97,10 +107,12 @@ const RECEIPT_EXTRA = {
     directSentHeading: 'Richiesta inviata direttamente alla farmacia',
     directSentNote: 'Il suo fascicolo riservato è stato trasmesso a {pharmacy}.',
     directSentCode: 'Riferimento: {code}',
+    backupQrShow: 'Mostra il codice QR di riserva',
+    backupQrHide: 'Nascondi il codice QR di riserva',
     pinQrHeading: 'Presenti questo codice QR e il codice di accesso al banco',
     vaultQrHeading: 'Presenti questo codice QR al banco',
     pinQrExpiry: 'Il codice di accesso è valido 7 giorni e deve essere conservato separatamente dall’immagine.',
-    vaultQrExpiry: 'Per {pharmacy}.',
+    vaultQrExpiry: 'Il modulo è cifrato offline sul dispositivo per {pharmacy} e non è stato ancora inviato. Mostri questo codice QR al banco per la scansione.',
     defaultPharmacy: 'la sua farmacia',
     copyEncrypted: 'Copia codice cifrato',
     copiedEncrypted: 'Codice cifrato copiato.',
@@ -109,10 +121,12 @@ const RECEIPT_EXTRA = {
     directSentHeading: '请求已直接发送至药房',
     directSentNote: '您的保密档案已发送至 {pharmacy}。',
     directSentCode: '参考编号：{code}',
+    backupQrShow: '显示备用二维码',
+    backupQrHide: '隐藏备用二维码',
     pinQrHeading: '请在柜台出示此二维码和访问码',
     vaultQrHeading: '请在柜台出示此二维码',
     pinQrExpiry: '访问码有效期为 7 天，请与图片分开保存。',
-    vaultQrExpiry: '致 {pharmacy}。',
+    vaultQrExpiry: '您的表格已在本地设备中为 {pharmacy} 加密，尚未在线发送。请到柜台出示此二维码供扫描。',
     defaultPharmacy: '您的药房',
     copyEncrypted: '复制加密代码',
     copiedEncrypted: '加密代码已复制。',
@@ -121,10 +135,12 @@ const RECEIPT_EXTRA = {
     directSentHeading: '請求已直接傳送至藥局',
     directSentNote: '您的機密檔案已傳送至 {pharmacy}。',
     directSentCode: '參考編號：{code}',
+    backupQrShow: '顯示備用 QR 碼',
+    backupQrHide: '隱藏備用 QR 碼',
     pinQrHeading: '請在櫃台出示此 QR 碼和存取碼',
     vaultQrHeading: '請在櫃台出示此 QR 碼',
     pinQrExpiry: '存取碼有效期為 7 天，請與圖片分開保存。',
-    vaultQrExpiry: '致 {pharmacy}。',
+    vaultQrExpiry: '您的表單已在本機裝置為 {pharmacy} 加密，尚未線上傳送。請至櫃台出示此 QR 碼掃描。',
     defaultPharmacy: '您的藥局',
     copyEncrypted: '複製加密代碼',
     copiedEncrypted: '加密代碼已複製。',
@@ -480,6 +496,7 @@ export function bindHandoff({
   let previousPayload;
   let attempt;
   let receipt;
+  let backupQrVisible = false;
   let failed = false;
   let customFailure = '';
   let pharmacies = [];
@@ -539,9 +556,52 @@ export function bindHandoff({
       if ($('handoff-pin-box')) $('handoff-pin-box').hidden = true;
       if ($('kiosk-sent-box')) $('kiosk-sent-box').hidden = true;
       if ($('direct-sent-box')) $('direct-sent-box').hidden = true;
+      if ($('direct-backup-qr-toggle')) $('direct-backup-qr-toggle').hidden = true;
       if ($('kiosk-qr-actions')) $('kiosk-qr-actions').hidden = true;
       if ($('handoff-link-row')) $('handoff-link-row').hidden = false;
-      if (receipt.directPharmacy) {
+      if (receipt.kind === 'vault-inbox-direct') {
+        const extra = extraText(locale);
+        $('handoff-heading').textContent = extra.directSentHeading;
+        $('callback-receipt').hidden = true;
+        $('callback-unscheduled').hidden = true;
+        $('receipt-fallback').hidden = true;
+        $('handoff-updated').hidden = true;
+        if ($('handoff-email-box')) $('handoff-email-box').hidden = true;
+        if ($('receipt-patient-actions')) $('receipt-patient-actions').hidden = true;
+        if ($('direct-sent-title')) $('direct-sent-title').textContent = extra.directSentHeading;
+        if ($('direct-sent-box')) {
+          $('direct-sent-box').hidden = false;
+          if ($('direct-sent-note')) {
+            $('direct-sent-note').textContent = extra.directSentNote
+              .replace('{pharmacy}', receipt.pharmacyName || extra.defaultPharmacy);
+          }
+          if ($('direct-sent-code')) {
+            $('direct-sent-code').textContent = receipt.caseCode
+              ? extra.directSentCode.replace('{code}', receipt.caseCode)
+              : '';
+          }
+        }
+        const toggleBtn = $('direct-backup-qr-toggle');
+        if (toggleBtn && receipt.matrix) {
+          toggleBtn.hidden = false;
+          toggleBtn.textContent = backupQrVisible ? extra.backupQrHide : extra.backupQrShow;
+        }
+        if (receipt.matrix) {
+          $('receipt-qr-expiry').textContent = extra.vaultQrExpiry
+            .replace('{pharmacy}', receipt.pharmacyName || extra.defaultPharmacy);
+          $('qr-result').hidden = !backupQrVisible;
+          if ($('handoff-link-row')) $('handoff-link-row').hidden = true;
+          if ($('handoff-download-qr')) $('handoff-download-qr').hidden = Boolean(receipt.kioskTablet);
+          if ($('handoff-copy')) $('handoff-copy').hidden = Boolean(receipt.kioskTablet);
+          if ($('handoff-link-label')) $('handoff-link-label').textContent = copy.linkLabel;
+          $('handoff-qr').setAttribute('aria-label', copy.qrLabel);
+          $('handoff-copy').textContent = receipt.url ? copy.copyLink : extra.copyEncrypted;
+          drawHandoff($('handoff-qr'), receipt.matrix, { withLogo: false });
+        } else {
+          $('qr-result').hidden = true;
+        }
+        if ($('kiosk-qr-actions')) $('kiosk-qr-actions').hidden = !receipt.kioskTablet;
+      } else if (receipt.directPharmacy) {
         const dp = receipt.directPharmacy;
         const extra = extraText(locale);
         $('handoff-heading').textContent = extra.directSentHeading;
@@ -627,6 +687,7 @@ export function bindHandoff({
 
   function reset() {
     receipt = undefined;
+    backupQrVisible = false;
     previousPayload = undefined;
     attempt = undefined;
     failed = false;
@@ -647,6 +708,7 @@ export function bindHandoff({
     if ($('handoff-email-box')) $('handoff-email-box').hidden = true;
     if ($('kiosk-sent-box')) $('kiosk-sent-box').hidden = true;
     if ($('direct-sent-box')) $('direct-sent-box').hidden = true;
+    if ($('direct-backup-qr-toggle')) $('direct-backup-qr-toggle').hidden = true;
     if ($('kiosk-qr-actions')) $('kiosk-qr-actions').hidden = true;
     if ($('handoff-download-qr')) $('handoff-download-qr').hidden = true;
     if ($('handoff-copy')) $('handoff-copy').hidden = false;
@@ -710,6 +772,7 @@ export function bindHandoff({
     for (const id of duringSubmit) $(id).disabled = false;
     if (result?.ok) {
       receipt = result;
+      backupQrVisible = false;
       previousPayload = undefined;
       attempt = undefined;
       paint();
@@ -737,14 +800,19 @@ export function bindHandoff({
   });
   $('callback-confirm-submit').addEventListener('click', () => void submit('callback'));
   $('handoff-download-qr')?.addEventListener('click', () => {
-    const fileName = receipt?.kind === 'vault-qr' ? 'pharmasoins-comptoir-qr.png' : 'pharmasoins-demande-qr.png';
+    const isVaultQr = receipt?.kind === 'vault-qr' || receipt?.kind === 'vault-inbox-direct';
+    const fileName = isVaultQr ? 'pharmasoins-comptoir-qr.png' : 'pharmasoins-demande-qr.png';
     downloadQrPng($('handoff-qr'), fileName, {
       matrix: receipt?.matrix,
-      withLogo: receipt?.kind !== 'pin-qr' && receipt?.kind !== 'vault-qr',
+      withLogo: receipt?.kind !== 'pin-qr' && !isVaultQr,
       locale: document.documentElement.lang,
       expiryText: $('receipt-qr-expiry')?.textContent || '',
       hasPinSecret: receipt?.kind === 'pin-qr',
     });
+  });
+  $('direct-backup-qr-toggle')?.addEventListener('click', () => {
+    backupQrVisible = !backupQrVisible;
+    paint();
   });
   $('handoff-copy').addEventListener('click', async () => {
     try {

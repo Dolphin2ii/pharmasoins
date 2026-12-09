@@ -842,7 +842,7 @@ function swapAsciiCase(value) {
  * Self-contained compressed + ECDH-encrypted QR payload (`PSV1:...`) addressed to a specific pharmacy vault.
  * Uses compact binary v2 framing (109-byte header + ciphertext) to avoid double base64url overhead.
  */
-export async function encodeVaultQr(form, recipientPublicJwk, vaultId, { ttlMs = PIN_QR_DEFAULT_TTL_MS, nowMs = Date.now() } = {}) {
+export async function encodeVaultQr(form, recipientPublicJwk, vaultId, { ttlMs = PIN_QR_DEFAULT_TTL_MS, nowMs = Date.now(), submissionId = null } = {}) {
   if (!TOKEN_32.test(vaultId ?? '')) throw new Error('vault-qr-invalid');
   const createdAt = new Date(nowMs).toISOString();
   const expiresAt = Number.isFinite(ttlMs) && ttlMs > 0
@@ -851,8 +851,10 @@ export async function encodeVaultQr(form, recipientPublicJwk, vaultId, { ttlMs =
   const compressed = await compressBytes(enc.encode(canonicalJson({ v: 1, createdAt, ...(expiresAt ? { expiresAt } : {}), form })));
   const recipient = publicJwk(recipientPublicJwk);
   const kid = await keyIdFor(recipient);
-  const sidBytes = randomBytes(16);
-  const sid = hex(sidBytes);
+  const cleanSid = typeof submissionId === 'string' ? submissionId.trim().toLowerCase() : '';
+  const hasExplicitSid = TOKEN_32.test(cleanSid);
+  const sidBytes = hasExplicitSid ? unhex(cleanSid) : randomBytes(16);
+  const sid = hasExplicitSid ? cleanSid : hex(sidBytes);
   const kidBytes = unhex(kid);
   const ephPair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
   const ephPriv = await crypto.subtle.exportKey('jwk', ephPair.privateKey);
@@ -1098,4 +1100,32 @@ export async function rotateVaultRecoveryKey(meta, currentSecret = '', iteration
   } finally {
     rawVmk.fill(0);
   }
+}
+
+/**
+ * Compute the deterministic zero-knowledge public-inbox mailbox identifier for a pharmacy's
+ * vaultId and ECDH P-256 compact public key.
+ */
+export async function computePublicInboxMailboxId(vaultId, compactPk) {
+  if (!TOKEN_32.test(vaultId ?? '')) throw new Error('vault-id-invalid');
+  const pub = decodePublicKeyCompact(compactPk);
+  const canonicalPk = `${pub.x}.${pub.y}`;
+  return `pub-${(await sha256Hex(`pubinbox|${vaultId}|${canonicalPk}`)).slice(0, 32)}`;
+}
+
+/**
+ * Compute an ECDH P-256 proof-of-possession authenticating a pharmacy's private key
+ * against an ephemeral server challenge without exposing the private key.
+ */
+export async function computePublicInboxProof(privateJwk, vaultId, compactPk, challengeId, serverEpkCompact) {
+  if (!TOKEN_32.test(vaultId ?? '')) throw new Error('vault-id-invalid');
+  if (typeof challengeId !== 'string' || !/^[a-f0-9]{16,64}$/.test(challengeId)) {
+    throw new Error('pubinbox-challenge-invalid');
+  }
+  const serverPubJwk = decodePublicKeyCompact(serverEpkCompact);
+  const privKey = await crypto.subtle.importKey('jwk', privateJwk, { name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
+  const pubKey = await crypto.subtle.importKey('jwk', serverPubJwk, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: pubKey }, privKey, 256);
+  const mailboxId = await computePublicInboxMailboxId(vaultId, compactPk);
+  return sha256Hex(`pop|${mailboxId}|${challengeId}|${hex(new Uint8Array(shared))}`);
 }

@@ -7,6 +7,7 @@ import { sendRemoteAccessCodeEmail, emailConfigured } from './consultation-email
 import {
   apiJson,
   clientIpFromRequest,
+  describeRateLimitBackend,
   isLoopbackHost,
   normalizeRateKey,
   readBoundedJsonWithSize,
@@ -15,6 +16,8 @@ import {
 } from './pages-guard.mjs';
 
 const VAULT_ID_RE = /^[a-f0-9]{32}$/;
+const PUBLIC_MAILBOX_RE = /^pub-[a-f0-9]{32}$/;
+const PUBLIC_CHAL_RE = /^[a-f0-9]{16,64}$/;
 const MONTH_DIR_RE = /^\d{4}-\d{2}$/;
 const SAFE_FILE_RE = /^[A-Za-z0-9._-]+\.(?:enc|json)$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -22,10 +25,15 @@ const CODE_RE = /^\d{6}$/;
 const HEX_64_RE = /^[a-f0-9]{64}$/;
 
 const MAX_SMALL_BODY = 256 * 1024;
+const MAX_PUBLIC_INBOX_BODY = 64 * 1024;
 const MAX_SNAPSHOT_BODY = 10 * 1024 * 1024;
 const CHALLENGE_TTL_MS = 15 * 60_000;
 const CHALLENGE_MAX_ATTEMPTS = 5;
 const SESSION_TTL_MS = 30 * 24 * 60 * 60_000;
+const PUBLIC_INBOX_TTL_MS = 24 * 60 * 60_000;
+const PUBLIC_INBOX_CHALLENGE_TTL_MS = 60_000;
+const PUBLIC_INBOX_SESSION_TTL_MS = 2 * 60 * 60_000;
+const PUBLIC_INBOX_MAX_PENDING = 100;
 const LOGIN_LOCKOUT_MS = 15 * 60_000;
 const LOGIN_MAX_FAILURES = 5;
 const SERVER_PBKDF2_ITERATIONS = 100_000;
@@ -33,6 +41,10 @@ const SERVER_PBKDF2_ITERATIONS = 100_000;
 const FORBIDDEN_PLAINTEXT_KEYS = new Set([
   'form', 'identity', 'answers', 'cases', 'followUps', 'openingHours', 'profile', 'auditLog', 'notes',
 ]);
+const PUBLIC_INBOX_ENVELOPE_KEYS = new Set([
+  'v', 'alg', 'vaultId', 'submissionId', 'keyId', 'sentAt', 'ephemeral', 'iv', 'ct',
+]);
+const PUBLIC_INBOX_EPH_KEYS = new Set(['kty', 'crv', 'x', 'y']);
 
 const enc = new TextEncoder();
 
@@ -213,6 +225,46 @@ function jsonError(status, code, extra = {}, headers = {}) {
   return apiJson(status, { ok: false, code, ...extra }, headers);
 }
 
+function pad32Bytes(bytes) {
+  if (bytes.length === 32) return bytes;
+  const out = new Uint8Array(32);
+  out.set(bytes, 32 - bytes.length);
+  return out;
+}
+
+async function parseAndValidateCompactP256(vaultId, compactPk) {
+  if (!VAULT_ID_RE.test(String(vaultId ?? ''))) throw new Error('vault-id-invalid');
+  if (typeof compactPk !== 'string') throw new Error('pk-invalid');
+  const parts = compactPk.trim().split('.');
+  if (parts.length !== 2 || !/^[A-Za-z0-9_-]{30,64}$/.test(parts[0]) || !/^[A-Za-z0-9_-]{30,64}$/.test(parts[1])) {
+    throw new Error('pk-invalid');
+  }
+  let rawX;
+  let rawY;
+  try {
+    rawX = fromBase64Url(parts[0]);
+    rawY = fromBase64Url(parts[1]);
+  } catch {
+    throw new Error('pk-invalid');
+  }
+  if (rawX.length === 0 || rawX.length > 32 || rawY.length === 0 || rawY.length > 32) {
+    throw new Error('pk-invalid');
+  }
+  const x = rawX.length === 32 ? parts[0] : toBase64Url(pad32Bytes(rawX));
+  const y = rawY.length === 32 ? parts[1] : toBase64Url(pad32Bytes(rawY));
+  const jwk = { kty: 'EC', crv: 'P-256', x, y };
+  let publicKey;
+  try {
+    publicKey = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDH', namedCurve: 'P-256' }, true, []);
+  } catch {
+    throw new Error('pk-invalid');
+  }
+  const canonicalPk = `${x}.${y}`;
+  const keyId = (await sha256Hex(JSON.stringify({ crv: 'P-256', kty: 'EC', x, y }))).slice(0, 32);
+  const mailboxId = `pub-${(await sha256Hex(`pubinbox|${vaultId}|${canonicalPk}`)).slice(0, 32)}`;
+  return { jwk, publicKey, canonicalPk, keyId, mailboxId };
+}
+
 /**
  * In-memory zero-knowledge remote vault store for isolated unit tests.
  */
@@ -359,8 +411,9 @@ export function createFsRemoteVaultStore(dir, deps = {}) {
   };
 
   const resolveBlobFile = (vaultId, blobKey) => {
-    if (!VAULT_ID_RE.test(String(vaultId ?? ''))) throw new Error('vault-id-invalid');
-    const vaultDir = path.join(blobsRoot, vaultId);
+    const cleanId = String(vaultId ?? '');
+    if (!VAULT_ID_RE.test(cleanId) && !PUBLIC_MAILBOX_RE.test(cleanId)) throw new Error('vault-id-invalid');
+    const vaultDir = path.join(blobsRoot, cleanId);
     if (blobKey === 'meta') return path.join(vaultDir, 'meta.json');
     if (blobKey === 'snapshot') return path.join(vaultDir, 'snapshot.json');
     if (blobKey.startsWith('event:')) {
@@ -375,6 +428,16 @@ export function createFsRemoteVaultStore(dir, deps = {}) {
       const name = blobKey.slice('inbox:'.length);
       if (!SAFE_FILE_RE.test(name) || name.includes('..')) throw new Error('blob-key-invalid');
       return path.join(vaultDir, 'inbox', name);
+    }
+    if (blobKey.startsWith('pubinbox:')) {
+      const name = blobKey.slice('pubinbox:'.length);
+      if (!SAFE_FILE_RE.test(name) || name.includes('..')) throw new Error('blob-key-invalid');
+      return path.join(vaultDir, 'pubinbox', name);
+    }
+    if (blobKey.startsWith('pubchal:')) {
+      const id = blobKey.slice('pubchal:'.length);
+      if (!PUBLIC_CHAL_RE.test(id)) throw new Error('blob-key-invalid');
+      return path.join(vaultDir, 'pubchal', `${id}.json`);
     }
     throw new Error('blob-key-invalid');
   };
@@ -501,6 +564,26 @@ export function createFsRemoteVaultStore(dir, deps = {}) {
           for (const f of fs.readdirSync(inDir)) {
             if (!SAFE_FILE_RE.test(f)) continue;
             addIfExists(`inbox:${f}`, 'inbox', path.join(inDir, f));
+          }
+        }
+      }
+      if (!kind || kind === 'public_inbox') {
+        const pubInDir = path.join(vaultDir, 'pubinbox');
+        if (fs.existsSync(pubInDir)) {
+          for (const f of fs.readdirSync(pubInDir)) {
+            if (!SAFE_FILE_RE.test(f)) continue;
+            addIfExists(`pubinbox:${f}`, 'public_inbox', path.join(pubInDir, f));
+          }
+        }
+      }
+      if (!kind || kind === 'public_inbox_challenge') {
+        const pubChalDir = path.join(vaultDir, 'pubchal');
+        if (fs.existsSync(pubChalDir)) {
+          for (const f of fs.readdirSync(pubChalDir)) {
+            if (!f.endsWith('.json')) continue;
+            const id = f.slice(0, -5);
+            if (!PUBLIC_CHAL_RE.test(id)) continue;
+            addIfExists(`pubchal:${id}`, 'public_inbox_challenge', path.join(pubChalDir, f));
           }
         }
       }
@@ -735,6 +818,7 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
       if (session) await store.deleteSession(sessionHash);
       return null;
     }
+    if (!VAULT_ID_RE.test(session.vaultId)) return null;
     const account = await store.getAccountByVaultId(session.vaultId);
     if (!account) {
       await store.deleteSession(sessionHash);
@@ -775,6 +859,244 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
   const pepper = resolvePepper(env);
   const ip = clientIpFromRequest(request);
   const now = Date.now();
+  const loopback = isLoopbackHost(url.hostname);
+
+  if (sub === '/public-inbox' || sub.startsWith('/public-inbox/')) {
+    if ((method === 'POST' || method === 'DELETE') && !loopback && reqOrigin !== allowedOrigin) {
+      return jsonError(403, 'origin-refused');
+    }
+    if (!loopback && env?.CONSULTATION_PHARMACY_MODE !== 'isolated-fixtures'
+        && describeRateLimitBackend(env) === 'memory') {
+      return jsonError(503, 'rate-limit-backend-required');
+    }
+
+    const resolvePublicInboxSession = async () => {
+      const rawToken = String(request.headers.get('x-ps-inbox-token') ?? '').trim();
+      if (!HEX_64_RE.test(rawToken)) return null;
+      const sessionHash = await sha256Hex(`pubinbox-sess|${rawToken}`);
+      const session = await store.getSession(sessionHash);
+      if (!session || !PUBLIC_MAILBOX_RE.test(String(session.vaultId ?? '')) || session.expiresAt <= now) {
+        if (session && PUBLIC_MAILBOX_RE.test(String(session.vaultId ?? ''))) {
+          await store.deleteSession(sessionHash);
+        }
+        return null;
+      }
+      return { mailboxId: session.vaultId };
+    };
+
+    if (sub === '/public-inbox/submit' && method === 'POST') {
+      const ipLimit = await takeDurableRateLimit(env, 'pubinbox-submit-ip', ip, { limit: 20, windowMs: 10 * 60_000, now });
+      if (!ipLimit.allowed) return jsonError(429, 'rate-limited', { retryAfterSec: ipLimit.retryAfterSec });
+      let body;
+      try { ({ data: body } = await readBoundedJsonWithSize(request, MAX_PUBLIC_INBOX_BODY)); } catch (err) {
+        return jsonError(err?.message === 'body-too-large' ? 413 : 400, err?.message || 'body-invalid');
+      }
+      if (!isPlainObject(body) || Object.keys(body).some((k) => k !== 'vaultId' && k !== 'pk' && k !== 'envelope')) {
+        return jsonError(400, 'body-invalid');
+      }
+      const vaultId = String(body.vaultId ?? '').trim();
+      let pkInfo;
+      try {
+        pkInfo = await parseAndValidateCompactP256(vaultId, body.pk);
+      } catch (err) {
+        return jsonError(400, err?.message || 'pk-invalid');
+      }
+      const mboxLimit = await takeDurableRateLimit(env, 'pubinbox-submit-mailbox', pkInfo.mailboxId, { limit: 60, windowMs: 60 * 60_000, now });
+      if (!mboxLimit.allowed) return jsonError(429, 'rate-limited', { retryAfterSec: mboxLimit.retryAfterSec });
+
+      const envelope = body.envelope;
+      const envErr = validateCipherBlob(envelope, 'inbox');
+      if (envErr) return jsonError(400, envErr);
+      if (Object.keys(envelope).some((k) => !PUBLIC_INBOX_ENVELOPE_KEYS.has(k))
+          || envelope.vaultId !== vaultId
+          || typeof envelope.submissionId !== 'string'
+          || !PUBLIC_CHAL_RE.test(envelope.submissionId)
+          || envelope.keyId !== pkInfo.keyId
+          || !isPlainObject(envelope.ephemeral)
+          || Object.keys(envelope.ephemeral).some((k) => !PUBLIC_INBOX_EPH_KEYS.has(k))
+          || envelope.ephemeral.kty !== 'EC'
+          || envelope.ephemeral.crv !== 'P-256'
+          || typeof envelope.ephemeral.x !== 'string'
+          || typeof envelope.ephemeral.y !== 'string') {
+        return jsonError(400, 'inbox-invalid');
+      }
+      try {
+        await crypto.subtle.importKey(
+          'jwk',
+          { kty: 'EC', crv: 'P-256', x: envelope.ephemeral.x, y: envelope.ephemeral.y },
+          { name: 'ECDH', namedCurve: 'P-256' },
+          false,
+          [],
+        );
+      } catch {
+        return jsonError(400, 'inbox-invalid');
+      }
+
+      const existingRows = await store.listBlobs({ vaultId: pkInfo.mailboxId, kind: 'public_inbox' });
+      const expiryCutoff = now - PUBLIC_INBOX_TTL_MS;
+      let activeCount = 0;
+      for (const row of existingRows) {
+        if (Number(row.updatedAt ?? 0) < expiryCutoff) {
+          await store.deleteBlob({ vaultId: pkInfo.mailboxId, blobKey: row.blobKey });
+        } else {
+          activeCount += 1;
+        }
+      }
+      if (activeCount >= PUBLIC_INBOX_MAX_PENDING) {
+        return jsonError(429, 'inbox-full');
+      }
+      const blobKey = `pubinbox:${String(now).padStart(15, '0')}_${envelope.submissionId}.inbox.enc`;
+      await store.putBlob({
+        vaultId: pkInfo.mailboxId,
+        blobKey,
+        kind: 'public_inbox',
+        payloadText: JSON.stringify(envelope),
+        updatedAt: now,
+      });
+      return apiJson(201, {
+        ok: true,
+        submissionId: envelope.submissionId,
+        expiresAt: now + PUBLIC_INBOX_TTL_MS,
+      });
+    }
+
+    if (sub === '/public-inbox/challenge' && method === 'POST') {
+      const ipLimit = await takeDurableRateLimit(env, 'pubinbox-chal-ip', ip, { limit: 30, windowMs: 10 * 60_000, now });
+      if (!ipLimit.allowed) return jsonError(429, 'rate-limited', { retryAfterSec: ipLimit.retryAfterSec });
+      let body;
+      try { ({ data: body } = await readBoundedJsonWithSize(request, MAX_SMALL_BODY)); } catch (err) {
+        return jsonError(err?.message === 'body-too-large' ? 413 : 400, err?.message || 'body-invalid');
+      }
+      const vaultId = String(body?.vaultId ?? '').trim();
+      let pkInfo;
+      try {
+        pkInfo = await parseAndValidateCompactP256(vaultId, body?.pk);
+      } catch (err) {
+        return jsonError(400, err?.message || 'pk-invalid');
+      }
+      const mboxLimit = await takeDurableRateLimit(env, 'pubinbox-chal-mailbox', pkInfo.mailboxId, { limit: 30, windowMs: 10 * 60_000, now });
+      if (!mboxLimit.allowed) return jsonError(429, 'rate-limited', { retryAfterSec: mboxLimit.retryAfterSec });
+
+      const existingChals = await store.listBlobs({ vaultId: pkInfo.mailboxId, kind: 'public_inbox_challenge' });
+      const chalCutoff = now - PUBLIC_INBOX_CHALLENGE_TTL_MS;
+      const activeChals = [];
+      for (const row of existingChals) {
+        if (Number(row.updatedAt ?? 0) <= chalCutoff) {
+          await store.deleteBlob({ vaultId: pkInfo.mailboxId, blobKey: row.blobKey });
+        } else {
+          activeChals.push(row);
+        }
+      }
+      if (activeChals.length >= 5) {
+        activeChals.sort((a, b) => Number(a.updatedAt ?? 0) - Number(b.updatedAt ?? 0));
+        for (const stale of activeChals.slice(0, activeChals.length - 4)) {
+          await store.deleteBlob({ vaultId: pkInfo.mailboxId, blobKey: stale.blobKey });
+        }
+      }
+
+      const ephPair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+      const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: pkInfo.publicKey }, ephPair.privateKey, 256);
+      const serverPub = await crypto.subtle.exportKey('jwk', ephPair.publicKey);
+      const serverEpk = `${serverPub.x}.${serverPub.y}`;
+      const challengeId = hex(randomBytes(16));
+      const expectedProof = await sha256Hex(`pop|${pkInfo.mailboxId}|${challengeId}|${hex(new Uint8Array(shared))}`);
+      const expiresAt = now + PUBLIC_INBOX_CHALLENGE_TTL_MS;
+      await store.putBlob({
+        vaultId: pkInfo.mailboxId,
+        blobKey: `pubchal:${challengeId}`,
+        kind: 'public_inbox_challenge',
+        payloadText: JSON.stringify({ expectedProof, expiresAt }),
+        updatedAt: now,
+      });
+      return apiJson(200, { ok: true, challengeId, serverEpk, expiresAt });
+    }
+
+    if (sub === '/public-inbox/session' && method === 'POST') {
+      const ipLimit = await takeDurableRateLimit(env, 'pubinbox-sess-ip', ip, { limit: 30, windowMs: 10 * 60_000, now });
+      if (!ipLimit.allowed) return jsonError(429, 'rate-limited', { retryAfterSec: ipLimit.retryAfterSec });
+      let body;
+      try { ({ data: body } = await readBoundedJsonWithSize(request, MAX_SMALL_BODY)); } catch (err) {
+        return jsonError(err?.message === 'body-too-large' ? 413 : 400, err?.message || 'body-invalid');
+      }
+      const vaultId = String(body?.vaultId ?? '').trim();
+      const challengeId = String(body?.challengeId ?? '').trim();
+      const proof = String(body?.proof ?? '').trim();
+      if (!VAULT_ID_RE.test(challengeId) || !HEX_64_RE.test(proof)) {
+        return jsonError(400, 'proof-params-invalid');
+      }
+      let pkInfo;
+      try {
+        pkInfo = await parseAndValidateCompactP256(vaultId, body?.pk);
+      } catch (err) {
+        return jsonError(400, err?.message || 'pk-invalid');
+      }
+
+      const chalKey = `pubchal:${challengeId}`;
+      const row = await store.getBlob({ vaultId: pkInfo.mailboxId, blobKey: chalKey });
+      await store.deleteBlob({ vaultId: pkInfo.mailboxId, blobKey: chalKey });
+      if (!row?.payload) return jsonError(401, 'proof-invalid');
+      let stored = null;
+      try { stored = JSON.parse(row.payload); } catch { stored = null; }
+      if (!stored || Number(stored.expiresAt ?? 0) <= now
+          || !constantTimeEqual(proof, String(stored.expectedProof ?? ''))) {
+        return jsonError(401, 'proof-invalid');
+      }
+
+      const token = hex(randomBytes(32));
+      const sessionHash = await sha256Hex(`pubinbox-sess|${token}`);
+      const expiresAt = now + PUBLIC_INBOX_SESSION_TTL_MS;
+      await store.createSession({
+        sessionHash,
+        vaultId: pkInfo.mailboxId,
+        expiresAt,
+        createdAt: now,
+      });
+      return apiJson(200, { ok: true, token, expiresAt });
+    }
+
+    if (sub === '/public-inbox/messages' && method === 'GET') {
+      const sess = await resolvePublicInboxSession();
+      if (!sess) return jsonError(401, 'unauthorized');
+      const rows = await store.listBlobs({ vaultId: sess.mailboxId, kind: 'public_inbox' });
+      const expiryCutoff = now - PUBLIC_INBOX_TTL_MS;
+      const files = [];
+      for (const row of rows) {
+        if (Number(row.updatedAt ?? 0) < expiryCutoff) {
+          await store.deleteBlob({ vaultId: sess.mailboxId, blobKey: row.blobKey });
+          continue;
+        }
+        const name = parseBlobListKey(row.blobKey, 'pubinbox:');
+        if (name) files.push(name);
+      }
+      return apiJson(200, { ok: true, files });
+    }
+
+    const pubMsgMatch = /^\/public-inbox\/messages\/([A-Za-z0-9._-]+\.(?:enc|json))$/.exec(sub);
+    if (pubMsgMatch) {
+      const sess = await resolvePublicInboxSession();
+      if (!sess) return jsonError(401, 'unauthorized');
+      const file = decodeURIComponent(pubMsgMatch[1]);
+      if (!SAFE_FILE_RE.test(file) || file.includes('..')) return jsonError(400, 'path-invalid');
+      const blobKey = `pubinbox:${file}`;
+      if (method === 'GET') {
+        const row = await store.getBlob({ vaultId: sess.mailboxId, blobKey });
+        if (!row?.payload) return jsonError(404, 'inbox-missing');
+        if (Number(row.updatedAt ?? 0) < now - PUBLIC_INBOX_TTL_MS) {
+          await store.deleteBlob({ vaultId: sess.mailboxId, blobKey });
+          return jsonError(404, 'inbox-missing');
+        }
+        let envelope = null;
+        try { envelope = JSON.parse(row.payload); } catch { envelope = null; }
+        return apiJson(200, { ok: true, envelope });
+      }
+      if (method === 'DELETE') {
+        await store.deleteBlob({ vaultId: sess.mailboxId, blobKey });
+        return apiJson(200, { ok: true });
+      }
+    }
+
+    return jsonError(404, 'not-found');
+  }
 
   if (sub === '/enroll/start' && method === 'POST') {
     const ipLimit = await takeDurableRateLimit(env, 'remote-vault-enroll-ip', ip, { limit: 15, windowMs: 15 * 60_000, now });

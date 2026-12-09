@@ -27,6 +27,11 @@ of any deployment.
   hosts no central patient clinical database. Real patient records reside solely inside each
   participating pharmacy's own encrypted local folder or LAN server (or an optional zero-knowledge
   encrypted mirror controlled by that pharmacy), under keys the pharmacy holds.
+- For pharmacy waiting-room QR intake (`#mode=qr&patient=1`), an ephemeral 24-hour zero-knowledge
+  public inbox (`/api/remote-vault/public-inbox/*`) temporarily holds ECDH P-256 + HKDF-SHA256 +
+  AES-256-GCM ciphertexts addressed to the pharmacy's public key and deletes each blob immediately
+  after the pharmacy pulls it using an ECDH proof-of-possession challenge (with automatic deduplicated
+  `PSV1:` offline QR fallback and an optional strict offline-only mode).
 - Security researchers must test exclusively against synthetic data and local/staging setups. Never
   target a real pharmacy, a real deployment, or real patient data.
 - The public site and relay are nonclinical infrastructure. Central clinical production remains

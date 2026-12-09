@@ -1189,12 +1189,20 @@ function showIncomingToast(item) {
 }
 
 function handleVaultInboxReceived(item) {
-  result(`Nouvelle demande reçue depuis la tablette (${item?.caseCode ?? 'kiosque'}).`);
-  if (!$('cases-panel') || $('cases-panel').hidden) {
+  const patientName = item?.patientName
+    || [item?.form?.identity?.firstName, item?.form?.identity?.lastName].filter(Boolean).join(' ')
+    || item?.form?.identity?.fullName
+    || '';
+  const reason = item?.reason || item?.form?.answers?.reason || '';
+  const code = item?.caseCode || (item?.approach === 'tablet' ? 'kiosque' : 'en ligne');
+  result(item?.approach === 'tablet'
+    ? `Nouvelle demande reçue depuis la tablette (${code}).`
+    : `Nouvelle demande patient reçue (${code}).`);
+  if (knownCaseIds === null && (!$('cases-panel') || $('cases-panel').hidden)) {
     unreadCaseCount += 1;
     updateCasesBadge();
   }
-  showIncomingToast(item);
+  showIncomingToast({ ...item, patientName, reason });
 }
 
 async function pollIncomingCases() {
@@ -6044,6 +6052,7 @@ async function renderKioskSettings() {
   if (!activeVault) return;
   const kiosk = activeVault.kiosk ?? {};
   if ($('kiosk-enabled')) $('kiosk-enabled').checked = Boolean(kiosk.enabled);
+  if ($('kiosk-offline-only')) $('kiosk-offline-only').checked = Boolean(kiosk.offlineOnly);
   const mode = ['lan', 'folder', 'qr'].includes(kiosk.mode) ? kiosk.mode : 'lan';
   if ($('kiosk-transport')) $('kiosk-transport').value = mode;
   if ($('kiosk-lan-url')) {
@@ -6057,6 +6066,7 @@ async function renderKioskSettings() {
 async function saveKioskConfig(rotateToken = false) {
   if (!activeVault) return;
   const enabled = Boolean($('kiosk-enabled')?.checked);
+  const offlineOnly = Boolean($('kiosk-offline-only')?.checked);
   const mode = $('kiosk-transport')?.value || 'lan';
   const lanUrl = $('kiosk-lan-url')?.value.trim() || (mode === 'lan' && activeVault.adapter?.kind === 'lan' ? location.origin : '');
   if (mode === 'lan' && lanUrl && !/^https?:\/\//i.test(lanUrl)) {
@@ -6066,13 +6076,24 @@ async function saveKioskConfig(rotateToken = false) {
     enabled,
     mode,
     lanUrl,
+    offlineOnly,
     rotateToken: rotateToken || (mode === 'lan' && !currentKioskToken),
   });
   if (res?.pairingToken) currentKioskToken = res.pairingToken;
   await renderKioskPairing();
+  renderWaitingRoomPoster();
   text('kiosk-message', enabled
     ? (rotateToken ? 'Nouveau jeton kiosque généré. Re-scannez le QR sur vos tablettes.' : 'Mode tablette enregistré.')
-    : 'Mode tablette désactivé.');
+    : (offlineOnly ? 'Mode hors ligne strict enregistré.' : 'Mode tablette désactivé.'));
+}
+
+function createPublicInboxClient(mods) {
+  if (typeof globalThis.location?.protocol === 'string'
+      && globalThis.location.protocol.startsWith('http')
+      && typeof mods?.PublicInboxClient === 'function') {
+    return new mods.PublicInboxClient();
+  }
+  return null;
 }
 
 async function loadVaultModules() {
@@ -6272,6 +6293,7 @@ async function prepareAdapter(adapter, { autoOpenDirect = true } = {}) {
           adapter,
           secret: '',
           idleTimeoutMs: idleTimeoutForMeta(meta),
+          publicInboxClient: createPublicInboxClient(vaultModules),
           onStatus: updateVaultSyncUi,
           onChange: handleVaultChange,
           onInboxReceived: handleVaultInboxReceived,
@@ -6624,6 +6646,7 @@ async function initVaultGate() {
           secret: pendingGateRestore.secret,
           newPassphrase: newPass,
           idleTimeoutMs: 0,
+          publicInboxClient: createPublicInboxClient(mods),
           onStatus: updateVaultSyncUi,
           onChange: handleVaultChange,
           onInboxReceived: handleVaultInboxReceived,
@@ -6735,6 +6758,7 @@ async function initVaultGate() {
           passphrase,
           accessMode: usePw ? 'passphrase' : 'direct',
           idleTimeoutMs: 0,
+          publicInboxClient: createPublicInboxClient(mods),
           onStatus: updateVaultSyncUi,
           onChange: handleVaultChange,
           onInboxReceived: handleVaultInboxReceived,
@@ -6784,6 +6808,7 @@ async function initVaultGate() {
           adapter: selectedAdapter,
           secret,
           idleTimeoutMs: 0,
+          publicInboxClient: createPublicInboxClient(mods),
           onStatus: updateVaultSyncUi,
           onChange: handleVaultChange,
           onInboxReceived: handleVaultInboxReceived,
@@ -6834,6 +6859,7 @@ async function initVaultGate() {
         adapter: sessionAdapter,
         secret: sessionObj.secret || '',
         idleTimeoutMs: Number.isFinite(sessionObj.idleTimeoutMs) && sessionObj.idleTimeoutMs > 0 ? sessionObj.idleTimeoutMs : 0,
+        publicInboxClient: createPublicInboxClient(mods),
         onStatus: updateVaultSyncUi,
         onChange: handleVaultChange,
         onInboxReceived: handleVaultInboxReceived,
@@ -6949,6 +6975,7 @@ async function initVaultGate() {
                 adapter,
                 secret,
                 idleTimeoutMs: idleTimeoutForMeta(meta),
+                publicInboxClient: createPublicInboxClient(mods),
                 onStatus: updateVaultSyncUi,
                 onChange: handleVaultChange,
                 onInboxReceived: handleVaultInboxReceived,
@@ -7039,6 +7066,7 @@ function bindDashboardOnce() {
     }
   });
   $('cases-claim-open')?.addEventListener('click', () => openClaimView());
+  $('schedule-claim-open')?.addEventListener('click', () => openClaimView());
   $('rail-toolbox-btn')?.addEventListener('click', () => { void openToolboxDialog(); });
   $('rail-patient-link-btn')?.addEventListener('click', () => {
     if (selectedCase) renderPatientHistory(selectedCase);

@@ -11,7 +11,9 @@ import * as vaultCrypto from '../clinical/shared/vault-crypto.mjs';
 import * as clinicalMetrics from '../clinical/shared/clinical-metrics.mjs';
 import * as vaccDomain from '../clinical/shared/vaccination-domain.mjs';
 import { standaloneDefinition } from '../clinical/consultation/handoff-definition.mjs';
-import { createSharedMemoryStore, MemoryVaultAdapter, LanVaultAdapter } from '../site/vault-adapters.js';
+import { createSharedMemoryStore, MemoryVaultAdapter, LanVaultAdapter, PublicInboxClient } from '../site/vault-adapters.js';
+import { createMemoryRemoteVaultStore, handleRemoteVaultRequest } from '../cloudflare/worker/remote-vault-core.mjs';
+import { resetPagesRateLimits } from '../cloudflare/worker/pages-guard.mjs';
 import { PharmacyVault } from '../site/pharmacy-vault.js';
 import { buildPages, CSP } from '../scripts/build-pages.mjs';
 import { startVaultServer } from '../scripts/pharmacy-vault-server.mjs';
@@ -1513,4 +1515,127 @@ test('PharmacyVault persists transferRequester, timesheet, and posterLabel acros
   assert.equal(gotRestored.tools.posterLabel, 'Pharmacie Personnalisée');
   assert.deepEqual(gotRestored.tools.timesheet.employees, ['Alice', 'Bob']);
   restoredVault.lock('done');
+});
+
+test('PharmacyVault polls PublicInboxClient, deletes server ciphertext, deduplicates with PSV1: backup QR both ways, and respects offlineOnly', async () => {
+  resetPagesRateLimits();
+  const store = createSharedMemoryStore();
+  const remoteStore = createMemoryRemoteVaultStore();
+  const modules = {
+    crypto: vaultCrypto,
+    metrics: clinicalMetrics,
+    definitions: { fr: standaloneDefinition('fr') },
+    vaccDomain,
+  };
+  const baseUrl = 'http://127.0.0.1:8796';
+  const fetcher = async (url, init = {}) => {
+    const req = new Request(url, {
+      method: init.method || 'GET',
+      headers: { origin: baseUrl, ...(init.headers ?? {}) },
+      body: init.body,
+    });
+    return handleRemoteVaultRequest(req, {}, { store: remoteStore });
+  };
+
+  const publicInboxClient = new PublicInboxClient({ baseUrl, fetchImpl: fetcher });
+  const adapter = new MemoryVaultAdapter(store, 'Poste Comptoir');
+  const { vault } = await PharmacyVault.create({
+    adapter,
+    pharmacy: { name: 'Pharmacie Inbox Live' },
+    passphrase: '',
+    accessMode: 'direct',
+    iterations: 310_000,
+    modules,
+    publicInboxClient,
+    idleTimeoutMs: 0,
+  });
+
+  const pubJwk = vault.meta.inboxIdentity.publicJwk;
+  const compactPk = vaultCrypto.encodePublicKeyCompact(pubJwk);
+  const mailboxId = await vaultCrypto.computePublicInboxMailboxId(vault.meta.vaultId, compactPk);
+
+  // Direction A: Online submit -> automatic poll & server delete -> claiming backup PSV1: deduplicates.
+  const sid1 = 'a1'.repeat(16);
+  const sampleForm1 = {
+    version: 1,
+    locale: 'fr',
+    intent: 'consultation',
+    identity: { firstName: 'Nadia', lastName: 'AutoInbox', phone: '5145550111', ramq: 'AUTN90010100' },
+    answers: { reason: 'Toux persistante' },
+  };
+  const env1 = await vaultCrypto.sealInboxSubmission(pubJwk, vault.meta.vaultId, {
+    submissionId: sid1,
+    form: sampleForm1,
+    approach: 'web',
+  });
+  const qr1 = await vaultCrypto.encodeVaultQr(sampleForm1, pubJwk, vault.meta.vaultId, { submissionId: sid1 });
+
+  const subRes1 = await fetcher(`${baseUrl}/api/remote-vault/public-inbox/submit`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ vaultId: vault.meta.vaultId, pk: compactPk, envelope: env1 }),
+  });
+  assert.equal(subRes1.status, 201);
+
+  vault._lastPublicInboxPollAt = 0;
+  const syncRes = await vault.syncNow();
+  assert.equal(syncRes.received.length, 1);
+  assert.equal(vault.cases.size, 1);
+  assert.equal((await remoteStore.listBlobs({ vaultId: mailboxId, kind: 'public_inbox' })).length, 0);
+
+  const dupClaim = await vault.dispatch('pharmacy-claim', { ref: qr1 });
+  assert.equal(dupClaim.ok, true);
+  assert.equal(vault.cases.size, 1, 'backup PSV1: claim must deduplicate against online-ingested case');
+
+  // Direction B: Claim offline PSV1: FIRST -> later online drop with same submissionId deduplicates & deletes blob.
+  const sid2 = 'b2'.repeat(16);
+  const sampleForm2 = {
+    version: 1,
+    locale: 'fr',
+    intent: 'consultation',
+    identity: { firstName: 'Marc', lastName: 'QrDabord', phone: '5145550222', ramq: 'QRDM85020200' },
+    answers: { reason: 'Éruption cutanée' },
+  };
+  const qr2 = await vaultCrypto.encodeVaultQr(sampleForm2, pubJwk, vault.meta.vaultId, { submissionId: sid2 });
+  const env2 = await vaultCrypto.sealInboxSubmission(pubJwk, vault.meta.vaultId, {
+    submissionId: sid2,
+    form: sampleForm2,
+    approach: 'web',
+  });
+
+  const firstQrClaim = await vault.dispatch('pharmacy-claim', { ref: qr2 });
+  assert.equal(firstQrClaim.ok, true);
+  assert.equal(vault.cases.size, 2);
+
+  await fetcher(`${baseUrl}/api/remote-vault/public-inbox/submit`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ vaultId: vault.meta.vaultId, pk: compactPk, envelope: env2 }),
+  });
+  vault._lastPublicInboxPollAt = 0;
+  const syncDupRes = await vault.syncNow();
+  assert.equal(syncDupRes.received.length, 0);
+  assert.equal(vault.cases.size, 2, 'online drop sharing submissionId must not duplicate QR-claimed case');
+  assert.equal((await remoteStore.listBlobs({ vaultId: mailboxId, kind: 'public_inbox' })).length, 0);
+
+  // Strict offline mode sets &offline=1 on waiting-room URL and suppresses public inbox polling.
+  await vault.configureKiosk({ enabled: false, mode: 'qr', offlineOnly: true });
+  assert.match(vault.buildWaitingRoomUrl({ origin: 'https://pharmasoins.ca' }), /offline=1/);
+  const sid3 = 'c3'.repeat(16);
+  const env3 = await vaultCrypto.sealInboxSubmission(pubJwk, vault.meta.vaultId, {
+    submissionId: sid3,
+    form: sampleForm2,
+    approach: 'web',
+  });
+  await fetcher(`${baseUrl}/api/remote-vault/public-inbox/submit`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ vaultId: vault.meta.vaultId, pk: compactPk, envelope: env3 }),
+  });
+  vault._lastPublicInboxPollAt = 0;
+  await vault.syncNow();
+  assert.equal(vault.cases.size, 2, 'offlineOnly skips public inbox polling');
+  assert.equal((await remoteStore.listBlobs({ vaultId: mailboxId, kind: 'public_inbox' })).length, 1);
+
+  vault.lock('done');
 });

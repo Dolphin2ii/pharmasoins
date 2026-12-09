@@ -4138,8 +4138,8 @@ function startStandalone(definition, { offlineMode = null, customSubmit = null }
       state.receiptUrl = String(receipt.url ?? '');
       state.receiptCaseCode = String(receipt.caseCode ?? '');
       if ($('handoff-email-input')) $('handoff-email-input').value = '';
-      if (!isKioskTablet && (receipt.kind === 'pin-qr' || receipt.kind === 'vault-qr')) {
-        state.lastSubmittedForm = {
+      if (!isKioskTablet && (receipt.kind === 'pin-qr' || receipt.kind === 'vault-qr' || receipt.kind === 'vault-inbox-direct')) {
+        state.lastSubmittedForm = receipt.kind === 'vault-inbox-direct' ? null : {
           locale: form.locale,
           intent: form.intent ?? null,
           answers: { ...(form.answers ?? {}) },
@@ -4149,7 +4149,7 @@ function startStandalone(definition, { offlineMode = null, customSubmit = null }
         const reasonOption = reasonField?.values?.find((entry) => entry.value === form?.answers?.reason);
         const saved = saveLocalHandoff({
           id: state.receiptLocalId || undefined,
-          kind: receipt.kind,
+          kind: receipt.kind === 'vault-inbox-direct' ? 'vault-qr' : receipt.kind,
           url: receipt.url,
           payload: receipt.payload,
           pin: receipt.pin ?? '',
@@ -4330,6 +4330,7 @@ function parseKioskFromLocation() {
   const publicKeyCompact = hash.get('pk');
   const pharmacyName = hash.get('pn');
   const token = hash.get('kt') || '';
+  const offlineOnly = hash.get('offline') === '1';
   history.replaceState(null, '', hasKioskParam ? `${location.pathname}?kiosk=1` : location.pathname);
   if (!['lan', 'folder', 'qr'].includes(mode) || !vaultId || !publicKeyCompact || !pharmacyName) {
     return { invalid: true };
@@ -4342,6 +4343,7 @@ function parseKioskFromLocation() {
     publicKeyCompact,
     pharmacyName,
     token,
+    offlineOnly,
     patientPoster,
     kioskTablet: !patientPoster,
   };
@@ -4362,7 +4364,7 @@ async function startKioskMode(kioskConfig) {
   if ($('kiosk-pharmacy-name')) $('kiosk-pharmacy-name').textContent = kioskConfig.pharmacyName;
   if ($('kiosk-status-badge')) {
     $('kiosk-status-badge').textContent = kioskConfig.patientPoster
-      ? 'Code QR sans NIP'
+      ? (kioskConfig.offlineOnly ? 'Code QR hors ligne' : 'Envoi chiffré direct')
       : kioskConfig.mode === 'lan'
         ? 'Envoi chiffré direct (LAN)'
         : kioskConfig.mode === 'folder'
@@ -4438,16 +4440,65 @@ async function startKioskMode(kioskConfig) {
         await state.kiosk.inboxAdapter.writeInboxSubmission(`${String(Date.now()).padStart(15, '0')}_${envelope.submissionId}.inbox.enc`, envelope);
         return { ok: true, kind: 'kiosk-direct', heading: `Demande envoyée à ${kioskConfig.pharmacyName}` };
       }
-      const payload = await encodeVaultQr(form, recipientPublicJwk, kioskConfig.vaultId);
+      const randBytes = crypto.getRandomValues(new Uint8Array(16));
+      const submissionId = [...randBytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+      const payload = await encodeVaultQr(form, recipientPublicJwk, kioskConfig.vaultId, { submissionId });
       const url = `${location.origin}/remise#v=${payload}`;
       const { qrMatrixAuto } = await import('/relay/v1/qr.js');
+      const matrix = qrMatrixAuto(url).rows;
+      if (!kioskConfig.offlineOnly && String(location?.protocol ?? '').startsWith('http')) {
+        try {
+          const statusRes = await fetch('/api/remote-vault/status', {
+            method: 'GET',
+            cache: 'no-store',
+            signal: AbortSignal.timeout(4000),
+          });
+          const statusJson = statusRes.ok ? await statusRes.json().catch(() => null) : null;
+          if (statusJson?.ok && statusJson?.configured) {
+            const envelope = await sealInboxSubmission(recipientPublicJwk, kioskConfig.vaultId, {
+              submissionId,
+              form,
+              approach: kioskConfig.kioskTablet ? 'tablet' : 'web',
+              urgency: 'non-urgent',
+            });
+            const submitRes = await fetch('/api/remote-vault/public-inbox/submit', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({
+                vaultId: kioskConfig.vaultId,
+                pk: kioskConfig.publicKeyCompact,
+                envelope,
+              }),
+              signal: AbortSignal.timeout(8000),
+            });
+            if (submitRes.ok) {
+              const submitJson = await submitRes.json().catch(() => null);
+              if (submitJson?.ok) {
+                return {
+                  ok: true,
+                  kind: 'vault-inbox-direct',
+                  deliveredOnline: true,
+                  pharmacyName: kioskConfig.pharmacyName,
+                  caseCode: submissionId.slice(0, 6).toUpperCase(),
+                  payload,
+                  url,
+                  matrix,
+                  kioskTablet: Boolean(kioskConfig.kioskTablet),
+                };
+              }
+            }
+          }
+        } catch {
+          // Offline, timeout, or unconfigured server: fall back seamlessly to offline PSV1: QR.
+        }
+      }
       return {
         ok: true,
         kind: 'vault-qr',
         payload,
         url,
         kioskTablet: Boolean(kioskConfig.kioskTablet),
-        matrix: qrMatrixAuto(url).rows,
+        matrix,
         pharmacyName: kioskConfig.pharmacyName,
       };
     },
@@ -4819,7 +4870,7 @@ function renderHandoffProgress(workflowSteps = null, refused = false, caseCode =
   const card = $('handoff-tracking-card');
   const list = $('handoff-progress-list');
   if (!card || !list) return;
-  if (state.kiosk?.kioskTablet) {
+  if (state.kiosk?.kioskTablet || !state.receiptCaseId) {
     card.hidden = true;
     list.replaceChildren();
     return;
@@ -4869,7 +4920,7 @@ function syncHandoffNotifyUi(data = null) {
   const status = $('handoff-notify-status');
   if (!box || !btn || !status) return;
   const terminal = Boolean(data && (data.status?.state === 'done' || data.status?.state === 'refused'));
-  if (state.kiosk?.kioskTablet || typeof Notification === 'undefined'
+  if (state.kiosk?.kioskTablet || !state.receiptCaseId || typeof Notification === 'undefined'
     || Notification.permission === 'denied' || terminal) {
     box.hidden = true;
     return;

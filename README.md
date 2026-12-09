@@ -10,8 +10,8 @@ Licence : **Apache 2.0**
 
 ## Principes de confidentialité (Loi 25 · « local-first »)
 
-1. **Aucun compte web central, aucun stockage patient chez Pharmasoins :**
-   Le patient remplit le formulaire directement dans son navigateur (offert en 8 langues avec traduction automatique en français pour le pharmacien). Les réponses génèrent un **code QR chiffré localement en AES-256-GCM** (`PSQ1:` avec un **code d’accès aléatoire Base32 de 12 caractères** — 60 bits, valide 7 jours — ou `PSV1:` destiné à la clé publique de la pharmacie) et un brouillon temporaire sans numéro RAMQ. Le code d’accès n’est jamais placé dans l’URL ni dessiné sur les images PNG téléchargées. Aucun serveur Pharmasoins ne reçoit ni ne conserve les réponses cliniques.
+1. **Aucun compte web central, aucun stockage patient en clair chez Pharmasoins :**
+   Le patient remplit le formulaire directement dans son navigateur (offert en 8 langues avec traduction automatique en français pour le pharmacien). Avec le code QR affiché en pharmacie (`#mode=qr&patient=1`), son navigateur chiffre le dossier en ECDH P-256 + HKDF-SHA256 + AES-256-GCM pour la clé publique de la pharmacie et dépose uniquement le colis chiffré dans une **boîte éphémère à connaissance nulle (`/api/remote-vault/public-inbox/*`, TTL max 24 h)**, effacée immédiatement dès que le tableau de bord de la pharmacie s’authentifie par preuve ECDH de possession de sa clé privée et importe le dossier localement (avec code QR `PSV1:` de secours dédupliqué et mode hors ligne strict `offline=1` en option). Sans pharmacie cible, le formulaire génère un **code QR chiffré hors ligne** (`PSQ1:` avec un **code d’accès aléatoire Base32 de 12 caractères** — 60 bits, valide 7 jours), sans jamais placer le code d’accès dans l’URL ni sur les images PNG téléchargées. Aucune base centrale de dossiers patients ni donnée en clair ne réside chez Pharmasoins.
 2. **Lien de rappel courriel sans données de santé (`/api/email-receipt`) :**
    Le patient peut s’envoyer un courriel contenant uniquement un lien opaque de reprise. La route `/api/email-receipt` accepte **strictement** les liens relayés par le serveur (`#case=` ou `#r=`) : elle refuse les charges QR chiffrées hors ligne (`#q=` / `#v=`) et ne transporte jamais de données cliniques ni de code d’accès.
 3. **Dossier local chiffré sous le contrôle exclusif de la pharmacie (`/tableau`) :**
@@ -32,7 +32,7 @@ Licence : **Apache 2.0**
 
 Pour les pharmacies qui souhaitent consulter leur dossier local à distance, Pharmasoins propose une **Option A** de synchronisation chiffrée à connaissance nulle (zero-knowledge), entièrement facultative :
 
-- **Points de terminaison `/api/remote-vault/*`** : le navigateur conserve les clés ; le serveur ne reçoit que des blobs chiffrés et ne peut jamais lire les données cliniques.
+- **Points de terminaison `/api/remote-vault/*`** : le navigateur conserve les clés ; le serveur ne reçoit que des blobs chiffrés et ne peut jamais lire les données cliniques. Inclut la boîte de dépôt chiffrée éphémère (`/api/remote-vault/public-inbox/*`, TTL 24 h, suppression immédiate à la récupération) permettant aux demandes issues du code QR patient d’apparaître automatiquement dans `/tableau` sans compte web ni phrase secrète distante (authentification par preuve de possession ECDH P-256).
 - **Cloudflare D1** pour les métadonnées chiffrées et **R2 optionnel** pour les instantanés/objets chiffrés plus volumineux.
 - **Mise en place assistée** via `scripts/setup-remote-vault-cloudflare.mjs` (modes `--check`, `--generate-pepper`, `--apply` avec `--with-r2`).
 - **Désactivé par défaut** : tant que l’opérateur n’a pas configuré D1/R2 et activé l’option dans **Paramètres**, les points de terminaison répondent de façon sécurisée (`configured: false`) et aucune donnée ne quitte le poste.

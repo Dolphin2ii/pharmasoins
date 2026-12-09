@@ -371,6 +371,7 @@ export class PharmacyVault {
     deviceId = randomHex(6),
     compactThreshold = 40,
     idleTimeoutMs = 0,
+    publicInboxClient = null,
     onStatus = null,
     onChange = null,
     onInboxReceived = null,
@@ -393,6 +394,7 @@ export class PharmacyVault {
     this.deviceId = deviceId;
     this.compactThreshold = compactThreshold;
     this.idleTimeoutMs = idleTimeoutMs;
+    this.publicInboxClient = publicInboxClient ?? null;
 
     this.onStatus = onStatus;
     this.onChange = onChange;
@@ -448,6 +450,7 @@ export class PharmacyVault {
     this._idleTimer = null;
     this._visHandler = null;
     this._onlineHandler = null;
+    this._lastPublicInboxPollAt = 0;
   }
 
   static async create({
@@ -460,6 +463,7 @@ export class PharmacyVault {
     deviceId,
     compactThreshold,
     idleTimeoutMs,
+    publicInboxClient = null,
     onStatus,
     onChange,
     onInboxReceived,
@@ -474,7 +478,7 @@ export class PharmacyVault {
     await adapter.writeMeta(meta);
     const vault = new PharmacyVault({
       adapter, meta, vmk, inboxPrivateJwk, unlockedWith: meta.accessMode === 'direct' ? 'direct' : 'passphrase',
-      modules: resolved, deviceId, compactThreshold, idleTimeoutMs,
+      modules: resolved, deviceId, compactThreshold, idleTimeoutMs, publicInboxClient,
       onStatus, onChange, onInboxReceived, onLock, onMutation,
     });
     vault.setStatus('synced');
@@ -488,6 +492,7 @@ export class PharmacyVault {
     deviceId,
     compactThreshold,
     idleTimeoutMs,
+    publicInboxClient = null,
     onStatus,
     onChange,
     onInboxReceived,
@@ -500,7 +505,7 @@ export class PharmacyVault {
     const { vmk, inboxPrivateJwk, unlockedWith } = await resolved.crypto.unlockVaultMeta(meta, secret);
     const vault = new PharmacyVault({
       adapter, meta, vmk, inboxPrivateJwk, unlockedWith,
-      modules: resolved, deviceId, compactThreshold, idleTimeoutMs,
+      modules: resolved, deviceId, compactThreshold, idleTimeoutMs, publicInboxClient,
       onStatus, onChange, onInboxReceived, onLock, onMutation,
     });
     await vault.syncNow({ initial: true });
@@ -520,6 +525,7 @@ export class PharmacyVault {
     deviceId,
     compactThreshold,
     idleTimeoutMs,
+    publicInboxClient = null,
     onStatus,
     onChange,
     onInboxReceived,
@@ -564,7 +570,7 @@ export class PharmacyVault {
     }
     const vault = new PharmacyVault({
       adapter, meta, vmk, inboxPrivateJwk, unlockedWith,
-      modules: resolved, deviceId, compactThreshold, idleTimeoutMs,
+      modules: resolved, deviceId, compactThreshold, idleTimeoutMs, publicInboxClient,
       onStatus, onChange, onInboxReceived, onLock, onMutation,
     });
     vault.loadSnapshotObject(state);
@@ -891,45 +897,75 @@ export class PharmacyVault {
     return `PAT-${h.slice(0, 8).toUpperCase()}`;
   }
 
-  async ingestInboxFiles() {
+  async _ingestSealedSubmission(sealed, received) {
+    if (!sealed) return false;
+    let submission;
+    try {
+      submission = await this.crypto.openInboxSubmission(this.inboxPrivateJwk, this.meta.vaultId, sealed);
+    } catch {
+      return false; // Ignore corrupt/unrelated inbox artifact safely.
+    }
+    const submissionId = String(submission.submissionId);
+    const [caseId, vaultqrId] = await Promise.all([
+      this.crypto.sha256Hex(`case:${submissionId}`),
+      this.crypto.sha256Hex(`vaultqr:${submissionId}`),
+    ]);
+    if (!this.ingestedSubmissions.has(submissionId) && !this.cases.has(caseId) && !this.cases.has(vaultqrId)) {
+      const form = submission.form ?? {};
+      const now = Date.now();
+      const patientLinkId = await this.derivePatientLink(form);
+      const newCase = {
+        id: caseId,
+        submissionId,
+        caseCode: deriveCaseCode(caseId),
+        patientLinkId,
+        status: 'received',
+        approach: submission.approach && APPROACHES.has(submission.approach) ? submission.approach : 'tablet',
+        urgency: URGENCIES.has(submission.urgency) ? submission.urgency : 'non-urgent',
+        callback: false,
+        appointmentAt: null,
+        form,
+        clinical: {},
+        notes: [],
+        workflowSteps: { patient_form: true },
+        createdAt: submission.sentAt ? Date.parse(submission.sentAt) || now : now,
+        updatedAt: now,
+      };
+      await this.appendEvent('case.upsert', caseId, { case: newCase });
+      received.push(newCase);
+    }
+    return true;
+  }
+
+  async ingestInboxFiles({ pollPublicInbox = false } = {}) {
     const inboxNames = await this.adapter.listInboxFiles();
     const received = [];
     for (const name of inboxNames) {
       const sealed = await this.adapter.readInboxFile(name);
       if (!sealed) continue;
-      let submission;
-      try {
-        submission = await this.crypto.openInboxSubmission(this.inboxPrivateJwk, this.meta.vaultId, sealed);
-      } catch {
-        continue; // Ignore corrupt/unrelated inbox artifact safely.
-      }
-      const submissionId = String(submission.submissionId);
-      const caseId = await this.crypto.sha256Hex(`case:${submissionId}`);
-      if (!this.ingestedSubmissions.has(submissionId) && !this.cases.has(caseId)) {
-        const form = submission.form ?? {};
-        const now = Date.now();
-        const patientLinkId = await this.derivePatientLink(form);
-        const newCase = {
-          id: caseId,
-          submissionId,
-          caseCode: deriveCaseCode(caseId),
-          patientLinkId,
-          status: 'received',
-          approach: submission.approach && APPROACHES.has(submission.approach) ? submission.approach : 'tablet',
-          urgency: URGENCIES.has(submission.urgency) ? submission.urgency : 'non-urgent',
-          callback: false,
-          appointmentAt: null,
-          form,
-          clinical: {},
-          notes: [],
-          workflowSteps: { patient_form: true },
-          createdAt: submission.sentAt ? Date.parse(submission.sentAt) || now : now,
-          updatedAt: now,
-        };
-        await this.appendEvent('case.upsert', caseId, { case: newCase });
-        received.push(newCase);
-      }
+      if (!(await this._ingestSealedSubmission(sealed, received))) continue;
       await this.adapter.deleteInboxFile(name);
+    }
+    if (pollPublicInbox && this.publicInboxClient && !this.kiosk?.offlineOnly) {
+      const authOpts = {
+        vaultId: this.meta.vaultId,
+        publicJwk: this.meta.inboxIdentity?.publicJwk,
+        privateJwk: this.inboxPrivateJwk,
+        crypto: this.crypto,
+      };
+      try {
+        const pubNames = await this.publicInboxClient.listFiles(authOpts);
+        for (const name of pubNames) {
+          const sealed = await this.publicInboxClient.readFile(name, authOpts);
+          if (!sealed) continue;
+          const ok = await this._ingestSealedSubmission(sealed, received);
+          if (ok) {
+            await this.publicInboxClient.deleteFile(name, authOpts);
+          }
+        }
+      } catch {
+        // Keep local vault sync healthy if public inbox is offline or unreachable.
+      }
     }
     return received;
   }
@@ -1001,8 +1037,14 @@ export class PharmacyVault {
           }
         }
 
-        // 3. Process any encrypted iPad / kiosk inbox drops.
-        received = await this.ingestInboxFiles();
+        // 3. Process any encrypted iPad / kiosk or zero-knowledge waiting-room inbox drops.
+        const shouldPollPublicInbox = Boolean(
+          this.publicInboxClient
+          && !this.kiosk?.offlineOnly
+          && (initial || Date.now() - this._lastPublicInboxPollAt >= 6000),
+        );
+        if (shouldPollPublicInbox) this._lastPublicInboxPollAt = Date.now();
+        received = await this.ingestInboxFiles({ pollPublicInbox: shouldPollPublicInbox });
         if (received.length > 0) changed = true;
 
         this.setStatus('synced');
@@ -1038,12 +1080,20 @@ export class PharmacyVault {
     }, intervalMs);
     if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
       this._visHandler = () => {
-        if (!document.hidden && !this.locked) void this.syncNow();
+        if (!document.hidden && !this.locked) {
+          this._lastPublicInboxPollAt = 0;
+          void this.syncNow();
+        }
       };
       document.addEventListener('visibilitychange', this._visHandler);
     }
     if (typeof globalThis.addEventListener === 'function') {
-      this._onlineHandler = () => { if (!this.locked) void this.syncNow(); };
+      this._onlineHandler = () => {
+        if (!this.locked) {
+          this._lastPublicInboxPollAt = 0;
+          void this.syncNow();
+        }
+      };
       globalThis.addEventListener('online', this._onlineHandler);
     }
   }
@@ -1237,7 +1287,7 @@ export class PharmacyVault {
     }
   }
 
-  async configureKiosk({ enabled, mode, lanUrl = '', rotateToken = false }) {
+  async configureKiosk({ enabled, mode, lanUrl = '', offlineOnly, rotateToken = false }) {
     if (this.locked) throw new Error('vault-locked');
     const safeMode = ['lan', 'folder', 'qr'].includes(mode) ? mode : 'qr';
     let pairingToken = null;
@@ -1250,6 +1300,7 @@ export class PharmacyVault {
       enabled: Boolean(enabled),
       mode: safeMode,
       lanUrl: String(lanUrl ?? '').trim().replace(/\/+$/, ''),
+      offlineOnly: typeof offlineOnly === 'boolean' ? offlineOnly : Boolean(this.kiosk?.offlineOnly),
       pairingTokenHash,
       updatedAt: Date.now(),
     };
@@ -1281,6 +1332,7 @@ export class PharmacyVault {
     params.set('v', this.meta.vaultId);
     params.set('pk', pub);
     params.set('pn', this.meta.pharmacy.name);
+    if (this.kiosk?.offlineOnly) params.set('offline', '1');
     return `${base}/formulaire#${params.toString()}`;
   }
 
@@ -1613,6 +1665,7 @@ export class PharmacyVault {
       let decoded;
       let sourceKind = 'web';
       let id;
+      let submissionId = '';
       try {
         if (kind === 'pin-qr') {
           const pin = String(body.pin ?? '').trim();
@@ -1621,8 +1674,18 @@ export class PharmacyVault {
           id = await this.crypto.sha256Hex(`pinqr:${ref}`);
         } else if (kind === 'vault-qr') {
           decoded = await this.crypto.decodeVaultQr(ref, this.inboxPrivateJwk, this.meta.vaultId);
-          id = await this.crypto.sha256Hex(`vaultqr:${decoded.submissionId}`);
+          submissionId = String(decoded.submissionId ?? '');
+          const inboxCaseId = submissionId ? await this.crypto.sha256Hex(`case:${submissionId}`) : '';
+          id = await this.crypto.sha256Hex(`vaultqr:${submissionId}`);
           sourceKind = 'tablet';
+          if (submissionId && (this.ingestedSubmissions.has(submissionId)
+              || (inboxCaseId && this.cases.has(inboxCaseId))
+              || this.cases.has(id))) {
+            const existing = this.cases.get(id)
+              ?? (inboxCaseId ? this.cases.get(inboxCaseId) : null)
+              ?? [...this.cases.values()].find((c) => c.submissionId === submissionId);
+            if (existing) return { ok: true, id: existing.id };
+          }
         } else {
           return { ok: false, code: 'request-closed' };
         }
@@ -1640,6 +1703,7 @@ export class PharmacyVault {
       const patientLinkId = await this.derivePatientLink(form);
       const newCase = {
         id,
+        ...(submissionId ? { submissionId } : {}),
         caseCode: deriveCaseCode(id),
         patientLinkId,
         status: 'received',

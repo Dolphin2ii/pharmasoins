@@ -585,3 +585,253 @@ test('remote-vault never leaks dev codes off-loopback, does not enumerate emails
   assert.equal(unknownLogin.status, 401);
   assert.equal((await unknownLogin.json()).code, 'credentials-invalid');
 });
+
+test('public-inbox enforces zero-knowledge PoP auth, origin/rate guards, validation, 24h TTL, pending cap, and FS persistence', async () => {
+  resetPagesRateLimits();
+  const publicOrigin = 'https://pharmasoins.ca';
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'public-inbox-fs-'));
+  try {
+    const fsStore = createFsRemoteVaultStore(dir);
+    const rateRows = new Map();
+    const mockRateDb = {
+      prepare(sql) {
+        return {
+          bind(bucketKey, now, expiresAt) {
+            return {
+              async first() {
+                if (sql.includes('INSERT INTO api_rate_limits')) {
+                  const prev = rateRows.get(bucketKey);
+                  const count = !prev || prev.expiresAt <= now ? 1 : prev.count + 1;
+                  const next = {
+                    windowStart: !prev || prev.expiresAt <= now ? now : prev.windowStart,
+                    count,
+                    expiresAt: !prev || prev.expiresAt <= now ? expiresAt : prev.expiresAt,
+                  };
+                  rateRows.set(bucketKey, next);
+                  return { count: next.count, expiresAt: next.expiresAt };
+                }
+                return null;
+              },
+              async run() {
+                rateRows.delete(bucketKey);
+                return { success: true };
+              },
+            };
+          },
+        };
+      },
+    };
+    const envWithDb = { PUBLIC_ORIGIN: publicOrigin, REMOTE_VAULT_DB: mockRateDb };
+    const envNoDb = { PUBLIC_ORIGIN: publicOrigin };
+
+    const keyPair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+    const privJwk = await crypto.subtle.exportKey('jwk', keyPair.privateKey);
+    const pubJwk = await crypto.subtle.exportKey('jwk', keyPair.publicKey);
+    const pk = vaultCrypto.encodePublicKeyCompact(pubJwk);
+    const vaultId = 'a'.repeat(32);
+
+    const otherPair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+    const otherPriv = await crypto.subtle.exportKey('jwk', otherPair.privateKey);
+
+    const envelope = await vaultCrypto.sealInboxSubmission(pubJwk, vaultId, {
+      submissionId: '1'.repeat(32),
+      form: SAMPLE_FORM,
+      approach: 'web',
+    });
+
+    // 1. Off-loopback refuses missing durable rate-limit backend with 503.
+    const noDbRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/submit`, {
+      method: 'POST',
+      headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.10' },
+      body: JSON.stringify({ vaultId, pk, envelope }),
+    }), envNoDb, { store: fsStore });
+    assert.equal(noDbRes.status, 503);
+    assert.equal((await noDbRes.json()).code, 'rate-limit-backend-required');
+
+    // 2. Missing or foreign Origin is refused with 403 off-loopback.
+    const missingOriginRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/submit`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.10' },
+      body: JSON.stringify({ vaultId, pk, envelope }),
+    }), envWithDb, { store: fsStore });
+    assert.equal(missingOriginRes.status, 403);
+    const foreignOriginRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/submit`, {
+      method: 'POST',
+      headers: { origin: 'https://evil.example', 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.10' },
+      body: JSON.stringify({ vaultId, pk, envelope }),
+    }), envWithDb, { store: fsStore });
+    assert.equal(foreignOriginRes.status, 403);
+
+    // 3. Reject plaintext keys, extra body fields, invalid P-256 pk, and mismatched keyId.
+    const extraKeyRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/submit`, {
+      method: 'POST',
+      headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.10' },
+      body: JSON.stringify({ vaultId, pk, envelope, extra: 'nope' }),
+    }), envWithDb, { store: fsStore });
+    assert.equal(extraKeyRes.status, 400);
+
+    const plaintextRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/submit`, {
+      method: 'POST',
+      headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.10' },
+      body: JSON.stringify({ vaultId, pk, envelope: { ...envelope, ramq: 'LEAK99010100' } }),
+    }), envWithDb, { store: fsStore });
+    assert.equal(plaintextRes.status, 400);
+
+    const badPkRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/submit`, {
+      method: 'POST',
+      headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.10' },
+      body: JSON.stringify({ vaultId, pk: `${'A'.repeat(43)}.${'A'.repeat(43)}`, envelope }),
+    }), envWithDb, { store: fsStore });
+    assert.equal(badPkRes.status, 400);
+
+    const mismatchKeyRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/submit`, {
+      method: 'POST',
+      headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.10' },
+      body: JSON.stringify({ vaultId, pk, envelope: { ...envelope, keyId: 'f'.repeat(32) } }),
+    }), envWithDb, { store: fsStore });
+    assert.equal(mismatchKeyRes.status, 400);
+
+    // 4. Happy-path patient submit (persisted to FS store as ciphertext).
+    const submitRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/submit`, {
+      method: 'POST',
+      headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.11' },
+      body: JSON.stringify({ vaultId, pk, envelope }),
+    }), envWithDb, { store: fsStore });
+    assert.equal(submitRes.status, 201);
+    const submitJson = await submitRes.json();
+    assert.equal(submitJson.ok, true);
+    assert.equal(submitJson.submissionId, '1'.repeat(32));
+
+    // 5. Challenge + wrong ECDH PoP rejection + single-use replay rejection.
+    const chal1 = await (await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/challenge`, {
+      method: 'POST',
+      headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.12' },
+      body: JSON.stringify({ vaultId, pk }),
+    }), envWithDb, { store: fsStore })).json();
+    assert.equal(chal1.ok, true);
+
+    const wrongProof = await vaultCrypto.computePublicInboxProof(otherPriv, vaultId, pk, chal1.challengeId, chal1.serverEpk);
+    const wrongSessRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/session`, {
+      method: 'POST',
+      headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.12' },
+      body: JSON.stringify({ vaultId, pk, challengeId: chal1.challengeId, proof: wrongProof }),
+    }), envWithDb, { store: fsStore });
+    assert.equal(wrongSessRes.status, 401);
+
+    // Replay the burned challenge even with the REAL private key -> 401!
+    const validProofOnBurned = await vaultCrypto.computePublicInboxProof(privJwk, vaultId, pk, chal1.challengeId, chal1.serverEpk);
+    const replaySessRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/session`, {
+      method: 'POST',
+      headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.12' },
+      body: JSON.stringify({ vaultId, pk, challengeId: chal1.challengeId, proof: validProofOnBurned }),
+    }), envWithDb, { store: fsStore });
+    assert.equal(replaySessRes.status, 401);
+
+    // 6. Valid challenge + PoP session -> list, fetch, decrypt, cross-domain check, delete.
+    const chal2 = await (await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/challenge`, {
+      method: 'POST',
+      headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.12' },
+      body: JSON.stringify({ vaultId, pk }),
+    }), envWithDb, { store: fsStore })).json();
+    const validProof = await vaultCrypto.computePublicInboxProof(privJwk, vaultId, pk, chal2.challengeId, chal2.serverEpk);
+    const sessRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/session`, {
+      method: 'POST',
+      headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.12' },
+      body: JSON.stringify({ vaultId, pk, challengeId: chal2.challengeId, proof: validProof }),
+    }), envWithDb, { store: fsStore });
+    assert.equal(sessRes.status, 200);
+    const { token } = await sessRes.json();
+    assert.match(token, /^[a-f0-9]{64}$/);
+
+    // Public-inbox session must NOT grant access to remote vault /meta or /inbox.
+    const crossMetaRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/meta`, {
+      method: 'GET',
+      headers: { 'x-ps-inbox-token': token, cookie: `ps_remote_vault=${token}` },
+    }), envWithDb, { store: fsStore });
+    assert.equal(crossMetaRes.status, 401);
+
+    const listRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/messages`, {
+      method: 'GET',
+      headers: { 'x-ps-inbox-token': token, 'cf-connecting-ip': '203.0.113.12' },
+    }), envWithDb, { store: fsStore });
+    assert.equal(listRes.status, 200);
+    const { files } = await listRes.json();
+    assert.equal(files.length, 1);
+
+    const msgRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/messages/${files[0]}`, {
+      method: 'GET',
+      headers: { 'x-ps-inbox-token': token, 'cf-connecting-ip': '203.0.113.12' },
+    }), envWithDb, { store: fsStore });
+    assert.equal(msgRes.status, 200);
+    const msgJson = await msgRes.json();
+    const opened = await vaultCrypto.openInboxSubmission(privJwk, vaultId, msgJson.envelope);
+    assert.equal(opened.form.identity.firstName, 'Camille');
+
+    const delMsgRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/messages/${files[0]}`, {
+      method: 'DELETE',
+      headers: { origin: publicOrigin, 'x-ps-inbox-token': token, 'cf-connecting-ip': '203.0.113.12' },
+    }), envWithDb, { store: fsStore });
+    assert.equal(delMsgRes.status, 200);
+
+    const listAfterDel = await (await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/messages`, {
+      method: 'GET',
+      headers: { 'x-ps-inbox-token': token, 'cf-connecting-ip': '203.0.113.12' },
+    }), envWithDb, { store: fsStore })).json();
+    assert.equal(listAfterDel.files.length, 0);
+
+    // 7. 24-hour TTL auto-purge & 100 pending cap -> 429 inbox-full.
+    const mailboxId = await vaultCrypto.computePublicInboxMailboxId(vaultId, pk);
+    const staleTs = Date.now() - (25 * 60 * 60_000);
+    await fsStore.putBlob({
+      vaultId: mailboxId,
+      blobKey: `pubinbox:${String(staleTs).padStart(15, '0')}_${'2'.repeat(32)}.inbox.enc`,
+      kind: 'public_inbox',
+      payloadText: JSON.stringify(envelope),
+      updatedAt: staleTs,
+    });
+    const listAfterTtl = await (await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/messages`, {
+      method: 'GET',
+      headers: { 'x-ps-inbox-token': token, 'cf-connecting-ip': '203.0.113.12' },
+    }), envWithDb, { store: fsStore })).json();
+    assert.equal(listAfterTtl.files.length, 0);
+
+    const capEnv = await vaultCrypto.sealInboxSubmission(pubJwk, vaultId, {
+      submissionId: '3'.repeat(32),
+      form: SAMPLE_FORM,
+    });
+    for (let i = 0; i < 100; i += 1) {
+      await fsStore.putBlob({
+        vaultId: mailboxId,
+        blobKey: `pubinbox:${String(Date.now()).padStart(15, '0')}_${String(i).padStart(32, '0')}.inbox.enc`,
+        kind: 'public_inbox',
+        payloadText: JSON.stringify(capEnv),
+        updatedAt: Date.now(),
+      });
+    }
+    const fullRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/submit`, {
+      method: 'POST',
+      headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.13' },
+      body: JSON.stringify({ vaultId, pk, envelope: capEnv }),
+    }), envWithDb, { store: fsStore });
+    assert.equal(fullRes.status, 429);
+    assert.equal((await fullRes.json()).code, 'inbox-full');
+
+    // 8. Durable D1 IP rate-limit enforcement on /public-inbox/submit (20/10min per IP -> 21st gets 429).
+    for (let i = 0; i < 20; i += 1) {
+      await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/submit`, {
+        method: 'POST',
+        headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.99' },
+        body: JSON.stringify({ vaultId, pk, envelope: capEnv }),
+      }), envWithDb, { store: fsStore });
+    }
+    const limitedRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/submit`, {
+      method: 'POST',
+      headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.99' },
+      body: JSON.stringify({ vaultId, pk, envelope: capEnv }),
+    }), envWithDb, { store: fsStore });
+    assert.equal(limitedRes.status, 429);
+    assert.equal((await limitedRes.json()).code, 'rate-limited');
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});

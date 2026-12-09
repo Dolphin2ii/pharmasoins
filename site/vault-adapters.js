@@ -1516,3 +1516,154 @@ export async function detectVaultState({ includeMeta = true } = {}) {
     legacyBrowserMeta,
   };
 }
+
+/**
+ * Zero-knowledge client for polling and acknowledging end-to-end encrypted waiting-room
+ * submissions deposited under `/api/remote-vault/public-inbox/*` using ECDH proof-of-possession.
+ */
+export class PublicInboxClient {
+  constructor({ baseUrl = '', fetchImpl = null } = {}) {
+    this.baseUrl = String(baseUrl || '').replace(/\/+$/, '');
+    this.fetchImpl = fetchImpl;
+    this.session = null;
+    this.unavailableUntil = 0;
+    this._statusChecked = false;
+    this._statusCheckedAt = 0;
+  }
+
+  _fetch(path, init = {}) {
+    const fetcher = this.fetchImpl || globalThis.fetch;
+    if (typeof fetcher !== 'function') throw new Error('fetch-unavailable');
+    return fetcher(`${this.baseUrl}/api/remote-vault${path}`, {
+      cache: 'no-store',
+      ...init,
+    });
+  }
+
+  async ensureSession({ vaultId, publicJwk, privateJwk, crypto, force = false } = {}) {
+    const now = Date.now();
+    if (!force && this.unavailableUntil > now) return null;
+    if (!vaultId || !publicJwk || !privateJwk
+        || typeof crypto?.encodePublicKeyCompact !== 'function'
+        || typeof crypto?.computePublicInboxProof !== 'function') {
+      return null;
+    }
+    const compactPk = crypto.encodePublicKeyCompact(publicJwk);
+    const mailboxKey = `${vaultId}:${compactPk}`;
+    if (!force && this.session && this.session.mailboxKey === mailboxKey
+        && this.session.expiresAt > now + 5 * 60_000) {
+      return this.session.token;
+    }
+
+    if (!this._statusChecked || force || now - this._statusCheckedAt > 5 * 60_000) {
+      let configured = false;
+      try {
+        const statusRes = await this._fetch('/status', { method: 'GET' });
+        if (statusRes.ok) {
+          const statusJson = await statusRes.json().catch(() => null);
+          configured = Boolean(statusJson?.ok && statusJson?.configured);
+        }
+      } catch {
+        configured = false;
+      }
+      this._statusChecked = true;
+      this._statusCheckedAt = now;
+      if (!configured) {
+        this.unavailableUntil = now + 5 * 60_000;
+        this.session = null;
+        return null;
+      }
+      this.unavailableUntil = 0;
+    }
+
+    try {
+      const chalRes = await this._fetch('/public-inbox/challenge', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ vaultId, pk: compactPk }),
+      });
+      if (chalRes.status === 503 || chalRes.status === 404) {
+        this.unavailableUntil = now + 5 * 60_000;
+        this.session = null;
+        return null;
+      }
+      if (!chalRes.ok) return null;
+      const chal = await chalRes.json().catch(() => null);
+      if (!chal?.ok || !chal.challengeId || !chal.serverEpk) return null;
+      const proof = await crypto.computePublicInboxProof(
+        privateJwk,
+        vaultId,
+        compactPk,
+        chal.challengeId,
+        chal.serverEpk,
+      );
+      const sessRes = await this._fetch('/public-inbox/session', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ vaultId, pk: compactPk, challengeId: chal.challengeId, proof }),
+      });
+      if (sessRes.status === 503 || sessRes.status === 404) {
+        this.unavailableUntil = now + 5 * 60_000;
+        this.session = null;
+        return null;
+      }
+      if (!sessRes.ok) return null;
+      const sess = await sessRes.json().catch(() => null);
+      if (!sess?.ok || !sess.token) return null;
+      this.session = {
+        token: sess.token,
+        expiresAt: Number(sess.expiresAt ?? (now + 2 * 60 * 60_000)),
+        mailboxKey,
+      };
+      return this.session.token;
+    } catch {
+      return null;
+    }
+  }
+
+  async _authedFetch(path, init, authOpts) {
+    let token = await this.ensureSession(authOpts);
+    if (!token) return null;
+    let res = await this._fetch(path, {
+      ...init,
+      headers: {
+        ...(init?.headers ?? {}),
+        'x-ps-inbox-token': token,
+      },
+    });
+    if (res.status === 401) {
+      this.session = null;
+      token = await this.ensureSession({ ...authOpts, force: true });
+      if (!token) return null;
+      res = await this._fetch(path, {
+        ...init,
+        headers: {
+          ...(init?.headers ?? {}),
+          'x-ps-inbox-token': token,
+        },
+      });
+    }
+    return res;
+  }
+
+  async listFiles(authOpts) {
+    const res = await this._authedFetch('/public-inbox/messages', { method: 'GET' }, authOpts);
+    if (!res || !res.ok) return [];
+    const data = await res.json().catch(() => null);
+    return Array.isArray(data?.files) ? data.files : [];
+  }
+
+  async readFile(name, authOpts) {
+    const clean = assertFileName(name);
+    const res = await this._authedFetch(`/public-inbox/messages/${encodeURIComponent(clean)}`, { method: 'GET' }, authOpts);
+    if (!res || !res.ok) return null;
+    const data = await res.json().catch(() => null);
+    return data?.envelope ?? null;
+  }
+
+  async deleteFile(name, authOpts) {
+    const clean = assertFileName(name);
+    const res = await this._authedFetch(`/public-inbox/messages/${encodeURIComponent(clean)}`, { method: 'DELETE' }, authOpts);
+    return Boolean(res?.ok);
+  }
+}

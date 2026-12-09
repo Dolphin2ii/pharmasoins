@@ -228,6 +228,7 @@
               </div>
               <div class="intake-mode-actions">
                 <button type="button" class="primary btn-qr-standout" id="qr-print-open">Code QR patient</button>
+                <button type="button" class="secondary" id="schedule-claim-open">Scanner QR patient</button>
                 <button type="button" class="secondary btn-direct-link-standout" id="direct-link-open">Envoyer lien (SMS / Courriel)</button>
                 <button type="button" class="secondary btn-assisted-standout" id="assisted-open">Mode assisté</button>
               </div>
@@ -1614,6 +1615,7 @@
               </div>
               <p class="muted small">Permet aux patients de remplir le formulaire au comptoir avec envoi direct ou code QR dédié à votre pharmacie.</p>
               <p class="kiosk-enable-row"><label class="inline-check"><input type="checkbox" id="kiosk-enabled"> Activer le mode tablette / kiosque</label></p>
+              <p class="kiosk-enable-row"><label class="inline-check"><input type="checkbox" id="kiosk-offline-only"> Mode hors ligne strict (sans relais chiffré en ligne — code QR à scanner au comptoir uniquement)</label></p>
               <div class="two-columns">
                 <div class="field">
                   <label for="kiosk-transport">Mode de liaison tablette</label>
@@ -1641,8 +1643,8 @@
               </div>
               <p class="status" id="kiosk-message" role="status" aria-live="polite"></p>
               <div id="poster-card" class="poster-card" hidden>
-                <h4>Affiche salle d’attente (sans NIP)</h4>
-                <p class="muted small">Les patients balaient ce code QR avec leur téléphone : la demande est chiffrée pour votre pharmacie sans NIP.</p>
+                <h4>Affiche salle d’attente</h4>
+                <p class="muted small">Les patients balaient ce code QR : leurs formulaires arrivent automatiquement (chiffrés de bout en bout) sur votre tableau, avec code QR de secours si hors ligne.</p>
                 <p id="poster-pharmacy-name" class="poster-pharmacy-name"></p>
                 <canvas id="poster-qr" class="handoff-qr" role="img" aria-label="Code QR salle d’attente pour les patients"></canvas>
                 <p><a id="poster-link" class="handoff-link" target="_blank" rel="noopener noreferrer"></a></p>
@@ -2137,7 +2139,7 @@
       <h2 id="patient-qr-title">Code QR — Formulaire patient</h2>
       <button type="button" class="secondary" id="patient-qr-close" aria-label="Fermer">×</button>
     </div>
-    <p class="muted small">Choisissez un format d’impression ou envoyez le lien au patient.</p>
+    <p class="muted small">Les formulaires remplis arrivent automatiquement (chiffrés) sur votre tableau, avec code QR de secours si hors ligne. Choisissez un format ou envoyez le lien au patient.</p>
     <div id="qr-format-group" class="qr-format-group" role="radiogroup" aria-label="Format d’impression">
       <button type="button" class="qr-format-btn" data-qr-format="letter" role="radio" aria-checked="true">
         <strong>Papier standard</strong>
@@ -2171,7 +2173,7 @@
           <ol class="qr-sheet-steps" id="patient-qr-steps">
             <li>Ouvrez l’appareil photo de votre téléphone.</li>
             <li>Scannez ce code QR pour ouvrir le formulaire sécurisé.</li>
-            <li>Remplissez vos renseignements, puis présentez le code ou votre nom au comptoir.</li>
+            <li>Remplissez vos renseignements : votre demande est transmise automatiquement (chiffrée de bout en bout) à la pharmacie, avec code QR de secours au comptoir au besoin.</li>
           </ol>
           <p class="qr-sheet-compact-note" id="patient-qr-compact-note">Scannez avec votre téléphone pour accéder au formulaire patient.</p>
           <p class="qr-sheet-url" id="patient-qr-url-caption"></p>
@@ -2505,7 +2507,7 @@
     </details>
   </dialog>
 
-  <script type="module" src="/tableau.js?v=20261208-tools"></script>
+  <script type="module" src="/tableau.js?v=20261209-inbox"></script>
   <script type="module" src="/site-lang.js?v=20261207-audit"></script>
 </body>
 </html>

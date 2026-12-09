@@ -11,7 +11,10 @@ box in this file is not legal approval and is not evidence that a contract or as
 - [ ] Confirm categories of personal information: registration contact/identity claims, optional coarse
       geolocation, representative/authority evidence, terms acceptance, routing metadata, operator
       review evidence, logs.
-- [ ] Confirm no central clinical data, private key, staff password or clinical session.
+- [ ] Confirm no central clinical data, private key, staff password or clinical session (noting the
+      ephemeral 24-hour zero-knowledge ciphertext drop box in D1 `remote_vault_blobs`
+      `kind='public_inbox'`, deleted immediately upon ECDH-PoP retrieval by the pharmacy or purged at
+      24 hours).
 - [ ] Confirm retention per category, including backups, logs and CI/build artifacts. Today: undefined /
       platform setting unknown.
 
