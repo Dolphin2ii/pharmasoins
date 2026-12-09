@@ -4,7 +4,7 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { startRelay } from './helpers/cloudflare-relay.mjs';
-import { originAllowed, sha256 } from '../cloudflare/worker/util.mjs';
+import { hmacSha256, originAllowed, sha256 } from '../cloudflare/worker/util.mjs';
 import { PharmacyRelay } from '../cloudflare/worker/pharmacy.mjs';
 import { generateIdentity, sealRequest, openRequest, openResponse } from '../clinical/shared/envelope.mjs';
 import { onRequest as pagesRelay } from '../functions/relay/v1/[[path]].js';
@@ -2376,4 +2376,97 @@ test('Security Wave 2 (L3): DO /next validates JSON + credentialHash and non-dem
   }));
   assert.equal(nonDemoRevokeAll.status, 404);
   assert.equal((await nonDemoRevokeAll.json()).code, 'demo-unavailable');
+});
+
+test('PublicInboxHub authenticates signed 60s HMAC tickets, blocks public /notify on Pages, and pushes inbox wakes', async () => {
+  const notifySecret = 'test-public-inbox-notify-token-0123456789abcdef';
+  const mailboxId = `pub-${'a'.repeat(32)}`;
+  const exp = Date.now() + 60_000;
+  const nonce = '0123456789abcdef';
+  const sig = await hmacSha256(notifySecret, `ws-ticket|${mailboxId}|${exp}|${nonce}`);
+  const ticket = `${exp}.${nonce}.${sig}`;
+
+  // 1. Public /notify must be refused by the Pages proxy even with the token header.
+  const publicNotify = await viaPages('/relay/v1/public-inbox/notify', {
+    method: 'POST',
+    headers: { 'x-ps-notify-token': notifySecret },
+    body: { mailboxId, type: 'inbox', submissionId: 'deadbeef' },
+  });
+  assert.equal(publicNotify.response.status, 404);
+  assert.equal(publicNotify.body?.code, 'not-found');
+
+  // 2. Foreign Origin on socket upgrade is refused by both Pages and Worker.
+  const foreignUpgrade = await viaPages(`/relay/v1/public-inbox/socket?mailboxId=${mailboxId}`, {
+    method: 'GET',
+    headers: {
+      origin: 'https://evil.example',
+      upgrade: 'websocket',
+      'sec-websocket-protocol': `ps-inbox, ${ticket}`,
+    },
+  });
+  assert.equal(foreignUpgrade.response.status, 403);
+  assert.equal(foreignUpgrade.body?.code, 'origin-refused');
+
+  // 3. Invalid, wrong-mailbox, and expired tickets are rejected without querying remote_vault_sessions.
+  const wrongBoxUpgrade = await mf.dispatchFetch(`${BASE}/relay/v1/public-inbox/socket?mailboxId=pub-${'b'.repeat(32)}`, {
+    headers: {
+      origin: BASE,
+      upgrade: 'websocket',
+      'sec-websocket-protocol': `ps-inbox, ${ticket}`,
+    },
+  });
+  assert.equal(wrongBoxUpgrade.status, 401);
+
+  const expiredExp = Date.now() - 1000;
+  const expiredSig = await hmacSha256(notifySecret, `ws-ticket|${mailboxId}|${expiredExp}|${nonce}`);
+  const expiredUpgrade = await mf.dispatchFetch(`${BASE}/relay/v1/public-inbox/socket?mailboxId=${mailboxId}`, {
+    headers: {
+      origin: BASE,
+      upgrade: 'websocket',
+      'sec-websocket-protocol': `ps-inbox, ${expiredExp}.${nonce}.${expiredSig}`,
+    },
+  });
+  assert.equal(expiredUpgrade.status, 401);
+
+  // 4. Valid HMAC ticket through pagesRelay returns 101, answers ping with pong, and receives /notify.
+  const { response: upgrade } = await viaPages(`/relay/v1/public-inbox/socket?mailboxId=${mailboxId}`, {
+    method: 'GET',
+    headers: {
+      origin: BASE,
+      upgrade: 'websocket',
+      'sec-websocket-protocol': `ps-inbox, ${ticket}`,
+    },
+  });
+  assert.equal(upgrade.status, 101);
+  assert.ok(upgrade.webSocket, 'expected 101 WebSocket passthrough through Pages proxy');
+  const socket = upgrade.webSocket;
+  socket.accept();
+  const received = [];
+  socket.addEventListener('message', (event) => received.push(event.data));
+
+  socket.send('ping');
+  const pongDeadline = Date.now() + 2000;
+  while (!received.includes('pong') && Date.now() < pongDeadline) {
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  assert.equal(received.includes('pong'), true, 'hibernating DO answers ping with pong');
+
+  // Internal service binding notify (mf.dispatchFetch) delivers inbox wake-up to the open WebSocket.
+  const notifyRes = await mf.dispatchFetch(`${BASE}/relay/v1/public-inbox/notify`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-ps-notify-token': notifySecret },
+    body: JSON.stringify({ mailboxId, type: 'inbox', submissionId: 'sub1234567890abcdef' }),
+  });
+  assert.equal(notifyRes.status, 200);
+  const notifyBody = await notifyRes.json();
+  assert.equal(notifyBody.delivered, 1);
+
+  const wakeDeadline = Date.now() + 2000;
+  while (!received.some((m) => String(m).includes('sub1234567890abcdef')) && Date.now() < wakeDeadline) {
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  const wakeFrame = received.find((m) => String(m).includes('sub1234567890abcdef'));
+  assert.ok(wakeFrame, 'WebSocket receives live inbox wake notification');
+  assert.deepEqual(JSON.parse(wakeFrame), { type: 'inbox', submissionId: 'sub1234567890abcdef' });
+  socket.close(1000, 'done');
 });

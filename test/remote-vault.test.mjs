@@ -27,6 +27,7 @@ import {
   handleRemoteVaultRequest,
 } from '../cloudflare/worker/remote-vault-core.mjs';
 import { resetPagesRateLimits, takeDurableRateLimits } from '../cloudflare/worker/pages-guard.mjs';
+import { hmacSha256 } from '../cloudflare/worker/util.mjs';
 import { onRequest as onPlacesDetail } from '../functions/api/places/detail.js';
 import { onRequest as onPlacesSearch } from '../functions/api/places/search.js';
 
@@ -1439,4 +1440,129 @@ test('places/detail caches 200 lookups in caches.default and places endpoints ba
   } finally {
     globalThis.caches = prevCaches;
   }
+});
+
+test('public-inbox/socket-ticket requires session auth, advertises socket honestly, and submit schedules waitUntil notify', async () => {
+  resetPagesRateLimits();
+  const publicOrigin = 'https://pharmasoins.ca';
+  const store = createMemoryRemoteVaultStore();
+  const notifySecret = 'unit-test-public-inbox-notify-secret-0123456789abcdef';
+  const keyPair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const privJwk = await crypto.subtle.exportKey('jwk', keyPair.privateKey);
+  const pubJwk = await crypto.subtle.exportKey('jwk', keyPair.publicKey);
+  const pk = vaultCrypto.encodePublicKeyCompact(pubJwk);
+  const vaultId = 'c'.repeat(32);
+
+  // /status requires BOTH flag and secret to advertise socket: true.
+  const disabledStatus = await (await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/status`), {
+    PUBLIC_ORIGIN: publicOrigin,
+    PUBLIC_INBOX_SOCKET_ENABLED: 'true',
+  }, { store })).json();
+  assert.equal(disabledStatus.socket, false);
+
+  const notifyCalls = [];
+  const waitUntilPromises = [];
+  const rateRows = new Map();
+  const mockRateDb = {
+    prepare(sql) {
+      return {
+        bind(bucketKey, now, expiresAt) {
+          return {
+            async first() {
+              if (sql.includes('INSERT INTO api_rate_limits')) {
+                const prev = rateRows.get(bucketKey);
+                const count = !prev || prev.expiresAt <= now ? 1 : prev.count + 1;
+                const next = {
+                  windowStart: !prev || prev.expiresAt <= now ? now : prev.windowStart,
+                  count,
+                  expiresAt: !prev || prev.expiresAt <= now ? expiresAt : prev.expiresAt,
+                };
+                rateRows.set(bucketKey, next);
+                return { count: next.count, expiresAt: next.expiresAt };
+              }
+              return null;
+            },
+            async run() {
+              rateRows.delete(bucketKey);
+              return { success: true };
+            },
+          };
+        },
+      };
+    },
+    async batch(stmts) {
+      return Promise.all(stmts.map(async (s) => ({ results: [await s.first()] })));
+    },
+  };
+  const env = {
+    PUBLIC_ORIGIN: publicOrigin,
+    RATE_LIMIT_DB: mockRateDb,
+    PUBLIC_INBOX_SOCKET_ENABLED: 'true',
+    PUBLIC_INBOX_NOTIFY_TOKEN: notifySecret,
+    RELAY: {
+      fetch: async (req) => {
+        notifyCalls.push(await req.json());
+        return Response.json({ ok: true, delivered: 1 });
+      },
+    },
+  };
+  const enabledStatus = await (await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/status`), env, { store })).json();
+  assert.equal(enabledStatus.socket, true);
+
+  // Unauthenticated ticket request fails closed with 401.
+  const unauthTicket = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/socket-ticket`, {
+    method: 'POST',
+    headers: { origin: publicOrigin, 'cf-connecting-ip': '203.0.113.50' },
+  }), env, { store });
+  assert.equal(unauthTicket.status, 401);
+
+  // Issue a public-inbox session and obtain a 60s HMAC ticket.
+  const chal = await (await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/challenge`, {
+    method: 'POST',
+    headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.50' },
+    body: JSON.stringify({ vaultId, pk }),
+  }), env, { store })).json();
+  const proof = await vaultCrypto.computePublicInboxProof(privJwk, vaultId, pk, chal.challengeId, chal.serverEpk);
+  const { token } = await (await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/session`, {
+    method: 'POST',
+    headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.50' },
+    body: JSON.stringify({ vaultId, pk, challengeId: chal.challengeId, proof }),
+  }), env, { store })).json();
+
+  const ticketRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/socket-ticket`, {
+    method: 'POST',
+    headers: { origin: publicOrigin, 'x-ps-inbox-token': token, 'cf-connecting-ip': '203.0.113.50' },
+  }), env, { store });
+  assert.equal(ticketRes.status, 200);
+  const ticketBody = await ticketRes.json();
+  assert.match(ticketBody.mailboxId, /^pub-[a-f0-9]{32}$/);
+  assert.match(ticketBody.ticket, /^\d{13}\.[a-f0-9]{16}\.[a-f0-9]{64}$/);
+  const [expStr, nonce, sig] = ticketBody.ticket.split('.');
+  assert.equal(sig, await hmacSha256(notifySecret, `ws-ticket|${ticketBody.mailboxId}|${expStr}|${nonce}`));
+
+  // Submitting passes notify promise to waitUntil; publishing patient status does not notify the pharmacy socket.
+  const submissionId = '4'.repeat(32);
+  const statusKey = vaultCrypto.createPublicStatusKey();
+  const statusAuth = await vaultCrypto.publicStatusAuth(statusKey);
+  const envelope = await vaultCrypto.sealInboxSubmission(pubJwk, vaultId, {
+    submissionId, statusKey, statusAuth, form: SAMPLE_FORM,
+  });
+  const submitRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/submit`, {
+    method: 'POST',
+    headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.51' },
+    body: JSON.stringify({ vaultId, pk, statusAuth, envelope }),
+  }), env, { store, waitUntil: (p) => waitUntilPromises.push(p) });
+  assert.equal(submitRes.status, 201);
+  assert.equal(waitUntilPromises.length, 1);
+  await Promise.all(waitUntilPromises);
+  assert.deepEqual(notifyCalls, [{ mailboxId: ticketBody.mailboxId, type: 'inbox', submissionId }]);
+
+  const statusSeal = await vaultCrypto.sealPublicStatus(statusKey, submissionId, { state: 'received' });
+  const pubStatusRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/status`, {
+    method: 'POST',
+    headers: { origin: publicOrigin, 'content-type': 'application/json', 'x-ps-inbox-token': token, 'cf-connecting-ip': '203.0.113.50' },
+    body: JSON.stringify({ submissionId, envelope: statusSeal }),
+  }), env, { store, waitUntil: (p) => waitUntilPromises.push(p) });
+  assert.equal(pubStatusRes.status, 200);
+  assert.equal(notifyCalls.length, 1, 'status updates do not wake the pharmacy WebSocket');
 });

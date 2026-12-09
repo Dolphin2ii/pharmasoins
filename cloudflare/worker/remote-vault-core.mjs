@@ -35,6 +35,7 @@ const PUBLIC_INBOX_TTL_MS = 24 * 60 * 60_000;
 const PUBLIC_STATUS_TTL_MS = 30 * 24 * 60 * 60_000;
 const PUBLIC_INBOX_CHALLENGE_TTL_MS = 60_000;
 const PUBLIC_INBOX_SESSION_TTL_MS = 2 * 60 * 60_000;
+const PUBLIC_INBOX_WS_TICKET_TTL_MS = 60_000;
 const PUBLIC_INBOX_MAX_PENDING = 100;
 const LOGIN_LOCKOUT_MS = 15 * 60_000;
 const LOGIN_MAX_FAILURES = 5;
@@ -83,6 +84,18 @@ function fromBase64Url(value) {
 async function sha256Hex(value) {
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(String(value))));
   return hex(digest);
+}
+
+async function hmacSha256Hex(secret, message) {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    enc.encode(String(secret)),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(String(message)));
+  return hex(new Uint8Array(sig));
 }
 
 function constantTimeEqual(a, b) {
@@ -251,6 +264,15 @@ async function notifyPublicInbox(env, mailboxId, type, submissionId) {
   } catch {
     // Polling remains the fallback.
   }
+}
+
+async function schedulePublicInboxNotify(env, mailboxId, type, submissionId, waitUntil) {
+  const promise = notifyPublicInbox(env, mailboxId, type, submissionId);
+  if (typeof waitUntil === 'function') {
+    waitUntil(promise);
+    return;
+  }
+  await promise;
 }
 
 async function checkRateLimitBatch(env, checks, now) {
@@ -873,7 +895,7 @@ export function createD1RemoteVaultStore(db, r2Bucket = null) {
 /**
  * Handle `/api/remote-vault/*` HTTP requests cleanly against Memory, FS, or D1+R2 stores.
  */
-export async function handleRemoteVaultRequest(request, env = {}, { store = null, fetchImpl = fetch } = {}) {
+export async function handleRemoteVaultRequest(request, env = {}, { store = null, fetchImpl = fetch, waitUntil = null } = {}) {
   const url = new URL(request.url);
   const method = (request.method || 'GET').toUpperCase();
   const rawSub = url.pathname.replace(/^\/api\/remote-vault/, '') || '/';
@@ -932,7 +954,8 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
       ok: true,
       configured: true,
       authenticated: Boolean(sessionAuth),
-      socket: env?.PUBLIC_INBOX_SOCKET_ENABLED === 'true',
+      socket: env?.PUBLIC_INBOX_SOCKET_ENABLED === 'true'
+        && Boolean(String(env?.PUBLIC_INBOX_NOTIFY_TOKEN ?? '').trim()),
       ...(sessionAuth ? { vaultId: sessionAuth.account.vaultId, updatedAt: sessionAuth.account.updatedAt } : {}),
     });
   }
@@ -1080,7 +1103,7 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
           updatedAt: now,
         });
       }
-      void notifyPublicInbox(env, pkInfo.mailboxId, 'inbox', envelope.submissionId);
+      await schedulePublicInboxNotify(env, pkInfo.mailboxId, 'inbox', envelope.submissionId, waitUntil);
       return apiJson(201, {
         ok: true,
         submissionId: envelope.submissionId,
@@ -1193,6 +1216,22 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
       return apiJson(200, { ok: true, token, expiresAt });
     }
 
+    if (sub === '/public-inbox/socket-ticket' && method === 'POST') {
+      const ipLimit = await takeDurableRateLimit(env, 'pubinbox-ticket-ip', ip, { limit: 60, windowMs: 10 * 60_000, now });
+      if (!ipLimit.allowed) return jsonError(429, 'rate-limited', { retryAfterSec: ipLimit.retryAfterSec });
+      const sess = await resolvePublicInboxSession();
+      if (!sess) return jsonError(401, 'unauthorized');
+      const notifyToken = String(env?.PUBLIC_INBOX_NOTIFY_TOKEN ?? '').trim();
+      if (env?.PUBLIC_INBOX_SOCKET_ENABLED !== 'true' || notifyToken.length < 32) {
+        return jsonError(503, 'socket-unconfigured');
+      }
+      const exp = now + PUBLIC_INBOX_WS_TICKET_TTL_MS;
+      const nonce = hex(randomBytes(8));
+      const sig = await hmacSha256Hex(notifyToken, `ws-ticket|${sess.mailboxId}|${exp}|${nonce}`);
+      const ticket = `${exp}.${nonce}.${sig}`;
+      return apiJson(200, { ok: true, mailboxId: sess.mailboxId, ticket, expiresAt: exp });
+    }
+
     if (sub === '/public-inbox/status' && method === 'POST') {
       const sess = await resolvePublicInboxSession();
       if (!sess) return jsonError(401, 'unauthorized');
@@ -1230,7 +1269,6 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
         payloadText: JSON.stringify(body.envelope),
         updatedAt: now,
       });
-      void notifyPublicInbox(env, sess.mailboxId, 'status', submissionId);
       return apiJson(200, { ok: true, updatedAt: now });
     }
 

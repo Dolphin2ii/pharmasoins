@@ -25,6 +25,7 @@ export async function startRelay(overrides = {}) {
     OPERATOR_TOKEN: 'test-operator-token-0123456789abcdef',
     REGISTRATION_REQUESTS_MODE: 'synthetic-fixtures',
     FIXTURE_WRITE_KEY: 'test-fixture-write-key-0123456789abcdef',
+    PUBLIC_INBOX_NOTIFY_TOKEN: 'test-public-inbox-notify-token-0123456789abcdef',
     REQUEST_TTL_MS: '120000',
     BODY_LIMIT_BYTES: '131072',
   };
@@ -38,7 +39,10 @@ export async function startRelay(overrides = {}) {
     compatibilityDate: '2026-08-06',
     compatibilityFlags: ['nodejs_compat'],
     d1Databases: { DB: 'pharmasoins-relay-test' },
-    durableObjects: { PHARMACY: { className: 'PharmacyRelay', useSQLite: true } },
+    durableObjects: {
+      PHARMACY: { className: 'PharmacyRelay', useSQLite: true },
+      PUBLIC_INBOX: { className: 'PublicInboxHub', useSQLite: true },
+    },
     bindings,
   };
   const mf = new Miniflare(options);

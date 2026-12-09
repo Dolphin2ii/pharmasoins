@@ -2126,3 +2126,109 @@ test('syncNow({ background: true }) tags onStatus, respects publicInboxMs cooldo
     else delete globalThis.BroadcastChannel;
   }
 });
+
+test('PublicInboxClient.connect exchanges a 60s ticket (never raw session token) and PharmacyVault manages socket lifecycle', async () => {
+  resetPagesRateLimits();
+  const store = createSharedMemoryStore();
+  const remoteStore = createMemoryRemoteVaultStore();
+  const modules = { crypto: vaultCrypto, metrics: clinicalMetrics, definitions: { fr: standaloneDefinition('fr') } };
+  const baseUrl = 'http://127.0.0.1:8796';
+  const env = {
+    PUBLIC_ORIGIN: baseUrl,
+    PUBLIC_INBOX_SOCKET_ENABLED: 'true',
+    PUBLIC_INBOX_NOTIFY_TOKEN: 'unit-test-notify-token-0123456789abcdef',
+  };
+  const fetcher = async (url, init = {}) => {
+    const req = new Request(url, {
+      method: init.method || 'GET',
+      headers: { origin: baseUrl, ...(init.headers ?? {}) },
+      body: init.body,
+    });
+    return handleRemoteVaultRequest(req, env, { store: remoteStore });
+  };
+  const publicInboxClient = new PublicInboxClient({ baseUrl, fetchImpl: fetcher });
+  const adapter = new MemoryVaultAdapter(store, 'Poste WS');
+  const { vault } = await PharmacyVault.create({
+    adapter,
+    pharmacy: { name: 'Pharmacie Socket Lifecycle' },
+    passphrase: '',
+    accessMode: 'direct',
+    iterations: 310_000,
+    modules,
+    publicInboxClient,
+    idleTimeoutMs: 0,
+  });
+
+  const sockets = [];
+  class FakeInboxSocket {
+    constructor(url, protocols) {
+      this.url = url;
+      this.protocols = protocols;
+      this.closed = false;
+      this.sent = [];
+      this.listeners = new Map();
+      sockets.push(this);
+    }
+    addEventListener(name, fn) {
+      if (!this.listeners.has(name)) this.listeners.set(name, []);
+      this.listeners.get(name).push(fn);
+    }
+    emit(name, event = {}) {
+      for (const fn of this.listeners.get(name) ?? []) fn(event);
+    }
+    send(msg) { this.sent.push(msg); }
+    close() { this.closed = true; this.emit('close', {}); }
+  }
+
+  const waitForSocket = async (count) => {
+    const deadline = Date.now() + 2000;
+    while (sockets.length < count && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    return sockets[count - 1];
+  };
+
+  // First 3 sockets fail before 'open' -> backoff triggers and reaches failure count 3.
+  vault._syncLoopActive = true;
+  for (let i = 0; i < 3; i += 1) {
+    vault.connectInboxSocketIfAvailable({ WebSocketImpl: FakeInboxSocket });
+    const sock = await waitForSocket(sockets.length + 1);
+    assert.ok(sock);
+    assert.equal(vault._inboxSocketOpen, false);
+    assert.notEqual(sock.protocols[1], publicInboxClient.session.token, 'WS must use ticket, never raw session token');
+    assert.match(sock.protocols[1], /^\d{13}\.[a-f0-9]{16}\.[a-f0-9]{64}$/);
+    sock.emit('error');
+    if (vault._inboxSocketRetry) {
+      clearTimeout(vault._inboxSocketRetry);
+      vault._inboxSocketRetry = null;
+    }
+  }
+  assert.equal(vault._inboxSocketFailures, 3);
+
+  // 4th attempt fires 'open' -> resets failure counter and enforces 5-minute safety-net poll cooldown.
+  vault.connectInboxSocketIfAvailable({ WebSocketImpl: FakeInboxSocket });
+  const openSock = await waitForSocket(sockets.length + 1);
+  assert.ok(openSock);
+  openSock.emit('open');
+  await new Promise((r) => setTimeout(r, 25));
+  assert.equal(vault._inboxSocketOpen, true);
+  assert.equal(vault._inboxSocketFailures, 0);
+
+  let polls = 0;
+  const origList = publicInboxClient.listMessages.bind(publicInboxClient);
+  publicInboxClient.listMessages = async (opts) => {
+    polls += 1;
+    return origList(opts);
+  };
+  vault._lastPublicInboxPollAt = Date.now() - 60_000;
+  await vault.syncNow({ background: true });
+  assert.equal(polls, 0, 'open socket keeps polling at 5-minute safety-net cadence');
+
+  vault._lastPublicInboxPollAt = Date.now() - 301_000;
+  await vault.syncNow({ background: true });
+  assert.equal(polls, 1, 'safety-net poll still runs every 5 minutes even when socket stays open');
+
+  vault.lock('done');
+  assert.equal(openSock.closed, true);
+  assert.equal(vault._inboxSocketOpen, false);
+});

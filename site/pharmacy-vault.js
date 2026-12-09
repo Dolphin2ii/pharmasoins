@@ -647,6 +647,14 @@ export class PharmacyVault {
     this._tabLeader = null;
     this._lastWakeupSyncAt = 0;
     this._lastPublicInboxPollAt = 0;
+    this._inboxSocket = null;
+    this._inboxSocketOpen = false;
+    this._inboxSocketConnecting = false;
+    this._inboxSocketFailures = 0;
+    this._inboxSocketRetry = null;
+    this._inboxSocketHeartbeat = null;
+    this._inboxSocketPongTimer = null;
+    this._inboxSocketClosing = false;
   }
 
   static async create({
@@ -1295,6 +1303,11 @@ export class PharmacyVault {
         const allowCloud = !localOnly && (forceCloud || initial || !background || this._isCloudLeader());
         const readAdapter = this.adapter.localReadAdapter || this.adapter;
         const canReadAdapter = !localOnly || this.adapter.kind !== 'remote';
+        if (!allowCloud && !localOnly && this._inboxSocket) {
+          this._closeInboxSocket({ intentional: true });
+        } else if (allowCloud && this._syncLoopActive && !this._inboxSocket && !this._inboxSocketConnecting && !this._inboxSocketRetry) {
+          this.connectInboxSocketIfAvailable();
+        }
 
         if (typeof this.adapter.syncMirror === 'function' && allowCloud) {
           await this.adapter.syncMirror({
@@ -1357,12 +1370,15 @@ export class PharmacyVault {
           }
 
           // 3. Process any encrypted iPad / kiosk or zero-knowledge waiting-room inbox drops.
+          // While a WebSocket is open, keep a 5-minute safety-net poll in case NAT or sleep drops a frame.
+          const effectiveInboxIntervalMs = this._inboxSocketOpen
+            ? Math.max(intervals.publicInboxMs, 300_000)
+            : intervals.publicInboxMs;
           const shouldPollPublicInbox = Boolean(
             allowCloud
             && this.publicInboxClient
             && !this.kiosk?.offlineOnly
-            && (!this._inboxSocket || forceCloud || initial)
-            && (forceCloud || initial || Date.now() - this._lastPublicInboxPollAt >= intervals.publicInboxMs),
+            && (forceCloud || initial || Date.now() - this._lastPublicInboxPollAt >= effectiveInboxIntervalMs),
           );
           if (shouldPollPublicInbox) this._lastPublicInboxPollAt = Date.now();
           received = await this.ingestInboxFiles({ pollPublicInbox: shouldPollPublicInbox });
@@ -1416,32 +1432,103 @@ export class PharmacyVault {
     this._pollTimer?.unref?.();
   }
 
-  connectInboxSocketIfAvailable() {
-    if (this.locked || this._inboxSocket || this._inboxSocketConnecting) return;
+  _clearInboxHeartbeat() {
+    if (this._inboxSocketHeartbeat) { clearInterval(this._inboxSocketHeartbeat); this._inboxSocketHeartbeat = null; }
+    if (this._inboxSocketPongTimer) { clearTimeout(this._inboxSocketPongTimer); this._inboxSocketPongTimer = null; }
+  }
+
+  _closeInboxSocket({ intentional = true } = {}) {
+    this._clearInboxHeartbeat();
+    if (intentional && this._inboxSocketRetry) {
+      clearTimeout(this._inboxSocketRetry);
+      this._inboxSocketRetry = null;
+    }
+    this._inboxSocketOpen = false;
+    if (this._inboxSocket) {
+      const sock = this._inboxSocket;
+      this._inboxSocketClosing = intentional;
+      this._inboxSocket = null;
+      try { sock.close(); } catch { /* already closed */ }
+    }
+  }
+
+  connectInboxSocketIfAvailable({ WebSocketImpl = null } = {}) {
+    if (this.locked || !this._syncLoopActive || this._inboxSocket || this._inboxSocketConnecting) return;
+    if (!this._isCloudLeader()) return;
     if (!this.publicInboxClient || typeof this.publicInboxClient.connect !== 'function') return;
     if (this.kiosk?.offlineOnly) return;
     this._inboxSocketConnecting = true;
     void this.publicInboxClient.connect(this.publicInboxAuthOpts(), {
+      WebSocketImpl,
       onEvent: (event) => {
-        if (event?.type === 'inbox' || event?.type === 'status') {
+        if (event?.type === 'inbox') {
           void this.syncNow({ forceCloud: true });
+        }
+      },
+      onPong: () => {
+        if (this._inboxSocketPongTimer) {
+          clearTimeout(this._inboxSocketPongTimer);
+          this._inboxSocketPongTimer = null;
         }
       },
     }).then((socket) => {
       this._inboxSocketConnecting = false;
       if (!socket) return;
+      if (this.locked || !this._syncLoopActive || !this._isCloudLeader()) {
+        try { socket.close(); } catch { /* already closed */ }
+        return;
+      }
       this._inboxSocket = socket;
-      this._inboxSocketFailures = 0;
-      void this.syncNow({ forceCloud: true });
+      this._inboxSocketOpen = false;
+      this._inboxSocketClosing = false;
+      socket.addEventListener('open', () => {
+        if (this._inboxSocket !== socket || this.locked || !this._syncLoopActive || !this._isCloudLeader()) {
+          try { socket.close(); } catch { /* already closed */ }
+          return;
+        }
+        this._inboxSocketOpen = true;
+        this._inboxSocketFailures = 0;
+        this._clearInboxHeartbeat();
+        this._inboxSocketHeartbeat = setInterval(() => {
+          if (this._inboxSocket !== socket || this.locked || !this._inboxSocketOpen || !this._isCloudLeader()) {
+            this._closeInboxSocket({ intentional: true });
+            return;
+          }
+          if (this._inboxSocketPongTimer) {
+            clearTimeout(this._inboxSocketPongTimer);
+            this._inboxSocketPongTimer = null;
+          }
+          this._inboxSocketPongTimer = setTimeout(() => {
+            this._inboxSocketPongTimer = null;
+            if (this._inboxSocket === socket) {
+              try { socket.close(4000, 'pong-timeout'); } catch { /* already closed */ }
+            }
+          }, 10_000);
+          this._inboxSocketPongTimer?.unref?.();
+          try {
+            socket.send('ping');
+          } catch {
+            this._clearInboxHeartbeat();
+            try { socket.close(); } catch { /* already closed */ }
+          }
+        }, 60_000);
+        this._inboxSocketHeartbeat?.unref?.();
+        void this.syncNow({ forceCloud: true });
+      });
       socket.addEventListener('close', () => {
+        this._clearInboxHeartbeat();
+        this._inboxSocketOpen = false;
+        const wasClosing = this._inboxSocketClosing;
+        this._inboxSocketClosing = false;
         if (this._inboxSocket === socket) this._inboxSocket = null;
+        if (wasClosing || this.locked || !this._syncLoopActive || !this._isCloudLeader() || this._inboxSocketRetry) return;
         this._inboxSocketFailures = (this._inboxSocketFailures ?? 0) + 1;
-        if (this.locked || this._inboxSocketRetry) return;
         const delay = this._inboxSocketFailures >= 3 ? 300_000 : 30_000;
         this._inboxSocketRetry = setTimeout(() => {
           this._inboxSocketRetry = null;
-          this.connectInboxSocketIfAvailable();
+          this.connectInboxSocketIfAvailable({ WebSocketImpl });
         }, delay);
+        this._inboxSocketRetry?.unref?.();
       });
       socket.addEventListener('error', () => {
         try { socket.close(); } catch { /* already gone */ }
@@ -1456,7 +1543,6 @@ export class PharmacyVault {
     this._baseLoopMs = Math.max(250, Number(intervalMs) || 3000);
     this._syncLoopActive = true;
     this.touchActivity();
-    this.connectInboxSocketIfAvailable();
     this._tabLeader = new VaultTabLeader({
       vaultId: this.meta.vaultId,
       onSyncChanged: () => {
@@ -1464,6 +1550,7 @@ export class PharmacyVault {
       },
     });
     this._tabLeader.start();
+    this.connectInboxSocketIfAvailable();
     if (typeof this.adapter.subscribe === 'function') {
       this._unsubAdapter = this.adapter.subscribe(() => { void this.syncNow({ background: true }); });
     }
@@ -1493,6 +1580,7 @@ export class PharmacyVault {
       this._visHandler = () => {
         if (document.hidden) {
           this._tabLeader?.release?.();
+          this._closeInboxSocket({ intentional: true });
         } else {
           triggerWakeupSync();
         }
@@ -1510,11 +1598,7 @@ export class PharmacyVault {
   stopSyncLoop() {
     this._syncLoopActive = false;
     if (this._pollTimer) { clearTimeout(this._pollTimer); this._pollTimer = null; }
-    if (this._inboxSocketRetry) { clearTimeout(this._inboxSocketRetry); this._inboxSocketRetry = null; }
-    if (this._inboxSocket) {
-      try { this._inboxSocket.close(); } catch { /* already closed */ }
-      this._inboxSocket = null;
-    }
+    this._closeInboxSocket({ intentional: true });
     this._inboxSocketConnecting = false;
     if (this._unsubAdapter) { try { this._unsubAdapter(); } catch { /* ignore */ } this._unsubAdapter = null; }
     if (this._activityHandler && typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {

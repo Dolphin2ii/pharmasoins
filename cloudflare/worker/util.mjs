@@ -28,6 +28,18 @@ export async function sha256(value) {
   return hex(await crypto.subtle.digest('SHA-256', encoder.encode(String(value))));
 }
 
+export async function hmacSha256(secret, value) {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(String(secret)),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, encoder.encode(String(value)));
+  return hex(sig);
+}
+
 export function constantTimeEqual(left, right) {
   const a = encoder.encode(String(left ?? ''));
   const b = encoder.encode(String(right ?? ''));

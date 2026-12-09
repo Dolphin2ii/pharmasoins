@@ -23,7 +23,7 @@ import { readiness } from './readiness.mjs';
 import { currentTerms, validateAcceptance, termsVersion } from './terms.mjs';
 import {
   ID, KEY_ID, PHARMACY, SECURITY_HEADERS, bearerToken, bodyLimit, boundedInt, clientKey, isObject, isWrite,
-  json, limited, originAllowed, readJson, sha256, constantTimeEqual,
+  json, limited, originAllowed, readJson, sha256, hmacSha256, constantTimeEqual,
 } from './util.mjs';
 
 export { PharmacyRelay } from './pharmacy.mjs';
@@ -442,27 +442,30 @@ async function route(request, env) {
     return json(200, { ok: true, requests: result.body?.requests ?? [] });
   }
 
-  // ---- hibernating public-inbox / patient-status WebSocket hub ----
+  // ---- hibernating public-inbox WebSocket hub ----
   if (path === '/relay/v1/public-inbox/socket' && request.method === 'GET') {
     if (await limited(env, request, 'pubinbox-socket', 120)) return json(429, { ok: false, code: 'rate-limited' });
+    if (!originAllowed(request, publicOrigin(env))) return json(403, { ok: false, code: 'origin-refused' });
     if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') {
       return json(426, { ok: false, code: 'upgrade-required' });
     }
     const mailboxId = String(url.searchParams.get('mailboxId') ?? '');
     if (!/^pub-[a-f0-9]{32}$/.test(mailboxId)) return json(400, { ok: false, code: 'mailbox-invalid' });
+    const expectedSecret = typeof env?.PUBLIC_INBOX_NOTIFY_TOKEN === 'string'
+      ? env.PUBLIC_INBOX_NOTIFY_TOKEN.trim() : '';
+    if (expectedSecret.length < 32) return json(503, { ok: false, code: 'public-inbox-hub-unconfigured' });
     const protocols = String(request.headers.get('sec-websocket-protocol') ?? '')
       .split(',').map((part) => part.trim());
-    const token = protocols.find((part) => /^[a-f0-9]{64}$/.test(part));
-    if (!token) return json(401, { ok: false, code: 'inbox-unauthenticated' });
-    let session = null;
-    try {
-      session = await env.DB.prepare(
-        'SELECT vault_id, expires_at FROM remote_vault_sessions WHERE session_hash = ?',
-      ).bind(await sha256(`pubinbox-sess|${token}`)).first();
-    } catch {
-      session = null;
+    const ticket = protocols.find((part) => /^\d{13}\.[a-f0-9]{16}\.[a-f0-9]{64}$/.test(part));
+    if (!ticket) return json(401, { ok: false, code: 'inbox-unauthenticated' });
+    const [expStr, nonce, presentedSig] = ticket.split('.');
+    const exp = Number(expStr);
+    const now = Date.now();
+    if (!Number.isFinite(exp) || exp <= now || exp > now + 120_000) {
+      return json(401, { ok: false, code: 'inbox-unauthenticated' });
     }
-    if (!session || session.vault_id !== mailboxId || Number(session.expires_at ?? 0) <= Date.now()) {
+    const expectedSig = await hmacSha256(expectedSecret, `ws-ticket|${mailboxId}|${exp}|${nonce}`);
+    if (!constantTimeEqual(presentedSig, expectedSig)) {
       return json(401, { ok: false, code: 'inbox-unauthenticated' });
     }
     const stub = publicInboxStubFor(env, mailboxId);
@@ -474,7 +477,7 @@ async function route(request, env) {
   if (path === '/relay/v1/public-inbox/notify' && request.method === 'POST') {
     const expected = typeof env?.PUBLIC_INBOX_NOTIFY_TOKEN === 'string'
       ? env.PUBLIC_INBOX_NOTIFY_TOKEN.trim() : '';
-    if (!expected) return json(503, { ok: false, code: 'notify-unconfigured' });
+    if (expected.length < 32) return json(503, { ok: false, code: 'notify-unconfigured' });
     const presented = String(request.headers.get('x-ps-notify-token') ?? '');
     if (!constantTimeEqual(presented, expected)) return json(401, { ok: false, code: 'notify-unauthorized' });
     let body;
@@ -880,6 +883,9 @@ export default {
   async fetch(request, env) {
     try {
       const response = await route(request, env);
+      if (response.status === 101 && response.webSocket) {
+        return response;
+      }
       // Strict security headers on every API response; Pages `_headers` cannot cover these.
       const headers = new Headers(response.headers);
       for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);

@@ -1715,12 +1715,13 @@ export class PublicInboxClient {
   }
 
   /**
-   * Open the hibernating public-inbox hub when the deployment advertises it. The session token is
-   * offered as a WebSocket subprotocol, never as a URL parameter. Returns null when the hub is not
-   * enabled so the vault keeps its polling loop.
+   * Open the hibernating public-inbox hub when the deployment advertises it. Exchanges the active
+   * session for a 60s signed ticket and passes it as a WebSocket subprotocol, never a URL secret.
+   * Returns null when the hub is disabled so the vault keeps its polling loop.
    */
-  async connect(authOpts, { onEvent } = {}) {
-    if (typeof WebSocket !== 'function') return null;
+  async connect(authOpts, { onEvent, onPong, WebSocketImpl = null } = {}) {
+    const SocketCtor = WebSocketImpl || globalThis.WebSocket;
+    if (typeof SocketCtor !== 'function') return null;
     if (this.socketEnabled === null) {
       try {
         const res = await this._fetch('/status', { method: 'GET' });
@@ -1731,15 +1732,14 @@ export class PublicInboxClient {
       }
     }
     if (!this.socketEnabled) return null;
-    const crypto = authOpts?.crypto;
-    if (typeof crypto?.computePublicInboxMailboxId !== 'function'
-        || typeof crypto?.encodePublicKeyCompact !== 'function') return null;
-    const token = await this.ensureSession(authOpts);
-    if (!token) return null;
-    const mailboxId = await crypto.computePublicInboxMailboxId(
-      authOpts.vaultId,
-      crypto.encodePublicKeyCompact(authOpts.publicJwk),
-    );
+    const ticketRes = await this._authedFetch('/public-inbox/socket-ticket', { method: 'POST' }, authOpts);
+    if (ticketRes?.status === 503) {
+      this.socketEnabled = false;
+      return null;
+    }
+    if (!ticketRes?.ok) return null;
+    const ticketData = await ticketRes.json().catch(() => null);
+    if (!ticketData?.ok || !ticketData.mailboxId || !ticketData.ticket) return null;
     const base = this.baseUrl || (typeof location !== 'undefined' ? location.origin : 'https://pharmasoins.ca');
     let url;
     try {
@@ -1748,15 +1748,19 @@ export class PublicInboxClient {
       return null;
     }
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-    url.searchParams.set('mailboxId', mailboxId);
+    url.searchParams.set('mailboxId', ticketData.mailboxId);
     let socket;
     try {
-      socket = new WebSocket(url, ['ps-inbox', token]);
+      socket = new SocketCtor(url.toString(), ['ps-inbox', ticketData.ticket]);
     } catch {
       return null;
     }
     socket.addEventListener('message', (event) => {
       if (typeof event.data !== 'string') return;
+      if (event.data === 'pong') {
+        onPong?.();
+        return;
+      }
       let message = null;
       try { message = JSON.parse(event.data); } catch { return; }
       if (message && typeof message.type === 'string') onEvent?.(message);

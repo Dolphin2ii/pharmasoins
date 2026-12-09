@@ -4,10 +4,16 @@
 //
 // Cloudflare hibernation keeps connected sockets attached without duration billing while idle. The
 // Worker route authenticates the pharmacy session before forwarding an upgrade to this object.
+const MAX_MAILBOX_SOCKETS = 16;
+
 export class PublicInboxHub {
   constructor(ctx, env) {
     this.ctx = ctx;
     this.env = env;
+    if (typeof ctx?.setWebSocketAutoResponse === 'function'
+        && typeof WebSocketRequestResponsePair === 'function') {
+      ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+    }
   }
 
   async fetch(request) {
@@ -38,8 +44,21 @@ export class PublicInboxHub {
         headers: { 'content-type': 'application/json' },
       });
     }
+    const existing = this.ctx.getWebSockets();
+    while (existing.length >= MAX_MAILBOX_SOCKETS) {
+      const oldest = existing.shift();
+      try { oldest?.close(1000, 'replaced'); } catch { /* already gone */ }
+    }
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
+    try {
+      pair[1].serializeAttachment({
+        mailboxId: request.headers.get('x-ps-mailbox-id') || '',
+        connectedAt: Date.now(),
+      });
+    } catch {
+      // Optional metadata; hibernation works without an attachment.
+    }
     return new Response(null, {
       status: 101,
       webSocket: pair[0],

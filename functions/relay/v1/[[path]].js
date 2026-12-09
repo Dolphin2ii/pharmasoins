@@ -52,10 +52,6 @@ function allowedHeadersFor(path, method) {
     );
     return headers;
   }
-  if (path === '/relay/v1/public-inbox/notify') {
-    headers.push('x-ps-notify-token');
-    return headers;
-  }
   if (path === '/relay/v1/connector/socket') {
     headers.push(
       'authorization', 'upgrade', 'sec-websocket-key',
@@ -78,6 +74,12 @@ export const onRequest = async ({ request, env }) => {
   }
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, '') || '/';
+  if (path === '/relay/v1/public-inbox/notify') {
+    return Response.json({ ok: false, code: 'not-found' }, { status: 404, headers: closedHeaders });
+  }
+  if (path === '/relay/v1/public-inbox/socket' && origin && origin !== publicOrigin) {
+    return Response.json({ ok: false, code: 'origin-refused' }, { status: 403, headers: closedHeaders });
+  }
   const directory = path === '/relay/v1/handoff/directory'
     || (path === '/relay/v1/directory' && url.searchParams.get('purpose') === 'consultation-callback');
   const consultation = directory || path.startsWith('/relay/v1/handoff/');
@@ -168,6 +170,9 @@ export const onRequest = async ({ request, env }) => {
       status: upstream.status,
       headers: responseHeaders,
     });
+  }
+  if (upstream.status === 101 && upstream.webSocket) {
+    return upstream;
   }
   return new Response(upstream.body, {
     status: upstream.status,
