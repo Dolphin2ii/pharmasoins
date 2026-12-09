@@ -1151,6 +1151,8 @@ const state = {
   editLoading: false,
   receiptRef: null,
   receiptCaseId: null,
+  receiptPublicStatus: null,
+  publicStatusCrypto: null,
   receiptLocalId: null,
   lastSubmittedForm: null,
   receiptHasEmail: false,
@@ -4147,6 +4149,22 @@ function startStandalone(definition, { offlineMode = null, customSubmit = null }
       state.receiptHasEmail = Boolean(state.receiptEmail);
       state.receiptRef = receipt.ref ?? null;
       state.receiptCaseId = receipt.caseId ?? null;
+      const publicStatus = receipt.publicStatus;
+      state.receiptPublicStatus = publicStatus
+        && typeof publicStatus.mailboxId === 'string'
+        && typeof publicStatus.submissionId === 'string'
+        && typeof publicStatus.statusKey === 'string'
+        && typeof publicStatus.statusAuth === 'string'
+        ? publicStatus
+        : null;
+      if (state.receiptPublicStatus) {
+        try {
+          globalThis.localStorage?.setItem(
+            `ps_public_status_${publicStatus.submissionId}`,
+            JSON.stringify(publicStatus),
+          );
+        } catch { /* storage blocked */ }
+      }
       state.receiptUrl = String(receipt.url ?? '');
       state.receiptCaseCode = String(receipt.caseCode ?? '');
       if ($('handoff-email-input')) $('handoff-email-input').value = '';
@@ -4286,6 +4304,7 @@ function resetKioskForNextPatient() {
   state.editUnavailable = false;
   state.receiptRef = null;
   state.receiptCaseId = null;
+  state.receiptPublicStatus = null;
   state.receiptLocalId = null;
   state.lastSubmittedForm = null;
   state.receiptHasEmail = false;
@@ -4425,7 +4444,7 @@ async function startKioskMode(kioskConfig) {
       if (kioskConfig.mode === 'lan' && !globalThis.crypto?.subtle) {
         return { ok: false, message: 'Chiffrement indisponible sur HTTP non sécurisé.' };
       }
-      const { decodePublicKeyCompact, sealInboxSubmission, encodeVaultQr } = await import('/relay/v1/vault-crypto.js');
+      const { decodePublicKeyCompact, sealInboxSubmission, encodeVaultQr, createPublicStatusKey, publicStatusAuth } = await import('/relay/v1/vault-crypto.js');
       const recipientPublicJwk = decodePublicKeyCompact(kioskConfig.publicKeyCompact);
       if (kioskConfig.mode === 'lan') {
         const envelope = await sealInboxSubmission(recipientPublicJwk, kioskConfig.vaultId, {
@@ -4454,12 +4473,16 @@ async function startKioskMode(kioskConfig) {
       }
       const randBytes = crypto.getRandomValues(new Uint8Array(16));
       const submissionId = [...randBytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+      const statusKey = createPublicStatusKey();
+      const statusAuth = await publicStatusAuth(statusKey);
       let payload = '';
       let url = '';
       if (!kioskConfig.offlineOnly && String(location?.protocol ?? '').startsWith('http')) {
         const [envelope, qrPayload] = await Promise.all([
           sealInboxSubmission(recipientPublicJwk, kioskConfig.vaultId, {
             submissionId,
+            statusKey,
+            statusAuth,
             form,
             approach: kioskConfig.kioskTablet ? 'tablet' : 'web',
             urgency: 'non-urgent',
@@ -4475,6 +4498,7 @@ async function startKioskMode(kioskConfig) {
             body: JSON.stringify({
               vaultId: kioskConfig.vaultId,
               pk: kioskConfig.publicKeyCompact,
+              statusAuth,
               envelope,
             }),
             signal: AbortSignal.timeout(6000),
@@ -4488,6 +4512,14 @@ async function startKioskMode(kioskConfig) {
                 deliveredOnline: true,
                 pharmacyName: kioskConfig.pharmacyName,
                 caseCode: submissionId.slice(0, 6).toUpperCase(),
+                publicStatus: submitJson.mailboxId
+                  ? {
+                    mailboxId: submitJson.mailboxId,
+                    submissionId,
+                    statusKey,
+                    statusAuth,
+                  }
+                  : null,
                 payload,
                 url,
                 matrix: null,
@@ -4817,6 +4849,7 @@ function clearRequest() {
   state.submissionId = null;
   state.receiptRef = null;
   state.receiptCaseId = null;
+  state.receiptPublicStatus = null;
   state.receiptLocalId = null;
   state.lastSubmittedForm = null;
   state.receiptHasEmail = false;
@@ -4886,7 +4919,7 @@ function renderHandoffProgress(workflowSteps = null, refused = false, caseCode =
   const card = $('handoff-tracking-card');
   const list = $('handoff-progress-list');
   if (!card || !list) return;
-  if (state.kiosk?.kioskTablet || !state.receiptCaseId) {
+  if (state.kiosk?.kioskTablet || (!state.receiptCaseId && !state.receiptPublicStatus)) {
     card.hidden = true;
     list.replaceChildren();
     return;
@@ -4973,8 +5006,66 @@ function emitHandoffNotification(prevAppt, prevSummary, nextData, prevState) {
   } catch { /* notifications blocked or unsupported in this browser */ }
 }
 
+async function pollPublicStatus() {
+  const ps = state.receiptPublicStatus;
+  if (!ps) return;
+  if (!state.publicStatusCrypto) {
+    try {
+      state.publicStatusCrypto = await import('/relay/v1/vault-crypto.js');
+    } catch {
+      return;
+    }
+  }
+  const cryptoMod = state.publicStatusCrypto;
+  if (typeof cryptoMod?.openPublicStatus !== 'function') return;
+  const statusUrl = `/api/remote-vault/public-inbox/status/${encodeURIComponent(ps.mailboxId)}/${encodeURIComponent(ps.submissionId)}?auth=${encodeURIComponent(ps.statusAuth)}`;
+  let response;
+  try {
+    response = await fetch(statusUrl, { cache: 'no-store' });
+  } catch {
+    return;
+  }
+  if (!response.ok) return;
+  const payload = await response.json().catch(() => null);
+  if (!payload?.ok || !payload.envelope) return;
+  let opened;
+  try {
+    opened = await cryptoMod.openPublicStatus(ps.statusKey, ps.submissionId, payload.envelope);
+  } catch {
+    return;
+  }
+  const next = {
+    status: {
+      state: typeof opened.state === 'string'
+        ? opened.state
+        : (opened.workflowSteps?.completed ? 'done' : 'received'),
+    },
+    workflowSteps: opened.workflowSteps ?? null,
+    caseCode: opened.caseCode ?? state.receiptCaseCode,
+    appointmentAt: opened.appointmentAt ?? null,
+    interventionSummary: opened.interventionSummary ?? null,
+  };
+  if (next.caseCode) state.receiptCaseCode = next.caseCode;
+  renderHandoffProgress(next.workflowSteps, next.status.state === 'refused', state.receiptCaseCode);
+  syncHandoffNotifyUi(next);
+  const nextSig = handoffTrackingSig(next);
+  if (state.receiptLastSig !== null && nextSig !== state.receiptLastSig) {
+    emitHandoffNotification(state.receiptLastAppt, state.receiptLastSummary, next, state.receiptLastState);
+  }
+  state.receiptLastSig = nextSig;
+  state.receiptLastState = next.status.state;
+  state.receiptLastAppt = next.appointmentAt ?? null;
+  state.receiptLastSummary = Boolean(next.interventionSummary?.text);
+  if (isHandoffTerminal(next)) stopHandoffPolling();
+}
+
 async function pollHandoffProgress() {
-  if (!state.receiptCaseId || state.kiosk?.kioskTablet || $('view-handoff')?.hidden) return;
+  if (state.kiosk?.kioskTablet || $('view-handoff')?.hidden) return;
+  if (state.receiptPublicStatus) {
+    await pollPublicStatus();
+    return;
+  }
+  if (!state.receiptCaseId) return;
   const caseId = state.receiptCaseId;
   const next = await handoffFetch('followup', { caseId }).catch(() => null);
   if (!next?.ok || state.receiptCaseId !== caseId) return;
@@ -4993,12 +5084,13 @@ async function pollHandoffProgress() {
 }
 
 function startHandoffPolling() {
-  if (!state.receiptCaseId || state.kiosk?.kioskTablet || typeof setInterval !== 'function') return;
+  if ((!state.receiptCaseId && !state.receiptPublicStatus) || state.kiosk?.kioskTablet || typeof setInterval !== 'function') return;
   if (!state.receiptPollTimer) {
     void pollHandoffProgress();
+    const intervalMs = state.receiptPublicStatus ? 30_000 : 15_000;
     state.receiptPollTimer = setInterval(() => {
       if (!$('view-handoff')?.hidden) void pollHandoffProgress();
-    }, 15_000);
+    }, intervalMs);
   }
 }
 
@@ -5073,7 +5165,7 @@ function paintReceiptActions() {
   paintReceiptEmergency($('handoff-emergency'));
   renderHandoffProgress();
   syncHandoffNotifyUi();
-  if (state.receiptCaseId && !isKioskTablet && !state.receiptPollTimer) startHandoffPolling();
+  if ((state.receiptCaseId || state.receiptPublicStatus) && !isKioskTablet && !state.receiptPollTimer) startHandoffPolling();
   const emailBox = $('handoff-email-box');
   if (emailBox) {
     let hasRemiseUrl = false;

@@ -66,6 +66,7 @@ Start from [`releases/TEMPLATE.md`](releases/TEMPLATE.md); the requirement is re
 [`CONTRIBUTING.md`](../CONTRIBUTING.md).
 
 - [`releases/2026-12-10.md`](releases/2026-12-10.md) — dashboard/toolbox fixes, sync performance, chronic guidelines
+- [`releases/2026-12-11.md`](releases/2026-12-11.md) — zero-knowledge patient status back-channel for local-first receipts
 
 ## Archive
 

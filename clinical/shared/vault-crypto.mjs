@@ -1129,3 +1129,63 @@ export async function computePublicInboxProof(privateJwk, vaultId, compactPk, ch
   const mailboxId = await computePublicInboxMailboxId(vaultId, compactPk);
   return sha256Hex(`pop|${mailboxId}|${challengeId}|${hex(new Uint8Array(shared))}`);
 }
+
+/**
+ * Patient-owned status capability for a local zero-knowledge submission. The patient generates the
+ * key, keeps it, and includes it only inside the encrypted submission. The relay stores the one-way
+ * auth hash, never the key, so it can route an opaque status blob without reading it.
+ */
+export function createPublicStatusKey() {
+  return hex(randomBytes(32));
+}
+
+export async function publicStatusAuth(statusKey) {
+  if (!TOKEN_64.test(statusKey ?? '')) throw new Error('pubstatus-key-invalid');
+  return sha256Hex(`pubstatus-auth|${statusKey}`);
+}
+
+async function derivePublicStatusKey(statusKey, submissionId) {
+  if (!TOKEN_64.test(statusKey ?? '')) throw new Error('pubstatus-key-invalid');
+  if (typeof submissionId !== 'string' || !/^[a-f0-9]{16,64}$/.test(submissionId)) {
+    throw new Error('pubstatus-submission-invalid');
+  }
+  const base = await crypto.subtle.importKey('raw', unhex(statusKey), { name: 'HKDF' }, false, ['deriveKey']);
+  const salt = await crypto.subtle.digest('SHA-256', enc.encode(`pubstatus|${submissionId}`));
+  return crypto.subtle.deriveKey(
+    { name: 'HKDF', hash: 'SHA-256', salt, info: enc.encode('pharmasoins-public-status-v1') },
+    base,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt'],
+  );
+}
+
+/** Encrypt the patient-safe status projection for one local submission. */
+export async function sealPublicStatus(statusKey, submissionId, status) {
+  if (!status || typeof status !== 'object') throw new Error('pubstatus-invalid');
+  const key = await derivePublicStatusKey(statusKey, submissionId);
+  const payload = {
+    ...status,
+    submissionId,
+    updatedAt: typeof status.updatedAt === 'string' ? status.updatedAt : new Date().toISOString(),
+  };
+  const sealed = await encryptAesGcm(key, `pubstatus|${submissionId}|v1`, enc.encode(canonicalJson(payload)));
+  return { v: 1, alg: 'HKDF-SHA256+AES-256-GCM', ...sealed };
+}
+
+/** Decrypt a status blob. Unknown keys, tampering and mismatched submissions fail closed. */
+export async function openPublicStatus(statusKey, submissionId, sealed) {
+  if (!sealed || sealed.v !== 1 || sealed.alg !== 'HKDF-SHA256+AES-256-GCM'
+      || typeof sealed.iv !== 'string' || typeof sealed.ct !== 'string') {
+    throw new Error('pubstatus-envelope-invalid');
+  }
+  const key = await derivePublicStatusKey(statusKey, submissionId);
+  try {
+    const plain = await decryptAesGcm(key, `pubstatus|${submissionId}|v1`, sealed.iv, sealed.ct);
+    const parsed = JSON.parse(dec.decode(plain));
+    if (!parsed || parsed.submissionId !== submissionId) throw new Error('pubstatus-tampered');
+    return parsed;
+  } catch {
+    throw new Error('pubstatus-open-failed');
+  }
+}

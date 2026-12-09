@@ -152,7 +152,8 @@ try {
 
   await patient.locator('#direct-sent-box').waitFor({ state: 'visible' });
   assert.match(await patient.locator('#direct-sent-note').innerText(), /Uniprix Nada Test/);
-  assert.equal(await patient.locator('#handoff-tracking-card').isVisible(), false, 'no false cloud progress card');
+  assert.equal(await patient.locator('#handoff-tracking-card').isVisible(), true, 'local zero-knowledge progress card is live');
+  assert.equal(await patient.locator('#handoff-progress-list li').count(), 6);
   assert.equal(await patient.locator('#handoff-notify-box').isVisible(), false, 'no web-push box on direct drop');
   assert.equal(await patient.locator('#qr-result').isVisible(), false, 'backup QR starts collapsed');
   await patient.locator('#direct-backup-qr-toggle').waitFor({ state: 'visible' });

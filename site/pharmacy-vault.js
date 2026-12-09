@@ -1093,6 +1093,16 @@ export class PharmacyVault {
     this.setStatus('syncing');
     await this.adapter.writeEventFile(relPath, sealed);
     this.applyEvent(event, { fromRemote: false });
+    let touchedCase = null;
+    if (typeof type === 'string' && type.startsWith('case.')) {
+      touchedCase = this.cases.get(entityId) ?? null;
+    } else if (type === 'followup.upsert') {
+      touchedCase = this.cases.get(entityId) ?? null;
+    } else if (type === 'followup.update') {
+      const followUp = this.followUps.get(entityId);
+      touchedCase = followUp ? this.cases.get(followUp.caseId) ?? null : null;
+    }
+    if (touchedCase?.publicStatus) void this.publishCaseStatus(touchedCase);
     if (this.uncompactedCount >= this.compactThreshold) {
       await this.compactNow({ quiet: true });
     }
@@ -1148,6 +1158,13 @@ export class PharmacyVault {
       const form = submission.form ?? {};
       const now = Date.now();
       const patientLinkId = await this.derivePatientLink(form);
+      const publicStatus = (typeof submission.statusKey === 'string' && /^[a-f0-9]{64}$/.test(submission.statusKey))
+        ? {
+          key: submission.statusKey,
+          auth: (typeof submission.statusAuth === 'string' && /^[a-f0-9]{64}$/.test(submission.statusAuth))
+            ? submission.statusAuth : null,
+        }
+        : null;
       const newCase = {
         id: caseId,
         submissionId,
@@ -1162,6 +1179,7 @@ export class PharmacyVault {
         clinical: {},
         notes: [],
         workflowSteps: { patient_form: true },
+        ...(publicStatus ? { publicStatus } : {}),
         createdAt: submission.sentAt ? Date.parse(submission.sentAt) || now : now,
         updatedAt: now,
       };
@@ -1169,6 +1187,47 @@ export class PharmacyVault {
       received.push(newCase);
     }
     return true;
+  }
+
+  publicInboxAuthOpts() {
+    return {
+      vaultId: this.meta.vaultId,
+      publicJwk: this.meta.inboxIdentity?.publicJwk,
+      privateJwk: this.inboxPrivateJwk,
+      crypto: this.crypto,
+    };
+  }
+
+  /**
+   * Publish a patient-safe, zero-knowledge status projection for a submission that arrived through
+   * the public inbox. The relay stores only ciphertext under the patient's capability hash.
+   */
+  async publishCaseStatus(caseRecord) {
+    const c = caseRecord ?? null;
+    if (!c?.publicStatus?.key || !c.submissionId || !this.publicInboxClient) return false;
+    if (this.kiosk?.offlineOnly) return false;
+    if (typeof this.crypto.sealPublicStatus !== 'function') return false;
+    const now = Date.now();
+    this._statusPublishAt = this._statusPublishAt instanceof Map ? this._statusPublishAt : new Map();
+    const last = this._statusPublishAt.get(c.id) ?? 0;
+    if (now - last < 1500) return false;
+    this._statusPublishAt.set(c.id, now);
+    const followUpCount = this.caseFollowUps(c.id).filter((f) => f.status !== 'cancelled').length;
+    const summaryText = c.clinical?.intervention?.patientSummary;
+    const status = {
+      state: c.status,
+      workflowSteps: computeAutoWorkflowSteps(c, followUpCount),
+      caseCode: c.caseCode ?? null,
+      appointmentAt: c.appointmentAt ?? null,
+      interventionSummary: summaryText ? { text: String(summaryText).slice(0, 4000) } : null,
+      updatedAt: new Date(now).toISOString(),
+    };
+    try {
+      const envelope = await this.crypto.sealPublicStatus(c.publicStatus.key, c.submissionId, status);
+      return await this.publicInboxClient.publishStatus(c.submissionId, envelope, this.publicInboxAuthOpts());
+    } catch {
+      return false;
+    }
   }
 
   async ingestInboxFiles({ pollPublicInbox = false } = {}) {
@@ -1182,12 +1241,7 @@ export class PharmacyVault {
       await this.adapter.deleteInboxFile(name);
     }
     if (pollPublicInbox && this.publicInboxClient && !this.kiosk?.offlineOnly) {
-      const authOpts = {
-        vaultId: this.meta.vaultId,
-        publicJwk: this.meta.inboxIdentity?.publicJwk,
-        privateJwk: this.inboxPrivateJwk,
-        crypto: this.crypto,
-      };
+      const authOpts = this.publicInboxAuthOpts();
       try {
         if (typeof this.publicInboxClient.listMessages === 'function') {
           const messages = await this.publicInboxClient.listMessages(authOpts);

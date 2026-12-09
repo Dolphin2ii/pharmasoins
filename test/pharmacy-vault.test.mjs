@@ -1575,6 +1575,79 @@ test('PharmacyVault stores pharmacy-uploaded toolbox references in the encrypted
   vaultB.lock('done');
 });
 
+test('PharmacyVault stores the patient status capability and publishes an encrypted status projection', async () => {
+  const store = createSharedMemoryStore();
+  const published = [];
+  const fakeClient = {
+    async publishStatus(submissionId, envelope) {
+      published.push({ submissionId, envelope });
+      return true;
+    },
+  };
+  const modules = {
+    crypto: vaultCrypto,
+    metrics: clinicalMetrics,
+    definitions: { fr: standaloneDefinition('fr') },
+    vaccDomain,
+  };
+  const adapter = new MemoryVaultAdapter(store, 'Poste Statut');
+  const { vault } = await PharmacyVault.create({
+    adapter,
+    pharmacy: { name: 'Pharmacie Statut' },
+    passphrase: '',
+    accessMode: 'direct',
+    iterations: 310_000,
+    modules,
+    publicInboxClient: fakeClient,
+    idleTimeoutMs: 0,
+  });
+
+  const pubJwk = vault.meta.inboxIdentity.publicJwk;
+  const submissionId = 'c3'.repeat(16);
+  const statusKey = vaultCrypto.createPublicStatusKey();
+  const statusAuth = await vaultCrypto.publicStatusAuth(statusKey);
+  const envelope = await vaultCrypto.sealInboxSubmission(pubJwk, vault.meta.vaultId, {
+    submissionId,
+    statusKey,
+    statusAuth,
+    form: {
+      version: 1,
+      locale: 'fr',
+      identity: { firstName: 'Lina', lastName: 'Statut', phone: '5145550333' },
+      answers: { reason: 'Suivi de statut' },
+    },
+    approach: 'web',
+  });
+
+  const received = [];
+  assert.equal(await vault._ingestSealedSubmission(envelope, received), true);
+  const caseId = [...vault.cases.keys()][0];
+  const created = vault.cases.get(caseId);
+  assert.equal(created.publicStatus.key, statusKey);
+
+  published.length = 0;
+  await vault.dispatch('pharmacy-state', { id: caseId, status: 'done' });
+  vault._statusPublishAt?.clear();
+  assert.equal(await vault.publishCaseStatus(vault.cases.get(caseId)), true);
+  const last = published[published.length - 1];
+  assert.equal(last.submissionId, submissionId);
+  const opened = await vaultCrypto.openPublicStatus(statusKey, submissionId, last.envelope);
+  assert.equal(opened.state, 'done');
+  assert.equal(opened.workflowSteps.completed, true);
+  assert.equal(Object.hasOwn(last.envelope, 'state'), false, 'relay envelope must be ciphertext only');
+
+  // A case created manually has no patient capability and must never publish.
+  const manual = await vault.dispatch('pharmacy-case-create', {
+    firstName: 'Sans', lastName: 'Capacité', phone: '5145550444', approach: 'counter',
+  });
+  assert.equal(manual.ok, true);
+  published.length = 0;
+  vault._statusPublishAt?.clear();
+  await vault.publishCaseStatus(vault.cases.get(manual.id));
+  assert.equal(published.length, 0);
+  vault.lock('done');
+});
+
 test('PharmacyVault polls PublicInboxClient, deletes server ciphertext, deduplicates with PSV1: backup QR both ways, and respects offlineOnly', async () => {
   resetPagesRateLimits();
   const store = createSharedMemoryStore();
@@ -1614,6 +1687,8 @@ test('PharmacyVault polls PublicInboxClient, deletes server ciphertext, deduplic
 
   // Direction A: Online submit -> automatic poll & server delete -> claiming backup PSV1: deduplicates.
   const sid1 = 'a1'.repeat(16);
+  const statusKey1 = vaultCrypto.createPublicStatusKey();
+  const statusAuth1 = await vaultCrypto.publicStatusAuth(statusKey1);
   const sampleForm1 = {
     version: 1,
     locale: 'fr',
@@ -1623,6 +1698,8 @@ test('PharmacyVault polls PublicInboxClient, deletes server ciphertext, deduplic
   };
   const env1 = await vaultCrypto.sealInboxSubmission(pubJwk, vault.meta.vaultId, {
     submissionId: sid1,
+    statusKey: statusKey1,
+    statusAuth: statusAuth1,
     form: sampleForm1,
     approach: 'web',
   });
@@ -1631,7 +1708,7 @@ test('PharmacyVault polls PublicInboxClient, deletes server ciphertext, deduplic
   const subRes1 = await fetcher(`${baseUrl}/api/remote-vault/public-inbox/submit`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ vaultId: vault.meta.vaultId, pk: compactPk, envelope: env1 }),
+    body: JSON.stringify({ vaultId: vault.meta.vaultId, pk: compactPk, statusAuth: statusAuth1, envelope: env1 }),
   });
   assert.equal(subRes1.status, 201);
 
@@ -1640,6 +1717,21 @@ test('PharmacyVault polls PublicInboxClient, deletes server ciphertext, deduplic
   assert.equal(syncRes.received.length, 1);
   assert.equal(vault.cases.size, 1);
   assert.equal((await remoteStore.listBlobs({ vaultId: mailboxId, kind: 'public_inbox' })).length, 0);
+
+  const ingestedCase = [...vault.cases.values()].find((c) => c.submissionId === sid1);
+  assert.equal(ingestedCase.publicStatus.key, statusKey1, 'patient status capability is stored privately');
+  await vault.dispatch('pharmacy-state', { id: ingestedCase.id, status: 'done' });
+  vault._statusPublishAt?.clear();
+  assert.equal(await vault.publishCaseStatus(vault.cases.get(ingestedCase.id)), true);
+  const statusReadRes = await fetcher(
+    `${baseUrl}/api/remote-vault/public-inbox/status/${mailboxId}/${sid1}?auth=${statusAuth1}`,
+    { method: 'GET' },
+  );
+  assert.equal(statusReadRes.status, 200);
+  const statusReadJson = await statusReadRes.json();
+  const openedStatus = await vaultCrypto.openPublicStatus(statusKey1, sid1, statusReadJson.envelope);
+  assert.equal(openedStatus.state, 'done');
+  assert.equal(openedStatus.workflowSteps.completed, true);
 
   const dupClaim = await vault.dispatch('pharmacy-claim', { ref: qr1 });
   assert.equal(dupClaim.ok, true);

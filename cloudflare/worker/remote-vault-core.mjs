@@ -32,6 +32,7 @@ const CHALLENGE_TTL_MS = 15 * 60_000;
 const CHALLENGE_MAX_ATTEMPTS = 5;
 const SESSION_TTL_MS = 30 * 24 * 60 * 60_000;
 const PUBLIC_INBOX_TTL_MS = 24 * 60 * 60_000;
+const PUBLIC_STATUS_TTL_MS = 30 * 24 * 60 * 60_000;
 const PUBLIC_INBOX_CHALLENGE_TTL_MS = 60_000;
 const PUBLIC_INBOX_SESSION_TTL_MS = 2 * 60 * 60_000;
 const PUBLIC_INBOX_MAX_PENDING = 100;
@@ -202,6 +203,13 @@ function validateCipherBlob(obj, kind) {
     if (obj.v !== 1 || obj.alg !== 'P-256+HKDF-SHA256+AES-256-GCM'
         || typeof obj.iv !== 'string' || typeof obj.ct !== 'string') {
       return 'inbox-invalid';
+    }
+    return null;
+  }
+  if (kind === 'status') {
+    if (obj.v !== 1 || obj.alg !== 'HKDF-SHA256+AES-256-GCM'
+        || typeof obj.iv !== 'string' || typeof obj.ct !== 'string') {
+      return 'status-invalid';
     }
     return null;
   }
@@ -454,6 +462,16 @@ export function createFsRemoteVaultStore(dir, deps = {}) {
       if (!PUBLIC_CHAL_RE.test(id)) throw new Error('blob-key-invalid');
       return path.join(vaultDir, 'pubchal', `${id}.json`);
     }
+    if (blobKey.startsWith('pubstatusmeta:')) {
+      const id = blobKey.slice('pubstatusmeta:'.length);
+      if (!PUBLIC_CHAL_RE.test(id)) throw new Error('blob-key-invalid');
+      return path.join(vaultDir, 'pubstatusmeta', `${id}.json`);
+    }
+    if (blobKey.startsWith('pubstatus:')) {
+      const id = blobKey.slice('pubstatus:'.length);
+      if (!PUBLIC_CHAL_RE.test(id)) throw new Error('blob-key-invalid');
+      return path.join(vaultDir, 'pubstatus', `${id}.json`);
+    }
     throw new Error('blob-key-invalid');
   };
 
@@ -606,6 +624,28 @@ export function createFsRemoteVaultStore(dir, deps = {}) {
             const id = f.slice(0, -5);
             if (!PUBLIC_CHAL_RE.test(id)) continue;
             addIfExists(`pubchal:${id}`, 'public_inbox_challenge', path.join(pubChalDir, f));
+          }
+        }
+      }
+      if (!kind || kind === 'public_status_meta') {
+        const metaDir = path.join(vaultDir, 'pubstatusmeta');
+        if (fs.existsSync(metaDir)) {
+          for (const f of fs.readdirSync(metaDir)) {
+            if (!f.endsWith('.json')) continue;
+            const id = f.slice(0, -5);
+            if (!PUBLIC_CHAL_RE.test(id)) continue;
+            addIfExists(`pubstatusmeta:${id}`, 'public_status_meta', path.join(metaDir, f));
+          }
+        }
+      }
+      if (!kind || kind === 'public_status') {
+        const statusDir = path.join(vaultDir, 'pubstatus');
+        if (fs.existsSync(statusDir)) {
+          for (const f of fs.readdirSync(statusDir)) {
+            if (!f.endsWith('.json')) continue;
+            const id = f.slice(0, -5);
+            if (!PUBLIC_CHAL_RE.test(id)) continue;
+            addIfExists(`pubstatus:${id}`, 'public_status', path.join(statusDir, f));
           }
         }
       }
@@ -922,8 +962,12 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
           err?.message || 'body-invalid',
         );
       }
-      if (!isPlainObject(body) || Object.keys(body).some((k) => k !== 'vaultId' && k !== 'pk' && k !== 'envelope')) {
+      if (!isPlainObject(body) || Object.keys(body).some((k) => k !== 'vaultId' && k !== 'pk' && k !== 'envelope' && k !== 'statusAuth')) {
         return rejectWithIpRateLimit(env, 'pubinbox-submit-ip', ip, ipOpts, 400, 'body-invalid');
+      }
+      const statusAuth = typeof body.statusAuth === 'string' ? body.statusAuth.trim() : '';
+      if (statusAuth && !HEX_64_RE.test(statusAuth)) {
+        return rejectWithIpRateLimit(env, 'pubinbox-submit-ip', ip, ipOpts, 400, 'status-auth-invalid');
       }
       const vaultId = String(body.vaultId ?? '').trim();
       let pkInfo;
@@ -979,6 +1023,22 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
       if (activeCount >= PUBLIC_INBOX_MAX_PENDING) {
         return jsonError(429, 'inbox-full');
       }
+      // Bounded opportunistic purge of expired patient status capabilities for this mailbox.
+      const statusRows = await store.listBlobs({
+        vaultId: pkInfo.mailboxId,
+        kind: 'public_status_meta',
+        includePayload: true,
+      });
+      for (const row of statusRows) {
+        const id = parseBlobListKey(row.blobKey, 'pubstatusmeta:');
+        if (!id) continue;
+        let meta = null;
+        try { meta = JSON.parse(row.payload); } catch { meta = null; }
+        if (!meta || Number(meta.expiresAt ?? 0) <= now) {
+          await store.deleteBlob({ vaultId: pkInfo.mailboxId, blobKey: `pubstatusmeta:${id}` });
+          await store.deleteBlob({ vaultId: pkInfo.mailboxId, blobKey: `pubstatus:${id}` });
+        }
+      }
       const blobKey = `pubinbox:${String(now).padStart(15, '0')}_${envelope.submissionId}.inbox.enc`;
       await store.putBlob({
         vaultId: pkInfo.mailboxId,
@@ -987,9 +1047,24 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
         payloadText: JSON.stringify(envelope),
         updatedAt: now,
       });
+      if (statusAuth) {
+        await store.putBlob({
+          vaultId: pkInfo.mailboxId,
+          blobKey: `pubstatusmeta:${envelope.submissionId}`,
+          kind: 'public_status_meta',
+          payloadText: JSON.stringify({
+            statusAuth,
+            createdAt: now,
+            expiresAt: now + PUBLIC_STATUS_TTL_MS,
+          }),
+          updatedAt: now,
+        });
+      }
       return apiJson(201, {
         ok: true,
         submissionId: envelope.submissionId,
+        mailboxId: pkInfo.mailboxId,
+        statusEnabled: Boolean(statusAuth),
         expiresAt: now + PUBLIC_INBOX_TTL_MS,
       });
     }
@@ -1095,6 +1170,79 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
         createdAt: now,
       });
       return apiJson(200, { ok: true, token, expiresAt });
+    }
+
+    if (sub === '/public-inbox/status' && method === 'POST') {
+      const sess = await resolvePublicInboxSession();
+      if (!sess) return jsonError(401, 'unauthorized');
+      const limits = await takeDurableRateLimits(env, [
+        { bucketName: 'pubstatus-write-ip', key: ip, limit: 240, windowMs: 10 * 60_000, now },
+        { bucketName: 'pubstatus-write-mailbox', key: sess.mailboxId, limit: 600, windowMs: 60 * 60_000, now },
+      ], { now });
+      const blocked = Array.isArray(limits) ? limits.find((item) => !item.allowed) : null;
+      if (blocked) return jsonError(429, 'rate-limited', { retryAfterSec: blocked.retryAfterSec });
+      let body;
+      try { ({ data: body } = await readBoundedJsonWithSize(request, MAX_SMALL_BODY)); } catch (err) {
+        return jsonError(err?.message === 'body-too-large' ? 413 : 400, err?.message || 'body-invalid');
+      }
+      if (!isPlainObject(body) || Object.keys(body).some((k) => k !== 'submissionId' && k !== 'envelope')) {
+        return jsonError(400, 'body-invalid');
+      }
+      const submissionId = String(body.submissionId ?? '').trim();
+      if (!PUBLIC_CHAL_RE.test(submissionId)) return jsonError(400, 'submission-id-invalid');
+      const statusErr = validateCipherBlob(body.envelope, 'status');
+      if (statusErr) return jsonError(400, statusErr);
+
+      const meta = await store.getBlob({ vaultId: sess.mailboxId, blobKey: `pubstatusmeta:${submissionId}` });
+      if (!meta?.payload) return jsonError(404, 'status-unknown');
+      let metaObj = null;
+      try { metaObj = JSON.parse(meta.payload); } catch { metaObj = null; }
+      if (!metaObj || Number(metaObj.expiresAt ?? 0) <= now) {
+        await store.deleteBlob({ vaultId: sess.mailboxId, blobKey: `pubstatusmeta:${submissionId}` });
+        await store.deleteBlob({ vaultId: sess.mailboxId, blobKey: `pubstatus:${submissionId}` });
+        return jsonError(404, 'status-expired');
+      }
+      await store.putBlob({
+        vaultId: sess.mailboxId,
+        blobKey: `pubstatus:${submissionId}`,
+        kind: 'public_status',
+        payloadText: JSON.stringify(body.envelope),
+        updatedAt: now,
+      });
+      return apiJson(200, { ok: true, updatedAt: now });
+    }
+
+    const pubStatusMatch = /^\/public-inbox\/status\/(pub-[a-f0-9]{32})\/([a-f0-9]{16,64})$/.exec(sub);
+    if (pubStatusMatch && method === 'GET') {
+      const mailboxId = pubStatusMatch[1];
+      const submissionId = pubStatusMatch[2];
+      const auth = String(url.searchParams.get('auth') ?? '').trim();
+      const readLimit = await takeDurableRateLimit(env, 'pubstatus-read-ip', ip, {
+        limit: 600, windowMs: 10 * 60_000, now,
+      });
+      if (!readLimit.allowed) return jsonError(429, 'rate-limited', { retryAfterSec: readLimit.retryAfterSec });
+      if (!HEX_64_RE.test(auth)) return jsonError(404, 'status-unknown');
+
+      const meta = await store.getBlob({ vaultId: mailboxId, blobKey: `pubstatusmeta:${submissionId}` });
+      if (!meta?.payload) return jsonError(404, 'status-unknown');
+      let metaObj = null;
+      try { metaObj = JSON.parse(meta.payload); } catch { metaObj = null; }
+      if (!metaObj || Number(metaObj.expiresAt ?? 0) <= now) {
+        await store.deleteBlob({ vaultId: mailboxId, blobKey: `pubstatusmeta:${submissionId}` });
+        await store.deleteBlob({ vaultId: mailboxId, blobKey: `pubstatus:${submissionId}` });
+        return jsonError(404, 'status-unknown');
+      }
+      if (!constantTimeEqual(auth, String(metaObj.statusAuth ?? ''))) {
+        return jsonError(404, 'status-unknown');
+      }
+      const row = await store.getBlob({ vaultId: mailboxId, blobKey: `pubstatus:${submissionId}` });
+      if (!row?.payload) return apiJson(200, { ok: true, pending: true, updatedAt: 0 });
+      let envelope = null;
+      try { envelope = JSON.parse(row.payload); } catch { envelope = null; }
+      if (!envelope || validateCipherBlob(envelope, 'status')) {
+        return apiJson(200, { ok: true, pending: true, updatedAt: 0 });
+      }
+      return apiJson(200, { ok: true, envelope, updatedAt: Number(row.updatedAt ?? 0) });
     }
 
     if (sub === '/public-inbox/messages' && method === 'GET') {

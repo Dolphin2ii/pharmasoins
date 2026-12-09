@@ -1702,6 +1702,17 @@ export class PublicInboxClient {
     return [];
   }
 
+  /** Publish the patient-safe status projection for one locally delivered submission. */
+  async publishStatus(submissionId, envelope, authOpts) {
+    if (typeof submissionId !== 'string' || !/^[a-f0-9]{16,64}$/.test(submissionId)) return false;
+    const res = await this._authedFetch('/public-inbox/status', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ submissionId, envelope }),
+    }, authOpts);
+    return Boolean(res?.ok);
+  }
+
   async readFile(name, authOpts) {
     const clean = assertFileName(name);
     const res = await this._authedFetch(`/public-inbox/messages/${encodeURIComponent(clean)}`, { method: 'GET' }, authOpts);

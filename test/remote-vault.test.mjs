@@ -838,6 +838,138 @@ test('public-inbox enforces zero-knowledge PoP auth, origin/rate guards, validat
   }
 });
 
+test('public-inbox status channel stores an opaque patient status and authorizes reads by capability hash', async () => {
+  resetPagesRateLimits();
+  const publicOrigin = 'https://pharmasoins.ca';
+  const store = createMemoryRemoteVaultStore();
+  const rateRows = new Map();
+  const mockRateDb = {
+    prepare(sql) {
+      return {
+        bind(bucketKey, now, expiresAt) {
+          return {
+            async first() {
+              if (sql.includes('INSERT INTO api_rate_limits')) {
+                const prev = rateRows.get(bucketKey);
+                const count = !prev || prev.expiresAt <= now ? 1 : prev.count + 1;
+                const next = {
+                  windowStart: !prev || prev.expiresAt <= now ? now : prev.windowStart,
+                  count,
+                  expiresAt: !prev || prev.expiresAt <= now ? expiresAt : prev.expiresAt,
+                };
+                rateRows.set(bucketKey, next);
+                return { count: next.count, expiresAt: next.expiresAt };
+              }
+              return null;
+            },
+            async run() {
+              rateRows.delete(bucketKey);
+              return { success: true };
+            },
+          };
+        },
+      };
+    },
+  };
+  const env = { PUBLIC_ORIGIN: publicOrigin, REMOTE_VAULT_DB: mockRateDb };
+
+  const keyPair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const privJwk = await crypto.subtle.exportKey('jwk', keyPair.privateKey);
+  const pubJwk = await crypto.subtle.exportKey('jwk', keyPair.publicKey);
+  const pk = vaultCrypto.encodePublicKeyCompact(pubJwk);
+  const vaultId = 'b'.repeat(32);
+  const submissionId = '2'.repeat(32);
+  const statusKey = vaultCrypto.createPublicStatusKey();
+  const statusAuth = await vaultCrypto.publicStatusAuth(statusKey);
+  const envelope = await vaultCrypto.sealInboxSubmission(pubJwk, vaultId, {
+    submissionId,
+    statusKey,
+    statusAuth,
+    form: SAMPLE_FORM,
+    approach: 'web',
+  });
+
+  const submitRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/submit`, {
+    method: 'POST',
+    headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.20' },
+    body: JSON.stringify({ vaultId, pk, statusAuth, envelope }),
+  }), env, { store });
+  assert.equal(submitRes.status, 201);
+  const submitJson = await submitRes.json();
+  assert.equal(submitJson.statusEnabled, true);
+  assert.match(submitJson.mailboxId, /^pub-[a-f0-9]{32}$/);
+  const mailboxId = submitJson.mailboxId;
+
+  const readUrl = `${publicOrigin}/api/remote-vault/public-inbox/status/${mailboxId}/${submissionId}?auth=${statusAuth}`;
+  const pendingRes = await handleRemoteVaultRequest(new Request(readUrl, {
+    method: 'GET',
+    headers: { 'cf-connecting-ip': '203.0.113.21' },
+  }), env, { store });
+  assert.equal(pendingRes.status, 200);
+  assert.equal((await pendingRes.json()).pending, true);
+
+  const wrongAuthRes = await handleRemoteVaultRequest(new Request(
+    `${publicOrigin}/api/remote-vault/public-inbox/status/${mailboxId}/${submissionId}?auth=${'f'.repeat(64)}`,
+    { method: 'GET', headers: { 'cf-connecting-ip': '203.0.113.21' } },
+  ), env, { store });
+  assert.equal(wrongAuthRes.status, 404);
+
+  // A pharmacy session is required to publish; the patient capability hash alone cannot write.
+  const sealed = await vaultCrypto.sealPublicStatus(statusKey, submissionId, {
+    state: 'done',
+    workflowSteps: { patient_form: true, tech_confirmed: true, pharmacist_eval: true, intervention: true, follow_up: true, completed: true },
+    caseCode: 'ABC123',
+  });
+  const noSessionRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/status`, {
+    method: 'POST',
+    headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.22' },
+    body: JSON.stringify({ submissionId, envelope: sealed }),
+  }), env, { store });
+  assert.equal(noSessionRes.status, 401);
+
+  const chal = await (await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/challenge`, {
+    method: 'POST',
+    headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.22' },
+    body: JSON.stringify({ vaultId, pk }),
+  }), env, { store })).json();
+  const proof = await vaultCrypto.computePublicInboxProof(privJwk, vaultId, pk, chal.challengeId, chal.serverEpk);
+  const sessRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/session`, {
+    method: 'POST',
+    headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.22' },
+    body: JSON.stringify({ vaultId, pk, challengeId: chal.challengeId, proof }),
+  }), env, { store });
+  assert.equal(sessRes.status, 200);
+  const { token } = await sessRes.json();
+
+  const writeRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/status`, {
+    method: 'POST',
+    headers: {
+      origin: publicOrigin,
+      'content-type': 'application/json',
+      'x-ps-inbox-token': token,
+      'cf-connecting-ip': '203.0.113.22',
+    },
+    body: JSON.stringify({ submissionId, envelope: sealed }),
+  }), env, { store });
+  assert.equal(writeRes.status, 200);
+
+  const readRes = await handleRemoteVaultRequest(new Request(readUrl, {
+    method: 'GET',
+    headers: { 'cf-connecting-ip': '203.0.113.23' },
+  }), env, { store });
+  assert.equal(readRes.status, 200);
+  const readJson = await readRes.json();
+  const opened = await vaultCrypto.openPublicStatus(statusKey, submissionId, readJson.envelope);
+  assert.equal(opened.state, 'done');
+  assert.equal(opened.workflowSteps.completed, true);
+  assert.equal(opened.caseCode, 'ABC123');
+
+  // The stored payload is ciphertext only: no status or PII is readable from the relay.
+  const rawRows = await store.listBlobs({ vaultId: mailboxId, kind: 'public_status', includePayload: true });
+  assert.equal(rawRows.length, 1);
+  assert.doesNotMatch(String(rawRows[0].payload), /done|ABC123|patient_form/);
+});
+
 test('GET /public-inbox/messages?include=envelopes returns files and messages in 1 call across stores while auto-purging expired blobs', async () => {
   resetPagesRateLimits();
   const publicOrigin = 'https://pharmasoins.ca';
