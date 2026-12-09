@@ -11,6 +11,7 @@ const protocolIndexCache = new Map();
 const catalogEntriesCache = new Map();
 const decisionTreeIndexCache = new Map();
 const guidelineIndexCache = new Map();
+const billingIndexCache = new Map();
 
 export function clearPharmasoinsGraphCache() {
   protocolIndexCache.clear();
@@ -51,6 +52,8 @@ function sanitizeSwmText(value, maxLen = 500) {
 const PROTOCOL_BASE_PREFIX = "https://pharmasoins.ca/ka/protocol/";
 const DECISION_TREE_BASE_PREFIX = "https://pharmasoins.ca/ka/decision-tree/";
 const GUIDELINE_BASE_PREFIX = "https://pharmasoins.ca/ka/guideline/";
+const BILLING_BASE_PREFIX = "https://pharmasoins.ca/ka/billing/";
+const BILLING_SCHEDULE_ID = "quebec-pharmacy-fee-schedule";
 const GUIDELINE_SECTIONS = new Set([
   "all",
   "diagnostic",
@@ -1220,6 +1223,251 @@ export async function getGuideline(id, { section = "all", language = "fr", graph
   };
 }
 
+const BILLING_LIST_PREDICATES = { billableWhen: "billableWhen", notBillableWhen: "notBillableWhen", limit: "limits", note: "notes" };
+
+function billingInstrumentId(value) {
+  if (typeof value !== "string") return "";
+  const marker = "/#instrument/";
+  const idx = value.indexOf(marker);
+  if (idx >= 0) return decodeURIComponent(value.slice(idx + marker.length));
+  if (value.includes("#instrument/")) return decodeURIComponent(value.split("#instrument/").pop());
+  return "";
+}
+
+async function fetchBillingIndex({ graphId, language = "fr", request = dkgRequest } = {}) {
+  const targetGraph = graphId || pharmasoinsGraphId();
+  const cacheKey = `${targetGraph}:${language}`;
+  if (request === dkgRequest) {
+    const hit = billingIndexCache.get(cacheKey);
+    if (hit && hit.expiresAt > Date.now()) return hit.data.map((entry) => ({ ...entry }));
+  }
+
+  const rows = await runSwmQuery(
+    `PREFIX ps: <${PHARMASOINS_ONTOLOGY}>
+PREFIX dcterms: <http://purl.org/dc/terms/>
+SELECT ?act ?id ?title ?description ?category ?fee ?unit ?claimability ?legal ?feeLabel ?rule
+WHERE {
+  ?act a ps:BillingAct ;
+    dcterms:identifier ?id ;
+    dcterms:title ?title .
+  OPTIONAL { ?act dcterms:description ?description }
+  OPTIONAL { ?act ps:actCategory ?category }
+  OPTIONAL { ?act ps:feeAmountCad ?fee }
+  OPTIONAL { ?act ps:feeUnit ?unit }
+  OPTIONAL { ?act ps:claimability ?claimability }
+  OPTIONAL { ?act ps:legalInstrument ?legal }
+  OPTIONAL { ?act ps:feeLabel ?feeLabel }
+  OPTIONAL { ?act ps:relatesToRule ?rule }
+} LIMIT 400`,
+    { graphId: targetGraph, request },
+  );
+
+  const map = new Map();
+  for (const row of rows) {
+    const uri = decodeBinding(row.act);
+    const id = sanitizeSwmText(decodeBinding(row.id), 140);
+    if (!uri || !id || !SAFE_PROTOCOL_ID.test(id)) continue;
+    let rec = map.get(uri);
+    if (!rec) {
+      rec = {
+        id,
+        uri,
+        category: "",
+        feeAmountCad: 0,
+        feeUnit: "",
+        claimability: "verify-criteria",
+        legalInstrument: "",
+        rules: [],
+      };
+      map.set(uri, rec);
+    }
+    setLocalized(rec, "title", row.title, language);
+    setLocalized(rec, "description", row.description, language);
+    setLocalized(rec, "feeLabel", row.feeLabel, language);
+    const category = sanitizeSwmText(decodeBinding(row.category), 80);
+    if (category) rec.category = category;
+    const fee = Number(decodeBinding(row.fee));
+    if (Number.isFinite(fee)) rec.feeAmountCad = fee;
+    const unit = sanitizeSwmText(decodeBinding(row.unit), 60);
+    if (unit) rec.feeUnit = unit;
+    const claimability = sanitizeSwmText(decodeBinding(row.claimability), 40);
+    if (claimability) rec.claimability = claimability;
+    const legal = billingInstrumentId(decodeBinding(row.legal));
+    if (legal) rec.legalInstrument = legal;
+    const rule = sanitizeSwmText(decodeBinding(row.rule), 40);
+    if (rule && !rec.rules.includes(rule)) rec.rules.push(rule);
+  }
+
+  const result = [...map.values()].map(stripLoc);
+  if (request === dkgRequest && result.length > 0) {
+    billingIndexCache.set(cacheKey, { expiresAt: Date.now() + INDEX_CACHE_TTL_MS, data: result });
+  }
+  return result;
+}
+
+export async function listBillingActs({
+  query = "",
+  category = "",
+  legalInstrument = "",
+  claimability = "",
+  limit = 25,
+  offset = 0,
+  language = "fr",
+  graphId,
+  request = dkgRequest,
+} = {}) {
+  const cleanQuery = assertNoPhi(query, "query");
+  const cleanCategory = assertNoPhi(category, "category");
+  const cleanInstrument = assertNoPhi(legalInstrument, "legalInstrument");
+  const cleanClaimability = assertNoPhi(claimability, "claimability");
+  const safeLimit = Math.max(1, Math.min(Number(limit) || 25, 100));
+  const safeOffset = Math.max(0, Math.min(Number(offset) || 0, 5000));
+  const targetGraph = graphId || pharmasoinsGraphId();
+
+  const index = await fetchBillingIndex({ graphId: targetGraph, language, request });
+  const terms = expandClinicalTerms([cleanQuery, cleanCategory, cleanInstrument, cleanClaimability].filter(Boolean));
+
+  let acts = index.map((act) => {
+    const searchable = [act.id, act.title, act.description, act.category, act.legalInstrument, act.claimability, ...(act.rules || [])].join(" ");
+    if (!terms.expandedTerms.length) return { ...act, score: 1, matchedTerms: [] };
+    const { score, matchedTerms } = scoreTextMatch(searchable, terms);
+    return { ...act, score, matchedTerms };
+  });
+
+  if (cleanCategory) acts = acts.filter((act) => act.category === cleanCategory);
+  if (cleanInstrument) acts = acts.filter((act) => act.legalInstrument === cleanInstrument);
+  if (cleanClaimability) acts = acts.filter((act) => act.claimability === cleanClaimability);
+  if (cleanQuery) acts = acts.filter((act) => act.score > 0);
+  acts.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+
+  return {
+    contextGraphId: targetGraph,
+    view: "shared-working-memory",
+    total: acts.length,
+    limit: safeLimit,
+    offset: safeOffset,
+    acts: acts.slice(safeOffset, safeOffset + safeLimit),
+    warning: PHARMASOINS_CURATION_WARNING,
+  };
+}
+
+export async function getBillingAct(id, { language = "fr", graphId, request = dkgRequest } = {}) {
+  const rawId = assertNoPhi(id, "id");
+  const cleanId = rawId
+    .replace(/^https:\/\/pharmasoins\.ca\/ka\/billing\/[^#]+#act\//u, "")
+    .replace(/^#act\//u, "");
+  if (!SAFE_PROTOCOL_ID.test(cleanId)) {
+    throw new Error("Invalid billing act id");
+  }
+  const targetGraph = graphId || pharmasoinsGraphId();
+  const resolveRows = await runSwmQuery(
+    `PREFIX ps: <${PHARMASOINS_ONTOLOGY}>
+PREFIX dcterms: <http://purl.org/dc/terms/>
+SELECT ?act WHERE {
+  ?act a ps:BillingAct ;
+    dcterms:identifier "${escapeSparqlString(cleanId)}" .
+} LIMIT 5`,
+    { graphId: targetGraph, request },
+  );
+  const baseUri = decodeBinding(resolveRows[0]?.act);
+  if (!baseUri) return null;
+  const escaped = escapeSparqlString(baseUri);
+  const rows = await runSwmQuery(
+    `SELECT ?s ?p ?o WHERE {
+  ?s ?p ?o .
+  FILTER(STR(?s) = "${escaped}" || STRSTARTS(STR(?s), "${escaped}/"))
+} LIMIT 1500`,
+    { graphId: targetGraph, request },
+  );
+
+  const act = {
+    id: cleanId,
+    category: "",
+    fee: { amountCad: 0, unit: "" },
+    claimability: "",
+    legalInstrument: "",
+    billableWhen: [],
+    notBillableWhen: [],
+    limits: [],
+    notes: [],
+    rules: [],
+    citations: [],
+  };
+  const listNodes = { billableWhen: new Map(), notBillableWhen: new Map(), limit: new Map(), note: new Map() };
+  let found = false;
+
+  const putListValue = (bucket, nodeUri, raw) => {
+    const target = listNodes[bucket];
+    if (!target) return;
+    if (!target.has(nodeUri)) target.set(nodeUri, {});
+    const lang = bindingLang(raw) || "und";
+    const val = sanitizeSwmText(decodeBinding(raw), 600);
+    if (val && !target.get(nodeUri)[lang]) target.get(nodeUri)[lang] = val;
+  };
+
+  for (const row of rows) {
+    const subject = decodeBinding(row.s);
+    const predicate = decodeBinding(row.p);
+    if (!subject || !predicate) continue;
+    if (subject === baseUri) {
+      found = true;
+      switch (predicate) {
+        case "http://purl.org/dc/terms/identifier": break;
+        case "http://purl.org/dc/terms/title": setLocalized(act, "title", row.o, language); break;
+        case "http://purl.org/dc/terms/description": setLocalized(act, "description", row.o, language); break;
+        case `${PHARMASOINS_ONTOLOGY}feeLabel`: setLocalized(act.fee, "label", row.o, language); break;
+        case `${PHARMASOINS_ONTOLOGY}actCategory`: act.category = sanitizeSwmText(decodeBinding(row.o), 80) || act.category; break;
+        case `${PHARMASOINS_ONTOLOGY}feeUnit`: act.fee.unit = sanitizeSwmText(decodeBinding(row.o), 60) || act.fee.unit; break;
+        case `${PHARMASOINS_ONTOLOGY}feeAmountCad`: { const n = Number(decodeBinding(row.o)); if (Number.isFinite(n)) act.fee.amountCad = n; break; }
+        case `${PHARMASOINS_ONTOLOGY}claimability`: act.claimability = sanitizeSwmText(decodeBinding(row.o), 40) || act.claimability; break;
+        case `${PHARMASOINS_ONTOLOGY}legalInstrument`: act.legalInstrument = billingInstrumentId(decodeBinding(row.o)) || act.legalInstrument; break;
+        case `${PHARMASOINS_ONTOLOGY}relatesToRule`: { const rule = sanitizeSwmText(decodeBinding(row.o), 40); if (rule && !act.rules.includes(rule)) act.rules.push(rule); break; }
+        default: break;
+      }
+    } else if (subject.startsWith(`${baseUri}/`)) {
+      if (predicate !== "http://www.w3.org/2000/01/rdf-schema#label") continue;
+      const suffix = subject.slice(baseUri.length + 1);
+      const bucket = suffix.split("/")[0];
+      if (Object.prototype.hasOwnProperty.call(BILLING_LIST_PREDICATES, bucket)) putListValue(bucket, subject, row.o);
+    }
+  }
+
+  if (!found) return null;
+
+  for (const [bucket, nodes] of Object.entries(listNodes)) {
+    const key = BILLING_LIST_PREDICATES[bucket];
+    act[key] = [...nodes.values()].map((v) => v[language] ?? v.fr ?? v.en ?? Object.values(v)[0]).filter(Boolean);
+  }
+
+  try {
+    const citeRows = await runSwmQuery(
+      `SELECT ?c ?authority ?title ?url ?date WHERE {
+  <${escaped}> <${PHARMASOINS_ONTOLOGY}hasCitation> ?c .
+  OPTIONAL { ?c <${PHARMASOINS_ONTOLOGY}authority> ?authority }
+  OPTIONAL { ?c <http://purl.org/dc/terms/title> ?title }
+  OPTIONAL { ?c <${PHARMASOINS_ONTOLOGY}sourceDocument> ?url }
+  OPTIONAL { ?c <${PHARMASOINS_ONTOLOGY}publishedDate> ?date }
+} LIMIT 40`,
+      { graphId: targetGraph, request },
+    );
+    act.citations = citeRows.map((row) => ({
+      authority: sanitizeSwmText(decodeBinding(row.authority), 140) || "",
+      title: sanitizeSwmText(decodeBinding(row.title), 320) || "",
+      url: sanitizeSwmText(decodeBinding(row.url), 500) || "",
+      publishedDate: sanitizeSwmText(decodeBinding(row.date), 20) || "",
+    })).filter((c) => c.title || c.url);
+  } catch {
+    act.citations = [];
+  }
+
+  return {
+    contextGraphId: targetGraph,
+    view: "shared-working-memory",
+    act: stripLoc(act),
+    warning: PHARMASOINS_CURATION_WARNING,
+  };
+}
+
 export async function getDecisionTree(id, { language = "fr", graphId, request = dkgRequest } = {}) {
   const cleanId = assertNoPhi(id, "id").replace(/^https:\/\/pharmasoins\.ca\/ka\/decision-tree\//u, "");
   if (!SAFE_PROTOCOL_ID.test(cleanId)) {
@@ -1533,6 +1781,24 @@ export async function searchClinicalKnowledge({
     }
   }
 
+  let billingActs = [];
+  if (terms.expandedTerms.length > 0) {
+    try {
+      const billingIndex = await fetchBillingIndex({ graphId: targetGraph, language, request });
+      billingActs = billingIndex
+        .map((act) => {
+          const searchable = [act.id, act.title, act.description, act.category, act.legalInstrument, ...(act.rules || [])].join(" ");
+          const { score, matchedTerms } = scoreTextMatch(searchable, terms);
+          return { ...act, score, matchedTerms };
+        })
+        .filter((act) => act.score > 0)
+        .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
+        .slice(0, 4);
+    } catch {
+      billingActs = [];
+    }
+  }
+
   return {
     contextGraphId: targetGraph,
     view: "shared-working-memory",
@@ -1541,6 +1807,7 @@ export async function searchClinicalKnowledge({
     matchedProtocols: detailedProtocols.length ? detailedProtocols : rankedProtocols.slice(0, safeDetailLimit),
     matchedGuidelines: detailedGuidelines,
     matchedDecisionTrees: detailedDecisionTrees,
+    matchedBillingActs: billingActs,
     protocolSummaries: rankedProtocols,
     catalogReferences,
     warning: PHARMASOINS_CURATION_WARNING,
@@ -1684,9 +1951,10 @@ WHERE {
  */
 export async function listPharmasoinsTopics({ graphId, language = "fr", request = dkgRequest } = {}) {
   const targetGraph = graphId || pharmasoinsGraphId();
-  const [protocols, guidelines, countRows] = await Promise.all([
+  const [protocols, guidelines, billingActs, countRows] = await Promise.all([
     fetchProtocolIndex({ graphId: targetGraph, language, request }),
     fetchGuidelineIndex({ graphId: targetGraph, language, request }).catch(() => []),
+    fetchBillingIndex({ graphId: targetGraph, language, request }).catch(() => []),
     runSwmQuery(
       `SELECT ?type (COUNT(DISTINCT ?s) AS ?count)
 WHERE {
@@ -1729,6 +1997,7 @@ LIMIT 50`,
     view: "shared-working-memory",
     totalProtocols: protocols.length,
     totalGuidelines: guidelines.length,
+    totalBillingActs: billingActs.length,
     entityCounts,
     frameworks,
     categories,

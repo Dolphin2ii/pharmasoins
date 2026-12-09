@@ -197,7 +197,30 @@ Eight chronic-care guidelines were reconstructed **clean-room** from primary sou
 
 ---
 
-## 7. Next Actions Before Merge & Clinical Sign-Off
+## 7. Quebec Pharmacy Fee Schedule (Clean-Room)
+
+A second clean-room asset reconstructs the **fee facts** — amounts, units, legal instrument (LAM or RGAM), billable/non-billable conditions, frequency limits — without reproducing the third-party union summary table used as a coverage map. It is published as `ps:BillingSchedule` + `ps:BillingAct` in `pharmasoins`.
+
+| Item | Value |
+|---|---|
+| File | [`protocols/billing/quebec-pharmacy-fee-schedule.json`](protocols/billing/quebec-pharmacy-fee-schedule.json) |
+| Period | 2026-04-01 → 2027-03-31 |
+| Acts | 35 across 17 categories |
+| Amounts | $0.00 – $53.65 |
+| Claimability split | 24 `claimable`, 7 `verify-criteria`, 4 `non-claimable` |
+| Legal instruments | `lam` (Loi sur l'assurance médicaments), `rgam` (Règlement sur l'assurance médicaments) |
+| Primary citations | LégisQuébec (LAM, RGAM), Entente 2025-2030, OPQ PL 67 + designated substances, RAMQ Liste des médicaments and Manuel des pharmaciens |
+| DKG triples | 1,240 (`billing-quebec-pharmacy-fee-schedule`) |
+
+Coverage: prolongation (≤30 d / >30 d), therapeutic substitution and financial-reason substitution, administration (demonstration, treatment pen/non-pen, vaccination, emergency), laboratory tests (ordering vs PUC execution), common-condition assessment (base and zona/influenza/COVID higher rate), preventive prescribing, medication adjustment, chronic prescription, chronic disease management, anticoagulation management, deprescribing, palliative care, oncology, post-hospitalization, pharmacist opinion, naloxone teaching, and consultation requests.
+
+**Agent use:** `list_billing_acts` / `get_billing_act` (MCP), `GET /api/billing` (REST), and `semantic_clinical_search.matchedBillingActs` feed `dkgKnowledgeContext.billingActs` into the pharmacist analysis prompt, which is instructed to ground `claimability` in those acts while never asserting automatic billing eligibility.
+
+**Verification:** `validate-protocols.mjs` (1 billing schedule, 0 errors); `audit-billing.mjs` clean-room audit against the source PDF corpus at **12-word shingles** (0 overlap; 12 consecutive words is the copying threshold for factual/statutory text); all citation URLs verified live (RAMQ pages are WAF-403 to automated fetchers but resolve for browsers).
+
+---
+
+## 8. Next Actions Before Merge & Clinical Sign-Off
 
 1. **Pharmacist Clinical Sign-Off Packets (All `55` Conditions Across 4 Review Packets):**
    - **Wave 1 (`PL 67`, 10 conditions):** [`docs/signoff-wave1-pl67.md`](signoff-wave1-pl67.md)

@@ -30,6 +30,8 @@ import {
   getProtocol,
   listGuidelines,
   getGuideline,
+  listBillingActs,
+  getBillingAct,
   searchClinicalKnowledge,
   listPharmasoinsProtocols,
   listDecisionTrees,
@@ -181,6 +183,8 @@ const READ_TOOLS = [
   "get_protocol",
   "list_guidelines",
   "get_guideline",
+  "list_billing_acts",
+  "get_billing_act",
   "list_decision_trees",
   "get_decision_tree",
   "semantic_clinical_search",
@@ -318,6 +322,27 @@ function mountTools(server, { owner = false, access = owner ? "owner-staging" : 
       language: z.enum(["fr", "en"]).optional(),
     },
   }, async (input) => readCatalog(async () => (await getGuideline(input.id, input)) || { error: "Guideline not found", id: input.id }));
+
+  server.registerTool("list_billing_acts", {
+    description: "List or search the clean-room Quebec pharmacy fee schedule (actes et honoraires: prolongation, substitution, administration, vaccination, common conditions, preventive, chronic management, deprescription, palliative, oncology, post-hospitalization, opinion, naloxone, consultation) with amount, legal instrument (LAM or RGAM), and claimability status. Documentation support only; automatically curated and not human verified — verify the current RAMQ Manuel des pharmaciens before billing.",
+    inputSchema: {
+      query: z.string().max(300).optional(),
+      category: z.string().max(80).optional(),
+      legalInstrument: z.enum(["lam", "rgam"]).optional(),
+      claimability: z.enum(["claimable", "verify-criteria", "non-claimable"]).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+      offset: z.number().int().min(0).max(5000).optional(),
+      language: z.enum(["fr", "en"]).optional(),
+    },
+  }, async (input) => readCatalog(() => listBillingActs(input)));
+
+  server.registerTool("get_billing_act", {
+    description: "Retrieve one fee-schedule act by identifier: amount and unit, legal instrument, claimability status, billing and non-billing conditions, frequency limits, notes, and primary citations. Automatically curated; not human verified. No automatic claim submission.",
+    inputSchema: {
+      id: z.string().min(2).max(200),
+      language: z.enum(["fr", "en"]).optional(),
+    },
+  }, async (input) => readCatalog(async () => (await getBillingAct(input.id, input)) || { error: "Billing act not found", id: input.id }));
 
   server.registerTool("list_decision_trees", {
     description: "List structured Bill 67 / RAMQ clinical billing decision trees in the pharmasoins DKG context graph (Règles 30, 31, 32, 38, 10 and cessation pathways). Decision-tree data is automatically curated; not human verified and requires pharmacist verification at use time. Zero patient data.",
@@ -462,6 +487,18 @@ const GUIDELINES_QUERY_SCHEMA = z.object({
   query: z.string().max(300).optional(),
   domain: z.string().max(120).optional(),
   section: z.enum(["all", "diagnostic", "targets", "pharmacotherapy", "interactions", "titration", "monitoring", "special-populations", "counseling"]).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  offset: z.coerce.number().int().min(0).max(5000).optional(),
+  language: z.enum(["fr", "en"]).optional(),
+});
+
+const BILLING_QUERY_SCHEMA = z.object({
+  id: z.string().trim().min(2).max(200).optional(),
+  q: z.string().max(300).optional(),
+  query: z.string().max(300).optional(),
+  category: z.string().max(80).optional(),
+  legalInstrument: z.enum(["lam", "rgam"]).optional(),
+  claimability: z.enum(["claimable", "verify-criteria", "non-claimable"]).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
   offset: z.coerce.number().int().min(0).max(5000).optional(),
   language: z.enum(["fr", "en"]).optional(),
@@ -638,6 +675,47 @@ function createApp() {
       });
       if (result.found === false) {
         res.status(404).json({ error: "Guideline not found" });
+        return;
+      }
+      res.json(result);
+    } catch (err) {
+      sendApiError(res, err);
+    }
+  });
+  app.get("/api/billing", async (req, res) => {
+    const auth = authorizeRead(req, res, { readerTok, ownerTok });
+    if (!auth) return;
+    res.set({ "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+    const parsed = BILLING_QUERY_SCHEMA.safeParse(req.query ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid request parameters" });
+      return;
+    }
+    const input = parsed.data;
+    try {
+      const language = input.language ?? "fr";
+      const result = await authStore.run({ key: clientKey(req, auth.token) }, async () => {
+        const release = takeSlot();
+        try {
+          if (input.id) {
+            const act = await getBillingAct(input.id, { language });
+            return act ? { found: true, ...act } : { found: false };
+          }
+          return await listBillingActs({
+            query: input.q ?? input.query ?? "",
+            category: input.category ?? "",
+            legalInstrument: input.legalInstrument ?? "",
+            claimability: input.claimability ?? "",
+            limit: input.limit,
+            offset: input.offset,
+            language,
+          });
+        } finally {
+          release();
+        }
+      });
+      if (result.found === false) {
+        res.status(404).json({ error: "Billing act not found" });
         return;
       }
       res.json(result);

@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PROTOCOL_V2_SCHEMA_VERSION, validateClinicalProtocol } from '../clinical/shared/protocols.mjs';
 import { validateClinicalGuideline } from '../clinical/shared/guidelines.mjs';
+import { validateBillingSchedule } from '../clinical/shared/billing.mjs';
 import {
   COVERAGE_REGIMES,
   LISTE_6_2_4_1_EXCLUSIONS,
@@ -952,6 +953,101 @@ export function compileDpdProductsToTriples(records, { attribution, licenceUrl }
 /**
  * Compile all non-template protocol files (plus optional catalog/DPD) to `.nt` files.
  */
+/**
+ * Compile one validated clean-room fee schedule into deterministic N-Triples lines.
+ */
+export function compileBillingScheduleToTriples(schedule) {
+  const check = validateBillingSchedule(schedule);
+  if (!check.ok) {
+    throw new Error(`Billing schedule "${schedule?.id || 'unknown'}" failed validation: ${check.errors.join('; ')}`);
+  }
+
+  const base = `https://pharmasoins.ca/ka/billing/${encodeURIComponent(schedule.id)}`;
+  const root = iri(base);
+  const digest = sha256(JSON.stringify(schedule));
+  const triples = [];
+
+  triples.push(triple(root, RDF_TYPE, iri(`${PS}BillingSchedule`)));
+  triples.push(triple(root, DCTERMS_ID, lit(schedule.id)));
+  addLocalized(triples, root, RDFS_LABEL, schedule.title);
+  addLocalized(triples, root, DCTERMS_TITLE, schedule.title);
+  addLocalized(triples, root, DCTERMS_DESC, schedule.description);
+  addLocalized(triples, root, `${PS}disclaimer`, schedule.disclaimer);
+  triples.push(triple(root, `${PS}jurisdiction`, lit(schedule.jurisdiction)));
+  triples.push(triple(root, `${PS}periodFrom`, lit(schedule.period.from)));
+  triples.push(triple(root, `${PS}periodTo`, lit(schedule.period.to)));
+  triples.push(triple(root, `${PS}verificationStatus`, lit(schedule.verificationStatus)));
+  triples.push(triple(root, `${PS}curationLabel`, lit(schedule.provenance.curationMode)));
+  triples.push(triple(root, `${PS}humanVerification`, lit(schedule.provenance.humanVerification)));
+  triples.push(triple(root, `${PS}cleanRoomBasis`, lit(schedule.provenance.cleanRoomBasis)));
+  triples.push(triple(root, `${PS}lastReviewedAt`, lit(schedule.provenance.lastReviewedAt)));
+  triples.push(triple(root, `${PS}reconstructedFromPrimarySources`, typedLit(schedule.provenance.reconstructedFromPrimarySources === true, XSD_BOOLEAN)));
+  triples.push(triple(root, `${PS}billingScheduleSha256`, lit(digest)));
+
+  const citMap = new Map();
+  (schedule.citations ?? []).forEach((c, idx) => {
+    const cIri = citationIri(base, c.id, idx);
+    if (c.id) citMap.set(c.id, cIri);
+    triples.push(triple(root, `${PS}hasCitation`, cIri));
+    triples.push(triple(cIri, RDF_TYPE, iri(`${PS}PrimaryCitation`)));
+    triples.push(triple(cIri, `${PS}authority`, lit(c.authority)));
+    triples.push(triple(cIri, DCTERMS_TITLE, lit(c.title)));
+    triples.push(triple(cIri, `${PS}sourceDocument`, iri(c.url)));
+    triples.push(triple(cIri, PROV_PRIMARY, iri(c.url)));
+    triples.push(triple(cIri, `${PS}publishedDate`, lit(c.publishedDate)));
+  });
+
+  const instMap = new Map();
+  for (const inst of schedule.legalInstruments ?? []) {
+    const iIri = iri(`${base}#instrument/${encodeURIComponent(inst.id)}`);
+    if (inst.id) instMap.set(inst.id, iIri);
+    triples.push(triple(root, `${PS}hasLegalInstrument`, iIri));
+    triples.push(triple(iIri, RDF_TYPE, iri(`${PS}LegalInstrument`)));
+    triples.push(triple(iIri, DCTERMS_ID, lit(inst.id)));
+    addLocalized(triples, iIri, RDFS_LABEL, inst.label);
+    addLocalized(triples, iIri, DCTERMS_DESC, inst.description);
+    if (citMap.has(inst.citationRef)) triples.push(triple(iIri, `${PS}hasCitation`, citMap.get(inst.citationRef)));
+  }
+
+  const addLocalizedList = (subjectIri, predicate, items, slug) => {
+    (items ?? []).forEach((item, idx) => {
+      const nodeIri = iri(`${base}#act/${encodeURIComponent(slug)}/${predicate.split('/').pop()}/${idx}`);
+      triples.push(triple(subjectIri, `${PS}${predicate}`, nodeIri));
+      addLocalized(triples, nodeIri, RDFS_LABEL, item);
+    });
+  };
+
+  for (const act of schedule.acts ?? []) {
+    const aIri = iri(`${base}#act/${encodeURIComponent(act.id)}`);
+    triples.push(triple(root, `${PS}hasBillingAct`, aIri));
+    triples.push(triple(aIri, RDF_TYPE, iri(`${PS}BillingAct`)));
+    triples.push(triple(aIri, DCTERMS_ID, lit(act.id)));
+    addLocalized(triples, aIri, RDFS_LABEL, act.title);
+    addLocalized(triples, aIri, DCTERMS_TITLE, act.title);
+    addLocalized(triples, aIri, DCTERMS_DESC, act.description);
+    triples.push(triple(aIri, `${PS}actCategory`, lit(act.category)));
+    triples.push(triple(aIri, `${PS}feeAmountCad`, typedLit(act.fee.amountCad, XSD_DECIMAL)));
+    triples.push(triple(aIri, `${PS}feeUnit`, lit(act.fee.unit)));
+    if (act.fee.label) addLocalized(triples, aIri, `${PS}feeLabel`, act.fee.label);
+    triples.push(triple(aIri, `${PS}claimability`, lit(act.claimability)));
+    if (act.legalInstrument !== 'none' && instMap.has(act.legalInstrument)) {
+      triples.push(triple(aIri, `${PS}legalInstrument`, instMap.get(act.legalInstrument)));
+    }
+    addLocalizedList(aIri, 'billableWhen', act.billableWhen, act.id);
+    addLocalizedList(aIri, 'notBillableWhen', act.notBillableWhen, act.id);
+    addLocalizedList(aIri, 'limit', act.limits, act.id);
+    addLocalizedList(aIri, 'note', act.notes, act.id);
+    for (const code of act.relatedRuleCodes ?? []) {
+      triples.push(triple(aIri, `${PS}relatesToRule`, lit(code)));
+    }
+    for (const ref of act.citationRefs ?? []) {
+      if (citMap.has(ref)) triples.push(triple(aIri, `${PS}hasCitation`, citMap.get(ref)));
+    }
+  }
+
+  return triples;
+}
+
 export function compileAll({
   root = ROOT,
   outDir = DEFAULT_OUT_DIR,
@@ -962,6 +1058,8 @@ export function compileAll({
   onlyDecisionTrees = false,
   compileGuidelines = false,
   onlyGuidelines = false,
+  compileBilling = false,
+  onlyBilling = false,
 } = {}) {
   const condDir = path.join(root, 'protocols', 'conditions');
   const guideDir = path.join(root, 'protocols', 'guidelines');
@@ -973,7 +1071,7 @@ export function compileAll({
   const onlySet = Array.isArray(onlyIds) && onlyIds.length > 0 ? new Set(onlyIds) : null;
   const assets = [];
 
-  if (!onlyDecisionTrees && !onlyGuidelines && fs.existsSync(condDir)) {
+  if (!onlyDecisionTrees && !onlyGuidelines && !onlyBilling && fs.existsSync(condDir)) {
     const files = fs.readdirSync(condDir)
       .filter((f) => f.endsWith('.json') && !f.endsWith('.template.json'))
       .sort();
@@ -1040,7 +1138,7 @@ export function compileAll({
     }
   }
 
-  if ((compileGuidelines || onlyGuidelines) && !onlyDecisionTrees && fs.existsSync(guideDir)) {
+  if ((compileGuidelines || onlyGuidelines) && !onlyBilling && !onlyDecisionTrees && fs.existsSync(guideDir)) {
     const files = fs.readdirSync(guideDir)
       .filter((f) => f.endsWith('.json') && !f.endsWith('.template.json'))
       .sort();
@@ -1064,7 +1162,33 @@ export function compileAll({
     }
   }
 
-  if (!onlyDecisionTrees && !onlyGuidelines && compileCatalog && (!onlySet || onlySet.has('pharmasoins-references-catalog'))) {
+  if ((compileBilling || onlyBilling) && !onlyGuidelines && !onlyDecisionTrees) {
+    const billingDir = path.join(root, 'protocols', 'billing');
+    if (fs.existsSync(billingDir)) {
+      const files = fs.readdirSync(billingDir)
+        .filter((f) => f.endsWith('.json') && !f.endsWith('.template.json'))
+        .sort();
+      for (const file of files) {
+        const schedule = JSON.parse(fs.readFileSync(path.join(billingDir, file), 'utf8'));
+        if (onlySet && !onlySet.has(schedule.id)) continue;
+        const triples = compileBillingScheduleToTriples(schedule);
+        const kaName = `billing-${schedule.id}`;
+        const ntPath = path.join(outDir, `${kaName}.nt`);
+        const content = `${triples.join('\n')}\n`;
+        fs.writeFileSync(ntPath, content, 'utf8');
+        assets.push({
+          kaName,
+          protocolId: schedule.id,
+          protocolSha256: sha256(JSON.stringify(schedule)),
+          sha256: sha256(content),
+          tripleCount: triples.length,
+          ntPath,
+        });
+      }
+    }
+  }
+
+  if (!onlyDecisionTrees && !onlyGuidelines && !onlyBilling && compileCatalog && (!onlySet || onlySet.has('pharmasoins-references-catalog'))) {
     const triples = compileCatalogToTriples(catalog);
     const kaName = 'pharmasoins-references-catalog';
     const ntPath = path.join(outDir, `${kaName}.nt`);
@@ -1079,7 +1203,7 @@ export function compileAll({
     });
   }
 
-  if (!onlyDecisionTrees && !onlyGuidelines && Array.isArray(dpdRecords) && dpdRecords.length > 0 && (!onlySet || onlySet.has('pharmasoins-dpd-products'))) {
+  if (!onlyDecisionTrees && !onlyGuidelines && !onlyBilling && Array.isArray(dpdRecords) && dpdRecords.length > 0 && (!onlySet || onlySet.has('pharmasoins-dpd-products'))) {
     const triples = compileDpdProductsToTriples(dpdRecords);
     const kaName = 'pharmasoins-dpd-products';
     const ntPath = path.join(outDir, `${kaName}.nt`);
@@ -1196,6 +1320,8 @@ function parseCliArgs(argv) {
     onlyDecisionTrees: false,
     compileGuidelines: false,
     onlyGuidelines: false,
+    compileBilling: false,
+    onlyBilling: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -1204,6 +1330,8 @@ function parseCliArgs(argv) {
     else if (arg === '--only-decision-trees') opts.onlyDecisionTrees = true;
     else if (arg === '--compile-guidelines') opts.compileGuidelines = true;
     else if (arg === '--only-guidelines') opts.onlyGuidelines = true;
+    else if (arg === '--compile-billing') opts.compileBilling = true;
+    else if (arg === '--only-billing') opts.onlyBilling = true;
     else if (arg === '--dpd-json' && argv[i + 1]) opts.dpdJsonPath = argv[++i];
     else if (arg === '--push-ssh' && argv[i + 1]) opts.pushSsh = argv[++i];
     else if (arg === '--graph' && argv[i + 1]) opts.graphId = argv[++i];
@@ -1224,6 +1352,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     onlyDecisionTrees: opts.onlyDecisionTrees,
     compileGuidelines: opts.compileGuidelines,
     onlyGuidelines: opts.onlyGuidelines,
+    compileBilling: opts.compileBilling,
+    onlyBilling: opts.onlyBilling,
   });
   let pushResults = null;
   if (opts.pushSsh) {

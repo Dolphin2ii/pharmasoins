@@ -1946,6 +1946,12 @@ export async function analyzeConsultation(input = {}, { env = null, userAi = nul
       : ' Lorsque `dkgKnowledgeContext` est présent, appuie le triage, les drapeaux rouges, les options thérapeutiques, le suivi et les citations sur ces protocoles DKG Pharmasoins sans inventer d’URL externe.';
   }
 
+  if (dkgContext?.promptBlock?.billingActs?.length) {
+    systemPrompt += scrubbed.locale === 'en'
+      ? ' When `dkgKnowledgeContext.billingActs` is present, ground `claimability` in those fee-schedule acts (amount, LAM or RGAM instrument, billing and non-billing conditions) and state that the pharmacist must confirm the current RAMQ Manuel des pharmaciens; never assert automatic billing eligibility or submission.'
+      : ' Lorsque `dkgKnowledgeContext.billingActs` est présent, appuie la `claimability` sur ces actes (montant, instrument LAM ou RGAM, conditions facturables et non facturables) et précise que le pharmacien doit confirmer au Manuel des pharmaciens de la RAMQ; ne jamais affirmer une admissibilité ou une soumission automatique.';
+  }
+
   if (pl67DecisionTrees.length) {
     systemPrompt += scrubbed.locale === 'en'
       ? ' Follow `pl67DecisionTrees` step by step for `claimability`: separate PL 67 prescribing scope from billing eligibility, apply Article 6.2.4.1 exclusions, check Schedule II/III/unscheduled appropriateness vs Schedule I + named exception lists, route vaccination to Règle 42, respect concomitant R32+R38/R10 and R38 cessation gates, and note insured service at $0 when billing criteria are not met.'

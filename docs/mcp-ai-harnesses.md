@@ -26,9 +26,11 @@ The **Pharmasoins context graph** (`pharmasoins`, with read-only legacy archive 
 10. `get_protocol` — Retrieve one compiled clinical protocol by ID or URI with red flags, prerequisites, calculators, and provenance (`automatically curated; not human verified`).
 11. `list_guidelines` — List or search clean-room clinical practice guidelines (*lignes directrices cliniques*) in `pharmasoins`.
 12. `get_guideline` — Retrieve one compiled clean-room clinical practice guideline (or a single section) with diagnostic criteria, therapeutic targets, pharmacotherapy options, interactions, titration algorithms, monitoring, special populations, counseling, and primary citations (`automatically curated; not human verified`).
-13. `list_decision_trees` — List structured Bill 67 / RAMQ billing decision trees in `pharmasoins`.
-14. `get_decision_tree` — Retrieve one full Bill 67 / RAMQ billing decision tree (`regle-30`, `regle-31`, `chronique-38-32-10`, `regle-38-cessation`) with nodes, outcomes, non-cumulation rules, and citations.
-15. `semantic_clinical_search` — Semantic clinical search across `pharmasoins` protocols, clinical practice guidelines (`matchedGuidelines`), Bill 67 / RAMQ decision trees (`matchedDecisionTrees`), and catalog references (no patient PII; `automatically curated; not human verified`).
+13. `list_billing_acts` — List or search the clean-room Quebec pharmacy fee schedule (fees, unit, legal instrument LAM/RGAM, claimability status, and category) for the current agreement period.
+14. `get_billing_act` — Retrieve one fee-schedule act with its amount, legal instrument, billable and non-billable conditions, frequency limits, notes, and primary citations (`automatically curated; not human verified`; no automatic claim submission).
+15. `list_decision_trees` — List structured Bill 67 / RAMQ billing decision trees in `pharmasoins`.
+16. `get_decision_tree` — Retrieve one full Bill 67 / RAMQ billing decision tree (`regle-30`, `regle-31`, `chronique-38-32-10`, `regle-38-cessation`) with nodes, outcomes, non-cumulation rules, and citations.
+17. `semantic_clinical_search` — Semantic clinical search across `pharmasoins` protocols, clinical practice guidelines (`matchedGuidelines`), fee-schedule acts (`matchedBillingActs`), Bill 67 / RAMQ decision trees (`matchedDecisionTrees`), and catalog references (no patient PII; `automatically curated; not human verified`).
 
 ---
 

@@ -1,0 +1,2013 @@
+{
+  "schemaVersion": "pharmasoins-billing-schedule-v1",
+  "id": "quebec-pharmacy-fee-schedule",
+  "jurisdiction": "QC",
+  "period": {
+    "from": "2026-04-01",
+    "to": "2027-03-31"
+  },
+  "title": {
+    "fr": "Grille des honoraires pharmaceutiques du Québec — actes, conditions et base légale",
+    "en": "Quebec Pharmacy Fee Schedule — Acts, Conditions, and Legal Basis"
+  },
+  "description": {
+    "fr": "Reconstruction clean-room des honoraires pharmaceutiques québécois (période avril 2026 – mars 2027) : montant, unité, instrument juridique (LAM ou RGAM), conditions de facturation, cas non facturables et limites de fréquence. Sert uniquement d'aide documentaire à la décision de réclamation ; la vérification au Manuel des pharmaciens et à la Liste des médicaments en vigueur demeure obligatoire.",
+    "en": "Clean-room reconstruction of Quebec pharmacy fees (April 2026 – March 2027): amount, unit, legal instrument (LAM or RGAM), billing conditions, non-billable cases, and frequency limits. Documentation support for claim decisions only; verification against the current Manuel des pharmaciens and Liste des médicaments remains mandatory."
+  },
+  "disclaimer": {
+    "fr": "Aucune soumission automatique. Les montants, codes et conditions doivent être confirmés par le pharmacien dans le Manuel des pharmaciens de la RAMQ et la Liste des médicaments en vigueur avant toute réclamation. Un service assuré dont les critères ne sont pas remplis est tarifé à 0 $ et ne peut être facturé au patient.",
+    "en": "No automatic submission. Amounts, codes, and conditions must be confirmed by the pharmacist in the RAMQ Manuel des pharmaciens and the current Liste des médicaments before any claim. An insured service whose criteria are not met is billed at $0 and cannot be charged to the patient."
+  },
+  "verificationStatus": "community-proposed",
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Facts (amounts, legal instrument, conditions, frequency limits) reconstructed in original bilingual prose from the public fee framework: Loi sur l'assurance médicaments, Règlement sur l'assurance médicaments, Entente MSSS–pharmaciens 2025–2030, OPQ Bill 67 practice guide and designated-substances guide, RAMQ Manuel des pharmaciens and Liste des médicaments. A third-party union summary table was used only as a coverage map; no sentence, table layout, or branding from it was reproduced.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-08",
+    "reconstructedFromPrimarySources": true
+  },
+  "legalInstruments": [
+    {
+      "id": "lam",
+      "label": {
+        "fr": "LAM — Loi sur l'assurance médicaments",
+        "en": "LAM — Act respecting prescription drug insurance"
+      },
+      "description": {
+        "fr": "Activité clinique assurée en vertu de la Loi sur l'assurance médicaments (RLRQ, c. A-29.01) et rémunérée selon le cadre négocié qui en découle.",
+        "en": "Insured clinical activity under the Act respecting prescription drug insurance (CQLR, c. A-29.01), paid under the framework negotiated under that Act."
+      },
+      "citationRef": "lam-legisquebec"
+    },
+    {
+      "id": "rgam",
+      "label": {
+        "fr": "RGAM — Règlement sur l'assurance médicaments",
+        "en": "RGAM — Regulation respecting prescription drug insurance"
+      },
+      "description": {
+        "fr": "Honoraire rattaché à l'instrument réglementaire pris en application de la LAM (RLRQ, c. A-29.01, r. 1). Le sigle RGAM désigne aussi le Régime général d'assurance médicaments : confirmer l'instrument applicable au texte courant.",
+        "en": "Fee attached to the regulation made under the LAM (CQLR, c. A-29.01, r. 1). The RGAM acronym also refers to the public drug insurance plan; confirm the instrument that applies in the current text."
+      },
+      "citationRef": "rgam-legisquebec"
+    }
+  ],
+  "citations": [
+    {
+      "id": "lam-legisquebec",
+      "authority": "LégisQuébec / Gouvernement du Québec",
+      "title": "Loi sur l'assurance médicaments (RLRQ, c. A-29.01) — texte consolidé consulté le 2026-12-08",
+      "url": "https://www.legisquebec.gouv.qc.ca/fr/document/lc/A-29.01",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "rgam-legisquebec",
+      "authority": "LégisQuébec / Gouvernement du Québec",
+      "title": "Règlement sur l'assurance médicaments (RLRQ, c. A-29.01, r. 1) — texte consolidé consulté le 2026-12-08",
+      "url": "https://www.legisquebec.gouv.qc.ca/fr/document/rc/A-29.01,%20r.%201",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "entente-2025-2030",
+      "authority": "MSSS et AQPP",
+      "title": "Entente sur les conditions de rémunération des pharmaciens propriétaires 2025-2030",
+      "url": "https://static.monpharmacien.ca/app/uploads/2026/09/24103006/2025-2030_entente_assurance-maladie.pdf",
+      "publishedDate": "2025-04-01"
+    },
+    {
+      "id": "opq-pl67-guide",
+      "authority": "Ordre des pharmaciens du Québec",
+      "title": "Guide d'exercice — Les activités professionnelles des pharmaciens (Projet de loi 67)",
+      "url": "https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/",
+      "publishedDate": "2026-10-14"
+    },
+    {
+      "id": "opq-substances-designees",
+      "authority": "Ordre des pharmaciens du Québec",
+      "title": "Les substances désignées dans l'exercice de la pharmacie",
+      "url": "https://www.opq.org/materiel-documentation/les-substances-designees-dans-lexercice-de-la-pharmacie/",
+      "publishedDate": "2026-10-14"
+    },
+    {
+      "id": "ramq-liste-medicaments",
+      "authority": "RAMQ",
+      "title": "Liste des médicaments — section 6.2.4.1 et annexes I, II et III (version en vigueur)",
+      "url": "https://www.ramq.gouv.qc.ca/fr/professionnels/pharmaciens/medicaments/liste-medicaments",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "ramq-manuel-pharmaciens",
+      "authority": "RAMQ",
+      "title": "Manuel des pharmaciens — honoraires, codes et modalités de réclamation",
+      "url": "https://www.ramq.gouv.qc.ca/fr/professionnels/pharmaciens/manuel-pharmaciens",
+      "publishedDate": "2026-12-08"
+    }
+  ],
+  "acts": [
+    {
+      "id": "prolongation-30-jours-ou-moins",
+      "category": "prolongation",
+      "title": {
+        "fr": "Prolongation d'une ordonnance de 30 jours ou moins",
+        "en": "Prolongation of a prescription for 30 days or less"
+      },
+      "description": {
+        "fr": "Prolongation d'une ordonnance dont la durée ajoutée ne dépasse pas 30 jours.",
+        "en": "Prolongation of a prescription by no more than 30 days."
+      },
+      "fee": {
+        "amountCad": 0,
+        "unit": "per-act",
+        "label": {
+          "fr": "Aucun honoraire",
+          "en": "No fee"
+        }
+      },
+      "legalInstrument": "none",
+      "claimability": "non-claimable",
+      "billableWhen": [],
+      "notBillableWhen": [
+        {
+          "fr": "La prolongation demandée est de 30 jours ou moins.",
+          "en": "The requested prolongation is 30 days or less."
+        }
+      ],
+      "limits": [],
+      "notes": [
+        {
+          "fr": "La prolongation non facturable reste une activité professionnelle documentée au dossier.",
+          "en": "A non-billable prolongation is still a professional act documented in the record."
+        }
+      ],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-manuel-pharmaciens",
+        "opq-pl67-guide"
+      ],
+      "relatedRuleCodes": []
+    },
+    {
+      "id": "prolongation-plus-30-jours",
+      "category": "prolongation",
+      "title": {
+        "fr": "Prolongation d'une ordonnance de plus de 30 jours",
+        "en": "Prolongation of a prescription beyond 30 days"
+      },
+      "description": {
+        "fr": "Prolongation d'une ordonnance au-delà de 30 jours, sans durée maximale autorisée.",
+        "en": "Prolongation of a prescription beyond 30 days, with no maximum authorized duration."
+      },
+      "fee": {
+        "amountCad": 16.94,
+        "unit": "per-act",
+        "label": {
+          "fr": "16,94 $ par prolongation facturable",
+          "en": "$16.94 per billable prolongation"
+        }
+      },
+      "legalInstrument": "rgam",
+      "claimability": "claimable",
+      "billableWhen": [
+        {
+          "fr": "La durée ajoutée dépasse 30 jours.",
+          "en": "The added duration exceeds 30 days."
+        },
+        {
+          "fr": "La durée réelle de la prolongation est indiquée dans la réclamation.",
+          "en": "The actual prolongation duration is stated in the claim."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "Le nombre maximal de 3 prolongations payables par période de 12 mois est atteint.",
+          "en": "The maximum of 3 payable prolongations per 12-month period has been reached."
+        }
+      ],
+      "limits": [
+        {
+          "fr": "Payable au maximum 3 fois par période de 12 mois.",
+          "en": "Payable at most 3 times per 12-month period."
+        },
+        {
+          "fr": "Substance désignée : prolongation possible jusqu'à 2 ans après la réception de l'ordonnance initiale.",
+          "en": "Designated substance: prolongation possible up to 2 years after receipt of the initial prescription."
+        }
+      ],
+      "notes": [
+        {
+          "fr": "Vérifier le plafond de 12 mois au dossier avant de réclamer.",
+          "en": "Check the 12-month cap in the record before claiming."
+        }
+      ],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-manuel-pharmaciens",
+        "opq-substances-designees"
+      ],
+      "relatedRuleCodes": []
+    },
+    {
+      "id": "substitution-therapeutique",
+      "category": "substitution",
+      "title": {
+        "fr": "Substitution thérapeutique",
+        "en": "Therapeutic substitution"
+      },
+      "description": {
+        "fr": "Remplacement du médicament prescrit par un autre médicament pour l'un des contextes cliniques reconnus.",
+        "en": "Replacing the prescribed drug with another drug for one of the recognized clinical contexts."
+      },
+      "fee": {
+        "amountCad": 21.69,
+        "unit": "per-act",
+        "label": {
+          "fr": "21,69 $ par substitution",
+          "en": "$21.69 per substitution"
+        }
+      },
+      "legalInstrument": "rgam",
+      "claimability": "claimable",
+      "billableWhen": [
+        {
+          "fr": "Rupture d'approvisionnement notée chez 2 grossistes.",
+          "en": "Supply shortage documented at 2 wholesalers."
+        },
+        {
+          "fr": "Produit discontinué sur le marché canadien.",
+          "en": "Product discontinued on the Canadian market."
+        },
+        {
+          "fr": "Réaction indésirable constatée ou probable, si un démarrage ou un virage rapide s'impose sans pouvoir rejoindre le prescripteur à temps.",
+          "en": "Adverse effects present or at risk, when rapid initiation or adjustment is required and the prescriber cannot be reached in time."
+        },
+        {
+          "fr": "Problème d'administration avec le médicament prescrit.",
+          "en": "Administration problem with the prescribed drug."
+        },
+        {
+          "fr": "Remplacement permis au plus tôt 3 mois avant la rupture annoncée ou le retrait, afin de conserver des stocks pour certains patients.",
+          "en": "Substitution possible up to 3 months before the expected complete shortage or withdrawal date, to preserve stock for certain patients."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "La substitution se fait par un médicament de la même dénomination commune.",
+          "en": "The substitution is made with a drug of the same common denomination."
+        },
+        {
+          "fr": "Le motif est uniquement financier (médicament non couvert par l'assurance).",
+          "en": "The reason is purely financial (drug not covered by insurance)."
+        }
+      ],
+      "limits": [
+        {
+          "fr": "Le médicament substitué peut appartenir à une sous-classe thérapeutique différente.",
+          "en": "The substitute may belong to a different therapeutic subclass."
+        },
+        {
+          "fr": "Substitution d'un médicament comportant plus d'un principe actif : honoraires facturables une seule fois.",
+          "en": "Substitution of a multi-ingredient product: fee billable only once."
+        }
+      ],
+      "notes": [
+        {
+          "fr": "Lorsqu'une substance désignée est remplacée par une autre, respecter une équivalence clinique selon le jugement professionnel, sans dépasser la quantité prescrite.",
+          "en": "When replacing one designated substance with another, respect clinical equivalence per professional judgement without exceeding the prescribed quantity."
+        },
+        {
+          "fr": "Une ordonnance visant un médicament non désigné ne peut pas être substituée par une substance désignée ; l'inverse est permis.",
+          "en": "A prescription for a non-designated drug cannot be substituted with a designated substance; the reverse is allowed."
+        }
+      ],
+      "citationRefs": [
+        "entente-2025-2030",
+        "opq-substances-designees",
+        "ramq-manuel-pharmaciens"
+      ],
+      "relatedRuleCodes": []
+    },
+    {
+      "id": "substitution-motif-financier",
+      "category": "substitution",
+      "title": {
+        "fr": "Substitution pour motif financier",
+        "en": "Substitution for financial reasons"
+      },
+      "description": {
+        "fr": "Substitution motivée par la couverture d'assurance plutôt que par un motif clinique.",
+        "en": "Substitution driven by insurance coverage rather than a clinical reason."
+      },
+      "fee": {
+        "amountCad": 0,
+        "unit": "per-act",
+        "label": {
+          "fr": "Aucun honoraire",
+          "en": "No fee"
+        }
+      },
+      "legalInstrument": "none",
+      "claimability": "non-claimable",
+      "billableWhen": [],
+      "notBillableWhen": [
+        {
+          "fr": "Le motif est financier (médicament non couvert par l'assurance du patient).",
+          "en": "The reason is financial (drug not covered by the patient's insurance)."
+        },
+        {
+          "fr": "Un médicament inscrit à la Liste des médicaments doit alors être sélectionné, indépendamment de l'assurance du patient.",
+          "en": "A drug listed on the Liste des médicaments must then be selected, regardless of the patient's insurance."
+        }
+      ],
+      "limits": [],
+      "notes": [
+        {
+          "fr": "La sélection d'un produit inscrit n'ouvre pas droit à l'honoraire de substitution thérapeutique.",
+          "en": "Selecting a listed product does not qualify for the therapeutic substitution fee."
+        }
+      ],
+      "citationRefs": [
+        "ramq-liste-medicaments",
+        "entente-2025-2030"
+      ],
+      "relatedRuleCodes": []
+    },
+    {
+      "id": "administration-demonstration-usage",
+      "category": "administration",
+      "title": {
+        "fr": "Administration pour démontrer l'usage approprié",
+        "en": "Administration to demonstrate appropriate use"
+      },
+      "description": {
+        "fr": "Administration d'un médicament en pharmacie pour enseigner la technique et démontrer l'usage approprié.",
+        "en": "Administration of a drug in the pharmacy to teach technique and demonstrate appropriate use."
+      },
+      "fee": {
+        "amountCad": 24.42,
+        "unit": "per-act",
+        "label": {
+          "fr": "24,42 $ par administration",
+          "en": "$24.42 per administration"
+        }
+      },
+      "legalInstrument": "rgam",
+      "claimability": "claimable",
+      "billableWhen": [
+        {
+          "fr": "Le médicament est administré en pharmacie.",
+          "en": "The drug is administered in the pharmacy."
+        },
+        {
+          "fr": "La voie est sous-cutanée, intramusculaire ou intradermique.",
+          "en": "The route is subcutaneous, intramuscular, or intradermal."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "La voie administrée n'est pas sous-cutanée, intramusculaire ou intradermique.",
+          "en": "The route is not subcutaneous, intramuscular, or intradermal."
+        },
+        {
+          "fr": "Le plafond de 2 fois par année, par personne, par médicament et par forme est atteint.",
+          "en": "The cap of twice per year, per person, per drug, and per form has been reached."
+        }
+      ],
+      "limits": [
+        {
+          "fr": "Facturable 2 fois par année, par personne, par médicament et par forme.",
+          "en": "Billable twice per year, per person, per drug, and per form."
+        },
+        {
+          "fr": "L'honoraire couvre aussi l'injection faite par un autre employé habilité de la pharmacie (assistant, technicien, stagiaire ou infirmière).",
+          "en": "Fee applies to administration by any person authorized in the pharmacy, including assistants, technicians, students, and nurses."
+        }
+      ],
+      "notes": [
+        {
+          "fr": "L'administration d'une substance désignée ne peut pas être déléguée à un TP ni à un ATP.",
+          "en": "Administration of a designated substance cannot be delegated to a pharmacy technician or assistant."
+        }
+      ],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-manuel-pharmaciens",
+        "opq-substances-designees"
+      ],
+      "relatedRuleCodes": []
+    },
+    {
+      "id": "administration-traitement-stylo",
+      "category": "administration",
+      "title": {
+        "fr": "Administration d'un traitement — format stylo",
+        "en": "Treatment administration — pen format"
+      },
+      "description": {
+        "fr": "Administration d'un médicament couvert, en stylo, à un patient incapable de s'administrer lui-même le traitement.",
+        "en": "Administration of a covered drug, in pen format, to a patient unable to self-administer."
+      },
+      "fee": {
+        "amountCad": 16.28,
+        "unit": "per-act",
+        "label": {
+          "fr": "16,28 $ en stylo",
+          "en": "$16.28 in pen format"
+        }
+      },
+      "legalInstrument": "lam",
+      "claimability": "verify-criteria",
+      "billableWhen": [
+        {
+          "fr": "Produit inscrit à la Liste et présenté en injection sous-cutanée ou intramusculaire.",
+          "en": "The drug is listed on the Liste des médicaments and is subcutaneous or intramuscular."
+        },
+        {
+          "fr": "Le patient et son entourage immédiat sont incapables d'administrer le médicament.",
+          "en": "The patient and immediate caregivers are unable to administer the drug."
+        },
+        {
+          "fr": "Le patient présente des problèmes cognitifs ou un handicap physique ou sensoriel.",
+          "en": "The patient has cognitive problems or a physical/sensory disability."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "Le médicament est l'insuline.",
+          "en": "The drug is insulin."
+        },
+        {
+          "fr": "Le patient ou son entourage peut administrer le traitement.",
+          "en": "The patient or caregivers can administer the treatment."
+        },
+        {
+          "fr": "Le médicament n'est pas inscrit à la Liste des médicaments.",
+          "en": "The drug is not listed on the Liste des médicaments."
+        }
+      ],
+      "limits": [],
+      "notes": [
+        {
+          "fr": "Documenter l'incapacité et la nature du handicap au dossier.",
+          "en": "Document the inability and the nature of the disability in the record."
+        }
+      ],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-liste-medicaments",
+        "ramq-manuel-pharmaciens"
+      ],
+      "relatedRuleCodes": []
+    },
+    {
+      "id": "administration-traitement-hors-stylo",
+      "category": "administration",
+      "title": {
+        "fr": "Administration d'un traitement — autre format qu'un stylo",
+        "en": "Treatment administration — non-pen format"
+      },
+      "description": {
+        "fr": "Administration d'un médicament couvert, sous forme autre qu'un stylo, à un patient incapable de s'administrer lui-même le traitement.",
+        "en": "Administration of a covered drug, in a non-pen format, to a patient unable to self-administer."
+      },
+      "fee": {
+        "amountCad": 24.42,
+        "unit": "per-act",
+        "label": {
+          "fr": "24,42 $ hors stylo",
+          "en": "$24.42 in non-pen format"
+        }
+      },
+      "legalInstrument": "lam",
+      "claimability": "verify-criteria",
+      "billableWhen": [
+        {
+          "fr": "Produit inscrit à la Liste et présenté en injection sous-cutanée ou intramusculaire.",
+          "en": "The drug is listed on the Liste des médicaments and is subcutaneous or intramuscular."
+        },
+        {
+          "fr": "Le patient et son entourage immédiat sont incapables d'administrer le médicament.",
+          "en": "The patient and immediate caregivers are unable to administer the drug."
+        },
+        {
+          "fr": "Le patient présente des problèmes cognitifs ou un handicap physique ou sensoriel.",
+          "en": "The patient has cognitive problems or a physical/sensory disability."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "Le médicament est l'insuline.",
+          "en": "The drug is insulin."
+        },
+        {
+          "fr": "Le patient ou son entourage peut administrer le traitement.",
+          "en": "The patient or caregivers can administer the treatment."
+        }
+      ],
+      "limits": [],
+      "notes": [
+        {
+          "fr": "La distinction stylo / hors stylo modifie le montant de l'honoraire.",
+          "en": "The pen / non-pen distinction changes the fee amount."
+        }
+      ],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-liste-medicaments",
+        "ramq-manuel-pharmaciens"
+      ],
+      "relatedRuleCodes": []
+    },
+    {
+      "id": "administration-vaccination-pharmacien",
+      "category": "vaccination",
+      "title": {
+        "fr": "Administration d'un vaccin par le pharmacien",
+        "en": "Vaccine administration by the pharmacist"
+      },
+      "description": {
+        "fr": "Administration d'un vaccin par le pharmacien, notamment dans le cadre du Protocole d'immunisation du Québec.",
+        "en": "Vaccine administration by the pharmacist, notably under the Quebec Immunization Protocol."
+      },
+      "fee": {
+        "amountCad": 17.5,
+        "unit": "per-act",
+        "label": {
+          "fr": "17,50 $ (pharmacien)",
+          "en": "$17.50 (pharmacist)"
+        }
+      },
+      "legalInstrument": "lam",
+      "claimability": "claimable",
+      "billableWhen": [
+        {
+          "fr": "Le vaccin est administré par le pharmacien.",
+          "en": "The vaccine is administered by the pharmacist."
+        },
+        {
+          "fr": "Le vaccin relève du Protocole d'immunisation du Québec (PQI).",
+          "en": "The vaccine falls under the Quebec Immunization Protocol (PQI)."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "Seule la prescription du vaccin est effectuée (aucun honoraire associé).",
+          "en": "Only the vaccine prescription is issued (no associated fee)."
+        },
+        {
+          "fr": "Le vaccin est hors PQI : le prix usuel et coutumier s'applique plutôt que l'honoraire assuré.",
+          "en": "The vaccine is outside the PQI: the usual and customary price applies instead of the insured fee."
+        }
+      ],
+      "limits": [],
+      "notes": [
+        {
+          "fr": "LAM si PQI ; prix usuel et coutumier si hors PQI.",
+          "en": "LAM when under the PQI; usual and customary price when outside the PQI."
+        }
+      ],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-manuel-pharmaciens",
+        "opq-pl67-guide"
+      ],
+      "relatedRuleCodes": [
+        "Règle 42"
+      ]
+    },
+    {
+      "id": "administration-vaccination-autre-employe",
+      "category": "vaccination",
+      "title": {
+        "fr": "Administration d'un vaccin par un autre employé",
+        "en": "Vaccine administration by another employee"
+      },
+      "description": {
+        "fr": "Administration d'un vaccin par un autre employé autorisé de la pharmacie.",
+        "en": "Vaccine administration by another authorized pharmacy employee."
+      },
+      "fee": {
+        "amountCad": 15.53,
+        "unit": "per-act",
+        "label": {
+          "fr": "15,53 $ (autre employé)",
+          "en": "$15.53 (other employee)"
+        }
+      },
+      "legalInstrument": "lam",
+      "claimability": "claimable",
+      "billableWhen": [
+        {
+          "fr": "Le vaccin est administré par un autre employé autorisé de la pharmacie.",
+          "en": "The vaccine is administered by another authorized pharmacy employee."
+        },
+        {
+          "fr": "Le vaccin relève du Protocole d'immunisation du Québec (PQI).",
+          "en": "The vaccine falls under the Quebec Immunization Protocol (PQI)."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "Seule la prescription du vaccin est effectuée.",
+          "en": "Only the vaccine prescription is issued."
+        }
+      ],
+      "limits": [],
+      "notes": [
+        {
+          "fr": "Montant distinct de celui du pharmacien.",
+          "en": "Amount differs from the pharmacist rate."
+        }
+      ],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-manuel-pharmaciens"
+      ],
+      "relatedRuleCodes": [
+        "Règle 42"
+      ]
+    },
+    {
+      "id": "administration-urgence",
+      "category": "administration",
+      "title": {
+        "fr": "Administration en situation urgente",
+        "en": "Administration in an urgent situation"
+      },
+      "description": {
+        "fr": "Administration d'un médicament lors d'une situation urgente nécessitant une intervention immédiate, en attendant les premiers répondants.",
+        "en": "Administration of a drug in an urgent situation requiring immediate intervention while awaiting first responders."
+      },
+      "fee": {
+        "amountCad": 24.42,
+        "unit": "per-act",
+        "label": {
+          "fr": "24,42 $ par administration",
+          "en": "$24.42 per administration"
+        }
+      },
+      "legalInstrument": "lam",
+      "claimability": "claimable",
+      "billableWhen": [
+        {
+          "fr": "La situation est urgente et nécessite une intervention immédiate.",
+          "en": "The situation is urgent and requires immediate intervention."
+        },
+        {
+          "fr": "L'administration se fait en attendant les premiers répondants.",
+          "en": "Administration occurs while awaiting first responders."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "La situation ne présente pas de caractère urgent.",
+          "en": "The situation is not urgent."
+        }
+      ],
+      "limits": [
+        {
+          "fr": "En urgence, l'honoraire d'injection se substitue à l'honoraire de distribution dans la réclamation.",
+          "en": "The emergency administration fee replaces the dispensing fee in the claim."
+        }
+      ],
+      "notes": [
+        {
+          "fr": "Exemples : médicaments d'urgence vitale (nitroglycérine, glucagon) ou salbutamol avec chambre d'espacement.",
+          "en": "Examples: critical emergency drugs (nitroglycerin, glucagon) or salbutamol with a spacer."
+        }
+      ],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-manuel-pharmaciens"
+      ],
+      "relatedRuleCodes": [
+        "Règle 36"
+      ]
+    },
+    {
+      "id": "laboratoire-prescription-analyse",
+      "category": "laboratory-test",
+      "title": {
+        "fr": "Prescription et interprétation d'analyses de laboratoire ou d'autres tests",
+        "en": "Ordering and interpreting laboratory tests or other tests"
+      },
+      "description": {
+        "fr": "Prescription et interprétation d'analyses de laboratoire ou d'autres tests par le pharmacien.",
+        "en": "Pharmacist ordering and interpretation of laboratory tests or other tests."
+      },
+      "fee": {
+        "amountCad": 0,
+        "unit": "per-act",
+        "label": {
+          "fr": "Non facturable",
+          "en": "Not billable"
+        }
+      },
+      "legalInstrument": "none",
+      "claimability": "non-claimable",
+      "billableWhen": [],
+      "notBillableWhen": [
+        {
+          "fr": "La prescription et l'interprétation d'analyses ou de tests ne sont pas facturables.",
+          "en": "Ordering and interpreting tests is not billable."
+        }
+      ],
+      "limits": [],
+      "notes": [
+        {
+          "fr": "Motifs reconnus : surveillance de l'efficacité et de la sécurité des médicaments, dépistage chez des personnes asymptomatiques, appui à l'évaluation de la santé physique et mentale.",
+          "en": "Recognized purposes: monitoring drug efficacy and safety, screening asymptomatic people, supporting physical and mental health assessment."
+        }
+      ],
+      "citationRefs": [
+        "opq-pl67-guide",
+        "entente-2025-2030"
+      ],
+      "relatedRuleCodes": []
+    },
+    {
+      "id": "laboratoire-realisation-test-puc",
+      "category": "laboratory-test",
+      "title": {
+        "fr": "Réalisation d'un test — prix usuel et coutumier",
+        "en": "Performing a test — usual and customary price"
+      },
+      "description": {
+        "fr": "Réalisation d'un test par le pharmacien, hors prise en charge, facturée au patient à son prix usuel et coutumier.",
+        "en": "Pharmacist-performed test, outside chronic management, charged to the patient at the usual and customary price."
+      },
+      "fee": {
+        "amountCad": 0,
+        "unit": "at-professional-judgement",
+        "label": {
+          "fr": "Prix usuel et coutumier (variable)",
+          "en": "Usual and customary price (variable)"
+        }
+      },
+      "legalInstrument": "none",
+      "claimability": "verify-criteria",
+      "billableWhen": [
+        {
+          "fr": "Le test n'est pas réalisé dans le cadre d'une prise en charge.",
+          "en": "The test is not performed as part of chronic disease management."
+        },
+        {
+          "fr": "Le prix usuel et coutumier inclut l'exécution du test et le matériel.",
+          "en": "The usual and customary price includes test execution and materials."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "Le test est réalisé dans le cadre d'une prise en charge : les frais sont accessoires et non permis.",
+          "en": "The test is performed within chronic management: the costs are ancillary and not allowed."
+        }
+      ],
+      "limits": [],
+      "notes": [
+        {
+          "fr": "Aucun montant fixe : le PUC est déterminé par la pharmacie et ne constitue pas un honoraire assuré.",
+          "en": "No fixed amount: the pharmacy sets the price, and it is not an insured fee."
+        }
+      ],
+      "citationRefs": [
+        "opq-pl67-guide",
+        "entente-2025-2030"
+      ],
+      "relatedRuleCodes": []
+    },
+    {
+      "id": "probleme-sante-courant-evaluation",
+      "category": "common-condition",
+      "title": {
+        "fr": "Évaluation pour un problème de santé courant",
+        "en": "Assessment for a common health problem"
+      },
+      "description": {
+        "fr": "Évaluation d'un problème de santé courant (critères FIERR) menant ou non à la prescription d'un médicament. Exemples de présentations : pharyngite streptococcique, otite moyenne aiguë, otite externe, rhinosinusite bactérienne, conjonctivite bactérienne, impétigo, infection fongique cutanée, goutte, douleur légère à modérée, oxyures, ITSS chez une personne asymptomatique.",
+        "en": "Assessment of a common health problem (FIERR criteria), with or without a resulting prescription. Example presentations: streptococcal pharyngitis, acute otitis media, otitis externa, bacterial rhinosinusitis, bacterial conjunctivitis, impetigo, cutaneous fungal infection, gout, mild-to-moderate pain, pinworms, asymptomatic STI."
+      },
+      "fee": {
+        "amountCad": 21.69,
+        "unit": "per-encounter",
+        "label": {
+          "fr": "21,69 $ par évaluation",
+          "en": "$21.69 per assessment"
+        }
+      },
+      "legalInstrument": "lam",
+      "claimability": "verify-criteria",
+      "billableWhen": [
+        {
+          "fr": "Les données recueillies permettent d'établir que le pharmacien est le bon professionnel pour répondre au besoin.",
+          "en": "Collected data establish that the pharmacist is the right professional to meet the need."
+        },
+        {
+          "fr": "L'évaluation requiert un médicament d'annexe I alors que les traitements des annexes II, III ou hors annexes ne sont pas appropriés.",
+          "en": "The assessment requires a Schedule I drug while Schedule II, III, or unscheduled options are not appropriate."
+        },
+        {
+          "fr": "L'honoraire s'applique dès que les critères sont remplis, avec ou sans ordonnance.",
+          "en": "The assessment is billable when criteria are met, whether or not a drug is prescribed."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "Le médicament visé figure aux exclusions de la section 6.2.4.1 de la Liste des médicaments.",
+          "en": "The drug is among the section 6.2.4.1 exclusions of the Liste des médicaments."
+        },
+        {
+          "fr": "Les critères FIERR ne sont pas rencontrés.",
+          "en": "FIERR criteria are not met."
+        }
+      ],
+      "limits": [
+        {
+          "fr": "Droits acquis pour plusieurs conditions (acné, aphtes, candidoses, conjonctivite et rhinite allergiques, dermatites, dysménorrhée primaire, dyspepsie et reflux, érythème fessier, hémorroïdes, herpès labial, nausées et vomissements hors transports, pédiculose, vaginite à levure) : l'évaluation reste facturable même si un traitement d'annexe II, III ou hors annexes est jugé approprié.",
+          "en": "Grandfathered conditions (acne, mouth ulcers, candidiasis, allergic conjunctivitis and rhinitis, dermatitis, primary dysmenorrhea, dyspepsia and reflux, diaper rash, hemorrhoids, cold sores, nausea and vomiting excluding motion sickness, pediculosis, yeast vaginitis): the assessment remains billable even when a Schedule II, III, or unscheduled treatment is appropriate."
+        },
+        {
+          "fr": "Pas d'obligation d'une ordonnance antérieure de référence ni de sélectionner un médicament de puissance égale ou inférieure.",
+          "en": "No prior reference prescription is required, and there is no obligation to select a drug of equal or lower strength."
+        }
+      ],
+      "notes": [
+        {
+          "fr": "Critères FIERR : fréquent, identifiable facilement, évolution favorable avec un traitement limité dans le temps, faible risque de détérioration à court terme, faible risque de préjudice.",
+          "en": "FIERR criteria: frequent, easily identifiable, favorable course with time-limited treatment, low short-term deterioration risk, low harm risk."
+        }
+      ],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-liste-medicaments",
+        "opq-pl67-guide"
+      ],
+      "relatedRuleCodes": [
+        "Règle 30"
+      ]
+    },
+    {
+      "id": "probleme-sante-courant-evaluation-majoree",
+      "category": "common-condition",
+      "title": {
+        "fr": "Évaluation majorée — zona, influenza ou COVID-19",
+        "en": "Higher assessment fee — shingles, influenza, or COVID-19"
+      },
+      "description": {
+        "fr": "Honoraire plus élevé pour le traitement antiviral du zona (sauf atteinte de la tête), de l'influenza ou de la COVID-19 chez un patient symptomatique à risque de complications.",
+        "en": "Higher fee for antiviral treatment of shingles (except head involvement), influenza, or COVID-19 in a symptomatic patient at risk of complications."
+      },
+      "fee": {
+        "amountCad": 26.83,
+        "unit": "per-encounter",
+        "label": {
+          "fr": "26,83 $ par évaluation",
+          "en": "$26.83 per assessment"
+        }
+      },
+      "legalInstrument": "lam",
+      "claimability": "verify-criteria",
+      "billableWhen": [
+        {
+          "fr": "Traitement antiviral de signes et symptômes de zona, sauf atteinte de la tête.",
+          "en": "Antiviral treatment of shingles signs and symptoms, except head involvement."
+        },
+        {
+          "fr": "Traitement de l'influenza chez un patient symptomatique à risque de complications.",
+          "en": "Influenza treatment in a symptomatic patient at risk of complications."
+        },
+        {
+          "fr": "Traitement de la COVID-19 chez un patient symptomatique à risque de complications.",
+          "en": "COVID-19 treatment in a symptomatic patient at risk of complications."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "Le zona comporte une atteinte de la tête.",
+          "en": "Shingles involves head involvement."
+        },
+        {
+          "fr": "Le patient n'est pas symptomatique ou n'est pas à risque de complications.",
+          "en": "The patient is not symptomatic or not at risk of complications."
+        }
+      ],
+      "limits": [],
+      "notes": [
+        {
+          "fr": "Le montant majoré remplace l'honoraire de base pour la même évaluation.",
+          "en": "The higher amount replaces the base fee for the same assessment."
+        }
+      ],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-manuel-pharmaciens"
+      ],
+      "relatedRuleCodes": [
+        "Règle 30"
+      ]
+    },
+    {
+      "id": "prescription-preventive",
+      "category": "preventive-prescription",
+      "title": {
+        "fr": "Évaluation pour une prescription à titre préventif",
+        "en": "Assessment for a preventive prescription"
+      },
+      "description": {
+        "fr": "Évaluation menant à une prescription à titre préventif (prévention de maladies, de conditions, de signes ou de symptômes). Exemples : prophylaxie préexposition au VIH, prophylaxie d'ITSS chez des contacts asymptomatiques, coqueluche chez des contacts étroits, statine en prévention cardiovasculaire chez certains patients diabétiques.",
+        "en": "Assessment leading to a preventive prescription (prevention of disease, conditions, signs, or symptoms). Examples: HIV pre-exposure prophylaxis, STI prophylaxis for asymptomatic contacts, pertussis prophylaxis for close contacts, statin for cardiovascular prevention in selected diabetic patients."
+      },
+      "fee": {
+        "amountCad": 21.69,
+        "unit": "per-encounter",
+        "label": {
+          "fr": "21,69 $ par évaluation",
+          "en": "$21.69 per assessment"
+        }
+      },
+      "legalInstrument": "lam",
+      "claimability": "verify-criteria",
+      "billableWhen": [
+        {
+          "fr": "Les données recueillies permettent d'établir que le pharmacien est le bon professionnel.",
+          "en": "Collected data establish that the pharmacist is the right professional."
+        },
+        {
+          "fr": "L'évaluation requiert un médicament d'annexe I alors que les traitements des annexes II, III ou hors annexes ne sont pas appropriés.",
+          "en": "The assessment requires a Schedule I drug while Schedule II, III, or unscheduled options are not appropriate."
+        },
+        {
+          "fr": "L'honoraire s'applique dès que les critères sont remplis, avec ou sans ordonnance.",
+          "en": "The assessment is billable when criteria are met, whether or not a drug is prescribed."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "Les critères de facturation du besoin de prescrire à titre préventif ne sont pas rencontrés.",
+          "en": "The criteria for billing a preventive prescribing need are not met."
+        }
+      ],
+      "limits": [
+        {
+          "fr": "Exceptions maintenues : arrêt tabagique (un seul démarrage par type de traitement et par année), diarrhée du voyageur, vitamines prénatales, prévention des nausées et vomissements sauf mal des transports.",
+          "en": "Grandfathered: smoking cessation (one initiation per treatment type per year), traveller's diarrhea, perinatal vitamin supplementation, prevention of nausea and vomiting (excluding motion sickness)."
+        }
+      ],
+      "notes": [
+        {
+          "fr": "Exemples de nouvelles conditions : prophylaxie préexposition au VIH, prophylaxie antibiotique de contacts étroits (coqueluche), prévention cardiovasculaire chez certains patients diabétiques.",
+          "en": "Examples of new conditions: HIV pre-exposure prophylaxis, antibiotic prophylaxis for close contacts (pertussis), cardiovascular prevention in selected diabetic patients."
+        }
+      ],
+      "citationRefs": [
+        "entente-2025-2030",
+        "opq-pl67-guide",
+        "ramq-liste-medicaments"
+      ],
+      "relatedRuleCodes": [
+        "Règle 31"
+      ]
+    },
+    {
+      "id": "prescription-vaccin",
+      "category": "vaccination",
+      "title": {
+        "fr": "Prescription d'un vaccin",
+        "en": "Vaccine prescription"
+      },
+      "description": {
+        "fr": "Prescription seule d'un vaccin, sans administration.",
+        "en": "Vaccine prescription alone, without administration."
+      },
+      "fee": {
+        "amountCad": 0,
+        "unit": "per-act",
+        "label": {
+          "fr": "Aucun honoraire",
+          "en": "No fee"
+        }
+      },
+      "legalInstrument": "none",
+      "claimability": "non-claimable",
+      "billableWhen": [],
+      "notBillableWhen": [
+        {
+          "fr": "Aucun honoraire n'est associé à la prescription seule d'un vaccin.",
+          "en": "No fee is associated with a vaccine prescription alone."
+        }
+      ],
+      "limits": [],
+      "notes": [
+        {
+          "fr": "L'honoraire est généré par l'administration, selon le statut PQI du vaccin.",
+          "en": "The fee is generated by administration, depending on the vaccine's PQI status."
+        }
+      ],
+      "citationRefs": [
+        "entente-2025-2030"
+      ],
+      "relatedRuleCodes": [
+        "Règle 42"
+      ]
+    },
+    {
+      "id": "ajustement-therapie",
+      "category": "medication-adjustment",
+      "title": {
+        "fr": "Modification d'une thérapie médicamenteuse (ajustement)",
+        "en": "Medication therapy modification (adjustment)"
+      },
+      "description": {
+        "fr": "Ajustement, suspension ou cessation d'une thérapie médicamenteuse pour en assurer l'efficacité ou la sécurité.",
+        "en": "Adjusting, suspending, or discontinuing medication therapy to ensure efficacy or safety."
+      },
+      "fee": {
+        "amountCad": 26.83,
+        "unit": "per-act",
+        "label": {
+          "fr": "26,83 $ par ajustement",
+          "en": "$26.83 per adjustment"
+        }
+      },
+      "legalInstrument": "rgam",
+      "claimability": "claimable",
+      "billableWhen": [
+        {
+          "fr": "L'ajustement vise la dose, la posologie, la concentration, la forme pharmaceutique, la voie, la durée ou la quantité prescrite.",
+          "en": "The adjustment targets dose, regimen, concentration, dosage form, route, duration, or prescribed quantity."
+        },
+        {
+          "fr": "L'acte assure l'efficacité ou la sécurité de la thérapie.",
+          "en": "The act supports therapy efficacy or safety."
+        },
+        {
+          "fr": "Pour une cessation : ordonnance active au dossier, aucun autre professionnel n'a cessé le traitement avant le pharmacien.",
+          "en": "For discontinuation: active prescription on file, and no other professional discontinued the treatment before the pharmacist."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "Changement de présentation, de voie ou de quantité inscrite à l'ordonnance.",
+          "en": "Change of dosage form, route of administration, or prescribed quantity."
+        },
+        {
+          "fr": "Répartition d'une même dose quotidienne selon une fréquence posologique différente.",
+          "en": "Splitting the same daily dose into a different dosing frequency."
+        },
+        {
+          "fr": "Redémarrage identique après un arrêt déjà rémunéré.",
+          "en": "Restarting the same dose and regimen after already billing its suspension."
+        },
+        {
+          "fr": "Cessation effectuée à des fins de tenue de dossier, sauf l'exception applicable à un antibiotique jamais servi après un test négatif (7 jours) ou à une substance désignée jamais servie (90 jours).",
+          "en": "Discontinuation for record-keeping purposes, except an antibiotic never dispensed after a negative test (7 days) or a designated substance never dispensed (90 days)."
+        }
+      ],
+      "limits": [
+        {
+          "fr": "Substances désignées : seuls les ajustements de forme, de dose ou de posologie sont autorisés, sans dépasser la quantité restante.",
+          "en": "Designated substances: only dosage form, dose, or regimen adjustments are allowed, without exceeding the remaining quantity."
+        },
+        {
+          "fr": "Aucune limite du nombre d'ajustements par patient par jour.",
+          "en": "No limit on the number of adjustments per patient per day."
+        },
+        {
+          "fr": "Ajustement d'un produit à plus d'un principe actif : honoraires facturables une seule fois.",
+          "en": "Adjustment of a multi-ingredient product: fee billable only once."
+        }
+      ],
+      "notes": [
+        {
+          "fr": "Les honoraires d'ajustement demeurent facturables pour les médicaments visés par la section 6.2.4.1 de la Liste des médicaments.",
+          "en": "Adjustment fees remain billable for drugs covered by section 6.2.4.1 of the Liste des médicaments."
+        }
+      ],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-manuel-pharmaciens",
+        "opq-substances-designees"
+      ],
+      "relatedRuleCodes": [
+        "Règle 38"
+      ]
+    },
+    {
+      "id": "prescription-maladie-chronique",
+      "category": "chronic-prescription",
+      "title": {
+        "fr": "Prescription pour une maladie chronique diagnostiquée",
+        "en": "Prescription for a diagnosed chronic disease"
+      },
+      "description": {
+        "fr": "Prescription d'un médicament pour atteindre des cibles thérapeutiques ou traiter une manifestation associée à une maladie chronique déjà diagnostiquée.",
+        "en": "Prescribing a drug to reach therapeutic targets or treat a manifestation associated with an already diagnosed chronic disease."
+      },
+      "fee": {
+        "amountCad": 26.83,
+        "unit": "per-act",
+        "label": {
+          "fr": "26,83 $ par prescription",
+          "en": "$26.83 per prescription"
+        }
+      },
+      "legalInstrument": "lam",
+      "claimability": "claimable",
+      "billableWhen": [
+        {
+          "fr": "Diagnostic antérieur établi par un professionnel habilité à prescrire des médicaments.",
+          "en": "Prior diagnosis established by a professional authorized to prescribe drugs."
+        },
+        {
+          "fr": "Faible risque de détérioration à court terme.",
+          "en": "Low risk of short-term deterioration."
+        },
+        {
+          "fr": "Le médicament est inscrit ou non à la Liste des médicaments (sauf exclusions).",
+          "en": "The drug is listed or not on the Liste des médicaments (subject to exclusions)."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "Le médicament visé figure à la section 6.2.4.1 de la Liste des médicaments.",
+          "en": "The drug is covered by section 6.2.4.1 of the Liste des médicaments."
+        },
+        {
+          "fr": "Amorce d'une substance désignée : non autorisée.",
+          "en": "Initiation of a designated substance: not allowed."
+        }
+      ],
+      "limits": [
+        {
+          "fr": "Prescription d'un produit comportant plus d'un principe actif : honoraires facturables une seule fois.",
+          "en": "Prescription of a multi-ingredient product: fee billable only once."
+        }
+      ],
+      "notes": [
+        {
+          "fr": "La facturation de l'ajustement demeure distincte de celle de la prescription.",
+          "en": "Adjustment billing remains distinct from prescription billing."
+        }
+      ],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-liste-medicaments",
+        "opq-pl67-guide"
+      ],
+      "relatedRuleCodes": [
+        "Règle 38"
+      ]
+    },
+    {
+      "id": "prise-en-charge-chronique-initiale",
+      "category": "chronic-management",
+      "title": {
+        "fr": "Prise en charge chronique — rencontre initiale",
+        "en": "Chronic disease management — initial encounter"
+      },
+      "description": {
+        "fr": "Rencontre initiale de prise en charge d'une maladie chronique diagnostiquée pour l'atteinte de cibles thérapeutiques.",
+        "en": "Initial chronic disease management encounter to reach therapeutic targets."
+      },
+      "fee": {
+        "amountCad": 21,
+        "unit": "per-encounter",
+        "label": {
+          "fr": "21,00 $ (rencontre initiale)",
+          "en": "$21.00 (initial encounter)"
+        }
+      },
+      "legalInstrument": "lam",
+      "claimability": "claimable",
+      "billableWhen": [
+        {
+          "fr": "La cible thérapeutique n'est pas atteinte au début de la prise en charge.",
+          "en": "The therapeutic target is not reached at the start of management."
+        },
+        {
+          "fr": "La condition figure parmi les conditions visées (HTA, dyslipidémie, hypothyroïdie, diabète, migraine prophylactique, douleur chronique, asthme, MPOC, anxiété généralisée, dépression, insuffisance cardiaque ou coronarienne sans suivi spécialisé).",
+          "en": "The condition is among the covered conditions (hypertension, dyslipidemia, hypothyroidism, diabetes, prophylactic migraine, chronic pain, asthma, COPD, generalized anxiety, depression, heart failure or coronary disease without specialized follow-up)."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "Les cibles thérapeutiques sont déjà atteintes au début de la prise en charge.",
+          "en": "Therapeutic targets are already reached at the start of management."
+        }
+      ],
+      "limits": [
+        {
+          "fr": "La facturation prend fin lorsque les cibles sont atteintes, la condition stabilisée et le maintien assuré selon le jugement professionnel.",
+          "en": "Billing ends when targets are reached, the condition is stabilized, and maintenance is ensured per professional judgement."
+        }
+      ],
+      "notes": [
+        {
+          "fr": "Montants associés : rencontre initiale pour 2 champs thérapeutiques ou plus (26,43 $), entrevue de suivi (27,10 $, 2 fois par 12 mois), champ additionnel (13,55 $).",
+          "en": "Related amounts: initial encounter for 2+ therapeutic fields ($26.43), follow-up interview ($27.10, twice per 12 months), additional field ($13.55)."
+        }
+      ],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-manuel-pharmaciens"
+      ],
+      "relatedRuleCodes": [
+        "Règle 32"
+      ]
+    },
+    {
+      "id": "prise-en-charge-chronique-initiale-multi",
+      "category": "chronic-management",
+      "title": {
+        "fr": "Prise en charge chronique — rencontre initiale, 2 champs ou plus",
+        "en": "Chronic disease management — initial encounter, 2+ fields"
+      },
+      "description": {
+        "fr": "Rencontre initiale de prise en charge couvrant au moins deux champs thérapeutiques.",
+        "en": "Initial management encounter covering at least two therapeutic fields."
+      },
+      "fee": {
+        "amountCad": 26.43,
+        "unit": "per-encounter",
+        "label": {
+          "fr": "26,43 $ (2 champs ou plus)",
+          "en": "$26.43 (2+ fields)"
+        }
+      },
+      "legalInstrument": "lam",
+      "claimability": "claimable",
+      "billableWhen": [
+        {
+          "fr": "La rencontre initiale couvre 2 champs thérapeutiques ou plus.",
+          "en": "The initial encounter covers 2 or more therapeutic fields."
+        },
+        {
+          "fr": "Les cibles ne sont pas atteintes au début de la prise en charge.",
+          "en": "Targets are not reached at the start of management."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "Un seul champ thérapeutique est couvert.",
+          "en": "Only one therapeutic field is covered."
+        }
+      ],
+      "limits": [],
+      "notes": [],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-manuel-pharmaciens"
+      ],
+      "relatedRuleCodes": [
+        "Règle 32"
+      ]
+    },
+    {
+      "id": "prise-en-charge-chronique-suivi",
+      "category": "chronic-management",
+      "title": {
+        "fr": "Prise en charge chronique — entrevue de suivi",
+        "en": "Chronic disease management — follow-up interview"
+      },
+      "description": {
+        "fr": "Entrevue de suivi dans le cadre d'une prise en charge chronique.",
+        "en": "Follow-up interview within chronic disease management."
+      },
+      "fee": {
+        "amountCad": 27.1,
+        "unit": "per-encounter",
+        "label": {
+          "fr": "27,10 $ (suivi)",
+          "en": "$27.10 (follow-up)"
+        }
+      },
+      "legalInstrument": "lam",
+      "claimability": "claimable",
+      "billableWhen": [
+        {
+          "fr": "La prise en charge est en cours et les cibles ne sont pas encore atteintes.",
+          "en": "Management is ongoing and targets are not yet reached."
+        },
+        {
+          "fr": "L'entrevue de suivi respecte la limite de 2 fois par période de 12 mois.",
+          "en": "The follow-up interview respects the limit of twice per 12-month period."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "La limite de 2 entrevues de suivi par 12 mois est atteinte.",
+          "en": "The limit of 2 follow-up interviews per 12 months is reached."
+        }
+      ],
+      "limits": [
+        {
+          "fr": "Facturable 2 fois par période de 12 mois.",
+          "en": "Billable twice per 12-month period."
+        }
+      ],
+      "notes": [],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-manuel-pharmaciens"
+      ],
+      "relatedRuleCodes": [
+        "Règle 32"
+      ]
+    },
+    {
+      "id": "prise-en-charge-chronique-champ-additionnel",
+      "category": "chronic-management",
+      "title": {
+        "fr": "Prise en charge chronique — champ thérapeutique additionnel",
+        "en": "Chronic disease management — additional therapeutic field"
+      },
+      "description": {
+        "fr": "Montant par champ thérapeutique additionnel lors d'une même entrevue de suivi.",
+        "en": "Amount per additional therapeutic field during the same follow-up interview."
+      },
+      "fee": {
+        "amountCad": 13.55,
+        "unit": "per-encounter",
+        "label": {
+          "fr": "13,55 $ par champ additionnel",
+          "en": "$13.55 per additional field"
+        }
+      },
+      "legalInstrument": "lam",
+      "claimability": "claimable",
+      "billableWhen": [
+        {
+          "fr": "Un champ thérapeutique additionnel est traité lors de la même entrevue de suivi.",
+          "en": "An additional therapeutic field is addressed during the same follow-up interview."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "Le champ est évalué lors d'une entrevue distincte.",
+          "en": "The field is assessed in a separate interview."
+        }
+      ],
+      "limits": [],
+      "notes": [],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-manuel-pharmaciens"
+      ],
+      "relatedRuleCodes": [
+        "Règle 32"
+      ]
+    },
+    {
+      "id": "prise-en-charge-anticoagulotherapie-initiale",
+      "category": "chronic-management",
+      "title": {
+        "fr": "Prise en charge de l'anticoagulothérapie — rencontre initiale",
+        "en": "Anticoagulation management — initial encounter"
+      },
+      "description": {
+        "fr": "Rencontre initiale de la prise en charge de l'anticoagulothérapie.",
+        "en": "Initial encounter of anticoagulation management."
+      },
+      "fee": {
+        "amountCad": 25.06,
+        "unit": "per-encounter",
+        "label": {
+          "fr": "25,06 $ (rencontre initiale)",
+          "en": "$25.06 (initial encounter)"
+        }
+      },
+      "legalInstrument": "lam",
+      "claimability": "claimable",
+      "billableWhen": [
+        {
+          "fr": "La prise en charge de l'anticoagulothérapie débute.",
+          "en": "Anticoagulation management begins."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "Les honoraires d'ajustement de la thérapie sont facturés dans le cadre de cette prise en charge.",
+          "en": "Therapy adjustment fees are billed within this management."
+        }
+      ],
+      "limits": [
+        {
+          "fr": "Pendant cette prise en charge, l'ajustement de la thérapie n'ouvre pas droit à l'honoraire.",
+          "en": "Therapy adjustment fees are not billable within this management."
+        }
+      ],
+      "notes": [
+        {
+          "fr": "Un montant forfaitaire mensuel s'ajoute pour le suivi.",
+          "en": "A monthly flat amount is added for follow-up."
+        }
+      ],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-manuel-pharmaciens"
+      ],
+      "relatedRuleCodes": [
+        "Règle 32"
+      ]
+    },
+    {
+      "id": "prise-en-charge-anticoagulotherapie-mensuelle",
+      "category": "chronic-management",
+      "title": {
+        "fr": "Prise en charge de l'anticoagulothérapie — montant forfaitaire mensuel",
+        "en": "Anticoagulation management — monthly flat amount"
+      },
+      "description": {
+        "fr": "Montant forfaitaire mensuel de suivi de l'anticoagulothérapie.",
+        "en": "Monthly flat amount for anticoagulation follow-up."
+      },
+      "fee": {
+        "amountCad": 21.69,
+        "unit": "per-month",
+        "label": {
+          "fr": "21,69 $ par mois",
+          "en": "$21.69 per month"
+        }
+      },
+      "legalInstrument": "lam",
+      "claimability": "claimable",
+      "billableWhen": [
+        {
+          "fr": "La prise en charge de l'anticoagulothérapie est active pour le mois visé.",
+          "en": "Anticoagulation management is active for the month."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "La prise en charge est terminée pour le mois visé.",
+          "en": "Management has ended for the month."
+        }
+      ],
+      "limits": [],
+      "notes": [
+        {
+          "fr": "Vérifier les modalités mensuelles au Manuel des pharmaciens.",
+          "en": "Verify monthly modalities in the Manuel des pharmaciens."
+        }
+      ],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-manuel-pharmaciens"
+      ],
+      "relatedRuleCodes": [
+        "Règle 32"
+      ]
+    },
+    {
+      "id": "deprescription-initiale",
+      "category": "deprescription",
+      "title": {
+        "fr": "Prise en charge en soutien à la déprescription — rencontre initiale",
+        "en": "Deprescribing support — initial encounter"
+      },
+      "description": {
+        "fr": "Rencontre initiale d'une prise en charge visant à soutenir la déprescription d'un médicament.",
+        "en": "Initial encounter of management supporting medication deprescribing."
+      },
+      "fee": {
+        "amountCad": 21,
+        "unit": "per-encounter",
+        "label": {
+          "fr": "21,00 $ (rencontre initiale)",
+          "en": "$21.00 (initial encounter)"
+        }
+      },
+      "legalInstrument": "lam",
+      "claimability": "claimable",
+      "billableWhen": [
+        {
+          "fr": "Le retrait poursuit un but de santé ou vise un meilleur usage des médicaments.",
+          "en": "Deprescribing targets a health goal or supports optimal drug use."
+        },
+        {
+          "fr": "Le patient a besoin d'accompagnement pour réussir la déprescription.",
+          "en": "The patient needs support to complete deprescribing."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "Le plan de sevrage a été fixé par un autre prescripteur et il est suivi tel quel.",
+          "en": "Another prescribing professional set the tapering schedule and it is followed without deviation."
+        }
+      ],
+      "limits": [
+        {
+          "fr": "Montants associés : 2 médicaments ou plus (26,43 $), entrevue de suivi (27,10 $, 2 fois par 6 mois), médicament additionnel (13,55 $).",
+          "en": "Related amounts: 2+ drugs ($26.43), follow-up interview ($27.10, twice per 6 months), additional drug ($13.55)."
+        }
+      ],
+      "notes": [],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-manuel-pharmaciens"
+      ],
+      "relatedRuleCodes": []
+    },
+    {
+      "id": "deprescription-initiale-multi",
+      "category": "deprescription",
+      "title": {
+        "fr": "Déprescription — rencontre initiale, 2 médicaments ou plus",
+        "en": "Deprescribing — initial encounter, 2+ drugs"
+      },
+      "description": {
+        "fr": "Rencontre initiale de déprescription portant sur au moins deux médicaments de dénomination commune différente.",
+        "en": "Initial deprescribing encounter covering at least two drugs with different common denominations."
+      },
+      "fee": {
+        "amountCad": 26.43,
+        "unit": "per-encounter",
+        "label": {
+          "fr": "26,43 $ (2 médicaments ou plus)",
+          "en": "$26.43 (2+ drugs)"
+        }
+      },
+      "legalInstrument": "lam",
+      "claimability": "claimable",
+      "billableWhen": [
+        {
+          "fr": "Au moins deux médicaments de dénomination commune différente sont visés.",
+          "en": "At least two drugs with different common denominations are targeted."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "Un seul médicament est visé.",
+          "en": "Only one drug is targeted."
+        }
+      ],
+      "limits": [],
+      "notes": [],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-manuel-pharmaciens"
+      ],
+      "relatedRuleCodes": []
+    },
+    {
+      "id": "deprescription-suivi",
+      "category": "deprescription",
+      "title": {
+        "fr": "Déprescription — entrevue de suivi",
+        "en": "Deprescribing — follow-up interview"
+      },
+      "description": {
+        "fr": "Entrevue de suivi d'une prise en charge en soutien à la déprescription.",
+        "en": "Follow-up interview of deprescribing support."
+      },
+      "fee": {
+        "amountCad": 27.1,
+        "unit": "per-encounter",
+        "label": {
+          "fr": "27,10 $ (suivi)",
+          "en": "$27.10 (follow-up)"
+        }
+      },
+      "legalInstrument": "lam",
+      "claimability": "claimable",
+      "billableWhen": [
+        {
+          "fr": "La déprescription est en cours.",
+          "en": "Deprescribing is ongoing."
+        },
+        {
+          "fr": "La limite de 2 entrevues de suivi par période de 6 mois est respectée.",
+          "en": "The limit of 2 follow-up interviews per 6-month period is respected."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "La limite de 2 entrevues de suivi par 6 mois est atteinte.",
+          "en": "The limit of 2 follow-up interviews per 6 months is reached."
+        }
+      ],
+      "limits": [
+        {
+          "fr": "Facturable 2 fois par période de 6 mois.",
+          "en": "Billable twice per 6-month period."
+        }
+      ],
+      "notes": [],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-manuel-pharmaciens"
+      ],
+      "relatedRuleCodes": []
+    },
+    {
+      "id": "deprescription-medicament-additionnel",
+      "category": "deprescription",
+      "title": {
+        "fr": "Déprescription — médicament additionnel",
+        "en": "Deprescribing — additional drug"
+      },
+      "description": {
+        "fr": "Montant par médicament additionnel de dénomination commune différente lors d'une même entrevue de suivi.",
+        "en": "Amount per additional drug with a different common denomination during the same follow-up interview."
+      },
+      "fee": {
+        "amountCad": 13.55,
+        "unit": "per-encounter",
+        "label": {
+          "fr": "13,55 $ par médicament additionnel",
+          "en": "$13.55 per additional drug"
+        }
+      },
+      "legalInstrument": "lam",
+      "claimability": "claimable",
+      "billableWhen": [
+        {
+          "fr": "Un médicament additionnel de dénomination commune différente est traité lors de la même entrevue.",
+          "en": "An additional drug with a different common denomination is addressed in the same interview."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "Le médicament est de même dénomination commune qu'un médicament déjà facturé.",
+          "en": "The drug has the same common denomination as an already billed drug."
+        }
+      ],
+      "limits": [],
+      "notes": [],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-manuel-pharmaciens"
+      ],
+      "relatedRuleCodes": []
+    },
+    {
+      "id": "soins-palliatifs-hebdomadaire",
+      "category": "palliative-care",
+      "title": {
+        "fr": "Prise en charge en soins palliatifs — montant hebdomadaire",
+        "en": "Palliative care management — weekly amount"
+      },
+      "description": {
+        "fr": "Prise en charge en soins palliatifs, rémunérée par un montant forfaitaire hebdomadaire.",
+        "en": "Palliative care management, paid as a weekly flat amount."
+      },
+      "fee": {
+        "amountCad": 40.04,
+        "unit": "per-week",
+        "label": {
+          "fr": "40,04 $ par semaine",
+          "en": "$40.04 per week"
+        }
+      },
+      "legalInstrument": "lam",
+      "claimability": "claimable",
+      "billableWhen": [
+        {
+          "fr": "Le patient est pris en charge en soins palliatifs.",
+          "en": "The patient is managed in palliative care."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "La modification de thérapie correspond à un simple ajustement de dose.",
+          "en": "The therapy modification is a simple dose adjustment."
+        }
+      ],
+      "limits": [
+        {
+          "fr": "Modification de thérapie non payable si ajustement de dose.",
+          "en": "Therapy modification is not payable when it is a dose adjustment."
+        }
+      ],
+      "notes": [],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-manuel-pharmaciens"
+      ],
+      "relatedRuleCodes": []
+    },
+    {
+      "id": "oncologie-initiale",
+      "category": "oncology",
+      "title": {
+        "fr": "Prise en charge en oncologie — rencontre initiale",
+        "en": "Oncology management — initial encounter"
+      },
+      "description": {
+        "fr": "Rencontre initiale de prise en charge d'un patient traité par au moins un antinéoplasique oral inscrit.",
+        "en": "Initial management encounter for a patient treated with at least one listed oral antineoplastic."
+      },
+      "fee": {
+        "amountCad": 30,
+        "unit": "per-encounter",
+        "label": {
+          "fr": "30,00 $ (rencontre initiale)",
+          "en": "$30.00 (initial encounter)"
+        }
+      },
+      "legalInstrument": "lam",
+      "claimability": "claimable",
+      "billableWhen": [
+        {
+          "fr": "Le patient est atteint de cancer et traité avec au moins un antinéoplasique oral (MAVO) inscrit à la Liste des médicaments, sauf anti-androgènes et anti-œstrogènes.",
+          "en": "The patient has cancer and is treated with at least one listed oral antineoplastic (MAVO), excluding anti-androgens and anti-estrogens."
+        },
+        {
+          "fr": "La facturation se fait à la réception d'un plan de suivi.",
+          "en": "Billing occurs upon receipt of a follow-up plan."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "Le traitement ne comporte aucun MAVO inscrit.",
+          "en": "Treatment includes no listed MAVO."
+        },
+        {
+          "fr": "La prise en charge dépasse 24 mois après la réception du plan de suivi.",
+          "en": "Management exceeds 24 months after receipt of the follow-up plan."
+        }
+      ],
+      "limits": [
+        {
+          "fr": "Premiers 12 mois : 1 rencontre initiale et 5 rencontres de suivi maximum. 12 mois suivants : jusqu'à 5 rencontres de suivi. Fin après 24 mois.",
+          "en": "First 12 months: 1 initial encounter and up to 5 follow-up encounters. Next 12 months: up to 5 follow-up encounters. Ends after 24 months."
+        }
+      ],
+      "notes": [],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-liste-medicaments",
+        "ramq-manuel-pharmaciens"
+      ],
+      "relatedRuleCodes": []
+    },
+    {
+      "id": "oncologie-suivi",
+      "category": "oncology",
+      "title": {
+        "fr": "Prise en charge en oncologie — rencontre de suivi",
+        "en": "Oncology management — follow-up encounter"
+      },
+      "description": {
+        "fr": "Rencontre de suivi dans le cadre de la prise en charge en oncologie.",
+        "en": "Follow-up encounter within oncology management."
+      },
+      "fee": {
+        "amountCad": 25,
+        "unit": "per-encounter",
+        "label": {
+          "fr": "25,00 $ (suivi)",
+          "en": "$25.00 (follow-up)"
+        }
+      },
+      "legalInstrument": "lam",
+      "claimability": "claimable",
+      "billableWhen": [
+        {
+          "fr": "La prise en charge oncologique est active et le plafond de rencontres n'est pas atteint.",
+          "en": "Oncology management is active and the encounter cap is not reached."
+        },
+        {
+          "fr": "L'intervention clinique est liée au MAVO.",
+          "en": "The clinical intervention relates to the MAVO."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "Le plafond de 5 rencontres de suivi par période de 12 mois est atteint.",
+          "en": "The cap of 5 follow-up encounters per 12-month period is reached."
+        }
+      ],
+      "limits": [
+        {
+          "fr": "Maximum 5 rencontres de suivi par période de 12 mois.",
+          "en": "Maximum 5 follow-up encounters per 12-month period."
+        }
+      ],
+      "notes": [],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-manuel-pharmaciens"
+      ],
+      "relatedRuleCodes": []
+    },
+    {
+      "id": "post-hospitalisation",
+      "category": "post-hospitalization",
+      "title": {
+        "fr": "Prise en charge post-hospitalisation",
+        "en": "Post-hospitalization management"
+      },
+      "description": {
+        "fr": "Prise en charge suivant une hospitalisation d'au moins 24 heures comportant plusieurs changements de médicaments chroniques.",
+        "en": "Management following a hospitalization of at least 24 hours with multiple chronic medication changes."
+      },
+      "fee": {
+        "amountCad": 33.36,
+        "unit": "per-encounter",
+        "label": {
+          "fr": "33,36 $",
+          "en": "$33.36"
+        }
+      },
+      "legalInstrument": "rgam",
+      "claimability": "verify-criteria",
+      "billableWhen": [
+        {
+          "fr": "Hospitalisation d'au moins 24 heures.",
+          "en": "Hospitalization of at least 24 hours."
+        },
+        {
+          "fr": "Au moins 3 changements (ajout, arrêt ou modification) dans les médicaments chroniques prescrits pour une condition nécessitant 90 jours ou plus de traitement.",
+          "en": "At least 3 changes (addition, discontinuation, or modification) in chronic drugs prescribed for a condition requiring 90 days or more of treatment."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "Les changements ne portent que sur le calcium, la vitamine D, la vitamine B12 orale, l'acétaminophène, l'AAS, les anovulants, les laxatifs-purgatifs ou les IPP.",
+          "en": "Changes involve only calcium, vitamin D, oral vitamin B12, acetaminophen, ASA, contraceptives, laxatives, or PPIs."
+        },
+        {
+          "fr": "Une opinion pharmaceutique est facturée dans ce contexte.",
+          "en": "A pharmacist opinion is billed in this context."
+        }
+      ],
+      "limits": [],
+      "notes": [
+        {
+          "fr": "Documenter : durée et motif de l'hospitalisation, médicaments ajoutés/cessés/modifiés et nature des modifications, interventions et suivis.",
+          "en": "Document: hospitalization duration and reason, drugs added/stopped/modified and the nature of changes, interventions, and follow-up."
+        }
+      ],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-manuel-pharmaciens"
+      ],
+      "relatedRuleCodes": []
+    },
+    {
+      "id": "opinion-pharmaceutique",
+      "category": "pharmacist-opinion",
+      "title": {
+        "fr": "Opinion pharmaceutique",
+        "en": "Pharmacist opinion"
+      },
+      "description": {
+        "fr": "Recommandation écrite visant l'amorce d'au moins un médicament inscrit à la Liste des médicaments.",
+        "en": "Written recommendation supporting initiation of at least one listed drug."
+      },
+      "fee": {
+        "amountCad": 26.83,
+        "unit": "per-act",
+        "label": {
+          "fr": "26,83 $ (RAMQ seulement)",
+          "en": "$26.83 (RAMQ only)"
+        }
+      },
+      "legalInstrument": "lam",
+      "claimability": "claimable",
+      "billableWhen": [
+        {
+          "fr": "La recommandation vise l'amorce d'au moins un médicament inscrit.",
+          "en": "The recommendation supports initiation of at least one listed drug."
+        },
+        {
+          "fr": "L'opinion est transmise par écrit au prescripteur.",
+          "en": "The opinion is sent in writing to the prescriber."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "Le patient est couvert par une assurance privée : l'opinion est incluse dans les honoraires de distribution.",
+          "en": "The patient has private insurance: the opinion is included in the dispensing fee."
+        },
+        {
+          "fr": "Une opinion est facturée dans le contexte post-hospitalisation ou d'une demande de consultation.",
+          "en": "An opinion is billed in the post-hospitalization or consultation-request context."
+        }
+      ],
+      "limits": [
+        {
+          "fr": "Facturable uniquement à la RAMQ.",
+          "en": "Billable to RAMQ only."
+        }
+      ],
+      "notes": [
+        {
+          "fr": "Une opinion transmise au GAP est facturable.",
+          "en": "An opinion sent to the GAP is billable."
+        }
+      ],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-manuel-pharmaciens",
+        "ramq-liste-medicaments"
+      ],
+      "relatedRuleCodes": [
+        "Règle 10"
+      ]
+    },
+    {
+      "id": "enseignement-naloxone",
+      "category": "naloxone-teaching",
+      "title": {
+        "fr": "Enseignement de la naloxone",
+        "en": "Naloxone teaching"
+      },
+      "description": {
+        "fr": "Enseignement de l'utilisation de la naloxone au patient ou à son entourage.",
+        "en": "Teaching the patient or caregivers how to use naloxone."
+      },
+      "fee": {
+        "amountCad": 24.42,
+        "unit": "per-act",
+        "label": {
+          "fr": "24,42 $",
+          "en": "$24.42"
+        }
+      },
+      "legalInstrument": "lam",
+      "claimability": "claimable",
+      "billableWhen": [
+        {
+          "fr": "Un enseignement de la naloxone est réalisé.",
+          "en": "Naloxone teaching is provided."
+        }
+      ],
+      "notBillableWhen": [],
+      "limits": [],
+      "notes": [],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-manuel-pharmaciens"
+      ],
+      "relatedRuleCodes": []
+    },
+    {
+      "id": "demande-consultation",
+      "category": "consultation-request",
+      "title": {
+        "fr": "Demande de consultation",
+        "en": "Consultation request"
+      },
+      "description": {
+        "fr": "Réponse à une demande de consultation formulée par un professionnel habilité à prescrire des médicaments.",
+        "en": "Response to a consultation request from a professional authorized to prescribe drugs."
+      },
+      "fee": {
+        "amountCad": 53.65,
+        "unit": "per-act",
+        "label": {
+          "fr": "53,65 $",
+          "en": "$53.65"
+        }
+      },
+      "legalInstrument": "lam",
+      "claimability": "claimable",
+      "billableWhen": [
+        {
+          "fr": "La demande provient, verbalement ou par écrit, d'un professionnel habilité à prescrire, sauf un pharmacien communautaire.",
+          "en": "The request comes, verbally or in writing, from a prescribing professional other than a community pharmacist."
+        },
+        {
+          "fr": "Le motif figure parmi les motifs payables (révision de l'historique, effets indésirables ou anomalies de laboratoire, analyse pharmacologique, plan de sevrage avec suivi, options de première intention épuisées, titrage sans algorithme applicable).",
+          "en": "The reason is among the payable reasons (medication history review, adverse effects or lab abnormalities, pharmacological analysis, tapering plan with follow-up, exhausted first-line options, titration without an applicable algorithm)."
+        }
+      ],
+      "notBillableWhen": [
+        {
+          "fr": "La demande émane d'un pharmacien communautaire.",
+          "en": "The request comes from a community pharmacist."
+        },
+        {
+          "fr": "La consultation mène exclusivement à une prise en charge (cibles, déprescription ou soins palliatifs) exécutée dans la même pharmacie.",
+          "en": "The consultation leads exclusively to management (targets, deprescribing, or palliative care) performed in the same pharmacy."
+        },
+        {
+          "fr": "Une opinion pharmaceutique est facturée dans ce contexte.",
+          "en": "A pharmacist opinion is billed in this context."
+        }
+      ],
+      "limits": [
+        {
+          "fr": "Le pharmacien doit obtenir l'accord du demandeur avant d'amorcer, modifier ou cesser la thérapie.",
+          "en": "The pharmacist must obtain the requester's agreement before initiating, modifying, or discontinuing therapy."
+        },
+        {
+          "fr": "Aucune amorce d'une substance désignée dans ce cadre.",
+          "en": "No initiation of a designated substance in this context."
+        }
+      ],
+      "notes": [
+        {
+          "fr": "Documenter : date et heure de la demande, nom du demandeur, contenu de la demande, contenu de la consultation et recommandations. Le rapport est transmis par écrit.",
+          "en": "Document: request date and time, requester name, request content, consultation content and recommendations. The report is sent in writing."
+        }
+      ],
+      "citationRefs": [
+        "entente-2025-2030",
+        "ramq-manuel-pharmaciens",
+        "opq-substances-designees"
+      ],
+      "relatedRuleCodes": []
+    }
+  ]
+}

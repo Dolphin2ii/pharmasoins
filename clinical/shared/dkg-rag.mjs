@@ -354,6 +354,19 @@ function compactDecisionTreeForPrompt(t) {
   };
 }
 
+function compactBillingForPrompt(act) {
+  return {
+    id: scrubString(act.id || '', 80),
+    title: scrubString(act.title || '', 160),
+    feeAmountCad: Number(act.feeAmountCad) || 0,
+    feeUnit: scrubString(act.feeUnit || '', 60),
+    legalInstrument: scrubString(act.legalInstrument || '', 20),
+    claimability: scrubString(act.claimability || '', 40),
+    ...(act.category ? { category: scrubString(act.category, 60) } : {}),
+    curationLabel: scrubString(act.curationLabel || CURATION_DEFAULT_LABEL, 120) || CURATION_DEFAULT_LABEL,
+  };
+}
+
 function compactGuidelineForPrompt(g) {
   return {
     id: scrubString(g.id || '', 80),
@@ -497,12 +510,14 @@ function finalizeKnowledgeResult(data, { transport, graphId, language }) {
   const matchedProtocols = Array.isArray(data?.matchedProtocols) ? data.matchedProtocols : [];
   const matchedGuidelines = Array.isArray(data?.matchedGuidelines) ? data.matchedGuidelines : [];
   const matchedDecisionTrees = Array.isArray(data?.matchedDecisionTrees) ? data.matchedDecisionTrees : [];
+  const matchedBillingActs = Array.isArray(data?.matchedBillingActs) ? data.matchedBillingActs : [];
   const catalogReferences = Array.isArray(data?.catalogReferences) ? data.catalogReferences : [];
-  if (!matchedProtocols.length && !matchedGuidelines.length && !matchedDecisionTrees.length && !catalogReferences.length) return null;
+  if (!matchedProtocols.length && !matchedGuidelines.length && !matchedDecisionTrees.length && !matchedBillingActs.length && !catalogReferences.length) return null;
 
   let detailedPromptProtocols = matchedProtocols.slice(0, 2).map(compactProtocolForPrompt);
   let detailedPromptGuidelines = matchedGuidelines.slice(0, 1).map(compactGuidelineForPrompt);
   let detailedPromptTrees = matchedDecisionTrees.slice(0, 2).map(compactDecisionTreeForPrompt);
+  const detailedPromptBilling = matchedBillingActs.slice(0, 3).map(compactBillingForPrompt);
   const compactCatalog = catalogReferences.slice(0, 4).map((c) => ({
     title: scrubString(c.title || '', 140),
     authority: scrubString(c.authority || '', 60),
@@ -517,6 +532,7 @@ function finalizeKnowledgeResult(data, { transport, graphId, language }) {
     matchedProtocols: detailedPromptProtocols,
     ...(detailedPromptGuidelines.length ? { matchedGuidelines: detailedPromptGuidelines } : {}),
     ...(detailedPromptTrees.length ? { matchedDecisionTrees: detailedPromptTrees } : {}),
+    ...(detailedPromptBilling.length ? { billingActs: detailedPromptBilling } : {}),
     ...(compactCatalog.length ? { catalogReferences: compactCatalog } : {}),
   };
 
@@ -565,6 +581,8 @@ function finalizeKnowledgeResult(data, { transport, graphId, language }) {
     };
   }
 
+  if (detailedPromptBilling.length) promptBlock = { ...promptBlock, billingActs: detailedPromptBilling };
+
   const citations = buildVerifiedCitations(matchedProtocols, catalogReferences, language, matchedDecisionTrees, matchedGuidelines);
   const knowledgeMeta = {
     source: 'dkg-pharmasoins',
@@ -596,8 +614,19 @@ function finalizeKnowledgeResult(data, { transport, graphId, language }) {
         ...(t.score !== undefined ? { score: t.score } : {}),
       })),
     } : {}),
+    ...(matchedBillingActs.length ? {
+      matchedBillingActs: matchedBillingActs.slice(0, 4).map((a) => ({
+        id: a.id,
+        title: a.title || a.id,
+        feeAmountCad: Number(a.feeAmountCad) || 0,
+        feeUnit: scrubString(a.feeUnit || '', 60),
+        legalInstrument: scrubString(a.legalInstrument || '', 20),
+        claimability: scrubString(a.claimability || '', 40),
+      })),
+    } : {}),
     guidelineCount: matchedGuidelines.length,
     decisionTreeCount: matchedDecisionTrees.length,
+    billingActCount: matchedBillingActs.length,
     catalogCount: catalogReferences.length,
     warning: curationWarning,
   };
