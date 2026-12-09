@@ -2615,23 +2615,6 @@ body.kiosk-mode .top nav.lang a[href="/"] {
   align-items: center;
   margin: 0.5rem 0;
 }
-.poster-card {
-  margin-top: 1.25rem;
-  padding: 1rem 1.25rem;
-  border: 1px solid var(--ps-line);
-  border-radius: 14px;
-  background: var(--ps-surface);
-  display: grid;
-  gap: 0.75rem;
-}
-.poster-card canvas {
-  max-width: 240px;
-  height: auto;
-  background: #fff;
-  padding: 10px;
-  border-radius: 10px;
-  border: 1px solid var(--ps-line);
-}
 .handoff-pin-box {
   margin: 0.65rem auto 0.85rem;
   padding: 0.42rem 0.95rem;
@@ -2883,77 +2866,17 @@ button.link-button:hover { color: var(--ps-ink); background: transparent; }
   .sync-pill, #vault-lock, #vault-gate, #vault-storage-section, #vault-kiosk-section, .claim-scanner {
     display: none !important;
   }
-  body.print-poster header.top,
-  body.print-poster .dashboard-topbar,
-  body.print-poster .dashboard-title-row,
-  body.print-poster #vault-backup-reminder,
-  body.print-poster .tabs,
-  body.print-poster #schedule-panel,
-  body.print-poster #cases-panel,
-  body.print-poster #claim-panel,
-  body.print-poster #history-panel,
-  body.print-poster #vaccination-panel,
-  body.print-poster #tools-panel,
-  body.print-poster #vault-storage-section,
-  body.print-poster #pharmacy-profile-section,
-  body.print-poster #opening-hours-section,
-  body.print-poster #settings-ai-section,
-  body.print-poster #settings-posters-card,
-  body.print-poster #settings-stats-section,
-  body.print-poster .settings-chrome,
-  body.print-poster .settings-header,
-  body.print-poster .settings-tabs,
-  body.print-poster .settings-tab-panel:not(#settings-pane-accueil),
-  body.print-poster .settings-footer-card,
-  body.print-poster #settings-panel > p,
-  body.print-poster #settings-panel > button,
-  body.print-poster #kiosk-enabled,
-  body.print-poster #vault-kiosk-section .settings-card-head,
-  body.print-poster #vault-kiosk-section > h3,
-  body.print-poster #vault-kiosk-section > p,
-  body.print-poster #vault-kiosk-section > .two-columns,
-  body.print-poster #vault-kiosk-section > .actions,
-  body.print-poster #kiosk-pairing-box,
-  body.print-poster #result {
-    display: none !important;
-  }
-  body.print-poster #settings-pane-accueil,
-  body.print-poster #vault-kiosk-section,
-  body.print-poster #poster-card {
-    display: grid !important;
-    border: none !important;
-    box-shadow: none !important;
-  }
-  body.print-poster #poster-card .actions,
-  body.print-poster #poster-message,
-  body.print-poster #poster-card h4,
-  body.print-poster #poster-card p.muted {
-    display: none !important;
-  }
-  body.print-poster #poster-pharmacy-name,
-  body.print-poster .poster-footer-brand {
-    display: block !important;
-    text-align: center;
-    color: #000000 !important;
-  }
-  body.print-poster #poster-pharmacy-name {
-    font-size: 1.4rem;
-    font-weight: 800;
-    margin: 0 0 0.5rem;
-  }
-  body.print-poster .poster-footer-brand {
-    font-size: 0.85rem;
-    color: #475569 !important;
-    margin-top: 0.35rem;
-  }
   body.print-patient-qr > *:not(#patient-qr-print-sheet) {
     display: none !important;
   }
   body.print-patient-qr {
+    color-scheme: light !important;
     background: #ffffff !important;
     color: #000000 !important;
     margin: 0 !important;
     padding: 0 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
   body.print-patient-qr #patient-qr-print-sheet {
     display: block !important;
@@ -2962,8 +2885,10 @@ button.link-button:hover { color: var(--ps-ink); background: transparent; }
   }
   body.print-patient-qr .patient-qr-print-img {
     display: block;
+    flex: none;
     background: #ffffff;
     image-rendering: pixelated;
+    image-rendering: crisp-edges;
   }
   body.print-patient-qr[data-qr-print-format="letter"] #patient-qr-print-sheet {
     max-width: 6.5in;
@@ -5159,83 +5084,240 @@ button.btn-assisted-standout:focus-visible {
 .settings-qr-sheet {
   display: grid;
   justify-items: center;
-  gap: 0.55rem;
-  width: min(100%, 430px);
-  padding: 1.2rem 1.35rem;
-  border: 1px solid #d8e2ec;
-  border-radius: 10px;
+  gap: 0.65rem;
+  width: min(100%, 440px);
+  padding: 0 0 1rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  overflow: hidden;
   background: #ffffff;
-  color: #14243a;
+  color: #0f172a;
   text-align: center;
   box-shadow: 0 12px 30px rgba(20, 36, 58, 0.12);
 }
-.settings-qr-brand {
+.settings-qr-accent {
+  width: 100%;
+  height: 6px;
+  background: linear-gradient(90deg, #086b65, #156784 52%, #2459a2);
+}
+.settings-qr-fold-guide {
   margin: 0;
-  color: #0e7c6b;
-  font-size: 0.86rem;
-  font-weight: 800;
+  width: calc(100% - 2rem);
+  padding-top: 0.4rem;
+  border-top: 1.5px dashed #64748b;
+  color: #475569;
+  font-size: 0.72rem;
+  font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+.settings-qr-body {
+  display: grid;
+  justify-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  padding: 0.25rem 1.25rem 0;
+  box-sizing: border-box;
+}
+.settings-qr-header {
+  display: grid;
+  gap: 0.1rem;
+}
+.settings-qr-brand {
+  margin: 0;
+  color: #086b65;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+.settings-qr-phone {
+  margin: 0;
+  color: #475569;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.settings-qr-qr-col {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+}
+.settings-qr-frame {
+  padding: 0.55rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #ffffff;
+}
 .settings-qr-canvas {
   display: block;
-  width: 220px;
-  height: 220px;
+  width: 210px;
+  height: 210px;
   max-width: 100%;
   background: #ffffff;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
+.settings-qr-scan-cue {
+  margin: 0;
+  color: #086b65;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.settings-qr-copy-col {
+  display: grid;
+  gap: 0.45rem;
+  width: 100%;
+}
 .settings-qr-headline {
   margin: 0;
-  color: #14243a;
-  font-size: 1.02rem;
-  line-height: 1.3;
+  color: #0f172a;
+  font-size: 1.04rem;
+  font-weight: 800;
+  line-height: 1.28;
+}
+.settings-qr-subheadline {
+  margin: -0.2rem 0 0;
+  color: #334155;
+  font-size: 0.9rem;
+  font-weight: 700;
 }
 .settings-qr-steps {
-  margin: 0;
-  padding-left: 1.15rem;
-  color: #3d5063;
+  margin: 0 auto;
+  padding-left: 1.2rem;
+  max-width: 34ch;
+  color: #334155;
   font-size: 0.82rem;
-  line-height: 1.45;
+  line-height: 1.42;
   text-align: left;
+  display: grid;
+  gap: 0.25rem;
+}
+.settings-qr-bilingual-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+  width: 100%;
+  text-align: left;
+}
+.settings-qr-bilingual-cols[hidden] {
+  display: none;
+}
+.settings-qr-lang-col {
+  padding: 0.55rem 0.65rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+.settings-qr-lang-badge {
+  margin: 0 0 0.3rem;
+  color: #086b65;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.settings-qr-lang-col .settings-qr-steps {
+  font-size: 0.76rem;
+  padding-left: 1.05rem;
+}
+.settings-qr-footer {
+  width: 100%;
+  padding: 0.55rem 1.25rem 0;
+  border-top: 1px solid #e2e8f0;
+  box-sizing: border-box;
+  display: grid;
+  gap: 0.2rem;
 }
 .settings-qr-url {
   margin: 0;
-  color: #526478;
+  color: #475569;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.72rem;
   line-height: 1.35;
   overflow-wrap: anywhere;
   word-break: break-word;
 }
+.settings-qr-emergency {
+  margin: 0;
+  color: #0f172a;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+.settings-qr-sheet[data-qr-template="counter-stand"],
+#settings-qr-templates:has([data-qr-template="counter-stand"][aria-checked="true"]) + .settings-qr-preview-stage .settings-qr-sheet {
+  width: min(100%, 500px);
+}
+.settings-qr-sheet[data-qr-template="counter-stand"] .settings-qr-body,
+#settings-qr-templates:has([data-qr-template="counter-stand"][aria-checked="true"]) + .settings-qr-preview-stage .settings-qr-body {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "qr head" "qr copy";
+  gap: 0.45rem 1rem;
+  align-items: center;
+  text-align: left;
+}
+.settings-qr-sheet[data-qr-template="counter-stand"] .settings-qr-header { grid-area: head; width: 100%; }
+.settings-qr-sheet[data-qr-template="counter-stand"] .settings-qr-qr-col { grid-area: qr; }
+.settings-qr-sheet[data-qr-template="counter-stand"] .settings-qr-copy-col { grid-area: copy; }
+.settings-qr-sheet[data-qr-template="counter-stand"] .settings-qr-canvas { width: 156px; height: 156px; }
+.settings-qr-sheet[data-qr-template="bilingual-poster"],
+#settings-qr-templates:has([data-qr-template="bilingual-poster"][aria-checked="true"]) + .settings-qr-preview-stage .settings-qr-sheet {
+  width: min(100%, 500px);
+}
+.settings-qr-sheet[data-qr-template="bilingual-poster"] .settings-qr-canvas { width: 184px; height: 184px; }
 .settings-qr-sheet[data-qr-template="label"],
 #settings-qr-templates:has([data-qr-template="label"][aria-checked="true"]) + .settings-qr-preview-stage .settings-qr-sheet {
-  width: min(100%, 300px);
-  gap: 0.25rem;
-  padding: 0.75rem 0.85rem;
+  width: min(100%, 400px);
+  padding: 0.75rem 0.9rem;
+  gap: 0.35rem;
+  border: 1.5px solid #0f172a;
+  border-radius: 8px;
 }
+.settings-qr-sheet[data-qr-template="label"] .settings-qr-accent,
+#settings-qr-templates:has([data-qr-template="label"][aria-checked="true"]) + .settings-qr-preview-stage .settings-qr-accent,
+.settings-qr-sheet[data-qr-template="label"] .settings-qr-scan-cue,
+.settings-qr-sheet[data-qr-template="label"] .settings-qr-emergency { display: none; }
+.settings-qr-sheet[data-qr-template="label"] .settings-qr-body,
+#settings-qr-templates:has([data-qr-template="label"][aria-checked="true"]) + .settings-qr-preview-stage .settings-qr-body {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "qr head" "qr copy";
+  gap: 0.25rem 0.75rem;
+  padding: 0;
+  align-items: center;
+  text-align: left;
+}
+.settings-qr-sheet[data-qr-template="label"] .settings-qr-header { grid-area: head; width: 100%; }
+.settings-qr-sheet[data-qr-template="label"] .settings-qr-qr-col { grid-area: qr; }
+.settings-qr-sheet[data-qr-template="label"] .settings-qr-copy-col { grid-area: copy; gap: 0.2rem; }
+.settings-qr-sheet[data-qr-template="label"] .settings-qr-frame { padding: 0; border: none; }
 .settings-qr-sheet[data-qr-template="label"] .settings-qr-canvas,
-#settings-qr-templates:has([data-qr-template="label"][aria-checked="true"]) + .settings-qr-preview-stage .settings-qr-canvas { width: 120px; height: 120px; }
+#settings-qr-templates:has([data-qr-template="label"][aria-checked="true"]) + .settings-qr-preview-stage .settings-qr-canvas { width: 140px; height: 140px; }
 .settings-qr-sheet[data-qr-template="label"] .settings-qr-brand,
-#settings-qr-templates:has([data-qr-template="label"][aria-checked="true"]) + .settings-qr-preview-stage .settings-qr-brand { font-size: 0.78rem; }
+#settings-qr-templates:has([data-qr-template="label"][aria-checked="true"]) + .settings-qr-preview-stage .settings-qr-brand { font-size: 0.84rem; color: #0f172a; }
 .settings-qr-sheet[data-qr-template="label"] .settings-qr-headline,
-#settings-qr-templates:has([data-qr-template="label"][aria-checked="true"]) + .settings-qr-preview-stage .settings-qr-headline { font-size: 0.82rem; }
+#settings-qr-templates:has([data-qr-template="label"][aria-checked="true"]) + .settings-qr-preview-stage .settings-qr-headline { font-size: 0.84rem; }
 .settings-qr-sheet[data-qr-template="label"] .settings-qr-steps,
-#settings-qr-templates:has([data-qr-template="label"][aria-checked="true"]) + .settings-qr-preview-stage .settings-qr-steps { display: none; }
+#settings-qr-templates:has([data-qr-template="label"][aria-checked="true"]) + .settings-qr-preview-stage .settings-qr-steps { font-size: 0.74rem; padding-left: 0; list-style: none; }
+.settings-qr-sheet[data-qr-template="label"] .settings-qr-footer { padding: 0.35rem 0 0; }
 .settings-qr-sheet[data-qr-template="receipt"],
 #settings-qr-templates:has([data-qr-template="receipt"][aria-checked="true"]) + .settings-qr-preview-stage .settings-qr-sheet {
-  width: min(100%, 280px);
+  width: min(100%, 288px);
   gap: 0.35rem;
   padding: 0.85rem 0.7rem;
+  border: none;
   border-top: 2px dashed #111827;
   border-bottom: 2px dashed #111827;
   border-radius: 2px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
+.settings-qr-sheet[data-qr-template="receipt"] .settings-qr-accent,
+.settings-qr-sheet[data-qr-template="receipt"] .settings-qr-scan-cue,
+.settings-qr-sheet[data-qr-template="receipt"] .settings-qr-emergency { display: none; }
+.settings-qr-sheet[data-qr-template="receipt"] .settings-qr-brand { color: #000000; font-size: 0.92rem; }
+.settings-qr-sheet[data-qr-template="receipt"] .settings-qr-frame { padding: 0; border: none; }
 .settings-qr-sheet[data-qr-template="receipt"] .settings-qr-canvas,
 #settings-qr-templates:has([data-qr-template="receipt"][aria-checked="true"]) + .settings-qr-preview-stage .settings-qr-canvas { width: 164px; height: 164px; }
-.settings-qr-sheet[data-qr-template="receipt"] .settings-qr-steps,
-#settings-qr-templates:has([data-qr-template="receipt"][aria-checked="true"]) + .settings-qr-preview-stage .settings-qr-steps { display: none; }
+.settings-qr-sheet[data-qr-template="receipt"] .settings-qr-steps { padding-left: 0; list-style: none; text-align: center; font-size: 0.76rem; }
 #settings-qr-studio .actions { margin-top: 0.55rem; }
 #settings-qr-message:empty,
 #tech-ingest-status:empty,
@@ -5313,7 +5395,13 @@ dialog.intake-confirm-dialog::backdrop { background: rgba(11, 20, 27, 0.55); }
   .patients-directory-list > li,
   .patients-directory-item { padding: 0.55rem 0.65rem; }
   .settings-qr-preview-stage { padding: 0.55rem; }
-  .settings-qr-sheet { padding: 0.9rem 0.8rem; }
+  .settings-qr-body { padding: 0.25rem 0.85rem 0; }
+  .settings-qr-sheet[data-qr-template="counter-stand"] .settings-qr-body,
+  .settings-qr-bilingual-cols { grid-template-columns: minmax(0, 1fr); }
+  .settings-qr-sheet[data-qr-template="counter-stand"] .settings-qr-body {
+    grid-template-areas: "head" "qr" "copy";
+    text-align: center;
+  }
   .capture-preview,
   .capture-thumb,
   .capture-preview-item { width: 72px; height: 72px; }
@@ -5331,15 +5419,15 @@ dialog.intake-confirm-dialog::backdrop { background: rgba(11, 20, 27, 0.55); }
   .settings-qr-print-sheet { display: none !important; }
 }
 @media print {
-  body.print-poster #settings-qr-studio,
-  body.print-poster #settings-qr-print-sheet,
-  body.print-poster #patients-panel { display: none !important; }
   body.print-settings-qr,
   body.print-qr-studio {
+    color-scheme: light !important;
     background: #ffffff !important;
-    color: #000000 !important;
+    color: #0f172a !important;
     margin: 0 !important;
     padding: 0 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
   body.print-settings-qr > *:not(#settings-qr-print-sheet),
   body.print-qr-studio > *:not(#settings-qr-print-sheet) {
@@ -5347,81 +5435,320 @@ dialog.intake-confirm-dialog::backdrop { background: rgba(11, 20, 27, 0.55); }
   }
   body.print-settings-qr #settings-qr-print-sheet,
   body.print-qr-studio #settings-qr-print-sheet {
-    display: flex !important;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-    width: 6.5in;
+    display: block !important;
+    width: 7.1in;
     max-width: 100%;
-    margin: 0.35in auto;
-    padding: 0.4in;
-    border: 1pt solid #000000;
+    margin: 0.25in auto;
+    padding: 0;
     background: #ffffff !important;
-    color: #000000 !important;
-    text-align: center;
-    font-family: system-ui, sans-serif;
+    color: #0f172a !important;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     break-inside: avoid;
     page-break-inside: avoid;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
-  body.print-settings-qr[data-settings-qr-template="label"] #settings-qr-print-sheet {
-    width: 86mm;
-    padding: 3mm;
-    gap: 6px;
-    border-width: 0.5pt;
+  .settings-qr-print-card,
+  .settings-qr-print-stand-card {
+    border: 1.25pt solid #cbd5e1;
+    border-radius: 10pt;
+    overflow: hidden;
+    background: #ffffff;
   }
-  body.print-settings-qr[data-settings-qr-template="receipt"] #settings-qr-print-sheet {
-    width: 76mm;
-    padding: 3mm 2mm;
-    gap: 8px;
-    border-width: 0.5pt;
+  .settings-qr-print-accent {
+    width: 100%;
+    height: 6pt;
+    background: linear-gradient(90deg, #086b65, #156784 52%, #2459a2);
   }
-  .settings-qr-print-brand {
-    margin: 0;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+  .settings-qr-print-card-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 11pt;
+    padding: 18pt 22pt 14pt;
+    text-align: center;
+  }
+  .settings-qr-print-header {
+    display: grid;
+    gap: 2pt;
   }
   .settings-qr-print-pharmacy {
     margin: 0;
-    font-size: 1.1rem;
-    font-weight: 600;
-  }
-  .settings-qr-print-title {
-    margin: 4px 0 0;
-    font-size: 1.8rem;
-  }
-  body.print-settings-qr[data-settings-qr-template="label"] .settings-qr-print-title,
-  body.print-settings-qr[data-settings-qr-template="receipt"] .settings-qr-print-title {
-    font-size: 1.15rem;
-  }
-  .settings-qr-print-img {
-    width: 320px;
-    height: 320px;
-    object-fit: contain;
-    image-rendering: pixelated;
-  }
-  body.print-settings-qr[data-settings-qr-template="label"] .settings-qr-print-img {
-    width: 150px;
-    height: 150px;
-  }
-  body.print-settings-qr[data-settings-qr-template="receipt"] .settings-qr-print-img {
-    width: 200px;
-    height: 200px;
-  }
-  .settings-qr-print-line {
-    margin: 0;
-    font-size: 0.95rem;
-    max-width: 520px;
+    font-size: 16pt;
+    font-weight: 800;
+    color: #086b65;
+    letter-spacing: 0.01em;
   }
   .settings-qr-print-phone {
     margin: 0;
+    font-size: 10pt;
     font-weight: 600;
+    color: #334155;
+  }
+  .settings-qr-print-title {
+    margin: 0;
+    font-size: 20pt;
+    font-weight: 800;
+    line-height: 1.18;
+    color: #0f172a;
+  }
+  .settings-qr-print-subtitle {
+    margin: -5pt 0 0;
+    font-size: 13.5pt;
+    font-weight: 700;
+    color: #334155;
+  }
+  .settings-qr-print-qr-frame {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6pt;
+    padding: 11pt;
+    border: 1.25pt solid #cbd5e1;
+    border-radius: 10pt;
+    background: #ffffff;
+  }
+  .settings-qr-print-img {
+    display: block;
+    flex: none;
+    width: 256px;
+    height: 256px;
+    background: #ffffff;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+  .settings-qr-print-cue {
+    margin: 0;
+    font-size: 9pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #086b65;
+  }
+  .settings-qr-print-steps {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 7pt;
+    width: 100%;
+    max-width: 5.3in;
+    text-align: left;
+  }
+  .settings-qr-print-steps.is-compact {
+    gap: 5pt;
+  }
+  .settings-qr-print-steps li {
+    display: flex;
+    align-items: flex-start;
+    gap: 8pt;
+    font-size: 10.5pt;
+    line-height: 1.35;
+    color: #1e293b;
+  }
+  .settings-qr-print-steps.is-compact li {
+    font-size: 9.5pt;
+  }
+  .settings-qr-step-num {
+    flex: none;
+    width: 15pt;
+    height: 15pt;
+    border-radius: 50%;
+    background: #0f172a;
+    color: #ffffff;
+    font-size: 9pt;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 1pt;
+  }
+  .settings-qr-step-text {
+    flex: 1 1 auto;
+  }
+  .settings-qr-print-bilingual {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12pt;
+    width: 100%;
+    text-align: left;
+  }
+  .settings-qr-print-lang-col {
+    padding: 9pt 10pt;
+    border: 0.75pt solid #cbd5e1;
+    border-radius: 8pt;
+    background: #f8fafc;
+  }
+  .settings-qr-print-lang-badge {
+    margin: 0 0 6pt;
+    font-size: 8.5pt;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #086b65;
+  }
+  body.print-settings-qr[data-settings-qr-template="bilingual-poster"] .settings-qr-print-card-inner {
+    gap: 8pt;
+    padding: 15pt 18pt 12pt;
+  }
+  body.print-settings-qr[data-settings-qr-template="bilingual-poster"] .settings-qr-print-img {
+    width: 224px;
+    height: 224px;
+  }
+  .settings-qr-print-fold-guide {
+    margin: 0 0 10pt;
+    padding-top: 6pt;
+    border-top: 1.5pt dashed #64748b;
+    font-size: 9pt;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #475569;
+    text-align: center;
+  }
+  body.print-settings-qr[data-settings-qr-template="counter-stand"] #settings-qr-print-sheet {
+    width: 7.2in;
+    margin: 0.3in auto;
+  }
+  .settings-qr-print-stand-grid {
+    display: grid;
+    grid-template-columns: 205px minmax(0, 1fr);
+    gap: 14pt;
+    align-items: center;
+    padding: 14pt 16pt;
+    text-align: left;
+  }
+  body.print-settings-qr[data-settings-qr-template="counter-stand"] .settings-qr-print-qr-frame {
+    padding: 8pt;
+  }
+  body.print-settings-qr[data-settings-qr-template="counter-stand"] .settings-qr-print-img {
+    width: 180px;
+    height: 180px;
+  }
+  .settings-qr-print-stand-copy {
+    display: grid;
+    gap: 7pt;
+  }
+  body.print-settings-qr[data-settings-qr-template="counter-stand"] .settings-qr-print-title {
+    font-size: 16pt;
+  }
+  body.print-settings-qr[data-settings-qr-template="counter-stand"] .settings-qr-print-footer {
+    text-align: left;
+    padding-top: 6pt;
+  }
+  .settings-qr-print-footer {
+    width: 100%;
+    padding-top: 8pt;
+    border-top: 0.75pt solid #cbd5e1;
+    display: grid;
+    gap: 2pt;
+    text-align: center;
+  }
+  .settings-qr-print-privacy {
+    margin: 0;
+    font-size: 9pt;
+    font-weight: 600;
+    color: #086b65;
   }
   .settings-qr-print-url {
     margin: 0;
-    font-size: 0.8rem;
-    color: #333333;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 8.5pt;
+    color: #334155;
     word-break: break-all;
+  }
+  .settings-qr-print-emergency {
+    margin: 1pt 0 0;
+    font-size: 9pt;
+    font-weight: 700;
+    color: #0f172a;
+  }
+  body.print-settings-qr[data-settings-qr-template="label"] #settings-qr-print-sheet {
+    width: 98mm;
+    margin: 0;
+    padding: 3mm;
+    border: 0.75pt solid #000000;
+    border-radius: 1.5mm;
+    text-align: left;
+  }
+  .settings-qr-print-label-grid {
+    display: grid;
+    grid-template-columns: 40mm minmax(0, 1fr);
+    gap: 3mm;
+    align-items: center;
+  }
+  .settings-qr-print-label-copy {
+    display: grid;
+    gap: 1mm;
+    min-width: 0;
+  }
+  body.print-settings-qr[data-settings-qr-template="label"] .settings-qr-print-img {
+    width: 40mm;
+    height: 40mm;
+  }
+  body.print-settings-qr[data-settings-qr-template="label"] .settings-qr-print-pharmacy {
+    font-size: 9.5pt;
+    color: #000000;
+  }
+  body.print-settings-qr[data-settings-qr-template="label"] .settings-qr-print-title {
+    font-size: 9pt;
+    color: #000000;
+  }
+  body.print-settings-qr[data-settings-qr-template="label"] .settings-qr-print-line {
+    margin: 0;
+    font-size: 7.5pt;
+    line-height: 1.25;
+    color: #111827;
+  }
+  body.print-settings-qr[data-settings-qr-template="label"] .settings-qr-print-phone {
+    font-size: 7.5pt;
+    color: #111827;
+  }
+  body.print-settings-qr[data-settings-qr-template="label"] .settings-qr-print-url {
+    font-size: 7pt;
+    color: #334155;
+  }
+  body.print-settings-qr[data-settings-qr-template="receipt"] #settings-qr-print-sheet {
+    width: 74mm;
+    margin: 0 auto;
+    padding: 3mm 2mm;
+    border-top: 1.25pt dashed #000000;
+    border-bottom: 1.25pt dashed #000000;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    text-align: center;
+    color: #000000 !important;
+  }
+  .settings-qr-print-receipt {
+    display: grid;
+    justify-items: center;
+    gap: 2mm;
+  }
+  body.print-settings-qr[data-settings-qr-template="receipt"] .settings-qr-print-pharmacy {
+    font-size: 10.5pt;
+    color: #000000;
+  }
+  body.print-settings-qr[data-settings-qr-template="receipt"] .settings-qr-print-phone {
+    font-size: 8.5pt;
+    color: #000000;
+  }
+  body.print-settings-qr[data-settings-qr-template="receipt"] .settings-qr-print-title {
+    font-size: 10pt;
+    color: #000000;
+  }
+  body.print-settings-qr[data-settings-qr-template="receipt"] .settings-qr-print-img {
+    width: 46mm;
+    height: 46mm;
+    margin: 1.5mm auto;
+  }
+  body.print-settings-qr[data-settings-qr-template="receipt"] .settings-qr-print-line {
+    margin: 0;
+    font-size: 8pt;
+    line-height: 1.3;
+    color: #000000;
+  }
+  body.print-settings-qr[data-settings-qr-template="receipt"] .settings-qr-print-url {
+    font-size: 7.5pt;
+    color: #000000;
   }
   #patients-panel,
   #patient-dossier-drawer,
@@ -7534,11 +7861,6 @@ button.settings-tab:focus-visible {
   background: var(--ps-canvas);
   margin: 0.5rem 0 0.75rem;
 }
-#vault-kiosk-section .poster-card {
-  margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--ps-line);
-}
 .hours-slot-field {
   max-width: 18rem;
 }
@@ -8010,17 +8332,6 @@ button.a11y-text-toggle[aria-pressed="true"] {
 /* 2026-12-08 Poster editable pharmacy title + Autres outils workspace & print sheets */
 .qr-custom-name-field {
   margin: 0.35rem 0 0.65rem;
-}
-.poster-pharmacy-name {
-  margin: 0.25rem 0;
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: var(--ps-ink);
-}
-.poster-footer-brand {
-  margin: 0.25rem 0 0;
-  font-size: 0.8rem;
-  color: var(--ps-muted);
 }
 .tools-workspace {
   display: grid;

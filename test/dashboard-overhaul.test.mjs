@@ -657,16 +657,19 @@ test('Wave 3B hygiene: copy, print CSS, ARIA controls, language fallbacks and UR
   assert.doesNotMatch(tableauJs, /--dir "<dossier-du-coffre>"/);
 
   // Print CSS hygiene & screen hiding for QR print sheets.
+  const normalizedCss = intakeCss.replace(/\r\n/g, '\n');
   for (const marker of [
-    'body.print-poster .dashboard-title-row,',
-    'body.print-poster #vault-backup-reminder,',
-    'body.print-poster #vaccination-panel,',
-    'box-shadow: none !important;',
-    '@media screen {\r\n  .patient-qr-print-sheet { display: none !important; }\r\n}',
+    'print-color-adjust: exact;',
+    'body.print-settings-qr[data-settings-qr-template="counter-stand"]',
+    'body.print-settings-qr[data-settings-qr-template="bilingual-poster"]',
+    'body.print-settings-qr[data-settings-qr-template="label"]',
+    'body.print-settings-qr[data-settings-qr-template="receipt"]',
+    '@media screen {\n  .patient-qr-print-sheet { display: none !important; }\n}',
+    '@media screen {\n  .settings-qr-print-sheet { display: none !important; }\n}',
   ]) {
-    const normalizedCss = intakeCss.replace(/\r\n/g, '\n');
-    assert.ok(normalizedCss.includes(marker.replace(/\r\n/g, '\n')), `Missing CSS rule: ${marker}`);
+    assert.ok(normalizedCss.includes(marker), `Missing CSS rule: ${marker}`);
   }
+  assert.doesNotMatch(intakeCss, /body\.print-poster\b/);
 
   // ARIA & keyboard fixes.
   assert.match(formHtml, /<input id="intake-photo-input" class="sr-only" type="file" accept="image\/\*">/);
@@ -793,7 +796,8 @@ test('20261208 pre-public: Autres outils suite, Places autofill hints, and edita
   assert.match(tableauHtml, /id="vault-create-places-hint"/);
   assert.match(tableauHtml, /id="patient-qr-custom-name"/);
   assert.match(tableauHtml, /id="settings-qr-custom-name"/);
-  assert.match(tableauHtml, /id="poster-pharmacy-name"/);
+  assert.equal(tableauHtml.includes('id="poster-card"'), false, 'duplicate waiting-room poster card removed');
+  assert.match(tableauHtml, /id="settings-qr-direct-link"/);
   assert.doesNotMatch(tableauHtml, /class="qr-sheet-brand"/);
   assert.doesNotMatch(tableauJs, /settings-qr-print-brand/);
 

@@ -481,18 +481,137 @@ try {
   assert.equal(await ws1.locator('#pharmacy-profile-section').isVisible(), false);
   await ws1.locator('button[data-settings-tab="accueil"]').click();
   await ws1.locator('#vault-kiosk-section').waitFor({ state: 'visible' });
+  assert.equal(await ws1.locator('#poster-card').count(), 0, 'duplicate waiting-room poster card must be removed');
   // The QR studio is a modal opened from Accueil & QR; stats live in the Statistiques tab.
   assert.equal(await ws1.locator('#settings-qr-dialog #settings-qr-studio').isVisible(), false);
   await ws1.locator('#settings-qr-open').click();
   await ws1.locator('#settings-qr-dialog[open]').waitFor();
   assert.equal(await ws1.locator('#settings-qr-dialog #settings-qr-studio').isVisible(), true);
+  await ws1.waitForFunction(() => {
+    const c = document.getElementById('settings-qr-canvas');
+    const link = document.getElementById('settings-qr-direct-link');
+    return c && c.width > 0 && c.height > 0 && /\/formulaire#mode=qr&patient=1/.test(link?.getAttribute('href') ?? '');
+  });
+  const posterUrl = await ws1.locator('#settings-qr-direct-link').getAttribute('href');
+  assert.match(posterUrl, /\/formulaire#mode=qr&patient=1/);
+
+  // Real print verification: inline vector <svg> QR is immediately present at window.print() call time
+  // (no async data-URI <img> decode race), survives dark mode, produces a non-empty PDF, and scans cleanly
+  // across all 5 poster templates.
+  await ws1.evaluate(() => {
+    window.__origPrintQrTest = window.print;
+    window.__printSnaps = [];
+    window.print = () => {
+      const settingsSheet = document.getElementById('settings-qr-print-sheet');
+      const patientSheet = document.getElementById('patient-qr-print-sheet');
+      const activeSheet = document.body.classList.contains('print-patient-qr') ? patientSheet : settingsSheet;
+      window.__printSnaps.push({
+        bodyClass: document.body.className,
+        hidden: activeSheet?.hidden,
+        imgCount: activeSheet?.querySelectorAll('img').length ?? -1,
+        svgCount: activeSheet?.querySelectorAll('svg.settings-qr-print-img, svg.patient-qr-print-img').length ?? 0,
+        pathLen: activeSheet?.querySelector('svg path')?.getAttribute('d')?.length ?? 0,
+      });
+    };
+  });
+  try {
+    for (const [tpl, selectorCheck] of [
+      ['poster-full', '.settings-qr-print-card'],
+      ['counter-stand', '.settings-qr-print-fold-guide'],
+      ['bilingual-poster', '.settings-qr-print-bilingual'],
+      ['label', '.settings-qr-print-label-grid'],
+      ['receipt', '.settings-qr-print-receipt'],
+    ]) {
+      await ws1.locator(`#settings-qr-templates button[data-settings-qr-template="${tpl}"]`).click();
+      await ws1.locator(`#settings-qr-templates button[data-settings-qr-template="${tpl}"][aria-checked="true"]`).waitFor();
+      await ws1.locator('#settings-qr-print').click();
+      const snap = await ws1.evaluate(() => window.__printSnaps[window.__printSnaps.length - 1]);
+      assert.equal(snap.hidden, false, `${tpl}: print sheet visible at print() call`);
+      assert.equal(snap.imgCount, 0, `${tpl}: no deferred <img> race in print sheet`);
+      assert.equal(snap.svgCount, 1, `${tpl}: inline SVG QR present at print() call`);
+      assert.ok(snap.pathLen > 100, `${tpl}: SVG QR path non-empty`);
+
+      await ws1.emulateMedia({ media: 'print' });
+      await ws1.locator('#settings-qr-print-sheet').waitFor({ state: 'visible' });
+      assert.equal(await ws1.locator(`#settings-qr-print-sheet ${selectorCheck}`).isVisible(), true, `${tpl}: ${selectorCheck} visible in print`);
+      const svgBox = await ws1.locator('#settings-qr-print-sheet .settings-qr-print-img').boundingBox();
+      assert.ok(svgBox && svgBox.width >= 90 && svgBox.height >= 90, `${tpl}: printed QR box non-empty (${JSON.stringify(svgBox)})`);
+      const decodedPrintUrl = decodePngQr(await ws1.locator('#settings-qr-print-sheet .settings-qr-print-img').screenshot());
+      assert.equal(decodedPrintUrl, posterUrl, `${tpl}: printed SVG QR must decode to waiting-room URL`);
+
+      if (tpl === 'poster-full') {
+        const darkPrintCheck = await ws1.evaluate(() => {
+          const prev = document.documentElement.getAttribute('data-theme');
+          document.documentElement.setAttribute('data-theme', 'dark');
+          const bg = getComputedStyle(document.getElementById('settings-qr-print-sheet')).backgroundColor;
+          const dlgDisplay = getComputedStyle(document.getElementById('settings-qr-dialog')).display;
+          if (prev) document.documentElement.setAttribute('data-theme', prev);
+          else document.documentElement.removeAttribute('data-theme');
+          return { bg, dlgDisplay };
+        });
+        assert.equal(darkPrintCheck.bg, 'rgb(255, 255, 255)', 'print sheet forces white background even in dark theme');
+        assert.equal(darkPrintCheck.dlgDisplay, 'none', 'open modal dialog hidden in print media');
+        const pdfBytes = await ws1.pdf({ format: 'Letter', printBackground: true });
+        assert.ok(pdfBytes.length > 2000, 'poster-full print PDF generated');
+        const pdfLatin1 = Buffer.from(pdfBytes).toString('latin1');
+        assert.match(pdfLatin1, /\/Count\s+1\b/, 'poster-full fits on 1 Letter page');
+      }
+
+      await ws1.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+      await ws1.emulateMedia({ media: 'screen' });
+    }
+  } finally {
+    await ws1.emulateMedia({ media: 'screen' });
+    await ws1.evaluate(() => {
+      window.dispatchEvent(new Event('afterprint'));
+      if (window.__origPrintQrTest) window.print = window.__origPrintQrTest;
+      delete window.__origPrintQrTest;
+      delete window.__printSnaps;
+    });
+  }
+
   await ws1.locator('#settings-qr-close').click();
   await ws1.locator('#settings-qr-dialog[open]').waitFor({ state: 'detached' });
-  await ws1.locator('#poster-card').waitFor({ state: 'visible' });
-  const posterCanvasSize = await ws1.locator('#poster-qr').evaluate((c) => ({ w: c.width, h: c.height }));
-  assert.ok(posterCanvasSize.w > 0 && posterCanvasSize.h > 0, 'waiting-room poster QR rendered');
-  const posterUrl = await ws1.locator('#poster-link').getAttribute('href');
-  assert.match(posterUrl, /\/formulaire#mode=qr&patient=1/);
+
+  // Verify #schedule-panel #patient-qr-dialog printing also uses synchronous inline vector SVG QR.
+  await ws1.locator('button[data-panel="schedule"]').click();
+  await ws1.locator('#qr-print-open').click();
+  await ws1.locator('#patient-qr-dialog[open]').waitFor();
+  await ws1.waitForFunction(() => {
+    const c = document.getElementById('patient-qr-canvas');
+    return c && c.width > 0 && c.height > 0;
+  });
+  await ws1.evaluate(() => {
+    window.__origPatientPrint = window.print;
+    window.__patientPrintSnap = null;
+    window.print = () => {
+      const sheet = document.getElementById('patient-qr-print-sheet');
+      window.__patientPrintSnap = {
+        hidden: sheet?.hidden,
+        imgCount: sheet?.querySelectorAll('img').length ?? -1,
+        svgCount: sheet?.querySelectorAll('svg.patient-qr-print-img').length ?? 0,
+      };
+    };
+  });
+  try {
+    await ws1.locator('#patient-qr-print').click();
+    const pSnap = await ws1.evaluate(() => window.__patientPrintSnap);
+    assert.deepEqual(pSnap, { hidden: false, imgCount: 0, svgCount: 1 });
+    await ws1.emulateMedia({ media: 'print' });
+    await ws1.locator('#patient-qr-print-sheet').waitFor({ state: 'visible' });
+    const decodedPatientPrintUrl = decodePngQr(await ws1.locator('#patient-qr-print-sheet .patient-qr-print-img').screenshot());
+    assert.equal(decodedPatientPrintUrl, posterUrl, 'patient QR print SVG decodes cleanly');
+  } finally {
+    await ws1.emulateMedia({ media: 'screen' });
+    await ws1.evaluate(() => {
+      window.dispatchEvent(new Event('afterprint'));
+      if (window.__origPatientPrint) window.print = window.__origPatientPrint;
+      delete window.__origPatientPrint;
+      delete window.__patientPrintSnap;
+    });
+  }
+  await ws1.locator('#patient-qr-close').click();
+  await ws1.locator('#patient-qr-dialog[open]').waitFor({ state: 'detached' });
 
   const posterPatientCtx = await openContext({ width: 390, height: 844 }, { pair: false });
   const posterPatient = await posterPatientCtx.newPage();

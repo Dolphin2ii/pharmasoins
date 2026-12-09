@@ -514,6 +514,9 @@ let currentPharmacy = null;
 let patientQrFormat = 'letter';
 let qrModulesLoader = null;
 let patientQrPrintCleanupTimer = null;
+let settingsQrPrintCleanupTimer = null;
+let lastPatientQrCache = { url: '', qr: null };
+let lastSettingsQrCache = { url: '', qr: null };
 let dashboardBound = false;
 let vaultGateBound = false;
 let vaultModules = null;
@@ -5652,26 +5655,156 @@ async function renderKioskPairing() {
   box.hidden = false;
 }
 
-function renderWaitingRoomPoster() {
-  const card = $('poster-card');
-  if (!card || !activeVault || !vaultModules?.qrMatrixAuto) return;
-  const url = activeVault.buildWaitingRoomUrl({ origin: location.origin });
-  text('poster-pharmacy-name', getPosterPharmacyName());
-  const canvas = $('poster-qr');
-  if (canvas) drawHandoff(canvas, vaultModules.qrMatrixAuto(url).rows, { withLogo: false });
-  const link = $('poster-link');
-  if (link) {
-    link.href = url;
-    link.textContent = url;
-  }
-  card.hidden = false;
-}
-
 const QR_FORMAT_HINTS = {
   letter: 'Format lettre (8,5 × 11 po).',
   label: 'Format étiquette compact.',
   receipt: 'Format reçu (80 mm).',
 };
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function svgNode(tag, attrs = {}) {
+  const node = typeof document.createElementNS === 'function'
+    ? document.createElementNS(SVG_NS, tag)
+    : document.createElement(tag);
+  for (const [key, val] of Object.entries(attrs)) {
+    if (val !== undefined && val !== null && val !== '') node.setAttribute(key, String(val));
+  }
+  return node;
+}
+
+function buildQrSvgElement(rows, { withLogo = false, className = '', ariaLabel = '' } = {}) {
+  const size = Array.isArray(rows) ? rows.length : 0;
+  const quiet = 4;
+  const total = size + quiet * 2;
+  const svg = svgNode('svg', {
+    viewBox: `0 0 ${total} ${total}`,
+    class: className,
+    role: 'img',
+    focusable: 'false',
+    'shape-rendering': 'crispEdges',
+    ...(ariaLabel ? { 'aria-label': ariaLabel } : {}),
+  });
+  svg.append(svgNode('rect', { x: 0, y: 0, width: total, height: total, fill: '#ffffff' }));
+  const segments = [];
+  for (let y = 0; y < size; y += 1) {
+    const row = rows[y] ?? '';
+    let x = 0;
+    while (x < row.length) {
+      if (row[x] !== '1') {
+        x += 1;
+        continue;
+      }
+      const x0 = x;
+      while (x < row.length && row[x] === '1') x += 1;
+      segments.push(`M${x0 + quiet} ${y + quiet}h${x - x0}v1h-${x - x0}z`);
+    }
+  }
+  if (segments.length) {
+    svg.append(svgNode('path', { d: segments.join(''), fill: '#000000' }));
+  }
+  if (withLogo && size > 0 && size <= 65) {
+    const badgeSize = Math.max(5, Number((size * 0.19).toFixed(2)));
+    const pad = Number((badgeSize * 0.18).toFixed(2));
+    const bx = Number(((total - badgeSize) / 2).toFixed(2));
+    const by = bx;
+    const g = svgNode('g', { 'shape-rendering': 'geometricPrecision' });
+    g.append(
+      svgNode('rect', {
+        x: (bx - pad).toFixed(2),
+        y: (by - pad).toFixed(2),
+        width: (badgeSize + pad * 2).toFixed(2),
+        height: (badgeSize + pad * 2).toFixed(2),
+        rx: (badgeSize * 0.26).toFixed(2),
+        fill: '#ffffff',
+      }),
+      svgNode('rect', {
+        x: bx.toFixed(2),
+        y: by.toFixed(2),
+        width: badgeSize.toFixed(2),
+        height: badgeSize.toFixed(2),
+        rx: (badgeSize * 0.24).toFixed(2),
+        fill: '#086b65',
+      }),
+      svgNode('rect', {
+        x: (bx + badgeSize * 0.055).toFixed(2),
+        y: (by + badgeSize * 0.055).toFixed(2),
+        width: (badgeSize * 0.89).toFixed(2),
+        height: (badgeSize * 0.89).toFixed(2),
+        rx: Math.max(0.4, badgeSize * 0.2).toFixed(2),
+        fill: 'none',
+        stroke: '#ffffff',
+        'stroke-opacity': '0.34',
+        'stroke-width': Math.max(0.2, badgeSize * 0.025).toFixed(2),
+      }),
+      svgNode('path', {
+        d: `M${(bx + badgeSize * 0.62).toFixed(2)} ${(by + badgeSize * 0.36).toFixed(2)}C${(bx + badgeSize * 0.67).toFixed(2)} ${(by + badgeSize * 0.17).toFixed(2)} ${(bx + badgeSize * 0.84).toFixed(2)} ${(by + badgeSize * 0.15).toFixed(2)} ${(bx + badgeSize * 0.84).toFixed(2)} ${(by + badgeSize * 0.15).toFixed(2)}C${(bx + badgeSize * 0.86).toFixed(2)} ${(by + badgeSize * 0.31).toFixed(2)} ${(bx + badgeSize * 0.75).toFixed(2)} ${(by + badgeSize * 0.4).toFixed(2)} ${(bx + badgeSize * 0.62).toFixed(2)} ${(by + badgeSize * 0.36).toFixed(2)}M${(bx + badgeSize * 0.63).toFixed(2)} ${(by + badgeSize * 0.36).toFixed(2)}L${(bx + badgeSize * 0.72).toFixed(2)} ${(by + badgeSize * 0.27).toFixed(2)}`,
+        fill: 'none',
+        stroke: '#ffffff',
+        'stroke-opacity': '0.92',
+        'stroke-width': Math.max(0.25, badgeSize * 0.055).toFixed(2),
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+      }),
+    );
+    const bar = badgeSize * 0.15;
+    const arm = badgeSize * 0.27;
+    const cx = total / 2;
+    const cy = total / 2;
+    g.append(
+      svgNode('rect', {
+        x: (cx - arm).toFixed(2),
+        y: (cy - bar / 2).toFixed(2),
+        width: (arm * 2).toFixed(2),
+        height: bar.toFixed(2),
+        rx: (bar / 2).toFixed(2),
+        fill: '#ffffff',
+      }),
+      svgNode('rect', {
+        x: (cx - bar / 2).toFixed(2),
+        y: (cy - arm).toFixed(2),
+        width: bar.toFixed(2),
+        height: (arm * 2).toFixed(2),
+        rx: (bar / 2).toFixed(2),
+        fill: '#ffffff',
+      }),
+    );
+    svg.append(g);
+  }
+  return svg;
+}
+
+function computeQrMatrixSync(url, cache) {
+  if (!url) return null;
+  if (cache?.url === url && Array.isArray(cache.qr?.rows) && cache.qr.rows.length) {
+    return cache.qr;
+  }
+  const matrixFn = typeof vaultModules?.qrMatrixH === 'function'
+    ? vaultModules.qrMatrixH
+    : typeof vaultModules?.qrMatrixAuto === 'function'
+      ? vaultModules.qrMatrixAuto
+      : null;
+  if (!matrixFn) return null;
+  const qr = matrixFn(url);
+  if (cache && Array.isArray(qr?.rows) && qr.rows.length) {
+    cache.url = url;
+    cache.qr = qr;
+  }
+  return qr;
+}
+
+async function resolveQrMatrix(url, cache) {
+  const syncQr = computeQrMatrixSync(url, cache);
+  if (syncQr) return syncQr;
+  const matrixFn = await loadQrMatrixH();
+  if (!matrixFn || !url) return null;
+  const qr = matrixFn(url);
+  if (cache && Array.isArray(qr?.rows) && qr.rows.length) {
+    cache.url = url;
+    cache.qr = qr;
+  }
+  return qr;
+}
 
 async function loadQrModules() {
   if (!qrModulesLoader) {
@@ -5716,16 +5849,27 @@ function patientQrPharmacyMeta() {
   return { pharmacyName, phone, hostPath, footerBrand, fullUrl };
 }
 
-function syncPatientQrPrintSheet() {
+function syncPatientQrPrintSheet(qrOverride = null) {
   const printHost = $('patient-qr-print-sheet');
   if (!printHost) return;
-  const { pharmacyName, phone, footerBrand } = patientQrPharmacyMeta();
-  const canvas = $('patient-qr-canvas');
-  const dataUrl = typeof canvas?.toDataURL === 'function' ? canvas.toDataURL('image/png') : '';
-  const img = document.createElement('img');
-  img.className = 'patient-qr-print-img';
-  img.alt = 'Code QR du formulaire patient';
-  if (dataUrl) img.src = dataUrl;
+  const { pharmacyName, phone, footerBrand, fullUrl } = patientQrPharmacyMeta();
+  const qr = qrOverride || computeQrMatrixSync(fullUrl, lastPatientQrCache);
+  let qrEl = null;
+  if (Array.isArray(qr?.rows) && qr.rows.length) {
+    qrEl = buildQrSvgElement(qr.rows, {
+      withLogo: qr.ecl !== 'L',
+      className: 'patient-qr-print-img',
+      ariaLabel: 'Code QR du formulaire patient',
+    });
+  } else {
+    const canvas = $('patient-qr-canvas');
+    const dataUrl = typeof canvas?.toDataURL === 'function' ? canvas.toDataURL('image/png') : '';
+    const img = document.createElement('img');
+    img.className = 'patient-qr-print-img';
+    img.alt = 'Code QR du formulaire patient';
+    if (dataUrl) img.src = dataUrl;
+    qrEl = img;
+  }
 
   if (patientQrFormat === 'letter') {
     const header = el('div', 'qr-print-text');
@@ -5746,7 +5890,7 @@ function syncPatientQrPrintSheet() {
       el('p', 'qr-sheet-url', footerBrand),
       el('p', 'qr-sheet-emergency', 'Urgence : 911 · Info-Santé : 811, option 1'),
     );
-    printHost.replaceChildren(header, img, footer);
+    printHost.replaceChildren(header, qrEl, footer);
     return;
   }
 
@@ -5758,7 +5902,7 @@ function syncPatientQrPrintSheet() {
     el('p', 'qr-sheet-url', footerBrand),
     el('p', 'qr-sheet-emergency', 'Urgence : 911 · Info-Santé : 811'),
   );
-  printHost.replaceChildren(img, copy);
+  printHost.replaceChildren(qrEl, copy);
 }
 
 function applyPatientQrFormat(format) {
@@ -5779,22 +5923,39 @@ function clearPatientQrPrint() {
   }
   document.body?.classList?.remove('print-patient-qr');
   if (document.body?.dataset) delete document.body.dataset.qrPrintFormat;
-  if ($('patient-qr-print-sheet')) $('patient-qr-print-sheet').hidden = true;
+  const printHost = $('patient-qr-print-sheet');
+  if (printHost) {
+    printHost.hidden = true;
+    printHost.setAttribute('aria-hidden', 'true');
+  }
 }
 
 function printPatientQrSheet() {
-  syncPatientQrPrintSheet();
-  clearPatientQrPrint();
-  if ($('patient-qr-print-sheet')) $('patient-qr-print-sheet').hidden = false;
-  if (document.body?.dataset) document.body.dataset.qrPrintFormat = patientQrFormat;
-  document.body?.classList?.add('print-patient-qr');
-  const onAfterPrint = () => {
-    globalThis.removeEventListener?.('afterprint', onAfterPrint);
+  const { fullUrl } = patientQrPharmacyMeta();
+  const finishPrint = (qr) => {
+    syncPatientQrPrintSheet(qr);
     clearPatientQrPrint();
+    const printHost = $('patient-qr-print-sheet');
+    if (printHost) {
+      printHost.hidden = false;
+      printHost.removeAttribute('aria-hidden');
+    }
+    if (document.body?.dataset) document.body.dataset.qrPrintFormat = patientQrFormat;
+    document.body?.classList?.add('print-patient-qr');
+    const onAfterPrint = () => {
+      globalThis.removeEventListener?.('afterprint', onAfterPrint);
+      clearPatientQrPrint();
+    };
+    globalThis.addEventListener?.('afterprint', onAfterPrint);
+    patientQrPrintCleanupTimer = setTimeout(onAfterPrint, 60_000);
+    globalThis.print?.();
   };
-  globalThis.addEventListener?.('afterprint', onAfterPrint);
-  patientQrPrintCleanupTimer = setTimeout(onAfterPrint, 60_000);
-  globalThis.print?.();
+  const syncQr = computeQrMatrixSync(fullUrl, lastPatientQrCache);
+  if (syncQr) {
+    finishPrint(syncQr);
+    return;
+  }
+  void resolveQrMatrix(fullUrl, lastPatientQrCache).then(finishPrint);
 }
 
 function updateDirectLinkUi() {
@@ -5986,9 +6147,14 @@ async function openPatientQrDialog({ focusDirectLink = false } = {}) {
   }
   const matrixFn = await loadQrMatrixH();
   const canvas = $('patient-qr-canvas');
-  if (matrixFn && canvas && typeof drawHandoff === 'function') {
+  if (matrixFn) {
     const qr = matrixFn(fullUrl);
-    drawHandoff(canvas, qr.rows, { withLogo: qr.ecl !== 'L' });
+    if (Array.isArray(qr?.rows) && qr.rows.length) {
+      lastPatientQrCache = { url: fullUrl, qr };
+    }
+    if (canvas && typeof drawHandoff === 'function') {
+      drawHandoff(canvas, qr.rows, { withLogo: qr.ecl !== 'L' });
+    }
   }
   applyPatientQrFormat(patientQrFormat);
   text('patient-qr-message', '');
@@ -6010,56 +6176,73 @@ const QR_STUDIO_TEMPLATES = [
 
 function qrStudioCopy(template) {
   const en = dashLang() === 'en';
-  const { pharmacyName, phone, footerBrand } = patientQrPharmacyMeta();
+  const { pharmacyName, phone, footerBrand, fullUrl } = patientQrPharmacyMeta();
   const common = {
     pharmacyName,
     phone,
     url: footerBrand,
+    fullUrl,
+    subtitle: '',
+    privacy: en ? 'Confidential · End-to-end encrypted' : 'Confidentiel · Chiffré de bout en bout',
+    scanCue: en ? 'Scan with your camera' : 'Scannez avec l’appareil photo',
+    foldGuide: en ? '✂ — Fold here · counter stand front —' : '✂ — Plier ici · face avant du chevalet —',
     emergency: en ? 'Emergency: 911 · Info-Santé: 811, option 1' : 'Urgence : 911 · Info-Santé : 811, option 1',
   };
   if (template === 'counter-stand') {
     return {
       ...common,
-      title: en ? 'Book your consultation online' : 'Prenez votre consultation en ligne',
+      title: en ? 'Consultation form' : 'Formulaire de consultation',
       lines: en
-        ? ['Scan the QR code with your phone camera.', 'Fill the secure form before your visit.', 'Show your name or code at the counter.']
-        : ['Scannez le code QR avec l’appareil photo de votre téléphone.', 'Remplissez le formulaire sécurisé avant votre visite.', 'Présentez votre nom ou votre code au comptoir.'],
+        ? ['Open your phone camera.', 'Scan the QR code opposite.', 'Submit your request to the counter.']
+        : ['Ouvrez l’appareil photo du téléphone.', 'Scannez le code QR ci-contre.', 'Envoyez votre demande au comptoir.'],
     };
   }
   if (template === 'bilingual-poster') {
+    const frSteps = [
+      'Ouvrez l’appareil photo de votre téléphone.',
+      'Scannez ce code QR pour ouvrir le formulaire sécurisé.',
+      'Remplissez votre demande avant d’aller au comptoir.',
+    ];
+    const enSteps = [
+      'Open your phone camera.',
+      'Scan this QR code to open the secure form.',
+      'Complete your request before heading to the counter.',
+    ];
     return {
       ...common,
-      title: 'Consultation en ligne · Online consultation',
-      lines: [
-        'Scannez pour remplir le formulaire sécurisé · Scan to fill the secure form',
-        'Présentez votre code au comptoir · Show your code at the counter',
-        common.emergency,
-      ],
+      title: 'Consultation en ligne',
+      subtitle: 'Online consultation',
+      scanCue: 'Scannez avec votre téléphone · Scan with your phone',
+      privacy: 'Confidentiel · End-to-end encrypted',
+      emergency: 'Urgence / Emergency : 911 · Info-Santé : 811',
+      frSteps,
+      enSteps,
+      lines: [...frSteps, ...enSteps],
     };
   }
   if (template === 'label') {
     return {
       ...common,
       title: en ? 'Online consultation' : 'Consultation en ligne',
-      lines: [common.url],
+      lines: [en ? 'Scan with your phone to access the secure patient form.' : 'Scannez avec votre téléphone pour accéder au formulaire sécurisé.'],
     };
   }
   if (template === 'receipt') {
     return {
       ...common,
-      title: en ? 'Patient form receipt' : 'Reçu — formulaire patient',
+      title: en ? 'Patient consultation form' : 'Formulaire patient en ligne',
       lines: [
-        en ? 'Scan to access the secure form.' : 'Scannez pour accéder au formulaire sécurisé.',
+        en ? 'Scan this QR code with your phone to fill out the secure form.' : 'Scannez ce code QR avec votre téléphone pour remplir le formulaire sécurisé.',
         common.emergency,
       ],
     };
   }
   return {
     ...common,
-    title: en ? 'Fill your consultation form online' : 'Remplissez votre formulaire de consultation en ligne',
+    title: en ? 'Fill out your consultation form online' : 'Remplissez votre demande de consultation en ligne',
     lines: en
-      ? ['Open your phone camera and scan this QR code.', 'Complete the secure form at your own pace.', 'Your request is sent directly to your pharmacy.']
-      : ['Ouvrez l’appareil photo de votre téléphone et scannez ce code QR.', 'Remplissez le formulaire sécurisé à votre rythme.', 'Votre demande est transmise directement à votre pharmacie.'],
+      ? ['Open your phone camera.', 'Scan this QR code to open the secure form.', 'Complete your request before heading to the counter.']
+      : ['Ouvrez l’appareil photo de votre téléphone.', 'Scannez ce code QR pour ouvrir le formulaire sécurisé.', 'Remplissez votre demande avant de vous présenter au comptoir.'],
   };
 }
 
@@ -6180,9 +6363,19 @@ async function renderSettingsQrStudio() {
   if ($('settings-qr-download') && !$('settings-qr-download').dataset.qrStudioBound) {
     $('settings-qr-download').dataset.qrStudioBound = '1';
     $('settings-qr-download').addEventListener('click', () => {
+      const dlCopy = qrStudioCopy(qrStudioTemplate);
+      const dlSteps = qrStudioTemplate === 'bilingual-poster'
+        ? [...(dlCopy.frSteps ?? []).slice(0, 1), ...(dlCopy.enSteps ?? []).slice(0, 1)]
+        : dlCopy.lines;
+      const cached = lastSettingsQrCache.url === dlCopy.fullUrl ? lastSettingsQrCache.qr : null;
       downloadQrPng($('settings-qr-canvas') || $('settings-qr-preview'), `pharmasoins-qr-${qrStudioTemplate}.png`, {
-        pharmacyName: getPosterPharmacyName(),
+        pharmacyName: dlCopy.pharmacyName,
+        phone: dlCopy.phone,
+        title: dlCopy.title,
+        steps: dlSteps,
+        emergency: dlCopy.emergency,
         locale: dashLang(),
+        ...(cached?.rows?.length ? { matrix: cached.rows, withLogo: cached.ecl !== 'L' } : {}),
       });
       text(qrMsgId, en ? 'QR code downloaded.' : 'Code QR téléchargé.');
     });
@@ -6196,21 +6389,62 @@ async function renderSettingsQrStudio() {
   const copy = qrStudioCopy(qrStudioTemplate);
   syncCustomPosterInputs();
   if ($('settings-qr-pharmacy')) $('settings-qr-pharmacy').textContent = copy.pharmacyName;
+  if ($('settings-qr-phone')) {
+    $('settings-qr-phone').textContent = copy.phone;
+    $('settings-qr-phone').hidden = !copy.phone;
+  }
   if ($('settings-qr-sheet')) $('settings-qr-sheet').dataset.qrTemplate = qrStudioTemplate;
+  if ($('settings-qr-fold-guide')) {
+    $('settings-qr-fold-guide').textContent = copy.foldGuide;
+    $('settings-qr-fold-guide').hidden = qrStudioTemplate !== 'counter-stand';
+  }
+  if ($('settings-qr-scan-cue')) $('settings-qr-scan-cue').textContent = copy.scanCue;
   if ($('settings-qr-headline')) $('settings-qr-headline').textContent = copy.title;
-  if ($('settings-qr-steps')) {
-    const stepsList = $('settings-qr-steps');
-    stepsList.replaceChildren();
-    for (const line of copy.lines) {
-      const li = document.createElement('li');
-      li.textContent = line;
-      stepsList.append(li);
+  if ($('settings-qr-subheadline')) {
+    $('settings-qr-subheadline').textContent = copy.subtitle || '';
+    $('settings-qr-subheadline').hidden = !copy.subtitle;
+  }
+  const stepsList = $('settings-qr-steps');
+  const biCols = $('settings-qr-bilingual-cols');
+  if (qrStudioTemplate === 'bilingual-poster' && biCols) {
+    if (stepsList) stepsList.hidden = true;
+    const buildLangCol = (badgeLabel, items) => {
+      const col = el('div', 'settings-qr-lang-col');
+      col.append(el('p', 'settings-qr-lang-badge', badgeLabel));
+      const ol = el('ol', 'settings-qr-steps');
+      for (const itemText of items) ol.append(el('li', '', itemText));
+      col.append(ol);
+      return col;
+    };
+    biCols.replaceChildren(
+      buildLangCol('FRANÇAIS', copy.frSteps ?? []),
+      buildLangCol('ENGLISH', copy.enSteps ?? []),
+    );
+    biCols.hidden = false;
+  } else {
+    if (biCols) {
+      biCols.hidden = true;
+      biCols.replaceChildren();
+    }
+    if (stepsList) {
+      stepsList.hidden = false;
+      stepsList.replaceChildren();
+      for (const line of copy.lines) {
+        const li = document.createElement('li');
+        li.textContent = line;
+        stepsList.append(li);
+      }
     }
   }
   if ($('settings-qr-url')) $('settings-qr-url').textContent = copy.url;
-  const matrixFn = await loadQrMatrixH();
-  if (matrixFn && canvas && typeof drawHandoff === 'function') {
-    const qr = matrixFn(patientQrUrl());
+  if ($('settings-qr-emergency')) $('settings-qr-emergency').textContent = copy.emergency;
+  const directLink = $('settings-qr-direct-link');
+  if (directLink) {
+    directLink.href = copy.fullUrl;
+    directLink.textContent = copy.fullUrl;
+  }
+  const qr = await resolveQrMatrix(copy.fullUrl, lastSettingsQrCache);
+  if (qr && canvas && typeof drawHandoff === 'function') {
     drawHandoff(canvas, qr.rows, { withLogo: qr.ecl !== 'L' });
   }
   const label = $('settings-qr-studio-template-label');
@@ -6221,53 +6455,162 @@ async function renderSettingsQrStudio() {
 }
 
 function clearSettingsQrPrint() {
+  if (settingsQrPrintCleanupTimer) {
+    clearTimeout(settingsQrPrintCleanupTimer);
+    settingsQrPrintCleanupTimer = null;
+  }
   document.body?.classList?.remove('print-settings-qr', 'print-qr-studio');
   if (document.body?.dataset) delete document.body.dataset.settingsQrTemplate;
   const printHost = $('settings-qr-print-sheet');
   if (printHost) {
     printHost.hidden = true;
+    printHost.setAttribute('aria-hidden', 'true');
     printHost.replaceChildren();
   }
+}
+
+function buildSettingsPrintSteps(lines, { compact = false } = {}) {
+  const list = el('ol', compact ? 'settings-qr-print-steps is-compact' : 'settings-qr-print-steps');
+  lines.forEach((line, idx) => {
+    const li = document.createElement('li');
+    const num = el('span', 'settings-qr-step-num', String(idx + 1));
+    num.setAttribute('aria-hidden', 'true');
+    const txt = el('span', 'settings-qr-step-text', line);
+    li.append(num, txt);
+    list.append(li);
+  });
+  return list;
 }
 
 function printSettingsQrStudio() {
   const en = dashLang() === 'en';
   const qrMsgId = $('settings-qr-message') ? 'settings-qr-message' : 'settings-qr-studio-message';
-  const canvas = $('settings-qr-canvas') || $('settings-qr-preview');
-  const dataUrl = typeof canvas?.toDataURL === 'function' ? canvas.toDataURL('image/png') : '';
-  const printHost = $('settings-qr-print-sheet');
-  if (!dataUrl || !printHost) {
-    text(qrMsgId, en ? 'QR code unavailable.' : 'Code QR indisponible.');
+  const copy = qrStudioCopy(qrStudioTemplate);
+  const finishPrint = (qr) => {
+    const printHost = $('settings-qr-print-sheet');
+    if (!Array.isArray(qr?.rows) || !qr.rows.length || !printHost) {
+      text(qrMsgId, en ? 'QR code unavailable.' : 'Code QR indisponible.');
+      return;
+    }
+    clearSettingsQrPrint();
+    const svgQr = buildQrSvgElement(qr.rows, {
+      withLogo: qr.ecl !== 'L',
+      className: 'settings-qr-print-img',
+      ariaLabel: en ? 'Patient form QR code' : 'Code QR du formulaire patient',
+    });
+    const makeHeader = () => {
+      const hdr = el('header', 'settings-qr-print-header');
+      hdr.append(el('p', 'settings-qr-print-pharmacy', copy.pharmacyName));
+      if (copy.phone) hdr.append(el('p', 'settings-qr-print-phone', copy.phone));
+      return hdr;
+    };
+    const makeFooter = ({ includePrivacy = true, includeEmergency = true } = {}) => {
+      const ftr = el('footer', 'settings-qr-print-footer');
+      if (includePrivacy && copy.privacy) ftr.append(el('p', 'settings-qr-print-privacy', copy.privacy));
+      ftr.append(el('p', 'settings-qr-print-url', copy.url));
+      if (includeEmergency && copy.emergency) ftr.append(el('p', 'settings-qr-print-emergency', copy.emergency));
+      return ftr;
+    };
+
+    const nodes = [];
+    if (qrStudioTemplate === 'counter-stand') {
+      nodes.push(el('p', 'settings-qr-print-fold-guide', copy.foldGuide));
+      const card = el('div', 'settings-qr-print-stand-card');
+      card.append(el('div', 'settings-qr-print-accent'));
+      const grid = el('div', 'settings-qr-print-stand-grid');
+      const qrCol = el('div', 'settings-qr-print-qr-frame');
+      qrCol.append(svgQr);
+      const copyCol = el('div', 'settings-qr-print-stand-copy');
+      copyCol.append(
+        makeHeader(),
+        el('h1', 'settings-qr-print-title', copy.title),
+        buildSettingsPrintSteps(copy.lines, { compact: true }),
+        makeFooter({ includePrivacy: false, includeEmergency: true }),
+      );
+      grid.append(qrCol, copyCol);
+      card.append(grid);
+      nodes.push(card);
+    } else if (qrStudioTemplate === 'bilingual-poster') {
+      const card = el('div', 'settings-qr-print-card');
+      card.append(el('div', 'settings-qr-print-accent'));
+      const inner = el('div', 'settings-qr-print-card-inner');
+      inner.append(
+        makeHeader(),
+        el('h1', 'settings-qr-print-title', copy.title),
+        el('p', 'settings-qr-print-subtitle', copy.subtitle),
+      );
+      const qrFrame = el('div', 'settings-qr-print-qr-frame');
+      qrFrame.append(svgQr, el('p', 'settings-qr-print-cue', copy.scanCue));
+      const biGrid = el('div', 'settings-qr-print-bilingual');
+      const makeCol = (badge, steps) => {
+        const col = el('div', 'settings-qr-print-lang-col');
+        col.append(el('p', 'settings-qr-print-lang-badge', badge), buildSettingsPrintSteps(steps, { compact: true }));
+        return col;
+      };
+      biGrid.append(makeCol('FRANÇAIS', copy.frSteps ?? []), makeCol('ENGLISH', copy.enSteps ?? []));
+      inner.append(qrFrame, biGrid, makeFooter());
+      card.append(inner);
+      nodes.push(card);
+    } else if (qrStudioTemplate === 'label') {
+      const grid = el('div', 'settings-qr-print-label-grid');
+      const qrWrap = el('div', 'settings-qr-print-label-qr');
+      qrWrap.append(svgQr);
+      const copyCol = el('div', 'settings-qr-print-label-copy');
+      copyCol.append(
+        el('p', 'settings-qr-print-pharmacy', copy.pharmacyName),
+        el('h1', 'settings-qr-print-title', copy.title),
+      );
+      for (const line of copy.lines) copyCol.append(el('p', 'settings-qr-print-line', line));
+      if (copy.phone) copyCol.append(el('p', 'settings-qr-print-phone', copy.phone));
+      copyCol.append(el('p', 'settings-qr-print-url', copy.url));
+      grid.append(qrWrap, copyCol);
+      nodes.push(grid);
+    } else if (qrStudioTemplate === 'receipt') {
+      const receipt = el('div', 'settings-qr-print-receipt');
+      receipt.append(el('p', 'settings-qr-print-pharmacy', copy.pharmacyName));
+      if (copy.phone) receipt.append(el('p', 'settings-qr-print-phone', copy.phone));
+      receipt.append(el('h1', 'settings-qr-print-title', copy.title), svgQr);
+      for (const line of copy.lines) receipt.append(el('p', 'settings-qr-print-line', line));
+      receipt.append(el('p', 'settings-qr-print-url', copy.url));
+      nodes.push(receipt);
+    } else {
+      const card = el('div', 'settings-qr-print-card');
+      card.append(el('div', 'settings-qr-print-accent'));
+      const inner = el('div', 'settings-qr-print-card-inner');
+      const qrFrame = el('div', 'settings-qr-print-qr-frame');
+      qrFrame.append(svgQr, el('p', 'settings-qr-print-cue', copy.scanCue));
+      inner.append(
+        makeHeader(),
+        el('h1', 'settings-qr-print-title', copy.title),
+        qrFrame,
+        buildSettingsPrintSteps(copy.lines),
+        makeFooter(),
+      );
+      card.append(inner);
+      nodes.push(card);
+    }
+
+    printHost.dataset.qrTemplate = qrStudioTemplate;
+    printHost.replaceChildren(...nodes);
+    printHost.hidden = false;
+    printHost.removeAttribute('aria-hidden');
+    if (document.body?.dataset) document.body.dataset.settingsQrTemplate = qrStudioTemplate;
+    document.body?.classList?.add('print-settings-qr');
+    const cleanup = () => {
+      globalThis.removeEventListener?.('afterprint', cleanup);
+      clearSettingsQrPrint();
+    };
+    globalThis.addEventListener?.('afterprint', cleanup);
+    settingsQrPrintCleanupTimer = globalThis.setTimeout?.(cleanup, 60_000);
+    globalThis.print?.();
+  };
+
+  const syncQr = computeQrMatrixSync(copy.fullUrl, lastSettingsQrCache);
+  if (syncQr) {
+    finishPrint(syncQr);
     return;
   }
-  clearSettingsQrPrint();
-  const copy = qrStudioCopy(qrStudioTemplate);
-  const pharmacy = el('p', 'settings-qr-print-pharmacy', copy.pharmacyName);
-  const title = el('h1', 'settings-qr-print-title', copy.title);
-  const img = document.createElement('img');
-  img.className = 'settings-qr-print-img';
-  img.src = dataUrl;
-  img.alt = en ? 'Patient form QR code' : 'Code QR du formulaire patient';
-  const nodes = [pharmacy, title, img];
-  for (const line of copy.lines) {
-    nodes.push(el('p', 'settings-qr-print-line', line));
-  }
-  if (copy.phone) {
-    nodes.push(el('p', 'settings-qr-print-phone', copy.phone));
-  }
-  nodes.push(el('p', 'settings-qr-print-url', copy.url));
-  printHost.dataset.qrTemplate = qrStudioTemplate;
-  printHost.replaceChildren(...nodes);
-  printHost.hidden = false;
-  if (document.body?.dataset) document.body.dataset.settingsQrTemplate = qrStudioTemplate;
-  document.body?.classList?.add('print-settings-qr');
-  const cleanup = () => {
-    globalThis.removeEventListener?.('afterprint', cleanup);
-    clearSettingsQrPrint();
-  };
-  globalThis.addEventListener?.('afterprint', cleanup);
-  globalThis.setTimeout?.(cleanup, 60_000);
-  globalThis.print?.();
+  void resolveQrMatrix(copy.fullUrl, lastSettingsQrCache).then(finishPrint);
 }
 
 async function renderKioskSettings() {
@@ -6282,7 +6625,7 @@ async function renderKioskSettings() {
   }
   if ($('kiosk-lan-field')) $('kiosk-lan-field').hidden = mode !== 'lan';
   await renderKioskPairing();
-  renderWaitingRoomPoster();
+  void renderSettingsQrStudio();
 }
 
 async function saveKioskConfig(rotateToken = false) {
@@ -6303,7 +6646,7 @@ async function saveKioskConfig(rotateToken = false) {
   });
   if (res?.pairingToken) currentKioskToken = res.pairingToken;
   await renderKioskPairing();
-  renderWaitingRoomPoster();
+  void renderSettingsQrStudio();
   text('kiosk-message', enabled
     ? (rotateToken ? 'Nouveau jeton kiosque généré. Re-scannez le QR sur vos tablettes.' : 'Mode tablette enregistré.')
     : (offlineOnly ? 'Mode hors ligne strict enregistré.' : 'Mode tablette désactivé.'));
@@ -7464,7 +7807,6 @@ function bindDashboardOnce() {
       }
       const labelName = getPosterPharmacyName();
       text('patient-qr-pharmacy-name', labelName);
-      text('poster-pharmacy-name', labelName);
       if ($('settings-qr-pharmacy')) $('settings-qr-pharmacy').textContent = labelName;
       syncPatientQrPrintSheet();
     });
@@ -7473,7 +7815,6 @@ function bindDashboardOnce() {
       syncCustomPosterInputs();
       const labelName = getPosterPharmacyName();
       text('patient-qr-pharmacy-name', labelName);
-      text('poster-pharmacy-name', labelName);
       if ($('settings-qr-pharmacy')) $('settings-qr-pharmacy').textContent = labelName;
       syncPatientQrPrintSheet();
       if (activeVault && !activeVault.locked) {
@@ -8955,25 +9296,6 @@ function bindDashboardOnce() {
   onClick('kiosk-rotate-token', () => saveKioskConfig(true));
   $('kiosk-copy-link')?.addEventListener('click', () => {
     void copyText($('kiosk-pairing-link')?.href ?? '', 'kiosk-message', 'Lien tablette copié.');
-  });
-  $('poster-download')?.addEventListener('click', () => {
-    downloadQrPng($('poster-qr'), 'pharmasoins-affiche-qr.png', {
-      pharmacyName: getPosterPharmacyName(),
-      locale: dashLang(),
-    });
-    text('poster-message', 'Code QR téléchargé.');
-  });
-  $('poster-copy')?.addEventListener('click', () => {
-    void copyText($('poster-link')?.href ?? '', 'poster-message', 'Lien patient copié.');
-  });
-  $('poster-print')?.addEventListener('click', () => {
-    document.body?.classList?.add('print-poster');
-    const clearPrint = () => {
-      document.body?.classList?.remove('print-poster');
-      globalThis.removeEventListener?.('afterprint', clearPrint);
-    };
-    globalThis.addEventListener?.('afterprint', clearPrint);
-    globalThis.print?.();
   });
 
   onClick('save-case-note', async () => {

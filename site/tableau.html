@@ -7,7 +7,7 @@
   <title>Tableau de la pharmacie — Pharmasoins</title>
   <link rel="icon" href="/favicon.svg?v=20261204-logo" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="stylesheet" href="/intake.css?v=20261213-word">
+  <link rel="stylesheet" href="/intake.css?v=20261215-qrprint">
   <link rel="stylesheet" href="/vaccination.css?v=20261210-tools">
   <script src="/theme.js?v=20261207-audit"></script>
 </head>
@@ -1602,7 +1602,7 @@
                   <span class="settings-card-eyebrow">Accueil patient</span>
                   <h3 id="settings-posters-title">Affiches &amp; code QR</h3>
                 </div>
-                <p class="muted small">Générez et imprimez les affiches du comptoir et de la salle d’attente.</p>
+                <p class="muted small">Les patients balaient ce code QR : leurs formulaires arrivent automatiquement (chiffrés de bout en bout) sur votre tableau, avec code QR de secours si hors ligne.</p>
               </div>
               <div class="settings-posters-actions">
                 <button type="button" id="settings-qr-open" class="primary">Affiches pour la pharmacie</button>
@@ -1643,20 +1643,6 @@
                 <pre id="kiosk-lan-command" class="kiosk-cmd" hidden tabindex="0"></pre>
               </div>
               <p class="status" id="kiosk-message" role="status" aria-live="polite"></p>
-              <div id="poster-card" class="poster-card" hidden>
-                <h4>Affiche salle d’attente</h4>
-                <p class="muted small">Les patients balaient ce code QR : leurs formulaires arrivent automatiquement (chiffrés de bout en bout) sur votre tableau, avec code QR de secours si hors ligne.</p>
-                <p id="poster-pharmacy-name" class="poster-pharmacy-name"></p>
-                <canvas id="poster-qr" class="handoff-qr" role="img" aria-label="Code QR salle d’attente pour les patients"></canvas>
-                <p><a id="poster-link" class="handoff-link" target="_blank" rel="noopener noreferrer"></a></p>
-                <p class="poster-footer-brand">pharmasoins.ca</p>
-                <div class="actions">
-                  <button type="button" id="poster-download" class="secondary">Télécharger l’affiche QR</button>
-                  <button type="button" id="poster-copy" class="secondary">Copier le lien patient</button>
-                  <button type="button" id="poster-print" class="secondary">Imprimer l’affiche</button>
-                </div>
-                <p class="status" id="poster-message" role="status" aria-live="polite"></p>
-              </div>
             </section>
           </div>
 
@@ -2068,19 +2054,19 @@
         </button>
         <button type="button" class="qr-format-btn" data-settings-qr-template="counter-stand" data-qr-template="counter-stand" role="radio" aria-checked="false">
           <strong>Chevalet comptoir</strong>
-          <span>Format plié · accueil</span>
+          <span>8,5 × 11 po plié · accueil</span>
         </button>
         <button type="button" class="qr-format-btn" data-settings-qr-template="bilingual-poster" data-qr-template="bilingual-poster" role="radio" aria-checked="false">
           <strong>Affiche bilingue</strong>
-          <span>Français / English</span>
+          <span>8,5 × 11 po · FR / EN</span>
         </button>
         <button type="button" class="qr-format-btn" data-settings-qr-template="label" data-qr-template="label" role="radio" aria-checked="false">
           <strong>Étiquette</strong>
-          <span>Format compact</span>
+          <span>Format compact · sac Rx</span>
         </button>
         <button type="button" class="qr-format-btn" data-settings-qr-template="receipt" data-qr-template="receipt" role="radio" aria-checked="false">
           <strong>Reçu</strong>
-          <span>80 mm</span>
+          <span>80 mm · thermique</span>
         </button>
       </div>
       <div class="field qr-custom-name-field">
@@ -2089,17 +2075,37 @@
       </div>
       <div class="settings-qr-preview-stage">
         <div id="settings-qr-sheet" class="settings-qr-sheet" data-qr-template="poster-full">
-          <p id="settings-qr-pharmacy" class="settings-qr-brand"></p>
-          <canvas id="settings-qr-canvas" class="settings-qr-canvas" role="img" aria-label="Aperçu du code QR de la salle d’attente"></canvas>
-          <h4 id="settings-qr-headline" class="settings-qr-headline">Scannez pour remplir votre demande de consultation</h4>
-          <ol id="settings-qr-steps" class="settings-qr-steps">
-            <li>Ouvrez l’appareil photo de votre téléphone.</li>
-            <li>Scannez le code QR.</li>
-            <li>Remplissez le formulaire sécurisé avant de vous présenter au comptoir.</li>
-          </ol>
-          <p id="settings-qr-url" class="settings-qr-url"></p>
+          <div class="settings-qr-accent" aria-hidden="true"></div>
+          <p id="settings-qr-fold-guide" class="settings-qr-fold-guide" hidden>✂ — Plier ici · face avant du chevalet —</p>
+          <div class="settings-qr-body">
+            <div class="settings-qr-header">
+              <p id="settings-qr-pharmacy" class="settings-qr-brand"></p>
+              <p id="settings-qr-phone" class="settings-qr-phone" hidden></p>
+            </div>
+            <div class="settings-qr-qr-col">
+              <div class="settings-qr-frame">
+                <canvas id="settings-qr-canvas" class="settings-qr-canvas" role="img" aria-label="Aperçu du code QR de la salle d’attente"></canvas>
+              </div>
+              <p id="settings-qr-scan-cue" class="settings-qr-scan-cue">Scannez avec votre téléphone</p>
+            </div>
+            <div class="settings-qr-copy-col">
+              <h4 id="settings-qr-headline" class="settings-qr-headline">Scannez pour remplir votre demande de consultation</h4>
+              <p id="settings-qr-subheadline" class="settings-qr-subheadline" hidden></p>
+              <ol id="settings-qr-steps" class="settings-qr-steps">
+                <li>Ouvrez l’appareil photo de votre téléphone.</li>
+                <li>Scannez le code QR.</li>
+                <li>Remplissez le formulaire sécurisé avant de vous présenter au comptoir.</li>
+              </ol>
+              <div id="settings-qr-bilingual-cols" class="settings-qr-bilingual-cols" hidden></div>
+            </div>
+          </div>
+          <div class="settings-qr-footer">
+            <p id="settings-qr-url" class="settings-qr-url"></p>
+            <p id="settings-qr-emergency" class="settings-qr-emergency">Urgence : 911 · Info-Santé : 811, option 1</p>
+          </div>
         </div>
       </div>
+      <p class="small muted qr-direct-link-row">Lien direct : <a id="settings-qr-direct-link" class="handoff-link" target="_blank" rel="noopener noreferrer"></a></p>
       <div class="actions">
         <button type="button" id="settings-qr-print" class="primary">Imprimer</button>
         <button type="button" id="settings-qr-download" class="secondary">Télécharger PNG</button>
@@ -2520,7 +2526,7 @@
     </details>
   </dialog>
 
-  <script type="module" src="/tableau.js?v=20261214-hub"></script>
+  <script type="module" src="/tableau.js?v=20261215-qrprint"></script>
   <script type="module" src="/site-lang.js?v=20261207-audit"></script>
 </body>
 </html>

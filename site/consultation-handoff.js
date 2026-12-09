@@ -393,11 +393,18 @@ export function downloadQrPng(canvas, fileName = 'pharmasoins-qr.png', meta = {}
   pen.fillText(clippedHeader, 112, 66);
   pen.fillStyle = '#526575';
   pen.font = `500 17px ${FONT}`;
-  pen.fillText(copy.qrCardSub, 112, 92);
+  const subParts = [copy.qrCardSub, String(meta?.phone ?? '').trim()].filter(Boolean);
+  pen.fillText(subParts.join(' · '), 112, 92);
 
+  const cardTitle = String(meta?.title ?? '').trim() || copy.qrCardTitle;
+  let titleSize = cardTitle.length > 36 ? 21 : cardTitle.length > 26 ? 24 : 27;
   pen.fillStyle = '#192f40';
-  pen.font = `600 27px ${FONT}`;
-  pen.fillText(copy.qrCardTitle, 48, 148);
+  pen.font = `600 ${titleSize}px ${FONT}`;
+  while (titleSize > 16 && typeof pen.measureText === 'function' && pen.measureText(cardTitle).width > width - 96) {
+    titleSize -= 1;
+    pen.font = `600 ${titleSize}px ${FONT}`;
+  }
+  pen.fillText(cardTitle, 48, 148);
 
   const boxX = 140;
   const boxY = 176;
@@ -468,10 +475,13 @@ export function downloadQrPng(canvas, fileName = 'pharmasoins-qr.png', meta = {}
   const padding = 20;
   const lineHeight = 25;
   pen.font = `500 18px ${FONT}`;
-  const directives = [
-    ...wrapText(pen, copy.qrCardStep1, directiveWidth - padding * 2),
-    ...wrapText(pen, copy.qrCardStep2, directiveWidth - padding * 2),
-  ];
+  const customSteps = Array.isArray(meta?.steps)
+    ? meta.steps.map((s) => String(s ?? '').trim()).filter(Boolean)
+    : [];
+  const rawSteps = customSteps.length
+    ? customSteps.map((line, i) => (/^\d+\./.test(line) ? line : `${i + 1}. ${line}`))
+    : [copy.qrCardStep1, copy.qrCardStep2];
+  const directives = rawSteps.flatMap((line) => wrapText(pen, line, directiveWidth - padding * 2));
   const directiveHeight = padding * 2 + directives.length * lineHeight;
   const directiveY = Math.min(y, 816 - directiveHeight);
   roundedRect(pen, directiveX, directiveY, directiveWidth, directiveHeight, 14);
@@ -494,7 +504,7 @@ export function downloadQrPng(canvas, fileName = 'pharmasoins-qr.png', meta = {}
   pen.textAlign = 'left';
   pen.fillText('pharmasoins.ca', 48, 872);
   pen.textAlign = 'right';
-  pen.fillText(copy.qrCardEmergency, width - 48, 872);
+  pen.fillText(String(meta?.emergency ?? '').trim() || copy.qrCardEmergency, width - 48, 872);
 
   const link = document.createElement('a');
   link.href = card.toDataURL('image/png');

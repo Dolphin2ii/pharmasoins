@@ -201,8 +201,8 @@ try {
   await pharm.locator('button[data-settings-tab="accueil"]').click();
   await pharm.locator('#kiosk-offline-only').check();
   await pharm.locator('#kiosk-save').click();
-  await pharm.waitForFunction(() => /offline=1/.test(document.getElementById('poster-link')?.getAttribute('href') ?? ''));
-  const offlineWaitingUrl = await pharm.locator('#poster-link').getAttribute('href');
+  await pharm.waitForFunction(() => /offline=1/.test(document.getElementById('settings-qr-direct-link')?.getAttribute('href') ?? ''));
+  const offlineWaitingUrl = await pharm.locator('#settings-qr-direct-link').getAttribute('href');
 
   const offlinePatientCtx = await openContext({ width: 390, height: 844 }, { pair: false });
   const offlinePatient = await offlinePatientCtx.newPage();
