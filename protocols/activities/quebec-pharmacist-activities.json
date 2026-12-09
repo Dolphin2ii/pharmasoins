@@ -1,0 +1,894 @@
+{
+  "schemaVersion": "pharmasoins-professional-activities-v1",
+  "id": "quebec-pharmacist-activities",
+  "jurisdiction": "QC",
+  "effectiveDate": "2026-12-09",
+  "title": {
+    "fr": "Activités professionnelles du pharmacien au Québec — cadre, conditions et limites",
+    "en": "Quebec Pharmacist Professional Activities — Scope, Conditions, and Limits"
+  },
+  "description": {
+    "fr": "Reconstruction clean-room du cadre des activités professionnelles élargi par le projet de loi 67 : évaluation, prélèvements, prolongation, prescription (problème de santé courant, maladie chronique, prévention), substitution, administration, tests, suivi, opinion, délégation et validation d'ordonnance MAVO. Chaque activité est décrite par son instrument juridique, ses conditions, ses exclusions et sa documentation, avec renvoi aux guides de l'Ordre.",
+    "en": "Clean-room reconstruction of the professional-activity framework expanded by Bill 67: assessment, specimen collection, prescription prolongation, prescribing (common condition, chronic disease, prevention), substitution, administration, testing, therapy management, opinion, delegation, and oral anticancer prescription validation. Each activity states its legal instrument, conditions, exclusions, and documentation, with links to the Order's practice guides."
+  },
+  "disclaimer": {
+    "fr": "Aide documentaire seulement. L'application d'une activité dépend du texte en vigueur, des compétences et formations du pharmacien, du contexte organisationnel et du jugement professionnel. Aucune activité n'est autorisée du seul fait de sa présence dans ce fichier; vérifier la Loi sur la pharmacie, ses règlements et les guides de l'Ordre avant d'agir.",
+    "en": "Documentation support only. Whether an activity applies depends on the text in force, the pharmacist's competence and training, the organizational context, and professional judgement. No activity is authorized merely because it appears here; verify the Pharmacy Act, its regulations, and the Order's guides before acting."
+  },
+  "verificationStatus": "community-proposed",
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "cleanRoomBasis": "Facts reconstructed in original bilingual prose from the Order's public professional-activity hub and its practice guides (professional activities, prescribing, substitution, vaccination, delegation, Bill 67 summary, interprofessional summaries, oral anticancer validation tool). The Order permits partial reproduction with source mention; only short factual statements and citations are stored, never the PDFs or their layout.",
+    "humanVerification": "unverified",
+    "lastReviewedAt": "2026-12-09",
+    "reconstructedFromPrimarySources": true
+  },
+  "citations": [
+    {
+      "id": "opq-activities-hub",
+      "authority": "Ordre des pharmaciens du Québec",
+      "title": "Activités professionnelles — page de pratique professionnelle",
+      "url": "https://www.opq.org/pratique-professionnelle/activites-professionnelles/",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "opq-nouveautes-pl67",
+      "authority": "Ordre des pharmaciens du Québec",
+      "title": "Activités professionnelles — Résumé des nouveautés (projet de loi 67)",
+      "url": "https://www.opq.org/wp-content/uploads/2026/10/Nouveautes_act_prof_VF.pdf",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "opq-guide-activites",
+      "authority": "Ordre des pharmaciens du Québec",
+      "title": "Guide d'exercice — Les activités professionnelles des pharmaciens",
+      "url": "https://www.opq.org/wp-content/uploads/2020/12/Guide_act_prof_ph_VF.pdf",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "opq-guide-prescription",
+      "authority": "Ordre des pharmaciens du Québec",
+      "title": "Guide d'exercice — La prescription de médicaments par les pharmacien(ne)s",
+      "url": "https://www.opq.org/wp-content/uploads/2026/10/Guide_prescription_ph_VF.pdf",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "opq-guide-substitution",
+      "authority": "Ordre des pharmaciens du Québec",
+      "title": "Guide d'exercice — La substitution d'un médicament",
+      "url": "https://www.opq.org/wp-content/uploads/2021/08/Guide_substitution_juin_2026.pdf",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "opq-guide-vaccination",
+      "authority": "Ordre des pharmaciens du Québec",
+      "title": "Guide d'exercice — La vaccination par le pharmacien",
+      "url": "https://www.opq.org/wp-content/uploads/2020/03/Guide_vaccination_2026.pdf",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "opq-guide-delegation",
+      "authority": "Ordre des pharmaciens du Québec",
+      "title": "Guide d'exercice — La délégation en pharmacie",
+      "url": "https://www.opq.org/wp-content/uploads/2022/08/Guide_delegation_VF.pdf",
+      "publishedDate": "2022-09-16"
+    },
+    {
+      "id": "opq-resume-medecins",
+      "authority": "Ordre des pharmaciens du Québec",
+      "title": "Activités professionnelles des pharmaciens — Résumé à l'attention des médecins et des infirmières",
+      "url": "https://www.opq.org/wp-content/uploads/2026/11/Information_med_inf_PL67.pdf",
+      "publishedDate": "2026-11-01"
+    },
+    {
+      "id": "opq-resume-professionnels",
+      "authority": "Ordre des pharmaciens du Québec",
+      "title": "Activités professionnelles des pharmaciens — Résumé à l'attention des professionnels de la santé",
+      "url": "https://www.opq.org/wp-content/uploads/2026/11/OPQ_inf_membres_ordres_PL67.pdf",
+      "publishedDate": "2026-11-01"
+    },
+    {
+      "id": "opq-outil-mavo",
+      "authority": "Ordre des pharmaciens du Québec",
+      "title": "Outil d'aide à la validation d'une ordonnance de thérapie anticancéreuse par voie orale (MAVO)",
+      "url": "https://www.opq.org/wp-content/uploads/2025/12/Outil_Aide_a_la_validation_MAVO.pdf",
+      "publishedDate": "2026-03-17"
+    }
+  ],
+  "activities": [
+    {
+      "id": "evaluation-clinique",
+      "category": "assessment",
+      "status": "authorized",
+      "title": {
+        "fr": "Évaluation de l'état de santé physique ou mental",
+        "en": "Physical or mental health assessment"
+      },
+      "summary": {
+        "fr": "Le pharmacien évalue la condition physique ou mentale dans le but d'assurer l'usage approprié des médicaments, mais aussi à des fins thérapeutiques ou préventives. Cette évaluation fonde les autres activités (prescription, substitution, ajustement, tests).",
+        "en": "The pharmacist assesses physical or mental condition to support appropriate medication use, and also for therapeutic or preventive purposes. This assessment underpins the other activities (prescribing, substitution, adjustment, testing)."
+      },
+      "legalBasis": {
+        "fr": "Loi sur la pharmacie — champ d'exercice actualisé (projet de loi 67)",
+        "en": "Pharmacy Act — updated scope of practice (Bill 67)"
+      },
+      "conditions": [
+        {
+          "fr": "Recueillir les données cliniques nécessaires et documenter le raisonnement qui mène à la décision.",
+          "en": "Collect the required clinical data and document the reasoning behind the decision."
+        },
+        {
+          "fr": "Vérifier que la situation relève des compétences du pharmacien et du contexte de pratique.",
+          "en": "Confirm the situation falls within the pharmacist's competence and practice setting."
+        }
+      ],
+      "exclusions": [],
+      "documentation": [
+        {
+          "fr": "Consigner les faits cliniques, les vérifications effectuées et la décision au dossier.",
+          "en": "Record the clinical facts, checks performed, and decision in the record."
+        }
+      ],
+      "relatedProtocolIds": [],
+      "relatedBillingActIds": [],
+      "relatedRuleCodes": [],
+      "citationRefs": [
+        "opq-activities-hub",
+        "opq-nouveautes-pl67",
+        "opq-guide-activites"
+      ]
+    },
+    {
+      "id": "prelevements",
+      "category": "specimen-collection",
+      "status": "authorized",
+      "title": {
+        "fr": "Prélèvements au pharynx ou au-delà du vestibule nasal",
+        "en": "Pharyngeal or beyond-nasal-vestibule specimen collection"
+      },
+      "summary": {
+        "fr": "Deux prélèvements invasifs sont permis sans ordonnance d'un autre professionnel : au pharynx et au-delà du vestibule nasal. Un résultat positif peut mener à la prescription d'un traitement selon l'évaluation du pharmacien.",
+        "en": "Two invasive specimen collections are permitted without another professional's prescription: pharyngeal and beyond the nasal vestibule. A positive result may lead to treatment prescribing based on the pharmacist's assessment."
+      },
+      "legalBasis": {
+        "fr": "Loi sur la pharmacie — prélèvements invasifs permis (projet de loi 67)",
+        "en": "Pharmacy Act — permitted invasive specimen collection (Bill 67)"
+      },
+      "conditions": [
+        {
+          "fr": "Utiliser la technique et le matériel appropriés, avec les mesures d'infection évitables.",
+          "en": "Use appropriate technique and equipment, with standard infection precautions."
+        },
+        {
+          "fr": "Interpréter le résultat dans le contexte clinique et assurer le suivi requis.",
+          "en": "Interpret the result in clinical context and ensure the required follow-up."
+        }
+      ],
+      "exclusions": [
+        {
+          "fr": "Les prélèvements autres que ceux du pharynx et du vestibule nasal ne sont pas visés par cette autorisation.",
+          "en": "Collections other than pharyngeal and beyond-nasal-vestibule are outside this authorization."
+        }
+      ],
+      "documentation": [
+        {
+          "fr": "Noter le type de prélèvement, le résultat, l'interprétation et la conduite prise.",
+          "en": "Record the collection type, result, interpretation, and action taken."
+        }
+      ],
+      "relatedProtocolIds": [
+        "pl31-strep-test-prelevement",
+        "pl67-pharyngite-streptocoque"
+      ],
+      "relatedBillingActIds": [
+        "laboratoire-realisation-test-puc"
+      ],
+      "relatedRuleCodes": [],
+      "citationRefs": [
+        "opq-activities-hub",
+        "opq-nouveautes-pl67",
+        "opq-resume-professionnels"
+      ]
+    },
+    {
+      "id": "prolongation-ordonnance",
+      "category": "prescription",
+      "status": "authorized",
+      "title": {
+        "fr": "Prolongation d'une ordonnance",
+        "en": "Prescription prolongation"
+      },
+      "summary": {
+        "fr": "Le pharmacien peut prolonger une ordonnance arrivée à échéance lorsqu'il juge qu'un traitement ne doit pas être interrompu. La durée relève du jugement professionnel et des besoins du patient; la contrainte législative de durée a été retirée, sauf pour les substances désignées.",
+        "en": "The pharmacist may prolong a prescription that has expired when judging that treatment should not be interrupted. Duration is a matter of professional judgement and patient need; the legislative duration cap was removed, except for designated substances."
+      },
+      "legalBasis": {
+        "fr": "Loi sur la pharmacie — prolongation d'ordonnance (projet de loi 67); régime fédéral pour les substances désignées",
+        "en": "Pharmacy Act — prescription prolongation (Bill 67); federal regime for designated substances"
+      },
+      "conditions": [
+        {
+          "fr": "Déterminer la durée selon les besoins du patient et la continuité des soins.",
+          "en": "Set the duration according to patient need and continuity of care."
+        },
+        {
+          "fr": "Prévoir les suivis cliniques et biologiques nécessaires pendant la prolongation.",
+          "en": "Plan the clinical and laboratory follow-up required during the prolongation."
+        }
+      ],
+      "exclusions": [
+        {
+          "fr": "Les substances désignées demeurent soumises à leurs règles propres, dont la durée maximale prévue.",
+          "en": "Designated substances remain subject to their own rules, including the applicable maximum duration."
+        }
+      ],
+      "documentation": [
+        {
+          "fr": "Consigner la durée prolongée, le motif et le plan de suivi.",
+          "en": "Record the prolonged duration, reason, and follow-up plan."
+        }
+      ],
+      "relatedProtocolIds": [
+        "chronic-hypertension-arterielle",
+        "chronic-diabete-type-2"
+      ],
+      "relatedBillingActIds": [
+        "prolongation-plus-30-jours",
+        "prolongation-30-jours-ou-moins"
+      ],
+      "relatedRuleCodes": [],
+      "citationRefs": [
+        "opq-activities-hub",
+        "opq-nouveautes-pl67",
+        "opq-resume-medecins"
+      ]
+    },
+    {
+      "id": "prescription-probleme-sante-courant",
+      "category": "prescription",
+      "status": "authorized",
+      "title": {
+        "fr": "Prescription pour un problème de santé courant",
+        "en": "Prescribing for a common health problem"
+      },
+      "summary": {
+        "fr": "Sans diagnostic préalable d'un autre professionnel, le pharmacien peut prescrire pour un problème qui réunit tous les critères suivants : prévalence élevée, signes et symptômes typiques et faciles à évaluer, évolution favorable avec un traitement limité dans le temps, faible risque de détérioration à court terme et faible risque de préjudice. La réglementation ne prévoit pas de liste fermée.",
+        "en": "Without a prior diagnosis by another professional, the pharmacist may prescribe for a problem meeting all of: high prevalence, typical and easily assessed signs and symptoms, favourable course with time-limited treatment, low short-term deterioration risk, and low harm risk. The regulation sets no closed list."
+      },
+      "legalBasis": {
+        "fr": "Loi sur la pharmacie et règlement — prescription autonome d'un médicament d'annexe I, en vente libre ou hors annexes (projet de loi 67)",
+        "en": "Pharmacy Act and regulation — autonomous prescribing of a Schedule I, over-the-counter, or unscheduled drug (Bill 67)"
+      },
+      "conditions": [
+        {
+          "fr": "Vérifier chacun des critères du problème de santé courant avant de prescrire.",
+          "en": "Verify every common-health-problem criterion before prescribing."
+        },
+        {
+          "fr": "Confirmer que la situation relève des compétences et du contexte organisationnel du pharmacien.",
+          "en": "Confirm the situation falls within the pharmacist's competence and organizational context."
+        },
+        {
+          "fr": "La prescription peut viser un médicament d'annexe I, un produit en vente libre ou hors annexes, ainsi que les fournitures et équipements nécessaires à l'usage approprié.",
+          "en": "Prescribing may target a Schedule I drug, an over-the-counter or unscheduled product, and supplies or equipment needed for appropriate use."
+        }
+      ],
+      "exclusions": [
+        {
+          "fr": "Le pharmacien ne peut pas prescrire une substance désignée (stupéfiant, drogue contrôlée, substance ciblée).",
+          "en": "The pharmacist cannot prescribe a designated substance (narcotic, controlled drug, targeted substance)."
+        },
+        {
+          "fr": "Le pharmacien ne peut pas prescrire un produit fabriqué par une société où il détient un intérêt, direct ou indirect.",
+          "en": "Prescribing a drug made by a company in which the pharmacist has a direct or indirect interest is prohibited."
+        },
+        {
+          "fr": "Un problème ne réunissant pas tous les critères n'entre pas dans cette activité.",
+          "en": "A problem that does not meet every criterion falls outside this activity."
+        }
+      ],
+      "documentation": [
+        {
+          "fr": "Documenter l'évaluation, les critères retenus, la décision et le plan de suivi.",
+          "en": "Document the assessment, criteria met, decision, and follow-up plan."
+        }
+      ],
+      "relatedProtocolIds": [
+        "pl67-pharyngite-streptocoque",
+        "pl67-sinusite-bacterienne-aigue",
+        "pl67-conjonctivite-bacterienne",
+        "pl67-impetigo",
+        "pl67-onychomycose",
+        "pl67-douleur-legere-a-moderee",
+        "pl41-infection-urinaire-femme"
+      ],
+      "relatedBillingActIds": [
+        "probleme-sante-courant-evaluation",
+        "probleme-sante-courant-evaluation-majoree"
+      ],
+      "relatedRuleCodes": [
+        "Règle 30"
+      ],
+      "citationRefs": [
+        "opq-guide-prescription",
+        "opq-nouveautes-pl67",
+        "opq-resume-medecins",
+        "opq-resume-professionnels"
+      ]
+    },
+    {
+      "id": "prescription-maladie-chronique",
+      "category": "prescription",
+      "status": "authorized",
+      "title": {
+        "fr": "Prescription pour une maladie chronique diagnostiquée",
+        "en": "Prescribing for a diagnosed chronic disease"
+      },
+      "summary": {
+        "fr": "Chez un patient dont une maladie chronique a été diagnostiquée par un médecin ou une IPS, le pharmacien peut amorcer, ajuster ou cesser un médicament de façon autonome si l'état présente un faible risque de détérioration à court terme. La réglementation ne fixe pas de liste de maladies.",
+        "en": "For a patient whose chronic disease was diagnosed by a physician or nurse practitioner, the pharmacist may autonomously initiate, adjust, or discontinue a drug when the condition carries low short-term deterioration risk. The regulation sets no disease list."
+      },
+      "legalBasis": {
+        "fr": "Loi sur la pharmacie et règlement — prescription pour maladie chronique diagnostiquée (projet de loi 67)",
+        "en": "Pharmacy Act and regulation — prescribing for a diagnosed chronic disease (Bill 67)"
+      },
+      "conditions": [
+        {
+          "fr": "Confirmer que le diagnostic a été posé par un professionnel habilité à diagnostiquer et à prescrire.",
+          "en": "Confirm the diagnosis was made by a professional authorized to diagnose and prescribe."
+        },
+        {
+          "fr": "Vérifier le faible risque de détérioration à court terme et la cohérence avec le suivi en cours.",
+          "en": "Verify low short-term deterioration risk and consistency with the existing follow-up."
+        },
+        {
+          "fr": "Consulter le dossier de santé Québec pour repérer les ajouts ou ajustements récents d'autres prescripteurs.",
+          "en": "Check the Quebec health record for recent additions or adjustments by other prescribers."
+        }
+      ],
+      "exclusions": [
+        {
+          "fr": "Une maladie non diagnostiquée par un professionnel habilité ne peut pas être traitée par cette voie.",
+          "en": "A disease not diagnosed by an authorized professional cannot be treated through this pathway."
+        },
+        {
+          "fr": "Les substances désignées ne peuvent pas être prescrites par le pharmacien.",
+          "en": "Designated substances cannot be prescribed by the pharmacist."
+        }
+      ],
+      "documentation": [
+        {
+          "fr": "Consigner le diagnostic de référence, la cible thérapeutique, l'ajustement et le suivi prévu.",
+          "en": "Record the reference diagnosis, therapeutic target, adjustment, and planned follow-up."
+        }
+      ],
+      "relatedProtocolIds": [
+        "chronic-hypertension-arterielle",
+        "chronic-diabete-type-2",
+        "chronic-dyslipidemie",
+        "chronic-mpoc",
+        "chronic-asthme",
+        "chronic-migraine",
+        "chronic-hypothyroidie",
+        "chronic-anticoagulotherapie"
+      ],
+      "relatedBillingActIds": [
+        "prescription-maladie-chronique",
+        "prise-en-charge-chronique-initiale",
+        "ajustement-therapie"
+      ],
+      "relatedRuleCodes": [
+        "Règle 32",
+        "Règle 38"
+      ],
+      "citationRefs": [
+        "opq-guide-prescription",
+        "opq-resume-medecins",
+        "opq-nouveautes-pl67"
+      ]
+    },
+    {
+      "id": "prescription-preventive",
+      "category": "prescription",
+      "status": "authorized",
+      "title": {
+        "fr": "Prescription à titre préventif",
+        "en": "Preventive prescribing"
+      },
+      "summary": {
+        "fr": "Le pharmacien peut prescrire pour prévenir l'apparition de maladies, de conditions de santé (par exemple une grossesse non désirée) ou de signes et symptômes (par exemple des nausées). La prévention s'adresse à des personnes à risque, avant l'apparition du problème; aucune liste réglementaire n'est imposée.",
+        "en": "The pharmacist may prescribe to prevent disease, health conditions (for example an unwanted pregnancy), or signs and symptoms (for example nausea). Prevention targets at-risk people before the problem appears; no regulatory list is imposed."
+      },
+      "legalBasis": {
+        "fr": "Loi sur la pharmacie et règlement — prescription à titre préventif (projet de loi 67)",
+        "en": "Pharmacy Act and regulation — preventive prescribing (Bill 67)"
+      },
+      "conditions": [
+        {
+          "fr": "Établir la présence de facteurs de risque et l'absence du problème à prévenir.",
+          "en": "Establish risk factors and the absence of the problem being prevented."
+        },
+        {
+          "fr": "Vérifier les contre-indications, les interactions et le calendrier applicable (par exemple le protocole d'immunisation).",
+          "en": "Check contraindications, interactions, and the applicable schedule (for example the immunization protocol)."
+        }
+      ],
+      "exclusions": [
+        {
+          "fr": "La prescription d'une substance désignée demeure interdite.",
+          "en": "Prescribing a designated substance remains prohibited."
+        }
+      ],
+      "documentation": [
+        {
+          "fr": "Noter le risque visé, le produit prescrit, les vérifications et la date de rappel.",
+          "en": "Record the targeted risk, product prescribed, checks performed, and recall date."
+        }
+      ],
+      "relatedProtocolIds": [
+        "pl41-contraception-hormonale",
+        "pl41-contraception-orale-urgence",
+        "pl41-cessation-tabagique",
+        "pl41-supplementation-vitaminique-perinatalite",
+        "pl41-prophylaxie-paludisme",
+        "pl31-influenza-prophylaxie-contacts",
+        "pl67-prophylaxie-pre-exposition-vih"
+      ],
+      "relatedBillingActIds": [
+        "prescription-preventive"
+      ],
+      "relatedRuleCodes": [
+        "Règle 31"
+      ],
+      "citationRefs": [
+        "opq-guide-prescription",
+        "opq-nouveautes-pl67",
+        "opq-resume-medecins"
+      ]
+    },
+    {
+      "id": "pharmacotherapie-avancee",
+      "category": "prescription",
+      "status": "authorized-future",
+      "title": {
+        "fr": "Prescription en pharmacothérapie avancée (attestation)",
+        "en": "Advanced pharmacotherapy prescribing (attestation)"
+      },
+      "summary": {
+        "fr": "Lorsque le règlement créant l'attestation de formation en pharmacothérapie avancée entrera en vigueur, les détenteurs de cette attestation délivrée par l'Ordre pourront prescrire dans les situations déjà permises, pour traiter une maladie diagnostiquée par un professionnel habilité, et pour un problème fréquent à signes typiques évoluant favorablement avec un traitement limité dans le temps.",
+        "en": "Once the regulation creating the advanced pharmacotherapy training attestation is in force, holders of that Order-issued attestation may prescribe in the already permitted situations, to treat a disease diagnosed by an authorized professional, and for a frequent problem with typical signs that resolves with time-limited treatment."
+      },
+      "legalBasis": {
+        "fr": "Règlement à venir sur l'attestation de formation en pharmacothérapie avancée (maîtrise)",
+        "en": "Upcoming regulation on the advanced pharmacotherapy training attestation (master's level)"
+      },
+      "conditions": [
+        {
+          "fr": "Détenir l'attestation délivrée par l'Ordre et respecter les conditions du règlement en vigueur.",
+          "en": "Hold the Order-issued attestation and meet the conditions of the regulation in force."
+        }
+      ],
+      "exclusions": [
+        {
+          "fr": "L'activité n'est pas disponible avant l'entrée en vigueur du règlement.",
+          "en": "The activity is not available before the regulation comes into force."
+        }
+      ],
+      "documentation": [],
+      "relatedProtocolIds": [],
+      "relatedBillingActIds": [],
+      "relatedRuleCodes": [],
+      "citationRefs": [
+        "opq-nouveautes-pl67"
+      ]
+    },
+    {
+      "id": "substitution-denomination-commune",
+      "category": "substitution",
+      "status": "authorized",
+      "title": {
+        "fr": "Substitution de dénomination commune (générique, biosimilaire)",
+        "en": "Common-denomination substitution (generic, biosimilar)"
+      },
+      "summary": {
+        "fr": "Si la situation du patient le requiert et avec son consentement, le pharmacien peut substituer un produit de même dénomination commune malgré une mention « ne pas substituer » du prescripteur. La démarche doit objectiver l'absence d'enjeu clinique qui justifiait cette mention; en cas de doute, communiquer avec le prescripteur.",
+        "en": "If the patient's situation requires it and with consent, the pharmacist may substitute a product of the same common denomination despite a prescriber's do-not-substitute note. The process must establish that no clinical issue justified the note; when in doubt, contact the prescriber."
+      },
+      "legalBasis": {
+        "fr": "Loi sur la pharmacie et règlement — substitution de dénomination commune (projet de loi 67)",
+        "en": "Pharmacy Act and regulation — common-denomination substitution (Bill 67)"
+      },
+      "conditions": [
+        {
+          "fr": "Obtenir le consentement du patient.",
+          "en": "Obtain the patient's consent."
+        },
+        {
+          "fr": "Documenter la situation qui requiert la substitution et l'absence d'enjeu clinique.",
+          "en": "Document the situation requiring substitution and the absence of a clinical issue."
+        }
+      ],
+      "exclusions": [
+        {
+          "fr": "La substitution ne doit pas compromettre la réponse clinique attendue ni l'observance.",
+          "en": "The substitution must not compromise the expected clinical response or adherence."
+        }
+      ],
+      "documentation": [
+        {
+          "fr": "Consigner le consentement, le motif, le produit substitué et l'information au prescripteur.",
+          "en": "Record consent, reason, substituted product, and information to the prescriber."
+        }
+      ],
+      "relatedProtocolIds": [
+        "chronic-hypothyroidie"
+      ],
+      "relatedBillingActIds": [],
+      "relatedRuleCodes": [],
+      "citationRefs": [
+        "opq-guide-substitution",
+        "opq-nouveautes-pl67"
+      ]
+    },
+    {
+      "id": "substitution-therapeutique",
+      "category": "substitution",
+      "status": "authorized",
+      "title": {
+        "fr": "Substitution thérapeutique",
+        "en": "Therapeutic substitution"
+      },
+      "summary": {
+        "fr": "Le pharmacien peut remplacer un médicament prescrit par un autre dans des contextes définis : effet indésirable avec prescripteur non joignable, produit non couvert par l'assureur (remplacement par un médicament inscrit), rupture d'approvisionnement, problème d'administration, retrait du marché ou indisponibilité dans l'établissement. Depuis le 1er octobre 2026, la substitution de substances désignées est encadrée par la réglementation fédérale.",
+        "en": "The pharmacist may replace a prescribed drug in defined contexts: adverse effect with an unreachable prescriber, product not covered by the insurer (replacement with a listed drug), supply shortage, administration problem, market withdrawal, or unavailability in the institution. Since October 1, 2026, designated-substance substitution is governed by federal regulation."
+      },
+      "legalBasis": {
+        "fr": "Loi sur la pharmacie et règlement — substitution thérapeutique (projet de loi 67); réglementation fédérale pour les substances désignées",
+        "en": "Pharmacy Act and regulation — therapeutic substitution (Bill 67); federal regulation for designated substances"
+      },
+      "conditions": [
+        {
+          "fr": "Établir le contexte clinique ou d'approvisionnement qui justifie le remplacement.",
+          "en": "Establish the clinical or supply context justifying the replacement."
+        },
+        {
+          "fr": "Respecter une équivalence clinique et ne pas dépasser la quantité prescrite.",
+          "en": "Respect clinical equivalence and do not exceed the prescribed quantity."
+        }
+      ],
+      "exclusions": [
+        {
+          "fr": "Un remplacement par un produit de même dénomination commune relève de l'autre activité de substitution.",
+          "en": "Replacement with the same common denomination falls under the other substitution activity."
+        },
+        {
+          "fr": "La substitution ne peut pas servir à contourner une contre-indication clinique.",
+          "en": "Substitution cannot be used to bypass a clinical contraindication."
+        }
+      ],
+      "documentation": [
+        {
+          "fr": "Consigner le contexte, la décision, le produit substitué et les communications.",
+          "en": "Record the context, decision, substituted product, and communications."
+        }
+      ],
+      "relatedProtocolIds": [
+        "chronic-asthme",
+        "chronic-mpoc"
+      ],
+      "relatedBillingActIds": [
+        "substitution-therapeutique",
+        "substitution-motif-financier"
+      ],
+      "relatedRuleCodes": [],
+      "citationRefs": [
+        "opq-guide-substitution",
+        "opq-nouveautes-pl67",
+        "opq-resume-professionnels"
+      ]
+    },
+    {
+      "id": "administration-medicament",
+      "category": "administration",
+      "status": "authorized-with-training",
+      "title": {
+        "fr": "Administration d'un médicament ou d'un vaccin",
+        "en": "Medication or vaccine administration"
+      },
+      "summary": {
+        "fr": "Après avoir réussi les formations exigées, le pharmacien peut administrer un médicament par plusieurs voies (orale, topique, injection sous-cutanée, intradermique ou intramusculaire, nasale, rectale, otique, ophtalmique, transdermique, inhalation) pour traiter, démontrer, vacciner ou en urgence. L'âge du patient, vaccins compris, ne constitue plus une limite.",
+        "en": "With the required training, the pharmacist administers a drug by oral, topical, subcutaneous, intranasal, rectal, otic, ophthalmic, transdermal, intradermal, intramuscular, or inhaled route, for treatment, demonstration, vaccination, or emergency purposes. The age limit was removed, including for vaccines."
+      },
+      "legalBasis": {
+        "fr": "Loi sur la pharmacie et règlement — administration (projet de loi 67); exemption fédérale pour les substances désignées",
+        "en": "Pharmacy Act and regulation — administration (Bill 67); federal exemption for designated substances"
+      },
+      "conditions": [
+        {
+          "fr": "Détenir la formation requise, notamment pour la vaccination.",
+          "en": "Hold the required training, notably for vaccination."
+        },
+        {
+          "fr": "Administrer sur ordonnance pour un traitement; les fins de démonstration, de vaccination et d'urgence sont aussi permises.",
+          "en": "Administer on prescription for treatment; demonstration, vaccination, and emergency purposes are also permitted."
+        }
+      ],
+      "exclusions": [
+        {
+          "fr": "L'administration d'une substance désignée ne peut pas être déléguée à un technicien ni à un assistant technique.",
+          "en": "Administration of a designated substance cannot be delegated to a technician or technical assistant."
+        }
+      ],
+      "documentation": [
+        {
+          "fr": "Noter le produit, la voie, la dose, le site, la tolérance et l'enseignement donné.",
+          "en": "Record the product, route, dose, site, tolerance, and teaching provided."
+        }
+      ],
+      "relatedProtocolIds": [
+        "pl31-influenza-traitement-risque",
+        "pl31-salbutamol-urgence",
+        "pl41-prophylaxie-antibiotique-valve"
+      ],
+      "relatedBillingActIds": [
+        "administration-traitement-stylo",
+        "administration-traitement-hors-stylo",
+        "administration-demonstration-usage",
+        "administration-vaccination-pharmacien",
+        "administration-vaccination-autre-employe",
+        "administration-urgence"
+      ],
+      "relatedRuleCodes": [
+        "Règle 36",
+        "Règle 42"
+      ],
+      "citationRefs": [
+        "opq-guide-vaccination",
+        "opq-nouveautes-pl67",
+        "opq-resume-medecins"
+      ]
+    },
+    {
+      "id": "prescription-tests",
+      "category": "testing",
+      "status": "authorized",
+      "title": {
+        "fr": "Prescription et interprétation de tests",
+        "en": "Ordering and interpreting tests"
+      },
+      "summary": {
+        "fr": "Le pharmacien peut prescrire des analyses de laboratoire ou des mesures cliniques, notamment pour vérifier l'efficacité et la sécurité des médicaments ou pour dépister certaines maladies, puis interpréter les résultats et communiquer avec le responsable du suivi clinique lorsque la situation le requiert.",
+        "en": "The pharmacist may order laboratory tests or clinical measurements, notably to verify drug efficacy and safety or to screen for certain diseases, then interpret the results and contact the clinical follow-up lead when required."
+      },
+      "legalBasis": {
+        "fr": "Loi sur la pharmacie — prescription et interprétation de tests (champ d'exercice actualisé)",
+        "en": "Pharmacy Act — ordering and interpreting tests (updated scope of practice)"
+      },
+      "conditions": [
+        {
+          "fr": "Justifier le test par un objectif de surveillance, de dépistage ou d'évaluation clinique.",
+          "en": "Justify the test by a monitoring, screening, or clinical assessment objective."
+        },
+        {
+          "fr": "Interpréter le résultat et planifier la conduite qui en découle.",
+          "en": "Interpret the result and plan the resulting action."
+        }
+      ],
+      "exclusions": [
+        {
+          "fr": "La prescription et l'interprétation de tests ne génèrent pas d'honoraire; la réalisation d'un test hors prise en charge peut être facturée au prix usuel et coutumier.",
+          "en": "Ordering and interpreting tests generates no fee; performing a test outside chronic management may be charged at the usual and customary price."
+        }
+      ],
+      "documentation": [
+        {
+          "fr": "Consigner l'indication, le résultat, l'interprétation et les communications.",
+          "en": "Record the indication, result, interpretation, and communications."
+        }
+      ],
+      "relatedProtocolIds": [
+        "pl31-strep-test-prelevement",
+        "chronic-diabete-type-2",
+        "chronic-hypothyroidie"
+      ],
+      "relatedBillingActIds": [
+        "laboratoire-prescription-analyse",
+        "laboratoire-realisation-test-puc"
+      ],
+      "relatedRuleCodes": [],
+      "citationRefs": [
+        "opq-activities-hub",
+        "opq-resume-medecins"
+      ]
+    },
+    {
+      "id": "suivi-therapie",
+      "category": "therapy-management",
+      "status": "authorized",
+      "title": {
+        "fr": "Suivi et gestion de la thérapie médicamenteuse",
+        "en": "Medication therapy management"
+      },
+      "summary": {
+        "fr": "Le pharmacien surveille la thérapie et peut l'amorcer, l'ajuster ou la cesser. Ces activités, déjà reconnues, s'exercent dans le respect des conditions propres à chaque contexte de prescription et des règles de collaboration.",
+        "en": "The pharmacist monitors therapy and may initiate, adjust, or discontinue it. These already-recognized activities are performed within the conditions specific to each prescribing context and collaboration rules."
+      },
+      "legalBasis": {
+        "fr": "Loi sur la pharmacie — suivi et gestion de la thérapie médicamenteuse",
+        "en": "Pharmacy Act — medication therapy monitoring and management"
+      },
+      "conditions": [
+        {
+          "fr": "Fonder chaque ajustement sur une évaluation clinique documentée.",
+          "en": "Base each adjustment on a documented clinical assessment."
+        }
+      ],
+      "exclusions": [],
+      "documentation": [
+        {
+          "fr": "Consigner la situation, l'ajustement, la cible et le suivi.",
+          "en": "Record the situation, adjustment, target, and follow-up."
+        }
+      ],
+      "relatedProtocolIds": [
+        "chronic-hypertension-arterielle",
+        "chronic-diabete-type-2"
+      ],
+      "relatedBillingActIds": [
+        "ajustement-therapie",
+        "prise-en-charge-chronique-suivi"
+      ],
+      "relatedRuleCodes": [
+        "Règle 32",
+        "Règle 38"
+      ],
+      "citationRefs": [
+        "opq-activities-hub",
+        "opq-resume-professionnels"
+      ]
+    },
+    {
+      "id": "opinion-pharmaceutique",
+      "category": "opinion",
+      "status": "authorized",
+      "title": {
+        "fr": "Opinion pharmaceutique",
+        "en": "Pharmacist opinion"
+      },
+      "summary": {
+        "fr": "Le pharmacien peut émettre une opinion pharmaceutique, notamment une recommandation écrite visant l'amorce d'un médicament inscrit. L'opinion est transmise au prescripteur et consignée au dossier.",
+        "en": "The pharmacist may issue a pharmacist opinion, notably a written recommendation supporting initiation of a listed drug. The opinion is sent to the prescriber and recorded."
+      },
+      "legalBasis": {
+        "fr": "Loi sur la pharmacie — opinion pharmaceutique",
+        "en": "Pharmacy Act — pharmacist opinion"
+      },
+      "conditions": [
+        {
+          "fr": "Fonder l'opinion sur une évaluation clinique et des sources vérifiables.",
+          "en": "Base the opinion on a clinical assessment and verifiable sources."
+        }
+      ],
+      "exclusions": [
+        {
+          "fr": "L'opinion n'est pas facturable dans certains contextes (par exemple post-hospitalisation ou demande de consultation).",
+          "en": "The opinion is not billable in certain contexts (for example post-hospitalization or a consultation request)."
+        }
+      ],
+      "documentation": [
+        {
+          "fr": "Transmettre l'opinion par écrit et en conserver une copie au dossier.",
+          "en": "Send the opinion in writing and keep a copy in the record."
+        }
+      ],
+      "relatedProtocolIds": [],
+      "relatedBillingActIds": [
+        "opinion-pharmaceutique"
+      ],
+      "relatedRuleCodes": [
+        "Règle 10"
+      ],
+      "citationRefs": [
+        "opq-activities-hub",
+        "opq-resume-professionnels"
+      ]
+    },
+    {
+      "id": "delegation",
+      "category": "delegation",
+      "status": "authorized",
+      "title": {
+        "fr": "Délégation d'activités et de tâches",
+        "en": "Delegation of activities and tasks"
+      },
+      "summary": {
+        "fr": "Le pharmacien peut déléguer certaines activités réservées à un assistant technique, à un technicien ou à un étudiant, et confier des tâches de nature technique au personnel, à condition de respecter le règlement, de vérifier la formation et les compétences, de mettre en place des mesures de contrôle, de rester disponible pour intervenir et d'assurer la traçabilité.",
+        "en": "The pharmacist may delegate certain reserved activities to a technical assistant, technician, or student, and entrust technical tasks to staff, provided the regulation is respected, training and competence are verified, controls are in place, the pharmacist remains available to intervene, and traceability is ensured."
+      },
+      "legalBasis": {
+        "fr": "Loi sur la pharmacie et règlement encadrant les activités qu'un assistant technique, un technicien ou un candidat au permis peut exercer",
+        "en": "Pharmacy Act and regulation on professional activities that may be performed by a technical assistant, technician, or permit candidate"
+      },
+      "conditions": [
+        {
+          "fr": "Mettre en place une procédure écrite de délégation et de surveillance.",
+          "en": "Establish a written delegation and supervision procedure."
+        },
+        {
+          "fr": "Vérifier la formation, les compétences et l'expérience de la personne.",
+          "en": "Verify the person's training, competence, and experience."
+        },
+        {
+          "fr": "Prévoir des mesures de contrôle et rester disponible pour intervenir rapidement.",
+          "en": "Provide controls and remain available to intervene promptly."
+        },
+        {
+          "fr": "Assurer la traçabilité de l'activité ou de la tâche déléguée.",
+          "en": "Ensure traceability of the delegated activity or task."
+        }
+      ],
+      "exclusions": [
+        {
+          "fr": "L'administration d'une substance désignée ne peut pas être déléguée à un TP ni à un ATP.",
+          "en": "Administration of a designated substance cannot be delegated to a technician or technical assistant."
+        }
+      ],
+      "documentation": [
+        {
+          "fr": "Tenir la procédure, les preuves de formation et les traces des activités déléguées.",
+          "en": "Keep the procedure, training evidence, and records of delegated activities."
+        }
+      ],
+      "relatedProtocolIds": [],
+      "relatedBillingActIds": [],
+      "relatedRuleCodes": [],
+      "citationRefs": [
+        "opq-guide-delegation",
+        "opq-activities-hub"
+      ]
+    },
+    {
+      "id": "validation-ordonnance-mavo",
+      "category": "oncology-validation",
+      "status": "authorized",
+      "title": {
+        "fr": "Validation d'une ordonnance de thérapie anticancéreuse orale (MAVO)",
+        "en": "Oral anticancer therapy prescription validation (MAVO)"
+      },
+      "summary": {
+        "fr": "L'Ordre propose une liste de vérification pour valider une ordonnance de MAVO : identité par deux indicateurs, poids et taille, allergies, diagnostic, nouveau traitement ou poursuite, toxicité du cycle précédent, obstacles à l'adhésion, conformité au protocole, posologie et intervalles, ajustements selon le poids, la surface corporelle, la fonction rénale, le bilan hépatique et la myélosuppression.",
+        "en": "The Order provides a checklist to validate an oral anticancer prescription: two-identifier identity check, weight and height, allergies, diagnosis, new versus continued treatment, prior-cycle toxicity, adherence barriers, protocol conformity, dose and intervals, and adjustments for weight, body surface area, renal function, liver tests, and myelosuppression."
+      },
+      "legalBasis": {
+        "fr": "Loi sur la pharmacie — validation de l'ordonnance et usage approprié des médicaments",
+        "en": "Pharmacy Act — prescription validation and appropriate medication use"
+      },
+      "conditions": [
+        {
+          "fr": "Compléter la liste de vérification avant la délivrance et documenter les écarts.",
+          "en": "Complete the checklist before dispensing and document any discrepancies."
+        },
+        {
+          "fr": "Valider les ajustements de dose avec le prescripteur lorsque la situation l'exige.",
+          "en": "Confirm dose adjustments with the prescriber when required."
+        }
+      ],
+      "exclusions": [],
+      "documentation": [
+        {
+          "fr": "Conserver la liste de vérification complétée et les interventions réalisées.",
+          "en": "Keep the completed checklist and the interventions performed."
+        }
+      ],
+      "relatedProtocolIds": [],
+      "relatedBillingActIds": [
+        "oncologie-initiale",
+        "oncologie-suivi"
+      ],
+      "relatedRuleCodes": [],
+      "citationRefs": [
+        "opq-outil-mavo"
+      ]
+    }
+  ]
+}

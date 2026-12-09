@@ -32,6 +32,8 @@ import {
   getGuideline,
   listBillingActs,
   getBillingAct,
+  listProfessionalActivities,
+  getProfessionalActivity,
   searchClinicalKnowledge,
   listPharmasoinsProtocols,
   listDecisionTrees,
@@ -185,6 +187,8 @@ const READ_TOOLS = [
   "get_guideline",
   "list_billing_acts",
   "get_billing_act",
+  "list_professional_activities",
+  "get_professional_activity",
   "list_decision_trees",
   "get_decision_tree",
   "semantic_clinical_search",
@@ -344,6 +348,26 @@ function mountTools(server, { owner = false, access = owner ? "owner-staging" : 
     },
   }, async (input) => readCatalog(async () => (await getBillingAct(input.id, input)) || { error: "Billing act not found", id: input.id }));
 
+  server.registerTool("list_professional_activities", {
+    description: "List or search the clean-room Quebec professional-activities framework (assessment, specimen collection, prolongation, prescribing for common conditions, chronic disease, or prevention, substitution, administration, testing, therapy management, opinion, delegation, oral anticancer validation) with legal basis, status, conditions, exclusions, and documentation. Automatically curated and not human verified; verify the Pharmacy Act, its regulations, and the Order's guides before acting.",
+    inputSchema: {
+      query: z.string().max(300).optional(),
+      category: z.string().max(80).optional(),
+      status: z.enum(["authorized", "authorized-with-training", "authorized-future", "restricted", "not-authorized"]).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+      offset: z.number().int().min(0).max(5000).optional(),
+      language: z.enum(["fr", "en"]).optional(),
+    },
+  }, async (input) => readCatalog(() => listProfessionalActivities(input)));
+
+  server.registerTool("get_professional_activity", {
+    description: "Retrieve one professional activity by identifier: legal basis, status, conditions, exclusions, documentation, related protocol and fee-schedule acts, and the Order's citations. Automatically curated; not human verified. Presence of an activity does not authorize it in a given situation.",
+    inputSchema: {
+      id: z.string().min(2).max(200),
+      language: z.enum(["fr", "en"]).optional(),
+    },
+  }, async (input) => readCatalog(async () => (await getProfessionalActivity(input.id, input)) || { error: "Professional activity not found", id: input.id }));
+
   server.registerTool("list_decision_trees", {
     description: "List structured Bill 67 / RAMQ clinical billing decision trees in the pharmasoins DKG context graph (Règles 30, 31, 32, 38, 10 and cessation pathways). Decision-tree data is automatically curated; not human verified and requires pharmacist verification at use time. Zero patient data.",
     inputSchema: {
@@ -499,6 +523,17 @@ const BILLING_QUERY_SCHEMA = z.object({
   category: z.string().max(80).optional(),
   legalInstrument: z.enum(["lam", "rgam"]).optional(),
   claimability: z.enum(["claimable", "verify-criteria", "non-claimable"]).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  offset: z.coerce.number().int().min(0).max(5000).optional(),
+  language: z.enum(["fr", "en"]).optional(),
+});
+
+const ACTIVITIES_QUERY_SCHEMA = z.object({
+  id: z.string().trim().min(2).max(200).optional(),
+  q: z.string().max(300).optional(),
+  query: z.string().max(300).optional(),
+  category: z.string().max(80).optional(),
+  status: z.enum(["authorized", "authorized-with-training", "authorized-future", "restricted", "not-authorized"]).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
   offset: z.coerce.number().int().min(0).max(5000).optional(),
   language: z.enum(["fr", "en"]).optional(),
@@ -716,6 +751,46 @@ function createApp() {
       });
       if (result.found === false) {
         res.status(404).json({ error: "Billing act not found" });
+        return;
+      }
+      res.json(result);
+    } catch (err) {
+      sendApiError(res, err);
+    }
+  });
+  app.get("/api/activities", async (req, res) => {
+    const auth = authorizeRead(req, res, { readerTok, ownerTok });
+    if (!auth) return;
+    res.set({ "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+    const parsed = ACTIVITIES_QUERY_SCHEMA.safeParse(req.query ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid request parameters" });
+      return;
+    }
+    const input = parsed.data;
+    try {
+      const language = input.language ?? "fr";
+      const result = await authStore.run({ key: clientKey(req, auth.token) }, async () => {
+        const release = takeSlot();
+        try {
+          if (input.id) {
+            const activity = await getProfessionalActivity(input.id, { language });
+            return activity ? { found: true, ...activity } : { found: false };
+          }
+          return await listProfessionalActivities({
+            query: input.q ?? input.query ?? "",
+            category: input.category ?? "",
+            status: input.status ?? "",
+            limit: input.limit,
+            offset: input.offset,
+            language,
+          });
+        } finally {
+          release();
+        }
+      });
+      if (result.found === false) {
+        res.status(404).json({ error: "Professional activity not found" });
         return;
       }
       res.json(result);

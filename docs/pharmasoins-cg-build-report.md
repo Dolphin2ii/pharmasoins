@@ -220,7 +220,27 @@ Coverage: prolongation (≤30 d / >30 d), therapeutic substitution and financial
 
 ---
 
-## 8. Next Actions Before Merge & Clinical Sign-Off
+## 8. Professional Activities Framework (Clean-Room)
+
+A third clean-room asset captures the **scope of practice** expanded by Bill 67, reconstructed from the Order's public professional-activity hub and nine practice documents (157 pages) without reproducing them. It is published as `ps:ProfessionalActivities` + `ps:ProfessionalActivity` in `pharmasoins`.
+
+| Item | Value |
+|---|---|
+| File | [`protocols/activities/quebec-pharmacist-activities.json`](protocols/activities/quebec-pharmacist-activities.json) |
+| Activities | 15 across 10 categories |
+| Status split | 13 `authorized`, 1 `authorized-with-training`, 1 `authorized-future` |
+| Citations | 10 Order documents (hub + guides + summaries + MAVO tool) |
+| DKG triples | 574 (`activities-quebec-pharmacist-activities`) |
+
+Coverage: clinical assessment; pharyngeal and beyond-nasal-vestibule specimen collection; prescription prolongation; prescribing for a common condition (FIERR criteria), a diagnosed chronic disease, and prevention; future advanced-pharmacotherapy attestation; common-denomination and therapeutic substitution; medication and vaccine administration (routes, training, no age limit); test ordering and interpretation; therapy management; pharmacist opinion; delegation; oral anticancer prescription validation.
+
+Each activity states its legal basis, conditions, exclusions, documentation, related protocol and fee-schedule acts, and the Order citations. The source expressly allows partial reproduction with source mention; only short factual statements and citations are stored.
+
+**Verification:** `validate-protocols.mjs` (1 activity document, 0 errors); `audit-activities.mjs` clean-room audit at 12-word shingles against the nine-document corpus (**0 overlap**), with cross-checks that every related protocol and fee act exists.
+
+---
+
+## 9. Next Actions Before Merge & Clinical Sign-Off
 
 1. **Pharmacist Clinical Sign-Off Packets (All `55` Conditions Across 4 Review Packets):**
    - **Wave 1 (`PL 67`, 10 conditions):** [`docs/signoff-wave1-pl67.md`](signoff-wave1-pl67.md)

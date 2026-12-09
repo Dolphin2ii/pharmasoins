@@ -12,6 +12,7 @@ const catalogEntriesCache = new Map();
 const decisionTreeIndexCache = new Map();
 const guidelineIndexCache = new Map();
 const billingIndexCache = new Map();
+const activitiesIndexCache = new Map();
 
 export function clearPharmasoinsGraphCache() {
   protocolIndexCache.clear();
@@ -53,6 +54,7 @@ const PROTOCOL_BASE_PREFIX = "https://pharmasoins.ca/ka/protocol/";
 const DECISION_TREE_BASE_PREFIX = "https://pharmasoins.ca/ka/decision-tree/";
 const GUIDELINE_BASE_PREFIX = "https://pharmasoins.ca/ka/guideline/";
 const BILLING_BASE_PREFIX = "https://pharmasoins.ca/ka/billing/";
+const ACTIVITIES_BASE_PREFIX = "https://pharmasoins.ca/ka/activities/";
 const BILLING_SCHEDULE_ID = "quebec-pharmacy-fee-schedule";
 const GUIDELINE_SECTIONS = new Set([
   "all",
@@ -1468,6 +1470,227 @@ SELECT ?act WHERE {
   };
 }
 
+const ACTIVITY_LIST_PREDICATES = { condition: "conditions", exclusion: "exclusions", documentation: "documentation" };
+
+async function fetchActivitiesIndex({ graphId, language = "fr", request = dkgRequest } = {}) {
+  const targetGraph = graphId || pharmasoinsGraphId();
+  const cacheKey = `${targetGraph}:${language}`;
+  if (request === dkgRequest) {
+    const hit = activitiesIndexCache.get(cacheKey);
+    if (hit && hit.expiresAt > Date.now()) return hit.data.map((entry) => ({ ...entry }));
+  }
+
+  const rows = await runSwmQuery(
+    `PREFIX ps: <${PHARMASOINS_ONTOLOGY}>
+PREFIX dcterms: <http://purl.org/dc/terms/>
+SELECT ?act ?id ?title ?summary ?category ?status ?legalBasis
+WHERE {
+  ?act a ps:ProfessionalActivity ;
+    dcterms:identifier ?id ;
+    dcterms:title ?title .
+  OPTIONAL { ?act dcterms:description ?summary }
+  OPTIONAL { ?act ps:activityCategory ?category }
+  OPTIONAL { ?act ps:activityStatus ?status }
+  OPTIONAL { ?act ps:legalBasis ?legalBasis }
+} LIMIT 200`,
+    { graphId: targetGraph, request },
+  );
+
+  const map = new Map();
+  for (const row of rows) {
+    const uri = decodeBinding(row.act);
+    const id = sanitizeSwmText(decodeBinding(row.id), 140);
+    if (!uri || !id || !SAFE_PROTOCOL_ID.test(id)) continue;
+    let rec = map.get(uri);
+    if (!rec) {
+      rec = { id, uri, category: "", status: "", summary: "", legalBasis: "" };
+      map.set(uri, rec);
+    }
+    setLocalized(rec, "title", row.title, language);
+    setLocalized(rec, "summary", row.summary, language);
+    setLocalized(rec, "legalBasis", row.legalBasis, language);
+    const category = sanitizeSwmText(decodeBinding(row.category), 80);
+    if (category) rec.category = category;
+    const status = sanitizeSwmText(decodeBinding(row.status), 60);
+    if (status) rec.status = status;
+  }
+
+  const result = [...map.values()].map(stripLoc);
+  if (request === dkgRequest && result.length > 0) {
+    activitiesIndexCache.set(cacheKey, { expiresAt: Date.now() + INDEX_CACHE_TTL_MS, data: result });
+  }
+  return result;
+}
+
+export async function listProfessionalActivities({
+  query = "",
+  category = "",
+  status = "",
+  limit = 25,
+  offset = 0,
+  language = "fr",
+  graphId,
+  request = dkgRequest,
+} = {}) {
+  const cleanQuery = assertNoPhi(query, "query");
+  const cleanCategory = assertNoPhi(category, "category");
+  const cleanStatus = assertNoPhi(status, "status");
+  const safeLimit = Math.max(1, Math.min(Number(limit) || 25, 100));
+  const safeOffset = Math.max(0, Math.min(Number(offset) || 0, 5000));
+  const targetGraph = graphId || pharmasoinsGraphId();
+
+  const index = await fetchActivitiesIndex({ graphId: targetGraph, language, request });
+  const terms = expandClinicalTerms([cleanQuery, cleanCategory, cleanStatus].filter(Boolean));
+
+  let activities = index.map((act) => {
+    const searchable = [act.id, act.title, act.summary, act.legalBasis, act.category, act.status].join(" ");
+    if (!terms.expandedTerms.length) return { ...act, score: 1, matchedTerms: [] };
+    const { score, matchedTerms } = scoreTextMatch(searchable, terms);
+    return { ...act, score, matchedTerms };
+  });
+
+  if (cleanCategory) activities = activities.filter((act) => act.category === cleanCategory);
+  if (cleanStatus) activities = activities.filter((act) => act.status === cleanStatus);
+  if (cleanQuery) activities = activities.filter((act) => act.score > 0);
+  activities.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+
+  return {
+    contextGraphId: targetGraph,
+    view: "shared-working-memory",
+    total: activities.length,
+    limit: safeLimit,
+    offset: safeOffset,
+    activities: activities.slice(safeOffset, safeOffset + safeLimit),
+    warning: PHARMASOINS_CURATION_WARNING,
+  };
+}
+
+export async function getProfessionalActivity(id, { language = "fr", graphId, request = dkgRequest } = {}) {
+  const rawId = assertNoPhi(id, "id");
+  const cleanId = rawId
+    .replace(/^https:\/\/pharmasoins\.ca\/ka\/activities\/[^#]+#activity\//u, "")
+    .replace(/^#activity\//u, "");
+  if (!SAFE_PROTOCOL_ID.test(cleanId)) throw new Error("Invalid professional activity id");
+
+  const targetGraph = graphId || pharmasoinsGraphId();
+  const resolveRows = await runSwmQuery(
+    `PREFIX ps: <${PHARMASOINS_ONTOLOGY}>
+PREFIX dcterms: <http://purl.org/dc/terms/>
+SELECT ?act WHERE {
+  ?act a ps:ProfessionalActivity ;
+    dcterms:identifier "${escapeSparqlString(cleanId)}" .
+} LIMIT 5`,
+    { graphId: targetGraph, request },
+  );
+  const baseUri = decodeBinding(resolveRows[0]?.act);
+  if (!baseUri) return null;
+  const escaped = escapeSparqlString(baseUri);
+  const rows = await runSwmQuery(
+    `SELECT ?s ?p ?o WHERE {
+  ?s ?p ?o .
+  FILTER(STR(?s) = "${escaped}" || STRSTARTS(STR(?s), "${escaped}/"))
+} LIMIT 1500`,
+    { graphId: targetGraph, request },
+  );
+
+  const activity = {
+    id: cleanId,
+    category: "",
+    status: "",
+    conditions: [],
+    exclusions: [],
+    documentation: [],
+    relatedProtocolIds: [],
+    relatedBillingActIds: [],
+    rules: [],
+    citations: [],
+  };
+  const listNodes = { condition: new Map(), exclusion: new Map(), documentation: new Map() };
+  let found = false;
+
+  const putListValue = (bucket, nodeUri, raw) => {
+    const target = listNodes[bucket];
+    if (!target) return;
+    if (!target.has(nodeUri)) target.set(nodeUri, {});
+    const lang = bindingLang(raw) || "und";
+    const val = sanitizeSwmText(decodeBinding(raw), 600);
+    if (val && !target.get(nodeUri)[lang]) target.get(nodeUri)[lang] = val;
+  };
+
+  for (const row of rows) {
+    const subject = decodeBinding(row.s);
+    const predicate = decodeBinding(row.p);
+    if (!subject || !predicate) continue;
+    if (subject === baseUri) {
+      found = true;
+      switch (predicate) {
+        case "http://purl.org/dc/terms/identifier": break;
+        case "http://purl.org/dc/terms/title": setLocalized(activity, "title", row.o, language); break;
+        case "http://purl.org/dc/terms/description": setLocalized(activity, "summary", row.o, language); break;
+        case `${PHARMASOINS_ONTOLOGY}legalBasis`: setLocalized(activity, "legalBasis", row.o, language); break;
+        case `${PHARMASOINS_ONTOLOGY}activityCategory`: activity.category = sanitizeSwmText(decodeBinding(row.o), 80) || activity.category; break;
+        case `${PHARMASOINS_ONTOLOGY}activityStatus`: activity.status = sanitizeSwmText(decodeBinding(row.o), 60) || activity.status; break;
+        case `${PHARMASOINS_ONTOLOGY}relatesToRule`: { const rule = sanitizeSwmText(decodeBinding(row.o), 40); if (rule && !activity.rules.includes(rule)) activity.rules.push(rule); break; }
+        case `${PHARMASOINS_ONTOLOGY}relatesToProtocol`: {
+          const raw = decodeBinding(row.o);
+          const pid = raw?.startsWith(PROTOCOL_BASE_PREFIX) ? decodeURIComponent(raw.slice(PROTOCOL_BASE_PREFIX.length)) : "";
+          if (pid && !activity.relatedProtocolIds.includes(pid)) activity.relatedProtocolIds.push(pid);
+          break;
+        }
+        case `${PHARMASOINS_ONTOLOGY}relatesToBillingAct`: {
+          const raw = decodeBinding(row.o);
+          const marker = "#act/";
+          const idx = raw ? raw.indexOf(marker) : -1;
+          const bid = idx >= 0 ? decodeURIComponent(raw.slice(idx + marker.length)) : "";
+          if (bid && !activity.relatedBillingActIds.includes(bid)) activity.relatedBillingActIds.push(bid);
+          break;
+        }
+        default: break;
+      }
+    } else if (subject.startsWith(`${baseUri}/`)) {
+      if (predicate !== "http://www.w3.org/2000/01/rdf-schema#label") continue;
+      const suffix = subject.slice(baseUri.length + 1);
+      const bucket = suffix.split("/")[0];
+      if (Object.prototype.hasOwnProperty.call(ACTIVITY_LIST_PREDICATES, bucket)) putListValue(bucket, subject, row.o);
+    }
+  }
+
+  if (!found) return null;
+
+  for (const [bucket, nodes] of Object.entries(listNodes)) {
+    const key = ACTIVITY_LIST_PREDICATES[bucket];
+    activity[key] = [...nodes.values()].map((v) => v[language] ?? v.fr ?? v.en ?? Object.values(v)[0]).filter(Boolean);
+  }
+
+  try {
+    const citeRows = await runSwmQuery(
+      `SELECT ?c ?authority ?title ?url ?date WHERE {
+  <${escaped}> <${PHARMASOINS_ONTOLOGY}hasCitation> ?c .
+  OPTIONAL { ?c <${PHARMASOINS_ONTOLOGY}authority> ?authority }
+  OPTIONAL { ?c <http://purl.org/dc/terms/title> ?title }
+  OPTIONAL { ?c <${PHARMASOINS_ONTOLOGY}sourceDocument> ?url }
+  OPTIONAL { ?c <${PHARMASOINS_ONTOLOGY}publishedDate> ?date }
+} LIMIT 40`,
+      { graphId: targetGraph, request },
+    );
+    activity.citations = citeRows.map((row) => ({
+      authority: sanitizeSwmText(decodeBinding(row.authority), 140) || "",
+      title: sanitizeSwmText(decodeBinding(row.title), 320) || "",
+      url: sanitizeSwmText(decodeBinding(row.url), 500) || "",
+      publishedDate: sanitizeSwmText(decodeBinding(row.date), 20) || "",
+    })).filter((c) => c.title || c.url);
+  } catch {
+    activity.citations = [];
+  }
+
+  return {
+    contextGraphId: targetGraph,
+    view: "shared-working-memory",
+    activity: stripLoc(activity),
+    warning: PHARMASOINS_CURATION_WARNING,
+  };
+}
+
 export async function getDecisionTree(id, { language = "fr", graphId, request = dkgRequest } = {}) {
   const cleanId = assertNoPhi(id, "id").replace(/^https:\/\/pharmasoins\.ca\/ka\/decision-tree\//u, "");
   if (!SAFE_PROTOCOL_ID.test(cleanId)) {
@@ -1799,6 +2022,24 @@ export async function searchClinicalKnowledge({
     }
   }
 
+  let professionalActivities = [];
+  if (terms.expandedTerms.length > 0) {
+    try {
+      const actIndex = await fetchActivitiesIndex({ graphId: targetGraph, language, request });
+      professionalActivities = actIndex
+        .map((act) => {
+          const searchable = [act.id, act.title, act.summary, act.legalBasis, act.category, act.status].join(" ");
+          const { score, matchedTerms } = scoreTextMatch(searchable, terms);
+          return { ...act, score, matchedTerms };
+        })
+        .filter((act) => act.score > 0)
+        .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
+        .slice(0, 3);
+    } catch {
+      professionalActivities = [];
+    }
+  }
+
   return {
     contextGraphId: targetGraph,
     view: "shared-working-memory",
@@ -1808,6 +2049,7 @@ export async function searchClinicalKnowledge({
     matchedGuidelines: detailedGuidelines,
     matchedDecisionTrees: detailedDecisionTrees,
     matchedBillingActs: billingActs,
+    matchedProfessionalActivities: professionalActivities,
     protocolSummaries: rankedProtocols,
     catalogReferences,
     warning: PHARMASOINS_CURATION_WARNING,
@@ -1951,10 +2193,11 @@ WHERE {
  */
 export async function listPharmasoinsTopics({ graphId, language = "fr", request = dkgRequest } = {}) {
   const targetGraph = graphId || pharmasoinsGraphId();
-  const [protocols, guidelines, billingActs, countRows] = await Promise.all([
+  const [protocols, guidelines, billingActs, professionalActivities, countRows] = await Promise.all([
     fetchProtocolIndex({ graphId: targetGraph, language, request }),
     fetchGuidelineIndex({ graphId: targetGraph, language, request }).catch(() => []),
     fetchBillingIndex({ graphId: targetGraph, language, request }).catch(() => []),
+    fetchActivitiesIndex({ graphId: targetGraph, language, request }).catch(() => []),
     runSwmQuery(
       `SELECT ?type (COUNT(DISTINCT ?s) AS ?count)
 WHERE {
@@ -1998,6 +2241,7 @@ LIMIT 50`,
     totalProtocols: protocols.length,
     totalGuidelines: guidelines.length,
     totalBillingActs: billingActs.length,
+    totalProfessionalActivities: professionalActivities.length,
     entityCounts,
     frameworks,
     categories,

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { validateClinicalProtocol, validateRamqCodeCatalog } from '../clinical/shared/protocols.mjs';
 import { validateClinicalGuideline } from '../clinical/shared/guidelines.mjs';
 import { validateBillingSchedule } from '../clinical/shared/billing.mjs';
+import { validateProfessionalActivities } from '../clinical/shared/activities.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
@@ -15,8 +16,9 @@ export function validateAllProtocols({ root = ROOT } = {}) {
   const condDir = path.join(root, 'protocols', 'conditions');
   const guideDir = path.join(root, 'protocols', 'guidelines');
   const billingDir = path.join(root, 'protocols', 'billing');
+  const activitiesDir = path.join(root, 'protocols', 'activities');
   const ramqPath = path.join(root, 'protocols', 'ramq-codes.json');
-  const report = { ok: true, conditionFiles: 0, guidelineFiles: 0, billingSchedules: 0, ramqCodes: 0, errors: [] };
+  const report = { ok: true, conditionFiles: 0, guidelineFiles: 0, billingSchedules: 0, activityDocs: 0, ramqCodes: 0, errors: [] };
 
   if (fs.existsSync(condDir)) {
     const files = fs.readdirSync(condDir).filter((f) => f.endsWith('.json')).sort();
@@ -71,6 +73,25 @@ export function validateAllProtocols({ root = ROOT } = {}) {
       } catch (err) {
         report.ok = false;
         report.errors.push({ file: `protocols/billing/${file}`, errors: [err.message] });
+      }
+    }
+  }
+
+  if (fs.existsSync(activitiesDir)) {
+    const files = fs.readdirSync(activitiesDir).filter((f) => f.endsWith('.json') && !f.endsWith('.template.json')).sort();
+    for (const file of files) {
+      report.activityDocs += 1;
+      const full = path.join(activitiesDir, file);
+      try {
+        const parsed = JSON.parse(fs.readFileSync(full, 'utf8'));
+        const res = validateProfessionalActivities(parsed);
+        if (!res.ok) {
+          report.ok = false;
+          report.errors.push({ file: `protocols/activities/${file}`, errors: res.errors });
+        }
+      } catch (err) {
+        report.ok = false;
+        report.errors.push({ file: `protocols/activities/${file}`, errors: [err.message] });
       }
     }
   }

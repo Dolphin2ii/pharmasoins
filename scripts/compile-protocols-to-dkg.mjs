@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { PROTOCOL_V2_SCHEMA_VERSION, validateClinicalProtocol } from '../clinical/shared/protocols.mjs';
 import { validateClinicalGuideline } from '../clinical/shared/guidelines.mjs';
 import { validateBillingSchedule } from '../clinical/shared/billing.mjs';
+import { validateProfessionalActivities } from '../clinical/shared/activities.mjs';
 import {
   COVERAGE_REGIMES,
   LISTE_6_2_4_1_EXCLUSIONS,
@@ -1048,6 +1049,89 @@ export function compileBillingScheduleToTriples(schedule) {
   return triples;
 }
 
+/**
+ * Compile one validated professional-activities document into deterministic N-Triples lines.
+ */
+export function compileActivitiesToTriples(doc, { billingScheduleId = 'quebec-pharmacy-fee-schedule' } = {}) {
+  const check = validateProfessionalActivities(doc);
+  if (!check.ok) {
+    throw new Error(`Professional activities "${doc?.id || 'unknown'}" failed validation: ${check.errors.join('; ')}`);
+  }
+
+  const base = `https://pharmasoins.ca/ka/activities/${encodeURIComponent(doc.id)}`;
+  const root = iri(base);
+  const digest = sha256(JSON.stringify(doc));
+  const triples = [];
+
+  triples.push(triple(root, RDF_TYPE, iri(`${PS}ProfessionalActivities`)));
+  triples.push(triple(root, DCTERMS_ID, lit(doc.id)));
+  addLocalized(triples, root, RDFS_LABEL, doc.title);
+  addLocalized(triples, root, DCTERMS_TITLE, doc.title);
+  addLocalized(triples, root, DCTERMS_DESC, doc.description);
+  addLocalized(triples, root, `${PS}disclaimer`, doc.disclaimer);
+  triples.push(triple(root, `${PS}jurisdiction`, lit(doc.jurisdiction)));
+  triples.push(triple(root, DCTERMS_DATE, lit(doc.effectiveDate)));
+  triples.push(triple(root, `${PS}verificationStatus`, lit(doc.verificationStatus)));
+  triples.push(triple(root, `${PS}curationLabel`, lit(doc.provenance.curationMode)));
+  triples.push(triple(root, `${PS}humanVerification`, lit(doc.provenance.humanVerification)));
+  triples.push(triple(root, `${PS}cleanRoomBasis`, lit(doc.provenance.cleanRoomBasis)));
+  triples.push(triple(root, `${PS}lastReviewedAt`, lit(doc.provenance.lastReviewedAt)));
+  triples.push(triple(root, `${PS}reconstructedFromPrimarySources`, typedLit(doc.provenance.reconstructedFromPrimarySources === true, XSD_BOOLEAN)));
+  triples.push(triple(root, `${PS}activitiesSha256`, lit(digest)));
+
+  const citMap = new Map();
+  (doc.citations ?? []).forEach((c, idx) => {
+    const cIri = citationIri(base, c.id, idx);
+    if (c.id) citMap.set(c.id, cIri);
+    triples.push(triple(root, `${PS}hasCitation`, cIri));
+    triples.push(triple(cIri, RDF_TYPE, iri(`${PS}PrimaryCitation`)));
+    triples.push(triple(cIri, `${PS}authority`, lit(c.authority)));
+    triples.push(triple(cIri, DCTERMS_TITLE, lit(c.title)));
+    triples.push(triple(cIri, `${PS}sourceDocument`, iri(c.url)));
+    triples.push(triple(cIri, PROV_PRIMARY, iri(c.url)));
+    triples.push(triple(cIri, `${PS}publishedDate`, lit(c.publishedDate)));
+  });
+
+  const addLocalizedList = (subjectIri, predicate, items, slug) => {
+    (items ?? []).forEach((item, idx) => {
+      const nodeIri = iri(`${base}#activity/${encodeURIComponent(slug)}/${predicate}/${idx}`);
+      triples.push(triple(subjectIri, `${PS}${predicate}`, nodeIri));
+      addLocalized(triples, nodeIri, RDFS_LABEL, item);
+    });
+  };
+
+  for (const act of doc.activities ?? []) {
+    const aIri = iri(`${base}#activity/${encodeURIComponent(act.id)}`);
+    triples.push(triple(root, `${PS}hasProfessionalActivity`, aIri));
+    triples.push(triple(aIri, RDF_TYPE, iri(`${PS}ProfessionalActivity`)));
+    triples.push(triple(aIri, DCTERMS_ID, lit(act.id)));
+    addLocalized(triples, aIri, RDFS_LABEL, act.title);
+    addLocalized(triples, aIri, DCTERMS_TITLE, act.title);
+    addLocalized(triples, aIri, DCTERMS_DESC, act.summary);
+    addLocalized(triples, aIri, `${PS}legalBasis`, act.legalBasis);
+    triples.push(triple(aIri, `${PS}activityCategory`, lit(act.category)));
+    triples.push(triple(aIri, `${PS}activityStatus`, lit(act.status)));
+    if (act.effectiveDate) triples.push(triple(aIri, DCTERMS_DATE, lit(act.effectiveDate)));
+    addLocalizedList(aIri, 'condition', act.conditions, act.id);
+    addLocalizedList(aIri, 'exclusion', act.exclusions, act.id);
+    addLocalizedList(aIri, 'documentation', act.documentation, act.id);
+    for (const protoId of act.relatedProtocolIds ?? []) {
+      triples.push(triple(aIri, `${PS}relatesToProtocol`, iri(`https://pharmasoins.ca/ka/protocol/${encodeURIComponent(protoId)}`)));
+    }
+    for (const billingId of act.relatedBillingActIds ?? []) {
+      triples.push(triple(aIri, `${PS}relatesToBillingAct`, iri(`https://pharmasoins.ca/ka/billing/${encodeURIComponent(billingScheduleId)}#act/${encodeURIComponent(billingId)}`)));
+    }
+    for (const code of act.relatedRuleCodes ?? []) {
+      triples.push(triple(aIri, `${PS}relatesToRule`, lit(code)));
+    }
+    for (const ref of act.citationRefs ?? []) {
+      if (citMap.has(ref)) triples.push(triple(aIri, `${PS}hasCitation`, citMap.get(ref)));
+    }
+  }
+
+  return triples;
+}
+
 export function compileAll({
   root = ROOT,
   outDir = DEFAULT_OUT_DIR,
@@ -1060,6 +1144,8 @@ export function compileAll({
   onlyGuidelines = false,
   compileBilling = false,
   onlyBilling = false,
+  compileActivities = false,
+  onlyActivities = false,
 } = {}) {
   const condDir = path.join(root, 'protocols', 'conditions');
   const guideDir = path.join(root, 'protocols', 'guidelines');
@@ -1071,7 +1157,7 @@ export function compileAll({
   const onlySet = Array.isArray(onlyIds) && onlyIds.length > 0 ? new Set(onlyIds) : null;
   const assets = [];
 
-  if (!onlyDecisionTrees && !onlyGuidelines && !onlyBilling && fs.existsSync(condDir)) {
+  if (!onlyDecisionTrees && !onlyGuidelines && !onlyBilling && !onlyActivities && fs.existsSync(condDir)) {
     const files = fs.readdirSync(condDir)
       .filter((f) => f.endsWith('.json') && !f.endsWith('.template.json'))
       .sort();
@@ -1138,7 +1224,7 @@ export function compileAll({
     }
   }
 
-  if ((compileGuidelines || onlyGuidelines) && !onlyBilling && !onlyDecisionTrees && fs.existsSync(guideDir)) {
+  if ((compileGuidelines || onlyGuidelines) && !onlyBilling && !onlyActivities && !onlyDecisionTrees && fs.existsSync(guideDir)) {
     const files = fs.readdirSync(guideDir)
       .filter((f) => f.endsWith('.json') && !f.endsWith('.template.json'))
       .sort();
@@ -1162,7 +1248,7 @@ export function compileAll({
     }
   }
 
-  if ((compileBilling || onlyBilling) && !onlyGuidelines && !onlyDecisionTrees) {
+  if ((compileBilling || onlyBilling) && !onlyGuidelines && !onlyActivities && !onlyDecisionTrees) {
     const billingDir = path.join(root, 'protocols', 'billing');
     if (fs.existsSync(billingDir)) {
       const files = fs.readdirSync(billingDir)
@@ -1188,7 +1274,33 @@ export function compileAll({
     }
   }
 
-  if (!onlyDecisionTrees && !onlyGuidelines && !onlyBilling && compileCatalog && (!onlySet || onlySet.has('pharmasoins-references-catalog'))) {
+  if ((compileActivities || onlyActivities) && !onlyBilling && !onlyGuidelines && !onlyDecisionTrees) {
+    const activitiesDir = path.join(root, 'protocols', 'activities');
+    if (fs.existsSync(activitiesDir)) {
+      const files = fs.readdirSync(activitiesDir)
+        .filter((f) => f.endsWith('.json') && !f.endsWith('.template.json'))
+        .sort();
+      for (const file of files) {
+        const doc = JSON.parse(fs.readFileSync(path.join(activitiesDir, file), 'utf8'));
+        if (onlySet && !onlySet.has(doc.id)) continue;
+        const triples = compileActivitiesToTriples(doc);
+        const kaName = `activities-${doc.id}`;
+        const ntPath = path.join(outDir, `${kaName}.nt`);
+        const content = `${triples.join('\n')}\n`;
+        fs.writeFileSync(ntPath, content, 'utf8');
+        assets.push({
+          kaName,
+          protocolId: doc.id,
+          protocolSha256: sha256(JSON.stringify(doc)),
+          sha256: sha256(content),
+          tripleCount: triples.length,
+          ntPath,
+        });
+      }
+    }
+  }
+
+  if (!onlyDecisionTrees && !onlyGuidelines && !onlyBilling && !onlyActivities && compileCatalog && (!onlySet || onlySet.has('pharmasoins-references-catalog'))) {
     const triples = compileCatalogToTriples(catalog);
     const kaName = 'pharmasoins-references-catalog';
     const ntPath = path.join(outDir, `${kaName}.nt`);
@@ -1203,7 +1315,7 @@ export function compileAll({
     });
   }
 
-  if (!onlyDecisionTrees && !onlyGuidelines && !onlyBilling && Array.isArray(dpdRecords) && dpdRecords.length > 0 && (!onlySet || onlySet.has('pharmasoins-dpd-products'))) {
+  if (!onlyDecisionTrees && !onlyGuidelines && !onlyBilling && !onlyActivities && Array.isArray(dpdRecords) && dpdRecords.length > 0 && (!onlySet || onlySet.has('pharmasoins-dpd-products'))) {
     const triples = compileDpdProductsToTriples(dpdRecords);
     const kaName = 'pharmasoins-dpd-products';
     const ntPath = path.join(outDir, `${kaName}.nt`);
@@ -1322,6 +1434,8 @@ function parseCliArgs(argv) {
     onlyGuidelines: false,
     compileBilling: false,
     onlyBilling: false,
+    compileActivities: false,
+    onlyActivities: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -1332,6 +1446,8 @@ function parseCliArgs(argv) {
     else if (arg === '--only-guidelines') opts.onlyGuidelines = true;
     else if (arg === '--compile-billing') opts.compileBilling = true;
     else if (arg === '--only-billing') opts.onlyBilling = true;
+    else if (arg === '--compile-activities') opts.compileActivities = true;
+    else if (arg === '--only-activities') opts.onlyActivities = true;
     else if (arg === '--dpd-json' && argv[i + 1]) opts.dpdJsonPath = argv[++i];
     else if (arg === '--push-ssh' && argv[i + 1]) opts.pushSsh = argv[++i];
     else if (arg === '--graph' && argv[i + 1]) opts.graphId = argv[++i];
@@ -1354,6 +1470,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     onlyGuidelines: opts.onlyGuidelines,
     compileBilling: opts.compileBilling,
     onlyBilling: opts.onlyBilling,
+    compileActivities: opts.compileActivities,
+    onlyActivities: opts.onlyActivities,
   });
   let pushResults = null;
   if (opts.pushSsh) {

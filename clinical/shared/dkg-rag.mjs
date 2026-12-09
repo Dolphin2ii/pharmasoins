@@ -367,6 +367,17 @@ function compactBillingForPrompt(act) {
   };
 }
 
+function compactActivityForPrompt(act) {
+  return {
+    id: scrubString(act.id || '', 80),
+    title: scrubString(act.title || '', 160),
+    category: scrubString(act.category || '', 60),
+    status: scrubString(act.status || '', 40),
+    ...(act.legalBasis ? { legalBasis: scrubString(act.legalBasis, 240) } : {}),
+    curationLabel: scrubString(act.curationLabel || CURATION_DEFAULT_LABEL, 120) || CURATION_DEFAULT_LABEL,
+  };
+}
+
 function compactGuidelineForPrompt(g) {
   return {
     id: scrubString(g.id || '', 80),
@@ -511,13 +522,15 @@ function finalizeKnowledgeResult(data, { transport, graphId, language }) {
   const matchedGuidelines = Array.isArray(data?.matchedGuidelines) ? data.matchedGuidelines : [];
   const matchedDecisionTrees = Array.isArray(data?.matchedDecisionTrees) ? data.matchedDecisionTrees : [];
   const matchedBillingActs = Array.isArray(data?.matchedBillingActs) ? data.matchedBillingActs : [];
+  const matchedProfessionalActivities = Array.isArray(data?.matchedProfessionalActivities) ? data.matchedProfessionalActivities : [];
   const catalogReferences = Array.isArray(data?.catalogReferences) ? data.catalogReferences : [];
-  if (!matchedProtocols.length && !matchedGuidelines.length && !matchedDecisionTrees.length && !matchedBillingActs.length && !catalogReferences.length) return null;
+  if (!matchedProtocols.length && !matchedGuidelines.length && !matchedDecisionTrees.length && !matchedBillingActs.length && !matchedProfessionalActivities.length && !catalogReferences.length) return null;
 
   let detailedPromptProtocols = matchedProtocols.slice(0, 2).map(compactProtocolForPrompt);
   let detailedPromptGuidelines = matchedGuidelines.slice(0, 1).map(compactGuidelineForPrompt);
   let detailedPromptTrees = matchedDecisionTrees.slice(0, 2).map(compactDecisionTreeForPrompt);
   const detailedPromptBilling = matchedBillingActs.slice(0, 3).map(compactBillingForPrompt);
+  const detailedPromptActivities = matchedProfessionalActivities.slice(0, 3).map(compactActivityForPrompt);
   const compactCatalog = catalogReferences.slice(0, 4).map((c) => ({
     title: scrubString(c.title || '', 140),
     authority: scrubString(c.authority || '', 60),
@@ -533,6 +546,7 @@ function finalizeKnowledgeResult(data, { transport, graphId, language }) {
     ...(detailedPromptGuidelines.length ? { matchedGuidelines: detailedPromptGuidelines } : {}),
     ...(detailedPromptTrees.length ? { matchedDecisionTrees: detailedPromptTrees } : {}),
     ...(detailedPromptBilling.length ? { billingActs: detailedPromptBilling } : {}),
+    ...(detailedPromptActivities.length ? { professionalActivities: detailedPromptActivities } : {}),
     ...(compactCatalog.length ? { catalogReferences: compactCatalog } : {}),
   };
 
@@ -582,6 +596,7 @@ function finalizeKnowledgeResult(data, { transport, graphId, language }) {
   }
 
   if (detailedPromptBilling.length) promptBlock = { ...promptBlock, billingActs: detailedPromptBilling };
+  if (detailedPromptActivities.length) promptBlock = { ...promptBlock, professionalActivities: detailedPromptActivities };
 
   const citations = buildVerifiedCitations(matchedProtocols, catalogReferences, language, matchedDecisionTrees, matchedGuidelines);
   const knowledgeMeta = {
@@ -624,9 +639,18 @@ function finalizeKnowledgeResult(data, { transport, graphId, language }) {
         claimability: scrubString(a.claimability || '', 40),
       })),
     } : {}),
+    ...(matchedProfessionalActivities.length ? {
+      matchedProfessionalActivities: matchedProfessionalActivities.slice(0, 4).map((a) => ({
+        id: a.id,
+        title: a.title || a.id,
+        category: scrubString(a.category || '', 60),
+        status: scrubString(a.status || '', 40),
+      })),
+    } : {}),
     guidelineCount: matchedGuidelines.length,
     decisionTreeCount: matchedDecisionTrees.length,
     billingActCount: matchedBillingActs.length,
+    professionalActivityCount: matchedProfessionalActivities.length,
     catalogCount: catalogReferences.length,
     warning: curationWarning,
   };
