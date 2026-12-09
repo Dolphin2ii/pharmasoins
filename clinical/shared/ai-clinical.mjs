@@ -1958,6 +1958,12 @@ export async function analyzeConsultation(input = {}, { env = null, userAi = nul
       : ' Lorsque `dkgKnowledgeContext.professionalActivities` est présent, utilise-le comme cadre de pratique : nomme la base légale et les conditions requises avant de proposer l’acte, et ne présente jamais une activité comme autorisée dans ce cas sans que ses conditions soient remplies.';
   }
 
+  if (dkgContext?.promptBlock?.practiceQuestions?.length) {
+    systemPrompt += scrubbed.locale === 'en'
+      ? ' When `dkgKnowledgeContext.practiceQuestions` is present, apply the Order\'s practice guidance: follow the stated conditions and referral triggers, and never let a FAQ answer override the pharmacist\'s own clinical evaluation.'
+      : ' Lorsque `dkgKnowledgeContext.practiceQuestions` est présent, applique les balises de pratique de l’Ordre : respecte les conditions et les critères d’orientation indiqués, sans jamais laisser une réponse de FAQ remplacer l’évaluation clinique du pharmacien.';
+  }
+
   if (pl67DecisionTrees.length) {
     systemPrompt += scrubbed.locale === 'en'
       ? ' Follow `pl67DecisionTrees` step by step for `claimability`: separate PL 67 prescribing scope from billing eligibility, apply Article 6.2.4.1 exclusions, check Schedule II/III/unscheduled appropriateness vs Schedule I + named exception lists, route vaccination to Règle 42, respect concomitant R32+R38/R10 and R38 cessation gates, and note insured service at $0 when billing criteria are not met.'

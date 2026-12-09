@@ -222,21 +222,22 @@ Coverage: prolongation (≤30 d / >30 d), therapeutic substitution and financial
 
 ## 8. Professional Activities Framework (Clean-Room)
 
-A third clean-room asset captures the **scope of practice** expanded by Bill 67, reconstructed from the Order's public professional-activity hub and nine practice documents (157 pages) without reproducing them. It is published as `ps:ProfessionalActivities` + `ps:ProfessionalActivity` in `pharmasoins`.
+A third clean-room asset captures the **scope of practice** expanded by Bill 67, reconstructed from the Order's public professional-activity hub, nine practice documents (157 pages), seven practice-question pages, and the September 2026 GMF slide deck (26 slides) without reproducing them. It is published as `ps:ProfessionalActivities` + `ps:ProfessionalActivity` + `ps:PracticeQuestion` in `pharmasoins`.
 
 | Item | Value |
 |---|---|
 | File | [`protocols/activities/quebec-pharmacist-activities.json`](protocols/activities/quebec-pharmacist-activities.json) |
-| Activities | 15 across 10 categories |
-| Status split | 13 `authorized`, 1 `authorized-with-training`, 1 `authorized-future` |
-| Citations | 10 Order documents (hub + guides + summaries + MAVO tool) |
-| DKG triples | 574 (`activities-quebec-pharmacist-activities`) |
+| Activities | 16 across 10 categories |
+| Practice questions | 7 (competency, pre-prescription evaluation, common condition, ED, ear pain, obesity, promotion/screening) |
+| Status split | 14 `authorized`, 1 `authorized-with-training`, 1 `authorized-future` |
+| Citations | 18 Order sources (hub, 9 guides/summaries, 7 question pages, GMF deck) |
+| DKG triples | 825 (`activities-quebec-pharmacist-activities`) |
 
-Coverage: clinical assessment; pharyngeal and beyond-nasal-vestibule specimen collection; prescription prolongation; prescribing for a common condition (FIERR criteria), a diagnosed chronic disease, and prevention; future advanced-pharmacotherapy attestation; common-denomination and therapeutic substitution; medication and vaccine administration (routes, training, no age limit); test ordering and interpretation; therapy management; pharmacist opinion; delegation; oral anticancer prescription validation.
+Coverage: clinical assessment; pharyngeal and beyond-nasal-vestibule specimen collection; prescription prolongation (any Canadian prescriber; 2-year cap for designated substances since 2026-10-01); prescribing for a common condition (FIERR criteria), a diagnosed chronic disease (designated-substance adjustments capped at the initial total mg), and prevention; future advanced-pharmacotherapy attestation; common-denomination and therapeutic substitution; medication and vaccine administration (routes, training, no age limit); test ordering and interpretation (no test restriction); therapy management; pharmacist opinion; delegation; collaborative practice (consultation request, EPAP); oral anticancer prescription validation.
 
-Each activity states its legal basis, conditions, exclusions, documentation, related protocol and fee-schedule acts, and the Order citations. The source expressly allows partial reproduction with source mention; only short factual statements and citations are stored.
+Each activity states its legal basis, conditions, exclusions, documentation, related protocol and fee-schedule acts, and the Order citations. The seven practice questions add the Order's referral triggers — notably that **erectile dysfunction and obesity should not be treated as common health problems**, and that ear pain requires referral under 6 months, for severity signs, and (strongly recommended) under 3 years.
 
-**Verification:** `validate-protocols.mjs` (1 activity document, 0 errors); `audit-activities.mjs` clean-room audit at 12-word shingles against the nine-document corpus (**0 overlap**), with cross-checks that every related protocol and fee act exists.
+**Verification:** `validate-protocols.mjs` (1 activity document, 0 errors); `audit-activities.mjs` clean-room audit at 12-word shingles against the 17-source corpus (9 PDFs + 7 pages + deck), **0 overlap**; every related protocol and fee act resolves.
 
 ---
 

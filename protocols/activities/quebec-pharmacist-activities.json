@@ -93,6 +93,62 @@
       "title": "Outil d'aide à la validation d'une ordonnance de thérapie anticancéreuse par voie orale (MAVO)",
       "url": "https://www.opq.org/wp-content/uploads/2025/12/Outil_Aide_a_la_validation_MAVO.pdf",
       "publishedDate": "2026-03-17"
+    },
+    {
+      "id": "opq-ppt-pl67-gmf",
+      "authority": "Ordre des pharmaciens du Québec",
+      "title": "Présentation — Projet de loi 67 : élargissement des activités professionnelles (réseau GMF, 25 septembre 2026)",
+      "url": "https://www.opq.org/wp-content/uploads/2026/09/2026_09_25_PPT_reseau_GMF_act_prof.pptx",
+      "publishedDate": "2026-09-25"
+    },
+    {
+      "id": "opq-q-competences",
+      "authority": "Ordre des pharmaciens du Québec",
+      "title": "Comment déterminer si j’ai les compétences requises avant d’offrir un nouveau soin ou service?",
+      "url": "https://www.opq.org/pratique-professionnelle/questions-de-pratique/comment-determiner-si-jai-les-competences-requises-avant-doffrir-un-nouveau-soin-ou-service/",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "opq-q-evaluation",
+      "authority": "Ordre des pharmaciens du Québec",
+      "title": "Évaluation clinique préalable à la prescription : quelles sont mes responsabilités?",
+      "url": "https://www.opq.org/pratique-professionnelle/questions-de-pratique/evaluation-clinique-prealable-a-la-prescription-quelles-sont-mes-responsabilites/",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "opq-q-sante-courante",
+      "authority": "Ordre des pharmaciens du Québec",
+      "title": "Dans quel contexte puis-je prescrire pour un problème de santé courant?",
+      "url": "https://www.opq.org/pratique-professionnelle/questions-de-pratique/dans-quel-contexte-puis-je-prescrire-pour-un-probleme-de-sante-courant/",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "opq-q-dysfonction-erectile",
+      "authority": "Ordre des pharmaciens du Québec",
+      "title": "La dysfonction érectile peut-elle être considérée comme un problème de santé courant?",
+      "url": "https://www.opq.org/pratique-professionnelle/questions-de-pratique/dysfonction-erectile-probleme-de-sante/",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "opq-q-douleur-oreille",
+      "authority": "Ordre des pharmaciens du Québec",
+      "title": "Dans quelles situations devrais-je orienter un patient qui a une douleur à l’oreille?",
+      "url": "https://www.opq.org/pratique-professionnelle/questions-de-pratique/dans-quelles-situations-devrais-je-orienter-un-patient-qui-a-une-douleur-a-loreille/",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "opq-q-obesite",
+      "authority": "Ordre des pharmaciens du Québec",
+      "title": "Puis-je prescrire un traitement contre l’obésité de façon autonome?",
+      "url": "https://www.opq.org/pratique-professionnelle/questions-de-pratique/puis-je-prescrire-un-traitement-contre-lobesite-de-facon-autonome/",
+      "publishedDate": "2026-12-08"
+    },
+    {
+      "id": "opq-q-promotion-prevention",
+      "authority": "Ordre des pharmaciens du Québec",
+      "title": "Comment jouer mon rôle en promotion de la santé et prévention des maladies?",
+      "url": "https://www.opq.org/pratique-professionnelle/questions-de-pratique/en-tant-que-pharmacien-comment-puis-je-bien-jouer-mon-role-en-matiere-de-promotion-de-la-sante-et-de-prevention-des-maladies/",
+      "publishedDate": "2026-12-08"
     }
   ],
   "activities": [
@@ -214,12 +270,16 @@
         {
           "fr": "Prévoir les suivis cliniques et biologiques nécessaires pendant la prolongation.",
           "en": "Plan the clinical and laboratory follow-up required during the prolongation."
+        },
+        {
+          "fr": "La prolongation peut viser une ordonnance de tout professionnel habilité à prescrire au Canada.",
+          "en": "Prolongation may target a prescription from any professional authorized to prescribe in Canada."
         }
       ],
       "exclusions": [
         {
-          "fr": "Les substances désignées demeurent soumises à leurs règles propres, dont la durée maximale prévue.",
-          "en": "Designated substances remain subject to their own rules, including the applicable maximum duration."
+          "fr": "Depuis le 1er octobre 2026, les substances désignées ne peuvent être prolongées au-delà de 2 ans suivant la remise de l’ordonnance initiale.",
+          "en": "Since October 1, 2026, designated substances cannot be prolonged more than 2 years after the initial prescription was issued."
         }
       ],
       "documentation": [
@@ -240,7 +300,8 @@
       "citationRefs": [
         "opq-activities-hub",
         "opq-nouveautes-pl67",
-        "opq-resume-medecins"
+        "opq-resume-medecins",
+        "opq-ppt-pl67-gmf"
       ]
     },
     {
@@ -354,6 +415,10 @@
         {
           "fr": "Les substances désignées ne peuvent pas être prescrites par le pharmacien.",
           "en": "Designated substances cannot be prescribed by the pharmacist."
+        },
+        {
+          "fr": "Substance désignée : l’ajustement de la forme, de la dose ou de la posologie ne peut pas dépasser la quantité totale (en mg) de l’ordonnance initiale.",
+          "en": "Designated substance: adjusting the form, dose, or regimen cannot exceed the total quantity (in mg) of the initial prescription."
         }
       ],
       "documentation": [
@@ -384,7 +449,8 @@
       "citationRefs": [
         "opq-guide-prescription",
         "opq-resume-medecins",
-        "opq-nouveautes-pl67"
+        "opq-nouveautes-pl67",
+        "opq-ppt-pl67-gmf"
       ]
     },
     {
@@ -672,6 +738,10 @@
         {
           "fr": "Interpréter le résultat et planifier la conduite qui en découle.",
           "en": "Interpret the result and plan the resulting action."
+        },
+        {
+          "fr": "Aucune restriction réglementaire ne limite la nature des tests pouvant être prescrits par le pharmacien.",
+          "en": "No regulatory restriction limits the type of tests the pharmacist may order."
         }
       ],
       "exclusions": [
@@ -698,7 +768,8 @@
       "relatedRuleCodes": [],
       "citationRefs": [
         "opq-activities-hub",
-        "opq-resume-medecins"
+        "opq-resume-medecins",
+        "opq-ppt-pl67-gmf"
       ]
     },
     {
@@ -888,6 +959,289 @@
       "relatedRuleCodes": [],
       "citationRefs": [
         "opq-outil-mavo"
+      ]
+    },
+    {
+      "id": "pratique-collaborative",
+      "category": "prescription",
+      "status": "authorized",
+      "title": {
+        "fr": "Prescription en contexte de pratique collaborative",
+        "en": "Prescribing in a collaborative practice context"
+      },
+      "summary": {
+        "fr": "En plus de la prescription autonome, le pharmacien peut prescrire dans le cadre d’une ordonnance individuelle ou collective, d’une demande de consultation ou d’une entente de pratique avancée en partenariat (EPAP). La demande de consultation vise un patient particulier et provient d’un prescripteur habilité; l’EPAP couvre un groupe de patients selon une entente signée avec un ou des médecins ou IPS partageant les mêmes dossiers.",
+        "en": "Beyond autonomous prescribing, the pharmacist may prescribe under an individual or collective prescription, a consultation request, or an advanced practice partnership agreement (EPAP). A consultation request targets one patient and comes from an authorized prescriber; an EPAP covers a group of patients under a signed agreement with one or more physicians or nurse practitioners sharing the same records."
+      },
+      "legalBasis": {
+        "fr": "Loi sur la pharmacie et règlements — modalités collaboratives de prescription (ordonnance individuelle ou collective, demande de consultation, EPAP)",
+        "en": "Pharmacy Act and regulations — collaborative prescribing modalities (individual or collective prescription, consultation request, EPAP)"
+      },
+      "conditions": [
+        {
+          "fr": "La demande de consultation doit provenir d’un professionnel habilité à prescrire et peut être verbale ou écrite; la réponse du pharmacien est écrite.",
+          "en": "The consultation request must come from an authorized prescriber and may be verbal or written; the pharmacist’s response is written."
+        },
+        {
+          "fr": "L’EPAP est signée avec un ou des médecins ou IPS, vise des patients et des dossiers partagés, et couvre des situations qui ne peuvent être traitées de façon autonome.",
+          "en": "The EPAP is signed with one or more physicians or nurse practitioners, covers shared patients and records, and addresses situations that cannot be handled autonomously."
+        },
+        {
+          "fr": "Vérifier le dossier de santé Québec avant de represcrire afin de repérer les ajouts ou ajustements récents.",
+          "en": "Check the Quebec health record before re-prescribing to detect recent additions or adjustments."
+        }
+      ],
+      "exclusions": [],
+      "documentation": [
+        {
+          "fr": "Conserver la demande, la réponse écrite, l’entente applicable et les renseignements cliniques pertinents.",
+          "en": "Keep the request, written response, applicable agreement, and relevant clinical information."
+        }
+      ],
+      "relatedProtocolIds": [],
+      "relatedBillingActIds": [
+        "demande-consultation"
+      ],
+      "relatedRuleCodes": [],
+      "citationRefs": [
+        "opq-ppt-pl67-gmf",
+        "opq-guide-prescription"
+      ]
+    }
+  ],
+  "practiceQuestions": [
+    {
+      "id": "competences-requises",
+      "question": {
+        "fr": "Comment déterminer si j’ai les compétences requises avant d’offrir un nouveau soin ou service?",
+        "en": "How do I determine whether I have the competencies required before offering a new service?"
+      },
+      "answer": {
+        "fr": "L’autoévaluation porte sur les connaissances, les habiletés et le jugement clinique, pas seulement sur la formation suivie. Il faut d’abord cerner les exigences réelles du soin (savoir, savoir-faire, situations à reconnaître, décisions, limites), puis confronter ses acquis à ces exigences. Une progression typique combine formation, observation, pratique supervisée et consolidation; en cas d’écart ou de doute, orienter le patient.",
+        "en": "Self-assessment covers knowledge, skills, and clinical judgement, not just training completed. First define the real requirements of the service (knowledge, skills, situations to recognize, decisions, limits), then compare one’s own abilities with them. A typical progression combines training, observation, supervised practice, and consolidation; when a gap or doubt remains, refer the patient."
+      },
+      "keyPoints": [
+        {
+          "fr": "La compétence ne se limite pas à avoir suivi une formation.",
+          "en": "Competence is not limited to having completed training."
+        },
+        {
+          "fr": "On ne sait pas ce qu’on ne sait pas : faire valider sa perception des exigences par un collègue expérimenté.",
+          "en": "People do not know what they do not know: have an experienced colleague validate the perceived requirements."
+        },
+        {
+          "fr": "Reconnaître les limites de son évaluation et orienter vers un médecin ou une IPS au besoin.",
+          "en": "Recognize the limits of one’s assessment and refer to a physician or nurse practitioner when needed."
+        },
+        {
+          "fr": "Exemple : l’otoscopie exige théorie, technique et jugement, pas seulement l’usage de l’appareil.",
+          "en": "Example: otoscopy requires theory, technique, and judgement, not just device use."
+        }
+      ],
+      "relatedActivityIds": [
+        "evaluation-clinique",
+        "prescription-probleme-sante-courant"
+      ],
+      "citationRefs": [
+        "opq-q-competences"
+      ]
+    },
+    {
+      "id": "evaluation-clinique-prealable",
+      "question": {
+        "fr": "Évaluation clinique préalable à la prescription : quelles sont mes responsabilités?",
+        "en": "Pre-prescription clinical assessment: what are my responsibilities?"
+      },
+      "answer": {
+        "fr": "Toute activité de prescription exige une évaluation clinique complète. Cette évaluation ne peut pas être déléguée à un autre professionnel : les renseignements recueillis par d’autres intervenants sont un point de départ, mais le pharmacien doit valider ce qui est nécessaire et poser son propre jugement. Il demeure responsable de l’évaluation, de la décision, du conseil, de la documentation et du suivi; si la situation dépasse ses compétences, il réfère.",
+        "en": "Any prescribing activity requires a complete clinical assessment. That assessment cannot be delegated to another professional: information gathered by others is a starting point, but the pharmacist must validate what is needed and exercise their own judgement. The pharmacist remains responsible for the assessment, decision, counselling, documentation, and follow-up; if the situation exceeds their competence, they refer."
+      },
+      "keyPoints": [
+        {
+          "fr": "L’évaluation clinique ne peut pas être déléguée.",
+          "en": "The clinical assessment cannot be delegated."
+        },
+        {
+          "fr": "Les données d’un tiers doivent être validées auprès du patient.",
+          "en": "Third-party data must be validated with the patient."
+        },
+        {
+          "fr": "Responsabilité continue : évaluation, décision, conseil, dossier, suivi.",
+          "en": "Continuing responsibility: assessment, decision, counselling, record, follow-up."
+        }
+      ],
+      "relatedActivityIds": [
+        "evaluation-clinique",
+        "prescription-probleme-sante-courant",
+        "prescription-maladie-chronique"
+      ],
+      "citationRefs": [
+        "opq-q-evaluation"
+      ]
+    },
+    {
+      "id": "contexte-sante-courante",
+      "question": {
+        "fr": "Dans quel contexte puis-je prescrire pour un problème de santé courant?",
+        "en": "In what context may I prescribe for a common health problem?"
+      },
+      "answer": {
+        "fr": "Les cinq critères réglementaires sont cumulatifs : prévalence élevée, signes ou symptômes typiques faciles à évaluer, évolution favorable avec un traitement limité dans le temps, faible risque de détérioration à court terme et faible risque de préjudice. La démarche comprend le repérage des signaux d’alarme, la vérification des critères, l’évaluation de sa capacité et des ressources, le choix d’un traitement fondé sur les données probantes en décision partagée, les suivis et la documentation. Si un critère manque ou si la situation dépasse ses compétences, le pharmacien oriente vers un médecin, une IPS, un dentiste, un optométriste ou un pharmacien détenant une maîtrise en pharmacothérapie avancée.",
+        "en": "The five regulatory criteria are cumulative: high prevalence, typical and easily assessed signs or symptoms, favourable course with time-limited treatment, low short-term deterioration risk, and low harm risk. The process includes red-flag screening, criteria verification, assessment of one’s capacity and resources, evidence-based treatment with shared decision-making, follow-up, and documentation. If a criterion is unmet or the situation exceeds competence, the pharmacist refers to a physician, nurse practitioner, dentist, optometrist, or a pharmacist holding an advanced pharmacotherapy master’s."
+      },
+      "keyPoints": [
+        {
+          "fr": "Les critères sont cumulatifs, pas alternatifs.",
+          "en": "The criteria are cumulative, not alternatives."
+        },
+        {
+          "fr": "La vigilance se poursuit après la prescription (évolution défavorable, récidive, signal d’alarme).",
+          "en": "Vigilance continues after prescribing (worsening, recurrence, red flag)."
+        },
+        {
+          "fr": "Informer le patient des motifs d’une orientation.",
+          "en": "Inform the patient of the reasons for referral."
+        }
+      ],
+      "relatedActivityIds": [
+        "prescription-probleme-sante-courant"
+      ],
+      "citationRefs": [
+        "opq-q-sante-courante"
+      ]
+    },
+    {
+      "id": "dysfonction-erectile-sante-courante",
+      "question": {
+        "fr": "La dysfonction érectile peut-elle être considérée comme un problème de santé courant?",
+        "en": "Can erectile dysfunction be considered a common health problem?"
+      },
+      "answer": {
+        "fr": "Pas d’emblée. La plainte ne suffit pas à caractériser le problème : elle peut être liée à un médicament, à des facteurs psychogènes ou à une condition sous-jacente, et son traitement n’est pas limité dans le temps. Une démarche diagnostique plus large est nécessaire. Sans diagnostic, orienter vers un médecin ou une IPS; avec un diagnostic établi, le pharmacien peut, selon la situation, amorcer ou ajuster le traitement dans le cadre des maladies chroniques, en décision partagée.",
+        "en": "Not by default. The complaint alone does not characterize the problem: it may be drug-related, psychogenic, or due to an underlying condition, and treatment is not time-limited. A broader diagnostic workup is required. Without a diagnosis, refer to a physician or nurse practitioner; with an established diagnosis, the pharmacist may initiate or adjust treatment under the chronic-disease pathway, with shared decision-making."
+      },
+      "keyPoints": [
+        {
+          "fr": "La dysfonction érectile ne devrait pas être considérée d’emblée comme un problème de santé courant.",
+          "en": "Erectile dysfunction should not be treated as a common health problem by default."
+        },
+        {
+          "fr": "Sans diagnostic : orientation médicale ou IPS.",
+          "en": "Without a diagnosis: medical or nurse-practitioner referral."
+        },
+        {
+          "fr": "Avec diagnostic : amorce ou ajustement possible sous le cadre des maladies chroniques.",
+          "en": "With a diagnosis: initiation or adjustment possible under the chronic-disease framework."
+        }
+      ],
+      "relatedActivityIds": [
+        "prescription-probleme-sante-courant",
+        "prescription-maladie-chronique"
+      ],
+      "citationRefs": [
+        "opq-q-dysfonction-erectile"
+      ]
+    },
+    {
+      "id": "douleur-oreille-orientation",
+      "question": {
+        "fr": "Dans quelles situations devrais-je orienter un patient qui a une douleur à l’oreille?",
+        "en": "When should I refer a patient with ear pain?"
+      },
+      "answer": {
+        "fr": "Même avec les compétences requises, certaines situations exigent une orientation : enfant de moins de 6 mois; signes de gravité (suspicion de méningite ou de mastoïdite, atteinte de l’état général, perte auditive subite). Une orientation est fortement recommandée pour un enfant de moins de 3 ans, en présence de tubes transtympaniques, d’une perforation tympanique ou d’une immunosuppression. Une vigilance particulière s’impose devant une présentation atypique, des otites récurrentes, l’absence d’amélioration ou une détérioration.",
+        "en": "Even with the required competencies, some situations require referral: infants under 6 months; severity signs (suspected meningitis or mastoiditis, systemic illness, sudden hearing loss). Referral is strongly recommended for children under 3 years, and with tympanostomy tubes, tympanic perforation, or immunosuppression. Extra vigilance is needed for atypical presentation, recurrent otitis, lack of improvement, or deterioration."
+      },
+      "keyPoints": [
+        {
+          "fr": "Une compétence ne rend pas toutes les situations admissibles.",
+          "en": "Competence does not make every situation eligible."
+        },
+        {
+          "fr": "Si l’examen est impossible (cérumen, collaboration), orienter.",
+          "en": "If the examination is not feasible (cerumen, cooperation), refer."
+        },
+        {
+          "fr": "Convenir de trajectoires de référence avec le milieu.",
+          "en": "Agree on referral pathways with local resources."
+        }
+      ],
+      "relatedActivityIds": [
+        "prescription-probleme-sante-courant",
+        "prelevements"
+      ],
+      "citationRefs": [
+        "opq-q-douleur-oreille"
+      ]
+    },
+    {
+      "id": "obesite-prescription-autonome",
+      "question": {
+        "fr": "Puis-je prescrire un traitement contre l’obésité de façon autonome?",
+        "en": "May I prescribe obesity treatment autonomously?"
+      },
+      "answer": {
+        "fr": "Non. La prise en charge de l’obésité exige des investigations qui dépassent le champ d’exercice du pharmacien (diabète, hypertension, maladies cardiovasculaires, respiratoires, métaboliques ou rénales, troubles du sommeil, santé mentale, troubles alimentaires) et un suivi à long terme multidimensionnel. L’obésité n’est donc pas un problème de santé courant et ne relève pas non plus de la prescription préventive autonome. Sans diagnostic, orienter vers un médecin ou une IPS; avec un diagnostic, une prescription est possible dans le cadre des maladies chroniques et d’une prise en charge concertée.",
+        "en": "No. Obesity management requires investigations beyond the pharmacist’s scope (diabetes, hypertension, cardiovascular, respiratory, metabolic or renal disease, sleep disorders, mental health, eating disorders) and long-term multidimensional follow-up. Obesity is therefore neither a common health problem nor within autonomous preventive prescribing. Without a diagnosis, refer to a physician or nurse practitioner; with a diagnosis, prescribing is possible under the chronic-disease framework and coordinated care."
+      },
+      "keyPoints": [
+        {
+          "fr": "L’obésité n’est pas un problème de santé courant.",
+          "en": "Obesity is not a common health problem."
+        },
+        {
+          "fr": "La prescription autonome dépasse aussi le cadre préventif.",
+          "en": "Autonomous prescribing also exceeds the preventive framework."
+        },
+        {
+          "fr": "Avec diagnostic : cadre des maladies chroniques, en concertation.",
+          "en": "With a diagnosis: chronic-disease framework, coordinated care."
+        }
+      ],
+      "relatedActivityIds": [
+        "prescription-probleme-sante-courant",
+        "prescription-preventive",
+        "prescription-maladie-chronique"
+      ],
+      "citationRefs": [
+        "opq-q-obesite"
+      ]
+    },
+    {
+      "id": "promotion-prevention-role",
+      "question": {
+        "fr": "Comment jouer mon rôle en promotion de la santé et en prévention des maladies?",
+        "en": "How should I fulfil my role in health promotion and disease prevention?"
+      },
+      "answer": {
+        "fr": "La promotion de la santé vise l’autonomie des personnes sur leur santé; la prévention inclut le dépistage, qui s’adresse à des personnes asymptomatiques (par exemple HbA1c chez une personne à risque, ou tests ITSS/VIH avant une PrEP). Un test réalisé devant des symptômes (par exemple un test de streptocoque devant une pharyngite) n’est pas du dépistage. L’intervention doit être fondée sur des données reconnues, expliquée au patient (avantages, risques, coûts), réalisée avec des tests fiables et sécuritaires, et intégrée à une collaboration intra et interprofessionnelle avec des trajectoires de prise en charge en cas de résultat positif.",
+        "en": "Health promotion supports people’s control over their health; prevention includes screening, which targets asymptomatic people (for example A1c in a high-risk adult, or STI/HIV tests before PrEP). A test performed because of symptoms (for example a strep test for pharyngitis) is not screening. The intervention must be evidence-based, explained to the patient (benefits, risks, costs), use reliable and safe tests, and be integrated into intra- and interprofessional collaboration with care pathways for positive results."
+      },
+      "keyPoints": [
+        {
+          "fr": "Ne pas cibler des patients à partir du dossier uniquement pour un dépistage ou une campagne de masse.",
+          "en": "Do not target patients from their record solely for screening or a mass campaign."
+        },
+        {
+          "fr": "Respecter la confidentialité et les lois sur le partage des renseignements de santé.",
+          "en": "Respect privacy and health-information sharing laws."
+        },
+        {
+          "fr": "Éviter les initiatives commerciales et les activités hors champ de pratique.",
+          "en": "Avoid commercial initiatives and activities outside the scope of practice."
+        },
+        {
+          "fr": "Vérifier la compréhension du patient et les coûts avant le service.",
+          "en": "Confirm the patient’s understanding and the costs before the service."
+        }
+      ],
+      "relatedActivityIds": [
+        "prescription-preventive",
+        "prescription-tests",
+        "prelevements"
+      ],
+      "citationRefs": [
+        "opq-q-promotion-prevention"
       ]
     }
   ]

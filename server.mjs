@@ -34,6 +34,8 @@ import {
   getBillingAct,
   listProfessionalActivities,
   getProfessionalActivity,
+  listPracticeQuestions,
+  getPracticeQuestion,
   searchClinicalKnowledge,
   listPharmasoinsProtocols,
   listDecisionTrees,
@@ -189,6 +191,8 @@ const READ_TOOLS = [
   "get_billing_act",
   "list_professional_activities",
   "get_professional_activity",
+  "list_practice_questions",
+  "get_practice_question",
   "list_decision_trees",
   "get_decision_tree",
   "semantic_clinical_search",
@@ -367,6 +371,25 @@ function mountTools(server, { owner = false, access = owner ? "owner-staging" : 
       language: z.enum(["fr", "en"]).optional(),
     },
   }, async (input) => readCatalog(async () => (await getProfessionalActivity(input.id, input)) || { error: "Professional activity not found", id: input.id }));
+
+  server.registerTool("list_practice_questions", {
+    description: "List or search the Order's practice questions (competency self-assessment, pre-prescription clinical evaluation, common health problems, erectile dysfunction, ear pain referral, obesity, health promotion and screening) with answers, key points, related activities, and citations. Automatically curated; not human verified.",
+    inputSchema: {
+      query: z.string().max(300).optional(),
+      activityId: z.string().max(120).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+      offset: z.number().int().min(0).max(5000).optional(),
+      language: z.enum(["fr", "en"]).optional(),
+    },
+  }, async (input) => readCatalog(() => listPracticeQuestions(input)));
+
+  server.registerTool("get_practice_question", {
+    description: "Retrieve one practice question with its answer, key points, related activities, and the Order's citations. Automatically curated; not human verified. Guidance does not replace the pharmacist's judgement in a specific situation.",
+    inputSchema: {
+      id: z.string().min(2).max(200),
+      language: z.enum(["fr", "en"]).optional(),
+    },
+  }, async (input) => readCatalog(async () => (await getPracticeQuestion(input.id, input)) || { error: "Practice question not found", id: input.id }));
 
   server.registerTool("list_decision_trees", {
     description: "List structured Bill 67 / RAMQ clinical billing decision trees in the pharmasoins DKG context graph (Règles 30, 31, 32, 38, 10 and cessation pathways). Decision-tree data is automatically curated; not human verified and requires pharmacist verification at use time. Zero patient data.",

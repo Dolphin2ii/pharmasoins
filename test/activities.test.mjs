@@ -80,8 +80,9 @@ test('validateProfessionalActivities accepts the committed document and rejects 
   assert.deepEqual(validateProfessionalActivities(committed), { ok: true, errors: [] });
 
   const summary = summarizeProfessionalActivities(committed);
-  assert.equal(summary.totalActivities, 15);
-  assert.equal(summary.byStatus.authorized, 13);
+  assert.equal(summary.totalActivities, 16);
+  assert.equal(summary.byStatus.authorized, 14);
+  assert.equal(summary.totalPracticeQuestions, 7);
   assert.deepEqual(summary.futureActivities, ['pharmacotherapie-avancee']);
 
   const valid = makeMinimalActivities();

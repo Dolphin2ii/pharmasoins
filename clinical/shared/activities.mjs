@@ -238,6 +238,53 @@ export function validateProfessionalActivities(doc) {
     });
   }
 
+  const activityIds = new Set((doc.activities ?? []).map((a) => a?.id).filter(Boolean));
+  if (doc.practiceQuestions !== undefined) {
+    if (!Array.isArray(doc.practiceQuestions)) {
+      errors.push('practiceQuestions: must be an array');
+    } else {
+      const seenQ = new Set();
+      doc.practiceQuestions.forEach((q, idx) => {
+        const p = `practiceQuestions[${idx}]`;
+        if (!isObj(q)) {
+          errors.push(`${p}: must be an object`);
+          return;
+        }
+        if (typeof q.id !== 'string' || !ID_RE.test(q.id)) {
+          errors.push(`${p}.id: valid identifier required`);
+        } else if (seenQ.has(q.id)) {
+          errors.push(`${p}.id: duplicate practice-question id "${q.id}"`);
+        } else {
+          seenQ.add(q.id);
+        }
+        validateLocalized(q.question, `${p}.question`, errors, 300);
+        validateLocalized(q.answer, `${p}.answer`, errors, 900);
+        validateLocalizedArray(q.keyPoints, `${p}.keyPoints`, errors, { minItems: 1, maxItems: 10, maxLen: 500 });
+        validateStringArray(q.relatedActivityIds, `${p}.relatedActivityIds`, errors, {
+          minItems: 0,
+          maxItems: 10,
+          minLen: 2,
+          maxLen: 100,
+          pattern: SLUG_RE,
+        });
+        for (const activityId of q.relatedActivityIds ?? []) {
+          if (activityIds.size > 0 && !activityIds.has(activityId)) {
+            errors.push(`${p}.relatedActivityIds: unknown activity "${activityId}"`);
+          }
+        }
+        if (!Array.isArray(q.citationRefs) || q.citationRefs.length === 0) {
+          errors.push(`${p}.citationRefs: at least one citation required`);
+        } else {
+          q.citationRefs.forEach((ref, i) => {
+            if (typeof ref !== 'string' || !citationIds.has(ref)) {
+              errors.push(`${p}.citationRefs[${i}]: unknown citation id`);
+            }
+          });
+        }
+      });
+    }
+  }
+
   scanStringsForPii(doc, 'professionalActivities', errors);
   return { ok: errors.length === 0, errors };
 }
@@ -258,6 +305,7 @@ export function summarizeProfessionalActivities(doc) {
     effectiveDate: doc?.effectiveDate ?? null,
     verificationStatus: doc?.verificationStatus ?? null,
     totalActivities: activities.length,
+    totalPracticeQuestions: Array.isArray(doc?.practiceQuestions) ? doc.practiceQuestions.length : 0,
     byStatus,
     byCategory,
     futureActivities: activities.filter((a) => a.status === 'authorized-future').map((a) => a.id),

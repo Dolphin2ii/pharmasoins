@@ -1100,8 +1100,11 @@ export function compileActivitiesToTriples(doc, { billingScheduleId = 'quebec-ph
     });
   };
 
+  const activityIriById = new Map();
+
   for (const act of doc.activities ?? []) {
     const aIri = iri(`${base}#activity/${encodeURIComponent(act.id)}`);
+    activityIriById.set(act.id, aIri);
     triples.push(triple(root, `${PS}hasProfessionalActivity`, aIri));
     triples.push(triple(aIri, RDF_TYPE, iri(`${PS}ProfessionalActivity`)));
     triples.push(triple(aIri, DCTERMS_ID, lit(act.id)));
@@ -1126,6 +1129,29 @@ export function compileActivitiesToTriples(doc, { billingScheduleId = 'quebec-ph
     }
     for (const ref of act.citationRefs ?? []) {
       if (citMap.has(ref)) triples.push(triple(aIri, `${PS}hasCitation`, citMap.get(ref)));
+    }
+  }
+
+  for (const q of doc.practiceQuestions ?? []) {
+    const qIri = iri(`${base}#question/${encodeURIComponent(q.id)}`);
+    triples.push(triple(root, `${PS}hasPracticeQuestion`, qIri));
+    triples.push(triple(qIri, RDF_TYPE, iri(`${PS}PracticeQuestion`)));
+    triples.push(triple(qIri, DCTERMS_ID, lit(q.id)));
+    addLocalized(triples, qIri, RDFS_LABEL, q.question);
+    addLocalized(triples, qIri, DCTERMS_TITLE, q.question);
+    addLocalized(triples, qIri, DCTERMS_DESC, q.answer);
+    (q.keyPoints ?? []).forEach((point, idx) => {
+      const kIri = iri(`${base}#question/${encodeURIComponent(q.id)}/keyPoint/${idx}`);
+      triples.push(triple(qIri, `${PS}keyPoint`, kIri));
+      addLocalized(triples, kIri, RDFS_LABEL, point);
+    });
+    for (const activityId of q.relatedActivityIds ?? []) {
+      if (activityIriById.has(activityId)) {
+        triples.push(triple(qIri, `${PS}relatesToActivity`, activityIriById.get(activityId)));
+      }
+    }
+    for (const ref of q.citationRefs ?? []) {
+      if (citMap.has(ref)) triples.push(triple(qIri, `${PS}hasCitation`, citMap.get(ref)));
     }
   }
 
