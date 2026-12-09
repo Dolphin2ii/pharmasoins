@@ -1275,8 +1275,10 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     const lastName = cleanStr(body?.lastName, 60);
     const phone = cleanStr(body?.phone, 40);
     const ramq = cleanStr(body?.ramq, 14).replace(/\s+/g, '').toUpperCase();
+    const rxNumber = cleanStr(body?.rxNumber, 64);
+    const rxRef = cleanStr(body?.rxRef, 64);
     const hasNamePhone = Boolean(firstName && lastName && phone);
-    if (ramq.length < 4 && !hasNamePhone) return refuse(400, 'request-invalid');
+    if (ramq.length < 4 && !rxNumber && !hasNamePhone) return refuse(400, 'request-invalid');
     const firstDueOn = cleanStr(body?.firstDueOn ?? '', 10);
     if (!DATE_ONLY.test(firstDueOn)) return refuse(400, 'request-invalid');
     const plannedCount = body?.plannedCount === undefined ? 1 : Number(body.plannedCount);
@@ -1293,8 +1295,8 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
       patientLastName: lastName || null,
       patientPhone: phone || null,
       patientRamq: ramq || null,
-      rxNumber: cleanStr(body?.rxNumber, 64) || null,
-      rxRef: null,
+      rxNumber: rxNumber || null,
+      rxRef: rxRef || null,
       actType: cleanStr(body?.actType, 120) || 'suivi-clinique',
       intervalDays,
       plannedCount,
@@ -1358,7 +1360,7 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
       patientPhone: phone || null,
       patientRamq: ramq || null,
       rxNumber: cleanStr(body?.rxNumber, 64) || null,
-      rxRef: null,
+      rxRef: cleanStr(body?.rxRef, 64) || null,
       actType: cleanStr(body?.actType, 120) || 'suivi-clinique',
       intervalDays,
       plannedCount,
@@ -1406,7 +1408,7 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
   if (action === 'pharmacy-followup-update') {
     const id = typeof body?.id === 'string' && FOLLOWUP_ID.test(body.id) ? body.id : null;
     if (!id) return refuse(400, 'request-invalid');
-    const existing = await db.prepare('SELECT id, case_id, status, due_on, appointment_at FROM consultation_followups WHERE id = ? AND pharmacy_id = ?')
+    const existing = await db.prepare('SELECT id, case_id, status, due_on, appointment_at, urgency, ciphertext FROM consultation_followups WHERE id = ? AND pharmacy_id = ?')
       .bind(id, pharmacy.id).first();
     if (!existing) return refuse(404, 'request-unavailable');
     const nextStatus = body?.status === undefined ? existing.status : String(body.status);
@@ -1415,8 +1417,46 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     if (!DATE_ONLY.test(nextDue)) return refuse(400, 'request-invalid');
     const nextAppt = body?.appointmentAt === undefined ? existing.appointment_at : (body.appointmentAt === null ? null : Number(body.appointmentAt));
     if (nextAppt !== null && (!Number.isSafeInteger(nextAppt) || nextAppt <= 0)) return refuse(400, 'request-invalid');
-    await db.prepare('UPDATE consultation_followups SET status = ?, due_on = ?, appointment_at = ?, updated_at = ? WHERE id = ? AND pharmacy_id = ?')
-      .bind(nextStatus, nextDue, nextAppt, now, id, pharmacy.id).run();
+    const nextUrgency = body?.urgency === undefined ? (existing.urgency ?? 'non-urgent') : String(body.urgency);
+    if (!URGENCIES.includes(nextUrgency)) return refuse(400, 'request-invalid');
+
+    const payloadFields = ['ramq', 'patientRamq', 'firstName', 'patientFirstName', 'lastName', 'patientLastName', 'phone', 'patientPhone', 'rxNumber', 'rxRef', 'initials', 'note', 'actType'];
+    const touchesPayload = payloadFields.some((k) => Object.hasOwn(body ?? {}, k));
+    let nextCiphertext = existing.ciphertext;
+    if (touchesPayload && cryptoOps?.open && cryptoOps?.seal) {
+      let data = {};
+      try { data = JSON.parse(await cryptoOps.open(`${id}:followup`, existing.ciphertext)); } catch { data = {}; }
+      const next = { ...data };
+      if (Object.hasOwn(body, 'firstName') || Object.hasOwn(body, 'patientFirstName')) {
+        next.patientFirstName = cleanStr(body.firstName ?? body.patientFirstName, 60) || null;
+      }
+      if (Object.hasOwn(body, 'lastName') || Object.hasOwn(body, 'patientLastName')) {
+        next.patientLastName = cleanStr(body.lastName ?? body.patientLastName, 60) || null;
+      }
+      if (Object.hasOwn(body, 'phone') || Object.hasOwn(body, 'patientPhone')) {
+        next.patientPhone = cleanStr(body.phone ?? body.patientPhone, 40) || null;
+      }
+      if (Object.hasOwn(body, 'ramq') || Object.hasOwn(body, 'patientRamq')) {
+        next.patientRamq = cleanStr(body.ramq ?? body.patientRamq, 14).replace(/\s+/g, '').toUpperCase() || null;
+      }
+      if (Object.hasOwn(body, 'rxNumber')) next.rxNumber = cleanStr(body.rxNumber, 64) || null;
+      if (Object.hasOwn(body, 'rxRef')) next.rxRef = cleanStr(body.rxRef, 64) || null;
+      if (Object.hasOwn(body, 'initials')) next.initials = cleanStr(body.initials, 16).toUpperCase() || null;
+      if (Object.hasOwn(body, 'note')) next.note = cleanStr(body.note, 1000) || null;
+      if (Object.hasOwn(body, 'actType')) {
+        const cleanAct = cleanStr(body.actType, 120);
+        if (!cleanAct) return refuse(400, 'request-invalid');
+        next.actType = cleanAct;
+      }
+      const hasNamePhone = Boolean(next.patientFirstName && next.patientLastName && next.patientPhone);
+      if (String(next.patientRamq ?? '').length < 4 && !next.rxNumber && !next.rxRef && !hasNamePhone) {
+        return refuse(400, 'request-invalid');
+      }
+      nextCiphertext = await cryptoOps.seal(`${id}:followup`, JSON.stringify(next));
+    }
+
+    await db.prepare('UPDATE consultation_followups SET status = ?, due_on = ?, appointment_at = ?, urgency = ?, ciphertext = ?, updated_at = ? WHERE id = ? AND pharmacy_id = ?')
+      .bind(nextStatus, nextDue, nextAppt, nextUrgency, nextCiphertext, now, id, pharmacy.id).run();
     await persistFollowUpStep(db, pharmacy.id, existing.case_id, now);
     return json(200, { ok: true });
   }

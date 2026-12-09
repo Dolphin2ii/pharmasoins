@@ -7,7 +7,7 @@
   <title>Tableau de la pharmacie — Pharmasoins</title>
   <link rel="icon" href="/favicon.svg?v=20261204-logo" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="stylesheet" href="/intake.css?v=20261215-qrprint">
+  <link rel="stylesheet" href="/intake.css?v=20261216-suivis">
   <link rel="stylesheet" href="/vaccination.css?v=20261210-tools">
   <script src="/theme.js?v=20261207-audit"></script>
 </head>
@@ -270,6 +270,8 @@
                   <option value="all">Tous</option>
                   <option value="urgent">Urgent seulement</option>
                   <option value="followup">Suivis seulement</option>
+                  <option value="overdue">Suivis en retard</option>
+                  <option value="missing-ramq">Suivis sans RAMQ</option>
                 </select>
               </div>
               <div class="field">
@@ -305,7 +307,7 @@
               <form id="quick-form" novalidate>
                 <div class="two-columns">
                   <div class="field">
-                    <label for="quick-ramq">RAMQ *</label>
+                    <label for="quick-ramq">RAMQ</label>
                     <input id="quick-ramq" autocomplete="off" maxlength="14" placeholder="ABCD 1234 5678">
                   </div>
                   <div class="field">
@@ -313,6 +315,7 @@
                     <input id="quick-rx" autocomplete="off" maxlength="64">
                   </div>
                 </div>
+                <p class="hint small">Indiquez au moins un numéro Rx # ou une RAMQ (ou prénom, nom et téléphone).</p>
                 <div class="two-columns">
                   <div class="field">
                     <label for="quick-first-name">Prénom (facultatif)</label>
@@ -378,6 +381,7 @@
                 </div>
                 <div class="actions">
                   <button type="button" id="quick-save" class="primary">Planifier le suivi</button>
+                  <button type="button" id="schedule-import-suivis-btn" class="secondary" hidden>Importer suivis (Réclamacie)</button>
                 </div>
                 <p class="note" id="quick-message" role="status" aria-live="polite"></p>
               </form>
@@ -1875,6 +1879,28 @@
                   </div>
                 </details>
 
+                <details id="vault-import-suivis-details" class="settings-accordion">
+                  <summary class="settings-accordion-summary">
+                    <span class="settings-accordion-title">Importer des suivis cliniques (Réclamacie JSON / CSV)</span>
+                    <span class="settings-accordion-hint">Import local chiffré — doublons ignorés automatiquement</span>
+                  </summary>
+                  <div class="settings-accordion-body">
+                    <div class="vault-restore-box">
+                      <p class="muted small">Importez vos anciens exports Réclamacie <code>suivis-cliniques</code> (JSON v1 avec <code>rxRef</code>, JSON v2 avec priorité, ou CSV). Les données sont converties localement et chiffrées dans votre dossier. Les suivis en attente sans RAMQ restent identifiables par leur <code>Rx #</code> et peuvent être complétés manuellement.</p>
+                      <div class="field">
+                        <label for="suivis-import-file">Fichier exporté Réclamacie (.json ou .csv)</label>
+                        <input id="suivis-import-file" type="file" accept=".json,.csv,application/json,text/csv">
+                      </div>
+                      <label class="inline-check"><input type="checkbox" id="suivis-import-pending-only"> Importer uniquement les suivis non complétés (ignorer les complétés)</label>
+                      <div class="actions">
+                        <button type="button" id="suivis-import-preview" class="secondary">Analyser le fichier</button>
+                        <button type="button" id="suivis-import-confirm" class="primary" hidden>Importer dans l’horaire</button>
+                      </div>
+                      <p id="suivis-import-summary" class="note" hidden></p>
+                    </div>
+                  </div>
+                </details>
+
                 <details id="vault-password-details" class="settings-accordion">
                   <summary class="settings-accordion-summary">
                     <span class="settings-accordion-title">Mot de passe d’équipe et verrouillage</span>
@@ -2460,6 +2486,95 @@
     </form>
   </dialog>
 
+  <dialog id="followup-edit-dialog" class="staff-modal followup-edit-modal" aria-labelledby="followup-edit-title">
+    <div class="dashboard-topbar">
+      <h2 id="followup-edit-title">Modifier le suivi</h2>
+      <button type="button" class="secondary" id="followup-edit-close" aria-label="Fermer">×</button>
+    </div>
+    <form id="followup-edit-form" novalidate>
+      <div class="two-columns">
+        <div class="field">
+          <label for="followup-edit-ramq">RAMQ</label>
+          <input id="followup-edit-ramq" autocomplete="off" maxlength="14" placeholder="ABCD 1234 5678">
+        </div>
+        <div class="field">
+          <label for="followup-edit-rx">Rx #</label>
+          <input id="followup-edit-rx" autocomplete="off" maxlength="64">
+        </div>
+      </div>
+      <div class="two-columns">
+        <div class="field">
+          <label for="followup-edit-rx-ref">Rx Réf #</label>
+          <input id="followup-edit-rx-ref" autocomplete="off" maxlength="64">
+        </div>
+        <div class="field">
+          <label for="followup-edit-initials">Initiales</label>
+          <input id="followup-edit-initials" autocomplete="off" maxlength="16">
+        </div>
+      </div>
+      <div class="two-columns">
+        <div class="field">
+          <label for="followup-edit-first-name">Prénom</label>
+          <input id="followup-edit-first-name" autocomplete="off" maxlength="60">
+        </div>
+        <div class="field">
+          <label for="followup-edit-last-name">Nom</label>
+          <input id="followup-edit-last-name" autocomplete="off" maxlength="60">
+        </div>
+      </div>
+      <div class="two-columns">
+        <div class="field">
+          <label for="followup-edit-phone">Téléphone</label>
+          <input id="followup-edit-phone" type="tel" autocomplete="off" maxlength="40">
+        </div>
+        <div class="field">
+          <label for="followup-edit-due">Échéance</label>
+          <div class="followup-due-row">
+            <input id="followup-edit-due" type="text" inputmode="numeric" maxlength="10" placeholder="AAAA-MM-JJ" data-smart-date="1" autocomplete="off">
+            <button type="button" id="followup-edit-plus7" class="secondary compact-btn">+7 j</button>
+          </div>
+        </div>
+      </div>
+      <div class="two-columns">
+        <div class="field">
+          <label for="followup-edit-urgency">Priorité</label>
+          <select id="followup-edit-urgency">
+            <option value="non-urgent">Non urgent</option>
+            <option value="semi-urgent">Modéré</option>
+            <option value="urgent">Urgent</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="followup-edit-act">Acte</label>
+          <select id="followup-edit-act">
+            <option value="suivi-clinique">Suivi clinique</option>
+            <option value="ajustement">Ajustement</option>
+            <option value="labo">Labo</option>
+            <option value="vaccination">Vaccination</option>
+            <option value="autre">Autre</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="followup-edit-note">Note</label>
+        <textarea id="followup-edit-note" rows="2" maxlength="1000"></textarea>
+      </div>
+      <p id="followup-edit-series-row" class="kiosk-enable-row" hidden>
+        <label class="inline-check">
+          <input type="checkbox" id="followup-edit-apply-series" checked>
+          <span id="followup-edit-series-label">Appliquer l’identité aux autres suivis en attente de ce Rx</span>
+        </label>
+      </p>
+      <div class="actions">
+        <button type="button" id="followup-edit-save" class="primary">Enregistrer</button>
+        <button type="button" id="followup-edit-complete" class="secondary">Marquer complété</button>
+        <button type="button" id="followup-edit-cancel-fu" class="danger-subtle">Annuler ce suivi</button>
+        <button type="button" id="followup-edit-close-btn" class="secondary">Fermer</button>
+      </div>
+      <p class="status" id="followup-edit-message" role="status" aria-live="polite"></p>
+    </form>
+  </dialog>
+
   <section id="patient-qr-print-sheet" class="patient-qr-print-sheet" hidden aria-hidden="true"></section>
   <section id="settings-qr-print-sheet" class="settings-qr-print-sheet" hidden aria-hidden="true"></section>
   <section id="tools-print-sheet" class="tools-print-sheet" hidden aria-hidden="true"></section>
@@ -2526,7 +2641,7 @@
     </details>
   </dialog>
 
-  <script type="module" src="/tableau.js?v=20261215-qrprint"></script>
+  <script type="module" src="/tableau.js?v=20261216-suivis"></script>
   <script type="module" src="/site-lang.js?v=20261207-audit"></script>
 </body>
 </html>

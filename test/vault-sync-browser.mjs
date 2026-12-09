@@ -1512,6 +1512,124 @@ try {
   const toolsOverflow = await ws2.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(toolsOverflow <= 0, `Autres outils overflows at 390px by ${toolsOverflow}px`);
 
+  // 14. Rx-only follow-up creation, legacy Reclamacie suivis import, filters, manual RAMQ edit & ws2 sync.
+  await ws1.locator('button[data-panel="schedule"]').click();
+  await ws1.locator('#quick-ramq').fill('');
+  await ws1.locator('#quick-rx').fill('RX-ONLY-901');
+  await ws1.locator('#quick-save').click();
+  await ws1.waitForFunction(() => /Suivi\(s\) planifié\(s\)\./.test(document.getElementById('quick-message')?.textContent ?? ''));
+  await ws1.waitForFunction(() => /RX-ONLY-901/.test(document.getElementById('schedule-list')?.textContent ?? ''));
+  assert.match(await ws1.locator('#schedule-list li', { hasText: 'RX-ONLY-901' }).first().innerText(), /Sans RAMQ/);
+
+  await ws1.locator('#schedule-import-suivis-btn').click();
+  await ws1.locator('#vault-import-suivis-details[open]').waitFor({ state: 'visible' });
+
+  const legacyPayloadJson = JSON.stringify([
+    {
+      id: 'e2e-v1-100',
+      date: '2026-01-03',
+      rxNumber: 'RX-LEG-100',
+      rxRef: 'REF-100',
+      acte: 'Anticoagulation',
+      intervalDays: 7,
+      plannedCount: 3,
+      initials: 'JT',
+      notes: 'Vérifier INR',
+      followups: [
+        { idx: 1, dueDate: '2026-01-05', done: true, doneAt: '2026-01-05' },
+        { idx: 2, dueDate: '2026-01-10', done: false, doneAt: null },
+        { idx: 3, dueDate: '2026-12-28', done: false, doneAt: null },
+      ],
+    },
+    {
+      id: 'e2e-v2-200',
+      date: '2026-12-09',
+      rxNumber: 'RX-LEG-200',
+      priority: '1',
+      acte: 'Ajustement',
+      intervalDays: 14,
+      plannedCount: 1,
+      notes: 'Dosage à ajuster',
+      followups: [
+        { idx: 1, dueDate: '2026-12-28', done: false, doneAt: null },
+      ],
+    },
+  ]);
+
+  await ws1.locator('#suivis-import-file').setInputFiles({
+    name: 'suivis-legacy-test.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(legacyPayloadJson, 'utf8'),
+  });
+  await ws1.locator('#suivis-import-preview').click();
+  await ws1.locator('#suivis-import-confirm').waitFor({ state: 'visible' });
+  assert.equal(await ws1.locator('#suivis-import-summary').getAttribute('data-state'), 'ready');
+  assert.match(await ws1.locator('#suivis-import-summary').innerText(), /4 suivi\(s\) à importer \(3 en attente, 1 complété\(s\)\)/);
+  await ws1.locator('#suivis-import-confirm').click();
+  await ws1.waitForFunction(() => /Import terminé/.test(document.getElementById('vault-settings-message')?.textContent ?? ''));
+
+  // Re-uploading the exact same export is idempotent.
+  await ws1.locator('#suivis-import-file').setInputFiles({
+    name: 'suivis-legacy-test.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(legacyPayloadJson, 'utf8'),
+  });
+  await ws1.locator('#suivis-import-preview').click();
+  await ws1.waitForFunction(() => /Aucun nouveau suivi à importer/.test(document.getElementById('suivis-import-summary')?.textContent ?? ''));
+  assert.equal(await ws1.locator('#suivis-import-confirm').isVisible(), false);
+
+  await ws1.locator('button[data-panel="schedule"]').click();
+  await ws1.locator('#filter-urgency').selectOption('overdue');
+  await ws1.waitForFunction(() => /RX-LEG-100/.test(document.getElementById('schedule-list')?.textContent ?? ''));
+  assert.match(await ws1.locator('#schedule-list li', { hasText: 'RX-LEG-100' }).first().innerText(), /En retard/);
+  assert.match(await ws1.locator('#schedule-list li', { hasText: 'RX-LEG-100' }).first().innerText(), /Sans RAMQ/);
+  assert.equal(await ws1.locator('#schedule-list li', { hasText: 'RX-LEG-200' }).count(), 0);
+
+  await ws1.locator('#filter-urgency').selectOption('missing-ramq');
+  await ws1.waitForFunction(() => /RX-ONLY-901/.test(document.getElementById('schedule-list')?.textContent ?? '')
+    && /RX-LEG-200/.test(document.getElementById('schedule-list')?.textContent ?? ''));
+  assert.equal(await ws1.locator('#schedule-list li', { hasText: 'RX-LEG-100' }).count(), 2);
+
+  await ws1.locator('#schedule-list li', { hasText: 'RX-LEG-100' }).first().getByRole('button', { name: 'Modifier' }).click();
+  await ws1.locator('#followup-edit-dialog[open]').waitFor();
+  assert.equal(await ws1.locator('#followup-edit-rx-ref').inputValue(), 'REF-100');
+  assert.equal(await ws1.locator('#followup-edit-act').inputValue(), 'Anticoagulation');
+  assert.equal(await ws1.locator('#followup-edit-apply-series').isChecked(), true);
+  await ws1.locator('#followup-edit-ramq').fill('TREM80010101');
+  assert.equal(await ws1.locator('#followup-edit-ramq').inputValue(), 'TREM 8001 0101');
+  await ws1.locator('#followup-edit-save').click();
+  await ws1.locator('#followup-edit-dialog[open]').waitFor({ state: 'detached' });
+
+  await ws1.waitForFunction(() => !/RX-LEG-100/.test(document.getElementById('schedule-list')?.textContent ?? ''));
+  assert.equal(await ws1.locator('#schedule-list li', { hasText: 'RX-LEG-100' }).count(), 0);
+
+  await ws1.locator('#filter-urgency').selectOption('all');
+  await ws1.locator('#filter-all-dates').check();
+  await ws1.locator('#queue-search').fill('TREM80010101');
+  await ws1.waitForFunction(() => document.querySelectorAll('#schedule-list li').length === 2);
+  assert.match(await ws1.locator('#schedule-list').innerText(), /TREM80010101[\s\S]*Rx RX-LEG-100[\s\S]*Réf\. REF-100/);
+  await ws1.locator('#queue-search').fill('');
+  await ws1.locator('#filter-all-dates').uncheck();
+
+  // Sync to ws2 and verify Rx-only, imported v2, and series-updated RAMQ follow-ups appear there.
+  await ws1.locator('button[data-panel="settings"]').click();
+  await ws1.locator('button[data-settings-tab="storage"]').click();
+  await ws1.locator('#vault-sync-now').click();
+  await ws1.waitForFunction(() => document.getElementById('vault-sync-text')?.textContent === 'Synchronisé');
+
+  await ws2.locator('button[data-panel="settings"]').click();
+  await ws2.locator('button[data-settings-tab="storage"]').click();
+  await ws2.locator('#vault-sync-now').click();
+  await ws2.waitForFunction(() => document.getElementById('vault-sync-text')?.textContent === 'Synchronisé');
+  await ws2.locator('button[data-panel="schedule"]').click();
+  await ws2.locator('#filter-urgency').selectOption('missing-ramq');
+  await ws2.waitForFunction(() => /RX-ONLY-901/.test(document.getElementById('schedule-list')?.textContent ?? '')
+    && /RX-LEG-200/.test(document.getElementById('schedule-list')?.textContent ?? ''));
+  await ws2.locator('#filter-urgency').selectOption('all');
+  await ws2.locator('#filter-all-dates').check();
+  await ws2.locator('#queue-search').fill('TREM80010101');
+  await ws2.waitForFunction(() => document.querySelectorAll('#schedule-list li').length === 2);
+
   await remoteCtx.close();
   await ws1Ctx.close();
   await ws2Ctx.close();

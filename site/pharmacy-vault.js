@@ -78,10 +78,321 @@ const ASSISTED_ANSWER_TEXT = {
 const EMAIL_BASIC = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const TERMS_VERSION = '2026-12-04-v1';
 const TERMS_HASH = 'vault-terms-2026-12-04-v1';
+export const LEGACY_SUIVIS_SOURCE = 'reclamacie-suivis';
+const LEGACY_SUIVIS_MAX_BYTES = 5 * 1024 * 1024;
+const LEGACY_SUIVIS_MAX_ENTRIES = 5000;
+const LEGACY_SUIVIS_MAX_OCCURRENCES = 20000;
 
 const clone = (v) => structuredClone(v);
 const isObj = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const cleanStr = (v, max = 500) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
+
+function parseCsvRows(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuote = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch === '"') {
+      if (inQuote && text[i + 1] === '"') {
+        field += '"';
+        i += 1;
+        continue;
+      }
+      inQuote = !inQuote;
+      continue;
+    }
+    if (ch === ',' && !inQuote) {
+      row.push(field.trim());
+      field = '';
+      continue;
+    }
+    if ((ch === '\n' || ch === '\r') && !inQuote) {
+      if (field || row.length > 0) {
+        row.push(field.trim());
+        if (row.some((cell) => cell !== '')) rows.push(row);
+      }
+      row = [];
+      field = '';
+      if (ch === '\r' && text[i + 1] === '\n') i += 1;
+      continue;
+    }
+    field += ch;
+  }
+  if (field || row.length > 0) {
+    row.push(field.trim());
+    if (row.some((cell) => cell !== '')) rows.push(row);
+  }
+  return rows;
+}
+
+function normalizeLegacyActType(raw) {
+  const clean = cleanStr(raw, 120);
+  const low = clean.toLowerCase();
+  if (!low) return 'suivi-clinique';
+  if (low === 'suivi clinique' || low === 'suivi-clinique') return 'suivi-clinique';
+  if (low === 'vaccination' || low === 'vaccin') return 'vaccination';
+  if (low === 'labo' || low === 'laboratoire') return 'labo';
+  if (low === 'ajustement') return 'ajustement';
+  if (low === 'autre' || low === 'other') return 'autre';
+  return clean;
+}
+
+function normalizeLegacyPriority(raw) {
+  const v = String(raw ?? '').trim().toLowerCase();
+  if (v === '1' || v === 'urgent') return 'urgent';
+  if (v === '2' || v === 'semi-urgent' || v === 'modere' || v === 'modéré') return 'semi-urgent';
+  return 'non-urgent';
+}
+
+function followUpContentKey(item) {
+  return [
+    String(item?.rxNumber ?? '').trim().toLowerCase(),
+    String(item?.rxRef ?? '').trim().toLowerCase(),
+    String(item?.actType ?? '').trim().toLowerCase(),
+    String(item?.dueOn ?? '').trim(),
+    String(item?.occurrenceIndex || 1),
+  ].join('|');
+}
+
+export function parseLegacyReclamacieSuivis(rawText, { fileName = '', pendingOnly = false, now = Date.now() } = {}) {
+  if (typeof rawText !== 'string') throw new Error('Contenu du fichier invalide.');
+  const trimmed = rawText.replace(/^\uFEFF/, '').trim();
+  if (!trimmed) throw new Error('Le fichier sélectionné est vide.');
+  const byteLen = typeof TextEncoder === 'function' ? new TextEncoder().encode(trimmed).byteLength : trimmed.length * 2;
+  if (byteLen > LEGACY_SUIVIS_MAX_BYTES) {
+    throw new Error('Fichier trop volumineux (limite de 5 Mo).');
+  }
+
+  const lowerName = String(fileName ?? '').toLowerCase();
+  const looksJson = trimmed.startsWith('[') || trimmed.startsWith('{') || lowerName.endsWith('.json');
+  let format = looksJson ? 'reclamacie-suivis-json' : 'reclamacie-suivis-csv';
+  let entries = [];
+
+  if (looksJson) {
+    let parsed;
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      throw new Error('Fichier JSON invalide.');
+    }
+    if (Array.isArray(parsed)) {
+      entries = parsed;
+    } else if (isObj(parsed)) {
+      if (parsed.backupType === 'reclamacie-vaccination' || ((parsed.version === 1 || parsed.version === 2) && isObj(parsed.cipher))) {
+        throw new Error('Ce fichier est une sauvegarde de dossier ou de vaccination — utilisez « Restaurer une sauvegarde » ou l’onglet Vaccination.');
+      }
+      const candidate = parsed.suivis ?? parsed.items ?? parsed.followUps ?? parsed.data;
+      if (!Array.isArray(candidate)) {
+        throw new Error('Format JSON non reconnu : un tableau d’entrées de suivis est attendu.');
+      }
+      entries = candidate;
+    } else {
+      throw new Error('Format JSON non reconnu : un tableau d’entrées de suivis est attendu.');
+    }
+  } else {
+    const rows = parseCsvRows(trimmed);
+    if (rows.length < 2) {
+      throw new Error('Fichier CSV vide ou sans lignes de données.');
+    }
+    const rawHeaders = rows[0].map((h) => String(h ?? '').trim());
+    const headerAliases = {
+      id: 'id',
+      date: 'date',
+      rxnumber: 'rxNumber',
+      rx: 'rxNumber',
+      rxref: 'rxRef',
+      ref: 'rxRef',
+      priority: 'priority',
+      priorite: 'priority',
+      priorité: 'priority',
+      acte: 'acte',
+      acttype: 'acte',
+      intervaldays: 'intervalDays',
+      plannedcount: 'plannedCount',
+      status: 'status',
+      statut: 'status',
+      initials: 'initials',
+      initiales: 'initials',
+      notes: 'notes',
+      note: 'notes',
+      nextdue: 'nextDue',
+      progress: 'progress',
+      createdat: 'createdAt',
+      ramq: 'ramq',
+      patientramq: 'ramq',
+      firstname: 'firstName',
+      lastname: 'lastName',
+      phone: 'phone',
+    };
+    const headers = rawHeaders.map((h) => headerAliases[h.toLowerCase()] ?? h);
+    const hasRxHeader = headers.includes('rxNumber') || headers.includes('rxRef');
+    const hasDateHeader = headers.includes('date') || headers.includes('nextDue');
+    if (!hasRxHeader || !hasDateHeader) {
+      throw new Error('En-têtes CSV non reconnus pour un export Réclamacie de suivis cliniques.');
+    }
+    entries = rows.slice(1).map((cells) => {
+      const obj = {};
+      headers.forEach((h, idx) => {
+        obj[h] = (cells[idx] ?? '').trim();
+      });
+      return obj;
+    });
+  }
+
+  if (entries.length === 0) throw new Error('Aucun suivi trouvé dans ce fichier.');
+  if (entries.length > LEGACY_SUIVIS_MAX_ENTRIES) {
+    throw new Error(`Trop d’entrées dans le fichier (${entries.length}, maximum ${LEGACY_SUIVIS_MAX_ENTRIES}).`);
+  }
+
+  const todayFallback = new Date(now).toISOString().slice(0, 10);
+  const occurrences = [];
+  let skippedInvalid = 0;
+  let filteredCompleted = 0;
+
+  for (const rawEntry of entries) {
+    if (!isObj(rawEntry)) {
+      skippedInvalid += 1;
+      continue;
+    }
+    const rxNumber = cleanStr(rawEntry.rxNumber ?? rawEntry.rx, 64);
+    const rxRef = cleanStr(rawEntry.rxRef ?? rawEntry.ref, 64);
+    const note = cleanStr(rawEntry.notes ?? rawEntry.note, 1000);
+    if (!rxNumber && !rxRef && !note) {
+      skippedInvalid += 1;
+      continue;
+    }
+
+    const actType = normalizeLegacyActType(rawEntry.acte ?? rawEntry.actType);
+    const urgency = normalizeLegacyPriority(rawEntry.priority ?? rawEntry.urgency);
+    const intervalDays = Math.min(365, Math.max(1, Math.round(Number(rawEntry.intervalDays) || 7)));
+    const initials = cleanStr(rawEntry.initials, 16).toUpperCase();
+    const ramq = cleanStr(rawEntry.ramq ?? rawEntry.patientRamq, 14).replace(/\s+/g, '').toUpperCase();
+    const firstName = cleanStr(rawEntry.firstName ?? rawEntry.patientFirstName, 60);
+    const lastName = cleanStr(rawEntry.lastName ?? rawEntry.patientLastName, 60);
+    const phone = cleanStr(rawEntry.phone ?? rawEntry.patientPhone, 40);
+
+    const rawCreated = rawEntry.createdAt ? Date.parse(String(rawEntry.createdAt)) : NaN;
+    const rawDateStr = String(rawEntry.date ?? '').trim();
+    const entryDate = isValidCalendarDate(rawDateStr)
+      ? rawDateStr
+      : (Number.isFinite(rawCreated) ? new Date(rawCreated).toISOString().slice(0, 10) : todayFallback);
+    const parsedEntryDateMs = Date.parse(`${entryDate}T12:00:00Z`);
+    const createdAt = Number.isFinite(rawCreated)
+      ? rawCreated
+      : (Number.isFinite(parsedEntryDateMs) ? parsedEntryDateMs : now);
+
+    const rawStatus = String(rawEntry.status ?? '').trim().toLowerCase();
+    const entryCompleted = rawStatus === 'complété' || rawStatus === 'complete' || rawStatus === 'completed';
+    const seriesId = cleanStr(rawEntry.id, 80) || `${rxNumber}|${rxRef}|${actType}|${entryDate}`.toLowerCase();
+
+    const rawFollowUps = Array.isArray(rawEntry.followups) ? rawEntry.followups : [];
+    const validFollowUps = rawFollowUps
+      .map((f, pos) => ({
+        pos,
+        idx: Number(f?.idx) > 0 ? Math.round(Number(f.idx)) : 0,
+        dueDate: String(f?.dueDate ?? '').trim(),
+        done: Boolean(f?.done),
+        doneAt: String(f?.doneAt ?? '').trim(),
+      }))
+      .filter((f) => isValidCalendarDate(f.dueDate))
+      .sort((a, b) => (a.idx || (a.pos + 1)) - (b.idx || (b.pos + 1)) || (a.pos - b.pos));
+
+    let expanded = [];
+    if (validFollowUps.length > 0) {
+      const plannedCount = Math.min(24, Math.max(validFollowUps.length, Math.round(Number(rawEntry.plannedCount) || validFollowUps.length)));
+      expanded = validFollowUps.map((f, pos) => {
+        const occurrenceIndex = f.idx || (pos + 1);
+        const isDone = f.done || entryCompleted;
+        const doneAtMs = isDone && isValidCalendarDate(f.doneAt) ? Date.parse(`${f.doneAt}T12:00:00Z`) : NaN;
+        return {
+          occurrenceIndex,
+          plannedCount,
+          dueOn: f.dueDate,
+          status: isDone ? 'completed' : 'pending',
+          updatedAt: Number.isFinite(doneAtMs) ? doneAtMs : createdAt,
+        };
+      });
+    } else {
+      let doneCount = 0;
+      let progressTotal = 0;
+      if (typeof rawEntry.progress === 'string') {
+        const match = rawEntry.progress.trim().match(/^(\d+)\s*\/\s*(\d+)$/);
+        if (match) {
+          doneCount = Number(match[1]);
+          progressTotal = Number(match[2]);
+        }
+      }
+      const plannedCount = Math.min(24, Math.max(1, Math.round(Number(rawEntry.plannedCount) || progressTotal || 1)));
+      if (entryCompleted) doneCount = plannedCount;
+      const nextDueRaw = String(rawEntry.nextDue ?? '').trim();
+      const nextDue = isValidCalendarDate(nextDueRaw) ? nextDueRaw : '';
+      const firstPendingIdx = doneCount < plannedCount ? (doneCount + 1) : null;
+      for (let idx = 1; idx <= plannedCount; idx += 1) {
+        const isDone = idx <= doneCount;
+        const dueOn = (!isDone && nextDue && firstPendingIdx !== null)
+          ? addDaysIso(nextDue, (idx - firstPendingIdx) * intervalDays)
+          : addDaysIso(entryDate, intervalDays * idx);
+        expanded.push({
+          occurrenceIndex: idx,
+          plannedCount,
+          dueOn,
+          status: isDone ? 'completed' : 'pending',
+          updatedAt: createdAt,
+        });
+      }
+    }
+
+    for (const occ of expanded) {
+      if (occurrences.length >= LEGACY_SUIVIS_MAX_OCCURRENCES) {
+        throw new Error(`Trop d’échéances générées (maximum ${LEGACY_SUIVIS_MAX_OCCURRENCES}).`);
+      }
+      if (pendingOnly && occ.status === 'completed') {
+        filteredCompleted += 1;
+        continue;
+      }
+      const legacyImportKey = `${seriesId}#${occ.occurrenceIndex}#${occ.dueOn}`.toLowerCase();
+      const record = {
+        caseId: null,
+        status: occ.status,
+        dueOn: occ.dueOn,
+        appointmentAt: null,
+        urgency,
+        createdAt,
+        updatedAt: occ.updatedAt,
+        patientFirstName: firstName || null,
+        patientLastName: lastName || null,
+        patientPhone: phone || null,
+        patientRamq: ramq || null,
+        rxNumber: rxNumber || null,
+        rxRef: rxRef || null,
+        actType,
+        intervalDays,
+        plannedCount: occ.plannedCount,
+        occurrenceIndex: occ.occurrenceIndex,
+        initials: initials || null,
+        note: note || null,
+        legacySource: LEGACY_SUIVIS_SOURCE,
+        legacySeriesId: seriesId,
+        legacyImportKey,
+      };
+      occurrences.push({
+        ...record,
+        contentKey: followUpContentKey(record),
+      });
+    }
+  }
+
+  return {
+    ok: true,
+    format,
+    sourceEntries: entries.length,
+    skippedInvalid,
+    filteredCompleted,
+    occurrences,
+  };
+}
 
 function randomHex(bytes = 8) {
   const arr = crypto.getRandomValues(new Uint8Array(bytes));
@@ -1024,8 +1335,13 @@ export class PharmacyVault {
         const f = this.followUps.get(p.id);
         if (!f) break;
         if (p.status && FOLLOWUP_STATUSES.has(p.status)) f.status = p.status;
-        if (p.dueOn && DATE_ONLY.test(p.dueOn)) f.dueOn = p.dueOn;
+        if (p.dueOn && isValidCalendarDate(p.dueOn)) f.dueOn = p.dueOn;
         if (p.appointmentAt !== undefined) f.appointmentAt = p.appointmentAt;
+        if (p.urgency && URGENCIES.has(p.urgency)) f.urgency = p.urgency;
+        if (typeof p.actType === 'string' && cleanStr(p.actType, 120)) f.actType = cleanStr(p.actType, 120);
+        for (const key of ['patientFirstName', 'patientLastName', 'patientPhone', 'patientRamq', 'rxNumber', 'rxRef', 'initials', 'note']) {
+          if (Object.hasOwn(p, key)) f[key] = p[key] ? String(p[key]) : null;
+        }
         f.updatedAt = Math.max(f.updatedAt ?? 0, event.ts);
         break;
       }
@@ -2407,12 +2723,20 @@ export class PharmacyVault {
       const lastName = cleanStr(body.lastName, 60);
       const phone = cleanStr(body.phone, 40);
       const ramq = cleanStr(body.ramq, 14).replace(/\s+/g, '').toUpperCase();
+      const rxNumber = cleanStr(body.rxNumber, 64);
+      const rxRef = cleanStr(body.rxRef, 64);
       const hasNamePhone = Boolean(firstName && lastName && phone);
-      if ((ramq.length < 4 && !hasNamePhone) || !DATE_ONLY.test(String(body.firstDueOn ?? ''))) {
+      if ((ramq.length < 4 && !rxNumber && !hasNamePhone) || !isValidCalendarDate(String(body.firstDueOn ?? ''))) {
         return { ok: false, code: 'request-invalid' };
       }
       const plannedCount = body.plannedCount === undefined ? 1 : Number(body.plannedCount);
       const intervalDays = body.intervalDays === undefined || body.intervalDays === null ? 14 : Number(body.intervalDays);
+      if (!Number.isInteger(plannedCount) || plannedCount < 1 || plannedCount > 12) {
+        return { ok: false, code: 'request-invalid' };
+      }
+      if (plannedCount > 1 && (!Number.isInteger(intervalDays) || intervalDays < 1 || intervalDays > 365)) {
+        return { ok: false, code: 'request-invalid' };
+      }
       const urgency = URGENCIES.has(body.urgency) ? body.urgency : 'non-urgent';
       const caseId = body.caseId && this.cases.has(body.caseId) ? body.caseId : null;
       const created = [];
@@ -2433,8 +2757,8 @@ export class PharmacyVault {
           patientLastName: lastName || null,
           patientPhone: phone || null,
           patientRamq: ramq || null,
-          rxNumber: cleanStr(body.rxNumber, 64) || null,
-          rxRef: null,
+          rxNumber: rxNumber || null,
+          rxRef: rxRef || null,
           actType: cleanStr(body.actType, 120) || 'suivi-clinique',
           intervalDays,
           plannedCount,
@@ -2452,7 +2776,7 @@ export class PharmacyVault {
       const c = (body.id && this.cases.get(body.id))
         || (wantedCode ? [...this.cases.values()].find((item) => String(item.caseCode ?? '').toUpperCase() === wantedCode) : null);
       if (!c) return { ok: false, code: 'request-unavailable' };
-      if (!DATE_ONLY.test(String(body.firstDueOn ?? ''))) return { ok: false, code: 'request-invalid' };
+      if (!isValidCalendarDate(String(body.firstDueOn ?? ''))) return { ok: false, code: 'request-invalid' };
       const plannedCount = body.plannedCount === undefined ? 1 : Number(body.plannedCount);
       const intervalDays = body.intervalDays === undefined || body.intervalDays === null ? 14 : Number(body.intervalDays);
       if (!Number.isInteger(plannedCount) || plannedCount < 1 || plannedCount > 12) return { ok: false, code: 'request-invalid' };
@@ -2477,7 +2801,7 @@ export class PharmacyVault {
           patientPhone: cleanStr(idLayer.phone, 40) || null,
           patientRamq: cleanStr(idLayer.ramq, 14).replace(/\s+/g, '').toUpperCase() || null,
           rxNumber: cleanStr(body.rxNumber, 64) || null,
-          rxRef: null,
+          rxRef: cleanStr(body.rxRef, 64) || null,
           actType: cleanStr(body.actType, 120) || 'suivi-clinique',
           intervalDays,
           plannedCount,
@@ -2513,10 +2837,164 @@ export class PharmacyVault {
     if (action === 'pharmacy-followup-update') {
       const f = this.followUps.get(body.id);
       if (!f) return { ok: false, code: 'request-unavailable' };
-      await this.appendEvent('followup.update', f.id, {
-        id: f.id, status: body.status, dueOn: body.dueOn, appointmentAt: body.appointmentAt,
-      });
-      return { ok: true };
+      const patch = { id: f.id };
+      if (body.status !== undefined) {
+        if (!FOLLOWUP_STATUSES.has(body.status)) return { ok: false, code: 'request-invalid' };
+        patch.status = body.status;
+      }
+      if (body.dueOn !== undefined) {
+        if (!isValidCalendarDate(String(body.dueOn))) return { ok: false, code: 'request-invalid' };
+        patch.dueOn = String(body.dueOn).trim();
+      }
+      if (body.appointmentAt !== undefined) {
+        if (body.appointmentAt !== null && (!Number.isSafeInteger(Number(body.appointmentAt)) || Number(body.appointmentAt) <= 0)) {
+          return { ok: false, code: 'request-invalid' };
+        }
+        patch.appointmentAt = body.appointmentAt === null ? null : Number(body.appointmentAt);
+      }
+      if (body.urgency !== undefined) {
+        if (!URGENCIES.has(body.urgency)) return { ok: false, code: 'request-invalid' };
+        patch.urgency = body.urgency;
+      }
+      if (body.actType !== undefined) {
+        const cleanAct = cleanStr(body.actType, 120);
+        if (!cleanAct) return { ok: false, code: 'request-invalid' };
+        patch.actType = cleanAct;
+      }
+      const hasFirst = Object.hasOwn(body, 'firstName') || Object.hasOwn(body, 'patientFirstName');
+      const hasLast = Object.hasOwn(body, 'lastName') || Object.hasOwn(body, 'patientLastName');
+      const hasPhone = Object.hasOwn(body, 'phone') || Object.hasOwn(body, 'patientPhone');
+      const hasRamq = Object.hasOwn(body, 'ramq') || Object.hasOwn(body, 'patientRamq');
+      if (hasFirst) patch.patientFirstName = cleanStr(body.firstName ?? body.patientFirstName, 60) || null;
+      if (hasLast) patch.patientLastName = cleanStr(body.lastName ?? body.patientLastName, 60) || null;
+      if (hasPhone) patch.patientPhone = cleanStr(body.phone ?? body.patientPhone, 40) || null;
+      if (hasRamq) patch.patientRamq = cleanStr(body.ramq ?? body.patientRamq, 14).replace(/\s+/g, '').toUpperCase() || null;
+      if (Object.hasOwn(body, 'rxNumber')) patch.rxNumber = cleanStr(body.rxNumber, 64) || null;
+      if (Object.hasOwn(body, 'rxRef')) patch.rxRef = cleanStr(body.rxRef, 64) || null;
+      if (Object.hasOwn(body, 'initials')) patch.initials = cleanStr(body.initials, 16).toUpperCase() || null;
+      if (Object.hasOwn(body, 'note')) patch.note = cleanStr(body.note, 1000) || null;
+
+      const nextFirst = Object.hasOwn(patch, 'patientFirstName') ? patch.patientFirstName : f.patientFirstName;
+      const nextLast = Object.hasOwn(patch, 'patientLastName') ? patch.patientLastName : f.patientLastName;
+      const nextPhone = Object.hasOwn(patch, 'patientPhone') ? patch.patientPhone : f.patientPhone;
+      const nextRamq = (Object.hasOwn(patch, 'patientRamq') ? patch.patientRamq : f.patientRamq) || '';
+      const nextRx = Object.hasOwn(patch, 'rxNumber') ? patch.rxNumber : f.rxNumber;
+      const nextRxRef = Object.hasOwn(patch, 'rxRef') ? patch.rxRef : f.rxRef;
+      if (nextRamq.length < 4 && !nextRx && !nextRxRef && !(nextFirst && nextLast && nextPhone)) {
+        return { ok: false, code: 'request-invalid' };
+      }
+
+      await this.appendEvent('followup.update', f.id, patch);
+
+      let updatedSiblings = 0;
+      if (body.applyIdentityToSeries === true) {
+        const identityPatch = {};
+        if (nextRamq.length >= 4) identityPatch.patientRamq = nextRamq;
+        if (nextFirst) identityPatch.patientFirstName = nextFirst;
+        if (nextLast) identityPatch.patientLastName = nextLast;
+        if (nextPhone) identityPatch.patientPhone = nextPhone;
+        if (Object.keys(identityPatch).length) {
+          const rxKey = String(f.rxNumber ?? nextRx ?? '').trim().toLowerCase();
+          for (const sib of [...this.followUps.values()]) {
+            if (sib.id === f.id || sib.status !== 'pending') continue;
+            const sameSeries = Boolean(f.legacySeriesId && sib.legacySeriesId === f.legacySeriesId);
+            const sameRxWithoutRamq = Boolean(rxKey && String(sib.rxNumber ?? '').trim().toLowerCase() === rxKey && !sib.patientRamq);
+            if (!sameSeries && !sameRxWithoutRamq) continue;
+            await this.appendEvent('followup.update', sib.id, { id: sib.id, ...identityPatch });
+            updatedSiblings += 1;
+          }
+        }
+      }
+      return { ok: true, followUp: clone(this.followUps.get(f.id)), updatedSiblings };
+    }
+
+    if (action === 'pharmacy-followups-import-legacy') {
+      let parsed;
+      try {
+        parsed = parseLegacyReclamacieSuivis(body.text, {
+          fileName: body.fileName,
+          pendingOnly: body.pendingOnly === true,
+          now,
+        });
+      } catch (err) {
+        return { ok: false, code: 'import-invalid', message: err?.message || 'Fichier de suivis invalide.' };
+      }
+
+      const existingIds = new Set(this.followUps.keys());
+      const existingImportKeys = new Set();
+      const existingContentKeys = new Set();
+      for (const existing of this.followUps.values()) {
+        if (existing.legacyImportKey) existingImportKeys.add(String(existing.legacyImportKey).toLowerCase());
+        existingContentKeys.add(followUpContentKey(existing));
+      }
+
+      const newFollowUps = [];
+      let duplicateCount = 0;
+      let pendingToImport = 0;
+      let completedToImport = 0;
+      let missingRamqPending = 0;
+
+      for (const occ of parsed.occurrences) {
+        const deterministicHex = await this.crypto.sha256Hex(`${LEGACY_SUIVIS_SOURCE}:${occ.legacyImportKey}`);
+        const id = deterministicHex.slice(0, 32);
+        if (existingIds.has(id) || existingImportKeys.has(occ.legacyImportKey) || existingContentKeys.has(occ.contentKey)) {
+          duplicateCount += 1;
+          continue;
+        }
+        existingIds.add(id);
+        existingImportKeys.add(occ.legacyImportKey);
+        existingContentKeys.add(occ.contentKey);
+        const { contentKey: _contentKey, ...record } = occ;
+        newFollowUps.push({ id, ...record });
+        if (record.status === 'pending') {
+          pendingToImport += 1;
+          if (!record.patientRamq) missingRamqPending += 1;
+        } else {
+          completedToImport += 1;
+        }
+      }
+
+      if (body.preview === true) {
+        return {
+          ok: true,
+          preview: true,
+          format: parsed.format,
+          sourceEntries: parsed.sourceEntries,
+          totalOccurrences: parsed.occurrences.length,
+          toImport: newFollowUps.length,
+          pendingToImport,
+          completedToImport,
+          duplicateCount,
+          skippedInvalid: parsed.skippedInvalid,
+          filteredCompleted: parsed.filteredCompleted,
+          missingRamqPending,
+        };
+      }
+
+      if (body.confirm !== true) {
+        return { ok: false, code: 'import-unconfirmed', message: 'Confirmation explicite requise.' };
+      }
+
+      const CHUNK_SIZE = 100;
+      for (let i = 0; i < newFollowUps.length; i += CHUNK_SIZE) {
+        await this.appendEvent('followup.upsert', null, { followUps: newFollowUps.slice(i, i + CHUNK_SIZE) });
+      }
+      if (newFollowUps.length >= 20) {
+        await this.compactNow({ quiet: true });
+      }
+      return {
+        ok: true,
+        format: parsed.format,
+        sourceEntries: parsed.sourceEntries,
+        imported: newFollowUps.length,
+        pendingImported: pendingToImport,
+        completedImported: completedToImport,
+        duplicateCount,
+        skippedInvalid: parsed.skippedInvalid,
+        filteredCompleted: parsed.filteredCompleted,
+        missingRamqPending,
+        totalFollowUps: this.followUps.size,
+      };
     }
 
     if (action === 'pharmacy-tools-get') {

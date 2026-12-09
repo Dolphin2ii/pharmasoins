@@ -8788,3 +8788,67 @@ button.a11y-text-toggle[aria-pressed="true"] {
 .suivi-main .patient-tracking-card {
   margin-top: 1rem;
 }
+
+.slot-note {
+  margin: 0.25rem 0 0;
+  color: var(--ps-body);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.followup-flag-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.08rem 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.35;
+  border: 1px solid var(--ps-line);
+  background: var(--ps-canvas);
+  color: var(--ps-ink);
+  vertical-align: middle;
+}
+.followup-flag-pill.is-overdue {
+  background: var(--ps-danger-bg);
+  border-color: var(--ps-danger);
+  color: var(--ps-danger);
+}
+.followup-flag-pill.is-missing-ramq {
+  background: var(--ps-warn-bg);
+  border-color: var(--ps-warn-border);
+  color: var(--ps-warn);
+}
+dialog.staff-modal.followup-edit-modal {
+  width: min(44rem, calc(100vw - 1.5rem));
+}
+.followup-due-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.followup-due-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.followup-due-row button {
+  flex: 0 0 auto;
+}
+#suivis-import-summary {
+  margin-top: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--ps-line);
+  background: var(--ps-canvas);
+  color: var(--ps-ink);
+  line-height: 1.45;
+}
+#suivis-import-summary[data-state="ready"] {
+  border-color: var(--ps-teal-600);
+  background: var(--ps-teal-050);
+  color: var(--ps-ink);
+}
+#suivis-import-summary[data-state="error"] {
+  border-color: var(--ps-danger);
+  background: var(--ps-danger-bg);
+  color: var(--ps-danger);
+}

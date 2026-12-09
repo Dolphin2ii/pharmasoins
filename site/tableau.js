@@ -47,7 +47,13 @@ const APPROACH_FORM_LABELS = {
 };
 const URGENCY_LABELS = { urgent: 'Urgent', 'semi-urgent': 'Semi-urgent', 'non-urgent': 'Non urgent' };
 const URGENCY_ORDER = { urgent: 0, 'semi-urgent': 1, 'non-urgent': 2 };
-const ACT_LABELS = { 'suivi-clinique': 'Suivi clinique', labo: 'Labo', autre: 'Autre' };
+const ACT_LABELS = {
+  'suivi-clinique': 'Suivi clinique',
+  ajustement: 'Ajustement',
+  labo: 'Labo',
+  vaccination: 'Vaccination',
+  autre: 'Autre',
+};
 const PROGRESS_STEPS = [
   { id: 'patient_form', label: 'Formulaire patient', target: 'section-patient-form' },
   { id: 'tech_confirmed', label: 'Tech / ATP', target: 'section-tech-intake' },
@@ -523,6 +529,8 @@ let vaultModules = null;
 let selectedAdapter = null;
 let currentKioskToken = null;
 let pendingRestore = null;
+let pendingSuivisImport = null;
+let editingFollowUpId = '';
 let backupDirAdapter = null;
 let checkpointStore = null;
 let backupScheduleTimer = null;
@@ -1499,21 +1507,29 @@ function renderSchedule() {
     ? []
     : allFollowUps.filter((fu) => {
       if (fu.status === 'cancelled') return false;
+      const todayDay = dayKey(new Date());
       const fuDay = Number.isFinite(fu.appointmentAt) ? dayKey(new Date(fu.appointmentAt)) : fu.dueOn;
-      if (!allDates && fuDay !== selectedDay) return false;
+      if (!allDates && urgencyFilter !== 'overdue' && urgencyFilter !== 'missing-ramq' && fuDay !== selectedDay) return false;
       if (statusFilter === 'done' && fu.status !== 'completed') return false;
+      if (urgencyFilter === 'overdue' && !(fu.status === 'pending' && fu.dueOn && fu.dueOn < todayDay)) return false;
+      if (urgencyFilter === 'missing-ramq' && !(fu.status === 'pending' && !fu.patientRamq)) return false;
       if (['urgent', 'semi-urgent', 'non-urgent'].includes(urgencyFilter) && fu.urgency !== urgencyFilter) return false;
-      return matchSearch([fu.patientRamq, fu.patientFirstName, fu.patientLastName, fu.patientPhone, fu.rxNumber, fu.actType]);
+      return matchSearch([
+        fu.patientRamq, fu.patientFirstName, fu.patientLastName, fu.patientPhone,
+        fu.rxNumber, fu.rxRef, fu.actType, fu.initials, fu.note, fu.dueOn,
+      ]);
     }).map((fu) => ({
       kind: 'followup',
       sortAt: Number.isFinite(fu.appointmentAt) ? fu.appointmentAt : torontoEpoch(`${fu.dueOn}T09:00`),
       item: fu,
     }));
 
+  const isFuOnlyFilter = urgencyFilter === 'followup' || urgencyFilter === 'overdue' || urgencyFilter === 'missing-ramq';
+  const filteredCases = isFuOnlyFilter ? [] : caseItems;
   const rankOf = (entry) => (entry.kind === 'followup'
     ? urgencyRank(entry.item.urgency)
     : (entry.item.status === 'done' ? 3 : urgencyRank(entry.item.urgency)));
-  const combined = [...caseItems, ...fuItems].sort((a, b) => {
+  const combined = [...filteredCases, ...fuItems].sort((a, b) => {
     if (sortMode === 'urgency') {
       const byUrgency = rankOf(a) - rankOf(b);
       if (byUrgency !== 0) return byUrgency;
@@ -1522,36 +1538,62 @@ function renderSchedule() {
   });
   text('day-summary', `${combined.length} élément(s)`);
   list.replaceChildren();
+  const todayKey = dayKey(new Date());
 
   for (const entry of combined) {
     const row = document.createElement('li');
     row.className = 'appointment-item';
     if (entry.kind === 'followup') {
       const fu = entry.item;
+      const isOverdue = fu.status === 'pending' && Boolean(fu.dueOn) && fu.dueOn < todayKey;
+      const isMissingRamq = fu.status === 'pending' && !fu.patientRamq;
       row.dataset.urgency = fu.urgency ?? 'non-urgent';
       row.dataset.priorityLane = priorityLaneFor(fu, 'followup');
       if (fu.status === 'completed') row.dataset.status = 'completed';
       const time = document.createElement('span');
       time.className = 'slot-time';
-      time.textContent = Number.isFinite(fu.appointmentAt) ? timeLabel(new Date(fu.appointmentAt)) : (fu.dueOn ?? '—');
+      if (Number.isFinite(fu.appointmentAt)) {
+        time.textContent = (allDates || urgencyFilter === 'overdue' || urgencyFilter === 'missing-ramq')
+          ? `${fu.dueOn ?? ''} · ${timeLabel(new Date(fu.appointmentAt))}`
+          : timeLabel(new Date(fu.appointmentAt));
+      } else {
+        time.textContent = fu.dueOn ?? '—';
+      }
       const body = document.createElement('div');
       const title = document.createElement('strong');
       const occ = fu.plannedCount > 1 && fu.occurrenceIndex ? ` (#${fu.occurrenceIndex}/${fu.plannedCount})` : '';
       const fullName = `${fu.patientFirstName ?? ''} ${fu.patientLastName ?? ''}`.trim();
-      title.textContent = fullName || fu.patientRamq || 'Suivi clinique';
+      title.textContent = fullName || fu.patientRamq || (fu.rxNumber ? `Rx ${fu.rxNumber}` : (fu.rxRef ? `Réf. ${fu.rxRef}` : 'Suivi clinique'));
       const meta = document.createElement('div');
       meta.className = 'slot-meta';
       meta.append(makeUrgencyPill(fu.urgency, fu.status === 'completed'), document.createTextNode(' '));
       meta.append(makeCategoryPill({ category: followUpCategory(fu) }), document.createTextNode(' '));
+      if (isOverdue) {
+        meta.append(el('span', 'followup-flag-pill is-overdue', 'En retard'), document.createTextNode(' '));
+      }
+      if (isMissingRamq) {
+        meta.append(el('span', 'followup-flag-pill is-missing-ramq', 'Sans RAMQ'), document.createTextNode(' '));
+      }
       meta.append(document.createTextNode([
         `Suivi${occ}`,
         ACT_LABELS[fu.actType] ?? fu.actType,
         fu.patientRamq && fullName ? `RAMQ ${fu.patientRamq}` : null,
-        fu.rxNumber ? `Rx ${fu.rxNumber}` : null,
+        fu.rxNumber && (fullName || fu.patientRamq) ? `Rx ${fu.rxNumber}` : null,
+        fu.rxRef && (fullName || fu.patientRamq || fu.rxNumber) ? `Réf. ${fu.rxRef}` : null,
+        fu.initials ? `Init. ${fu.initials}` : null,
       ].filter(Boolean).join(' · ')));
       body.append(title, meta);
+      if (fu.note) {
+        body.append(el('p', 'slot-note muted small', fu.note));
+      }
       const actions = document.createElement('div');
       actions.className = 'actions';
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'secondary';
+      editBtn.textContent = 'Modifier';
+      editBtn.addEventListener('click', () => openFollowUpEditDialog(fu));
+      actions.append(editBtn);
       if (fu.status === 'pending') {
         const completeBtn = document.createElement('button');
         completeBtn.type = 'button';
@@ -1563,6 +1605,7 @@ function renderSchedule() {
             await loadFollowUps();
             renderMonth();
             renderSchedule();
+            renderSettingsStats();
             result('Suivi complété.');
           }
         });
@@ -3488,6 +3531,8 @@ function renderFollowUps(followUps = []) {
     const meta = [
       followUp.dueOn ? `Prévu ${followUp.dueOn}` : null,
       Number.isFinite(followUp.appointmentAt) ? compactWhen(followUp.appointmentAt) : null,
+      followUp.rxNumber ? `Rx ${followUp.rxNumber}` : null,
+      followUp.rxRef ? `Réf. ${followUp.rxRef}` : null,
       followUp.note ?? null,
     ].filter(Boolean).join(' · ');
     li.append(head, el('p', 'muted small', meta));
@@ -3854,12 +3899,74 @@ function quickFollowUpIdentity() {
   const lastName = $('quick-last-name')?.value.trim() ?? '';
   const phone = $('quick-phone')?.value.trim() ?? '';
   const ramq = ($('quick-ramq')?.value.trim() ?? '').replace(/\s+/g, '').toUpperCase();
-  return { firstName, lastName, phone, ramq };
+  const rxNumber = $('quick-rx')?.value.trim() ?? '';
+  return { firstName, lastName, phone, ramq, rxNumber };
 }
 
 function quickIdentityReady() {
-  const { firstName, lastName, phone, ramq } = quickFollowUpIdentity();
-  return ramq.length >= 4 || Boolean(firstName && lastName && phone);
+  const { firstName, lastName, phone, ramq, rxNumber } = quickFollowUpIdentity();
+  return ramq.length >= 4 || rxNumber.length >= 1 || Boolean(firstName && lastName && phone);
+}
+
+function countPendingFollowUpSiblings(fu) {
+  if (!fu) return 0;
+  const rxKey = String(fu.rxNumber ?? '').trim().toLowerCase();
+  let count = 0;
+  for (const sib of allFollowUps) {
+    if (sib.id === fu.id || sib.status !== 'pending') continue;
+    const sameSeries = Boolean(fu.legacySeriesId && sib.legacySeriesId === fu.legacySeriesId);
+    const sameRxWithoutRamq = Boolean(rxKey && String(sib.rxNumber ?? '').trim().toLowerCase() === rxKey && !sib.patientRamq);
+    if (sameSeries || sameRxWithoutRamq) count += 1;
+  }
+  return count;
+}
+
+function openFollowUpEditDialog(fu) {
+  const dialog = $('followup-edit-dialog');
+  if (!dialog || !fu) return;
+  editingFollowUpId = fu.id;
+  const ramqVal = fu.patientRamq ? (typeof formatLiveRamq === 'function' ? formatLiveRamq(fu.patientRamq) : fu.patientRamq) : '';
+  const phoneVal = fu.patientPhone ? (typeof formatLivePhone === 'function' ? formatLivePhone(fu.patientPhone) : fu.patientPhone) : '';
+  if ($('followup-edit-ramq')) $('followup-edit-ramq').value = ramqVal;
+  if ($('followup-edit-rx')) $('followup-edit-rx').value = fu.rxNumber ?? '';
+  if ($('followup-edit-rx-ref')) $('followup-edit-rx-ref').value = fu.rxRef ?? '';
+  if ($('followup-edit-initials')) $('followup-edit-initials').value = fu.initials ?? '';
+  if ($('followup-edit-first-name')) $('followup-edit-first-name').value = fu.patientFirstName ?? '';
+  if ($('followup-edit-last-name')) $('followup-edit-last-name').value = fu.patientLastName ?? '';
+  if ($('followup-edit-phone')) $('followup-edit-phone').value = phoneVal;
+  if ($('followup-edit-due')) $('followup-edit-due').value = fu.dueOn ?? dayKey(new Date());
+  if ($('followup-edit-urgency')) $('followup-edit-urgency').value = URGENCY_LABELS[fu.urgency] ? fu.urgency : 'non-urgent';
+  if ($('followup-edit-act')) {
+    const actSel = $('followup-edit-act');
+    for (const stale of actSel.querySelectorAll('option[data-dynamic-act="1"]')) {
+      stale.remove();
+    }
+    const rawAct = String(fu.actType ?? '').trim();
+    if (rawAct && !Object.hasOwn(ACT_LABELS, rawAct)) {
+      const opt = document.createElement('option');
+      opt.value = rawAct;
+      opt.textContent = rawAct;
+      opt.dataset.dynamicAct = '1';
+      actSel.append(opt);
+      actSel.value = rawAct;
+    } else {
+      actSel.value = Object.hasOwn(ACT_LABELS, rawAct) ? rawAct : 'suivi-clinique';
+    }
+  }
+  if ($('followup-edit-note')) $('followup-edit-note').value = fu.note ?? '';
+  const siblings = countPendingFollowUpSiblings(fu);
+  if ($('followup-edit-series-row')) $('followup-edit-series-row').hidden = siblings === 0;
+  if ($('followup-edit-apply-series')) $('followup-edit-apply-series').checked = siblings > 0;
+  if ($('followup-edit-series-label')) {
+    $('followup-edit-series-label').textContent = siblings > 0
+      ? `Appliquer RAMQ et identité aux ${siblings} autre(s) suivi(s) en attente de ce Rx`
+      : '';
+  }
+  if ($('followup-edit-complete')) $('followup-edit-complete').hidden = fu.status === 'completed';
+  if ($('followup-edit-cancel-fu')) $('followup-edit-cancel-fu').hidden = fu.status === 'cancelled';
+  text('followup-edit-message', '');
+  showModal(dialog, true);
+  ($('followup-edit-ramq') ?? $('followup-edit-rx'))?.focus?.({ preventScroll: true });
 }
 
 function renderQuickAiItems(items) {
@@ -6665,7 +6772,7 @@ async function loadVaultModules() {
   if (!vaultModules) {
     const [adapters, engine, qr, crypto] = await Promise.all([
       import('/vault-adapters.js'),
-      import('/pharmacy-vault.js'),
+      import('/pharmacy-vault.js?v=20261216-suivis'),
       import('/relay/v1/qr.js'),
       import('/relay/v1/vault-crypto.js'),
     ]);
@@ -6919,10 +7026,20 @@ function clearSensitiveDashboardDom() {
   if ($('ai-api-key-input')) $('ai-api-key-input').value = '';
   for (const id of [
     'claim-dialog', 'settings-qr-dialog', 'patient-link-dialog',
-    'assisted-dialog', 'patient-qr-dialog', 'toolbox-dialog', 'complete-confirm-dialog',
+    'assisted-dialog', 'patient-qr-dialog', 'toolbox-dialog', 'complete-confirm-dialog', 'followup-edit-dialog',
   ]) {
     showModal($(id), false);
   }
+  editingFollowUpId = '';
+  pendingSuivisImport = null;
+  if ($('suivis-import-file')) $('suivis-import-file').value = '';
+  if ($('suivis-import-summary')) {
+    $('suivis-import-summary').hidden = true;
+    $('suivis-import-summary').textContent = '';
+    delete $('suivis-import-summary').dataset.state;
+  }
+  if ($('suivis-import-confirm')) $('suivis-import-confirm').hidden = true;
+  if ($('schedule-import-suivis-btn')) $('schedule-import-suivis-btn').hidden = true;
   $('assisted-form')?.reset?.();
   $('quick-form')?.reset?.();
   clearCaptureImages('tech');
@@ -6977,6 +7094,8 @@ async function handleVaultLock(reason = 'manual') {
   activeVault = null;
   currentKioskToken = null;
   pendingRestore = null;
+  pendingSuivisImport = null;
+  editingFollowUpId = '';
   pendingGateRestore = null;
   allCases = [];
   allFollowUps = [];
@@ -8054,14 +8173,23 @@ function bindDashboardOnce() {
       onFormatted: () => markTableauFieldInvalid($('assisted-phone'), false),
     });
     attachLiveFormatter($('quick-ramq'), formatLiveRamq, {
-      onFormatted: () => markTableauFieldInvalid($('quick-ramq'), false),
+      onFormatted: () => {
+        markTableauFieldInvalid($('quick-ramq'), false);
+        markTableauFieldInvalid($('quick-rx'), false);
+      },
     });
     attachLiveFormatter($('quick-phone'), formatLivePhone, {
       onFormatted: () => markTableauFieldInvalid($('quick-phone'), false),
     });
+    attachLiveFormatter($('followup-edit-ramq'), formatLiveRamq);
+    attachLiveFormatter($('followup-edit-phone'), formatLivePhone);
   } else {
     $('assisted-ramq')?.addEventListener('input', applyAssistedRamq);
   }
+  $('quick-rx')?.addEventListener('input', () => {
+    markTableauFieldInvalid($('quick-rx'), false);
+    markTableauFieldInvalid($('quick-ramq'), false);
+  });
 
   attachPlacesAutocomplete({
     input: $('assisted-address'),
@@ -8410,25 +8538,24 @@ function bindDashboardOnce() {
         text('quick-message', 'Suivi(s) généré(s) et planifié(s) dans l’horaire.');
       } else {
         pendingQuickAiItems = items;
-        $('quick-ramq')?.focus?.();
-        text('quick-message', 'Suivi généré par l’IA — entrez la RAMQ puis cliquez sur Planifier.');
+        ($('quick-rx') ?? $('quick-ramq'))?.focus?.();
+        text('quick-message', 'Suivi généré par l’IA — entrez un numéro Rx # ou une RAMQ puis cliquez sur Planifier.');
       }
     } finally {
       if (btn) btn.disabled = false;
     }
   });
   onClick('quick-save', async () => {
-    const ramq = ($('quick-ramq')?.value.trim() ?? '').replace(/\s+/g, '').toUpperCase();
-    const firstName = $('quick-first-name')?.value.trim() ?? '';
-    const lastName = $('quick-last-name')?.value.trim() ?? '';
-    const phone = $('quick-phone')?.value.trim() ?? '';
-    if (ramq.length < 4 && (!firstName || !lastName || !phone)) {
-      markTableauFieldInvalid($('quick-ramq'), ramq.length < 4);
-      markTableauFieldInvalid($('quick-phone'), !phone && ramq.length < 4);
-      $('quick-ramq')?.focus?.();
-      return text('quick-message', 'Indiquez le numéro RAMQ du patient (ou prénom, nom et téléphone).');
+    const { firstName, lastName, phone, ramq, rxNumber } = quickFollowUpIdentity();
+    if (!quickIdentityReady()) {
+      markTableauFieldInvalid($('quick-ramq'), true);
+      markTableauFieldInvalid($('quick-rx'), true);
+      markTableauFieldInvalid($('quick-phone'), Boolean(firstName || lastName) && !phone);
+      ($('quick-rx') ?? $('quick-ramq'))?.focus?.();
+      return text('quick-message', 'Indiquez un numéro Rx # ou une RAMQ (ou prénom, nom et téléphone).');
     }
     markTableauFieldInvalid($('quick-ramq'), false);
+    markTableauFieldInvalid($('quick-rx'), false);
     markTableauFieldInvalid($('quick-phone'), false);
     if (pendingQuickAiItems.length) {
       const items = pendingQuickAiItems.slice();
@@ -8481,6 +8608,171 @@ function bindDashboardOnce() {
     if ($('staff-date')) $('staff-date').value = day;
     await refreshAll();
     text('quick-message', 'Suivi(s) planifié(s).');
+  });
+
+  onClick('schedule-import-suivis-btn', () => {
+    panel('settings');
+    setSettingsTab('storage');
+    const details = $('vault-import-suivis-details');
+    if (details) {
+      details.open = true;
+      details.scrollIntoView?.({ block: 'nearest' });
+    }
+    $('suivis-import-file')?.focus?.({ preventScroll: true });
+  });
+
+  const resetSuivisImportUi = () => {
+    pendingSuivisImport = null;
+    if ($('suivis-import-confirm')) $('suivis-import-confirm').hidden = true;
+    const sum = $('suivis-import-summary');
+    if (sum) {
+      sum.hidden = true;
+      sum.textContent = '';
+      delete sum.dataset.state;
+    }
+  };
+  $('suivis-import-file')?.addEventListener('change', resetSuivisImportUi);
+  $('suivis-import-pending-only')?.addEventListener('change', resetSuivisImportUi);
+  onClick('suivis-import-preview', async () => {
+    if (!activeVault) return;
+    const file = $('suivis-import-file')?.files?.[0];
+    const sum = $('suivis-import-summary');
+    if (!file) {
+      if (sum) {
+        sum.dataset.state = 'error';
+        sum.textContent = 'Sélectionnez un fichier JSON ou CSV exporté depuis Réclamacie.';
+        sum.hidden = false;
+      }
+      return;
+    }
+    const fileText = await file.text();
+    const pendingOnly = Boolean($('suivis-import-pending-only')?.checked);
+    const reply = await api('pharmacy-followups-import-legacy', {
+      text: fileText,
+      fileName: file.name,
+      pendingOnly,
+      preview: true,
+    });
+    if (!reply?.ok) {
+      pendingSuivisImport = null;
+      if ($('suivis-import-confirm')) $('suivis-import-confirm').hidden = true;
+      if (sum) {
+        sum.dataset.state = 'error';
+        sum.textContent = reply?.message || 'Impossible de lire ce fichier de suivis cliniques.';
+        sum.hidden = false;
+      }
+      return;
+    }
+    const parts = [
+      `${reply.sourceEntries} dossier(s) lu(s)`,
+      `${reply.toImport} suivi(s) à importer (${reply.pendingToImport} en attente, ${reply.completedToImport} complété(s))`,
+    ];
+    if (reply.missingRamqPending > 0) parts.push(`${reply.missingRamqPending} en attente sans RAMQ (identifiés par Rx)`);
+    if (reply.duplicateCount > 0) parts.push(`${reply.duplicateCount} doublon(s) ignoré(s)`);
+    if (reply.filteredCompleted > 0) parts.push(`${reply.filteredCompleted} complété(s) filtré(s)`);
+    if (reply.skippedInvalid > 0) parts.push(`${reply.skippedInvalid} entrée(s) vide(s) ignorée(s)`);
+    if (sum) {
+      sum.dataset.state = reply.toImport > 0 ? 'ready' : 'error';
+      sum.textContent = reply.toImport > 0
+        ? parts.join(' · ')
+        : `Aucun nouveau suivi à importer (${parts.join(' · ')}).`;
+      sum.hidden = false;
+    }
+    if (reply.toImport > 0) {
+      pendingSuivisImport = { text: fileText, fileName: file.name, pendingOnly };
+      if ($('suivis-import-confirm')) $('suivis-import-confirm').hidden = false;
+    } else {
+      pendingSuivisImport = null;
+      if ($('suivis-import-confirm')) $('suivis-import-confirm').hidden = true;
+    }
+  });
+  onClick('suivis-import-confirm', async () => {
+    if (!activeVault || !pendingSuivisImport) return;
+    await runAutoBackup({ reason: 'pre-import-suivis', writeFolder: false, writeCheckpoint: true, interactive: false }).catch(() => null);
+    const reply = await api('pharmacy-followups-import-legacy', { ...pendingSuivisImport, confirm: true });
+    if (!reply?.ok) {
+      return text('vault-settings-message', reply?.message || 'Impossible d’importer les suivis.');
+    }
+    resetSuivisImportUi();
+    if ($('suivis-import-file')) $('suivis-import-file').value = '';
+    await refreshAll();
+    const summaryMsg = `Import terminé : ${reply.imported} suivi(s) ajouté(s) (${reply.pendingImported} en attente, ${reply.completedImported} complété(s), ${reply.duplicateCount} doublon(s) ignoré(s)).`;
+    text('vault-settings-message', summaryMsg);
+    result(summaryMsg, true);
+  });
+
+  const closeFollowUpEditDialog = () => {
+    editingFollowUpId = '';
+    showModal($('followup-edit-dialog'), false);
+  };
+  onClick('followup-edit-close', closeFollowUpEditDialog);
+  onClick('followup-edit-close-btn', closeFollowUpEditDialog);
+  onClick('followup-edit-plus7', () => {
+    const dueInput = $('followup-edit-due');
+    if (!dueInput) return;
+    const base = validIsoDate(dueInput.value.trim()) ? dueInput.value.trim() : dayKey(new Date());
+    dueInput.value = addIsoDays(base, 7);
+    markTableauFieldInvalid(dueInput, false);
+  });
+  onClick('followup-edit-save', async () => {
+    if (!editingFollowUpId) return;
+    const dueOn = ($('followup-edit-due')?.value ?? '').trim();
+    if (!validIsoDate(dueOn)) {
+      markTableauFieldInvalid($('followup-edit-due'), true);
+      $('followup-edit-due')?.focus?.();
+      return text('followup-edit-message', 'Date d’échéance invalide (AAAA-MM-JJ).');
+    }
+    markTableauFieldInvalid($('followup-edit-due'), false);
+    const ramq = ($('followup-edit-ramq')?.value ?? '').replace(/\s+/g, '').toUpperCase();
+    const firstName = ($('followup-edit-first-name')?.value ?? '').trim();
+    const lastName = ($('followup-edit-last-name')?.value ?? '').trim();
+    const phone = ($('followup-edit-phone')?.value ?? '').trim();
+    const rxNumber = ($('followup-edit-rx')?.value ?? '').trim();
+    const rxRef = ($('followup-edit-rx-ref')?.value ?? '').trim();
+    if (ramq.length < 4 && !rxNumber && !rxRef && !(firstName && lastName && phone)) {
+      return text('followup-edit-message', 'Indiquez au moins une RAMQ, un Rx #, un Rx Réf # ou l’identité complète.');
+    }
+    const applyIdentityToSeries = Boolean(
+      !$('followup-edit-series-row')?.hidden && $('followup-edit-apply-series')?.checked,
+    );
+    const reply = await api('pharmacy-followup-update', {
+      id: editingFollowUpId,
+      ramq,
+      firstName,
+      lastName,
+      phone,
+      rxNumber,
+      rxRef,
+      dueOn,
+      urgency: $('followup-edit-urgency')?.value || 'non-urgent',
+      actType: $('followup-edit-act')?.value || 'suivi-clinique',
+      initials: ($('followup-edit-initials')?.value ?? '').trim(),
+      note: ($('followup-edit-note')?.value ?? '').trim(),
+      applyIdentityToSeries,
+    });
+    if (!reply?.ok) return text('followup-edit-message', 'Enregistrement impossible.');
+    const siblings = Number(reply.updatedSiblings ?? 0);
+    closeFollowUpEditDialog();
+    await refreshAll();
+    result(siblings > 0
+      ? `Suivi mis à jour (identité appliquée à ${siblings} autre(s) suivi(s) en attente).`
+      : 'Suivi mis à jour.', true);
+  });
+  onClick('followup-edit-complete', async () => {
+    if (!editingFollowUpId) return;
+    const reply = await api('pharmacy-followup-update', { id: editingFollowUpId, status: 'completed' });
+    if (!reply?.ok) return text('followup-edit-message', 'Action impossible.');
+    closeFollowUpEditDialog();
+    await refreshAll();
+    result('Suivi complété.', true);
+  });
+  onClick('followup-edit-cancel-fu', async () => {
+    if (!editingFollowUpId) return;
+    const reply = await api('pharmacy-followup-update', { id: editingFollowUpId, status: 'cancelled' });
+    if (!reply?.ok) return text('followup-edit-message', 'Action impossible.');
+    closeFollowUpEditDialog();
+    await refreshAll();
+    result('Suivi annulé.', true);
   });
 
   // Claim panel (relay ref + offline PIN QR + vault QR + USB barcode wedge + camera scanner)
@@ -9953,6 +10245,7 @@ async function launchDashboard(pharmacy) {
   if ($('settings-tab-storage')) $('settings-tab-storage').hidden = !isVault;
   if ($('vault-storage-section')) $('vault-storage-section').hidden = !isVault;
   if ($('vault-kiosk-section')) $('vault-kiosk-section').hidden = !isVault;
+  if ($('schedule-import-suivis-btn')) $('schedule-import-suivis-btn').hidden = !isVault;
   if ($('signout')) $('signout').hidden = isVault && !isRemoteVault;
   setSettingsTab(activeSettingsTab);
 

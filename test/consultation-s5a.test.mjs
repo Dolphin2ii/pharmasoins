@@ -1357,6 +1357,44 @@ test('unclaimed preview returns non-PII clinical apercu, pharmacy-profile update
     plannedCount: 1,
   }, staff);
   assert.equal(missingBoth.status, 400);
+
+  // 4. Rx-only follow-up creation succeeds without RAMQ or name+phone, persists rxRef, and can be updated with RAMQ later.
+  const rxOnly = await send('pharmacy-followup-create', {
+    ramq: '',
+    firstName: '',
+    lastName: '',
+    phone: '',
+    rxNumber: 'RX-ONLY-701',
+    rxRef: 'REF-701',
+    urgency: 'non-urgent',
+    actType: 'suivi-clinique',
+    firstDueOn: '2026-12-12',
+    plannedCount: 1,
+  }, staff);
+  assert.equal(rxOnly.status, 201);
+  const rxOnlyJson = await rxOnly.json();
+  assert.equal(rxOnlyJson.followUps[0].rxNumber, 'RX-ONLY-701');
+  assert.equal(rxOnlyJson.followUps[0].rxRef, 'REF-701');
+  assert.equal(rxOnlyJson.followUps[0].patientRamq, null);
+
+  const rxOnlyId = rxOnlyJson.followUps[0].id;
+  const rxUpdate = await send('pharmacy-followup-update', {
+    id: rxOnlyId,
+    ramq: 'TEST80010101',
+    rxRef: 'REF-701B',
+    urgency: 'urgent',
+    note: 'RAMQ ajoutée',
+  }, staff);
+  assert.equal(rxUpdate.status, 200);
+
+  const fuListRes = await send('pharmacy-followups', null, staff);
+  assert.equal(fuListRes.status, 200);
+  const fuListJson = await fuListRes.json();
+  const updatedRxOnly = fuListJson.followUps.find((f) => f.id === rxOnlyId);
+  assert.equal(updatedRxOnly?.patientRamq, 'TEST80010101');
+  assert.equal(updatedRxOnly?.rxRef, 'REF-701B');
+  assert.equal(updatedRxOnly?.urgency, 'urgent');
+  assert.equal(updatedRxOnly?.note, 'RAMQ ajoutée');
 });
 
 test('Worker vaccination endpoints persist encrypted records, enforce concurrency, Shingrix 2nd dose, waitlist, and backup/restore', async () => {

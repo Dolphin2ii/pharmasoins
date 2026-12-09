@@ -14,7 +14,7 @@ import { standaloneDefinition } from '../clinical/consultation/handoff-definitio
 import { createSharedMemoryStore, MemoryVaultAdapter, LanVaultAdapter, PublicInboxClient, RemoteCloudAdapter, HybridMirrorAdapter } from '../site/vault-adapters.js';
 import { createMemoryRemoteVaultStore, handleRemoteVaultRequest } from '../cloudflare/worker/remote-vault-core.mjs';
 import { resetPagesRateLimits } from '../cloudflare/worker/pages-guard.mjs';
-import { PharmacyVault } from '../site/pharmacy-vault.js';
+import { PharmacyVault, LEGACY_SUIVIS_SOURCE, parseLegacyReclamacieSuivis } from '../site/pharmacy-vault.js';
 import { buildPages, CSP } from '../scripts/build-pages.mjs';
 import { startVaultServer } from '../scripts/pharmacy-vault-server.mjs';
 
@@ -2231,4 +2231,280 @@ test('PublicInboxClient.connect exchanges a 60s ticket (never raw session token)
   vault.lock('done');
   assert.equal(openSock.closed, true);
   assert.equal(vault._inboxSocketOpen, false);
+});
+
+test('parseLegacyReclamacieSuivis handles v1 JSON, v2 JSON, wrapped JSON, CSV exports, pendingOnly filtering, and validation errors', () => {
+  assert.equal(LEGACY_SUIVIS_SOURCE, 'reclamacie-suivis');
+
+  // 1. v1 JSON array (rxRef + followups array with mixed done states + custom acte).
+  const v1Json = JSON.stringify([
+    {
+      id: 'v1-entry-1',
+      createdAt: '2026-03-10T14:00:00Z',
+      date: '2026-03-10',
+      rxNumber: '123456',
+      rxRef: 'REF-100',
+      acte: 'Anticoagulation',
+      intervalDays: 7,
+      plannedCount: 3,
+      status: 'En cours',
+      initials: 'ab',
+      notes: 'Vérifier INR',
+      followups: [
+        { idx: 1, dueDate: '2026-03-17', done: true, doneAt: '2026-03-17' },
+        { idx: 2, dueDate: '2026-03-24', done: false, doneAt: null },
+        { idx: 3, dueDate: '2026-03-31', done: false, doneAt: null },
+      ],
+    },
+  ]);
+  const v1Parsed = parseLegacyReclamacieSuivis(v1Json, { fileName: 'suivis-2026-03-10.json' });
+  assert.equal(v1Parsed.ok, true);
+  assert.equal(v1Parsed.format, 'reclamacie-suivis-json');
+  assert.equal(v1Parsed.sourceEntries, 1);
+  assert.equal(v1Parsed.occurrences.length, 3);
+  assert.equal(v1Parsed.occurrences[0].status, 'completed');
+  assert.equal(v1Parsed.occurrences[1].status, 'pending');
+  assert.equal(v1Parsed.occurrences[1].rxNumber, '123456');
+  assert.equal(v1Parsed.occurrences[1].rxRef, 'REF-100');
+  assert.equal(v1Parsed.occurrences[1].actType, 'Anticoagulation');
+  assert.equal(v1Parsed.occurrences[1].initials, 'AB');
+  assert.equal(v1Parsed.occurrences[1].note, 'Vérifier INR');
+  assert.equal(v1Parsed.occurrences[1].urgency, 'non-urgent');
+  assert.equal(v1Parsed.occurrences[1].legacySource, LEGACY_SUIVIS_SOURCE);
+
+  // 2. v2 JSON array (priority 1/2/3 mapping) + wrapped { suivis: [...] } JSON.
+  const v2Wrapped = JSON.stringify({
+    suivis: [
+      { id: 'v2-p1', date: '2026-06-01', rxNumber: '2001', priority: '1', acte: 'Ajustement', intervalDays: 14, plannedCount: 1 },
+      { id: 'v2-p2', date: '2026-06-02', rxNumber: '2002', priority: '2', acte: 'Labo', intervalDays: 14, plannedCount: 1 },
+      { id: 'v2-p3', date: '2026-06-03', rxNumber: '2003', priority: '3', acte: 'Vaccination', intervalDays: 14, plannedCount: 1 },
+    ],
+  });
+  const v2Parsed = parseLegacyReclamacieSuivis(v2Wrapped, { fileName: 'suivis-2026-06-15.json' });
+  assert.equal(v2Parsed.occurrences.map((o) => o.urgency).join(','), 'urgent,semi-urgent,non-urgent');
+  assert.equal(v2Parsed.occurrences.map((o) => o.actType).join(','), 'ajustement,labo,vaccination');
+
+  // 3. v1 & v2 CSV exports (RFC-4180 quoted multiline notes, progress + nextDue anchoring).
+  const v1Csv = [
+    'id,date,rxNumber,rxRef,acte,intervalDays,plannedCount,status,initials,notes,nextDue,progress',
+    'csv-1,2026-03-01,700100,REF-CSV,Suivi clinique,7,3,En cours,cd,"Ligne 1\nLigne 2, INR",2026-04-07,1/3',
+  ].join('\r\n');
+  const csvParsed = parseLegacyReclamacieSuivis(`\uFEFF${v1Csv}`, { fileName: 'suivis-2026-04-01.csv' });
+  assert.equal(csvParsed.format, 'reclamacie-suivis-csv');
+  assert.equal(csvParsed.occurrences.length, 3);
+  assert.equal(csvParsed.occurrences[0].status, 'completed');
+  assert.equal(csvParsed.occurrences[1].status, 'pending');
+  assert.equal(csvParsed.occurrences[1].dueOn, '2026-04-07');
+  assert.equal(csvParsed.occurrences[2].dueOn, '2026-04-14');
+  assert.equal(csvParsed.occurrences[1].rxRef, 'REF-CSV');
+  assert.equal(csvParsed.occurrences[1].note, 'Ligne 1 Ligne 2, INR');
+
+  const v2Csv = [
+    'id,date,rxNumber,priority,acte,intervalDays,plannedCount,status,initials,notes,nextDue,progress',
+    'csv-2,2026-06-10,700200,2,Ajustement,14,2,En cours,ef,"Suivi dose",2026-06-24,0/2',
+  ].join('\n');
+  const v2CsvParsed = parseLegacyReclamacieSuivis(v2Csv);
+  assert.equal(v2CsvParsed.occurrences.length, 2);
+  assert.equal(v2CsvParsed.occurrences[0].urgency, 'semi-urgent');
+  assert.equal(v2CsvParsed.occurrences[0].actType, 'ajustement');
+  assert.equal(v2CsvParsed.occurrences[0].dueOn, '2026-06-24');
+  assert.equal(v2CsvParsed.occurrences[1].dueOn, '2026-07-08');
+
+  // 4. pendingOnly filters completed occurrences.
+  const onlyPending = parseLegacyReclamacieSuivis(v1Json, { pendingOnly: true });
+  assert.equal(onlyPending.filteredCompleted, 1);
+  assert.equal(onlyPending.occurrences.length, 2);
+  assert.ok(onlyPending.occurrences.every((o) => o.status === 'pending'));
+
+  // 5. Validation rejects empty, invalid JSON, unrelated backups, encrypted vault backups, and bad CSV headers.
+  assert.throws(() => parseLegacyReclamacieSuivis('   '));
+  assert.throws(() => parseLegacyReclamacieSuivis('{not-json', { fileName: 'bad.json' }));
+  assert.throws(() => parseLegacyReclamacieSuivis(JSON.stringify({ backupType: 'reclamacie-vaccination', entries: [] })));
+  assert.throws(() => parseLegacyReclamacieSuivis(JSON.stringify({ version: 2, cipher: { ct: 'abc' } })));
+  assert.throws(() => parseLegacyReclamacieSuivis('colA,colB\n1,2', { fileName: 'bad.csv' }));
+});
+
+test('PharmacyVault supports Rx-only follow-ups, chunked >250 legacy import, idempotency, series RAMQ propagation, and workstation sync', async () => {
+  const store = createSharedMemoryStore();
+  const modules = {
+    crypto: vaultCrypto,
+    metrics: clinicalMetrics,
+    definitions: { fr: standaloneDefinition('fr') },
+    vaccDomain,
+  };
+  const FAST_KDF = 310_000;
+  const adapterA = new MemoryVaultAdapter(store, 'Poste A');
+  const adapterB = new MemoryVaultAdapter(store, 'Poste B');
+
+  const { vault: vaultA } = await PharmacyVault.create({
+    adapter: adapterA,
+    pharmacy: { name: 'Pharmacie Import Test', street: '100 Rue Test', city: 'Montréal', province: 'QC', postalCode: 'H2X 1A1' },
+    passphrase: 'vault-import-test-2026',
+    iterations: FAST_KDF,
+    modules,
+    deviceId: 'ws-imp-a',
+    idleTimeoutMs: 0,
+  });
+  const vaultB = await PharmacyVault.unlock({
+    adapter: adapterB,
+    secret: 'vault-import-test-2026',
+    modules,
+    deviceId: 'ws-imp-b',
+    idleTimeoutMs: 0,
+  });
+
+  // 1. Rx-only follow-up succeeds without RAMQ or name/phone; missing all fails.
+  const rxOnly = await vaultA.dispatch('pharmacy-followup-create', {
+    rxNumber: 'RX-SOLO-1',
+    rxRef: 'REF-SOLO-1',
+    ramq: '',
+    firstName: '',
+    lastName: '',
+    phone: '',
+    firstDueOn: '2026-12-20',
+    plannedCount: 1,
+  });
+  assert.equal(rxOnly.ok, true);
+  assert.equal(rxOnly.followUps[0].rxNumber, 'RX-SOLO-1');
+  assert.equal(rxOnly.followUps[0].rxRef, 'REF-SOLO-1');
+  assert.equal(rxOnly.followUps[0].patientRamq, null);
+
+  const missingId = await vaultA.dispatch('pharmacy-followup-create', {
+    ramq: 'AB',
+    rxNumber: '',
+    firstName: '',
+    lastName: '',
+    phone: '',
+    firstDueOn: '2026-12-20',
+    plannedCount: 1,
+  });
+  assert.equal(missingId.ok, false);
+  assert.equal(missingId.code, 'request-invalid');
+
+  // 2. Large synthetic legacy import (90 entries x 3 occurrences = 270 -> chunked >100 & compacted).
+  const batch = [];
+  batch.push({
+    id: 'series-ramq',
+    date: '2026-03-01',
+    rxNumber: 'RX-SERIE-1',
+    rxRef: 'REF-SERIE-1',
+    acte: 'Anticoagulation',
+    intervalDays: 7,
+    plannedCount: 3,
+    initials: 'JP',
+    notes: 'Contrôle INR',
+    followups: [
+      { idx: 1, dueDate: '2026-03-08', done: true, doneAt: '2026-03-08' },
+      { idx: 2, dueDate: '2026-12-22', done: false, doneAt: null },
+      { idx: 3, dueDate: '2026-12-29', done: false, doneAt: null },
+    ],
+  });
+  for (let i = 1; i <= 89; i += 1) {
+    batch.push({
+      id: `bulk-${i}`,
+      date: '2026-06-01',
+      rxNumber: i === 1 ? 'RX-SERIE-1' : `RX-BULK-${i}`,
+      priority: i % 3 === 0 ? '1' : '3',
+      acte: 'Suivi clinique',
+      intervalDays: 14,
+      plannedCount: 3,
+      notes: `Lot synthétique ${i}`,
+      followups: [
+        { idx: 1, dueDate: '2026-06-15', done: false },
+        { idx: 2, dueDate: '2026-06-29', done: false },
+        { idx: 3, dueDate: '2026-07-13', done: false },
+      ],
+    });
+  }
+  const batchJson = JSON.stringify(batch);
+
+  const preview = await vaultA.dispatch('pharmacy-followups-import-legacy', {
+    text: batchJson,
+    fileName: 'suivis-batch.json',
+    preview: true,
+  });
+  assert.equal(preview.ok, true);
+  assert.equal(preview.preview, true);
+  assert.equal(preview.sourceEntries, 90);
+  assert.equal(preview.totalOccurrences, 270);
+  assert.equal(preview.toImport, 270);
+  assert.equal(preview.pendingToImport, 269);
+  assert.equal(preview.completedToImport, 1);
+  assert.equal(preview.missingRamqPending, 269);
+
+  const unconfirmed = await vaultA.dispatch('pharmacy-followups-import-legacy', {
+    text: batchJson,
+    fileName: 'suivis-batch.json',
+  });
+  assert.equal(unconfirmed.ok, false);
+  assert.equal(unconfirmed.code, 'import-unconfirmed');
+
+  const imported = await vaultA.dispatch('pharmacy-followups-import-legacy', {
+    text: batchJson,
+    fileName: 'suivis-batch.json',
+    confirm: true,
+  });
+  assert.equal(imported.ok, true);
+  assert.equal(imported.imported, 270);
+  assert.equal(imported.pendingImported, 269);
+  assert.equal(imported.completedImported, 1);
+  assert.equal(imported.totalFollowUps, 271);
+
+  const listAfterImport = (await vaultA.dispatch('pharmacy-followups')).followUps;
+  const seriesItems = listAfterImport
+    .filter((f) => f.legacySeriesId === 'series-ramq')
+    .sort((a, b) => a.occurrenceIndex - b.occurrenceIndex);
+  assert.equal(seriesItems.length, 3);
+  assert.match(seriesItems[1].id, /^[0-9a-f]{32}$/);
+
+  // 3. Edit pending occurrence #2 with RAMQ & applyIdentityToSeries: true -> propagates to pending siblings, not completed #1.
+  const updated = await vaultA.dispatch('pharmacy-followup-update', {
+    id: seriesItems[1].id,
+    ramq: 'TREM 8001 0101',
+    firstName: 'Jean',
+    lastName: 'Tremblay',
+    phone: '514-555-0199',
+    rxRef: 'REF-SERIE-1B',
+    dueOn: '2026-12-23',
+    urgency: 'urgent',
+    actType: 'Anticoagulation',
+    note: 'INR vérifié',
+    applyIdentityToSeries: true,
+  });
+  assert.equal(updated.ok, true);
+  // Propagates to pending occ #3 in series-ramq AND 3 pending occurrences of bulk-1 sharing rxNumber RX-SERIE-1 without RAMQ = 4 siblings.
+  assert.equal(updated.updatedSiblings, 4);
+  assert.equal(updated.followUp.patientRamq, 'TREM80010101');
+  assert.equal(updated.followUp.rxRef, 'REF-SERIE-1B');
+  assert.equal(updated.followUp.dueOn, '2026-12-23');
+  assert.equal(updated.followUp.urgency, 'urgent');
+  assert.equal(updated.followUp.note, 'INR vérifié');
+
+  const seriesAfterUpdate = (await vaultA.dispatch('pharmacy-followups')).followUps
+    .filter((f) => f.legacySeriesId === 'series-ramq')
+    .sort((a, b) => a.occurrenceIndex - b.occurrenceIndex);
+  assert.equal(seriesAfterUpdate[0].patientRamq, null, 'completed occurrence stays untouched');
+  assert.equal(seriesAfterUpdate[2].patientRamq, 'TREM80010101', 'pending sibling receives RAMQ');
+  assert.equal(seriesAfterUpdate[2].patientLastName, 'Tremblay');
+
+  // 4. Re-importing exact same legacy file is idempotent and preserves manually added RAMQ.
+  const reimportPreview = await vaultA.dispatch('pharmacy-followups-import-legacy', {
+    text: batchJson,
+    fileName: 'suivis-batch.json',
+    preview: true,
+  });
+  assert.equal(reimportPreview.ok, true);
+  assert.equal(reimportPreview.toImport, 0);
+  assert.equal(reimportPreview.duplicateCount, 270);
+
+  // 5. Multi-workstation sync replicates imported follow-ups and manual RAMQ edits to vaultB.
+  await vaultB.syncNow();
+  const listB = (await vaultB.dispatch('pharmacy-followups')).followUps;
+  assert.equal(listB.length, 271);
+  assert.ok(listB.some((f) => f.rxNumber === 'RX-SOLO-1' && f.rxRef === 'REF-SOLO-1'));
+  const occ2B = listB.find((f) => f.id === seriesItems[1].id);
+  assert.equal(occ2B?.patientRamq, 'TREM80010101');
+  assert.equal(occ2B?.rxRef, 'REF-SERIE-1B');
+  const occ3B = listB.find((f) => f.id === seriesItems[2].id);
+  assert.equal(occ3B?.patientRamq, 'TREM80010101');
 });
