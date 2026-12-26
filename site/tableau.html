@@ -304,71 +304,82 @@
             </div>
 
             <div class="filter-bar">
-              <div class="field filter-search-field">
-                <div class="filter-search-head">
-                  <label for="queue-search">Rechercher</label>
-                  <label class="inline-check small"><input type="checkbox" id="filter-all-dates"> Toutes les dates</label>
+              <div class="filter-bar-primary">
+                <div class="field filter-search-field">
+                  <div class="filter-search-head">
+                    <label for="queue-search">Rechercher</label>
+                    <label class="inline-check small"><input type="checkbox" id="filter-all-dates"> Toutes les dates</label>
+                  </div>
+                  <input id="queue-search" type="search" autocomplete="off" placeholder="Patient, RAMQ, motif, Rx…">
                 </div>
-                <input id="queue-search" type="search" autocomplete="off" placeholder="Patient, RAMQ, motif, Rx…">
+                <div class="field filter-status-field">
+                  <label for="filter-status">Statut</label>
+                  <select id="filter-status">
+                    <option value="all">Tous</option>
+                    <option value="pending">À traiter</option>
+                    <option value="received">En attente</option>
+                    <option value="callback">Planifiée</option>
+                    <option value="done">Complétée</option>
+                    <option value="cancelled">Annulée</option>
+                  </select>
+                </div>
+                <div class="filter-toggle-wrap">
+                  <button type="button" id="schedule-filters-toggle" class="secondary compact-btn schedule-filters-toggle" aria-expanded="false" aria-controls="schedule-secondary-filters">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>
+                    <span id="schedule-filters-toggle-label">Filtres</span>
+                    <span id="schedule-filters-badge" class="schedule-filters-badge" hidden>0</span>
+                  </button>
+                </div>
               </div>
-              <div class="field">
-                <label for="filter-status">Statut</label>
-                <select id="filter-status">
-                  <option value="all">Tous</option>
-                  <option value="pending">À traiter</option>
-                  <option value="received">En attente</option>
-                  <option value="callback">Planifiée</option>
-                  <option value="done">Complétée</option>
-                  <option value="cancelled">Annulée</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="filter-approach">Approche</label>
-                <select id="filter-approach">
-                  <option value="all">Toutes</option>
-                  <option value="counter">Comptoir</option>
-                  <option value="phone">Téléphone</option>
-                  <option value="assisted">Assisté</option>
-                  <option value="tablet">Tablette</option>
-                  <option value="web">En ligne</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="filter-urgency">Priorité / Type</label>
-                <select id="filter-urgency">
-                  <option value="all">Tous</option>
-                  <option value="urgent">Urgent seulement</option>
-                  <option value="followup">Suivis seulement</option>
-                  <option value="overdue">En retard</option>
-                  <option value="missing-ramq">Suivis sans RAMQ</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="filter-professional">Professionnel</label>
-                <select id="filter-professional">
-                  <option value="all">Tous</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="filter-category">Catégorie</label>
-                <select id="filter-category">
-                  <option value="all">Toutes</option>
-                  <option value="consultation">Consultation</option>
-                  <option value="suivi-clinique">Suivi clinique</option>
-                  <option value="vaccination">Vaccination</option>
-                  <option value="voyage">Voyage</option>
-                  <option value="cou">COU</option>
-                  <option value="nouveau-dossier">Nouveau dossier</option>
-                  <option value="ajustement">Ajustement</option>
-                  <option value="labo">Laboratoire</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="filter-sort">Trier par</label>
-                <select id="filter-sort">
-                  <option value="time">Heure</option>
-                  <option value="urgency">Urgence</option>
-                </select>
+              <div id="schedule-secondary-filters" class="filter-bar-secondary" hidden>
+                <div class="field">
+                  <label for="filter-approach">Approche</label>
+                  <select id="filter-approach">
+                    <option value="all">Toutes</option>
+                    <option value="counter">Comptoir</option>
+                    <option value="phone">Téléphone</option>
+                    <option value="assisted">Assisté</option>
+                    <option value="tablet">Tablette</option>
+                    <option value="web">En ligne</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="filter-urgency">Priorité / Type</label>
+                  <select id="filter-urgency">
+                    <option value="all">Tous</option>
+                    <option value="urgent">Urgent seulement</option>
+                    <option value="followup">Suivis seulement</option>
+                    <option value="overdue">En retard</option>
+                    <option value="missing-ramq">Suivis sans RAMQ</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="filter-professional">Professionnel</label>
+                  <select id="filter-professional">
+                    <option value="all">Tous</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="filter-category">Catégorie</label>
+                  <select id="filter-category">
+                    <option value="all">Toutes</option>
+                    <option value="consultation">Consultation</option>
+                    <option value="suivi-clinique">Suivi clinique</option>
+                    <option value="vaccination">Vaccination</option>
+                    <option value="voyage">Voyage</option>
+                    <option value="cou">COU</option>
+                    <option value="nouveau-dossier">Nouveau dossier</option>
+                    <option value="ajustement">Ajustement</option>
+                    <option value="labo">Laboratoire</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="filter-sort">Trier par</label>
+                  <select id="filter-sort">
+                    <option value="time">Heure</option>
+                    <option value="urgency">Urgence</option>
+                  </select>
+                </div>
               </div>
             </div>
 

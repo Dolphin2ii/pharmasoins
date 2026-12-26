@@ -4923,6 +4923,22 @@ function renderSchedule() {
   text('schedule-date-title', headingText);
   syncRangeToolbarUi();
   const sortMode = $('filter-sort')?.value === 'urgency' ? 'urgency' : 'time';
+  const secFilterCount = [
+    approachFilter !== 'all',
+    urgencyFilter !== 'all',
+    profFilter !== 'all',
+    categoryFilter !== 'all',
+    sortMode !== 'time',
+  ].filter(Boolean).length;
+  const filtersBadge = $('schedule-filters-badge');
+  const filtersBtn = $('schedule-filters-toggle');
+  const filtersLbl = $('schedule-filters-toggle-label');
+  if (filtersLbl) filtersLbl.textContent = en ? 'Filters' : 'Filtres';
+  if (filtersBadge) {
+    filtersBadge.textContent = String(secFilterCount);
+    filtersBadge.hidden = secFilterCount === 0;
+  }
+  if (filtersBtn) filtersBtn.classList.toggle('has-active-filters', secFilterCount > 0);
 
   const matchSearch = (parts) => !search || parts.filter(Boolean).join(' ').toLowerCase().includes(search);
 
@@ -14847,6 +14863,14 @@ function bindDashboardOnce() {
   for (const id of ['queue-search', 'filter-status', 'filter-approach', 'filter-urgency', 'filter-professional', 'filter-category', 'filter-all-dates', 'filter-sort']) {
     $(id)?.addEventListener(id === 'queue-search' ? 'input' : 'change', renderSchedule);
   }
+  $('schedule-filters-toggle')?.addEventListener('click', () => {
+    const panel = $('schedule-secondary-filters');
+    const btn = $('schedule-filters-toggle');
+    if (!panel || !btn) return;
+    const nextOpen = panel.hidden;
+    panel.hidden = !nextOpen;
+    btn.setAttribute('aria-expanded', String(nextOpen));
+  });
   $('history-search')?.addEventListener('input', renderHistory);
 
   // Code QR patient imprimable + envoi direct SMS / Courriel

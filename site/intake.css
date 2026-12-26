@@ -16759,3 +16759,949 @@ body.patient-intake :is(h1, h2, h3)[tabindex="-1"]:focus-visible,
     font-size: 9.5pt;
   }
 }
+
+/* ============================================================================
+   PHARMASOINS 2026 — CLINICAL PRECISION WORKSPACE & INTAKE REDESIGN LAYER
+   Applies cohesive Swiss-clinical / Linear-grade minimalism across /tableau,
+   /formulaire, /connexion, /inscription, /demandes, and /remise.
+   ============================================================================ */
+:root {
+  --ps-canvas: #f8fafc;
+  --ps-surface: #ffffff;
+  --ps-surface-2: #f1f5f9;
+  --ps-ink: #0f172a;
+  --ps-muted: #475569;
+  --ps-line: #e2e8f0;
+  --ps-line-strong: #cbd5e1;
+  --ps-control-border: #7b8ba1;
+  --ps-blue-600: #1d4ed8;
+  --ps-blue-700: #1e40af;
+  --ps-blue-050: #eff6ff;
+  --ps-teal-600: #0f766e;
+  --ps-teal-050: #f0fdfa;
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --paper: #ffffff;
+  --ink: #0f172a;
+  --muted: #475569;
+  --line: #e2e8f0;
+  --accent: #1d4ed8;
+  --accent-soft: #eff6ff;
+  --accent-ink: #ffffff;
+}
+:root[data-theme="dark"] {
+  --ps-canvas: #0b0f17;
+  --ps-surface: #111827;
+  --ps-surface-2: #192231;
+  --ps-ink: #f1f5f9;
+  --ps-muted: #94a3b8;
+  --ps-line: #233044;
+  --ps-line-strong: #33455f;
+  --ps-control-border: #647a99;
+  --ps-blue-600: #3b82f6;
+  --ps-blue-700: #93c5fd;
+  --ps-blue-050: rgba(59, 130, 246, 0.14);
+  --ps-teal-600: #14b8a6;
+  --ps-teal-050: rgba(20, 184, 166, 0.14);
+  --bg: #0b0f17;
+  --surface: #111827;
+  --paper: #111827;
+  --ink: #f1f5f9;
+  --muted: #94a3b8;
+  --line: #233044;
+  --accent: #3b82f6;
+  --accent-soft: rgba(59, 130, 246, 0.14);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    --ps-canvas: #0b0f17;
+    --ps-surface: #111827;
+    --ps-surface-2: #192231;
+    --ps-ink: #f1f5f9;
+    --ps-muted: #94a3b8;
+    --ps-line: #233044;
+    --ps-line-strong: #33455f;
+    --ps-control-border: #647a99;
+    --ps-blue-600: #3b82f6;
+    --ps-blue-700: #93c5fd;
+    --ps-blue-050: rgba(59, 130, 246, 0.14);
+    --ps-teal-600: #14b8a6;
+    --ps-teal-050: rgba(20, 184, 166, 0.14);
+    --bg: #0b0f17;
+    --surface: #111827;
+    --paper: #111827;
+    --ink: #f1f5f9;
+    --muted: #94a3b8;
+    --line: #233044;
+    --accent: #3b82f6;
+    --accent-soft: rgba(59, 130, 246, 0.14);
+  }
+}
+
+body.consultation-dashboard,
+body.patient-intake,
+body.discovery {
+  background: var(--ps-canvas);
+  color: var(--ps-ink);
+  font-family: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+body.consultation-dashboard h1,
+body.consultation-dashboard h2,
+body.consultation-dashboard h3,
+body.patient-intake h1,
+body.patient-intake h2,
+body.discovery h1,
+body.discovery h2 {
+  letter-spacing: -0.02em;
+  color: var(--ps-ink);
+}
+
+/* ── UNIFIED SLIM TOP BAR (/tableau, /formulaire, /connexion) ──────────── */
+header.top {
+  min-height: 50px;
+  padding: 6px 20px;
+  background: color-mix(in srgb, var(--ps-surface) 92%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--ps-line);
+  box-shadow: none;
+}
+header.top .brand,
+header.top .home-link.brand {
+  gap: 9px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ps-ink);
+}
+header.top .brand small,
+header.top .home-link.brand small {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ps-muted);
+  letter-spacing: 0;
+  text-transform: none;
+}
+header.top .home-cross {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  border-radius: 7px;
+  font-size: 0;
+  line-height: 0;
+  color: transparent;
+  background: url('/favicon.svg?v=20261204-logo') center / contain no-repeat;
+  box-shadow: none;
+}
+header.top nav.lang a {
+  padding: 5px 10px;
+  border-radius: 7px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ps-muted);
+}
+header.top nav.lang a:hover {
+  color: var(--ps-ink);
+  background: var(--ps-surface-2);
+}
+/* Calm ghost donate trigger (WCAG 3:1 control border, zero competing primary fill) */
+.tableau-donate-trigger {
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--ps-control-border);
+  background: var(--ps-surface);
+  color: var(--ps-ink);
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow: none;
+}
+.tableau-donate-trigger:hover {
+  border-color: var(--ps-blue-600);
+  background: var(--ps-surface-2);
+  color: var(--ps-ink);
+}
+header.top .site-lang-toggle {
+  min-height: 32px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--ps-control-border);
+  background: var(--ps-surface);
+  font-size: 12px;
+}
+header.top .theme-toggle,
+header.top .a11y-text-toggle {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: 7px;
+  border: 1px solid var(--ps-control-border);
+  background: var(--ps-surface);
+}
+
+/* ── PATIENT INTAKE (/formulaire) ──────────────────────────────────────── */
+body.patient-intake .wrap {
+  max-width: 740px;
+  padding: 16px 20px 56px;
+}
+body.patient-intake .intake-safety-strip {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, #dc2626 24%, var(--ps-line));
+  background: color-mix(in srgb, #fef2f2 65%, var(--ps-surface));
+  margin: 0 0 12px;
+  box-shadow: none;
+}
+:root[data-theme="dark"] body.patient-intake .intake-safety-strip {
+  background: rgba(220, 38, 38, 0.12);
+  border-color: rgba(248, 113, 113, 0.3);
+}
+body.patient-intake .intake-safety-dot {
+  display: none;
+}
+body.patient-intake .intake-safety-strip p {
+  font-size: 13px;
+  margin: 0;
+}
+body.patient-intake .intake-preferences {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 0;
+}
+body.patient-intake .intake-preferences label.lang {
+  background: var(--ps-surface);
+  border: 1px solid var(--ps-line);
+  border-radius: 8px;
+  padding: 4px 10px;
+  min-height: 36px;
+  font-size: 13px;
+  box-shadow: none;
+}
+body.patient-intake .intake-preferences select#lang {
+  border: 0;
+  background: transparent;
+  min-height: 28px;
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+body.patient-intake .phone-handoff-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--ps-line-strong);
+  background: var(--ps-surface);
+  color: var(--ps-ink);
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: none;
+}
+body.patient-intake .step-card {
+  background: var(--ps-surface);
+  border: 1px solid var(--ps-line);
+  border-radius: 12px;
+  padding: 24px 26px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+body.patient-intake #form-title {
+  font-size: 24px;
+  font-weight: 700;
+  margin: 0 0 4px;
+}
+body.patient-intake #consultation-intro.lead {
+  font-size: 14px;
+  color: var(--ps-muted);
+  margin: 0 0 14px;
+}
+body.patient-intake .progress-stack {
+  margin: 0 0 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--ps-line);
+}
+body.patient-intake .progress-bar-row {
+  gap: 10px;
+  margin-bottom: 10px;
+}
+body.patient-intake .step-active-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ps-ink);
+}
+body.patient-intake .progress-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--ps-surface-2);
+}
+body.patient-intake .step-progress-badge {
+  background: var(--ps-surface-2);
+  color: var(--ps-ink);
+  border: 1px solid var(--ps-line);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+body.patient-intake #form-progress-list.progress {
+  gap: 6px;
+}
+body.patient-intake #form-progress-list > li {
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 5px 8px;
+  font-size: 12.5px;
+  color: var(--ps-muted);
+}
+body.patient-intake #form-progress-list > li[aria-current="step"],
+body.patient-intake #form-progress-list > li.active,
+body.patient-intake #form-progress-list > li.current {
+  background: var(--ps-blue-050);
+  border-color: color-mix(in srgb, var(--ps-blue-600) 35%, transparent);
+  color: var(--ps-blue-600);
+  font-weight: 600;
+}
+body.patient-intake .category-cards {
+  gap: 10px;
+  margin: 0 0 16px;
+}
+body.patient-intake .category-card {
+  border-radius: 10px;
+  border: 1px solid var(--ps-line);
+  background: var(--ps-surface);
+  padding: 14px 16px;
+  box-shadow: none;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+body.patient-intake .category-card:hover {
+  border-color: var(--ps-line-strong);
+  background: var(--ps-canvas);
+}
+body.patient-intake .category-card[aria-checked="true"],
+body.patient-intake .category-card.selected,
+body.patient-intake .category-card.is-selected {
+  border: 1.5px solid var(--ps-blue-600);
+  background: var(--ps-blue-050);
+  box-shadow: none;
+}
+
+/* ── GATE (/tableau gate) & CONNEXION (/connexion) ─────────────────────── */
+body.consultation-dashboard .vault-gate {
+  max-width: 840px;
+  margin: 18px auto 0;
+  padding: 28px 30px;
+  border-radius: 12px;
+  border: 1px solid var(--ps-line);
+  background: var(--ps-surface);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+body.consultation-dashboard .vault-gate-header .eyebrow,
+body.consultation-dashboard .vault-mode-badge,
+body.discovery .eyebrow {
+  display: none;
+}
+body.consultation-dashboard .vault-gate-header h2 {
+  font-size: 24px;
+  font-weight: 700;
+  margin: 0 0 6px;
+}
+body.consultation-dashboard .vault-gate-lead {
+  font-size: 14.5px;
+  color: var(--ps-muted);
+  margin: 0 0 20px;
+}
+body.consultation-dashboard .vault-mode-card {
+  border-radius: 10px;
+  border: 1px solid var(--ps-line);
+  background: var(--ps-canvas);
+  padding: 20px;
+  box-shadow: none;
+}
+body.consultation-dashboard .vault-mode-card-primary {
+  border-color: color-mix(in srgb, var(--ps-blue-600) 40%, var(--ps-line));
+  background: var(--ps-surface);
+}
+body.consultation-dashboard .vault-test-mode {
+  margin-top: 16px;
+  border-radius: 9px;
+  border: 1px solid var(--ps-line);
+  background: transparent;
+  padding: 11px 14px;
+}
+body.discovery .wrap {
+  max-width: 520px;
+  padding: 28px 20px 56px;
+}
+body.discovery #title {
+  font-size: 26px;
+  margin: 0 0 12px;
+}
+
+/* ── PHARMACIST DASHBOARD (/tableau) — FLAGSHIP WORKSPACE OVERHAUL ─────── */
+body.consultation-dashboard .wrap.dashboard-wrap {
+  padding: 10px 20px 36px;
+}
+
+/* Compact inline title & status strip (saves ~24px) */
+body.consultation-dashboard .dashboard-title-row {
+  gap: 10px;
+  margin: 0 0 8px;
+  min-height: 28px;
+}
+body.consultation-dashboard .dashboard-title-row h1 {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+body.consultation-dashboard .workspace-mode-badge {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--ps-control-border);
+  background: var(--ps-surface);
+  color: var(--ps-ink);
+}
+body.consultation-dashboard .sync-pill {
+  font-size: 12px;
+  font-weight: 500;
+  padding: 2px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--ps-line);
+  background: var(--ps-surface);
+  color: var(--ps-muted);
+}
+body.consultation-dashboard #vault-sync-refresh {
+  font-size: 12px;
+  padding: 2px 8px;
+  min-height: 26px;
+  border-radius: 6px;
+  text-decoration: none;
+  color: var(--ps-muted);
+}
+body.consultation-dashboard #vault-sync-refresh:hover {
+  color: var(--ps-ink);
+  background: var(--ps-surface-2);
+}
+
+/* Linear/GitHub-style underline navigation bar (eliminates competing blue tab pills!) */
+body.consultation-dashboard .dashboard-workspace-topbar {
+  background: var(--ps-surface);
+  border: 1px solid var(--ps-line);
+  border-radius: 10px;
+  padding: 0 12px;
+  min-height: 44px;
+  margin: 0 0 10px;
+  box-shadow: none;
+  align-items: center;
+}
+body.consultation-dashboard .dashboard-workspace-topbar .view-tabs {
+  gap: 2px;
+  align-items: stretch;
+}
+body.consultation-dashboard .dashboard-workspace-topbar .view-tabs .tab {
+  position: relative;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ps-muted);
+  font-size: 13.5px;
+  font-weight: 500;
+  padding: 11px 11px 9px;
+  min-height: 42px;
+  box-shadow: none;
+  transition: color 0.14s ease, border-color 0.14s ease;
+}
+body.consultation-dashboard .dashboard-workspace-topbar .view-tabs .tab:hover {
+  color: var(--ps-ink);
+  background: transparent;
+}
+body.consultation-dashboard .dashboard-workspace-topbar .view-tabs .tab[aria-pressed="true"] {
+  background: transparent;
+  color: var(--ps-ink);
+  font-weight: 600;
+  border-bottom-color: var(--ps-blue-600);
+  box-shadow: none;
+}
+body.consultation-dashboard .topbar-utilities {
+  gap: 6px;
+  padding: 5px 0;
+}
+body.consultation-dashboard .topbar-utilities button {
+  min-height: 31px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--ps-control-border);
+  background: var(--ps-surface);
+  color: var(--ps-ink);
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow: none;
+}
+body.consultation-dashboard .topbar-utilities button:hover {
+  background: var(--ps-surface-2);
+  border-color: var(--ps-blue-600);
+}
+
+/* Crisp cards across dashboard */
+body.consultation-dashboard .dashboard-card {
+  background: var(--ps-surface);
+  border: 1px solid var(--ps-line);
+  border-radius: 10px;
+  box-shadow: none;
+}
+body.consultation-dashboard .vault-test-mode-banner {
+  border-radius: 8px;
+  padding: 7px 12px;
+  margin: 0 0 10px;
+  min-height: 36px;
+  border: 1px solid color-mix(in srgb, #b45309 32%, var(--ps-line));
+  background: color-mix(in srgb, #fef3c7 55%, var(--ps-surface));
+}
+:root[data-theme="dark"] body.consultation-dashboard .vault-test-mode-banner {
+  background: rgba(180, 83, 9, 0.14);
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+/* Uniform crisp form inputs across dashboard (WCAG 3:1 control border contrast) */
+body.consultation-dashboard input[type="text"],
+body.consultation-dashboard input[type="search"],
+body.consultation-dashboard input[type="tel"],
+body.consultation-dashboard input[type="email"],
+body.consultation-dashboard input[type="password"],
+body.consultation-dashboard input[type="number"],
+body.consultation-dashboard select,
+body.consultation-dashboard textarea {
+  border-radius: 8px;
+  border: 1px solid var(--ps-control-border);
+  background: var(--ps-surface);
+  color: var(--ps-ink);
+  font-size: 13.5px;
+}
+body.consultation-dashboard input:focus,
+body.consultation-dashboard select:focus,
+body.consultation-dashboard textarea:focus {
+  border-color: var(--ps-blue-600);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ps-blue-600) 14%, transparent);
+  outline: none;
+}
+
+/* ── HORAIRE PANEL: CALM HIERARCHY, COLLAPSIBLE FILTERS, QUIET LEGEND ──── */
+body.consultation-dashboard .schedule-head-bar {
+  gap: 10px 12px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--ps-line);
+}
+body.consultation-dashboard .schedule-head-title h2 {
+  font-size: 17px;
+  font-weight: 700;
+}
+body.consultation-dashboard .schedule-date-title {
+  font-size: 13.5px;
+  color: var(--ps-muted);
+  font-variant-numeric: tabular-nums;
+}
+/* Grouped crisp segmented view switch (Mois | Semaine | Jour | Liste — NOT competing heavy blue!) */
+body.consultation-dashboard .schedule-view-switch {
+  background: var(--ps-surface-2);
+  border: 1px solid var(--ps-line);
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+body.consultation-dashboard .schedule-view-btn {
+  min-height: 29px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ps-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow: none;
+}
+body.consultation-dashboard .schedule-view-btn[aria-pressed="true"] {
+  background: var(--ps-surface);
+  border-color: var(--ps-line);
+  color: var(--ps-ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+body.consultation-dashboard .date-nav button,
+body.consultation-dashboard .date-nav input {
+  min-height: 33px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+/* Action row: ONE filled primary blue CTA + crisp hairline siblings */
+body.consultation-dashboard .intake-mode-actions {
+  gap: 7px;
+}
+body.consultation-dashboard .intake-mode-actions button {
+  min-height: 34px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+body.consultation-dashboard .intake-mode-actions button.secondary {
+  background: var(--ps-surface);
+  border: 1px solid var(--ps-line-strong);
+  color: var(--ps-ink);
+  font-weight: 500;
+}
+body.consultation-dashboard .intake-mode-actions button.secondary:hover {
+  background: var(--ps-surface-2);
+  border-color: var(--ps-blue-600);
+}
+
+/* Flattened collapsible filter bar (eliminates nested grey card-inside-card!) */
+body.consultation-dashboard #schedule-panel .filter-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 0 0 12px;
+  margin: 0 0 10px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--ps-line);
+  border-radius: 0;
+}
+body.consultation-dashboard .filter-bar-primary {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(145px, 190px) auto;
+  gap: 10px;
+  align-items: end;
+  width: 100%;
+}
+body.consultation-dashboard .filter-bar-secondary {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--ps-canvas);
+  border: 1px solid var(--ps-line);
+}
+body.consultation-dashboard .filter-bar-secondary[hidden] {
+  display: none;
+}
+body.consultation-dashboard .filter-toggle-wrap {
+  display: flex;
+  align-items: flex-end;
+}
+body.consultation-dashboard .schedule-filters-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--ps-line-strong);
+  background: var(--ps-surface);
+  color: var(--ps-ink);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+body.consultation-dashboard .schedule-filters-toggle[aria-expanded="true"],
+body.consultation-dashboard .schedule-filters-toggle.has-active-filters {
+  border-color: var(--ps-blue-600);
+  background: var(--ps-blue-050);
+  color: var(--ps-blue-600);
+}
+body.consultation-dashboard .schedule-filters-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--ps-blue-600);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+body.consultation-dashboard #schedule-panel .filter-bar .field label,
+body.consultation-dashboard #cases-panel .cases-toolbar .field label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ps-muted);
+  margin-bottom: 4px;
+}
+body.consultation-dashboard #schedule-panel .filter-bar input[type="search"],
+body.consultation-dashboard #schedule-panel .filter-bar select {
+  min-height: 36px;
+  height: 36px;
+  padding: 0 10px;
+}
+
+/* Whisper-quiet inline priority dot legend (replaces loud rainbow pills!) */
+body.consultation-dashboard .schedule-meta-row {
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0 0 10px;
+  padding: 0;
+}
+body.consultation-dashboard .priority-legend {
+  gap: 12px;
+}
+body.consultation-dashboard .priority-legend-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ps-muted);
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: none;
+}
+body.consultation-dashboard .priority-legend-pill::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--ps-muted);
+}
+body.consultation-dashboard .priority-legend-pill[data-priority-lane="onsite-urgent"]::before { background: #dc2626; }
+body.consultation-dashboard .priority-legend-pill[data-priority-lane="phone-callback"]::before { background: #d97706; }
+body.consultation-dashboard .priority-legend-pill[data-priority-lane="followup"]::before { background: #2563eb; }
+body.consultation-dashboard .priority-legend-pill[data-priority-lane="completed"]::before { background: #16a34a; }
+
+/* Clean quiet inline stats bar (subtle color ONLY when count > 0 or active) */
+body.consultation-dashboard .schedule-stats-bar {
+  gap: 4px;
+}
+body.consultation-dashboard .schedule-stat-chip {
+  min-height: 26px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ps-muted);
+  font-size: 12px;
+  font-weight: 500;
+  gap: 5px;
+  box-shadow: none;
+}
+body.consultation-dashboard .schedule-stat-chip:hover {
+  background: var(--ps-surface-2);
+  color: var(--ps-ink);
+}
+body.consultation-dashboard .schedule-stat-chip .schedule-stat-count {
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--ps-surface-2);
+  color: var(--ps-muted);
+}
+body.consultation-dashboard .schedule-stat-chip.is-overdue.has-count .schedule-stat-count {
+  background: rgba(220, 38, 38, 0.14);
+  color: #dc2626;
+}
+body.consultation-dashboard .schedule-stat-chip.is-pending.has-count .schedule-stat-count {
+  background: var(--ps-blue-050);
+  color: var(--ps-blue-600);
+}
+body.consultation-dashboard .schedule-stat-chip.is-completed.has-count .schedule-stat-count {
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+}
+body.consultation-dashboard .schedule-stat-chip.is-active {
+  border-color: var(--ps-blue-600);
+  background: var(--ps-blue-050);
+  color: var(--ps-blue-600);
+}
+
+/* Right sidebar: Nouveau suivi flattened (no nested card inside card!) */
+body.consultation-dashboard #quick-panel {
+  padding: 14px 16px;
+}
+body.consultation-dashboard #quick-panel .quick-panel-head h2 {
+  font-size: 15px;
+  font-weight: 700;
+}
+body.consultation-dashboard #quick-panel .quick-ai-card {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--ps-line);
+  border-bottom: 1px solid var(--ps-line);
+  border-radius: 0;
+  padding: 10px 0;
+  margin: 8px 0;
+  box-shadow: none;
+}
+body.consultation-dashboard #quick-panel .quick-ai-btn {
+  min-height: 28px;
+  padding: 2px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  border: 1px solid var(--ps-line-strong);
+  background: var(--ps-surface);
+  color: var(--ps-ink);
+}
+body.consultation-dashboard #quick-panel .quick-ai-btn:hover {
+  border-color: var(--ps-blue-600);
+  color: var(--ps-blue-600);
+}
+/* Secondary-dominant dark-ink CTA for Nouveau suivi so Code QR stays sole filled-blue hero */
+body.consultation-dashboard #quick-save.primary {
+  width: 100%;
+  min-height: 36px;
+  border-radius: 8px;
+  background: var(--ps-ink);
+  border-color: var(--ps-ink);
+  color: var(--ps-surface);
+  font-size: 13px;
+  font-weight: 600;
+}
+body.consultation-dashboard #quick-save.primary:hover {
+  opacity: 0.9;
+}
+/* Sleek minimal drag handle (replaces boxed '=' splitter) */
+body.consultation-dashboard .schedule-layout .splitter {
+  height: 12px;
+  min-height: 12px;
+  margin: 2px 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+body.consultation-dashboard .schedule-layout .splitter span {
+  display: block;
+  width: 34px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--ps-line-strong);
+  color: transparent;
+  font-size: 0;
+  overflow: hidden;
+}
+body.consultation-dashboard .schedule-layout .splitter:hover span {
+  background: var(--ps-blue-600);
+}
+
+/* ── CONSULTATIONS TAB: FLATTENED TOOLBAR & CLEAN HIERARCHY ────────────── */
+body.consultation-dashboard #cases-panel .cases-toolbar {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--ps-line);
+  border-bottom: 1px solid var(--ps-line);
+  border-radius: 0;
+  padding: 12px 0;
+  margin: 10px 0 12px;
+}
+
+/* ── PARAMÈTRES TAB: CLEAN HAIRLINE TILES, UNDERLINE SUBTABS, NO EYEBROWS ─ */
+body.consultation-dashboard #settings-tabs.settings-tabs {
+  gap: 4px;
+  border-bottom: 1px solid var(--ps-line);
+  padding: 0;
+  margin: 0 0 16px;
+}
+body.consultation-dashboard #settings-tabs button.settings-tab {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ps-muted);
+  font-size: 13.5px;
+  font-weight: 500;
+  padding: 8px 12px 9px;
+  min-height: 36px;
+  box-shadow: none;
+}
+body.consultation-dashboard #settings-tabs button.settings-tab:hover {
+  color: var(--ps-ink);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid var(--ps-line-strong);
+}
+body.consultation-dashboard #settings-panel #settings-tabs button.settings-tab[aria-selected="true"],
+body.consultation-dashboard #settings-panel #settings-tabs button.settings-tab[aria-pressed="true"],
+body.consultation-dashboard #settings-panel #settings-tabs button.settings-tab.is-active {
+  background: transparent;
+  color: var(--ps-ink);
+  font-weight: 600;
+  border: 0;
+  border-bottom: 2px solid var(--ps-blue-600);
+  box-shadow: none;
+}
+:root[data-theme="dark"] body.consultation-dashboard #settings-panel #settings-tabs button.settings-tab[aria-selected="true"],
+:root[data-theme="dark"] body.consultation-dashboard #settings-panel #settings-tabs button.settings-tab.is-active,
+:root[data-theme="dark"] body.consultation-dashboard .dashboard-workspace-topbar .view-tabs .tab[aria-pressed="true"] {
+  background: transparent;
+  color: var(--ps-ink);
+  border: 0;
+  border-bottom: 2px solid #60a5fa;
+  box-shadow: none;
+}
+/* Uniform clean status tiles (remove thick amber left border & yellow outline!) */
+body.consultation-dashboard .settings-status-tile,
+body.consultation-dashboard .settings-status-tile[data-status="warn"],
+body.consultation-dashboard .settings-status-tile[data-status="ok"],
+body.consultation-dashboard .settings-status-tile[data-status="neutral"] {
+  border: 1px solid var(--ps-line);
+  border-left: 1px solid var(--ps-line);
+  border-radius: 10px;
+  background: var(--ps-surface);
+  box-shadow: none;
+}
+body.consultation-dashboard .settings-status-tile:hover {
+  border-color: var(--ps-line-strong);
+}
+body.consultation-dashboard .settings-status-tile[data-status="warn"] .settings-tile-dot {
+  background: #d97706;
+}
+body.consultation-dashboard .settings-status-tile[data-status="ok"] .settings-tile-dot {
+  background: #16a34a;
+}
+body.consultation-dashboard .settings-panel .eyebrow,
+body.consultation-dashboard .settings-section .eyebrow,
+body.consultation-dashboard .settings-card-eyebrow {
+  display: none;
+}
+
+/* Responsive adjustments */
+@media (max-width: 960px) {
+  body.consultation-dashboard .filter-bar-secondary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 680px) {
+  body.consultation-dashboard .filter-bar-primary {
+    grid-template-columns: 1fr;
+  }
+  body.consultation-dashboard .filter-bar-secondary {
+    grid-template-columns: 1fr;
+  }
+  body.patient-intake .intake-preferences {
+    flex-wrap: wrap;
+  }
+  body.patient-intake .step-card {
+    padding: 18px 16px;
+  }
+}

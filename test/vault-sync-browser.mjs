@@ -2435,7 +2435,11 @@ try {
   assert.equal(await ws1.locator('#schedule-list li', { hasText: 'RX-LEG-200' }).count(), 0);
   await ws1.locator('#day-summary [data-schedule-stat="overdue"]').click();
   assert.equal(await ws1.locator('#filter-urgency').inputValue(), 'all');
+  if (!(await ws1.locator('#filter-urgency').isVisible())) {
+    await ws1.locator('#schedule-filters-toggle').click();
+  }
   await ws1.locator('#filter-urgency').selectOption('overdue');
+  assert.equal(await ws1.locator('#schedule-filters-badge').innerText(), '1');
 
   await ws1.locator('#filter-urgency').selectOption('missing-ramq');
   await ws1.waitForFunction(() => /RX-ONLY-901/.test(document.getElementById('schedule-list')?.textContent ?? '')
@@ -2474,6 +2478,9 @@ try {
   await ws2.locator('#vault-sync-now').click();
   await ws2.waitForFunction(() => document.getElementById('vault-sync-text')?.textContent === 'Synchronisé');
   await ws2.locator('button[data-panel="schedule"]').click();
+  if (!(await ws2.locator('#filter-urgency').isVisible())) {
+    await ws2.locator('#schedule-filters-toggle').click();
+  }
   await ws2.locator('#filter-urgency').selectOption('missing-ramq');
   await ws2.waitForFunction(() => /RX-ONLY-901/.test(document.getElementById('schedule-list')?.textContent ?? '')
     && /RX-LEG-200/.test(document.getElementById('schedule-list')?.textContent ?? ''));
