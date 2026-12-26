@@ -42,6 +42,48 @@ async function checkHttpJson(url, timeoutMs = 8000) {
   }
 }
 
+export async function checkSwmTtlZero({
+  dkgApiUrl = process.env.DKG_API_URL || 'http://127.0.0.1:9200',
+  dkgApiToken = process.env.DKG_API_TOKEN || '',
+  fetchImpl = global.fetch,
+  timeoutMs = 8000,
+} = {}) {
+  const base = String(dkgApiUrl || '').replace(/\/+$/, '');
+  if (!base) return { ok: false, error: 'missing-dkg-api-url' };
+  const startedAt = Date.now();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const headers = {};
+    if (dkgApiToken) headers.authorization = `Bearer ${dkgApiToken}`;
+    const res = await fetchImpl(`${base}/api/settings/shared-memory-ttl`, {
+      headers,
+      signal: controller.signal,
+    });
+    const body = await res.json().catch(() => null);
+    const ttlMs = typeof body?.ttlMs === 'number' ? body.ttlMs : null;
+    const ttlDays = typeof body?.ttlDays === 'number' ? body.ttlDays : null;
+    return {
+      ok: res.ok && ttlMs === 0 && (ttlDays === null || ttlDays === 0),
+      status: res.status,
+      ttlMs,
+      ttlDays,
+      elapsedMs: Date.now() - startedAt,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 0,
+      ttlMs: null,
+      ttlDays: null,
+      elapsedMs: Date.now() - startedAt,
+      error: err?.name === 'AbortError' ? 'timeout' : (err?.message || 'fetch-failed').slice(0, 120),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function checkTlsCertificateDays(hostname, port = 443, timeoutMs = 8000) {
   return new Promise((resolve) => {
     const socket = tls.connect(
@@ -149,6 +191,7 @@ function parseCliArgs(argv) {
     statusFile: DEFAULT_STATUS_FILE,
     skipParity: false,
     skipTls: false,
+    skipSwmTtl: false,
     json: false,
     help: false,
   };
@@ -159,6 +202,7 @@ function parseCliArgs(argv) {
     else if (arg === '--status-file' && argv[i + 1]) out.statusFile = path.resolve(argv[++i]);
     else if (arg === '--skip-parity') out.skipParity = true;
     else if (arg === '--skip-tls') out.skipTls = true;
+    else if (arg === '--skip-swm-ttl') out.skipSwmTtl = true;
     else if (arg === '--json') out.json = true;
     else if (arg === '--help' || arg === '-h') out.help = true;
   }
@@ -175,9 +219,10 @@ async function main() {
   const startedAt = new Date().toISOString();
   const startMs = Date.now();
 
-  const [mcpHealth, proxyHealth, tlsResults] = await Promise.all([
+  const [mcpHealth, proxyHealth, swmTtl, tlsResults] = await Promise.all([
     checkHttpJson(opts.mcpHealthUrl),
     checkHttpJson(opts.proxyStatusUrl),
+    opts.skipSwmTtl ? Promise.resolve({ ok: true, skipped: true }) : checkSwmTtlZero(),
     opts.skipTls ? Promise.resolve([]) : Promise.all(opts.tlsHosts.map((h) => checkTlsCertificateDays(h))),
   ]);
 
@@ -212,6 +257,7 @@ async function main() {
   const criticalChecks = [
     mcpHealth.ok,
     proxyHealth.ok,
+    swmTtl.ok,
     parity.ok,
     disk.ok,
     backup.ok,
@@ -226,6 +272,7 @@ async function main() {
     checks: {
       mcp: mcpHealth,
       proxy: proxyHealth,
+      swmTtl,
       parity,
       tls: tlsResults,
       disk,
@@ -245,7 +292,7 @@ async function main() {
     console.log(JSON.stringify(report, null, 2));
   } else {
     console.log(
-      `oracle-healthcheck: ${report.ok ? 'OK' : 'DEGRADED'} | mcp=${mcpHealth.ok} proxy=${proxyHealth.ok} `
+      `oracle-healthcheck: ${report.ok ? 'OK' : 'DEGRADED'} | mcp=${mcpHealth.ok} proxy=${proxyHealth.ok} swmTtlZero=${swmTtl.ok} `
       + `parity=${parity.ok} disk=${disk.usedPct}% backup=${backup.ok}(enc=${Boolean(backup.encrypted)}) (${report.durationMs} ms)`,
     );
   }

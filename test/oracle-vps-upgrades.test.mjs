@@ -15,7 +15,8 @@ import {
 import { assembleMarketedHumanDpdProducts } from '../scripts/build-full-dpd-index.mjs';
 import { collectHybridSearchDocuments } from '../scripts/build-hybrid-search-index.mjs';
 import { diffSourceHeadState } from '../scripts/oracle-weekly-qa-audit.mjs';
-import { evaluateBackupFreshness } from '../scripts/oracle-healthcheck.mjs';
+import { checkSwmTtlZero, evaluateBackupFreshness } from '../scripts/oracle-healthcheck.mjs';
+import { validateClinicalEvidencePack } from '../clinical/shared/clinical-evidence.mjs';
 import {
   clearPharmasoinsGraphCache,
   hydratePharmasoinsGraphFromSnapshot,
@@ -195,6 +196,40 @@ test('diffSourceHeadState and evaluateBackupFreshness work deterministically', (
   const fresh = evaluateBackupFreshness(tmpDir, { maxAgeHours: 36 });
   assert.equal(fresh.ok, true);
   assert.equal(fresh.encrypted, true);
+});
+
+test('checkSwmTtlZero passes only when shared-memory-ttl is permanently disabled (0)', async () => {
+  const okRes = await checkSwmTtlZero({
+    dkgApiUrl: 'http://127.0.0.1:9200',
+    dkgApiToken: 'test-token',
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ ttlMs: 0, ttlDays: 0 }) }),
+  });
+  assert.equal(okRes.ok, true);
+  assert.equal(okRes.ttlMs, 0);
+
+  const badRes = await checkSwmTtlZero({
+    dkgApiUrl: 'http://127.0.0.1:9200',
+    dkgApiToken: 'test-token',
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ ttlMs: 2592000000, ttlDays: 30 }) }),
+  });
+  assert.equal(badRes.ok, false);
+  assert.equal(badRes.ttlDays, 30);
+});
+
+test('new retail counter clinical-evidence packs validate cleanly with zero cite-only quotes', () => {
+  const packs = [
+    'protocols/clinical-evidence/diabetes-devices-insulin-cgm-counter.json',
+    'protocols/clinical-evidence/retail-therapeutic-substitution-equivalences.json',
+    'protocols/clinical-evidence/oat-controlled-substances-retail-safety.json',
+  ];
+  for (const rel of packs) {
+    const doc = JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
+    const v = validateClinicalEvidencePack(doc);
+    assert.deepEqual(v, { ok: true, errors: [] }, `${rel} failed validation`);
+    for (const item of doc.items) {
+      assert.equal(item.sourceQuote ?? null, null, `${rel} item ${item.id} must keep sourceQuote null`);
+    }
+  }
 });
 
 test('new Oracle VPS systemd units use strict LF and contain zero secrets or personal paths', () => {

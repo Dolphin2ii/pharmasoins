@@ -1,0 +1,309 @@
+{
+  "schemaVersion": "pharmasoins-clinical-evidence-v1",
+  "id": "retail-therapeutic-substitution-equivalences",
+  "jurisdiction": "QC",
+  "title": {
+    "fr": "Substitutions thérapeutiques et ruptures d'approvisionnement au comptoir — Équivalences IPP, IECA, ARA, BCC et thiazidiques",
+    "en": "Retail Therapeutic Substitution & Drug-Shortage Equivalences (PPI, ACEi, ARB, CCB, Thiazides)"
+  },
+  "description": {
+    "fr": "Tables d'équivalence posologique bilingues destinées aux pharmaciens communautaires du Québec pour la substitution thérapeutique en cas de rupture d'approvisionnement (Loi sur la pharmacie / OPQ), d'intolérance ou d'optimisation clinique : inhibiteurs de la pompe à protons (IPP), IECA, antagonistes des récepteurs de l'angiotensine (ARA), bloqueurs des canaux calciques (BCC) et diurétiques thiazidiques/apparentés.",
+    "en": "Bilingual dose-equivalence reference tables for Québec community pharmacists handling therapeutic substitutions during drug shortages (Pharmacy Act / OPQ), intolerances, or clinical optimization: proton pump inhibitors (PPIs), ACE inhibitors, angiotensin receptor blockers (ARBs), calcium channel blockers (CCBs), and thiazide/thiazide-like diuretics."
+  },
+  "disclaimer": {
+    "fr": "Soutien documentaire Pharmasoins destiné aux pharmaciens du Québec; référentiel clinique sourcé compilé par assurance qualité automatisée exigeant la vérification par un pharmacien licencié au moment de l'intervention (indications homologuées, monographies canadiennes, OPQ et RAMQ). Les équivalences sont approximatives et doivent être individualisées selon la fonction rénale/hépatique et les comorbidités. Urgence (angio-œdème, hypotension sévère, douleur thoracique) : composer le 911; avis non urgent : Info-Santé 811.",
+    "en": "Pharmasoins documentation support for Québec pharmacists; source-backed clinical reference compiled via automated multi-stage QA requiring licensed pharmacist verification at point of care against Canadian product monographs, OPQ standards, and RAMQ coverage. Dose equivalences are approximate and must be individualized for renal/hepatic function and comorbidities. For emergency signs (angioedema, severe hypotension, chest pain), call 911; for non-urgent advice, call Info-Santé 811."
+  },
+  "effectiveDate": "2026-12-26",
+  "verificationStatus": "community-proposed",
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "humanVerification": "unverified",
+    "cleanRoomBasis": "Original clean-room bilingual FR/EN synthesis grounded in Health Canada DPD monographs, Hypertension Canada / SQHA, CAG gastroesophageal guidelines, Québec Pharmacy Act (LégisQuébec), and OPQ therapeutic substitution principles with zero copied prose and sourceQuote set to null under cite-only policy.",
+    "lastReviewedAt": "2026-12-26",
+    "sourceAuthority": "Health Canada DPD; Hypertension Canada; SQHA; CAG; LégisQuébec / OPQ",
+    "sourceUrls": [
+      "https://health-products.canada.ca/dpd-bdpp/index-eng.jsp",
+      "https://hypertension.ca/",
+      "https://hypertension.qc.ca/",
+      "https://www.cag-acg.org/",
+      "https://www.legisquebec.gouv.qc.ca/fr/document/lc/P-10",
+      "https://www.opq.org/"
+    ]
+  },
+  "items": [
+    {
+      "id": "ppi-dose-equivalence-and-cyp2c19-clopidogrel",
+      "sourceId": "cag-gastroenterology",
+      "sourceType": "guideline-summary",
+      "clinicalScope": "chronic-condition",
+      "title": {
+        "fr": "Équivalences des inhibiteurs de la pompe à protons (IPP) et sélection sous clopidogrel",
+        "en": "Proton Pump Inhibitor (PPI) Dose Equivalence Matrix and Clopidogrel Selection"
+      },
+      "summary": {
+        "fr": "À dose standard quotidienne pour le RGO ou la gastroprotection, les équivalences cliniques approximatives entre IPP au Canada sont : oméprazole 20 mg ≈ pantoprazole sodique 40 mg (ou magnésien 40 mg) ≈ lansoprazole 30 mg ≈ rabéprazole 20 mg ≈ ésoméprazole 20 mg (ésoméprazole 40 mg et dexlansoprazole 60 mg correspondent à des doses élevées/cicatrisantes; demi-doses d'entretien : pantoprazole 20 mg, lansoprazole 15 mg, rabéprazole 10 mg). Prendre les IPP conventionnels 30 à 60 minutes avant le premier repas (le dexlansoprazole peut être pris indépendamment des repas). Sous clopidogrel, privilégier le pantoprazole ou le rabéprazole et éviter l'oméprazole et l'ésoméprazole en raison de l'inhibition du CYP2C19 réduisant l'activation du clopidogrel.",
+        "en": "At standard daily maintenance/GERD doses in Canada, approximate clinical PPI equivalences are: omeprazole 20 mg ≈ pantoprazole sodium 40 mg (or magnesium 40 mg) ≈ lansoprazole 30 mg ≈ rabeprazole 20 mg ≈ esomeprazole 20 mg (esomeprazole 40 mg and dexlansoprazole 60 mg reflect higher/erosive-healing potency; half-dose step-down options include pantoprazole 20 mg, lansoprazole 15 mg, rabeprazole 10 mg). Conventional PPIs are taken 30–60 minutes before the first meal (dexlansoprazole is meal-independent). In patients taking clopidogrel, select pantoprazole or rabeprazole and avoid omeprazole/esomeprazole due to CYP2C19 inhibition impairing clopidogrel bioactivation."
+      },
+      "clinicalTakeaways": [
+        {
+          "fr": "En cas de rupture d'un IPP standard, convertir vers un équivalent à puissance comparable (ex. lansoprazole 30 mg <-> pantoprazole 40 mg ou rabéprazole 20 mg) en vérifiant les interactions CYP2C19 (clopidogrel, citalopram/escitalopram) et l'absorption pH-dépendante (kétoconazole, rilpivirine, certains ITK).",
+          "en": "During a PPI shortage, substitute at comparable standard potency (e.g., lansoprazole 30 mg <-> pantoprazole 40 mg or rabeprazole 20 mg) while screening CYP2C19 interactions (clopidogrel, citalopram/escitalopram) and pH-dependent absorption drugs."
+        },
+        {
+          "fr": "Lors de l'arrêt d'un IPP utilisé > 8 semaines, avertir de l'hypersécrétion acide rebond possible sur 2 à 4 semaines et proposer une diminution progressive ou un antiacide/alginate PRN.",
+          "en": "When deprescribing a PPI used > 8 weeks, warn about 2–4 weeks of rebound acid hypersecretion and consider step-down tapering or PRN antacid/alginate rescue."
+        }
+      ],
+      "conditions": [
+        "rgo",
+        "dyspepsie",
+        "gastroprotection-ains",
+        "substitution-ipp"
+      ],
+      "medications": [
+        "pantoprazole",
+        "omeprazole",
+        "esomeprazole",
+        "rabeprazole",
+        "lansoprazole",
+        "dexlansoprazole",
+        "clopidogrel"
+      ],
+      "relatedProtocolIds": [
+        "pl41-dyspepsie-reflux",
+        "pl41-prophylaxie-cytoprotectrice-ains"
+      ],
+      "relatedBillingActIds": [
+        "substitution-therapeutique",
+        "ajustement-therapie",
+        "opinion-pharmaceutique"
+      ],
+      "publishedDate": "2026-12-26",
+      "retrievedAt": "2026-12-26",
+      "ttlDays": 365,
+      "licence": "Clean-room clinical synthesis; original publisher terms apply",
+      "sourceQuote": null,
+      "citations": [
+        {
+          "id": "cag-gerd-ppi-equiv",
+          "authority": "Canadian Association of Gastroenterology (CAG)",
+          "title": "CAG Clinical Practice Guidance — Gastroesophageal Reflux Disease and Acid Suppression",
+          "url": "https://www.cag-acg.org/",
+          "publishedDate": "2024-01-01"
+        },
+        {
+          "id": "hc-dpd-ppi-monographs",
+          "authority": "Health Canada",
+          "title": "Health Canada Drug Product Database — Canadian PPI Monographs and Clopidogrel Interaction Notices",
+          "url": "https://health-products.canada.ca/dpd-bdpp/index-eng.jsp",
+          "publishedDate": "2026-12-26"
+        }
+      ]
+    },
+    {
+      "id": "acei-and-arb-dose-equivalence-switching",
+      "sourceId": "hypertension-canada",
+      "sourceType": "guideline-summary",
+      "clinicalScope": "chronic-condition",
+      "title": {
+        "fr": "Équivalences antihypertensives des IECA et ARA et précautions de substitution (toux, angio-œdème, IC, néphropathie)",
+        "en": "ACE Inhibitor and ARB Antihypertensive Dose Equivalences and Switching Safeguards"
+      },
+      "summary": {
+        "fr": "Repères approximatifs d'équivalence antihypertensive quotidienne au Canada — IECA (dose modérée -> élevée) : ramipril 5 -> 10 mg ≈ périndopril érbuminé 4 -> 8 mg ≈ lisinopril 10–20 -> 40 mg ≈ énalapril 10–20 -> 40 mg (souvent BID en IC) ≈ trandolapril 2 -> 4 mg. ARA (dose modérée -> élevée) : candésartan 16 -> 32 mg ≈ valsartan 160 -> 320 mg ≈ irbésartan 150 -> 300 mg ≈ losartan 50 -> 100 mg (effet uricosurique utile en goutte) ≈ telmisartan 40 -> 80 mg ≈ olmésartan 20 -> 40 mg (prudence entéropathie sprue-like rare). Lors d'une substitution IECA -> ARA pour toux sèche, aucun délai d'attente n'est requis; en revanche, pour passer d'un IECA au sacubitril-valsartan (Entresto), un sevrage strict de 36 heures est obligatoire (risque d'angio-œdème fatal).",
+        "en": "Approximate daily Canadian antihypertensive equivalence anchors — ACE inhibitors (moderate -> high): ramipril 5 -> 10 mg ≈ perindopril erbumine 4 -> 8 mg ≈ lisinopril 10–20 -> 40 mg ≈ enalapril 10–20 -> 40 mg (often BID in HFrEF) ≈ trandolapril 2 -> 4 mg. ARBs (moderate -> high): candesartan 16 -> 32 mg ≈ valsartan 160 -> 320 mg ≈ irbesartan 150 -> 300 mg ≈ losartan 50 -> 100 mg (uricosuric benefit in gout) ≈ telmisartan 40 -> 80 mg ≈ olmesartan 20 -> 40 mg (watch rare sprue-like enteropathy). Switching ACEi -> ARB for dry cough needs no washout; however, switching an ACEi to sacubitril-valsartan (Entresto) requires a mandatory 36-hour washout due to fatal angioedema risk."
+      },
+      "clinicalTakeaways": [
+        {
+          "fr": "Vérifier les indications spécifiques avant de substituer : en IC à FEVG réduite, privilégier un agent prouvé (ramipril, énalapril, lisinopril, candésartan, valsartan); éviter de substituer un IECA par un autre IECA après un antécédent d'angio-œdème (contre-indication de classe -> urgence 911 si œdème facial/laryngé).",
+          "en": "Match disease-specific evidence before substituting: in HFrEF favor trial-proven agents (ramipril, enalapril, lisinopril, candesartan, valsartan); never switch ACEi-to-ACEi after prior angioedema (class contraindication -> 911 if facial/airway swelling)."
+        },
+        {
+          "fr": "Contrôler la créatinine (DFGe), le potassium sérique et la tension artérielle 1 à 2 semaines après une substitution ou hausse de dose, et rappeler la contre-indication absolue en grossesse et la règle SADMANS.",
+          "en": "Recheck SCr/eGFR, serum potassium, and blood pressure 1–2 weeks after switching or dose escalation, and confirm pregnancy exclusion and SADMANS sick-day counseling."
+        }
+      ],
+      "conditions": [
+        "hypertension-arterielle",
+        "insuffisance-cardiaque",
+        "maladie-renale-chronique",
+        "substitution-ieca-ara"
+      ],
+      "medications": [
+        "ramipril",
+        "perindopril",
+        "lisinopril",
+        "enalapril",
+        "candesartan",
+        "valsartan",
+        "irbesartan",
+        "losartan",
+        "telmisartan",
+        "olmesartan"
+      ],
+      "relatedProtocolIds": [
+        "chronic-hypertension-arterielle",
+        "chronic-insuffisance-cardiaque",
+        "chronic-diabete-type-2"
+      ],
+      "relatedBillingActIds": [
+        "substitution-therapeutique",
+        "ajustement-therapie",
+        "prise-en-charge-chronique-suivi"
+      ],
+      "publishedDate": "2026-12-26",
+      "retrievedAt": "2026-12-26",
+      "ttlDays": 365,
+      "licence": "Clean-room clinical synthesis; original publisher terms apply",
+      "sourceQuote": null,
+      "citations": [
+        {
+          "id": "hc-htn-acei-arb",
+          "authority": "Hypertension Canada",
+          "title": "Hypertension Canada Guidelines — Pharmacotherapy of Hypertension (ACEi and ARB Selection)",
+          "url": "https://hypertension.ca/",
+          "publishedDate": "2025-01-01"
+        },
+        {
+          "id": "sqha-hta-qc",
+          "authority": "Société québécoise d'hypertension artérielle (SQHA)",
+          "title": "SQHA — Prise en charge de l'hypertension artérielle au Québec",
+          "url": "https://hypertension.qc.ca/",
+          "publishedDate": "2024-01-01"
+        }
+      ]
+    },
+    {
+      "id": "ccb-and-thiazide-like-equivalences",
+      "sourceId": "hypertension-canada",
+      "sourceType": "guideline-summary",
+      "clinicalScope": "chronic-condition",
+      "title": {
+        "fr": "Équivalences des bloqueurs calciques (BCC) et diurétiques thiazidiques/apparentés (HCTZ vs chlorthalidone vs indapamide)",
+        "en": "Calcium Channel Blocker (CCB) and Thiazide/Thiazide-Like Diuretic Equivalences"
+      },
+      "summary": {
+        "fr": "Ne jamais confondre BCC dihydropyridines (vasodilatateurs périphériques : amlodipine 5 -> 10 mg ≈ nifédipine XL 30 -> 60 mg ≈ félodipine 5 -> 10 mg) et BCC non dihydropyridines (bradycardisants/inotropes négatifs : diltiazem CD 180–360 mg, vérapamil SR 120–480 mg — contre-indiqués en IC à FEVG réduite et en association à risque avec bêtabloquant pour bloc AV). Pour les diurétiques thiazidiques/apparentés, Hypertension Canada privilégie les agents à longue durée d'action (chlorthalidone ou indapamide) par rapport à l'HCTZ : HCTZ 25 mg ≈ chlorthalidone 12,5 mg ≈ indapamide 1,25 mg (HCTZ 50 mg ≈ chlorthalidone 25 mg ≈ indapamide 2,5 mg).",
+        "en": "Never interchange dihydropyridine CCBs (peripheral vasodilators: amlodipine 5 -> 10 mg ≈ nifedipine XL 30 -> 60 mg ≈ felodipine 5 -> 10 mg) with non-dihydropyridine CCBs (heart-rate lowering / negative inotropes: diltiazem CD 180–360 mg, verapamil SR 120–480 mg — avoid in HFrEF and watch AV block with beta-blockers). Among thiazide/thiazide-like diuretics, Hypertension Canada favors longer-acting agents (chlorthalidone or indapamide) over HCTZ: HCTZ 25 mg ≈ chlorthalidone 12.5 mg ≈ indapamide 1.25 mg (HCTZ 50 mg ≈ chlorthalidone 25 mg ≈ indapamide 2.5 mg)."
+      },
+      "clinicalTakeaways": [
+        {
+          "fr": "Œdème malléolaire dose-dépendant sous amlodipine 10 mg : réduire à 5 mg et associer un IECA/ARA plutôt que d'ajouter un diurétique de l'anse (cascade médicamenteuse à éviter).",
+          "en": "Dose-dependent pedal edema on amlodipine 10 mg: step down to 5 mg and pair with an ACEi/ARB rather than prescribing a loop diuretic (avoid prescribing cascade)."
+        },
+        {
+          "fr": "Surveiller K+, Na+ (hyponatrémie chez la personne âgée), acide urique et créatinine 1 à 2 semaines après toute conversion HCTZ -> chlorthalidone (risque accru d'hypokaliémie sous chlorthalidone).",
+          "en": "Check K+, Na+ (elderly hyponatremia), uric acid, and SCr 1–2 weeks after switching HCTZ -> chlorthalidone (chlorthalidone carries higher hypokalemia risk)."
+        }
+      ],
+      "conditions": [
+        "hypertension-arterielle",
+        "substitution-bcc-thiazide"
+      ],
+      "medications": [
+        "amlodipine",
+        "nifedipine",
+        "felodipine",
+        "diltiazem",
+        "verapamil",
+        "hydrochlorothiazide",
+        "chlorthalidone",
+        "indapamide"
+      ],
+      "relatedProtocolIds": [
+        "chronic-hypertension-arterielle"
+      ],
+      "relatedBillingActIds": [
+        "substitution-therapeutique",
+        "ajustement-therapie",
+        "prise-en-charge-chronique-suivi"
+      ],
+      "publishedDate": "2026-12-26",
+      "retrievedAt": "2026-12-26",
+      "ttlDays": 365,
+      "licence": "Clean-room clinical synthesis; original publisher terms apply",
+      "sourceQuote": null,
+      "citations": [
+        {
+          "id": "hc-htn-ccb-thiazide",
+          "authority": "Hypertension Canada",
+          "title": "Hypertension Canada Guidelines — CCB and Thiazide-Like Diuretic Selection",
+          "url": "https://hypertension.ca/",
+          "publishedDate": "2025-01-01"
+        },
+        {
+          "id": "hc-dpd-ccb-thiazide",
+          "authority": "Health Canada",
+          "title": "Health Canada Drug Product Database — Canadian CCB and Diuretic Product Monographs",
+          "url": "https://health-products.canada.ca/dpd-bdpp/index-eng.jsp",
+          "publishedDate": "2026-12-26"
+        }
+      ]
+    },
+    {
+      "id": "quebec-drug-shortage-therapeutic-substitution-framework",
+      "sourceId": "legis-quebec",
+      "sourceType": "regulatory-clarification",
+      "clinicalScope": "regulatory-scope",
+      "title": {
+        "fr": "Substitution thérapeutique en rupture d'approvisionnement au Québec (Loi sur la pharmacie / OPQ) — Étapes de sécurité",
+        "en": "Québec Drug-Shortage Therapeutic Substitution Framework (Pharmacy Act / OPQ) — Safety Checklist"
+      },
+      "summary": {
+        "fr": "En vertu de la Loi sur la pharmacie du Québec (art. 17) et des règlements de l'OPQ, le pharmacien peut substituer un médicament prescrit en cas de rupture d'approvisionnement complète au Québec (après vérification auprès de ses grossistes habituels et pharmacies avoisinantes) par un autre médicament de même sous-classe thérapeutique (ou autre forme/teneur équivalente), en documentant la démarche clinique au dossier et en informant le prescripteur selon les modalités réglementaires. Pour une substitution nécessitant un changement de classe thérapeutique ou un médicament à index thérapeutique étroit (warfarine, lévothyroxine, antiépileptiques, tacrolimus, lithium), privilégier une concertation directe avec le prescripteur et un suivi laboratoire rapproché.",
+        "en": "Under Québec's Pharmacy Act (s. 17) and OPQ regulations, a pharmacist may substitute a prescribed drug during a verified Québec supply shortage (after checking regular wholesalers and nearby pharmacies) with another agent in the same therapeutic subclass (or equivalent dosage form/strength), documenting clinical rationale in the patient record and notifying the prescriber per regulatory rules. When substitution crosses therapeutic classes or involves narrow-therapeutic-index (NTI) drugs (warfarin, levothyroxine, antiepileptics, tacrolimus, lithium), prioritize direct prescriber collaboration and tight laboratory follow-up."
+      },
+      "clinicalTakeaways": [
+        {
+          "fr": "Consigner au dossier : preuve de rupture (grossistes/Santé Canada), évaluation des allergies/interactions/fonction rénale, posologie équivalente choisie, enseignement au patient, date de suivi et avis au prescripteur.",
+          "en": "Document in the patient chart: shortage verification (wholesalers/Health Canada), allergy/interaction/renal review, equivalent dose rationale, patient counseling, follow-up date, and prescriber notification."
+        },
+        {
+          "fr": "Ne pas substituer automatiquement une formulation à libération prolongée par une libération immédiate sans récalculer l'intervalle posologique et aviser le patient du risque de pics/creux.",
+          "en": "Never swap extended-release and immediate-release formulations without recalculating dosing intervals and counseling on peak/trough side effects."
+        }
+      ],
+      "conditions": [
+        "rupture-approvisionnement",
+        "substitution-therapeutique",
+        "loi-sur-la-pharmacie-qc"
+      ],
+      "medications": [
+        "levothyroxine",
+        "warfarin",
+        "pantoprazole",
+        "ramipril"
+      ],
+      "relatedProtocolIds": [
+        "chronic-hypertension-arterielle",
+        "chronic-hypothyroidie"
+      ],
+      "relatedBillingActIds": [
+        "substitution-therapeutique",
+        "opinion-pharmaceutique"
+      ],
+      "publishedDate": "2026-12-26",
+      "retrievedAt": "2026-12-26",
+      "ttlDays": 365,
+      "licence": "Québec Crown attribution (LégisQuébec) / Clean-room synthesis",
+      "sourceQuote": null,
+      "citations": [
+        {
+          "id": "legis-qc-loi-pharmacie-p10",
+          "authority": "LégisQuébec",
+          "title": "Loi sur la pharmacie (RLRQ, c. P-10) — Activités professionnelles et substitution en rupture d'approvisionnement",
+          "url": "https://www.legisquebec.gouv.qc.ca/fr/document/lc/P-10",
+          "publishedDate": "2026-01-01"
+        },
+        {
+          "id": "opq-substitution-rupture",
+          "authority": "Ordre des pharmaciens du Québec (OPQ)",
+          "title": "OPQ — Guide d'exercice : Substitution d'un médicament en cas de rupture d'approvisionnement",
+          "url": "https://www.opq.org/",
+          "publishedDate": "2025-01-01"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,310 @@
+{
+  "schemaVersion": "pharmasoins-clinical-evidence-v1",
+  "id": "diabetes-devices-insulin-cgm-counter",
+  "jurisdiction": "QC",
+  "title": {
+    "fr": "Dispositifs en diabète au comptoir — Aiguilles à stylo, substitutions d'insuline basale, SGC (CGM) et glucagon d'urgence",
+    "en": "Retail Diabetes Devices, Basal Insulin Switching, CGM Counter Pearls, and Emergency Glucagon"
+  },
+  "description": {
+    "fr": "Référentiel bilingue concis destiné aux pharmaciens communautaires du Québec pour les interventions quotidiennes sur les dispositifs et schémas d'insuline : sélection des aiguilles à stylo (4 mm) et prévention de la lipohypertrophie, équivalences et ajustements lors des transitions d'insuline basale (glargine U100/U300, dégludec, NPH), lecture pratique des capteurs SGC (Libre/Dexcom, temps dans la cible, interférences et confirmation capillaire), repères d'accès RAMQ (médicament d'exception / bandelettes) et sauvetage d'hypoglycémie sévère (glucagon intranasal vs injectable).",
+    "en": "Concise bilingual Québec community pharmacy reference for daily diabetes device and insulin counter interventions: pen-needle sizing (4 mm) and lipohypertrophy prevention, basal insulin switching equivalences and dose reductions (glargine U100/U300, degludec, NPH), practical CGM counter pearls (FreeStyle Libre/Dexcom TIR targets, lag time, interferences, and capillary confirmation), Québec RAMQ exception-coverage reminders for sensors and test strips, and severe hypoglycemia rescue (intranasal vs injectable glucagon)."
+  },
+  "disclaimer": {
+    "fr": "Soutien documentaire Pharmasoins destiné aux pharmaciens du Québec; référentiel clinique sourcé compilé par assurance qualité automatisée exigeant la vérification par un pharmacien licencié au moment de l'intervention (monographies canadiennes, Diabetes Canada et Liste des médicaments RAMQ à jour). En cas d'hypoglycémie sévère avec perte de conscience, convulsions ou impossibilité d'avaler, administrer le glucagon d'urgence et composer immédiatement le 911; pour un avis infirmier non urgent, composer Info-Santé 811.",
+    "en": "Pharmasoins documentation support for Québec pharmacists; source-backed clinical reference compiled via automated multi-stage QA requiring licensed pharmacist verification at point of care against current Canadian monographs, Diabetes Canada CPG, and the RAMQ Liste des médicaments. For severe hypoglycemia with unconsciousness, seizure, or inability to swallow, administer emergency glucagon and call 911 immediately; for non-urgent nursing advice, call Info-Santé 811."
+  },
+  "effectiveDate": "2026-12-26",
+  "verificationStatus": "community-proposed",
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "humanVerification": "unverified",
+    "cleanRoomBasis": "Original clean-room bilingual FR/EN counter synthesis grounded in Diabetes Canada Clinical Practice Guidelines, Health Canada product monographs (DPD), and Québec RAMQ exception-coverage principles with zero copied source prose and sourceQuote set to null under cite-only policy.",
+    "lastReviewedAt": "2026-12-26",
+    "sourceAuthority": "Diabetes Canada CPG; Health Canada DPD Monographs; Québec RAMQ / OPQ",
+    "sourceUrls": [
+      "https://www.diabetes.ca/for-professionals/full-guidelines",
+      "https://health-products.canada.ca/dpd-bdpp/index-eng.jsp",
+      "https://www.opq.org/"
+    ]
+  },
+  "items": [
+    {
+      "id": "diabetes-pen-needle-4mm-lipohypertrophy",
+      "sourceId": "diabetes-canada-cpg",
+      "sourceType": "guideline-summary",
+      "clinicalScope": "chronic-condition",
+      "title": {
+        "fr": "Aiguilles à stylo d'insuline (4 mm) — Technique d'injection sans pli et prévention de la lipohypertrophie",
+        "en": "Insulin Pen Needles (4 mm) — Injection Technique, Site Rotation, and Lipohypertrophy Prevention"
+      },
+      "summary": {
+        "fr": "Une aiguille à stylo courte de 4 mm (32G) convient à la grande majorité des adultes et des enfants, quel que soit l'IMC, car l'épaisseur cutanée demeure d'environ 1,9 à 2,4 mm et la longueur de 4 mm réduit nettement le risque d'injection intramusculaire accidentelle (qui accélère l'absorption et déclenche des hypoglycémies imprévisibles). Chez l'adulte avec aiguille 4 mm, injecter à 90 degrés sans pli cutané; réserver un pli cutané doux aux jeunes enfants ou adultes très maigres (ou avec aiguilles >= 6 mm). Inspecter et palper les sites à chaque renouvellement en cas de variabilité glycémique inexpliquée : injecter dans une zone de lipohypertrophie diminue et rend erratique l'absorption de l'insuline.",
+        "en": "A short 4 mm (32G) pen needle is the safest default for nearly all adults and children regardless of BMI because human skin thickness averages 1.9–2.4 mm and 4 mm minimizes accidental intramuscular injection (which causes erratic rapid absorption and unexpected hypoglycemia). Adults using 4 mm needles inject at 90 degrees without a skinfold; a gentle lifted skinfold is reserved for young children, very lean individuals, or needles >= 6 mm. Palpate injection sites whenever glycemic swings are unexplained: injecting into lipohypertrophy blunts and destabilizes insulin absorption."
+      },
+      "clinicalTakeaways": [
+        {
+          "fr": "Prescrire/recommander une aiguille neuve à chaque injection (zéro réutilisation : limite douleur, bris et lipohypertrophie) et espacer chaque point d'au moins 1 cm dans une rotation structurée (abdomen, cuisses, fesses, bras).",
+          "en": "Counsel on single-use needle disposal (no reuse: reduces pain, needle bending, and lipohypertrophy) and systematic site rotation spacing injections >= 1 cm apart."
+        },
+        {
+          "fr": "Si un patient quitte une zone de lipohypertrophie pour de la peau saine, réduire préventivement la dose d'insuline d'environ 10–20 % et surveiller de près la glycémie pour éviter une hypoglycémie par meilleure absorption.",
+          "en": "When a patient moves injections out of a lipohypertrophic lump into healthy tissue, proactively consider a ~10–20% insulin dose reduction with close glucose monitoring to prevent rebound hypoglycemia."
+        },
+        {
+          "fr": "Amorcer chaque nouveau stylo (2 unités dans le vide jusqu'à goutte visible), maintenir le bouton enfoncé 10 secondes après l'injection et retirer l'aiguille après usage pour empêcher les bulles d'air et fuites.",
+          "en": "Prime each new pen (air-shot until a drop appears), hold the dose button for 10 seconds after delivery, and remove the needle after injection to prevent air entry and leakage."
+        }
+      ],
+      "conditions": [
+        "diabete-type-2",
+        "diabete-type-1",
+        "lipohypertrophie",
+        "technique-injection-insuline"
+      ],
+      "medications": [
+        "insulin glargine",
+        "insulin degludec",
+        "insulin lispro",
+        "insulin aspart"
+      ],
+      "relatedProtocolIds": [
+        "chronic-diabete-type-2"
+      ],
+      "relatedBillingActIds": [
+        "administration-demonstration-usage",
+        "fourniture-seringues-aiguilles",
+        "prise-en-charge-chronique-suivi"
+      ],
+      "publishedDate": "2026-12-26",
+      "retrievedAt": "2026-12-26",
+      "ttlDays": 365,
+      "licence": "Clean-room clinical synthesis; original publisher terms apply",
+      "sourceQuote": null,
+      "citations": [
+        {
+          "id": "dc-cpg-injection-tech",
+          "authority": "Diabetes Canada",
+          "title": "Diabetes Canada Clinical Practice Guidelines — Pharmacologic Glycemic Management and Insulin Injection Technique",
+          "url": "https://www.diabetes.ca/for-professionals/full-guidelines",
+          "publishedDate": "2024-01-01"
+        },
+        {
+          "id": "hc-dpd-insulin-monographs",
+          "authority": "Health Canada",
+          "title": "Health Canada Drug Product Database (DPD) — Canadian Insulin Product Monographs",
+          "url": "https://health-products.canada.ca/dpd-bdpp/index-eng.jsp",
+          "publishedDate": "2026-12-26"
+        }
+      ]
+    },
+    {
+      "id": "basal-insulin-switching-equivalences-u100-u300-degludec-nph",
+      "sourceId": "health-canada-dpd",
+      "sourceType": "guideline-summary",
+      "clinicalScope": "chronic-condition",
+      "title": {
+        "fr": "Transition entre insulines basales (glargine U100/U300, dégludec, détémir, NPH) — Règles de conversion au comptoir",
+        "en": "Basal Insulin Switching Rules (Glargine U100/U300, Degludec, Detemir, NPH) — Retail Conversion Matrix"
+      },
+      "summary": {
+        "fr": "Lors d'une substitution entre analogues basaux une fois par jour (glargine U100 [Lantus/Basaglar/Semglee] <-> dégludec [Tresiba] <-> détémir 1x/j), la conversion initiale se fait généralement unité pour unité (1:1) selon les monographies canadiennes, avec surveillance glycémique rapprochée durant les 2 à 4 premières semaines. Exceptions critiques à retenir au comptoir : (1) NPH 2x/j -> glargine U100 ou U300 ou dégludec 1x/j : réduire la dose quotidienne totale d'insuline basale de 20 % au départ pour limiter l'hypoglycémie nocturne; (2) glargine U300 (Toujeo) -> glargine U100 ou dégludec : réduire de 20 % (biodisponibilité moindre de U300, qui requiert souvent 10–18 % de dose en plus vs U100); (3) glargine U100 -> glargine U300 : amorcer 1:1 en sachant qu'une hausse modeste ultérieure peut être nécessaire.",
+        "en": "When switching between once-daily basal analogues (glargine U100 [Lantus/Basaglar/Semglee] <-> degludec [Tresiba] <-> once-daily detemir), Canadian product monographs generally support an initial unit-for-unit (1:1) conversion paired with closer glucose monitoring over the first 2–4 weeks. Critical counter exceptions requiring a 20% starting reduction: (1) twice-daily NPH -> once-daily glargine U100, glargine U300, or degludec (reduce total daily basal dose by 20% to lower nocturnal hypoglycemia risk); (2) glargine U300 (Toujeo) -> glargine U100 or degludec (reduce by 20% because U300 has lower relative bioavailability and patients typically require 10–18% higher doses on U300). Switching glargine U100 -> glargine U300 starts 1:1 with possible modest uptitration after steady state."
+      },
+      "clinicalTakeaways": [
+        {
+          "fr": "Ne jamais aspirer de l'insuline d'un stylo concentré (glargine U300 Toujeo, dégludec U200 Tresiba, lispro U200) dans une seringue U100 : risque de surdose massive potentiellement fatale (2x à 3x la dose).",
+          "en": "NEVER withdraw insulin from concentrated pens (U300 Toujeo, U200 Tresiba, U200 Humalog) into a U100 syringe: extreme 2x–3x overdose risk."
+        },
+        {
+          "fr": "Biosimilaires de glargine U100 (Basaglar, Semglee vs Lantus) : conversion 1:1 unité pour unité, mais valider impérativement la maîtrise du nouveau stylo injecteur et la couverture RAMQ/privée.",
+          "en": "Glargine U100 biosimilars (Basaglar, Semglee vs Lantus) convert 1:1 unit-for-unit, but verify pen-device operation and RAMQ/private coverage."
+        },
+        {
+          "fr": "En raison de la longue demi-vie (dégludec ~25 h, glargine U300 ~19 h), espacer les ajustements de dose basale d'au moins 3 à 4 jours (voire 7 jours) pour évaluer l'état d'équilibre.",
+          "en": "Because degludec (~25 h half-life) and glargine U300 (~19 h) take several days to reach steady state, wait at least 3–4 days (up to 7 days) between basal dose titrations."
+        }
+      ],
+      "conditions": [
+        "diabete-type-2",
+        "diabete-type-1",
+        "substitution-insuline-basale"
+      ],
+      "medications": [
+        "insulin glargine",
+        "insulin degludec",
+        "insulin detemir",
+        "insulin nph"
+      ],
+      "relatedProtocolIds": [
+        "chronic-diabete-type-2"
+      ],
+      "relatedBillingActIds": [
+        "substitution-therapeutique",
+        "ajustement-therapie",
+        "prise-en-charge-chronique-suivi"
+      ],
+      "publishedDate": "2026-12-26",
+      "retrievedAt": "2026-12-26",
+      "ttlDays": 365,
+      "licence": "Open Government Licence – Canada v2.0 / Clean-room monograph synthesis",
+      "sourceQuote": null,
+      "citations": [
+        {
+          "id": "hc-dpd-basal-insulins",
+          "authority": "Health Canada",
+          "title": "Health Canada Drug Product Database — Canadian Product Monographs for Glargine U100/U300, Degludec, Detemir, and NPH",
+          "url": "https://health-products.canada.ca/dpd-bdpp/index-eng.jsp",
+          "publishedDate": "2026-12-26"
+        },
+        {
+          "id": "dc-cpg-insulin-switch",
+          "authority": "Diabetes Canada",
+          "title": "Diabetes Canada Clinical Practice Guidelines — Insulin Therapy in Type 1 and Type 2 Diabetes",
+          "url": "https://www.diabetes.ca/for-professionals/full-guidelines",
+          "publishedDate": "2024-01-01"
+        }
+      ]
+    },
+    {
+      "id": "cgm-counter-pearls-tir-lag-interferences-ramq",
+      "sourceId": "diabetes-canada-cpg",
+      "sourceType": "guideline-summary",
+      "clinicalScope": "chronic-condition",
+      "title": {
+        "fr": "Surveillance continue du glucose (SGC/CGM : Libre, Dexcom) — Cibles TIR, délai interstitiel, interférences et repères RAMQ",
+        "en": "Continuous Glucose Monitoring (CGM: FreeStyle Libre, Dexcom) — TIR Targets, Lag Time, Interferences, and Québec RAMQ Notes"
+      },
+      "summary": {
+        "fr": "Pour la plupart des adultes diabétiques (hors grossesse et personnes âgées fragiles), les cibles SGC standardisées visent un temps dans la cible (TIR 3,9–10,0 mmol/L) > 70 %, un temps sous la cible (< 3,9 mmol/L) < 4 % (< 1 % sous 3,0 mmol/L) et un coefficient de variation <= 36 %. Chez les personnes âgées ou à haut risque d'hypoglycémie, assouplir le TIR > 50 % avec priorité absolue au temps sous 3,9 mmol/L < 1 %. Les capteurs mesurent le liquide interstitiel avec un décalage physiologique de 5 à 15 minutes par rapport au sang capillaire : toujours exiger une glycémie capillaire par piqûre au doigt lorsque les symptômes ne concordent pas avec la lecture, durant une chute rapide ou après un traitement d'hypoglycémie.",
+        "en": "For most non-pregnant, non-frail adults with diabetes, consensus CGM targets are Time in Range (TIR 3.9–10.0 mmol/L) > 70%, Time Below Range (< 3.9 mmol/L) < 4% (< 1% below 3.0 mmol/L), and CV <= 36%. For older or high-risk frail adults, relax TIR to > 50% while strictly limiting < 3.9 mmol/L to < 1%. Because CGM measures interstitial fluid with a 5–15 minute physiologic lag behind capillary blood, instruct patients to confirm with a fingerstick glucometer whenever symptoms do not match the sensor reading, during rapid glucose changes, or when verifying hypoglycemia recovery."
+      },
+      "clinicalTakeaways": [
+        {
+          "fr": "Interférences médicamenteuses au comptoir : vitamine C > 500 mg/jour peut faussement élever les lectures FreeStyle Libre (risque de masquer une hypoglycémie); l'hydroxyurée peut faussement élever les capteurs Dexcom (surveillance capillaire obligatoire); vérifier la monographie exacte pour l'acétaminophène à forte dose selon la génération du capteur.",
+          "en": "Key counter sensor interferences: vitamin C > 500 mg/day can falsely elevate FreeStyle Libre readings (masking hypoglycemia); hydroxyurea can falsely elevate Dexcom sensors (use fingerstick monitoring); verify current sensor labelling for high-dose acetaminophen."
+        },
+        {
+          "fr": "RAMQ au Québec : la couverture des capteurs SGC et le plafond annuel de bandelettes capillaires dépendent du statut d'insulinothérapie, du type de diabète et des critères de médicament d'exception/fournitures à jour — toujours valider la Liste des médicaments RAMQ et les Infolettres en vigueur avant d'engager la facturation.",
+          "en": "Québec RAMQ coverage: CGM sensor reimbursement and annual test-strip caps depend on insulin therapy status, diabetes type, and current exception criteria — always verify the active RAMQ Liste des médicaments and Infolettres before billing."
+        },
+        {
+          "fr": "Retirer le capteur SGC avant un examen IRM ou TDM/radiothérapie selon le fabricant et éviter de comprimer le capteur durant le sommeil (« compression lows » causant de fausses alarmes d'hypoglycémie nocturne).",
+          "en": "Remove CGM sensors prior to MRI/CT per manufacturer instructions and counsel on 'compression lows' (lying directly on the sensor at night triggers false low-glucose alarms)."
+        }
+      ],
+      "conditions": [
+        "diabete-type-2",
+        "diabete-type-1",
+        "surveillance-continue-glucose",
+        "cgm"
+      ],
+      "medications": [
+        "insulin glargine",
+        "insulin lispro",
+        "ascorbic acid",
+        "hydroxyurea",
+        "acetaminophen"
+      ],
+      "relatedProtocolIds": [
+        "chronic-diabete-type-2"
+      ],
+      "relatedBillingActIds": [
+        "administration-demonstration-usage",
+        "prise-en-charge-chronique-suivi",
+        "opinion-pharmaceutique"
+      ],
+      "publishedDate": "2026-12-26",
+      "retrievedAt": "2026-12-26",
+      "ttlDays": 365,
+      "licence": "Clean-room clinical synthesis; original publisher terms apply",
+      "sourceQuote": null,
+      "citations": [
+        {
+          "id": "dc-cpg-cgm-monitoring",
+          "authority": "Diabetes Canada",
+          "title": "Diabetes Canada Clinical Practice Guidelines — Monitoring Glycemic Control and Continuous Glucose Monitoring",
+          "url": "https://www.diabetes.ca/for-professionals/full-guidelines",
+          "publishedDate": "2024-01-01"
+        },
+        {
+          "id": "hc-dpd-cgm-safety",
+          "authority": "Health Canada",
+          "title": "Health Canada Medical Devices / Drug Product Database — Glucose Sensor Safety & Interfering Substances",
+          "url": "https://health-products.canada.ca/dpd-bdpp/index-eng.jsp",
+          "publishedDate": "2026-12-26"
+        }
+      ]
+    },
+    {
+      "id": "severe-hypoglycemia-emergency-glucagon-rule-of-15",
+      "sourceId": "diabetes-canada-cpg",
+      "sourceType": "guideline-summary",
+      "clinicalScope": "chronic-condition",
+      "title": {
+        "fr": "Hypoglycémie au comptoir — Règle du 15 et glucagon d'urgence (intranasal Baqsimi vs injectable)",
+        "en": "Hypoglycemia Rescue at the Counter — Rule of 15 and Emergency Glucagon (Intranasal Baqsimi vs Injectable)"
+      },
+      "summary": {
+        "fr": "Pour une hypoglycémie légère à modérée (< 4,0 mmol/L) chez une personne consciente capable d'avaler, appliquer la règle du 15 : 15 g de glucides à absorption rapide (ex. 4 comprimés Dex4, 150 mL de jus/boisson sucrée ou 15 mL de miel/sucre; utiliser du glucose pur [Dex4/gel] si le patient prend de l'acarbose), revérifier la glycémie capillaire après 15 minutes et répéter au besoin. Pour une hypoglycémie sévère (confusion grave, incapacité d'avaler, perte de conscience ou convulsion), ne rien mettre dans la bouche : administrer immédiatement du glucagon intranasal 3 mg (Baqsimi, >= 4 ans, prêt à l'emploi sans reconstitution, absorbé même en congestion nasale et sans inhalation requise) ou du glucagon injectable, placer en position latérale de sécurité et appeler le 911.",
+        "en": "For mild-to-moderate hypoglycemia (< 4.0 mmol/L) in a conscious patient able to swallow, apply the Rule of 15: 15 g fast-acting carbohydrates (e.g., 4 glucose tablets, 150 mL juice/regular soda, or 15 mL honey/sugar; use pure glucose only if taking acarbose), recheck capillary glucose after 15 minutes, and repeat if still < 4.0 mmol/L. For severe hypoglycemia (inability to swallow, severe confusion, unconsciousness, or seizure), give NOTHING by mouth: immediately administer intranasal glucagon 3 mg (Baqsimi, ages >= 4 years, single-use ready-to-deliver without reconstitution, absorbed even with nasal congestion and no inhalation required) or injectable glucagon, place in recovery position, and call 911."
+      },
+      "clinicalTakeaways": [
+        {
+          "fr": "Former proactivement un proche/aidant à l'usage du glucagon intranasal (Baqsimi 3 mg) pour tout patient sous insuline ou sulfonylurée à risque élevé d'hypoglycémie et vérifier la date d'expiration annuellement.",
+          "en": "Proactively train a caregiver/family member on intranasal glucagon (Baqsimi 3 mg) for every insulin-treated or high-risk sulfonylurea patient and check expiry annually."
+        },
+        {
+          "fr": "Si aucune réponse après 15 minutes suivant la première dose de glucagon, une seconde dose peut être administrée en attendant les secours (911); dès le retour complet de la conscience, offrir des glucides rapides puis une collation complexe pour prévenir la récidive (particulièrement sous sulfonylurée ou insuline basale).",
+          "en": "If no response 15 minutes after the first glucagon dose, a second dose may be administered while awaiting 911 EMS; once fully awake and able to swallow, follow with fast carbs plus a complex carbohydrate snack to prevent recurrent lows."
+        },
+        {
+          "fr": "Les sulfonylurées (glyburide, gliclazide) peuvent causer une hypoglycémie prolongée > 24 h, surtout en insuffisance rénale : orienter vers l'urgence (911) en cas d'hypoglycémie sévère sous sulfonylurée.",
+          "en": "Sulfonylureas (glyburide, gliclazide) can cause prolonged > 24 h hypoglycemia, especially in renal impairment: route severe sulfonylurea hypoglycemia to 911/ED evaluation."
+        }
+      ],
+      "conditions": [
+        "hypoglycemie",
+        "diabete-type-2",
+        "diabete-type-1",
+        "urgence-glucagon"
+      ],
+      "medications": [
+        "glucagon",
+        "insulin glargine",
+        "glyburide",
+        "gliclazide",
+        "acarbose"
+      ],
+      "relatedProtocolIds": [
+        "chronic-diabete-type-2"
+      ],
+      "relatedBillingActIds": [
+        "administration-demonstration-usage",
+        "administration-urgence",
+        "opinion-pharmaceutique"
+      ],
+      "publishedDate": "2026-12-26",
+      "retrievedAt": "2026-12-26",
+      "ttlDays": 365,
+      "licence": "Clean-room clinical synthesis; original publisher terms apply",
+      "sourceQuote": null,
+      "citations": [
+        {
+          "id": "dc-cpg-hypoglycemia",
+          "authority": "Diabetes Canada",
+          "title": "Diabetes Canada Clinical Practice Guidelines — Hypoglycemia Management",
+          "url": "https://www.diabetes.ca/for-professionals/full-guidelines",
+          "publishedDate": "2024-01-01"
+        },
+        {
+          "id": "hc-dpd-glucagon-nasal",
+          "authority": "Health Canada",
+          "title": "Health Canada Drug Product Database — Intranasal Glucagon (Baqsimi) and Glucagon Injection Product Monographs",
+          "url": "https://health-products.canada.ca/dpd-bdpp/index-eng.jsp",
+          "publishedDate": "2026-12-26"
+        }
+      ]
+    }
+  ]
+}

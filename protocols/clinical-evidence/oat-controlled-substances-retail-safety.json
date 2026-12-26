@@ -1,0 +1,295 @@
+{
+  "schemaVersion": "pharmasoins-clinical-evidence-v1",
+  "id": "oat-controlled-substances-retail-safety",
+  "jurisdiction": "QC",
+  "title": {
+    "fr": "TAO (méthadone / buprénorphine-naloxone) — Doses manquées, sécurité QT/CYP et dispensation sécuritaire des substances contrôlées",
+    "en": "OAT Missed-Dose Rules (Methadone / Buprenorphine-Naloxone) and Controlled-Substance Retail Dispensing Safety"
+  },
+  "description": {
+    "fr": "Repères pratiques bilingues de comptoir pour les pharmaciens communautaires du Québec assurant la dispensation du traitement par agonistes opioïdes (TAO) et des substances contrôlées : seuils de doses manquées et ré-titration (méthadone vs buprénorphine-naloxone), risque d'allongement du QT et interactions CYP3A4/CYP2B6 de la méthadone, dispensation sécuritaire des timbres de fentanyl et exclusions pédiatriques codéine/tramadol (< 18 ans), et cadre réglementaire fédéral/québécois (LRCDAS / OPQ).",
+    "en": "Practical bilingual retail counter reference for Québec pharmacists dispensing opioid agonist therapy (OAT) and controlled substances: missed-dose re-titration thresholds (methadone vs buprenorphine-naloxone), methadone QT prolongation and CYP3A4/CYP2B6 drug interactions, safe transdermal fentanyl dispensing and pediatric < 18 y codeine/tramadol exclusions, and federal/Québec CDSA/OPQ dispensing boundaries."
+  },
+  "disclaimer": {
+    "fr": "Soutien documentaire Pharmasoins destiné aux pharmaciens du Québec; référentiel clinique sourcé compilé par assurance qualité automatisée exigeant la vérification par un pharmacien licencié au moment de l'intervention (protocoles prescripteur/CRISM/INESSS/OPQ et règlements fédéraux LRCDAS en vigueur). Ne jamais servir une dose de méthadone non validée après >= 3 doses manquées consécutives. En cas de sédation sévère, dépression respiratoire ou surdose suspectée, administrer la naloxone et composer immédiatement le 911; pour un soutien non urgent, composer Info-Santé 811.",
+    "en": "Pharmasoins documentation support for Québec pharmacists; source-backed clinical reference compiled via automated multi-stage QA requiring licensed pharmacist verification at point of care against prescriber directives, CRISM/INESSS/OPQ guidance, and active CDSA regulations. Never dispense an unverified full methadone dose after >= 3 consecutive missed doses. For severe sedation, respiratory depression, or suspected overdose, administer naloxone and call 911 immediately; for non-urgent support, call Info-Santé 811."
+  },
+  "effectiveDate": "2026-12-26",
+  "verificationStatus": "community-proposed",
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "humanVerification": "unverified",
+    "cleanRoomBasis": "Original clean-room bilingual FR/EN synthesis grounded in CRISM national OUD guidelines, CAMH OAT clinical guidance, Health Canada Controlled Substances / Safety Reviews, ISMP Canada fentanyl alerts, and OPQ dispensing principles with zero copied prose and sourceQuote set to null under cite-only policy.",
+    "lastReviewedAt": "2026-12-26",
+    "sourceAuthority": "CRISM; CAMH; Health Canada Controlled Substances & Safety Reviews; ISMP Canada; OPQ",
+    "sourceUrls": [
+      "https://crism.ca/",
+      "https://www.camh.ca/",
+      "https://www.canada.ca/en/health-canada/services/health-concerns/controlled-substances-precursor-chemicals.html",
+      "https://www.canada.ca/en/health-canada/services/drugs-health-products/medeffect-canada/safety-reviews.html",
+      "https://www.ismp-canada.org/",
+      "https://www.opq.org/"
+    ]
+  },
+  "items": [
+    {
+      "id": "oat-methadone-missed-doses-retitration",
+      "sourceId": "crism-icras",
+      "sourceType": "guideline-summary",
+      "clinicalScope": "chronic-condition",
+      "title": {
+        "fr": "Méthadone (TAO) — Seuils de doses manquées consécutives et perte rapide de tolérance",
+        "en": "Methadone (OAT) — Consecutive Missed-Dose Thresholds and Rapid Loss of Opioid Tolerance"
+      },
+      "summary": {
+        "fr": "La tolérance respiratoire à la méthadone décroît rapidement après 3 jours sans dose, créant un risque majeur de surdose fatale si la pleine dose est reprise d'emblée. Repères cliniques standards (CRISM / CAMH — toujours confirmer la directive écrite du prescripteur) : 1 à 2 doses consécutives manquées -> la dose habituelle peut généralement être servie après évaluation de l'absence d'intoxication/sédation; 3 doses consécutives manquées -> suspendre la pleine dose, contacter le prescripteur (réduction typique de 50 % ou retour à 30–40 mg maximum selon le niveau de dose); >= 4 doses consécutives manquées -> ne PAS servir sans nouvelle évaluation/ordonnance du prescripteur (reprise habituelle à une dose d'initiation <= 30 mg). En cas de vomissement observé < 15 minutes après l'ingestion, ne jamais re-servir sans autorisation du prescripteur.",
+        "en": "Respiratory tolerance to methadone falls rapidly after 3 consecutive missed days, creating a severe risk of fatal overdose if the full maintenance dose is resumed. Standard clinical thresholds (CRISM / CAMH — always verify the prescriber's written protocol): 1–2 consecutive missed doses -> usual dose may generally be dispensed after confirming no intoxication or sedation; 3 consecutive missed doses -> HOLD full dose and contact prescriber (typical 50% reduction or drop to <= 30–40 mg depending on prior dose); >= 4 consecutive missed doses -> do NOT dispense without prescriber reassessment/new order (typically restart at <= 30 mg induction dose). Never re-dose witnessed vomiting (< 15 min post-dose) without prescriber approval."
+      },
+      "clinicalTakeaways": [
+        {
+          "fr": "Vérifier systématiquement l'état d'éveil et les signes d'intoxication (alcool, benzodiazépines, sédation, élocution pâteuse) AVANT chaque dose supervisée; retenir la dose et aviser le prescripteur en cas de doute.",
+          "en": "Assess alertness and intoxication signs (alcohol, benzodiazepines, slurred speech, drowsiness) BEFORE every witnessed dose; hold the dose and contact the prescriber if impaired."
+        },
+        {
+          "fr": "Vérifier les doses à emporter (« carries ») dans des contenants sécuritaires pour enfants avec étiquette d'avertissement et offrir systématiquement la trousse gratuite de naloxone au Québec.",
+          "en": "Dispense take-home carries strictly in child-resistant containers with warning labels and routinely offer Québec's free take-home naloxone kit."
+        }
+      ],
+      "conditions": [
+        "trouble-usage-opioides",
+        "tao-methadone",
+        "doses-manquees-methadone"
+      ],
+      "medications": [
+        "methadone",
+        "naloxone"
+      ],
+      "relatedProtocolIds": [
+        "chronic-douleur-chronique"
+      ],
+      "relatedBillingActIds": [
+        "enseignement-naloxone",
+        "opinion-pharmaceutique"
+      ],
+      "publishedDate": "2026-12-26",
+      "retrievedAt": "2026-12-26",
+      "ttlDays": 365,
+      "licence": "Clean-room clinical synthesis; original publisher terms apply",
+      "sourceQuote": null,
+      "citations": [
+        {
+          "id": "crism-oud-methadone-missed",
+          "authority": "CRISM (Canadian Research Initiative in Substance Matters)",
+          "title": "CRISM National Guideline for the Clinical Management of Opioid Use Disorder",
+          "url": "https://crism.ca/",
+          "publishedDate": "2024-01-01"
+        },
+        {
+          "id": "camh-oat-missed-doses",
+          "authority": "CAMH",
+          "title": "CAMH Opioid Agonist Therapy: A Synthesis of Canadian Guidelines for Treating Opioid Use Disorder",
+          "url": "https://www.camh.ca/",
+          "publishedDate": "2024-01-01"
+        }
+      ]
+    },
+    {
+      "id": "oat-buprenorphine-naloxone-missed-doses",
+      "sourceId": "crism-icras",
+      "sourceType": "guideline-summary",
+      "clinicalScope": "chronic-condition",
+      "title": {
+        "fr": "Buprénorphine-naloxone (Suboxone) — Doses manquées, effet plafond et prévention du sevrage précipité",
+        "en": "Buprenorphine-Naloxone (Suboxone) — Missed-Dose Thresholds, Ceiling Effect, and Precipitated Withdrawal Prevention"
+      },
+      "summary": {
+        "fr": "En raison de son profil d'agoniste partiel mu (effet plafond respiratoire) et de sa longue dissociation du récepteur, la buprénorphine-naloxone offre une fenêtre plus large sur les doses manquées que la méthadone, mais comporte un risque de sevrage précipité si le patient a repris un agoniste complet (fentanyl, héroïne, méthadone, hydromorphone) durant l'interruption. Repères courants (CRISM / CAMH — valider la directive prescripteur) : 1 à 5 jours consécutifs manqués -> reprise habituelle souvent possible si aucune rechute récente sur agoniste complet (si dose >= 16 mg ou doute sur consommation récente, confirmer avec le prescripteur); >= 6 jours consécutifs manqués -> contacter le prescripteur avant de servir (ré-induction prudente ou micro-induction méthode de Berne si consommation active d'opioïdes complets).",
+        "en": "Because buprenorphine is a partial mu-opioid agonist with a respiratory ceiling effect and slow receptor dissociation, missed-dose windows are wider than methadone, but precipitated withdrawal is a major hazard if the patient used full-agonist opioids (fentanyl, heroin, methadone, hydromorphone) during the gap. Common thresholds (CRISM / CAMH — confirm prescriber directive): 1–5 consecutive missed days -> maintenance dose may often be resumed if no recent full-agonist use (confirm with prescriber if dose >= 16 mg or recent full-agonist exposure is suspected); >= 6 consecutive missed days -> hold and contact prescriber (re-induction or Bernese micro-induction if actively using full-agonist opioids)."
+      },
+      "clinicalTakeaways": [
+        {
+          "fr": "Administration sublinguale stricte : laisser dissoudre complètement sous la langue (5–10 minutes) sans avaler, mâcher ni boire/fumer immédiatement avant ou pendant la dissolution; rincer la bouche à l'eau ensuite (Santé Canada : prévention des caries/érosions dentaires).",
+          "en": "Strict sublingual administration: dissolve completely under the tongue (5–10 min) without chewing or swallowing; gently rinse mouth with water after dissolution (Health Canada dental-caries safety advisory)."
+        },
+        {
+          "fr": "Si le patient rapporte une consommation de fentanyl/opioïde complet durant des jours manqués, ne pas administrer une pleine dose standard d'un coup (risque de sevrage précipité aigu) : aviser le prescripteur pour évaluer le score COWS ou une micro-induction.",
+          "en": "If full-agonist/fentanyl use occurred during missed days, avoid giving a full standard dose abruptly (precipitated withdrawal risk): contact prescriber for COWS assessment or micro-induction."
+        }
+      ],
+      "conditions": [
+        "trouble-usage-opioides",
+        "tao-buprenorphine",
+        "doses-manquees-suboxone"
+      ],
+      "medications": [
+        "buprenorphine",
+        "naloxone"
+      ],
+      "relatedProtocolIds": [
+        "chronic-douleur-chronique"
+      ],
+      "relatedBillingActIds": [
+        "enseignement-naloxone",
+        "opinion-pharmaceutique"
+      ],
+      "publishedDate": "2026-12-26",
+      "retrievedAt": "2026-12-26",
+      "ttlDays": 365,
+      "licence": "Clean-room clinical synthesis; original publisher terms apply",
+      "sourceQuote": null,
+      "citations": [
+        {
+          "id": "crism-oud-buprenorphine",
+          "authority": "CRISM",
+          "title": "CRISM National Guideline — Buprenorphine-Naloxone Maintenance and Missed Doses",
+          "url": "https://crism.ca/",
+          "publishedDate": "2024-01-01"
+        },
+        {
+          "id": "hc-safety-buprenorphine-dental",
+          "authority": "Health Canada",
+          "title": "Health Canada Summary Safety Review — Transmucosal Buprenorphine and Dental Problems",
+          "url": "https://www.canada.ca/en/health-canada/services/drugs-health-products/medeffect-canada/safety-reviews.html",
+          "publishedDate": "2023-01-01"
+        }
+      ]
+    },
+    {
+      "id": "methadone-qt-prolongation-and-cyp-interactions",
+      "sourceId": "health-canada-safety-reviews",
+      "sourceType": "practice-bulletin",
+      "clinicalScope": "chronic-condition",
+      "title": {
+        "fr": "Méthadone — Allongement du QTc (torsades de pointes) et interactions CYP3A4 / CYP2B6 à haut risque",
+        "en": "Methadone — QTc Prolongation (Torsades de Pointes) and High-Risk CYP3A4 / CYP2B6 Interactions"
+      },
+      "summary": {
+        "fr": "La méthadone allonge l'intervalle QTc de manière dose-dépendante (risque accru notamment >= 100–120 mg/jour, en hypokaliémie/hypomagnésémie ou en association avec d'autres médicaments allongeant le QT comme la clarithromycine, la ciprofloxacine/moxifloxacine, le citalopram/escitalopram, le fluconazole, la dompéridone ou les antipsychotiques). Métabolisée principalement par CYP3A4 et CYP2B6 (et CYP2C19) : l'ajout d'un inhibiteur fort (clarithromycine, fluconazole, ritonavir/Paxlovid, jus de pamplemousse) peut provoquer une accumulation toxique et une surdose respiratoire, tandis qu'un inducteur (rifampicine, carbamazépine, phénytoïne, millepertuis) peut précipiter un sevrage sévère — et son arrêt ultérieur entraîne un risque de surdose.",
+        "en": "Methadone prolongs QTc in a dose-dependent manner (heightened risk especially at >= 100–120 mg/day, with hypokalemia/hypomagnesemia, or combined with QT-prolonging drugs such as clarithromycin, fluoroquinolones, citalopram/escitalopram, fluconazole, domperidone, or antipsychotics). Because methadone is cleared via CYP3A4 and CYP2B6 (plus CYP2C19), adding strong inhibitors (clarithromycin, fluconazole, ritonavir/Paxlovid, grapefruit juice) can trigger delayed accumulation and fatal respiratory depression, whereas strong inducers (rifampin, carbamazepine, phenytoin, St. John's wort) can precipitate withdrawal — and discontinuing the inducer later creates overdose risk."
+      },
+      "clinicalTakeaways": [
+        {
+          "fr": "Devant une infection aiguë chez un patient sous méthadone, privilégier un antibiotique sans inhibition CYP3A4 ni allongement majeur du QT (ex. amoxicilline ou doxycycline selon l'indication plutôt que clarithromycine ou fluoroquinolone) et contacter le prescripteur si un ECG (QTc > 500 ms) est indiqué.",
+          "en": "When an acute infection arises in a patient on methadone, favor non-CYP3A4-inhibiting, low-QT-risk alternatives (e.g., amoxicillin or doxycycline when clinically appropriate instead of clarithromycin or fluoroquinolones) and flag ECG monitoring if QTc > 500 ms risk exists."
+        },
+        {
+          "fr": "Éviter l'association méthadone + benzodiazépines ou gabapentinoïdes à forte dose sans surveillance étroite (risque synergique de dépression respiratoire -> 911 et naloxone).",
+          "en": "Avoid co-prescribing sedatives (benzodiazepines, high-dose gabapentinoids) with methadone without close monitoring due to synergistic respiratory depression (naloxone + 911)."
+        }
+      ],
+      "conditions": [
+        "trouble-usage-opioides",
+        "allongement-qt",
+        "interactions-methadone"
+      ],
+      "medications": [
+        "methadone",
+        "clarithromycin",
+        "fluconazole",
+        "citalopram",
+        "rifampin",
+        "carbamazepine",
+        "domperidone"
+      ],
+      "relatedProtocolIds": [
+        "chronic-douleur-chronique"
+      ],
+      "relatedBillingActIds": [
+        "opinion-pharmaceutique",
+        "enseignement-naloxone"
+      ],
+      "publishedDate": "2026-12-26",
+      "retrievedAt": "2026-12-26",
+      "ttlDays": 365,
+      "licence": "Open Government Licence – Canada v2.0 / Clean-room synthesis",
+      "sourceQuote": null,
+      "citations": [
+        {
+          "id": "hc-methadone-qt-cyp",
+          "authority": "Health Canada",
+          "title": "Health Canada Safety Reviews & DPD Monograph — Methadone QTc Prolongation and CYP3A4/CYP2B6 Drug Interactions",
+          "url": "https://www.canada.ca/en/health-canada/services/drugs-health-products/medeffect-canada/safety-reviews.html",
+          "publishedDate": "2024-01-01"
+        },
+        {
+          "id": "camh-methadone-safety",
+          "authority": "CAMH",
+          "title": "CAMH Clinical Guidance — Methadone Cardiac and Drug-Interaction Safeguards",
+          "url": "https://www.camh.ca/",
+          "publishedDate": "2024-01-01"
+        }
+      ]
+    },
+    {
+      "id": "fentanyl-patch-pediatric-codeine-tramadol-cdsa-boundaries",
+      "sourceId": "health-canada-controlled-substances",
+      "sourceType": "practice-bulletin",
+      "clinicalScope": "regulatory-scope",
+      "title": {
+        "fr": "Timbres de fentanyl, exclusion pédiatrique codéine/tramadol (< 18 ans) et balises LRCDAS/OPQ au comptoir",
+        "en": "Transdermal Fentanyl Safeguards, Pediatric < 18 y Codeine/Tramadol Exclusions, and CDSA/OPQ Counter Boundaries"
+      },
+      "summary": {
+        "fr": "Règles critiques au comptoir canadien : (1) Timbres de fentanyl : strictement réservés aux patients DÉJÀ tolérants aux opioïdes (>= 60 mg ÉMM/j depuis >= 7 jours); contre-indiqués en douleur aiguë/post-opératoire; éviter toute source de chaleur directe (coussin chauffant, sauna, fièvre -> libération massive fatale); retirer l'ancien timbre avant d'appliquer le nouveau et plier face adhésive contre face adhésive pour retour sécuritaire. (2) Santé Canada : contre-indiquer codéine et tramadol chez tous les < 18 ans (et en allaitement) vu le polymorphisme CYP2D6 (dépression respiratoire fatale). (3) Valider les exigences fédérales LRCDAS/exemptions et OPQ avant toute prolongation, transfert ou fractionnement de stupéfiant ou drogue contrôlée.",
+        "en": "Critical Canadian counter safeguards for high-alert opioids: (1) Transdermal fentanyl: strictly restricted to opioid-TOLERANT patients (>= 60 mg MME/day for >= 7 days); contraindicated in opioid-naive or acute/post-op pain; strictly avoid direct heat (heating pads, hot tubs, high fever -> fatal rapid drug dump); remove old patch before applying new one and fold adhesive-to-adhesive for safe return/disposal. (2) Health Canada exclusion: avoid codeine and tramadol in all patients < 18 years (and breastfeeding mothers) due to CYP2D6 ultrarapid-metabolizer fatal respiratory depression. (3) Verify active federal CDSA regulations/exemptions and OPQ standards before any extension, transfer, or part-fill of narcotics/controlled drugs."
+      },
+      "clinicalTakeaways": [
+        {
+          "fr": "Ne jamais couper un timbre de fentanyl matriciel ou à réservoir et vérifier l'intervalle exact (habituellement q72h) ainsi que la présence d'une trousse de naloxone à domicile.",
+          "en": "Never cut a fentanyl patch, verify the exact 72-hour interval, and confirm home availability of a take-home naloxone kit."
+        },
+        {
+          "fr": "Pour les stupéfiants, drogues contrôlées et substances ciblées au Québec, vérifier les limites exactes d'exemptions LRCDAS en vigueur (durée maximale de prolongation, règles de transfert unique, registre d'inventaire et documentation OPQ).",
+          "en": "For narcotics, controlled drugs, and targeted substances in Québec, verify active CDSA subsection 56(1) exemptions (maximum extension duration, one-time transfer rules, inventory logs, and OPQ documentation)."
+        }
+      ],
+      "conditions": [
+        "douleur-chronique",
+        "securite-fentanyl-transdermique",
+        "substances-controlees-lrcdas"
+      ],
+      "medications": [
+        "fentanyl",
+        "codeine",
+        "tramadol",
+        "naloxone"
+      ],
+      "relatedProtocolIds": [
+        "chronic-douleur-chronique"
+      ],
+      "relatedBillingActIds": [
+        "enseignement-naloxone",
+        "opinion-pharmaceutique",
+        "prolongation-30-jours-ou-moins"
+      ],
+      "publishedDate": "2026-12-26",
+      "retrievedAt": "2026-12-26",
+      "ttlDays": 365,
+      "licence": "Open Government Licence – Canada v2.0 / Clean-room synthesis",
+      "sourceQuote": null,
+      "citations": [
+        {
+          "id": "hc-cdsa-regulations",
+          "authority": "Health Canada",
+          "title": "Health Canada — Controlled Drugs and Substances Act (CDSA) Regulations and Pharmacist Exemptions",
+          "url": "https://www.canada.ca/en/health-canada/services/health-concerns/controlled-substances-precursor-chemicals.html",
+          "publishedDate": "2025-01-01"
+        },
+        {
+          "id": "ismp-canada-fentanyl-safety",
+          "authority": "ISMP Canada",
+          "title": "ISMP Canada Safety Bulletins — Transdermal Fentanyl Patch Safe Dispensing and Disposal",
+          "url": "https://www.ismp-canada.org/",
+          "publishedDate": "2024-01-01"
+        },
+        {
+          "id": "opq-substances-controlees",
+          "authority": "Ordre des pharmaciens du Québec (OPQ)",
+          "title": "OPQ — Dispensation et gestion sécuritaire des stupéfiants et drogues contrôlées",
+          "url": "https://www.opq.org/",
+          "publishedDate": "2025-01-01"
+        }
+      ]
+    }
+  ]
+}
