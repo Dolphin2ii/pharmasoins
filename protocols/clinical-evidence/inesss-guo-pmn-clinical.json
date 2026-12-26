@@ -101,7 +101,7 @@
         "probleme-sante-courant-evaluation"
       ],
       "publishedDate": "2017-09-01",
-      "sourceQuote": "La majorité des OMA guérissent sans antibiothérapie.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "inesss-guo-otite-moyenne-aigue-enfant",
@@ -170,7 +170,7 @@
         "probleme-sante-courant-evaluation"
       ],
       "publishedDate": "2017-09-01",
-      "sourceQuote": "La majorité des rhinosinusites aiguës sont d’origine virale",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "inesss-guo-rhinosinusite-aigue-adulte",
@@ -235,7 +235,7 @@
         "probleme-sante-courant-evaluation"
       ],
       "publishedDate": "2017-09-01",
-      "sourceQuote": "Approximativement 5 % des IVRS se compliquent d’une rhinosinusite aiguë bactérienne.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "inesss-guo-rhinosinusite-aigue-enfant",
@@ -306,7 +306,7 @@
         "laboratoire-realisation-test-puc"
       ],
       "publishedDate": "2017-09-01",
-      "sourceQuote": "LES VIRUS sont responsables de la MAJORITÉ DES PHARYNGITES-AMYGDALITES.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "inesss-guo-pharyngite-amygdalite",
@@ -376,7 +376,7 @@
         "laboratoire-prescription-analyse"
       ],
       "publishedDate": "2023-12-01",
-      "sourceQuote": "La bactériurie asymptomatique ne doit pas être traitée par un antibiotique",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "inesss-guo-infection-urinaire",
@@ -447,7 +447,7 @@
         "laboratoire-prescription-analyse"
       ],
       "publishedDate": "2026-11-01",
-      "sourceQuote": "Le traitement avec la doxycycline devrait toujours être privilégié, particulièrement lors d’infections rectales",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "inesss-guo-chlamydia-gonorrhoeae",
@@ -518,7 +518,7 @@
         "laboratoire-prescription-analyse"
       ],
       "publishedDate": "2024-12-01",
-      "sourceQuote": "Les analyses microbiologiques appropriées doivent être réalisées pour tous les sites exposés.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "inesss-guo-itss-approche-syndromique",
@@ -583,7 +583,7 @@
         "probleme-sante-courant-evaluation"
       ],
       "publishedDate": "2024-11-01",
-      "sourceQuote": "La majorité des infections sont asymptomatiques ou assez peu symptomatiques pour passer inaperçues.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "inesss-guo-herpes-genital",
@@ -654,7 +654,7 @@
         "laboratoire-prescription-analyse"
       ],
       "publishedDate": "2025-01-01",
-      "sourceQuote": "Présence des trois critères d’Amsel",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "inesss-pmn-pertes-vaginales",
@@ -720,7 +720,7 @@
         "probleme-sante-courant-evaluation"
       ],
       "publishedDate": "2020-02-01",
-      "sourceQuote": "La candidose buccale, malgré des signes cliniques apparents, peut être asymptomatique.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "inesss-pmn-candidose-buccale-adulte",
@@ -787,7 +787,7 @@
         "probleme-sante-courant-evaluation"
       ],
       "publishedDate": "2026-11-05",
-      "sourceQuote": "Une durée de 5 jours est généralement suffisante pour une cellulite légère",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "inesss-guo-cellulite-adulte",
@@ -854,7 +854,7 @@
         "probleme-sante-courant-evaluation-majoree"
       ],
       "publishedDate": "2018-06-01",
-      "sourceQuote": "La névralgie post-herpétique est la complication la plus commune du zona, qui survient chez environ 20 % des patients.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "inesss-guo-zona-ophtalmique",
@@ -921,7 +921,7 @@
         "probleme-sante-courant-evaluation-majoree"
       ],
       "publishedDate": "2025-02-01",
-      "sourceQuote": "La prophylaxie antivirale contre l’influenza n’est généralement pas recommandée.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "inesss-guo-influenza",
@@ -982,7 +982,7 @@
         "probleme-sante-courant-evaluation"
       ],
       "publishedDate": "2019-05-28",
-      "sourceQuote": "Délai de 72 heures ou moins entre le retrait de la tique et le moment présumé de la prise de la PPE",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "inesss-pmn-maladie-lyme-ppe",
@@ -1047,7 +1047,7 @@
         "laboratoire-prescription-analyse"
       ],
       "publishedDate": "2025-02-03",
-      "sourceQuote": "La syphilis PRÉCOCE est dite « INFECTIEUSE » puisque le risque de contagion y est le plus élevé",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "inesss-guo-syphilis",
@@ -1112,7 +1112,7 @@
         "probleme-sante-courant-evaluation"
       ],
       "publishedDate": "2017-11-01",
-      "sourceQuote": "La majorité (>90 %) des bronchites aiguës sont d’origine virale.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "inesss-guo-bronchite-aigue",
@@ -1183,7 +1183,7 @@
         "prescription-maladie-chronique"
       ],
       "publishedDate": "2026-08-01",
-      "sourceQuote": "S’il n’y a pas de cible définie, viser l’atteinte d’une pression artérielle systolique inférieure à 130 mm Hg.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "inesss-pmn-hypertension-arterielle",
@@ -1253,7 +1253,7 @@
         "prescription-maladie-chronique"
       ],
       "publishedDate": "2025-05-01",
-      "sourceQuote": "Les intensités de traitement plus élevées devraient être réservées en prévention secondaire.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "inesss-pmn-hypolipemiants",
@@ -1324,7 +1324,7 @@
         "prescription-maladie-chronique"
       ],
       "publishedDate": "2024-08-01",
-      "sourceQuote": "Un traitement de metformine en monothérapie est généralement offert si le taux d’hémoglobine glyquée (HbA1c) au diagnostic dépasse de moins de 1,5 % la cible individuelle",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "inesss-pmn-antidiabetiques",
@@ -1464,7 +1464,7 @@
         "ajustement-therapie"
       ],
       "publishedDate": "2025-11-01",
-      "sourceQuote": "À moins d’une contre-indication, amorcer la prise de la prednisone lors d’une exacerbation modérée ou sévère",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "inesss-pmn-eampoc",
@@ -1534,7 +1534,7 @@
         "ajustement-therapie"
       ],
       "publishedDate": "2026-09-14",
-      "sourceQuote": "Un CSI doit toujours être combiné à un ou des bronchodilatateurs à longue durée d’action.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "inesss-guo-mpoc",

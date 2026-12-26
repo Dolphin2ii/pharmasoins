@@ -20,7 +20,11 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DEFAULT_GRAPH_ID = '0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins';
 const RECALLS_PATH = path.join(ROOT, 'protocols', 'safety-alerts', 'health-canada-pharmacy-recalls.json');
 const TRAVEL_PATH = path.join(ROOT, 'protocols', 'travel-destinations', 'quebec-travel-destinations.json');
+const SWM_SNAPSHOT_PATH = path.join(ROOT, 'data', 'swm-snapshot.json');
+const HYBRID_INDEX_PATH = path.join(ROOT, 'data', 'hybrid-search.sqlite');
+const FULL_DPD_INDEX_PATH = path.join(ROOT, 'data', 'dpd-lnhpd-full.sqlite');
 const TRAVEL_REFRESH_MIN_AGE_HOURS = 144; // 6 days (weekly cadence)
+const FULL_DPD_REFRESH_MIN_AGE_HOURS = 144; // 6 days (weekly cadence)
 
 function redactSecrets(text, maxLen = 400) {
   return String(text || '')
@@ -81,6 +85,12 @@ function getTravelAgeHours(travelPath) {
   if (!Number.isFinite(ms)) return { lastDate, ageHours: null };
   const ageHours = Math.max(0, Math.round(((Date.now() - ms) / 3600000) * 100) / 100);
   return { lastDate, ageHours };
+}
+
+function getFileAgeHours(filePath) {
+  if (!fs.existsSync(filePath)) return null;
+  const st = fs.statSync(filePath);
+  return Math.max(0, Math.round(((Date.now() - st.mtimeMs) / 3600000) * 100) / 100);
 }
 
 function parseCliArgs(argv) {
@@ -302,6 +312,52 @@ function main() {
           ? parityJson.swm.duplicateHashes.length
           : 0,
       };
+    }
+  }
+
+  // Step 4: Rebuild in-memory read-through SWM snapshot mirror + hybrid search index when changed/missing
+  const swmChanged = Boolean(steps.recalls?.pushed || steps.travel?.pushed);
+  if (opts.dryRun) {
+    steps.snapshot = { status: 'skipped', reason: 'dry-run' };
+    steps.hybridIndex = { status: 'skipped', reason: 'dry-run' };
+    steps.fullDpd = { status: 'skipped', reason: 'dry-run' };
+  } else {
+    const snapMissing = !fs.existsSync(SWM_SNAPSHOT_PATH);
+    if (swmChanged || snapMissing || opts.force) {
+      const snapRes = runNodeScript('scripts/build-swm-snapshot.mjs', ['--graph', safeGraphId, '--out', SWM_SNAPSHOT_PATH, '--json']);
+      const snapJson = tryParseJson(snapRes.stdout);
+      steps.snapshot = snapRes.status === 0 && snapJson?.ok
+        ? { status: 'ok', indexEntryCount: snapJson.indexEntryCount, detailEntryCount: snapJson.detailEntryCount, bytes: snapJson.bytes }
+        : { status: 'failed', error: redactSecrets(snapRes.error || snapRes.stderr || snapRes.stdout) };
+      if (steps.snapshot.status === 'failed') hasFailure = true;
+    } else {
+      steps.snapshot = { status: 'skipped', reason: 'fresh' };
+    }
+
+    const hybridMissing = !fs.existsSync(HYBRID_INDEX_PATH);
+    if (swmChanged || hybridMissing || opts.force) {
+      const hArgs = ['--out', HYBRID_INDEX_PATH, '--json'];
+      if (process.env.PHARMASOINS_HYBRID_EMBEDDINGS === 'true') hArgs.push('--with-embeddings');
+      const hRes = runNodeScript('scripts/build-hybrid-search-index.mjs', hArgs, { timeoutMs: 300000 });
+      const hJson = tryParseJson(hRes.stdout);
+      steps.hybridIndex = hRes.status === 0 && hJson?.ok
+        ? { status: 'ok', docCount: hJson.docCount, vectorCount: hJson.vectorCount }
+        : { status: 'failed', error: redactSecrets(hRes.error || hRes.stderr || hRes.stdout) };
+      if (steps.hybridIndex.status === 'failed') hasFailure = true;
+    } else {
+      steps.hybridIndex = { status: 'skipped', reason: 'fresh' };
+    }
+
+    const dpdAge = getFileAgeHours(FULL_DPD_INDEX_PATH);
+    if (dpdAge === null || dpdAge >= FULL_DPD_REFRESH_MIN_AGE_HOURS || opts.force) {
+      const dpdRes = runNodeScript('scripts/build-full-dpd-index.mjs', ['--out', FULL_DPD_INDEX_PATH, '--json'], { timeoutMs: 300000 });
+      const dpdJson = tryParseJson(dpdRes.stdout);
+      steps.fullDpd = dpdRes.status === 0 && dpdJson?.ok
+        ? { status: 'ok', productCount: dpdJson.productCount, elapsedMs: dpdJson.elapsedMs }
+        : { status: 'failed', error: redactSecrets(dpdRes.error || dpdRes.stderr || dpdRes.stdout) };
+      if (steps.fullDpd.status === 'failed') hasFailure = true;
+    } else {
+      steps.fullDpd = { status: 'skipped', reason: 'fresh', ageHours: dpdAge };
     }
   }
 

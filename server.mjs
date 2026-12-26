@@ -62,6 +62,7 @@ import {
   searchPharmasoinsProducts,
   listPharmasoinsTopics,
   warmPharmasoinsGraphCache,
+  hydratePharmasoinsGraphFromSnapshot,
 } from "./pharmasoins-graph.mjs";
 
 const PORT = Number(process.env.PHARMASOINS_MCP_PORT || process.env.AIPHARM_MCP_PORT || 27133);
@@ -491,7 +492,7 @@ function mountTools(server, {
   }
 
   server.registerTool("search_protocols", {
-    description: "Search structured Pharmasoins clinical protocols in the pharmasoins DKG context graph (Bill 67 / PL-67, OIIQ/OPQ/INESSS/RAMQ references, FR/EN bilingual semantic expansion). Protocol metadata and references are automatically curated; not human verified and require pharmacist verification at use time. Zero patient data.",
+    description: "Search structured Pharmasoins clinical protocols in the pharmasoins DKG context graph (Bill 67 / PL-67, OIIQ/OPQ/INESSS/RAMQ references, FR/EN bilingual semantic expansion). Source-backed clinical reference (automated multi-stage QA); pharmacist verification required at point of care. Zero patient data.",
     inputSchema: {
       query: z.string().max(300).optional(),
       topic: z.string().max(120).optional(),
@@ -504,7 +505,7 @@ function mountTools(server, {
   }, async (input) => readCatalog(() => searchProtocols(input)));
 
   server.registerTool("get_protocol", {
-    description: "Retrieve one complete Pharmasoins clinical protocol by identifier from the pharmasoins DKG context graph (eligibility, red flags, decision tree, therapeutic regimens, follow-up milestones, citations). Protocol content is automatically curated; not human verified and requires pharmacist verification at use time.",
+    description: "Retrieve one complete Pharmasoins clinical protocol by identifier from the pharmasoins DKG context graph (eligibility, red flags, decision tree, therapeutic regimens, follow-up milestones, citations). Source-backed clinical reference (automated multi-stage QA); pharmacist verification required at point of care.",
     inputSchema: {
       id: z.string().min(2).max(200),
       language: z.enum(["fr", "en"]).optional(),
@@ -512,7 +513,7 @@ function mountTools(server, {
   }, async (input) => readCatalog(async () => (await getProtocol(input.id, input)) || { error: "Protocol not found", id: input.id }));
 
   server.registerTool("list_guidelines", {
-    description: "List or search clean-room Pharmasoins clinical practice guidelines (lignes directrices cliniques) in the pharmasoins DKG context graph by query or clinical domain. Content is automatically curated; not human verified and requires pharmacist verification at use time. Zero patient data.",
+    description: "List or search clean-room Pharmasoins clinical practice guidelines (lignes directrices cliniques) in the pharmasoins DKG context graph by query or clinical domain. Source-backed clinical reference (automated multi-stage QA); pharmacist verification required at point of care. Zero patient data.",
     inputSchema: {
       query: z.string().max(300).optional(),
       domain: z.string().max(120).optional(),
@@ -523,7 +524,7 @@ function mountTools(server, {
   }, async (input) => readCatalog(() => listGuidelines(input)));
 
   server.registerTool("get_guideline", {
-    description: "Retrieve one complete clean-room Pharmasoins clinical practice guideline (or a specific section: diagnostic, targets, pharmacotherapy, interactions, titration, monitoring, special-populations, counseling) with verified primary citations and 911/811 routing. Automatically curated; not human verified.",
+    description: "Retrieve one complete clean-room Pharmasoins clinical practice guideline (or a specific section: diagnostic, targets, pharmacotherapy, interactions, titration, monitoring, special-populations, counseling) with verified primary citations and 911/811 routing. Source-backed clinical reference (automated multi-stage QA); pharmacist verification required at point of care.",
     inputSchema: {
       id: z.string().min(2).max(200),
       section: z.enum(["all", "diagnostic", "targets", "pharmacotherapy", "interactions", "titration", "monitoring", "special-populations", "counseling"]).optional(),
@@ -532,7 +533,7 @@ function mountTools(server, {
   }, async (input) => readCatalog(async () => (await getGuideline(input.id, input)) || { error: "Guideline not found", id: input.id }));
 
   server.registerTool("list_billing_acts", {
-    description: "List or search the clean-room Quebec pharmacy fee schedule (actes et honoraires: prolongation, substitution, administration, vaccination, common conditions, preventive, chronic management, deprescription, palliative, oncology, post-hospitalization, opinion, naloxone, consultation) with amount, legal instrument (LAM or RGAM), and claimability status. Documentation support only; automatically curated and not human verified — verify the current RAMQ Manuel des pharmaciens before billing.",
+    description: "List or search the clean-room Quebec pharmacy fee schedule (actes et honoraires: prolongation, substitution, administration, vaccination, common conditions, preventive, chronic management, deprescription, palliative, oncology, post-hospitalization, opinion, naloxone, consultation) with amount, legal instrument (LAM or RGAM), and claimability status. Documentation support only (automated multi-stage QA) — pharmacist must verify the current RAMQ Manuel des pharmaciens at point of care.",
     inputSchema: {
       query: z.string().max(300).optional(),
       category: z.string().max(80).optional(),
@@ -545,7 +546,7 @@ function mountTools(server, {
   }, async (input) => readCatalog(() => listBillingActs(input)));
 
   server.registerTool("get_billing_act", {
-    description: "Retrieve one fee-schedule act by identifier: amount and unit, legal instrument, claimability status, billing and non-billing conditions, frequency limits, notes, and primary citations. Automatically curated; not human verified. No automatic claim submission.",
+    description: "Retrieve one fee-schedule act by identifier: amount and unit, legal instrument, claimability status, billing and non-billing conditions, frequency limits, notes, and primary citations. Source-backed reference (automated multi-stage QA); pharmacist verification required at point of care. No automatic claim submission.",
     inputSchema: {
       id: z.string().min(2).max(200),
       language: z.enum(["fr", "en"]).optional(),
@@ -553,7 +554,7 @@ function mountTools(server, {
   }, async (input) => readCatalog(async () => (await getBillingAct(input.id, input)) || { error: "Billing act not found", id: input.id }));
 
   server.registerTool("list_professional_activities", {
-    description: "List or search the clean-room Quebec professional-activities framework (assessment, specimen collection, prolongation, prescribing for common conditions, chronic disease, or prevention, substitution, administration, testing, therapy management, opinion, delegation, oral anticancer validation) with legal basis, status, conditions, exclusions, and documentation. Automatically curated and not human verified; verify the Pharmacy Act, its regulations, and the Order's guides before acting.",
+    description: "List or search the clean-room Quebec professional-activities framework (assessment, specimen collection, prolongation, prescribing for common conditions, chronic disease, or prevention, substitution, administration, testing, therapy management, opinion, delegation, oral anticancer validation) with legal basis, status, conditions, exclusions, and documentation. Source-backed reference (automated multi-stage QA); pharmacist must verify the Pharmacy Act, its regulations, and the Order's guides at point of care.",
     inputSchema: {
       query: z.string().max(300).optional(),
       category: z.string().max(80).optional(),
@@ -565,7 +566,7 @@ function mountTools(server, {
   }, async (input) => readCatalog(() => listProfessionalActivities(input)));
 
   server.registerTool("get_professional_activity", {
-    description: "Retrieve one professional activity by identifier: legal basis, status, conditions, exclusions, documentation, related protocol and fee-schedule acts, and the Order's citations. Automatically curated; not human verified. Presence of an activity does not authorize it in a given situation.",
+    description: "Retrieve one professional activity by identifier: legal basis, status, conditions, exclusions, documentation, related protocol and fee-schedule acts, and the Order's citations. Source-backed reference (automated multi-stage QA); pharmacist verification required at point of care. Presence of an activity does not authorize it in a given situation.",
     inputSchema: {
       id: z.string().min(2).max(200),
       language: z.enum(["fr", "en"]).optional(),
@@ -573,7 +574,7 @@ function mountTools(server, {
   }, async (input) => readCatalog(async () => (await getProfessionalActivity(input.id, input)) || { error: "Professional activity not found", id: input.id }));
 
   server.registerTool("lookup_billing_code", {
-    description: "Look up a Quebec billing item by pseudo-DIN or by label/rule/service code: returns the pseudo-DIN, activity label, rule, service code, service type, tariff, coverage (LAM, RGAM, RAMQ, PFSS), the related fee-schedule act, and matching RAMQ exception codes (ramqExceptionCodes / ps:RamqCodeEntry) when present. Automatically curated; not human verified — confirm the tariff and conditions in the current Manuel des pharmaciens before billing.",
+    description: "Look up a Quebec billing item by pseudo-DIN or by label/rule/service code: returns the pseudo-DIN, activity label, rule, service code, service type, tariff, coverage (LAM, RGAM, RAMQ, PFSS), the related fee-schedule act, and matching RAMQ exception codes (ramqExceptionCodes / ps:RamqCodeEntry) when present. Source-backed reference (automated multi-stage QA) — pharmacist must confirm the tariff and conditions in the current Manuel des pharmaciens before billing.",
     inputSchema: {
       pseudoDin: z.string().regex(/^\d{5,10}$/).optional(),
       query: z.string().max(200).optional(),
@@ -583,7 +584,7 @@ function mountTools(server, {
   }, async (input) => readCatalog(() => lookupBillingCode(input)));
 
   server.registerTool("list_practice_questions", {
-    description: "List or search the Order's practice questions (competency self-assessment, pre-prescription clinical evaluation, common health problems, erectile dysfunction, ear pain referral, obesity, health promotion and screening) with answers, key points, related activities, and citations. Automatically curated; not human verified.",
+    description: "List or search the Order's practice questions (competency self-assessment, pre-prescription clinical evaluation, common health problems, erectile dysfunction, ear pain referral, obesity, health promotion and screening) with answers, key points, related activities, and citations. Source-backed reference (automated multi-stage QA); pharmacist verification required at point of care.",
     inputSchema: {
       query: z.string().max(300).optional(),
       activityId: z.string().max(120).optional(),
@@ -594,7 +595,7 @@ function mountTools(server, {
   }, async (input) => readCatalog(() => listPracticeQuestions(input)));
 
   server.registerTool("get_practice_question", {
-    description: "Retrieve one practice question with its answer, key points, related activities, and the Order's citations. Automatically curated; not human verified. Guidance does not replace the pharmacist's judgement in a specific situation.",
+    description: "Retrieve one practice question with its answer, key points, related activities, and the Order's citations. Source-backed reference (automated multi-stage QA); guidance does not replace the pharmacist's judgement at point of care.",
     inputSchema: {
       id: z.string().min(2).max(200),
       language: z.enum(["fr", "en"]).optional(),
@@ -602,7 +603,7 @@ function mountTools(server, {
   }, async (input) => readCatalog(async () => (await getPracticeQuestion(input.id, input)) || { error: "Practice question not found", id: input.id }));
 
   server.registerTool("list_clinical_evidence", {
-    description: "List or search clean-room clinical evidence items (Rule 32 chronic diseases, Bill 67 minor ailments, deprescribing algorithms, UBC Therapeutics Letters, Choosing Wisely, INESSS GUO/PMN, PHAC/PIQ vaccination & STI guidance, Pharmactuel/OPQ Bill 67 scope, CPS pediatrics) with conditions, medications, freshness TTL, and related billing acts. Automatically curated; not human verified.",
+    description: "List or search clean-room clinical evidence items (Rule 32 chronic diseases, Bill 67 minor ailments, deprescribing algorithms, UBC Therapeutics Letters, Choosing Wisely, INESSS GUO/PMN, PHAC/PIQ vaccination & STI guidance, Pharmactuel/OPQ Bill 67 scope, CPS pediatrics) with conditions, medications, freshness TTL, and related billing acts. Source-backed clinical reference (automated multi-stage QA); pharmacist verification required at point of care.",
     inputSchema: {
       query: z.string().max(300).optional(),
       sourceId: z.string().max(120).optional(),
@@ -626,7 +627,7 @@ function mountTools(server, {
   }, async (input) => readCatalog(() => listClinicalEvidence(input)));
 
   server.registerTool("get_clinical_evidence", {
-    description: "Retrieve one clean-room clinical evidence item by identifier with structured bilingual clinical takeaways, related protocol and billing act IDs, freshness TTL/stale status, optional short provenance quote, and verified citations (URL/PMID/DOI). Automatically curated; not human verified.",
+    description: "Retrieve one clean-room clinical evidence item by identifier with structured bilingual clinical takeaways, related protocol and billing act IDs, freshness TTL/stale status, optional short provenance quote, and verified citations (URL/PMID/DOI). Source-backed clinical reference (automated multi-stage QA); pharmacist verification required at point of care.",
     inputSchema: {
       id: z.string().min(2).max(200),
       language: z.enum(["fr", "en"]).optional(),
@@ -634,7 +635,7 @@ function mountTools(server, {
   }, async (input) => readCatalog(async () => (await getClinicalEvidence(input.id, input)) || { error: "Clinical evidence item not found", id: input.id }));
 
   server.registerTool("lookup_drug_reference", {
-    description: "Look up Bill 67 / chronic retail drug reference facts by INN, query, id, or protocolId: Health Canada DPD sample DINs, therapeutic class, boxed warnings, contraindications, renal/hepatic dosing, key interactions, pregnancy/lactation guidance, and official CA/US citations. Automatically curated; not human verified.",
+    description: "Look up Bill 67 / chronic retail drug reference facts by INN, query, id, or protocolId: Health Canada DPD sample DINs, therapeutic class, boxed warnings, contraindications, renal/hepatic dosing, key interactions, pregnancy/lactation guidance, and official CA/US citations. Source-backed clinical reference (automated multi-stage QA); pharmacist verification required at point of care.",
     inputSchema: {
       id: z.string().max(200).optional(),
       inn: z.string().max(160).optional(),
@@ -646,7 +647,7 @@ function mountTools(server, {
   }, async (input) => readCatalog(() => lookupDrugReference(input)));
 
   server.registerTool("lookup_travel_destination", {
-    description: "Look up country-specific Santé-voyage travel health profiles by ISO2 code, country name, query, malaria risk level, Yellow Fever requirement, or popular Quebec destination flag: recommended/required vaccines, malaria prophylaxis guidance, altitude risk, vector-borne risks, traveler's diarrhea risk, and GAC/PHAC/CDC citations. Automatically curated; not human verified.",
+    description: "Look up country-specific Santé-voyage travel health profiles by ISO2 code, country name, query, malaria risk level, Yellow Fever requirement, or popular Quebec destination flag: recommended/required vaccines, malaria prophylaxis guidance, altitude risk, vector-borne risks, traveler's diarrhea risk, and GAC/PHAC/CDC citations. Source-backed clinical reference (automated multi-stage QA); pharmacist verification required at point of care.",
     inputSchema: {
       iso2: z.string().max(8).optional(),
       country: z.string().max(160).optional(),
@@ -660,7 +661,7 @@ function mountTools(server, {
   }, async (input) => readCatalog(() => lookupTravelDestination(input)));
 
   server.registerTool("lookup_piq_vaccine", {
-    description: "Look up official Quebec MSSS Protocole d'immunisation du Québec (PIQ) vaccine, immunoglobulin, and monoclonal antibody monographs by id, piqCode, query, commercial brand, Quebec coverage code (G=Gratuite/free, R=Recommandée, A=Autorisée), category, or freeOnly flag: indications, dosing schedules, routes, minimum intervals, contraindications, pregnancy/lactation, and PIQ citations. Automatically curated; not human verified.",
+    description: "Look up official Quebec MSSS Protocole d'immunisation du Québec (PIQ) vaccine, immunoglobulin, and monoclonal antibody monographs by id, piqCode, query, commercial brand, Quebec coverage code (G=Gratuite/free, R=Recommandée, A=Autorisée), category, or freeOnly flag: indications, dosing schedules, routes, minimum intervals, contraindications, pregnancy/lactation, and PIQ citations. Source-backed clinical reference (automated multi-stage QA); pharmacist verification required at point of care.",
     inputSchema: {
       id: z.string().max(200).optional(),
       piqCode: z.string().max(60).optional(),
@@ -682,7 +683,7 @@ function mountTools(server, {
   }, async (input) => readCatalog(() => lookupPiqVaccine(input)));
 
   server.registerTool("lookup_lab_interval", {
-    description: "Look up Quebec SI laboratory reference intervals, therapeutic targets, and narrow-therapeutic-index TDM targets (lithium, digoxin, vancomycin, phenytoin, carbamazepine, valproic acid, theophylline), including critical 911/811 panic thresholds, conventional-unit conversion factors, and preanalytical sampling guidance. Automatically curated; not human verified. Zero patient-identifying data.",
+    description: "Look up Quebec SI laboratory reference intervals, therapeutic targets, and narrow-therapeutic-index TDM targets (lithium, digoxin, vancomycin, phenytoin, carbamazepine, valproic acid, theophylline), including critical 911/811 panic thresholds, conventional-unit conversion factors, and preanalytical sampling guidance. Source-backed clinical reference (automated multi-stage QA); pharmacist verification required at point of care. Zero patient-identifying data.",
     inputSchema: {
       id: z.string().max(200).optional(),
       analyteCode: z.string().max(48).optional(),
@@ -696,7 +697,7 @@ function mountTools(server, {
   }, async (input) => readCatalog(() => lookupLabInterval(input)));
 
   server.registerTool("lookup_lab_requisition", {
-    description: "Look up official Quebec OPTiLAB Montreal-CHUM laboratory requisitions (CHUM-106620 V13 outpatient chemistry/hematology/molecular/serology & CHUM-251350 V7 microbiology), test checkboxes, lab codes (e.g. CGU, CURI, CMYCO, HPYLO, VAGI, MALU, PROCR, HYPE2), collection tubes/media, reflex/fasting rules, pharmacist ordering scope, and structured pharmacist follow-up monitoring panels. Automatically curated; not human verified. Zero patient-identifying data.",
+    description: "Look up official Quebec OPTiLAB Montreal-CHUM laboratory requisitions (CHUM-106620 V13 outpatient chemistry/hematology/molecular/serology & CHUM-251350 V7 microbiology), test checkboxes, lab codes (e.g. CGU, CURI, CMYCO, HPYLO, VAGI, MALU, PROCR, HYPE2), collection tubes/media, reflex/fasting rules, pharmacist ordering scope, and structured pharmacist follow-up monitoring panels. Source-backed clinical reference (automated multi-stage QA); pharmacist verification required at point of care. Zero patient-identifying data.",
     inputSchema: {
       id: z.string().max(200).optional(),
       labCode: z.string().max(16).optional(),
@@ -714,7 +715,7 @@ function mountTools(server, {
   }, async (input) => readCatalog(() => lookupLabRequisition(input)));
 
   server.registerTool("lookup_drug_interaction", {
-    description: "Look up high-risk Quebec retail drug-drug, drug-food, drug-NHP, and drug-cannabis interaction pairs (anticoagulants/DOACs, Paxlovid/nirmatrelvir-ritonavir with Health Canada renal & washout rules, RAASi triple whammy/hyperkalemia, NTI drugs, serotonergic/QT including domperidone/citalopram/escitalopram/hydroxyzine Canadian limits, CYP retail pairs, absorption/chelation, St. John's wort/grapefruit/vitamin K/CBD-THC). Supports symmetric (drugA, drugB) lookup. Automatically curated; not human verified. Emergency: 911 / Info-Santé 811. Zero patient-identifying data.",
+    description: "Look up high-risk Quebec retail drug-drug, drug-food, drug-NHP, and drug-cannabis interaction pairs (anticoagulants/DOACs, Paxlovid/nirmatrelvir-ritonavir with Health Canada renal & washout rules, RAASi triple whammy/hyperkalemia, NTI drugs, serotonergic/QT including domperidone/citalopram/escitalopram/hydroxyzine Canadian limits, CYP retail pairs, absorption/chelation, St. John's wort/grapefruit/vitamin K/CBD-THC). Supports symmetric (drugA, drugB) lookup. Source-backed clinical reference (automated multi-stage QA); pharmacist verification required at point of care. Emergency: 911 / Info-Santé 811. Zero patient-identifying data.",
     inputSchema: {
       id: z.string().max(200).optional(),
       drug: z.string().max(120).optional(),
@@ -731,7 +732,7 @@ function mountTools(server, {
   }, async (input) => readCatalog(() => lookupDrugInteraction(input)));
 
   server.registerTool("lookup_lactation_pregnancy", {
-    description: "Look up retail breastfeeding (NIH LactMed) and pregnancy/teratogenicity safety profiles with Canadian INNs, Health Canada vs US FDA reconciliations (NSAIDs > 28 wk vs 30 wk excluding ASA 81 mg, domperidone 2015 & 2023 SSRs, ulipristal 1 wk vs 24 h, statins, Paxlovid), RID, milk-supply effects, infant 911/811 monitoring, and safer Canadian alternatives. Note: teratogenOnly filters structural teratogens (teratogenicityFlag: true); to screen ALL pregnancy contraindications (including DOACs, statins, and live vaccines), filter by pregnancyRiskCategory: \"contraindicated-teratogen\". Automatically curated; not human verified. Zero PHI.",
+    description: "Look up retail breastfeeding (NIH LactMed) and pregnancy/teratogenicity safety profiles with Canadian INNs, Health Canada vs US FDA reconciliations (NSAIDs > 28 wk vs 30 wk excluding ASA 81 mg, domperidone 2015 & 2023 SSRs, ulipristal 1 wk vs 24 h, statins, Paxlovid), RID, milk-supply effects, infant 911/811 monitoring, and safer Canadian alternatives. Note: teratogenOnly filters structural teratogens (teratogenicityFlag: true); to screen ALL pregnancy contraindications (including DOACs, statins, and live vaccines), filter by pregnancyRiskCategory: \"contraindicated-teratogen\". Source-backed clinical reference (automated multi-stage QA); pharmacist verification required at point of care. Zero PHI.",
     inputSchema: {
       id: z.string().max(200).optional(),
       drug: z.string().max(120).optional(),
@@ -748,7 +749,7 @@ function mountTools(server, {
   }, async (input) => readCatalog(() => lookupLactationPregnancy(input)));
 
   server.registerTool("lookup_pediatric_dosing", {
-    description: "Look up Quebec retail pediatric weight-based dosing references, Canadian liquid concentration traps (acetaminophen 80 mg/mL vs 160 mg/5 mL, ibuprofen 40 mg/mL vs 100 mg/5 mL, Clavulin 4:1/7:1 vs US 14:1, Pediapred 5 mg/5 mL, Vitamin D3 400 IU/drop vs /mL), reconstituted antibiotic BUD & storage (DO NOT REFRIGERATE clarithromycin/clindamycin/Pediapred), and hard pediatric exclusions. Documentation only — NOT a calculator. 911 / Info-Santé 811 / CAPQ 1-800-463-5060. Automatically curated; not human verified.",
+    description: "Look up Quebec retail pediatric weight-based dosing references, Canadian liquid concentration traps (acetaminophen 80 mg/mL vs 160 mg/5 mL, ibuprofen 40 mg/mL vs 100 mg/5 mL, Clavulin 4:1/7:1 vs US 14:1, Pediapred 5 mg/5 mL, Vitamin D3 400 IU/drop vs /mL), reconstituted antibiotic BUD & storage (DO NOT REFRIGERATE clarithromycin/clindamycin/Pediapred), and hard pediatric exclusions. Documentation only — NOT a calculator. 911 / Info-Santé 811 / CAPQ 1-800-463-5060. Source-backed clinical reference (automated multi-stage QA); pharmacist verification required at point of care.",
     inputSchema: {
       id: z.string().max(200).optional(),
       drug: z.string().max(120).optional(),
@@ -763,7 +764,7 @@ function mountTools(server, {
   }, async (input) => readCatalog(() => lookupPediatricDosing(input)));
 
   server.registerTool("lookup_renal_hepatic_dosing", {
-    description: "Look up structured Quebec retail renal (Cockcroft-Gault CrCl vs eGFR) & hepatic (Child-Pugh A/B/C) dosing thresholds (53 drugs incl. DOACs, Paxlovid, metformin, SGLT2i, finerenone, baclofen, sotalol, atenolol, sitagliptin, glyburide/gliclazide, acetaminophen 2,000 mg/d cirrhosis cap, domperidone Child-Pugh B/C CI) and all 7 SADMANS sick-day classes (hold/restart, basal insulin continuity, HF >= 2 kg/48 h weight caveat, SGLT2i euglycemic DKA ketones & >= 3 d pre-op hold). Documentation only — NOT an automated dosing calculator. 911 / Info-Santé 811. Automatically curated; not human verified.",
+    description: "Look up structured Quebec retail renal (Cockcroft-Gault CrCl vs eGFR) & hepatic (Child-Pugh A/B/C) dosing thresholds (53 drugs incl. DOACs, Paxlovid, metformin, SGLT2i, finerenone, baclofen, sotalol, atenolol, sitagliptin, glyburide/gliclazide, acetaminophen 2,000 mg/d cirrhosis cap, domperidone Child-Pugh B/C CI) and all 7 SADMANS sick-day classes (hold/restart, basal insulin continuity, HF >= 2 kg/48 h weight caveat, SGLT2i euglycemic DKA ketones & >= 3 d pre-op hold). Documentation only — NOT an automated dosing calculator. 911 / Info-Santé 811. Source-backed clinical reference (automated multi-stage QA); pharmacist verification required at point of care.",
     inputSchema: {
       id: z.string().max(200).optional(),
       drug: z.string().max(120).optional(),
@@ -780,7 +781,7 @@ function mountTools(server, {
   }, async (input) => readCatalog(() => lookupRenalHepaticDosing(input)));
 
   server.registerTool("lookup_counter_matrix", {
-    description: "Look up Wave 3A retail-counter practical reference matrices: Do-Not-Crush / enteral-tube safety (50 Quebec oral solids), non-pediatric opened-product BUD & stability (36 adult items), inhaler device technique (8 live Canadian platforms + Asmanex Twisthaler unmarketed flag), and Canadian topical corticosteroid potency ladder (Classes I-VII) with Long & Finlay 1991 FTU chart. Documentation only. 911 / Info-Santé 811 / CAPQ. Automatically curated; not human verified.",
+    description: "Look up Wave 3A retail-counter practical reference matrices: Do-Not-Crush / enteral-tube safety (50 Quebec oral solids), non-pediatric opened-product BUD & stability (36 adult items), inhaler device technique (8 live Canadian platforms + Asmanex Twisthaler unmarketed flag), and Canadian topical corticosteroid potency ladder (Classes I-VII) with Long & Finlay 1991 FTU chart. Documentation only. 911 / Info-Santé 811 / CAPQ. Source-backed clinical reference (automated multi-stage QA); pharmacist verification required at point of care.",
     inputSchema: {
       id: z.string().max(200).optional(),
       matrixKind: z.enum(["do-not-crush", "opened-product-bud", "inhaler-device", "topical-steroid-ftu"]).optional(),
@@ -792,7 +793,7 @@ function mountTools(server, {
   }, async (input) => readCatalog(() => lookupCounterMatrix(input)));
 
   server.registerTool("lookup_safety_alerts", {
-    description: "Look up active Health Canada pharmacy recalls and safety alerts (OGL-Canada v2.0 from recalls-rappels.canada.ca) by alert id, NID, query, medication INN, 8-digit DIN, category, or recallClass (Type I/II/III). Automatically curated; not human verified. Verify lots/DINs against official Health Canada notices at use time. Zero patient data.",
+    description: "Look up active Health Canada pharmacy recalls and safety alerts (OGL-Canada v2.0 from recalls-rappels.canada.ca) by alert id, NID, query, medication INN, 8-digit DIN, category, or recallClass (Type I/II/III). Source-backed reference (automated multi-stage QA); pharmacist must verify lots/DINs against official Health Canada notices at point of care. Zero patient data.",
     inputSchema: {
       id: z.string().max(200).optional(),
       nid: z.string().max(20).optional(),
@@ -824,7 +825,7 @@ function mountTools(server, {
   }, async (input) => readCatalog(() => lookupPracticeNotes(input)));
 
   server.registerTool("list_decision_trees", {
-    description: "List structured Bill 67 / RAMQ clinical billing decision trees in the pharmasoins DKG context graph (Règles 30, 31, 32, 38, 10 and cessation pathways). Decision-tree data is automatically curated; not human verified and requires pharmacist verification at use time. Zero patient data.",
+    description: "List structured Bill 67 / RAMQ clinical billing decision trees in the pharmasoins DKG context graph (Règles 30, 31, 32, 38, 10 and cessation pathways). Source-backed clinical reference (automated multi-stage QA); pharmacist verification required at point of care. Zero patient data.",
     inputSchema: {
       limit: z.number().int().min(1).max(50).optional(),
       offset: z.number().int().min(0).max(5000).optional(),
@@ -833,7 +834,7 @@ function mountTools(server, {
   }, async (input) => readCatalog(() => listDecisionTrees(input)));
 
   server.registerTool("get_decision_tree", {
-    description: "Retrieve one complete Bill 67 / RAMQ billing decision tree by identifier (regle-30, regle-31, chronique-38-32-10, regle-38-cessation) from the pharmasoins DKG context graph (decision nodes, outcomes, compact steps, non-cumulation rules, official citations). Automatically curated; not human verified.",
+    description: "Retrieve one complete Bill 67 / RAMQ billing decision tree by identifier (regle-30, regle-31, chronique-38-32-10, regle-38-cessation) from the pharmasoins DKG context graph (decision nodes, outcomes, compact steps, non-cumulation rules, official citations). Source-backed clinical reference (automated multi-stage QA); pharmacist verification required at point of care.",
     inputSchema: {
       id: z.string().min(2).max(200),
       language: z.enum(["fr", "en"]).optional(),
@@ -841,7 +842,7 @@ function mountTools(server, {
   }, async (input) => readCatalog(async () => (await getDecisionTree(input.id, input)) || { error: "Decision tree not found", id: input.id }));
 
   server.registerTool("semantic_clinical_search", {
-    description: "Perform bilingual French/English clinical semantic search across Pharmasoins DKG protocols (symptoms, motifs, medications, PL-67 eligibility, red flags, therapeutic options), clinical practice guidelines (matchedGuidelines), clean-room clinical evidence (matchedClinicalEvidence), retail/travel drug references (matchedDrugReferences), country travel-health profiles (matchedTravelDestinations), Quebec PIQ vaccines & immunoglobulins (matchedPiqVaccines), Quebec SI lab reference intervals & TDM targets (matchedLabIntervals), OPTiLAB CHUM lab requisition forms & follow-up panels (matchedLabRequisitions), high-risk retail drug/food/NHP/cannabis interactions (matchedDrugInteractions), active Health Canada pharmacy recalls & safety alerts (matchedSafetyAlerts), isolated `practice-notes` anecdotal field notes (matchedPracticeNotes), Bill 67 / RAMQ billing decision trees (matchedDecisionTrees), and reference catalog. Material is automatically curated (and practice notes are unverified anecdotes); requires pharmacist verification at use time. Never accepts patient-identifying information.",
+    description: "Perform bilingual French/English clinical semantic search across Pharmasoins DKG protocols (symptoms, motifs, medications, PL-67 eligibility, red flags, therapeutic options), clinical practice guidelines (matchedGuidelines), clean-room clinical evidence (matchedClinicalEvidence), retail/travel drug references (matchedDrugReferences), country travel-health profiles (matchedTravelDestinations), Quebec PIQ vaccines & immunoglobulins (matchedPiqVaccines), Quebec SI lab reference intervals & TDM targets (matchedLabIntervals), OPTiLAB CHUM lab requisition forms & follow-up panels (matchedLabRequisitions), high-risk retail drug/food/NHP/cannabis interactions (matchedDrugInteractions), active Health Canada pharmacy recalls & safety alerts (matchedSafetyAlerts), isolated `practice-notes` anecdotal field notes (matchedPracticeNotes), Bill 67 / RAMQ billing decision trees (matchedDecisionTrees), and reference catalog. Source-backed clinical reference (automated multi-stage QA; practice notes are anecdotal peer notes); pharmacist verification required at point of care. Never accepts patient-identifying information.",
     inputSchema: {
       query: z.string().max(600).optional(),
       motifs: z.array(z.string().max(120)).max(20).optional(),
@@ -2110,7 +2111,22 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   app.listen(PORT, HOST, () => {
     console.log(`pharmasoins mcp ${HOST}:${PORT} graph ${pharmasoinsGraphId()} legacyArchive=${GRAPH_ID} publicRead=${publicReadEnabled()}`);
     if (process.env.PHARMASOINS_WARM_CACHE !== "false") {
-      warmPharmasoinsGraphCache({ language: "fr" }).catch(() => {});
+      const snapPath = process.env.PHARMASOINS_SWM_SNAPSHOT_PATH;
+      let hydrated = false;
+      if (snapPath) {
+        try {
+          const res = hydratePharmasoinsGraphFromSnapshot(snapPath);
+          if (res?.ok) {
+            hydrated = true;
+            console.log(`[mcp] hydrated SWM snapshot (${res.indexEntriesLoaded} indexes, ${res.detailEntriesLoaded} details) in ${res.elapsedMs} ms`);
+          }
+        } catch {
+          hydrated = false;
+        }
+      }
+      if (!hydrated) {
+        warmPharmasoinsGraphCache({ language: "fr" }).catch(() => {});
+      }
     }
   });
 }

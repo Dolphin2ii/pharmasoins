@@ -63,7 +63,12 @@ test('Wave 3C Track 2 evidence packs pass schema validation, brand hygiene, 911/
 
     for (const item of doc.items) {
       assert.equal(item.retrievedAt, '2026-12-25', `${rel}:${item.id}`);
-      assert.ok(item.sourceQuote && item.sourceQuote.length >= 12, `${rel}:${item.id} needs sourceQuote`);
+      const isCiteOnlySociety = /society terms apply/i.test(String(item.licence || ''));
+      if (isCiteOnlySociety) {
+        assert.ok(item.sourceQuote === null || item.sourceQuote.length >= 12, `${rel}:${item.id} invalid sourceQuote`);
+      } else {
+        assert.ok(item.sourceQuote && item.sourceQuote.length >= 12, `${rel}:${item.id} needs sourceQuote`);
+      }
       for (const pid of item.relatedProtocolIds ?? []) {
         assert.equal(conditionIds.has(pid), true, `${rel}:${item.id} unknown protocol ${pid}`);
       }

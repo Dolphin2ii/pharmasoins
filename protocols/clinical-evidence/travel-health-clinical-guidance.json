@@ -218,7 +218,7 @@
       "retrievedAt": "2026-12-10",
       "ttlDays": 180,
       "licence": "OPQ public information — short quotation",
-      "sourceQuote": "Prévenir certains problèmes de santé ou répondre à des besoins particuliers, par exemple en matière de santé-voyage, de contraception d’urgence ou de nausées pendant la grossesse.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "opq-role-pharmacien-2026",

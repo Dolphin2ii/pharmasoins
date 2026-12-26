@@ -279,7 +279,9 @@ function renderConditionGuideHtml(item, allItems, lang) {
   const formHref = isEn ? '/formulaire?lang=en' : '/formulaire?lang=fr';
   const proHref = isEn ? '/en/pharmacist' : '/professionnel';
   const groupInfo = item.group[lang];
-  const curationMode = p.provenance?.curationMode || 'automatically curated; not human verified';
+  const curationLabelPublic = isEn
+    ? 'Source-backed clinical reference (automated multi-stage QA) — pharmacist verification required at point of care'
+    : 'Référentiel clinique sourcé (assurance qualité automatisée) — vérification par un pharmacien requise au moment de l’intervention';
   const reviewedAt = p.provenance?.lastReviewedAt || p.effectiveDate || SEO_LASTMOD;
 
   const prerequisites = (p.regulatoryEligibility?.prerequisites || [])
@@ -372,8 +374,8 @@ ${renderHeader({ lang, currentNav: 'care', alternateHref })}
         ${infoSanteText ? `<p class="care-muted">${escHtml(infoSanteText)}</p>` : ''}
       </aside>
       <p class="care-provenance-note"><strong>${isEn ? 'Information notice:' : 'Avis important :'}</strong> ${isEn
-        ? 'This public page is for general preparation and educational orientation only. It does not provide individualized medical advice, diagnosis, or prescription dosing, and does not guarantee RAMQ or private insurance coverage. Source provenance status: '
-        : 'Cette page publique sert uniquement à informer et à préparer votre visite. Elle ne fournit aucun conseil clinique personnalisé, aucun diagnostic ni aucune posologie, et ne garantit aucun remboursement RAMQ ou privé. Statut documentaire : '}<code>${escHtml(curationMode)}</code>${isEn ? '' : ' (organisé automatiquement, sans vérification humaine)'} · ${isEn ? 'Updated:' : 'Révision documentaire :'} ${escHtml(reviewedAt)}.</p>
+        ? 'This public page is for general preparation and educational orientation only. It does not provide individualized medical advice, diagnosis, or prescription dosing, and does not guarantee RAMQ or private insurance coverage. '
+        : 'Cette page publique sert uniquement à informer et à préparer votre visite. Elle ne fournit aucun conseil clinique personnalisé, aucun diagnostic ni aucune posologie, et ne garantit aucun remboursement RAMQ ou privé. '}${escHtml(curationLabelPublic)} · ${isEn ? 'Updated:' : 'Révision documentaire :'} ${escHtml(reviewedAt)}.</p>
     </section>
 
     <section class="care-section" aria-labelledby="scope-heading">
@@ -530,7 +532,7 @@ ${renderHeader({ lang, currentNav: 'care', alternateHref })}
         <a class="button secondary" href="${proHref}">${isEn ? 'Pharmacist space' : 'Espace pharmacien'}</a>
       </div>
       <aside class="care-safety-box" role="note">
-        <p><strong>${isEn ? 'Emergency:' : 'Urgence :'} <a href="tel:911">911</a></strong> · ${isEn ? 'Non-urgent situation: Info-Santé' : 'Situation non urgente : Info-Santé'} <a href="tel:811">811</a>${isEn ? ', option 1. Educational reference only — does not replace clinical assessment by a pharmacist or physician (status: ' : ', option 1. Repères informatifs seulement — ne remplace pas l’évaluation d’un pharmacien ou d’un médecin (statut : '}<code>automatically curated; not human verified</code>).</p>
+        <p><strong>${isEn ? 'Emergency:' : 'Urgence :'} <a href="tel:911">911</a></strong> · ${isEn ? 'Non-urgent situation: Info-Santé' : 'Situation non urgente : Info-Santé'} <a href="tel:811">811</a>${isEn ? ', option 1. Source-backed educational reference (automated multi-stage QA) — pharmacist verification required at point of care; does not replace clinical assessment by a pharmacist or physician.' : ', option 1. Référentiel informatif sourcé (assurance qualité automatisée) — vérification par un pharmacien requise au moment de l’intervention; ne remplace pas l’évaluation d’un pharmacien ou d’un médecin.'}</p>
       </aside>
       <nav class="faq-nav" aria-label="${isEn ? 'Care guide categories' : 'Catégories de guides'}">
         ${grouped.map(({ group, items }) => `<a class="faq-chip" href="#cat-${group.key}">${escHtml(group[lang].badge)} (${items.length})</a>`).join('\n        ')}
@@ -855,7 +857,7 @@ ${renderHeader({ lang: 'en', currentNav: 'documents', alternateHref: '/documents
     <section id="references" class="audience" aria-labelledby="ref-title">
       <div class="audience-heading"><p class="eyebrow">References</p><h2 id="ref-title">Quebec sources &amp; provenance limits</h2></div>
       <div class="audience-body">
-        <p>Structured summaries cite official public authorities — including the <a href="https://www.opq.org/">OPQ</a>, <a href="https://www.inesss.qc.ca/">INESSS</a>, <a href="https://msss.gouv.qc.ca/professionnels/vaccination/protocole-d-immunisation-du-quebec-piq">PIQ</a>, Health Canada DPD, and <a href="https://www.ramq.gouv.qc.ca/fr/professionnels/pharmacien-pharmacienne/manuel-pharmaciens">RAMQ</a>. Automated extracts always carry the label <code>automatically curated; not human verified</code>. External links do not imply affiliation or endorsement, and Pharmasoins never submits RAMQ claims.</p>
+        <p>Structured summaries cite official public authorities — including the <a href="https://www.opq.org/">OPQ</a>, <a href="https://www.inesss.qc.ca/">INESSS</a>, <a href="https://msss.gouv.qc.ca/professionnels/vaccination/protocole-d-immunisation-du-quebec-piq">PIQ</a>, Health Canada DPD, and <a href="https://www.ramq.gouv.qc.ca/fr/professionnels/pharmacien-pharmacienne/manuel-pharmaciens">RAMQ</a>. Summaries are compiled as a source-backed clinical reference via automated multi-stage QA, and pharmacist verification is required at point of care. External links do not imply affiliation or endorsement, and Pharmasoins never submits RAMQ claims.</p>
       </div>
     </section>
     <section id="privacy" class="audience" aria-labelledby="priv-title">

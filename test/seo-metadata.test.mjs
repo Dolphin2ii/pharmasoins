@@ -170,7 +170,7 @@ test('generated bilingual care guides (/soins/*, /en/care/*) and /en/ mirrors ob
       if ((rel.startsWith('soins/') || rel.startsWith('en/care/')) && !rel.endsWith('index.html')) {
         assert.match(html, /href="tel:911"/, `${rel} includes 911 emergency link`);
         assert.match(html, /href="tel:811"/, `${rel} includes 811 Info-Santé link`);
-        assert.match(html, /automatically curated; not human verified/, `${rel} preserves provenance label`);
+        assert.match(html, /pharmacist verification required at point of care|vérification par un pharmacien requise au moment de l’intervention/, `${rel} preserves point-of-care pharmacist verification notice`);
         assert.doesNotMatch(html, /100 mg PO BID|50 mg\/kg\/jour|500 mg PO BID|therapeuticOptions/i, `${rel} omits Rx dosing regimens from public consumer pages`);
       }
     }

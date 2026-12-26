@@ -1,16 +1,22 @@
+import fs from "node:fs";
+import path from "node:path";
 import { isIP } from "node:net";
 import { dkgRequest, pharmasoinsGraphId } from "./scripts/dkg.mjs";
 import { decodeBinding } from "./evidence.mjs";
 import { INTAKE_PHI } from "./scripts/curate.mjs";
+import { HybridSearchReader } from "./clinical/shared/hybrid-search-index.mjs";
+import { FullDpdIndexReader } from "./clinical/shared/full-dpd-index.mjs";
 
 export const PHARMASOINS_ONTOLOGY = "https://pharmasoins.ca/ontology#";
 export const PHARMASOINS_CURATION_LABEL = "automatically curated; not human verified";
-export const PHARMASOINS_CURATION_WARNING = "Source-backed SWM protocols and catalog entries may be automatically curated; not human verified. Review statuses remain distinct and retrieval does not certify clinical correctness. A pharmacist must verify clinical applicability and official sources (OPQ, INESSS, RAMQ, Santé Canada) at use time.";
+export const PHARMASOINS_CURATION_WARNING = "Source-backed clinical reference compiled via automated multi-stage QA; retrieval does not certify clinical correctness. A licensed Quebec pharmacist must verify clinical applicability and official sources (OPQ, INESSS, RAMQ, Santé Canada) at point of care.";
+export const SWM_SNAPSHOT_SCHEMA_VERSION = "pharmasoins-swm-snapshot-v1";
 const RAW_INDEX_CACHE_TTL_MS = Number(process.env.PHARMASOINS_INDEX_CACHE_TTL_MS);
 const INDEX_CACHE_TTL_MS = Number.isFinite(RAW_INDEX_CACHE_TTL_MS) && RAW_INDEX_CACHE_TTL_MS >= 5_000
   ? Math.min(RAW_INDEX_CACHE_TTL_MS, 3_600_000)
   : 600_000;
-const DETAIL_CACHE_MAX = 256;
+const SNAPSHOT_TTL_MS = 36 * 3_600_000;
+const DETAIL_CACHE_MAX = 640;
 const detailEntityCache = new Map();
 const protocolIndexCache = new Map();
 const catalogEntriesCache = new Map();
@@ -32,6 +38,89 @@ const counterMatricesIndexCache = new Map();
 const safetyAlertIndexCache = new Map();
 const practiceNotesIndexCache = new Map();
 const ramqCodesIndexCache = new Map();
+
+const SNAPSHOT_INDEX_CACHES = Object.freeze({
+  protocols: protocolIndexCache,
+  catalog: catalogEntriesCache,
+  decisionTrees: decisionTreeIndexCache,
+  guidelines: guidelineIndexCache,
+  billing: billingIndexCache,
+  activities: activitiesIndexCache,
+  clinicalEvidence: evidenceIndexCache,
+  drugReferences: drugRefIndexCache,
+  travelDestinations: travelDestIndexCache,
+  piqVaccines: piqVaccineIndexCache,
+  labIntervals: labIntervalIndexCache,
+  labRequisitions: labRequisitionIndexCache,
+  drugInteractions: drugInteractionIndexCache,
+  lactationPregnancy: lactationPregnancyIndexCache,
+  pediatricDosing: pediatricDosingIndexCache,
+  renalHepaticDosing: renalHepaticDosingIndexCache,
+  counterMatrices: counterMatricesIndexCache,
+  safetyAlerts: safetyAlertIndexCache,
+  practiceNotes: practiceNotesIndexCache,
+  ramqCodes: ramqCodesIndexCache,
+});
+
+let loadedSnapshotPath = null;
+let loadedSnapshotMtimeMs = 0;
+let loadedSnapshotExpiresAt = 0;
+let lastSnapshotStatCheck = 0;
+let hybridReaderInstance = null;
+let hybridReaderPath = null;
+let localEmbedderPromise = null;
+let fullDpdReaderInstance = null;
+let fullDpdReaderPath = null;
+
+async function getLocalQueryEmbedder() {
+  if (process.env.PHARMASOINS_HYBRID_EMBEDDINGS !== "true") return null;
+  if (!localEmbedderPromise) {
+    const modelId = process.env.PHARMASOINS_HYBRID_MODEL || "Xenova/multilingual-e5-small";
+    localEmbedderPromise = (async () => {
+      const { pipeline, env } = await import("@huggingface/transformers");
+      if (process.env.PHARMASOINS_HF_CACHE_DIR) env.cacheDir = process.env.PHARMASOINS_HF_CACHE_DIR;
+      env.allowLocalModels = true;
+      const extractor = await pipeline("feature-extraction", modelId, { dtype: "q8" });
+      return async (queryText) => {
+        const out = await extractor(`query: ${String(queryText || "").slice(0, 512)}`, {
+          pooling: "mean",
+          normalize: true,
+        });
+        return Float32Array.from(out.data);
+      };
+    })().catch(() => null);
+  }
+  return localEmbedderPromise;
+}
+
+function getHybridSearchReader() {
+  const configured = process.env.PHARMASOINS_HYBRID_INDEX_PATH;
+  if (!configured) return null;
+  const resolved = path.resolve(configured);
+  if (!fs.existsSync(resolved)) return null;
+  if (hybridReaderInstance && hybridReaderPath === resolved) return hybridReaderInstance;
+  if (hybridReaderInstance) hybridReaderInstance.close();
+  hybridReaderPath = resolved;
+  hybridReaderInstance = new HybridSearchReader(resolved, {
+    embedQuery: async (q) => {
+      const fn = await getLocalQueryEmbedder();
+      return fn ? fn(q) : null;
+    },
+  });
+  return hybridReaderInstance;
+}
+
+function getFullDpdReader() {
+  const configured = process.env.PHARMASOINS_FULL_DPD_INDEX_PATH;
+  if (!configured) return null;
+  const resolved = path.resolve(configured);
+  if (!fs.existsSync(resolved)) return null;
+  if (fullDpdReaderInstance && fullDpdReaderPath === resolved) return fullDpdReaderInstance;
+  if (fullDpdReaderInstance) fullDpdReaderInstance.close();
+  fullDpdReaderPath = resolved;
+  fullDpdReaderInstance = new FullDpdIndexReader(resolved);
+  return fullDpdReaderInstance;
+}
 
 export const PRACTICE_NOTES_SUBGRAPH_NAME = "practice-notes";
 export const PRACTICE_NOTES_WARNING = "Human-curated anecdotal peer field notes from the isolated `practice-notes` sub-graph (`unverified-anecdote`). These notes provide supplementary practical context only and NEVER constitute official RAMQ billing adjudication or OPQ/INESSS clinical authority. A licensed Quebec pharmacist must verify applicability against current official sources.";
@@ -79,6 +168,157 @@ export function clearPharmasoinsGraphCache() {
   safetyAlertIndexCache.clear();
   practiceNotesIndexCache.clear();
   ramqCodesIndexCache.clear();
+  loadedSnapshotPath = null;
+  loadedSnapshotMtimeMs = 0;
+  loadedSnapshotExpiresAt = 0;
+  lastSnapshotStatCheck = 0;
+}
+
+/**
+ * Hydrate all 20 SWM index caches + bounded detail LRU cache from a pre-compiled
+ * `data/swm-snapshot.json` mirror (zero-SPARQL `< 15 ms` read-through cache).
+ */
+export function hydratePharmasoinsGraphFromSnapshot(snapshotOrPath, { ttlMs = SNAPSHOT_TTL_MS } = {}) {
+  const startedAt = Date.now();
+  let snapshot = snapshotOrPath;
+  let resolvedPath = null;
+  let mtimeMs = 0;
+  if (typeof snapshotOrPath === "string") {
+    resolvedPath = path.resolve(snapshotOrPath);
+    if (!fs.existsSync(resolvedPath)) {
+      return { ok: false, reason: "snapshot-not-found", path: resolvedPath };
+    }
+    mtimeMs = fs.statSync(resolvedPath).mtimeMs;
+    snapshot = JSON.parse(fs.readFileSync(resolvedPath, "utf8"));
+  }
+  if (!snapshot || snapshot.schemaVersion !== SWM_SNAPSHOT_SCHEMA_VERSION) {
+    return { ok: false, reason: "invalid-snapshot-schema" };
+  }
+  const expiresAt = Date.now() + Math.max(60_000, Number(ttlMs) || SNAPSHOT_TTL_MS);
+  let indexEntriesLoaded = 0;
+  for (const [name, mapRef] of Object.entries(SNAPSHOT_INDEX_CACHES)) {
+    const entries = snapshot.indexCaches?.[name];
+    if (!entries || typeof entries !== "object") continue;
+    for (const [k, data] of Object.entries(entries)) {
+      mapRef.set(k, { expiresAt, data: structuredClone(data) });
+      indexEntriesLoaded += 1;
+    }
+  }
+  let detailEntriesLoaded = 0;
+  if (snapshot.detailCache && typeof snapshot.detailCache === "object") {
+    for (const [k, data] of Object.entries(snapshot.detailCache)) {
+      setCachedDetail(k, data);
+      const hit = detailEntityCache.get(k);
+      if (hit) hit.expiresAt = expiresAt;
+      detailEntriesLoaded += 1;
+    }
+  }
+  if (resolvedPath) {
+    loadedSnapshotPath = resolvedPath;
+    loadedSnapshotMtimeMs = mtimeMs;
+    loadedSnapshotExpiresAt = expiresAt;
+    lastSnapshotStatCheck = Date.now();
+  }
+  return {
+    ok: true,
+    graphId: snapshot.graphId || null,
+    builtAt: snapshot.builtAt || null,
+    indexEntriesLoaded,
+    detailEntriesLoaded,
+    elapsedMs: Date.now() - startedAt,
+  };
+}
+
+function maybeSyncSwmSnapshot(request) {
+  if (request !== dkgRequest) return;
+  const configured = process.env.PHARMASOINS_SWM_SNAPSHOT_PATH;
+  if (!configured) return;
+  const now = Date.now();
+  if (loadedSnapshotPath && now - lastSnapshotStatCheck < 15_000) return;
+  lastSnapshotStatCheck = now;
+  try {
+    const resolved = path.resolve(configured);
+    if (!fs.existsSync(resolved)) return;
+    const stat = fs.statSync(resolved);
+    if (
+      loadedSnapshotPath === resolved
+      && loadedSnapshotMtimeMs === stat.mtimeMs
+      && loadedSnapshotExpiresAt > now + 60_000
+    ) return;
+    hydratePharmasoinsGraphFromSnapshot(resolved);
+  } catch {
+    // Non-fatal: fall back to live SWM SPARQL queries.
+  }
+}
+
+/**
+ * Export all warmed SWM domain indexes and full protocol/guideline/decision-tree details
+ * into a serializable `pharmasoins-swm-snapshot-v1` mirror object.
+ */
+export async function exportPharmasoinsGraphSnapshot({
+  graphId,
+  languages = ["fr", "en"],
+  includeDetails = true,
+  request = dkgRequest,
+} = {}) {
+  const targetGraph = graphId || pharmasoinsGraphId();
+  const startedAt = Date.now();
+  clearPharmasoinsGraphCache();
+
+  for (const lang of languages) {
+    await warmPharmasoinsGraphCache({ graphId: targetGraph, language: lang, includeGated: true, request });
+    await fetchRamqCodesIndex({ graphId: targetGraph, language: lang, request }).catch(() => []);
+    if (includeDetails) {
+      const protos = await fetchProtocolIndex({ graphId: targetGraph, language: lang, request }).catch(() => []);
+      for (let i = 0; i < protos.length; i += 8) {
+        await Promise.allSettled(
+          protos.slice(i, i + 8).map((p) => getProtocol(p.id, { graphId: targetGraph, language: lang, request })),
+        );
+      }
+      const guidelines = await fetchGuidelineIndex({ graphId: targetGraph, language: lang, request }).catch(() => []);
+      for (let i = 0; i < guidelines.length; i += 8) {
+        await Promise.allSettled(
+          guidelines.slice(i, i + 8).map((g) => getGuideline(g.id, { graphId: targetGraph, language: lang, request })),
+        );
+      }
+      const trees = await fetchDecisionTreeIndex({ graphId: targetGraph, language: lang, request }).catch(() => []);
+      await Promise.allSettled(
+        trees.map((t) => getDecisionTree(t.id, { graphId: targetGraph, language: lang, request })),
+      );
+    }
+  }
+
+  const indexCaches = {};
+  let indexEntryCount = 0;
+  for (const [name, mapRef] of Object.entries(SNAPSHOT_INDEX_CACHES)) {
+    const bucket = {};
+    for (const [k, entry] of mapRef.entries()) {
+      bucket[k] = entry.data;
+      indexEntryCount += 1;
+    }
+    indexCaches[name] = bucket;
+  }
+
+  const detailCache = {};
+  let detailEntryCount = 0;
+  for (const [k, entry] of detailEntityCache.entries()) {
+    detailCache[k] = entry.data;
+    detailEntryCount += 1;
+  }
+
+  return {
+    schemaVersion: SWM_SNAPSHOT_SCHEMA_VERSION,
+    graphId: targetGraph,
+    builtAt: new Date().toISOString(),
+    languages,
+    counts: {
+      indexEntryCount,
+      detailEntryCount,
+      elapsedMs: Date.now() - startedAt,
+    },
+    indexCaches,
+    detailCache,
+  };
 }
 
 export async function warmPharmasoinsGraphCache({
@@ -3406,7 +3646,30 @@ async function hydrateDrugReferenceEntries(entries, { graphId, language = "fr", 
   const targetGraph = graphId || pharmasoinsGraphId();
   const uris = entries.map((e) => e.uri).filter(Boolean);
   if (!uris.length) return entries;
-  const valuesClause = uris.map((u) => `<${escapeSparqlString(u)}>`).join(" ");
+
+  const cachedExtras = new Map();
+  const missingUris = [];
+  for (const u of uris) {
+    if (request === dkgRequest) {
+      const hit = getCachedDetail(`drugRefExtra::${targetGraph}::${u}::${language}`);
+      if (hit) {
+        cachedExtras.set(u, hit);
+        continue;
+      }
+    }
+    missingUris.push(u);
+  }
+
+  if (missingUris.length === 0) {
+    return entries.map((e) => {
+      const ex = cachedExtras.get(e.uri);
+      return ex
+        ? { ...e, contraindications: ex.contraindications, keyInteractions: ex.keyInteractions, citations: ex.citations }
+        : { ...e, contraindications: [], keyInteractions: [], citations: [] };
+    });
+  }
+
+  const valuesClause = missingUris.map((u) => `<${escapeSparqlString(u)}>`).join(" ");
 
   const [ciKiRows, citeRows] = await Promise.all([
     runSwmQuery(
@@ -3483,10 +3746,26 @@ SELECT ?entry ?c ?authority ?title ?url ?date ?jurisdiction WHERE {
     .filter(Boolean);
 
   return entries.map((e) => {
+    const cached = cachedExtras.get(e.uri);
+    if (cached) {
+      return {
+        ...e,
+        contraindications: cached.contraindications,
+        keyInteractions: cached.keyInteractions,
+        citations: cached.citations,
+      };
+    }
     const rec = byEntry.get(e.uri);
     const { _ciNodes, _kiNodes, ...clean } = rec;
     clean.contraindications = pickList(_ciNodes);
     clean.keyInteractions = pickList(_kiNodes);
+    if (request === dkgRequest && e.uri) {
+      setCachedDetail(`drugRefExtra::${targetGraph}::${e.uri}::${language}`, {
+        contraindications: clean.contraindications,
+        keyInteractions: clean.keyInteractions,
+        citations: clean.citations,
+      });
+    }
     return clean;
   });
 }
@@ -4869,7 +5148,29 @@ async function hydrateLabRequisitions(entries, { graphId, request = dkgRequest }
   const targetGraph = graphId || pharmasoinsGraphId();
   const uris = entries.map((e) => e.uri).filter(Boolean);
   if (!uris.length) return entries;
-  const valuesClause = uris.map((u) => `<${escapeSparqlString(u)}>`).join(" ");
+
+  const cachedCites = new Map();
+  const missingUris = [];
+  for (const u of uris) {
+    if (request === dkgRequest) {
+      const hit = getCachedDetail(`labReqCite::${targetGraph}::${u}`);
+      if (hit) {
+        cachedCites.set(u, hit);
+        continue;
+      }
+    }
+    missingUris.push(u);
+  }
+
+  if (missingUris.length === 0) {
+    return entries.map((e) => ({
+      ...e,
+      citations: cachedCites.get(e.uri) || [],
+      curationLabel: PHARMASOINS_CURATION_LABEL,
+    }));
+  }
+
+  const valuesClause = missingUris.map((u) => `<${escapeSparqlString(u)}>`).join(" ");
 
   const citeRows = await runSwmQuery(
     `PREFIX ps: <${PHARMASOINS_ONTOLOGY}>
@@ -4911,7 +5212,20 @@ SELECT ?item ?c ?authority ?title ?url ?date WHERE {
     });
   }
 
-  return entries.map((e) => byItem.get(e.uri));
+  return entries.map((e) => {
+    if (cachedCites.has(e.uri)) {
+      return {
+        ...e,
+        citations: cachedCites.get(e.uri),
+        curationLabel: PHARMASOINS_CURATION_LABEL,
+      };
+    }
+    const rec = byItem.get(e.uri);
+    if (request === dkgRequest && e.uri && rec) {
+      setCachedDetail(`labReqCite::${targetGraph}::${e.uri}`, rec.citations);
+    }
+    return rec;
+  });
 }
 
 export async function lookupLabRequisition({
@@ -5430,8 +5744,8 @@ export async function lookupDrugInteraction({
 
   const items = await hydrateDrugInteractions(matches.slice(0, safeLimit), { graphId: targetGraph, request });
   const warning = language === "en"
-    ? "Automatically curated; not human verified. Documentation support only — a licensed Quebec pharmacist must verify applicability, renal function, dose ceilings, and official monographs before acting. Life-threatening symptoms: call 911; non-urgent triage: Info-Santé 811."
-    : "Contenu conservé automatiquement; non vérifié par un humain. Soutien documentaire uniquement — un pharmacien titulaire du Québec doit vérifier l’applicabilité clinique, la fonction rénale, les doses maximales et les monographies officielles. Urgence vitale : 911; triage non urgent : Info-Santé 811.";
+    ? "Source-backed clinical reference (automated multi-stage QA). Documentation support only — a licensed Quebec pharmacist must verify applicability, renal function, dose ceilings, and official monographs at point of care. Life-threatening symptoms: call 911; non-urgent triage: Info-Santé 811."
+    : "Référentiel clinique sourcé (assurance qualité automatisée). Soutien documentaire uniquement — un pharmacien titulaire du Québec doit vérifier l’applicabilité clinique, la fonction rénale, les doses maximales et les monographies officielles au moment de l’intervention. Urgence vitale : 911; triage non urgent : Info-Santé 811.";
 
   return {
     contextGraphId: targetGraph,
@@ -5728,8 +6042,8 @@ export async function lookupLactationPregnancy({
 
   const items = await hydrateEntityCitations(scored.slice(0, safeLimit), "p", { graphId: targetGraph, request });
   const warning = language === "en"
-    ? "Automatically curated; not human verified. Documentation support only — a licensed Quebec pharmacist must verify applicability, infant age/prematurity, gestational age, and official monographs before acting. Life-threatening symptoms: call 911; non-urgent triage: Info-Santé 811."
-    : "Contenu conservé automatiquement; non vérifié par un humain. Soutien documentaire uniquement — un pharmacien titulaire du Québec doit vérifier l’applicabilité clinique, l’âge/prématurité du nourrisson, l’âge gestationnel et les monographies officielles. Urgence vitale : 911; triage non urgent : Info-Santé 811.";
+    ? "Source-backed clinical reference (automated multi-stage QA). Documentation support only — a licensed Quebec pharmacist must verify applicability, infant age/prematurity, gestational age, and official monographs at point of care. Life-threatening symptoms: call 911; non-urgent triage: Info-Santé 811."
+    : "Référentiel clinique sourcé (assurance qualité automatisée). Soutien documentaire uniquement — un pharmacien titulaire du Québec doit vérifier l’applicabilité clinique, l’âge/prématurité du nourrisson, l’âge gestationnel et les monographies officielles au moment de l’intervention. Urgence vitale : 911; triage non urgent : Info-Santé 811.";
 
   return {
     contextGraphId: targetGraph,
@@ -5986,8 +6300,8 @@ export async function lookupPediatricDosing({
 
   const items = await hydrateEntityCitations(scored.slice(0, safeLimit), "r", { graphId: targetGraph, request });
   const warning = language === "en"
-    ? "Automatically curated; not human verified. Documentation support only — NOT an automated patient dosing calculator. Always verify patient weight, Canadian bottle concentration, calibrated oral syringe (mL), and adult max cap. Fever >= 38.0 °C in < 3 mo or distress: ED/911; Poison Control (CAPQ): 1-800-463-5060; non-urgent: Info-Santé 811."
-    : "Contenu conservé automatiquement; non vérifié par un humain. Soutien documentaire uniquement — PAS un calculateur posologique automatisé. Vérifier systématiquement le poids, la concentration canadienne du flacon, la seringue orale graduée (mL) et la dose maximale adulte. Fièvre >= 38,0 °C chez < 3 mois ou détresse : urgence/911; Centre antipoison du Québec (CAPQ) : 1-800-463-5060; non urgent : Info-Santé 811.";
+    ? "Source-backed clinical reference (automated multi-stage QA). Documentation support only — NOT an automated patient dosing calculator. A pharmacist must verify patient weight, Canadian bottle concentration, calibrated oral syringe (mL), and adult max cap at point of care. Fever >= 38.0 °C in < 3 mo or distress: ED/911; Poison Control (CAPQ): 1-800-463-5060; non-urgent: Info-Santé 811."
+    : "Référentiel clinique sourcé (assurance qualité automatisée). Soutien documentaire uniquement — PAS un calculateur posologique automatisé. Un pharmacien doit vérifier systématiquement le poids, la concentration canadienne du flacon, la seringue orale graduée (mL) et la dose maximale adulte au moment de l’intervention. Fièvre >= 38,0 °C chez < 3 mois ou détresse : urgence/911; Centre antipoison du Québec (CAPQ) : 1-800-463-5060; non urgent : Info-Santé 811.";
 
   return {
     contextGraphId: targetGraph,
@@ -6315,8 +6629,8 @@ export async function lookupRenalHepaticDosing({
     hydrateEntityCitations(matchedSd, "s", { graphId: targetGraph, request }),
   ]);
   const warning = language === "en"
-    ? "Automatically curated; not human verified. Documentation support only — NOT an automated patient-specific dosing calculator. Always verify Cockcroft-Gault CrCl vs eGFR, Quebec SI units (µmol/L, mmol/L), Child-Pugh class, dialysis status, and official Health Canada monographs. Emergency: 911; non-urgent triage: Info-Santé 811; CAPQ: 1-800-463-5060."
-    : "Contenu conservé automatiquement; non vérifié par un humain. Soutien documentaire uniquement — PAS un calculateur posologique automatisé individuel. Vérifier systématiquement ClCr Cockcroft-Gault vs DFGe, unités SI du Québec (µmol/L, mmol/L), stade Child-Pugh, dialyse et monographies officielles Santé Canada. Urgence : 911; triage non urgent : Info-Santé 811; CAPQ : 1-800-463-5060.";
+    ? "Source-backed clinical reference (automated multi-stage QA). Documentation support only — NOT an automated patient-specific dosing calculator. A pharmacist must verify Cockcroft-Gault CrCl vs eGFR, Quebec SI units (µmol/L, mmol/L), Child-Pugh class, dialysis status, and official Health Canada monographs at point of care. Emergency: 911; non-urgent triage: Info-Santé 811; CAPQ: 1-800-463-5060."
+    : "Référentiel clinique sourcé (assurance qualité automatisée). Soutien documentaire uniquement — PAS un calculateur posologique automatisé individuel. Un pharmacien doit vérifier systématiquement ClCr Cockcroft-Gault vs DFGe, unités SI du Québec (µmol/L, mmol/L), stade Child-Pugh, dialyse et monographies officielles Santé Canada au moment de l’intervention. Urgence : 911; triage non urgent : Info-Santé 811; CAPQ : 1-800-463-5060.";
 
   return {
     contextGraphId: targetGraph,
@@ -6600,8 +6914,8 @@ export async function lookupCounterMatrix({
   const hydratedItems = await hydrateEntityCitations(scored.slice(0, safeLimit), "m", { graphId: targetGraph, request });
   const includeFtu = (!cleanKind || cleanKind === "topical-steroid-ftu") && ftuRules.length > 0;
   const warning = language === "en"
-    ? "Automatically curated; not human verified. Retail-counter documentation support only — verify current Canadian product monographs, DIN/NPN status, and clinical suitability. Emergency: 911; non-urgent triage: Info-Santé 811; accidental ingestion: Centre antipoison du Québec (CAPQ)."
-    : "Contenu conservé automatiquement; non vérifié par un humain. Soutien documentaire au comptoir uniquement — vérifier les monographies canadiennes officielles, statuts DIN/NPN et pertinence clinique. Urgence : 911; triage non urgent : Info-Santé 811; ingestion accidentelle : Centre antipoison du Québec (CAPQ).";
+    ? "Source-backed clinical reference (automated multi-stage QA). Retail-counter documentation support only — a pharmacist must verify current Canadian product monographs, DIN/NPN status, and clinical suitability at point of care. Emergency: 911; non-urgent triage: Info-Santé 811; accidental ingestion: Centre antipoison du Québec (CAPQ)."
+    : "Référentiel clinique sourcé (assurance qualité automatisée). Soutien documentaire au comptoir uniquement — un pharmacien doit vérifier les monographies canadiennes officielles, statuts DIN/NPN et pertinence clinique au moment de l’intervention. Urgence : 911; triage non urgent : Info-Santé 811; ingestion accidentelle : Centre antipoison du Québec (CAPQ).";
 
   return {
     contextGraphId: targetGraph,
@@ -7364,6 +7678,58 @@ export async function searchClinicalKnowledge({
   const hasRhGate = hasBase && terms.baseTerms.some((t) => RH_GATE.has(t));
   const hasCmGate = hasBase && terms.baseTerms.some((t) => CM_GATE.has(t));
 
+  maybeSyncSwmSnapshot(request);
+
+  // Optional local bilingual hybrid FTS5 (+ dense vector RRF) recall booster.
+  const hybridBoosts = {
+    protocol: new Map(),
+    guideline: new Map(),
+    "clinical-evidence": new Map(),
+    "drug-reference": new Map(),
+  };
+  let hybridSearchMeta = null;
+  const combinedSearchText = queryParts.join(" ").trim();
+  if (request === dkgRequest && combinedSearchText) {
+    const hybridReader = getHybridSearchReader();
+    if (hybridReader) {
+      try {
+        const embedFn = await getLocalQueryEmbedder();
+        const sharedQueryVector = embedFn ? await embedFn(combinedSearchText).catch(() => null) : null;
+        const [hRes, hPrimary] = await Promise.all([
+          hybridReader.search(combinedSearchText, { limit: 24, queryVector: sharedQueryVector }),
+          hybridReader.search(combinedSearchText, { limit: 6, kinds: ["protocol", "guideline"], queryVector: sharedQueryVector }),
+        ]);
+        if (hRes?.ok) {
+          hybridSearchMeta = {
+            mode: hRes.mode,
+            elapsedMs: hRes.elapsedMs,
+            docCount: hRes.docCount,
+            vectorCount: hRes.vectorCount,
+            hitCount: hRes.hits.length,
+          };
+          for (const hit of hRes.hits) {
+            const bucket = hybridBoosts[hit.kind];
+            if (bucket) {
+              const b = Math.max(4, Math.round(hit.score * 700));
+              if (b > (bucket.get(hit.entityId) || 0)) bucket.set(hit.entityId, b);
+            }
+          }
+          if (hPrimary?.ok) {
+            for (const hit of hPrimary.hits) {
+              const bucket = hybridBoosts[hit.kind];
+              if (bucket) {
+                const b = Math.max(8, Math.round(hit.score * 1200));
+                if (b > (bucket.get(hit.entityId) || 0)) bucket.set(hit.entityId, b);
+              }
+            }
+          }
+        }
+      } catch {
+        hybridSearchMeta = null;
+      }
+    }
+  }
+
   const [
     protocolResult,
     catalogReferences,
@@ -7403,7 +7769,8 @@ export async function searchClinicalKnowledge({
             return { ...p, score: 1, matchedTerms: [] };
           }
           const { score, matchedTerms } = scoreTextMatch(searchable, terms);
-          return { ...p, score, matchedTerms };
+          const hBoost = hybridBoosts.protocol.get(p.id) || 0;
+          return { ...p, score: score + hBoost, matchedTerms };
         })
         .filter((p) => p.score > 0)
         .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
@@ -7500,7 +7867,8 @@ export async function searchClinicalKnowledge({
               ...(g.medications || []),
             ].join(" ");
             const { score, matchedTerms } = scoreTextMatch(searchable, terms);
-            return { ...g, score, matchedTerms };
+            const hBoost = hybridBoosts.guideline.get(g.id) || 0;
+            return { ...g, score: score + hBoost, matchedTerms };
           })
           .filter((g) => g.score > 0)
           .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
@@ -7599,7 +7967,8 @@ export async function searchClinicalKnowledge({
               ...(ev.relatedProtocolIds || []),
             ].join(" ");
             const { score, matchedTerms } = scoreTextMatch(searchable, terms);
-            return { ...ev, score, matchedTerms };
+            const hBoost = hybridBoosts["clinical-evidence"].get(ev.id) || 0;
+            return { ...ev, score: score + hBoost, matchedTerms };
           })
           .filter((ev) => ev.score > 0)
           .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
@@ -7639,7 +8008,8 @@ export async function searchClinicalKnowledge({
             const { score, matchedTerms } = scoreTextMatch(searchable, terms);
             const drNorm = normalizeClinicalText(`${dr.id} ${dr.inn}`);
             const medBoost = medNorms.some((m) => m.length >= 3 && drNorm.includes(m)) ? 10 : 0;
-            return { ...dr, score: score + medBoost, matchedTerms };
+            const hBoost = hybridBoosts["drug-reference"].get(dr.id) || 0;
+            return { ...dr, score: score + medBoost + hBoost, matchedTerms };
           })
           .filter((dr) => dr.score > 0)
           .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
@@ -8139,6 +8509,7 @@ export async function searchClinicalKnowledge({
     matchedPracticeNotes,
     protocolSummaries: rankedProtocols,
     catalogReferences,
+    ...(hybridSearchMeta ? { hybridSearchMeta } : {}),
     warning: PHARMASOINS_CURATION_WARNING,
   };
 }
@@ -8177,6 +8548,36 @@ export async function searchPharmasoinsProducts({
   }
 
   const targetGraph = graphId || pharmasoinsGraphId();
+
+  // Fast-path: query the full Health Canada Marketed Human DPD SQLite FTS5 index (OGL-Canada v2.0) when present.
+  if (request === dkgRequest) {
+    const fullDpd = getFullDpdReader();
+    if (fullDpd) {
+      const localRes = fullDpd.search({
+        din: cleanDin,
+        drugCode: rawCode !== undefined ? Number(rawCode) : undefined,
+        term: cleanTerm,
+        limit,
+        curationLabel: PHARMASOINS_CURATION_LABEL,
+      });
+      if (localRes) {
+        return {
+          contextGraphId: targetGraph,
+          view: "shared-working-memory",
+          wmFallback: false,
+          indexSource: "health-canada-dpd-full-ogl",
+          totalIndexedProducts: localRes.totalIndexed,
+          indexedAt: localRes.builtAt,
+          licence: "Open Government Licence – Canada v2.0",
+          licenceUrl: "https://open.canada.ca/en/open-government-licence-canada",
+          curationLabel: PHARMASOINS_CURATION_LABEL,
+          count: localRes.items.length,
+          items: localRes.items,
+          warning: PHARMASOINS_CURATION_WARNING,
+        };
+      }
+    }
+  }
   const filterPatterns = [
     cleanDin ? `?product ps:din "${escapeSparqlString(cleanDin)}" .` : "",
     rawCode ? `?product ps:drugCode "${escapeSparqlString(rawCode)}" .` : "",

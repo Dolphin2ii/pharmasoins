@@ -101,7 +101,7 @@
       "retrievedAt": "2026-12-09",
       "ttlDays": 365,
       "licence": "Résumé original d'un document de principes SCP (usage personnel)",
-      "sourceQuote": "Un traitement de dix jours convient pour les enfants de moins de deux ans, tandis que cinq jours suffisent pour les enfants plus âgés.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "cps-otite-2016",
@@ -177,7 +177,7 @@
       "retrievedAt": "2026-12-09",
       "ttlDays": 365,
       "licence": "Résumé original d'un point de pratique SCP (usage personnel)",
-      "sourceQuote": "Le traitement de première intention de la pharyngite à SGA consiste à administrer de l'amoxicilline ou de la pénicilline sur une période de dix jours.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "cps-pharyngite-2021",
@@ -250,7 +250,7 @@
       "retrievedAt": "2026-12-09",
       "ttlDays": 365,
       "licence": "Résumé original d'un document de principes SCP (usage personnel)",
-      "sourceQuote": "Lorsque la prise d'antimicrobiens par voie orale s'impose, privilégier une monothérapie de céfalexine comme traitement de première intention.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "cps-peau-2026",
@@ -330,7 +330,7 @@
       "retrievedAt": "2026-12-09",
       "ttlDays": 365,
       "licence": "Résumé original d'un document de principes SCP (usage personnel)",
-      "sourceQuote": "Le tinea capitis ne répond pas bien à un simple traitement topique. Un traitement systémique est requis, et la terbinafine est privilégiée en première ligne.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "cps-antifongiques-2021",
@@ -406,7 +406,7 @@
       "retrievedAt": "2026-12-09",
       "ttlDays": 365,
       "licence": "Résumé original d'un point de pratique SCP (usage personnel)",
-      "sourceQuote": "La prise quotidienne de corticostéroïdes inhalés (CSI) est l'approche favorisée chez les personnes atteintes d'un asthme très léger à plus haut risque d'exacerbation ou chez les personnes atteintes d'un asthme léger.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "cps-asthme-leger-2023",
@@ -480,7 +480,7 @@
       "retrievedAt": "2026-12-09",
       "ttlDays": 365,
       "licence": "Résumé original d'un document de principes SCP (usage personnel)",
-      "sourceQuote": "Si elle ne dépasse pas 92 % à la consultation, elle est associée à une morbidité plus élevée et à l'échec de la prise en charge à l'urgence.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "cps-asthme-aigu-2021",
@@ -553,7 +553,7 @@
       "retrievedAt": "2026-12-09",
       "ttlDays": 365,
       "licence": "Résumé original d'un point de pratique SCP (usage personnel)",
-      "sourceQuote": "Pour poser un diagnostic définitif d'infestation par les poux de tête, il faut déceler un pou vivant.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "cps-poux-2025",
@@ -626,7 +626,7 @@
       "retrievedAt": "2026-12-09",
       "ttlDays": 365,
       "licence": "Résumé original d'un point de pratique SCP (usage personnel)",
-      "sourceQuote": "La Société canadienne de pédiatrie continue d'encourager la vaccination antigrippale annuelle de TOUS les enfants et les adolescents, dès l'âge de six mois.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "cps-grippe-2026",
@@ -703,7 +703,7 @@
       "retrievedAt": "2026-12-09",
       "ttlDays": 365,
       "licence": "Résumé original d'un document de principes SCP (usage personnel)",
-      "sourceQuote": "La plupart des prescriptions d'antibiotiques en milieu ambulatoire devraient être d'une durée de cinq ou sept jours.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "cps-antimicrobiens-2014",
@@ -774,7 +774,7 @@
       "retrievedAt": "2026-12-09",
       "ttlDays": 365,
       "licence": "Résumé original d'un document de principes SCP (usage personnel)",
-      "sourceQuote": "La plupart des infections urinaires fébriles peuvent être traitées en milieu ambulatoire au moyen d'antibiotiques par voie orale.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "cps-uti-2026",
@@ -850,7 +850,7 @@
       "retrievedAt": "2026-12-09",
       "ttlDays": 365,
       "licence": "Résumé original d'un document de principes SCP (usage personnel)",
-      "sourceQuote": "Il faut optimiser l'utilisation des anti-inflammatoires non stéroïdiens, de l'acétaminophène ou de ces deux médicaments avant de passer aux opioïdes.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "cps-opioides-2021",
@@ -919,7 +919,7 @@
       "retrievedAt": "2026-12-09",
       "ttlDays": 365,
       "licence": "Résumé original d'un document de principes SCP (usage personnel)",
-      "sourceQuote": "Il ne faut pas administrer systématiquement d'analgésiques ni d'antipyrétiques prophylactiques par voie orale, tels que l'acétaminophène ou l'ibuprofène, au moment de la vaccination ou auparavant.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "cps-covid-2023",
@@ -983,7 +983,7 @@
       "retrievedAt": "2026-12-09",
       "ttlDays": 365,
       "licence": "Résumé original d'un point de pratique SCP (usage personnel)",
-      "sourceQuote": "La manière dont la vaccination est présentée aux parents est importante.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "cps-hesitation-2024",
@@ -1061,7 +1061,7 @@
       "retrievedAt": "2026-12-09",
       "ttlDays": 365,
       "licence": "Résumé original d'un document de principes SCP (usage personnel)",
-      "sourceQuote": "Lors de la prescription d'antibiotiques, le traitement efficace et fondé sur des données probantes le plus court doit être privilégié.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "cps-penuries-2022",

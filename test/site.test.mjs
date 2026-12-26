@@ -98,13 +98,13 @@ test('public pages retain review boundaries without exposing private paths or un
   assert.match(html, /contextGraphId vaut exactement pharmasoins/);
   assert.match(html, /Accès gratuit en lecture seule[\s\S]*sans jeton requis/);
   assert.match(html, /list_topics[\s\S]*search_catalog[\s\S]*get_document[\s\S]*search_products/);
-  assert.match(html, /automatically curated; not human verified/);
+  assert.match(html, /assurance qualité automatisée[\s\S]*vérification par un pharmacien requise au moment de l’intervention/);
   assert.match(html, /search_evidence puis get_evidence/);
   assert.match(html, /graphe est vide ou inaccessible/);
   assert.doesNotMatch(professional, /Réclamacie|reclamacie/i);
   assert.match(html, /Authorization: Bearer/);
   assert.match(professional, /ne calcule aucun montant et ne transmet aucune demande à la Régie de l’assurance maladie du Québec \(RAMQ\)/);
-  assert.match(html, /Une vérification humaine, lorsqu’elle existe, est distincte et liée au contenu exact/);
+  assert.match(html, /Une révision humaine individuelle, lorsqu’elle existe, est distincte et liée au contenu exact/);
 });
 
 test('public copy keeps clinical limits honest without the retired writer or Reclamacie branding', async () => {

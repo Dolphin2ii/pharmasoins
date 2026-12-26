@@ -19,7 +19,7 @@
   "provenance": {
     "curationMode": "automatically curated; not human verified",
     "humanVerification": "unverified",
-    "cleanRoomBasis": "Reconstructed clean-room in original bilingual FR/EN prose from Diabetes Canada’s October 2025 Prescription for Cardiorenal Protection tool alongside primary Canadian Journal of Diabetes CPG chapters and NEJM trials (FIDELIO-DKD, FLOW), with zero 12-word prose overlap and verbatim quotes verified in stored primary extracts.",
+    "cleanRoomBasis": "Reconstructed clean-room in original bilingual FR/EN prose from Diabetes Canada’s October 2025 Prescription for Cardiorenal Protection tool alongside primary Canadian Journal of Diabetes CPG chapters and NEJM trials (FIDELIO-DKD, FLOW), with zero 12-word prose overlap and sourceQuote set to null under cite-only policy.",
     "lastReviewedAt": "2026-12-22",
     "sourceAuthority": "Diabetes Canada Clinical Practice Guidelines (October 2025 Tool) / Primary NEJM & CJD Evidence",
     "sourceUrls": [
@@ -93,7 +93,7 @@
       "retrievedAt": "2026-12-18",
       "ttlDays": 365,
       "licence": "Clean-room clinical synthesis; original publisher terms apply",
-      "sourceQuote": "See CCS Lipid Guidelines for other warranted therapies, i.e., ezetimibe, PCSK9 inhibitor, icosapent ethyl.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "dc-cardiorenal-pdf-2025",
@@ -178,7 +178,7 @@
       "retrievedAt": "2026-12-18",
       "ttlDays": 365,
       "licence": "Clean-room clinical synthesis; original publisher terms apply",
-      "sourceQuote": "Increase doses at 2 – 3 week intervals. Educate on sick day prevention and management.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "dc-cardiorenal-pdf-2025",
@@ -251,7 +251,7 @@
       "retrievedAt": "2026-12-18",
       "ttlDays": 365,
       "licence": "Clean-room clinical synthesis; original publisher terms apply",
-      "sourceQuote": "GLP-1 RECEPTOR AGONIST (not approved by Health Canada for use in type 1 diabetes)",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "dc-cardiorenal-pdf-2025",
@@ -334,7 +334,7 @@
       "retrievedAt": "2026-12-18",
       "ttlDays": 365,
       "licence": "Clean-room clinical synthesis; original publisher terms apply",
-      "sourceQuote": "SGLT2 INHIBITOR (not approved by Health Canada for use in type 1 diabetes)",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "dc-cardiorenal-pdf-2025",
@@ -415,7 +415,7 @@
       "retrievedAt": "2026-12-18",
       "ttlDays": 365,
       "licence": "Clean-room clinical synthesis; original publisher terms apply",
-      "sourceQuote": "See product monograph for initiation, continuation and dose adjustments based on serum potassium.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "dc-cardiorenal-pdf-2025",

@@ -2015,7 +2015,7 @@ function applyDocumentsPage(lang) {
   const fItems = document.querySelectorAll('#fonctionnement li');
   if (fItems[0]) setRichNodes(fItems[0], () => makeStrongLead('Private document collection. ', 'Official public documents (INESSS, OPQ, Health Canada, Quebec statutes) are indexed separately, never mixed with patient records.'), lang);
   if (fItems[1]) setRichNodes(fItems[1], () => makeStrongLead('Automated checks before publication. ', 'Structure, exact quotes, provenance, privacy, and duplicates are checked before any excerpt enters public memory. Uncertain content stays offline.'), lang);
-  if (fItems[2]) setRichNodes(fItems[2], () => makeStrongLead('Clear read-only label. ', 'Automatically generated public content displays “automatically curated; not human verified.” Any human review is separate and tied to the exact version.'), lang);
+  if (fItems[2]) setRichNodes(fItems[2], () => makeStrongLead('Clear read-only reference boundary. ', 'Public Pharmasoins reference summaries are compiled via automated multi-stage QA and require pharmacist verification at point of care. Any individual human review is separate and tied to the exact version.'), lang);
   if (fItems[3]) setRichNodes(fItems[3], () => makeStrongLead('Clinical review at the counter. ', 'Before any patient decision, the pharmacist verifies clinical applicability against official sources. Pharmasoins detects no billable acts and submits no RAMQ claims.'), lang);
   setText(document.querySelector('#fonctionnement .audience-body > p'), 'Direct clinical exchanges with a patient outside the preparatory form remain the responsibility of the pharmacy and its authorized systems.', lang);
 

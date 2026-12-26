@@ -345,7 +345,7 @@ test("/api/clinical-search and /api/protocols enforce Zod bounds, JSON errors, a
     });
     assert.equal(okProtos.status, 200);
     const okJson = await okProtos.json();
-    assert.match(okJson.warning, /automatically curated; not human verified/);
+    assert.match(okJson.warning, /automated multi-stage QA[\s\S]*pharmacist must verify clinical applicability/i);
 
     const okProtos100 = await fetch(`${base}/api/protocols?limit=100`, {
       headers: { authorization: "Bearer test-reader-token" },
@@ -414,7 +414,7 @@ test("pharmasoins-graph functions, /api/clinical-search happy path, and pharmacy
   const listed = await listPharmasoinsProtocols({ limit: 5, request: mockRequest });
   assert.equal(listed.protocols.length, 1);
   assert.equal(listed.protocols[0].id, "pl67-pharyngite-streptocoque");
-  assert.match(listed.warning, /automatically curated; not human verified/);
+  assert.match(listed.warning, /automated multi-stage QA[\s\S]*pharmacist must verify clinical applicability/i);
 
   const searched = await searchProtocols({ query: "pharyngite", request: mockRequest });
   assert.equal(searched.protocols.length, 1);
@@ -424,7 +424,7 @@ test("pharmasoins-graph functions, /api/clinical-search happy path, and pharmacy
 
   const sem = await searchClinicalKnowledge({ query: "pharyngite", includeCatalog: false, request: mockRequest });
   assert.ok(sem.matchedProtocols.length >= 1);
-  assert.match(sem.warning, /automatically curated; not human verified/);
+  assert.match(sem.warning, /automated multi-stage QA[\s\S]*pharmacist must verify clinical applicability/i);
 
   // Outbound text PII guard catches RAMQ, phone, and email while allowing PubMed IDs like PMID 32118725.
   assert.doesNotThrow(() => assertNoOutboundPiiText({ query: "biotine PMID 32118725" }, "test"));
@@ -480,7 +480,7 @@ test("pharmasoins-graph functions, /api/clinical-search happy path, and pharmacy
     assert.equal(okSearch.status, 200);
     const okSearchJson = await okSearch.json();
     assert.equal(okSearchJson.matchedProtocols[0]?.id, "pl67-pharyngite-streptocoque");
-    assert.match(okSearchJson.warning, /automatically curated; not human verified/);
+    assert.match(okSearchJson.warning, /automated multi-stage QA[\s\S]*pharmacist must verify clinical applicability/i);
   } finally {
     clearPharmasoinsGraphCache();
     global.fetch = originalFetch;

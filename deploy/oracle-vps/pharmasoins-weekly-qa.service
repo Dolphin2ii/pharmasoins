@@ -1,0 +1,16 @@
+[Unit]
+Description=Pharmasoins Weekly Source Change-Detection and Curator QA Audit
+After=network-online.target dkg.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/pharmasoins-cg
+EnvironmentFile=/root/pharmasoins-cg/.env
+ExecStart=/usr/bin/node /root/pharmasoins-cg/scripts/oracle-weekly-qa-audit.mjs --state-file /root/pharmasoins-cg/data/weekly-qa-etag-state.json --report-file /root/pharmasoins-cg/data/weekly-qa-report.json --json
+Nice=15
+TimeoutStartSec=300
+NoNewPrivileges=true
+PrivateTmp=true
+StandardOutput=journal
+StandardError=journal

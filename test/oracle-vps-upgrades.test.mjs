@@ -1,0 +1,214 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import {
+  HybridSearchReader,
+  writeHybridSearchIndex,
+} from '../clinical/shared/hybrid-search-index.mjs';
+import {
+  FullDpdIndexReader,
+  writeFullDpdSqliteIndex,
+} from '../clinical/shared/full-dpd-index.mjs';
+import { assembleMarketedHumanDpdProducts } from '../scripts/build-full-dpd-index.mjs';
+import { collectHybridSearchDocuments } from '../scripts/build-hybrid-search-index.mjs';
+import { diffSourceHeadState } from '../scripts/oracle-weekly-qa-audit.mjs';
+import { evaluateBackupFreshness } from '../scripts/oracle-healthcheck.mjs';
+import {
+  clearPharmasoinsGraphCache,
+  hydratePharmasoinsGraphFromSnapshot,
+  SWM_SNAPSHOT_SCHEMA_VERSION,
+} from '../pharmasoins-graph.mjs';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+
+test('HybridSearchReader: bilingual FTS5 + Quebec colloquialisms + vector RRF + PHI guard', async (t) => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ps-hybrid-test-'));
+  const dbPath = path.join(tmpDir, 'hybrid.sqlite');
+  let reader = null;
+  t.after(() => {
+    if (reader) reader.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  const docs = [
+    {
+      docId: 'protocol:pl67-rgo',
+      kind: 'protocol',
+      entityId: 'pl67-rgo',
+      titleFr: 'Reflux gastro-oesophagien (RGO)',
+      titleEn: 'Gastroesophageal reflux disease (GERD)',
+      body: 'Pyrosis, regurgitation, inhibiteur de la pompe a protons pantoprazole',
+      keywords: 'rgo reflux ipp pantoprazole',
+    },
+    {
+      docId: 'protocol:pl67-herpes-labial',
+      kind: 'protocol',
+      entityId: 'pl67-herpes-labial',
+      titleFr: 'Herpes labial',
+      titleEn: 'Cold sore (herpes labialis)',
+      body: 'Lesion vesiculaire labiale, valacyclovir acyclovir',
+      keywords: 'herpes labial valacyclovir',
+    },
+  ];
+  const embeddings = new Map([
+    ['protocol:pl67-rgo', new Float32Array([0.9, 0.1, 0.0, 0.0])],
+    ['protocol:pl67-herpes-labial', new Float32Array([0.1, 0.9, 0.0, 0.0])],
+  ]);
+
+  const written = writeHybridSearchIndex(dbPath, docs, {
+    embeddings,
+    embeddingModel: 'test-model',
+    embeddingDim: 4,
+  });
+  assert.equal(written.docCount, 2);
+  assert.equal(written.vectorCount, 2);
+
+  reader = new HybridSearchReader(dbPath);
+
+  // Quebec colloquialism "brûlements d'estomac" hits RGO protocol via BM25 synonym expansion
+  const rgoHit = await reader.search("brûlements d'estomac");
+  assert.equal(rgoHit.ok, true);
+  assert.equal(rgoHit.mode, 'fts5-bm25');
+  assert.equal(rgoHit.hits[0]?.entityId, 'pl67-rgo');
+
+  // Vector RRF fusion works when a queryVector is supplied
+  const vecHit = await reader.search('bouton de fievre', {
+    queryVector: new Float32Array([0.05, 0.98, 0.0, 0.0]),
+  });
+  assert.equal(vecHit.ok, true);
+  assert.equal(vecHit.mode, 'fts5+vector-rrf');
+  assert.equal(vecHit.hits[0]?.entityId, 'pl67-herpes-labial');
+  assert.ok(vecHit.hits[0]?.cosine > 0.95);
+
+  // PHI guard refuses RAMQ identifiers fail-closed
+  await assert.rejects(() => reader.search('NAM ABCD12345678'), /Patient-identifying/i);
+});
+
+test('collectHybridSearchDocuments indexes local protocols, guidelines, evidence, and drug refs cleanly', () => {
+  const docs = collectHybridSearchDocuments(ROOT);
+  assert.ok(docs.length >= 900, `expected >= 900 indexed entities, got ${docs.length}`);
+  const kinds = new Set(docs.map((d) => d.kind));
+  for (const expected of ['protocol', 'guideline', 'clinical-evidence', 'drug-reference', 'practice-note']) {
+    assert.ok(kinds.has(expected), `missing kind ${expected}`);
+  }
+});
+
+test('FullDpdIndexReader + assembleMarketedHumanDpdProducts: OGL-Canada filtering, DIN/term lookup, PHI guard', (t) => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ps-dpd-test-'));
+  const dbPath = path.join(tmpDir, 'dpd.sqlite');
+  let reader = null;
+  t.after(() => {
+    if (reader) reader.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  const assembled = assembleMarketedHumanDpdProducts({
+    drugProducts: [
+      { drug_code: 1001, class_name: 'Human', drug_identification_number: '02242923', brand_name: 'SYNTHROID 50 MCG', company_name: 'BGP PHARMA' },
+      { drug_code: 1002, class_name: 'Veterinary', drug_identification_number: '02299999', brand_name: 'VET ONLY', company_name: 'VET CORP' },
+      { drug_code: 1003, class_name: 'Human', drug_identification_number: '02244106', brand_name: 'TEVA-PANTOPRAZOLE 40 MG', company_name: 'TEVA CANADA' },
+    ],
+    activeIngredients: [
+      { drug_code: 1001, ingredient_name: 'LEVOTHYROXINE SODIUM', strength: '50', strength_unit: 'MCG' },
+      { drug_code: 1003, ingredient_name: 'PANTOPRAZOLE SODIUM', strength: '40', strength_unit: 'MG' },
+    ],
+    forms: [
+      { drug_code: 1001, pharmaceutical_form_name: 'TABLET' },
+      { drug_code: 1003, pharmaceutical_form_name: 'TABLET (ENTERIC-COATED)' },
+    ],
+    routes: [
+      { drug_code: 1001, route_of_administration_name: 'ORAL' },
+      { drug_code: 1003, route_of_administration_name: 'ORAL' },
+    ],
+    schedules: [
+      { drug_code: 1001, schedule_name: 'Prescription' },
+      { drug_code: 1003, schedule_name: 'Prescription' },
+    ],
+    therapeuticClasses: [
+      { drug_code: 1001, tc_atc_number: 'H03AA01', tc_atc: 'LEVOTHYROXINE SODIUM' },
+    ],
+  });
+  assert.equal(assembled.length, 2, 'Veterinary products must be excluded');
+  writeFullDpdSqliteIndex(dbPath, assembled);
+
+  reader = new FullDpdIndexReader(dbPath);
+
+  const byDin = reader.search({ din: '02242923' });
+  assert.equal(byDin.items.length, 1);
+  assert.equal(byDin.items[0].brandName, 'SYNTHROID 50 MCG');
+  assert.equal(byDin.items[0].atcNumber, 'H03AA01');
+
+  const byTerm = reader.search({ term: 'pantoprazole' });
+  assert.equal(byTerm.items.length, 1);
+  assert.equal(byTerm.items[0].din, '02244106');
+
+  assert.throws(() => reader.search({ term: 'ABCD12345678' }), /Patient-identifying/i);
+});
+
+test('hydratePharmasoinsGraphFromSnapshot validates schema and hydrates index/detail caches', () => {
+  clearPharmasoinsGraphCache();
+  const bad = hydratePharmasoinsGraphFromSnapshot({ schemaVersion: 'wrong' });
+  assert.equal(bad.ok, false);
+
+  const ok = hydratePharmasoinsGraphFromSnapshot({
+    schemaVersion: SWM_SNAPSHOT_SCHEMA_VERSION,
+    graphId: '0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins',
+    builtAt: '2026-12-26T00:00:00Z',
+    indexCaches: {
+      protocols: {
+        '0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins::fr': [{ id: 'pl67-uti', title: 'UTI' }],
+      },
+    },
+    detailCache: {
+      'protocol::0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins::pl67-uti::fr': { protocol: { id: 'pl67-uti' } },
+    },
+  });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.indexEntriesLoaded, 1);
+  assert.equal(ok.detailEntriesLoaded, 1);
+  clearPharmasoinsGraphCache();
+});
+
+test('diffSourceHeadState and evaluateBackupFreshness work deterministically', (t) => {
+  const diff = diffSourceHeadState(
+    {
+      a: { url: 'https://a.example/', etag: '"v1"', lastModified: null },
+      b: { url: 'https://b.example/', etag: '"same"', lastModified: null },
+    },
+    {
+      a: { url: 'https://a.example/', etag: '"v2"', lastModified: null, status: 200 },
+      b: { url: 'https://b.example/', etag: '"same"', lastModified: null, status: 200 },
+      c: { url: 'https://c.example/', etag: '"new"', lastModified: null, status: 200 },
+    },
+  );
+  assert.equal(diff.changed.length, 1);
+  assert.equal(diff.changed[0].id, 'a');
+  assert.equal(diff.unchanged.length, 1);
+  assert.equal(diff.added.length, 1);
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ps-backup-test-'));
+  t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(tmpDir, 'pharmasoins-state-20261226T020000Z.tar.gz.age'), 'x'.repeat(512));
+  const fresh = evaluateBackupFreshness(tmpDir, { maxAgeHours: 36 });
+  assert.equal(fresh.ok, true);
+  assert.equal(fresh.encrypted, true);
+});
+
+test('new Oracle VPS systemd units use strict LF and contain zero secrets or personal paths', () => {
+  const unitFiles = [
+    'deploy/oracle-vps/pharmasoins-backup.service',
+    'deploy/oracle-vps/pharmasoins-weekly-qa.service',
+    'deploy/oracle-vps/pharmasoins-weekly-qa.timer',
+    'deploy/oracle-vps/pharmasoins-healthcheck.service',
+    'deploy/oracle-vps/pharmasoins-healthcheck.timer',
+  ];
+  for (const rel of unitFiles) {
+    const raw = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.equal(raw.includes('\r'), false, `${rel} must use strict LF`);
+    assert.equal(raw.includes('PharmaSoins'), false, `${rel} must spell Pharmasoins with lowercase s`);
+    assert.doesNotMatch(raw, /[A-Za-z]:\\|\/Users\/|\/home\/|DKG_API_TOKEN=|Bearer\s+|AGE-SECRET-KEY/i, `${rel} must not contain secrets or local paths`);
+  }
+});

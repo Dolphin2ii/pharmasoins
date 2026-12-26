@@ -113,7 +113,7 @@
       "retrievedAt": "2026-12-09",
       "ttlDays": 365,
       "licence": "CC BY-NC-SA 4.0 — Bruyère Deprescribing Guidelines",
-      "sourceQuote": "Lowering the PPI dose (for example, from twice daily to once daily, or halving the dose, or taking every second day) OR stopping the PPI and using it on-demand are equally recommended strong options",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "ppi-en",
@@ -185,7 +185,7 @@
       "retrievedAt": "2026-12-09",
       "ttlDays": 365,
       "licence": "CC BY-NC-SA 4.0 — Bruyère Deprescribing Guidelines",
-      "sourceQuote": "Taper slowly in collaboration with patient, for example ~25% every two weeks, and if possible, 12.5% reductions near end and/or planned drug-free days",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "bzra-en",
@@ -257,7 +257,7 @@
       "retrievedAt": "2026-12-09",
       "ttlDays": 365,
       "licence": "CC BY-NC-SA 4.0 — Bruyère Deprescribing Guidelines",
-      "sourceQuote": "slowly in collaboration with patient and/or caregiver; e.g. 25%-50% dose reduction every 1-2 weeks",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "ap-en",
@@ -332,7 +332,7 @@
       "retrievedAt": "2026-12-09",
       "ttlDays": 365,
       "licence": "CC BY-NC-SA 4.0 — Bruyère Deprescribing Guidelines",
-      "sourceQuote": "Reduce dose(s) or stop agent(s) with lower risk of hypoglycemia",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "ahg-en",
@@ -403,7 +403,7 @@
       "retrievedAt": "2026-12-09",
       "ttlDays": 365,
       "licence": "CC BY-NC-SA 4.0 — Bruyère Deprescribing Guidelines",
-      "sourceQuote": "Réduire la dose de moitié (ou la diminuer en fonction des formes posologiques offertes) toutes les 4 semaines jusqu’à la dose la plus faible offerte, puis arrêter complètement",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "chei-fr",
