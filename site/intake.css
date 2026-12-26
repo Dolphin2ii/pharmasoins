@@ -14381,6 +14381,83 @@ button.cal-day-add-slot:hover {
 .byok-transfer-details {
   margin-top: 0.8rem;
 }
+.cql-helper-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  margin-bottom: 0.45rem;
+}
+.cql-helper-privacy-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--ps-teal-600);
+  background: var(--ps-teal-050);
+  color: #0f5132;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+:root[data-theme="dark"] .cql-helper-privacy-badge {
+  border-color: #2dd4bf;
+  background: #134e4a;
+  color: #ccfbf1;
+}
+.cql-helper-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem 0.75rem;
+  margin: 0.65rem 0 0.8rem;
+}
+.cql-helper-grid .field {
+  margin: 0;
+}
+.cql-helper-span-full {
+  grid-column: 1 / -1;
+}
+.cql-email-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin-bottom: 0.7rem;
+}
+.cql-email-group {
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--ps-border-ui);
+  border-radius: 9px;
+  background: var(--ps-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.cql-email-group-title {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--ps-ink);
+}
+.cql-email-group .byok-action-row {
+  margin-top: 0.1rem;
+}
+.cql-owner-sheet-row {
+  margin: 0 0 0.7rem;
+}
+.cql-owner-sheet-row a {
+  color: var(--ps-blue-700);
+  font-weight: 600;
+  text-decoration: underline;
+}
+:root[data-theme="dark"] .cql-owner-sheet-row a {
+  color: #93c5fd;
+}
+@media (max-width: 720px) {
+  .cql-helper-grid,
+  .cql-email-groups {
+    grid-template-columns: 1fr;
+  }
+}
 .direct-link-share-group {
   display: flex;
   flex-direction: column;

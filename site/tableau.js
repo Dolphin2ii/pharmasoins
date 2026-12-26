@@ -20,6 +20,7 @@ import {
   SMS_BYOK_PROVIDERS,
   buildCompactPmsShare,
   buildCqlDpaRequestDraft,
+  buildCqlOwnerApprovalDraft,
   buildZeroPhiEmailDraft,
   buildZeroPhiSmsText,
   callCqlByok,
@@ -40,7 +41,7 @@ import {
   testLocalByokConnection,
   validateSmsRelayUrl,
   validateTelnyxRelayUrl,
-} from '/relay/v1/byok-client.js?v=20261225-ux14';
+} from '/relay/v1/byok-client.js?v=20261226-cql1';
 
 const $ = (id) => document.getElementById(id);
 function parsePendingClaim() {
@@ -708,39 +709,111 @@ function isProductionModeActive() {
   return Boolean(byok.productionModeEnabled && hasProductionSafeAi() && hasProductionPharmacyIdentity());
 }
 
-function buildCurrentPharmacyCqlRequestDraft() {
-  const byok = getByokState();
+function getLocalPharmacyProfileAddress() {
   const street = String($('profile-street')?.value || currentPharmacy?.street || '').trim();
   const city = String($('profile-city')?.value || currentPharmacy?.city || '').trim();
   const postal = String($('profile-postal')?.value || currentPharmacy?.postalCode || '').trim();
   const addressParts = [street, [city, postal].filter(Boolean).join(' ')].filter(Boolean);
-  const pharmacyAddress = addressParts.join(', ') || String(activeVault?.meta?.pharmacy?.address || '').trim();
-  return buildCqlDpaRequestDraft({
-    pharmacyName: getCurrentPharmacyDisplayName(),
-    pharmacistName: String($('profile-applicant')?.value || currentPharmacy?.applicantName || '').trim(),
-    pharmacyAddress,
+  return addressParts.join(', ') || String(activeVault?.meta?.pharmacy?.address || '').trim();
+}
+
+function prefillCqlHelperFieldsFromProfile() {
+  const byok = getByokState();
+  const legalEl = $('cql-helper-legal-name');
+  if (legalEl && document.activeElement !== legalEl && !legalEl.value.trim()) {
+    const name = getCurrentPharmacyDisplayName();
+    if (name) legalEl.value = name;
+  }
+  const addrEl = $('cql-helper-address');
+  if (addrEl && document.activeElement !== addrEl && !addrEl.value.trim()) {
+    const addr = getLocalPharmacyProfileAddress();
+    if (addr) addrEl.value = addr;
+  }
+  const emailEl = $('cql-helper-account-email');
+  if (emailEl && document.activeElement !== emailEl && !emailEl.value.trim()) {
+    const email = String($('byok-email-sender')?.value || byok.pharmacySenderEmail || $('profile-email')?.value || currentPharmacy?.email || activeVault?.meta?.pharmacy?.email || '').trim();
+    if (email) emailEl.value = email;
+  }
+}
+
+function readCqlHelperFields() {
+  const byok = getByokState();
+  const fallbackName = getCurrentPharmacyDisplayName();
+  const fallbackAddress = getLocalPharmacyProfileAddress();
+  const fallbackApplicant = String($('profile-applicant')?.value || currentPharmacy?.applicantName || '').trim();
+  const fallbackEmail = String($('byok-email-sender')?.value || byok.pharmacySenderEmail || $('profile-email')?.value || currentPharmacy?.email || activeVault?.meta?.pharmacy?.email || '').trim();
+  return {
+    legalName: String($('cql-helper-legal-name')?.value || '').trim() || fallbackName,
+    registeredAddress: String($('cql-helper-address')?.value || '').trim() || fallbackAddress,
+    signatoryNameTitle: String($('cql-helper-signatory')?.value || '').trim() || fallbackApplicant,
+    rprpNameEmail: String($('cql-helper-rprp')?.value || '').trim() || fallbackApplicant,
+    cqlAccountEmail: String($('cql-helper-account-email')?.value || '').trim() || fallbackEmail,
     pharmacyPhone: String($('profile-phone-input')?.value || currentPharmacy?.phone || activeVault?.meta?.pharmacy?.phone || '').trim(),
-    pharmacyEmail: String($('byok-email-sender')?.value || byok.pharmacySenderEmail || $('profile-email')?.value || currentPharmacy?.email || activeVault?.meta?.pharmacy?.email || '').trim(),
+  };
+}
+
+function buildCurrentPharmacyCqlRequestDraft() {
+  const fields = readCqlHelperFields();
+  return buildCqlDpaRequestDraft({
+    legalName: fields.legalName,
+    registeredAddress: fields.registeredAddress,
+    signatoryNameTitle: fields.signatoryNameTitle,
+    rprpNameEmail: fields.rprpNameEmail,
+    cqlAccountEmail: fields.cqlAccountEmail,
+    pharmacyPhone: fields.pharmacyPhone,
     locale: dashLang(),
   });
 }
 
-function openCqlRequestDraft(statusTargetId = 'production-setup-status') {
+function buildCurrentPharmacyCqlOwnerDraft() {
+  const fields = readCqlHelperFields();
+  return buildCqlOwnerApprovalDraft({
+    legalName: fields.legalName,
+    registeredAddress: fields.registeredAddress,
+    signatoryNameTitle: fields.signatoryNameTitle,
+    rprpNameEmail: fields.rprpNameEmail,
+    cqlAccountEmail: fields.cqlAccountEmail,
+    locale: dashLang(),
+  });
+}
+
+function openCqlRequestDraft(statusTargetId = 'production-setup-status', mode = '') {
   const en = isDashEn();
   const byok = getByokState();
   const draft = buildCurrentPharmacyCqlRequestDraft();
-  const pref = byok.emailClientPref || 'mailto';
+  const pref = mode || byok.emailClientPref || 'mailto';
   if (pref === 'outlook') {
     globalThis.open?.(draft.outlookWebHref(), '_blank', 'noopener,noreferrer');
+    setStatusTone(statusTargetId, 'ok');
     text(statusTargetId, en ? 'Pre-filled CQL request opened in Outlook Web.' : 'Demande d’entente CQL ouverte dans Outlook Web.');
   } else if (pref === 'gmail') {
     globalThis.open?.(draft.gmailHref(), '_blank', 'noopener,noreferrer');
+    setStatusTone(statusTargetId, 'ok');
     text(statusTargetId, en ? 'Pre-filled CQL request opened in Gmail.' : 'Demande d’entente CQL ouverte dans Gmail.');
   } else if (pref === 'copy') {
+    setStatusTone(statusTargetId, 'ok');
     void copyText(draft.fullText, statusTargetId, en ? 'Pre-filled CQL request copied.' : 'Demande d’entente CQL copiée.');
   } else {
     globalThis.location.href = draft.mailtoHref();
+    setStatusTone(statusTargetId, 'ok');
     text(statusTargetId, en ? 'Pre-filled CQL request opened in your email app.' : 'Demande d’entente CQL ouverte dans votre messagerie.');
+  }
+}
+
+function openCqlOwnerDraft(statusTargetId = 'byok-cql-status', mode = 'mailto') {
+  const en = isDashEn();
+  const draft = buildCurrentPharmacyCqlOwnerDraft();
+  if (mode === 'gmail') {
+    globalThis.open?.(draft.gmailHref(), '_blank', 'noopener,noreferrer');
+    setStatusTone(statusTargetId, 'ok');
+    text(statusTargetId, en ? 'Owner approval email opened in Gmail.' : 'Courriel au propriétaire ouvert dans Gmail.');
+  } else if (mode === 'copy') {
+    setStatusTone(statusTargetId, 'ok');
+    void copyText(draft.fullText, statusTargetId, en ? 'Owner approval email copied.' : 'Courriel au propriétaire copié.');
+  } else {
+    globalThis.location.href = draft.mailtoHref();
+    setStatusTone(statusTargetId, 'ok');
+    text(statusTargetId, en ? 'Owner approval email opened in your email app.' : 'Courriel au propriétaire ouvert dans votre messagerie.');
   }
 }
 
@@ -1425,6 +1498,7 @@ function syncByokSettingsUi({ syncEmailInputs = true, syncSmsInputs = true } = {
   if ($('byok-cql-dpa-signed') && byok.cqlDpaSigned) {
     $('byok-cql-dpa-wrap')?.classList?.remove?.('is-attention');
   }
+  prefillCqlHelperFieldsFromProfile();
 
   if ($('byok-local-enabled')) $('byok-local-enabled').checked = byok.localEnabled;
   if ($('byok-local-endpoint') && document.activeElement !== $('byok-local-endpoint')) {
@@ -18006,7 +18080,8 @@ function bindDashboardOnce() {
     const res = await testCqlByokConnection(cfg);
     if (res.sovereignUnavailable) showCql503Banner(res.messageFr);
     else if (res.ok) hideCql503Banner();
-    text('production-setup-status', res.messageFr);
+    setStatusTone('production-setup-status', res.tone || (res.ok ? 'ok' : 'error'));
+    text('production-setup-status', isDashEn() ? (res.messageEn || res.messageFr) : res.messageFr);
   });
   $('wiz-cql-save-btn')?.addEventListener('click', async () => {
     const en = isDashEn();
@@ -18127,11 +18202,12 @@ function bindDashboardOnce() {
     setStatusTone('production-setup-status', 'ok');
     text('production-setup-status', en ? 'SMS settings saved locally.' : 'Réglages SMS enregistrés localement.');
   });
-  $('byok-cql-prefill-btn')?.addEventListener('click', () => openCqlRequestDraft('byok-cql-status'));
-  $('byok-cql-copy-btn')?.addEventListener('click', () => {
-    const draft = buildCurrentPharmacyCqlRequestDraft();
-    void copyText(draft.fullText, 'byok-cql-status', isDashEn() ? 'Pre-filled CQL request copied.' : 'Demande d’entente CQL copiée.');
-  });
+  $('cql-owner-copy-btn')?.addEventListener('click', () => openCqlOwnerDraft('byok-cql-status', 'copy'));
+  $('cql-owner-gmail-btn')?.addEventListener('click', () => openCqlOwnerDraft('byok-cql-status', 'gmail'));
+  $('cql-owner-mailto-btn')?.addEventListener('click', () => openCqlOwnerDraft('byok-cql-status', 'mailto'));
+  $('byok-cql-copy-btn')?.addEventListener('click', () => openCqlRequestDraft('byok-cql-status', 'copy'));
+  $('cql-dpa-gmail-btn')?.addEventListener('click', () => openCqlRequestDraft('byok-cql-status', 'gmail'));
+  $('byok-cql-prefill-btn')?.addEventListener('click', () => openCqlRequestDraft('byok-cql-status', 'mailto'));
   $('byok-cql-dpa-signed')?.addEventListener('change', async (event) => {
     const signed = Boolean(event.target?.checked);
     await persistByokPatch({ cqlDpaSigned: signed });
@@ -18308,8 +18384,11 @@ function bindDashboardOnce() {
     if (getActiveCqlByokConfig()) {
       const res = await testCqlByokConnection(getActiveCqlByokConfig());
       if (res.sovereignUnavailable) showCql503Banner(res.messageFr);
-      text('byok-cql-status', res.messageFr);
-      return text('ai-settings-message', res.messageFr);
+      else if (res.ok) hideCql503Banner();
+      const msg = en ? (res.messageEn || res.messageFr) : res.messageFr;
+      setStatusTone('byok-cql-status', res.tone || (res.ok ? 'ok' : 'error'));
+      text('byok-cql-status', msg);
+      return text('ai-settings-message', msg);
     }
     try {
       const resp = await fetchAiWithTimeout('/api/ai/test', {
@@ -18414,6 +18493,7 @@ function bindDashboardOnce() {
       : (isDashEn() ? 'CQL settings saved (demo mode active).' : 'Réglages CQL enregistrés (mode démo actif).'));
   });
   $('byok-cql-test-btn')?.addEventListener('click', async () => {
+    const en = isDashEn();
     const custom = Boolean($('byok-cql-custom-endpoint-toggle')?.checked);
     const cfg = normalizeByokConfig({
       cqlEnabled: true,
@@ -18422,11 +18502,13 @@ function bindDashboardOnce() {
       cqlEndpoint: custom ? String($('byok-cql-endpoint')?.value ?? '').trim() : CQL_BYOK_DEFAULT_ENDPOINT,
       cqlClinicCacheSalt: String($('byok-cql-salt')?.value ?? '').trim() || generateClinicCacheSalt(),
     });
-    text('byok-cql-status', 'Vérification de la connexion au serveur canadien CQL…');
+    setStatusTone('byok-cql-status', '');
+    text('byok-cql-status', en ? 'Checking direct Canadian CQL (BC) connection…' : 'Vérification de la connexion Canada (C.-B.) en cours…');
     const res = await testCqlByokConnection(cfg);
     if (res.sovereignUnavailable) showCql503Banner(res.messageFr);
     else if (res.ok) hideCql503Banner();
-    text('byok-cql-status', res.messageFr);
+    setStatusTone('byok-cql-status', res.tone || (res.ok ? 'ok' : 'error'));
+    text('byok-cql-status', en ? (res.messageEn || res.messageFr) : res.messageFr);
   });
   $('byok-local-fetch-models-btn')?.addEventListener('click', async () => {
     const endpoint = String($('ai-self-hosted-url')?.value ?? '').trim() || LOCAL_BYOK_DEFAULT_ENDPOINT;

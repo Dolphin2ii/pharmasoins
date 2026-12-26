@@ -2020,21 +2020,62 @@
                     <span id="byok-cql-summary-badge" class="ai-route-badge is-standby">Mode démo</span>
                   </div>
                   <div class="cql-mandatory-step">
-                    <p id="byok-cql-dpa-title" class="small"><strong>Étape 1 — Entente directe obligatoire (Loi 25 / LRSSS)</strong></p>
-                    <p id="byok-cql-dpa-note" class="hint small">Pour utiliser CQL avec de vrais dossiers patients, la loi québécoise exige une entente écrite directe avec Canada Quant Labs (ce courriel active aussi l’hébergement exclusif en Colombie-Britannique sur votre compte).</p>
-                    <div class="actions">
-                      <button type="button" id="byok-cql-prefill-btn" class="primary compact-btn">Préparer la demande d’entente CQL</button>
-                      <button type="button" id="byok-cql-copy-btn" class="secondary compact-btn">Copier le texte</button>
+                    <div class="cql-helper-head">
+                      <p id="byok-cql-dpa-title" class="small"><strong>Étape 1 : Assistant CQL et entente directe (Loi 25 / LRSSS)</strong></p>
+                      <a id="byok-cql-owner-sheet-link" class="secondary compact-btn" href="/fiche-proprietaire" target="_blank" rel="noopener noreferrer">Imprimer la fiche propriétaire (1 page)</a>
                     </div>
-                    <label id="byok-cql-dpa-wrap" class="inline-check small cql-dpa-check-row"><input type="checkbox" id="byok-cql-dpa-signed"> <span id="byok-cql-dpa-label">J’ai reçu et signé l’entente de confidentialité directe avec CQL Canada (hébergement au Canada activé).</span></label>
+                    <p id="byok-cql-dpa-note" class="hint small">Pour utiliser CQL avec de vrais dossiers patients, la pharmacie conclut une entente écrite directe avec Canada Quant Labs (paiement à l’usage, sans abonnement mensuel obligatoire ; voir les tarifs et crédits de bienvenue en vigueur sur <a href="https://cql.ca" target="_blank" rel="noopener noreferrer">cql.ca</a>).</p>
+                    <p id="cql-helper-privacy-badge" class="cql-helper-privacy-badge small" role="note">Ces infos restent dans votre navigateur et ne sont jamais envoyées à Pharmasoins.</p>
+                    <div id="cql-onboarding-helper-fields" class="cql-helper-grid">
+                      <label class="field">
+                        <span id="cql-helper-legal-label">Nom légal exact de la pharmacie (tel qu’au REQ)</span>
+                        <input id="cql-helper-legal-name" type="text" maxlength="160" autocomplete="off" placeholder="ex. Pharmacie Uniprix Jean-Talon inc.">
+                      </label>
+                      <label class="field">
+                        <span id="cql-helper-address-label">Adresse officielle de la pharmacie</span>
+                        <input id="cql-helper-address" type="text" maxlength="220" autocomplete="off" placeholder="ex. 1234 rue Jean-Talon Est, Montréal (QC) H2R 1W8">
+                      </label>
+                      <label class="field">
+                        <span id="cql-helper-signatory-label">Signataire autorisé(e) (nom et titre)</span>
+                        <input id="cql-helper-signatory" type="text" maxlength="140" autocomplete="off" placeholder="ex. Dre Marie Tremblay, pharmacienne propriétaire">
+                      </label>
+                      <label class="field">
+                        <span id="cql-helper-rprp-label">RPRP (nom et courriel)</span>
+                        <input id="cql-helper-rprp" type="text" maxlength="180" autocomplete="off" placeholder="ex. Dre Marie Tremblay (rprp@pharmacie.ca)">
+                      </label>
+                      <label class="field cql-helper-span-full">
+                        <span id="cql-helper-account-email-label">Courriel du compte CQL de la pharmacie (facultatif)</span>
+                        <input id="cql-helper-account-email" type="email" maxlength="254" autocomplete="off" placeholder="ex. pharmacie@gmail.com">
+                      </label>
+                    </div>
+                    <div class="cql-email-groups">
+                      <div class="cql-email-group">
+                        <span id="cql-owner-group-title" class="cql-email-group-title small"><strong>Courriel A : Demander l’accord du propriétaire</strong></span>
+                        <div class="actions">
+                          <button type="button" id="cql-owner-copy-btn" class="primary compact-btn">Copier le courriel complet</button>
+                          <button type="button" id="cql-owner-gmail-btn" class="secondary compact-btn">Ouvrir dans Gmail (web)</button>
+                          <button type="button" id="cql-owner-mailto-btn" class="ghost compact-btn">Ouvrir dans mon logiciel courriel</button>
+                        </div>
+                      </div>
+                      <div class="cql-email-group">
+                        <span id="cql-dpa-group-title" class="cql-email-group-title small"><strong>Courriel B : Demander l’entente à CQL (privacy@cql.ca)</strong></span>
+                        <div class="actions">
+                          <button type="button" id="byok-cql-copy-btn" class="primary compact-btn">Copier le courriel complet</button>
+                          <button type="button" id="cql-dpa-gmail-btn" class="secondary compact-btn">Ouvrir dans Gmail (web)</button>
+                          <button type="button" id="byok-cql-prefill-btn" class="ghost compact-btn">Ouvrir dans mon logiciel courriel</button>
+                        </div>
+                      </div>
+                    </div>
+                    <p id="cql-helper-email-status" class="status small" role="status" aria-live="polite"></p>
+                    <label id="byok-cql-dpa-wrap" class="inline-check small cql-dpa-check-row"><input type="checkbox" id="byok-cql-dpa-signed"> <span id="byok-cql-dpa-label">J’ai reçu et signé l’entente de confidentialité directe avec CQL Canada (hébergement en Colombie-Britannique activé).</span></label>
                   </div>
                   <div class="cql-key-step">
-                    <p id="byok-cql-key-title" class="small"><strong>Étape 2 — Clé d’accès CQL de la pharmacie</strong></p>
+                    <p id="byok-cql-key-title" class="small"><strong>Étape 2 : Clé d’accès CQL et vérification Canada (C.-B.)</strong></p>
                     <label class="inline-check small"><input type="checkbox" id="byok-cql-enabled"> <span>Utiliser le compte CQL de la pharmacie pour les appels IA</span></label>
-                    <label class="field"><span>Clé d’accès CQL (confidentielle — jamais transmise à Pharmasoins)</span><input id="byok-cql-key" type="password" autocomplete="off" spellcheck="false" placeholder="cql-..."></label>
+                    <label class="field"><span>Clé d’accès CQL (confidentielle, jamais transmise à Pharmasoins)</span><input id="byok-cql-key" type="password" autocomplete="off" spellcheck="false" placeholder="cql-..."></label>
                     <div class="actions">
                       <button type="button" id="byok-cql-save-btn" class="primary compact-btn">Enregistrer la clé CQL</button>
-                      <button type="button" id="byok-cql-test-btn" class="secondary compact-btn">Tester la connexion</button>
+                      <button type="button" id="byok-cql-test-btn" class="secondary compact-btn">Vérifier la connexion Canada (C.-B.)</button>
                     </div>
                   </div>
                   <p id="byok-cql-status" class="status small" role="status" aria-live="polite"></p>
@@ -3854,7 +3895,7 @@
 
   <div id="info-tip-popover" class="info-tip-popover" role="tooltip" hidden></div>
 
-  <script type="module" src="/tableau.js?v=20261226-p15"></script>
-  <script type="module" src="/site-lang.js?v=20261226-p15"></script>
+  <script type="module" src="/tableau.js?v=20261226-cql1"></script>
+  <script type="module" src="/site-lang.js?v=20261226-p13"></script>
 </body>
 </html>

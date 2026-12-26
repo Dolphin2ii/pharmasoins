@@ -37,6 +37,7 @@
 
     <div class="actions">
       <a class="button primary" href="/tableau">Configurer vos clés de connexion directe dans Paramètres</a>
+      <a class="button secondary" href="/fiche-proprietaire">Imprimer la fiche propriétaire (1 page)</a>
       <a class="button secondary" href="https://github.com/pharmasoins/pharmasoins/blob/main/docs/contrat-art77-modele.md" target="_blank" rel="noopener noreferrer">Voir le guide Markdown (GitHub)</a>
     </div>
 
@@ -55,7 +56,14 @@
       <h2 id="art77-direct-contracts">2. Contrats directs à deux parties (Pharmacie ↔ Fournisseur)</h2>
       <p>En mode connexion directe ou auto-hébergé, la pharmacie conclut directement ses ententes de traitement des données (DPA / mandat art. 77 LRSSS et art. 18.3 de la Loi 25) avec chaque fournisseur qu’elle choisit :</p>
       <ul>
-        <li><strong>IA souveraine au Canada — Canada Quant Labs Inc. (CQL) :</strong> portail <a href="https://app.cql.ca" target="_blank" rel="noopener noreferrer">app.cql.ca</a> · politique de confidentialité <a href="https://cql.ca/privacy.html" target="_blank" rel="noopener noreferrer">cql.ca/privacy.html</a> · demande de trousse EFVP/DPA Loi 25 et hébergement dédié en Colombie-Britannique via <!--email_off--><a href="mailto:privacy@cql.ca">privacy@cql.ca</a><!--/email_off--> / <!--email_off--><a href="mailto:paul@cql.ca">paul@cql.ca</a><!--/email_off-->. L’inférence s’exécute directement au Canada (Colombie-Britannique) sans conservation des données.</li>
+        <li><strong>IA souveraine au Canada — Canada Quant Labs Inc. (CQL) :</strong> portail <a href="https://app.cql.ca" target="_blank" rel="noopener noreferrer">app.cql.ca</a> · politique de confidentialité <a href="https://cql.ca/privacy.html" target="_blank" rel="noopener noreferrer">cql.ca/privacy.html</a> · demande de trousse EFVP/DPA Loi 25 et hébergement dédié en Colombie-Britannique via <!--email_off--><a href="mailto:privacy@cql.ca">privacy@cql.ca</a><!--/email_off--> / <!--email_off--><a href="mailto:paul@cql.ca">paul@cql.ca</a><!--/email_off-->. L’inférence s’exécute directement au Canada (Colombie-Britannique) sans conservation des données.
+          <ol>
+            <li>Ouvrez le propre compte CQL de la pharmacie sur <a href="https://app.cql.ca" target="_blank" rel="noopener noreferrer">app.cql.ca</a>.</li>
+            <li>Écrivez à <!--email_off--><a href="mailto:privacy@cql.ca">privacy@cql.ca</a><!--/email_off--> (objet exact : <code>Law 25 / LRSSS art. 77 DPA — [Nom légal de la pharmacie]</code>) ou utilisez l’assistant local dans <em>Paramètres → IA clinique</em>.</li>
+            <li>Fournissez les 4 informations de la section 04 (nom légal exact au REQ, adresse officielle, signataire autorisé avec titre, RPRP avec nom et courriel) ainsi que le courriel du compte CQL pour demander l’activation de l’ancrage matériel exclusif en Colombie-Britannique (<code>sovereign_models</code>).</li>
+            <li>Signez l’entente directe à deux parties avec CQL et conservez-la localement dans votre cartable RPRP / EFVP (jamais sur Pharmasoins), puis cliquez sur <strong>Vérifier la connexion Canada (C.-B.)</strong> dans <em>Paramètres → IA clinique</em>.</li>
+          </ol>
+        </li>
         <li><strong>IA locale (optionnelle, 100 % hors ligne) :</strong> Ollama ou LM Studio sur l’ordinateur ou le serveur interne de la pharmacie — aucune transmission externe ni traitement hors Québec.</li>
         <li><strong>Messagerie SMS optionnelle (liens génériques sans renseignement de santé uniquement) :</strong> copier-coller sans compte, ou connexion directe du navigateur vers le fournisseur choisi par la pharmacie : <strong>Pingram Canada</strong> (<a href="https://www.pingram.io/privacy" target="_blank" rel="noopener noreferrer">confidentialité</a>), <strong>ClickSend</strong> (<a href="https://www.clicksend.com/ca/legal/privacy-policy/" target="_blank" rel="noopener noreferrer">confidentialité</a>), <strong>VoIP.ms Canada</strong> (<a href="https://voip.ms/privacy-policy" target="_blank" rel="noopener noreferrer">confidentialité</a>) ou <strong>Telnyx LLC</strong> (<a href="https://telnyx.com/legal/data-processing-addendum" target="_blank" rel="noopener noreferrer">DPA Telnyx</a> · <a href="https://telnyx.com/data-privacy" target="_blank" rel="noopener noreferrer">Confidentialité &amp; localisation Canada</a> · <a href="https://telnyx.com/legal/technical-organizational-security-practices" target="_blank" rel="noopener noreferrer">Mesures de sécurité</a>). Choisissez un fournisseur canadien ou la localisation <strong>Canada</strong> et n’envoyez <strong>jamais</strong> de diagnostic, médicament ou NAM par SMS (uniquement des liens génériques).</li>
       </ul>

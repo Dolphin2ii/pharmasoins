@@ -118,8 +118,26 @@
       </div>
     </section>
     <section class="page-body" aria-label="Comment démarrer à la pharmacie" id="espace">
+      <div id="pro-onboarding-ladder" class="pro-ladder-card" aria-labelledby="pro-ladder-heading">
+        <div class="pro-ladder-head">
+          <h2 id="pro-ladder-heading">Démarrer à votre rythme : 2 niveaux simples</h2>
+          <a id="pro-owner-sheet-link" class="button secondary small-button" href="/fiche-proprietaire">Imprimer la fiche propriétaire (1 page)</a>
+        </div>
+        <div class="pro-ladder-grid">
+          <article id="pro-level-1" class="pro-ladder-level">
+            <p class="pro-level-tag" id="pro-level-1-tag">Niveau 1 · 2 minutes · 0 $ · Aucune entente</p>
+            <h3 id="pro-level-1-title">Prêt tout de suite, sans IA externe</h3>
+            <p id="pro-level-1-desc">Ouvrez votre dossier local protégé, imprimez l’affiche QR en 8 langues, utilisez les 55 protocoles québécois et copiez vos notes en un clic dans Ubik, PrioRx, Assyst Rx, RxPro ou Kroll.</p>
+          </article>
+          <article id="pro-level-2" class="pro-ladder-level">
+            <p class="pro-level-tag" id="pro-level-2-tag">Niveau 2 · Optionnel · IA sur vrais dossiers</p>
+            <h3 id="pro-level-2-title">Compte CQL Canada direct ou IA locale</h3>
+            <p id="pro-level-2-desc">Lorsque vous voulez l’aide à la rédaction sur de vrais dossiers : ouvrez le propre compte CQL Canada de la pharmacie (entente directe pharmacie-CQL assistée dans Paramètres) ou branchez une IA locale (Ollama ou LM Studio, 100 % hors ligne).</p>
+          </article>
+        </div>
+      </div>
       <div class="flow-steps">
-        <article class="flow-step"><span class="step-badge">1</span><h2>Démarrez en 10 secondes</h2><p>Ouvrez un dossier partagé sécurisé sur le réseau interne de votre pharmacie, chiffré en AES-256-GCM avec mot de passe d’équipe par défaut — aucun compte web ni installation requise. Un mode test est aussi disponible pour explorer sans risque.</p></article>
+        <article class="flow-step"><span class="step-badge">1</span><h2>Démarrez en 10 secondes</h2><p>Ouvrez un dossier partagé sécurisé sur le réseau interne de votre pharmacie, protégé par mot de passe d’équipe par défaut. Aucun compte web ni installation requise. Un mode test est aussi disponible pour explorer sans risque.</p></article>
         <article class="flow-step"><span class="step-badge">2</span><h2>Partagez votre lien ou code QR sans configuration</h2><p>Sans intégration à votre logiciel de pharmacie : copiez un message court pour votre logiciel de pharmacie (Ubik, PrioRx, Assyst Rx, RxPro, Kroll), ouvrez un brouillon dans votre propre courriel ou imprimez votre affiche pour le comptoir.</p></article>
         <article class="flow-step"><span class="step-badge">3</span><h2>Recevez, documentez et planifiez localement</h2><p>Les réponses du patient (8 langues) arrivent structurées en français. Copiez la note clinique en un clic dans votre logiciel de pharmacie; notes, suivis et vaccination restent chez vous (<a href="/documents#confidentialite">confidentialité</a>).</p></article>
       </div>
@@ -127,11 +145,15 @@
       <aside id="pro-trust-banner" class="signup-trust-banner pro-trust-banner" aria-labelledby="pro-trust-title">
         <h2 id="pro-trust-title">Pourquoi créer votre espace pharmacie ?</h2>
         <ul>
-          <li><strong>Dossiers chiffrés dans le dossier partagé de la pharmacie</strong> — chiffrement local AES-256-GCM avec mot de passe d’équipe par défaut, sans donnée patient sur Pharmasoins.ca.</li>
-          <li><strong>Démarrage en 10 secondes</strong> — sans inscription web ni logiciel à installer : choisissez simplement le dossier partagé de votre pharmacie (ou lancez le mode test).</li>
-          <li><strong>100 % gratuit et open source</strong> — aucune carte de crédit, aucun abonnement, licence GNU GPLv3. Connecter votre propre compte d’IA canadienne ou de service SMS dans <em>Paramètres</em> est entièrement optionnel.</li>
+          <li><strong>Dossiers protégés dans le dossier partagé de la pharmacie :</strong> vos dossiers restent chiffrés chez vous avec le mot de passe de votre équipe, sans aucune donnée patient sur Pharmasoins.ca.</li>
+          <li><strong>Démarrage en 2 minutes :</strong> sans inscription web ni logiciel à installer. Choisissez simplement le dossier partagé de votre pharmacie ou lancez le mode test.</li>
+          <li><strong>100 % gratuit et ouvert :</strong> aucune carte de crédit, aucun abonnement. Connecter le compte d’IA canadienne ou le service SMS de votre pharmacie dans <em>Paramètres</em> demeure entièrement optionnel.</li>
         </ul>
       </aside>
+      <details id="pro-tech-details" class="pro-tech-details">
+        <summary id="pro-tech-details-summary">Détails techniques (RPRP / TI)</summary>
+        <p id="pro-tech-details-body">Chiffrement local AES-256-GCM dans le navigateur (dérivation PBKDF2-SHA-256 à 600 000 itérations), sauvegardes locales chiffrées, logiciel libre sous licence GNU GPLv3 fourni tel quel (AS-IS), non certifié par Santé Québec. En mode connexion directe, les appels partent directement du poste vers votre fournisseur (zéro transit de dossiers patients par nos serveurs). <a id="pro-tech-art77-link" href="/contrat-art77">Consulter le guide RPRP et le modèle sans intermédiaire</a>.</p>
+      </details>
     </section>
     <section class="page-body" aria-labelledby="apercu-heading" id="apercu-tableau">
       <h2 id="apercu-heading">Aperçu du tableau de bord pharmacie</h2>
@@ -207,8 +229,8 @@
       </section>
       <div class="pro-cta-band" aria-labelledby="pro-cta-heading">
         <div>
-          <h3 id="pro-cta-heading">Prêt à démarrer en 10 secondes ?</h3>
-          <p>Aucun compte web ni installation — ouvrez votre dossier partagé chiffré AES-256-GCM ou explorez le mode test.</p>
+          <h3 id="pro-cta-heading">Prêt à démarrer en 2 minutes ?</h3>
+          <p>Aucun compte web ni installation : ouvrez votre dossier partagé protégé par mot de passe ou explorez le mode test.</p>
         </div>
         <div class="pro-cta-actions">
           <a class="button" id="pro-cta-open-link" href="/tableau">Ouvrir le dossier de ma pharmacie</a>

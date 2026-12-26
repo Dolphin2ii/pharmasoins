@@ -103,6 +103,22 @@ pharmacie; conserver avec les dossiers de gouvernance de la pharmacie.
       (`sovereign_models`) confirmés. Ces ententes privées relèvent exclusivement de la pharmacie et ne sont
       jamais publiées sur GitHub.
 
+### Parcours direct confirmé avec Canada Quant Labs (CQL) en 4 étapes
+
+1. **Ouvrir le compte de la pharmacie** directement sur `https://app.cql.ca`.
+2. **Écrire à `privacy@cql.ca`** avec l’objet exact :
+   `Law 25 / LRSSS art. 77 DPA — [Nom légal de la pharmacie]`
+   *(ou utiliser l’assistant local dans **Paramètres → IA clinique** pour générer ce courriel sans envoyer vos informations à Pharmasoins).*
+3. **Transmettre les 4 informations de la section 04** de l’entente ainsi que le courriel du compte CQL :
+   - Nom légal exact de la pharmacie (tel qu’inscrit au REQ) ;
+   - Adresse officielle enregistrée de la pharmacie ;
+   - Signataire autorisé(e) (nom complet et titre) ;
+   - Responsable de la protection des renseignements personnels / RPRP (nom complet et courriel) ;
+   - Courriel du compte CQL de la pharmacie (avec demande d’activation de l’épinglage matériel exclusif en Colombie-Britannique `sovereign_models`, refus sécuritaire HTTP 503 sans débordement hors Canada).
+4. **Signer et archiver localement :** signer l’entente à deux parties directement avec CQL, la classer dans le cartable RPRP / EFVP privé de la pharmacie, puis cliquer sur **Vérifier la connexion Canada (C.-B.)** dans **Paramètres → IA clinique** pour confirmer `X-CQL-Serving-Region: CA-BC` et `X-CQL-Capacity-Class: cql-hardware`.
+
+> Pour remettre un résumé simple en 1 page au pharmacien propriétaire, imprimer la page [`/fiche-proprietaire`](https://pharmasoins.ca/fiche-proprietaire).
+
 ## 5. Signatures — *Sign-off*
 
 | Champ | Entrée |

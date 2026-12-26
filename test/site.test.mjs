@@ -217,7 +217,7 @@ test('home offers patient and pharmacist choices on the same lane and keeps the 
     assert.doesNotMatch(index, new RegExp(`id="${id}"`), id);
     assert.doesNotMatch(professionnel, new RegExp(`id="${id}"`), id);
   }
-  assert.doesNotMatch(professionnel, /<details|Pour les équipes techniques|État documentaire de la base/);
+  assert.doesNotMatch(professionnel, /Pour les équipes techniques|État documentaire de la base/);
   // Public audience pages reach each other, /documents.html and home, omit /agent.html, and keep the skip link.
   const documentsHtml = await read('documents');
   for (const [name, html] of Object.entries({ index, patient, professionnel, documents: documentsHtml })) {

@@ -141,7 +141,18 @@ export const SITE_PAGE_EN = Object.freeze({
     teamSpace: 'Team space',
     accessNote: 'No web account, no installation, and no patient data on our servers.',
     step1Title: 'Start in 10 seconds',
-    step1Desc: 'Open a secure shared folder on your pharmacy’s local network, encrypted with AES-256-GCM and a team password by default — no web account or installer needed. A test mode is also available to explore safely.',
+    step1Desc: 'Open a secure shared folder on your pharmacy’s local network, protected by a team password by default. No web account or installer needed. A test mode is also available to explore safely.',
+    ladderHeading: 'Start at your own pace: 2 simple levels',
+    ownerSheetLink: 'Print 1-page owner summary',
+    level1Tag: 'Level 1 · 2 minutes · $0 · No agreement',
+    level1Title: 'Ready right away, no external AI',
+    level1Desc: 'Open your protected local folder, print the 8-language QR poster, use the 55 Quebec pharmacy protocols, and copy notes in one click into Ubik, PrioRx, Assyst Rx, RxPro, or Kroll.',
+    level2Tag: 'Level 2 · Optional · AI on real files',
+    level2Title: 'Direct CQL Canada account or local AI',
+    level2Desc: 'When you want drafting assistance on real files: open the pharmacy’s own CQL Canada account (direct pharmacy-to-CQL agreement helper in Settings) or connect local AI (Ollama or LM Studio, 100% offline).',
+    techDetailsSummary: 'Technical details (RPRP / IT)',
+    techDetailsPrefix: 'Local AES-256-GCM encryption in the browser (PBKDF2-SHA-256, 600,000 iterations), encrypted local backups, free GNU GPLv3 open-source software provided AS-IS, not certified by Santé Québec. In direct connection mode, requests go straight from the workstation to your provider (zero patient file transit through our servers). ',
+    techDetailsLink: 'Read the RPRP & zero-intermediary guide',
     step2Title: 'Share your link or QR code with zero software connectors',
     step2Desc: 'Copy a short message into your pharmacy software (Ubik, PrioRx, Assyst Rx, RxPro, Kroll), open a draft in your own email, or print a counter poster.',
     step3Title: 'Receive, document, and schedule locally',
@@ -187,15 +198,15 @@ export const SITE_PAGE_EN = Object.freeze({
     commIssuesBtn: 'Suggest an improvement →',
     commEmailPrefix: 'Prefer email? Reach us at',
     commEmailSuffix: '(no patient data).',
-    ctaTitle: 'Ready to start in 10 seconds?',
-    ctaDesc: 'No web account or installer — open your AES-256-GCM encrypted shared folder or try Test mode.',
+    ctaTitle: 'Ready to start in 2 minutes?',
+    ctaDesc: 'No web account or installer: open your password-protected shared folder or try Test mode.',
     proTrustTitle: 'Why create your pharmacy space?',
-    proTrust1Title: 'Encrypted records in your pharmacy shared folder',
-    proTrust1Desc: ' — local AES-256-GCM encryption with a team password by default, with no patient data on Pharmasoins.ca.',
-    proTrust2Title: 'Ready in 10 seconds',
-    proTrust2Desc: ' — no web sign-up or desktop installer: simply choose your pharmacy shared folder (or try Test mode).',
-    proTrust3Title: '100% free and open source',
-    proTrust3Desc: ' — no credit card, no subscription, GNU GPLv3 license. Connecting your own Canadian AI or direct SMS account in Settings is completely optional.',
+    proTrust1Title: 'Protected records in your pharmacy shared folder:',
+    proTrust1Desc: ' your records stay encrypted on site with your team password, with no patient data on Pharmasoins.ca.',
+    proTrust2Title: 'Ready in 2 minutes:',
+    proTrust2Desc: ' no web sign-up or desktop installer. Simply choose your pharmacy shared folder or launch Test mode.',
+    proTrust3Title: '100% free and open:',
+    proTrust3Desc: ' no credit card, no subscription. Connecting your pharmacy’s Canadian AI or direct SMS account in Settings remains completely optional.',
   },
   agent: {
     pageTitle: 'Reference access for AI tools | Pharmasoins',
@@ -603,6 +614,20 @@ function applyProfessionnelPage(lang) {
   }
   setText(document.getElementById('pro-remote-signin-link'), c.remoteSignIn, lang);
   setText(document.getElementById('pro-cta-remote-link'), c.remoteSignIn, lang);
+  setText(document.getElementById('pro-ladder-heading'), c.ladderHeading, lang);
+  setText(document.getElementById('pro-owner-sheet-link'), c.ownerSheetLink, lang);
+  setText(document.getElementById('pro-level-1-tag'), c.level1Tag, lang);
+  setText(document.getElementById('pro-level-1-title'), c.level1Title, lang);
+  setText(document.getElementById('pro-level-1-desc'), c.level1Desc, lang);
+  setText(document.getElementById('pro-level-2-tag'), c.level2Tag, lang);
+  setText(document.getElementById('pro-level-2-title'), c.level2Title, lang);
+  setText(document.getElementById('pro-level-2-desc'), c.level2Desc, lang);
+  setText(document.getElementById('pro-tech-details-summary'), c.techDetailsSummary, lang);
+  setRichNodes(document.getElementById('pro-tech-details-body'), () => [
+    document.createTextNode(c.techDetailsPrefix),
+    makeLink('/contrat-art77', c.techDetailsLink),
+    document.createTextNode('.'),
+  ], lang);
   const cards = document.querySelectorAll('#espace .flow-step');
   if (cards[0]) {
     setText(cards[0].querySelector('h2'), c.step1Title, lang);
@@ -964,8 +989,21 @@ function applyTableauPage(lang) {
     ['ai-efvp-privacy-link', 'Privacy policy'],
     ['ai-efvp-art77-link', 'Compliance guide'],
     ['byok-cql-heading', 'Your pharmacy CQL Canada account'],
-    ['byok-cql-dpa-note', 'To use CQL with real patient files, Quebec law requires a direct written agreement with Canada Quant Labs (this email also activates exclusive British Columbia hosting on your account).'],
-    ['byok-cql-copy-btn', 'Copy text'],
+    ['byok-cql-dpa-note', 'To use CQL with real patient files, Quebec law requires a direct two-party agreement with Canada Quant Labs. Enter your pharmacy’s 4 Section 04 items below to generate both emails ready to send.'],
+    ['cql-helper-privacy-badge', 'This info stays in your browser and is never sent to Pharmasoins.'],
+    ['cql-helper-legal-label', 'Exact legal entity name (as registered with REQ)'],
+    ['cql-helper-address-label', 'Official registered pharmacy address'],
+    ['cql-helper-signatory-label', 'Authorized signatory (name and title)'],
+    ['cql-helper-rprp-label', 'Pharmacy privacy officer / RPRP (name and email)'],
+    ['cql-helper-account-email-label', 'Pharmacy CQL account email (optional)'],
+    ['cql-owner-email-title', 'Email A: Ask the pharmacy owner for approval'],
+    ['cql-owner-copy-btn', 'Copy full email'],
+    ['cql-owner-gmail-btn', 'Open in Gmail'],
+    ['cql-owner-mailto-btn', 'Open in email app'],
+    ['cql-dpa-email-title', 'Email B: Request the agreement from CQL (privacy@cql.ca)'],
+    ['byok-cql-copy-btn', 'Copy full email'],
+    ['cql-dpa-gmail-btn', 'Open in Gmail'],
+    ['byok-cql-owner-sheet-link', 'Print 1-page owner summary'],
     ['byok-cql-dpa-label', 'I have received and signed the direct privacy agreement with CQL Canada (Canadian hosting enabled).'],
     ['byok-local-fetch-models-btn', 'Detect'],
     ['ai-step1-title', 'Choose your AI mode'],
@@ -1040,7 +1078,7 @@ function applyTableauPage(lang) {
     ['demo-reminder-never-btn', 'Don’t remind again'],
     ['prod-cql-draft-email-btn', 'Send request to CQL'],
     ['prod-cql-copy-req-btn', 'Copy'],
-    ['byok-cql-prefill-btn', 'Prepare CQL agreement request'],
+    ['byok-cql-prefill-btn', 'Open in email app'],
     ['prod-step-law-title', 'Confirmation (Law 25 / LRSSS)'],
     ['prod-law-ack-text', 'I understand that Pharmasoins is free open-source software provided without warranty, not certified by Santé Québec, and that our pharmacy keeps its files locally and signs direct agreements with external providers.'],
     ['prod-guide-link', 'Compliance guide'],
@@ -1631,8 +1669,8 @@ function applyTableauPage(lang) {
 
   // Settings: IA clinique (CQL + Local AI + Offline + Transfer settings).
   setText(qs('#ai-engine-details summary'), 'How your data is protected', lang);
-  setRichNodes(byId('byok-cql-dpa-title'), () => [Object.assign(document.createElement('strong'), { textContent: 'Step 1 — Mandatory direct agreement (Law 25 / LRSSS)' })], lang);
-  setRichNodes(byId('byok-cql-key-title'), () => [Object.assign(document.createElement('strong'), { textContent: 'Step 2 — Pharmacy CQL access key' })], lang);
+  setRichNodes(byId('byok-cql-dpa-title'), () => [Object.assign(document.createElement('strong'), { textContent: 'Step 1 — CQL & Agreement Helper (Law 25 / LRSSS)' })], lang);
+  setRichNodes(byId('byok-cql-key-title'), () => [Object.assign(document.createElement('strong'), { textContent: 'Step 2 — Pharmacy CQL access key & Canada check' })], lang);
   setRichNodes(byId('wiz-test-migrate-note'), () => makeStrongLead('Test mode detected:', ' your current records will transfer automatically to your pharmacy folder with zero data loss.'), lang);
   setRichNodes(byId('wiz-ai-off-confirm'), () => makeStrongLead('Ready:', ' no external AI. Your local clinical protocols remain available offline.'), lang);
   setRichNodes(byId('wiz-cql-step1-title'), () => [Object.assign(document.createElement('strong'), { textContent: '1. Mandatory direct agreement (Law 25 / LRSSS)' })], lang);
@@ -1654,7 +1692,7 @@ function applyTableauPage(lang) {
   setText(qs('#byok-cql-enabled')?.closest('label')?.querySelector('span'), 'Use the pharmacy CQL account for AI requests', lang);
   setText(qs('#byok-cql-key')?.closest('label')?.querySelector('span'), 'CQL access key (confidential — never sent to Pharmasoins)', lang);
   setText(byId('byok-cql-save-btn'), 'Save CQL key', lang);
-  setText(byId('byok-cql-test-btn'), 'Test connection', lang);
+  setText(byId('byok-cql-test-btn'), 'Verify Canada (BC) connection', lang);
   setText(qs('#byok-cql-card .byok-advanced-details summary'), 'Advanced technical options and CQL links', lang);
   setText(qs('#byok-cql-endpoint')?.closest('label')?.querySelector('span'), 'CQL server address', lang);
   setText(qs('#byok-cql-custom-endpoint-toggle')?.closest('label')?.querySelector('span'), 'Use another address (self-hosting)', lang);
@@ -2229,12 +2267,65 @@ function applyFaqPage(lang) {
   }
 }
 
+function applyOwnerSheetPage(lang) {
+  setDocTitle('1-page owner summary | Pharmasoins', lang);
+  setText(document.getElementById('owner-sheet-back-link'), '← Back to pharmacy space', lang);
+  setText(document.getElementById('owner-sheet-print-btn'), 'Print or save as PDF (1 page)', lang);
+  setText(document.getElementById('owner-sheet-kicker'), 'Owner summary · 1 page', lang);
+  setText(document.getElementById('owner-sheet-title'), 'Pharmasoins in your pharmacy: 5 key questions', lang);
+  setText(document.getElementById('owner-sheet-subtitle'), 'Free open-source tool for patient intake (8-language QR questionnaire, 55 Quebec pharmacy protocols, quick copy into Ubik, PrioRx, Assyst Rx, RxPro, or Kroll) and optional drafting assistance.', lang);
+  setText(document.getElementById('owner-q1-title'), '1. Where do patient files go?', lang);
+  setText(document.getElementById('owner-q1-body'), 'Strictly inside a local folder on your pharmacy workstations or internal network, protected by your team password. No patient file is ever hosted or stored on Pharmasoins servers.', lang);
+  setText(document.getElementById('owner-q2-title'), '2. How much does it cost?', lang);
+  setRichNodes(document.getElementById('owner-q2-body'), () => [
+    Object.assign(document.createElement('strong'), { textContent: '$0 for Pharmasoins' }),
+    document.createTextNode(': free open-source software, no subscription, no credit card, and no contract. If you later choose to enable optional Canadian AI drafting ('),
+    Object.assign(document.createElement('strong'), { textContent: 'CQL Canada' }),
+    document.createTextNode('), the pharmacy pays its own account directly on a pay-as-you-go basis with no mandatory monthly subscription (see current rates and welcome credits at '),
+    makeLink('https://cql.ca', 'cql.ca', { external: true }),
+    document.createTextNode(').'),
+  ], lang);
+  setText(document.getElementById('owner-q3-title'), '3. Who do we sign an agreement with?', lang);
+  setRichNodes(document.getElementById('owner-q3-body'), () => [
+    Object.assign(document.createElement('strong'), { textContent: 'Level 1 (no external AI): no agreement required.' }),
+    document.createTextNode(' Everything works locally right away. '),
+    Object.assign(document.createElement('strong'), { textContent: 'Level 2 (optional, AI on real files):' }),
+    document.createTextNode(' the pharmacy signs a direct two-party Law 25 / LRSSS art. 77 agreement with '),
+    Object.assign(document.createElement('strong'), { textContent: 'Canada Quant Labs Inc. (CQL)' }),
+    document.createTextNode(' via '),
+    makeLink('mailto:privacy@cql.ca', 'privacy@cql.ca'),
+    document.createTextNode(' for direct Canadian processing (British Columbia, zero data retained), with zero Pharmasoins intermediary. A 100% local offline AI option on your own workstation is also available.'),
+  ], lang);
+  setText(document.getElementById('owner-q4-title'), '4. What is needed to get started?', lang);
+  setRichNodes(document.getElementById('owner-q4-body'), () => [
+    Object.assign(document.createElement('strong'), { textContent: 'Level 1 (2 minutes):' }),
+    document.createTextNode(' open a local folder on your pharmacy workstation from '),
+    makeLink('https://pharmasoins.ca/professionnel', 'pharmasoins.ca/professionnel'),
+    document.createTextNode(' and print the counter QR poster. '),
+    Object.assign(document.createElement('strong'), { textContent: 'Level 2 (optional, 1 email):' }),
+    document.createTextNode(' open the pharmacy account on '),
+    makeLink('https://app.cql.ca', 'app.cql.ca', { external: true }),
+    document.createTextNode(', use the local helper in Settings → Clinical AI to send the pharmacy’s 4 Section 04 items (REQ legal name, registered address, authorized signatory, and RPRP) to privacy@cql.ca, sign CQL’s direct agreement, paste your key, and verify the Canada (BC) connection in one click.'),
+  ], lang);
+  setText(document.getElementById('owner-q5-title'), '5. What are our responsibilities?', lang);
+  setRichNodes(document.getElementById('owner-q5-body'), () => [
+    document.createTextNode('The pharmacist retains full responsibility for clinical judgment, reviewing every note, and pharmacy privacy governance (with its RPRP, including filing its direct CQL agreement if AI is enabled). Pharmasoins is free open-source software provided as-is, is not certified by Santé Québec, and never replaces clinical evaluation or emergency services ('),
+    Object.assign(document.createElement('strong'), { textContent: '911' }),
+    document.createTextNode(' or '),
+    Object.assign(document.createElement('strong'), { textContent: 'Info-Santé 811' }),
+    document.createTextNode(').'),
+  ], lang);
+  setText(document.getElementById('owner-sheet-legal-line'), 'Informational summary for the pharmacy owner and privacy officer / RPRP (not legal advice). Medical emergency: 911 · Nurse advice: Info-Santé 811.', lang);
+}
+
 export function applySitePageLanguage(lang) {
   if (typeof document === 'undefined') return;
   const active = lang === 'en' ? 'en' : 'fr';
   applySharedChrome(active);
   if (document.body?.classList.contains('landing-page')) {
     applyLanding(active);
+  } else if (document.body?.classList.contains('owner-sheet-page')) {
+    applyOwnerSheetPage(active);
   } else if (document.body?.classList.contains('faq-page')) {
     applyFaqPage(active);
   } else if (document.body?.classList.contains('patient-page')) {

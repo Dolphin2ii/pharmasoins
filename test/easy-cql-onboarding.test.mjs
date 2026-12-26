@@ -1,0 +1,209 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import test from 'node:test';
+import {
+  CQL_BYOK_DEFAULT_ENDPOINT,
+  buildCqlDpaRequestDraft,
+  buildCqlOwnerApprovalDraft,
+  testCqlByokConnection,
+} from '../clinical/shared/byok-client.mjs';
+
+const ROOT = new URL('..', import.meta.url);
+const read = (rel) => fs.readFileSync(new URL(rel, ROOT), 'utf8');
+
+function fakeResponse({ status = 200, headers = {}, body = { choices: [{ message: { content: 'OK' } }] } }) {
+  const map = new Map(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]));
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    headers: { get: (name) => map.get(String(name).toLowerCase()) ?? null },
+    async json() {
+      return body;
+    },
+  };
+}
+
+test('buildCqlDpaRequestDraft formats exact Paul Cozzolino subject, 4 Section 04 fields, and 3 email launchers', () => {
+  const draft = buildCqlDpaRequestDraft({
+    legalName: 'Pharmacie Exemple inc.\r\nBcc: evil@example.invalid',
+    registeredAddress: '123 rue Exemple, Montréal (Québec) H2R 1W8',
+    signatoryNameTitle: 'Dre Camille Gagnon, pharmacienne propriétaire',
+    rprpNameEmail: 'Dre Camille Gagnon (rprp@pharmacie-exemple.example)',
+    cqlAccountEmail: 'cql@pharmacie-exemple.example',
+    locale: 'fr',
+  });
+
+  assert.equal(draft.to, 'privacy@cql.ca');
+  assert.equal(draft.cc, 'paul@cql.ca');
+  assert.equal(draft.subject, 'Law 25 / LRSSS art. 77 DPA — Pharmacie Exemple inc. Bcc: evil@example.invalid');
+  assert.doesNotMatch(draft.subject, /[\r\n]/);
+  assert.match(draft.body, /123 rue Exemple, Montréal \(Québec\) H2R 1W8/);
+  assert.match(draft.body, /Dre Camille Gagnon, pharmacienne propriétaire/);
+  assert.match(draft.body, /rprp@pharmacie-exemple\.example/);
+  assert.match(draft.body, /cql@pharmacie-exemple\.example/);
+  assert.match(draft.body, /sovereign_models/);
+  assert.match(draft.body, /X-CQL-Serving-Region: CA-BC/);
+  assert.match(draft.body, /X-CQL-Capacity-Class: cql-hardware/);
+  assert.match(draft.fullText, /Law 25 \/ LRSSS art\. 77 DPA —/);
+  assert.match(draft.gmailHref(), /^https:\/\/mail\.google\.com\/mail\/\?view=cm&fs=1&to=privacy%40cql\.ca/);
+  assert.match(draft.mailtoHref(), /^mailto:privacy%40cql\.ca\?cc=paul%40cql\.ca&subject=Law%2025/);
+});
+
+test('buildCqlOwnerApprovalDraft uses plain Quebec French with zero em dashes, zero hardcoded CQL promo guarantees, and 3 launchers', () => {
+  const fr = buildCqlOwnerApprovalDraft({
+    legalName: 'Pharmacie Exemple inc.',
+    registeredAddress: '123 rue Exemple, Montréal (Québec) H2R 1W8',
+    signatoryNameTitle: 'Dre Camille Gagnon, pharmacienne propriétaire',
+    rprpNameEmail: 'Dre Camille Gagnon (rprp@pharmacie-exemple.example)',
+    cqlAccountEmail: 'cql@pharmacie-exemple.example',
+    locale: 'fr',
+  });
+
+  assert.doesNotMatch(fr.subject, /—/);
+  assert.doesNotMatch(fr.body, /—/);
+  assert.match(fr.body, /https:\/\/pharmasoins\.ca\/fiche-proprietaire/);
+  assert.match(fr.body, /https:\/\/cql\.ca/);
+  assert.doesNotMatch(fr.body, /50\s*\$|\$50|crédit garanti|200\s*\$/i);
+  assert.match(fr.body, /Pharmacie Exemple inc\./);
+  assert.match(fr.body, /privacy@cql\.ca/);
+  assert.match(fr.gmailHref(), /^https:\/\/mail\.google\.com\/mail\/\?view=cm&fs=1&su=/);
+  assert.match(fr.mailtoHref(), /^mailto:\?subject=/);
+});
+
+test('testCqlByokConnection reports all 4 color-coded states (CA-BC ok, unpinned warn, 401/403 error, 503 fail-closed error)', async () => {
+  const baseCfg = {
+    cqlEnabled: true,
+    cqlApiKey: 'cql-test-key',
+    cqlEndpoint: CQL_BYOK_DEFAULT_ENDPOINT,
+  };
+
+  let capturedBody = null;
+  const okRes = await testCqlByokConnection(baseCfg, {
+    fetchImpl: async (_url, init) => {
+      capturedBody = JSON.parse(init.body);
+      return fakeResponse({
+        status: 200,
+        headers: {
+          'X-CQL-Serving-Region': 'CA-BC',
+          'X-CQL-Capacity-Class': 'cql-hardware',
+        },
+      });
+    },
+  });
+  assert.equal(capturedBody.max_tokens, 1);
+  assert.equal(capturedBody.messages[0].content, 'OK');
+  assert.equal(okRes.ok, true);
+  assert.equal(okRes.pinned, true);
+  assert.equal(okRes.tone, 'ok');
+  assert.match(okRes.messageFr, /CA-BC/);
+  assert.match(okRes.messageFr, /C\.-B\./);
+
+  const warnRes = await testCqlByokConnection(baseCfg, {
+    fetchImpl: async () => fakeResponse({ status: 200, headers: {} }),
+  });
+  assert.equal(warnRes.ok, false);
+  assert.equal(warnRes.pinned, false);
+  assert.equal(warnRes.tone, 'warn');
+  assert.equal(warnRes.unpinnedWarning, true);
+  assert.match(warnRes.messageFr, /sovereign_models/);
+  assert.match(warnRes.messageFr, /privacy@cql\.ca/);
+
+  const authRes = await testCqlByokConnection(baseCfg, {
+    fetchImpl: async () => fakeResponse({ status: 401 }),
+  });
+  assert.equal(authRes.ok, false);
+  assert.equal(authRes.tone, 'error');
+  assert.equal(authRes.status, 401);
+  assert.match(authRes.messageFr, /401/);
+
+  const failClosedRes = await testCqlByokConnection(baseCfg, {
+    fetchImpl: async () => fakeResponse({ status: 503 }),
+  });
+  assert.equal(failClosedRes.ok, false);
+  assert.equal(failClosedRes.tone, 'error');
+  assert.equal(failClosedRes.sovereignUnavailable, true);
+  assert.equal(failClosedRes.status, 503);
+  assert.match(failClosedRes.messageFr, /503/);
+  assert.match(failClosedRes.messageFr, /hors du Canada/i);
+});
+
+test('tableau.html exposes the strictly local 4-field CQL & Owner helper with 3 webmail-safe buttons each', () => {
+  const html = read('site/tableau.html');
+  for (const id of [
+    'cql-helper-privacy-badge',
+    'cql-helper-legal-name',
+    'cql-helper-address',
+    'cql-helper-signatory',
+    'cql-helper-rprp',
+    'cql-helper-account-email',
+    'cql-owner-copy-btn',
+    'cql-owner-gmail-btn',
+    'cql-owner-mailto-btn',
+    'byok-cql-copy-btn',
+    'cql-dpa-gmail-btn',
+    'byok-cql-prefill-btn',
+    'byok-cql-owner-sheet-link',
+    'byok-cql-test-btn',
+  ]) {
+    assert.match(html, new RegExp(`id="${id}"`), `Missing #${id} in site/tableau.html`);
+  }
+  assert.match(html, /Ces infos restent dans votre navigateur et ne sont jamais envoyées à Pharmasoins\./);
+  assert.match(html, /Vérifier la connexion Canada \(C\.-B\.\)/);
+  assert.match(html, /href="\/fiche-proprietaire"/);
+});
+
+test('professionnel.html uses 2-level onboarding ladder, hides crypto jargon inside collapsible details, and gates Brave flag conditionally', () => {
+  const html = read('site/professionnel.html');
+  assert.match(html, /id="pro-onboarding-ladder"/);
+  assert.match(html, /id="pro-level-1"/);
+  assert.match(html, /id="pro-level-2"/);
+  assert.match(html, /id="pro-owner-sheet-link"[^>]*href="\/fiche-proprietaire"/);
+  assert.match(html, /<details id="pro-tech-details" class="pro-tech-details">/);
+
+  const beforeDetails = html.split('<details id="pro-tech-details"')[0];
+  assert.doesNotMatch(beforeDetails, /AES-256-GCM|PBKDF2|SHA-256|GNU GPLv3|AS-IS/);
+  assert.match(html, /<details id="pro-tech-details"[\s\S]*AES-256-GCM[\s\S]*PBKDF2-SHA-256[\s\S]*GNU GPLv3[\s\S]*\/contrat-art77/);
+
+  // Brave flag remains hidden by default and only revealed when showDirectoryPicker is unavailable.
+  assert.match(html, /id="pro-copy-brave-flag"[^>]*hidden/);
+  const accessJs = read('site/pharmacy-access.js');
+  assert.match(accessJs, /!browserInfo\.supported[\s\S]*const brave = browserInfo\.isBrave === true;[\s\S]*if \(brave && copyBraveFlag\)/);
+});
+
+test('fiche-proprietaire.html answers all 5 owner questions cleanly with strict CSP, no promo guarantees, and 911/811 notice', () => {
+  const html = read('site/fiche-proprietaire.html');
+  const buildScript = read('scripts/build-pages.mjs');
+
+  assert.match(buildScript, /'\/fiche-proprietaire\.html'/);
+  assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)/i, 'fiche-proprietaire.html must have zero inline scripts');
+  assert.doesNotMatch(html, /\sstyle="/i, 'fiche-proprietaire.html must have zero inline styles');
+  assert.doesNotMatch(html, /PharmaSoins/, 'Brand capitalization must be Pharmasoins');
+  assert.doesNotMatch(html, /50\s*\$|\$50|crédit garanti|200\s*\$/i, 'No hardcoded CQL credit guarantees');
+  assert.doesNotMatch(html, /certifi[ée]\s+(Loi 25|LRSSS|Santé Québec)/i, 'No certification claims');
+
+  // New prose in the main owner sheet must avoid em dashes.
+  const articleMatch = html.match(/<article class="owner-sheet-doc"[\s\S]*?<\/article>/);
+  assert.ok(articleMatch, 'Missing .owner-sheet-doc article');
+  assert.doesNotMatch(articleMatch[0], /—/, 'Owner sheet prose must not contain em dashes');
+
+  for (const id of ['owner-q1-title', 'owner-q2-title', 'owner-q3-title', 'owner-q4-title', 'owner-q5-title']) {
+    assert.match(html, new RegExp(`id="${id}"`));
+  }
+  assert.match(html, /911/);
+  assert.match(html, /Info-Santé 811/);
+  assert.match(html, /<!--email_off-->[\s\S]*privacy@cql\.ca[\s\S]*<!--\/email_off-->/);
+  assert.match(html, /https:\/\/cql\.ca/);
+  assert.match(html, /\/fiche-proprietaire\.js/);
+});
+
+test('adoption-loi25-pharmacie.md and contrat-art77.html sync Paul Cozzolino exact 4-step CQL workflow', () => {
+  const md = read('docs/adoption-loi25-pharmacie.md');
+  const art77 = read('site/contrat-art77.html');
+
+  for (const content of [md, art77]) {
+    assert.match(content, /Law 25 \/ LRSSS art\. 77 DPA — \[Nom légal de la pharmacie\]/);
+    assert.match(content, /privacy@cql\.ca/);
+    assert.match(content, /sovereign_models/);
+    assert.match(content, /\/fiche-proprietaire/);
+  }
+});

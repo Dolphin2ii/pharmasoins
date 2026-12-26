@@ -648,7 +648,7 @@ export async function callCqlByok({
     model: targetModel,
     messages: payloadMessages,
     temperature: Number.isFinite(Number(temperature)) ? Number(temperature) : 0.1,
-    max_tokens: Math.max(4, Math.min(16_384, Number(maxTokens) || 4096)),
+    max_tokens: Math.max(1, Math.min(16_384, Number(maxTokens) || 4096)),
     reasoning_effort: safeEffort,
     prompt_cache_key: cacheSalt,
     ...(jsonMode ? { response_format: { type: 'json_object' } } : {}),
@@ -779,11 +779,11 @@ export async function callCqlByok({
 export async function testCqlByokConnection(config, { fetchImpl = fetch, timeoutMs = 15_000 } = {}) {
   const res = await callCqlByok({
     config,
-    messages: [{ role: 'user', content: 'ping' }],
+    messages: [{ role: 'user', content: 'OK' }],
     model: CQL_BYOK_PINNED_MODELS[0],
     reasoningEffort: 'off',
     temperature: 0,
-    maxTokens: 4,
+    maxTokens: 1,
     jsonMode: false,
     fetchImpl,
     timeoutMs,
@@ -794,26 +794,74 @@ export async function testCqlByokConnection(config, { fetchImpl = fetch, timeout
     return {
       ok: true,
       pinned: verified,
+      tone: verified ? 'ok' : 'warn',
       status: res.status,
       latencyMs: res.latencyMs,
       provenance: res.provenance,
       messageFr: verified
-        ? `Connecté · Région ${CQL_BYOK_EXPECTED_REGION} · Matériel CQL vérifié (${res.latencyMs} ms)`
-        : `Connecté (point de terminaison personnalisé · ${res.latencyMs} ms)`,
+        ? `Connexion directe au Canada (C.-B., ${CQL_BYOK_EXPECTED_REGION}) vérifiée : matériel canadien épinglé, aucune donnée conservée (${res.latencyMs} ms).`
+        : `Connecté (serveur personnalisé, ${res.latencyMs} ms) : en-têtes d’épinglage CQL non vérifiés.`,
       messageEn: verified
-        ? `Connected · Region ${CQL_BYOK_EXPECTED_REGION} · CQL hardware verified (${res.latencyMs} ms)`
-        : `Connected (custom endpoint · ${res.latencyMs} ms)`,
+        ? `Direct connection to Canada (BC, ${CQL_BYOK_EXPECTED_REGION}) verified: Canadian hardware pinned, zero data retained (${res.latencyMs} ms).`
+        : `Connected (custom endpoint, ${res.latencyMs} ms): CQL pinning headers not verified.`,
+    };
+  }
+
+  if (res.error === 'CQL_PROVENANCE_UNVERIFIED') {
+    return {
+      ok: false,
+      pinned: false,
+      tone: 'warn',
+      unpinnedWarning: true,
+      status: res.status || 502,
+      latencyMs: res.latencyMs || 0,
+      error: res.error,
+      provenance: res.provenance || null,
+      sovereignUnavailable: false,
+      messageFr: 'Attention : réponse reçue, mais l’épinglage matériel Canada (C.-B.) n’est pas encore confirmé sur ce compte. Vérifiez auprès de privacy@cql.ca que l’option sovereign_models est activée.',
+      messageEn: 'Warning: response received, but Canadian (BC) hardware pinning is not yet confirmed on this account. Check with privacy@cql.ca that sovereign_models is enabled.',
+    };
+  }
+
+  if (res.error === 'CQL_AUTH_ERROR') {
+    return {
+      ok: false,
+      pinned: false,
+      tone: 'error',
+      status: res.status || 401,
+      latencyMs: res.latencyMs || 0,
+      error: res.error,
+      provenance: res.provenance || null,
+      sovereignUnavailable: false,
+      messageFr: `Clé refusée par CQL (HTTP ${res.status || '401/403'}). Vérifiez que vous avez copié la clé complète depuis app.cql.ca.`,
+      messageEn: `Key rejected by CQL (HTTP ${res.status || '401/403'}). Verify that you copied the full key from app.cql.ca.`,
+    };
+  }
+
+  if (res.sovereignUnavailable) {
+    return {
+      ok: false,
+      pinned: false,
+      tone: 'error',
+      status: 503,
+      latencyMs: res.latencyMs || 0,
+      error: res.error || 'CQL_SOVEREIGN_UNAVAILABLE',
+      provenance: res.provenance || null,
+      sovereignUnavailable: true,
+      messageFr: 'Serveur canadien CQL temporairement indisponible (HTTP 503). Aucune donnée n’a été redirigée hors du Canada ; mode local conservé.',
+      messageEn: 'Canadian CQL server temporarily unavailable (HTTP 503). No data was routed outside Canada; local mode preserved.',
     };
   }
 
   return {
     ok: false,
     pinned: false,
+    tone: 'error',
     status: res.status || 0,
     latencyMs: res.latencyMs || 0,
     error: res.error,
     provenance: res.provenance || null,
-    sovereignUnavailable: res.sovereignUnavailable === true,
+    sovereignUnavailable: false,
     messageFr: res.message,
     messageEn: res.message,
   };
@@ -1335,7 +1383,7 @@ export async function callLocalByok({
     model: targetModel,
     messages: payloadMessages,
     temperature: Number.isFinite(Number(temperature)) ? Number(temperature) : 0.1,
-    max_tokens: Math.max(4, Math.min(16_384, Number(maxTokens) || 4096)),
+    max_tokens: Math.max(1, Math.min(16_384, Number(maxTokens) || 4096)),
     ...(jsonMode ? { response_format: { type: 'json_object' } } : {}),
   };
   const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
@@ -1558,10 +1606,16 @@ export function buildZeroPhiEmailDraft({
 
 /**
  * Build a pre-filled email request for a Quebec pharmacy contacting Canada Quant Labs (CQL)
- * directly to execute a Law 25 / LRSSS art. 77 DPA + EFVP pack and enable CA-BC hardware pinning.
- * Contains pharmacy contact fields only — never accepts or embeds patient identifiers.
+ * directly to execute a two-party Law 25 / LRSSS art. 77 DPA + EFVP pack and enable CA-BC
+ * hardware pinning (sovereign_models). Contains pharmacy administrative fields only — never
+ * accepts or embeds patient identifiers.
  */
 export function buildCqlDpaRequestDraft({
+  legalName = '',
+  registeredAddress = '',
+  signatoryNameTitle = '',
+  rprpNameEmail = '',
+  cqlAccountEmail = '',
   pharmacyName = '',
   pharmacistName = '',
   pharmacyAddress = '',
@@ -1569,77 +1623,78 @@ export function buildCqlDpaRequestDraft({
   pharmacyEmail = '',
   locale = 'fr',
 } = {}) {
-  const cleanLine = (v, max = 160) => str(v).replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').slice(0, max);
+  const cleanLine = (v, max = 180) => str(v).replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').slice(0, max);
   const to = 'privacy@cql.ca';
   const cc = 'paul@cql.ca';
   const isEn = str(locale).toLowerCase().startsWith('en');
-  const cleanPharmacy = cleanLine(pharmacyName, 120);
-  const cleanPharmacist = cleanLine(pharmacistName, 120);
-  const cleanAddress = cleanLine(pharmacyAddress, 220);
+  const cleanLegalName = cleanLine(legalName || pharmacyName, 140);
+  const cleanAddress = cleanLine(registeredAddress || pharmacyAddress, 220);
+  const cleanSignatory = cleanLine(signatoryNameTitle || pharmacistName, 140);
+  const cleanRprp = cleanLine(rprpNameEmail || pharmacistName, 160);
   const cleanPhone = cleanLine(pharmacyPhone, 40);
-  const rawEmail = cleanLine(pharmacyEmail, 254);
+  const rawEmail = cleanLine(cqlAccountEmail || pharmacyEmail, 254);
   const cleanEmail = EMAIL_BASIC_RE.test(rawEmail) ? rawEmail : '';
 
-  const fallbackPharmacy = isEn ? 'Quebec Pharmacy' : 'Pharmacie du Québec';
-  const subject = isEn
-    ? `Quebec Law 25 / LRSSS DPA + EFVP Pack & BC Hardware Pinning Request — ${cleanPharmacy || fallbackPharmacy}`
-    : `Demande d'entente Loi 25 / LRSSS (DPA + dossier EFVP) et ancrage Colombie-Britannique — ${cleanPharmacy || fallbackPharmacy}`;
+  const fallbackPharmacy = isEn ? '[Pharmacy legal name]' : '[Nom légal de la pharmacie]';
+  const subject = `Law 25 / LRSSS art. 77 DPA — ${cleanLegalName || fallbackPharmacy}`;
 
   const infoLines = isEn
     ? [
-        `- Pharmacy name: ${cleanPharmacy || '[To complete]'}`,
-        `- Pharmacist / Privacy Lead: ${cleanPharmacist || '[To complete]'}`,
-        `- Address: ${cleanAddress || '[To complete]'}`,
-        `- Phone: ${cleanPhone || '[To complete]'}`,
+        `- Pharmacy legal entity name (REQ): ${cleanLegalName || '[To complete]'}`,
+        `- Registered address: ${cleanAddress || '[To complete]'}`,
+        `- Authorized signatory (name and title): ${cleanSignatory || '[To complete]'}`,
+        `- Pharmacy RPRP (name and email): ${cleanRprp || '[To complete]'}`,
+        ...(cleanPhone ? [`- Phone: ${cleanPhone}`] : []),
         `- CQL account email: ${cleanEmail || '[To complete]'}`,
       ]
     : [
-        `- Nom de la pharmacie : ${cleanPharmacy || '[À compléter]'}`,
-        `- Pharmacien / responsable de la confidentialité : ${cleanPharmacist || '[À compléter]'}`,
-        `- Adresse : ${cleanAddress || '[À compléter]'}`,
-        `- Téléphone : ${cleanPhone || '[À compléter]'}`,
-        `- Courriel du compte CQL : ${cleanEmail || '[À compléter]'}`,
+        `- Nom légal exact de la pharmacie (tel qu’au REQ) : ${cleanLegalName || '[À compléter]'}`,
+        `- Adresse officielle de la pharmacie : ${cleanAddress || '[À compléter]'}`,
+        `- Signataire autorisé(e) (nom et titre) : ${cleanSignatory || '[À compléter]'}`,
+        `- RPRP de la pharmacie (nom et courriel) : ${cleanRprp || '[À compléter]'}`,
+        ...(cleanPhone ? [`- Téléphone : ${cleanPhone}`] : []),
+        `- Courriel du compte CQL de la pharmacie : ${cleanEmail || '[À compléter]'}`,
       ];
 
   const bodyLines = isEn
     ? [
         'Hello Canada Quant Labs Privacy Team,',
         '',
-        'We are setting up our Quebec pharmacy to use direct browser-to-CQL inference (https://direct.api.cql.ca/v1) with open-source Pharmasoins software running strictly on our own workstations (with zero intermediary transit through Pharmasoins servers).',
+        'We would like to set up a direct two-party Quebec Law 25 / LRSSS art. 77 DPA for our single pharmacy using browser-direct inference (https://direct.api.cql.ca/v1) with open-source Pharmasoins software running strictly on our own workstations (zero intermediary transit through Pharmasoins servers).',
         '',
-        'Pharmacy details:',
+        'Section 04 pharmacy details:',
         ...infoLines,
         '',
-        'Before using real patient files, could you please provide:',
-        '1. Your executable Quebec Law 25 (art. 18.3) / LRSSS (art. 77) DPA and EFVP documentation pack ready for direct signature between our pharmacy and Canada Quant Labs Inc.;',
-        '2. Confirmation of CQL-owned British Columbia hardware pinning (CA-BC, fail-closed HTTP 503 with zero third-party spillover) on our direct.api.cql.ca account for Digby-Dart-1 and DeepSeek-V4.1-Flash-1214;',
-        '3. Written confirmation of zero data retention (no prompt, completion, or reasoning logging and no training) and per-account volatile cache isolation.',
+        'In a single turnaround if possible, could you please:',
+        '1. Send the pre-filled single-pharmacy Quebec Law 25 (art. 18.3) / LRSSS (art. 77) DPA and EFVP documentation pack ready for direct signature between our pharmacy and Canada Quant Labs Inc.;',
+        '2. Enable fail-closed British Columbia hardware pinning (sovereign_models, X-CQL-Serving-Region: CA-BC, X-CQL-Capacity-Class: cql-hardware, HTTP 503 with zero third-party spillover) on our pharmacy CQL account for Digby-Dart-1 and DeepSeek-V4.1-Flash-1214;',
+        '3. Confirm zero data retention (no prompt, completion, or reasoning logging and no training) and per-account volatile cache isolation.',
         '',
         'Thank you for your help.',
         '',
         'Best regards,',
-        cleanPharmacist || cleanPharmacy || fallbackPharmacy,
-        ...(cleanPharmacy && cleanPharmacist ? [cleanPharmacy] : []),
+        cleanSignatory || cleanLegalName || fallbackPharmacy,
+        ...(cleanLegalName && cleanSignatory ? [cleanLegalName] : []),
         ...(cleanEmail ? [cleanEmail] : []),
       ]
     : [
         'Bonjour l’équipe de confidentialité de Canada Quant Labs,',
         '',
-        'Notre pharmacie au Québec souhaite utiliser l’inférence directe vers CQL (https://direct.api.cql.ca/v1) avec le logiciel libre Pharmasoins exécuté directement sur nos postes (sans intermédiaire ni transit par les serveurs de Pharmasoins).',
+        'Notre pharmacie au Québec souhaite conclure directement une entente à deux parties (DPA Loi 25 / LRSSS art. 77) pour utiliser l’inférence directe vers CQL (https://direct.api.cql.ca/v1) avec le logiciel libre Pharmasoins exécuté sur nos propres postes (sans aucun intermédiaire ni transit par les serveurs de Pharmasoins).',
         '',
-        'Coordonnées de la pharmacie :',
+        'Informations pour la section 04 de l’entente :',
         ...infoLines,
         '',
-        'Avant d’utiliser cet outil avec de vrais dossiers patients, pourriez-vous nous transmettre :',
-        '1. Votre entente DPA et votre dossier EFVP conformes à la Loi 25 (art. 18.3) et à la LRSSS (art. 77), prêts à être signés directement entre notre pharmacie et Canada Quant Labs Inc. ;',
-        '2. La confirmation de l’ancrage matériel exclusif en Colombie-Britannique (CA-BC, refus sécuritaire HTTP 503 sans débordement externe) sur notre compte direct.api.cql.ca pour les modèles Digby-Dart-1 et DeepSeek-V4.1-Flash-1214 ;',
-        '3. La confirmation écrite de l’absence totale de conservation des échanges (aucune journalisation des requêtes, réponses ni raisonnement, aucun entraînement) et de l’isolation de la mémoire temporaire par compte.',
+        'Avant toute utilisation avec de vrais dossiers patients, pourriez-vous (en un seul envoi si possible) :',
+        '1. Nous transmettre votre entente DPA et votre dossier EFVP conformes à la Loi 25 (art. 18.3) et à la LRSSS (art. 77), pré-remplis et prêts à être signés directement entre notre pharmacie et Canada Quant Labs Inc. ;',
+        '2. Activer l’ancrage matériel exclusif en Colombie-Britannique (sovereign_models, X-CQL-Serving-Region: CA-BC, X-CQL-Capacity-Class: cql-hardware, refus sécuritaire HTTP 503 sans débordement externe) sur le compte CQL de notre pharmacie pour Digby-Dart-1 et DeepSeek-V4.1-Flash-1214 ;',
+        '3. Confirmer par écrit l’absence totale de conservation des échanges (aucune journalisation des requêtes, réponses ni raisonnement, aucun entraînement) et l’isolation de la mémoire temporaire par compte.',
         '',
         'Merci pour votre collaboration.',
         '',
         'Cordialement,',
-        cleanPharmacist || cleanPharmacy || fallbackPharmacy,
-        ...(cleanPharmacy && cleanPharmacist ? [cleanPharmacy] : []),
+        cleanSignatory || cleanLegalName || fallbackPharmacy,
+        ...(cleanLegalName && cleanSignatory ? [cleanLegalName] : []),
         ...(cleanEmail ? [cleanEmail] : []),
       ];
 
@@ -1657,4 +1712,102 @@ export function buildCqlDpaRequestDraft({
     return `https://mail.google.com/mail/?${params.toString()}`;
   };
   return { to, cc, subject, body, fullText, mailtoHref, outlookWebHref, gmailHref };
+}
+
+/**
+ * Build a plain-language email a salaried pharmacist can send to their pharmacy owner to ask
+ * for approval to open a direct pharmacy CQL Canada account and sign the two-party DPA.
+ * Strictly local; contains pharmacy administrative details only (zero patient data).
+ */
+export function buildCqlOwnerApprovalDraft({
+  legalName = '',
+  registeredAddress = '',
+  signatoryNameTitle = '',
+  rprpNameEmail = '',
+  cqlAccountEmail = '',
+  pharmacyName = '',
+  ownerSheetUrl = 'https://pharmasoins.ca/fiche-proprietaire',
+  locale = 'fr',
+} = {}) {
+  const cleanLine = (v, max = 180) => str(v).replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').slice(0, max);
+  const isEn = str(locale).toLowerCase().startsWith('en');
+  const cleanLegalName = cleanLine(legalName || pharmacyName, 140);
+  const cleanAddress = cleanLine(registeredAddress, 220);
+  const cleanSignatory = cleanLine(signatoryNameTitle, 140);
+  const cleanRprp = cleanLine(rprpNameEmail, 160);
+  const rawEmail = cleanLine(cqlAccountEmail, 254);
+  const cleanEmail = EMAIL_BASIC_RE.test(rawEmail) ? rawEmail : '';
+  const cleanSheetUrl = /^https?:\/\//i.test(str(ownerSheetUrl)) ? str(ownerSheetUrl) : 'https://pharmasoins.ca/fiche-proprietaire';
+
+  const subject = isEn
+    ? `Quick approval: free Pharmasoins tool + optional Canadian AI account${cleanLegalName ? ` (${cleanLegalName})` : ''}`
+    : `Demande d’accord : outil gratuit Pharmasoins et compte IA canadien optionnel${cleanLegalName ? ` (${cleanLegalName})` : ''}`;
+
+  const bodyLines = isEn
+    ? [
+        'Hello,',
+        '',
+        'I would like to use Pharmasoins at the pharmacy to structure patient intake (8-language QR questionnaire, 55 Quebec pharmacy protocols, quick copy into our pharmacy software).',
+        '',
+        'Key points for your review (1-page summary):',
+        cleanSheetUrl,
+        '',
+        '1. Pharmasoins itself is free open-source software ($0). Patient files stay inside our own pharmacy folder on our workstations, never on Pharmasoins servers.',
+        '2. We can start immediately without AI (0 contracts, $0).',
+        '3. If you also approve using optional Canadian AI assistance on real files, the pharmacy opens its own direct account with Canada Quant Labs (CQL, servers in British Columbia, zero data retention, pay-as-you-go with no mandatory monthly subscription; see current rates and welcome credits on https://cql.ca).',
+        '',
+        'To request the direct two-party Law 25 / LRSSS art. 77 agreement from CQL (privacy@cql.ca), could you confirm these 4 items for our pharmacy:',
+        `- Legal entity name (REQ): ${cleanLegalName || '[To confirm]'}`,
+        `- Registered address: ${cleanAddress || '[To confirm]'}`,
+        `- Authorized signatory (name and title): ${cleanSignatory || '[To confirm]'}`,
+        `- Pharmacy privacy officer / RPRP (name and email): ${cleanRprp || '[To confirm]'}`,
+        ...(cleanEmail ? [`- Preferred pharmacy email for the CQL account: ${cleanEmail}`] : []),
+        '',
+        'Once you confirm, I will send the request to CQL so you can review and sign their direct agreement before any real patient use.',
+        '',
+        'Thank you!',
+      ]
+    : [
+        'Bonjour,',
+        '',
+        'J’aimerais utiliser Pharmasoins à la pharmacie pour simplifier l’accueil des patients (questionnaire par code QR en 8 langues, 55 protocoles québécois, copie rapide dans notre logiciel de pharmacie).',
+        '',
+        'Voici un résumé simple en 1 page à consulter ou imprimer :',
+        cleanSheetUrl,
+        '',
+        '1. Pharmasoins est un outil gratuit et open source (0 $). Les dossiers patients restent uniquement dans le dossier local de notre pharmacie, jamais sur les serveurs de Pharmasoins.',
+        '2. Nous pouvons déjà l’utiliser sans IA externe, sans contrat et sans frais.',
+        '3. Si vous acceptez aussi d’activer l’aide à la rédaction par IA canadienne sur de vrais dossiers, la pharmacie ouvre son propre compte directement chez Canada Quant Labs (CQL, serveurs en Colombie-Britannique, aucune donnée conservée, paiement à l’usage sans abonnement mensuel obligatoire ; voir les tarifs et crédits de bienvenue en vigueur sur https://cql.ca).',
+        '',
+        'Pour demander l’entente directe à deux parties (Loi 25 / LRSSS art. 77) auprès de CQL (privacy@cql.ca), pourriez-vous confirmer ces 4 informations de la pharmacie :',
+        `- Nom légal exact (tel qu’au REQ) : ${cleanLegalName || '[À confirmer]'}`,
+        `- Adresse officielle : ${cleanAddress || '[À confirmer]'}`,
+        `- Signataire autorisé(e) (nom et titre) : ${cleanSignatory || '[À confirmer]'}`,
+        `- Responsable de la confidentialité / RPRP (nom et courriel) : ${cleanRprp || '[À confirmer]'}`,
+        ...(cleanEmail ? [`- Courriel de la pharmacie pour le compte CQL : ${cleanEmail}`] : []),
+        '',
+        'Dès votre accord, j’enverrai la demande à CQL afin que vous puissiez réviser et signer leur entente directe avant toute utilisation sur de vrais dossiers.',
+        '',
+        'Merci beaucoup !',
+      ];
+
+  const body = bodyLines.join('\n');
+  const fullText = `${isEn ? 'Subject' : 'Objet'} : ${subject}\n\n${body}`;
+  const mailtoHref = (to = '') => {
+    const cleanTo = EMAIL_BASIC_RE.test(cleanLine(to, 254)) ? cleanLine(to, 254) : '';
+    return `mailto:${encodeURIComponent(cleanTo)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  };
+  const outlookWebHref = (to = '') => {
+    const cleanTo = EMAIL_BASIC_RE.test(cleanLine(to, 254)) ? cleanLine(to, 254) : '';
+    const params = new URLSearchParams({ subject, body });
+    if (cleanTo) params.set('to', cleanTo);
+    return `https://outlook.office.com/mail/deeplink/compose?${params.toString()}`;
+  };
+  const gmailHref = (to = '') => {
+    const cleanTo = EMAIL_BASIC_RE.test(cleanLine(to, 254)) ? cleanLine(to, 254) : '';
+    const params = new URLSearchParams({ view: 'cm', fs: '1', su: subject, body });
+    if (cleanTo) params.set('to', cleanTo);
+    return `https://mail.google.com/mail/?${params.toString()}`;
+  };
+  return { subject, body, fullText, mailtoHref, outlookWebHref, gmailHref };
 }

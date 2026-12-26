@@ -1077,7 +1077,7 @@ test('buildCqlDpaRequestDraft pre-fills pharmacy details, sanitizes headers, and
     pharmacyEmail: 'invalid-email',
     locale: 'en',
   });
-  assert.match(en.subject, /Quebec Law 25 \/ LRSSS/);
+  assert.match(en.subject, /Law 25 \/ LRSSS art\. 77 DPA — Demo Pharmacy/);
   assert.match(en.body, /Demo Pharmacy/);
   assert.match(en.body, /CQL account email: \[To complete\]/);
 });
