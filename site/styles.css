@@ -3840,6 +3840,9 @@ details.faq-item summary:hover {
   line-height: 1.55;
   color: var(--ps-body, var(--muted));
 }
+.pro-ladder-level .pro-level-link {
+  margin-top: 10px;
+}
 .pro-trust-banner {
   max-width: none;
   margin: 4px 0 18px;
@@ -4083,6 +4086,7 @@ details.faq-item summary:hover {
 }
 .owner-sheet-subtitle {
   margin: 0;
+  max-width: none;
   font-size: 15px;
   line-height: 1.5;
   color: var(--ps-body, var(--muted));
@@ -4108,6 +4112,7 @@ details.faq-item summary:hover {
 }
 .owner-qa-item p {
   margin: 0;
+  max-width: none;
   font-size: 14.5px;
   line-height: 1.52;
   color: var(--ps-body, var(--muted));
@@ -4127,6 +4132,7 @@ details.faq-item summary:hover {
 }
 .owner-sheet-print-foot p {
   margin: 0 0 4px;
+  max-width: none;
 }
 .owner-sheet-print-foot p:last-child {
   margin-bottom: 0;
@@ -4137,7 +4143,7 @@ details.faq-item summary:hover {
 @media print {
   @page {
     size: letter portrait;
-    margin: 10mm 12mm;
+    margin: 12mm 15mm;
   }
   .owner-sheet-page .no-print,
   .owner-sheet-page .skip {
@@ -4147,6 +4153,8 @@ details.faq-item summary:hover {
   .owner-sheet-page body {
     background: #ffffff !important;
     color: #111827 !important;
+    min-height: 0 !important;
+    height: auto !important;
   }
   .owner-sheet-main {
     max-width: none;
@@ -4154,37 +4162,55 @@ details.faq-item summary:hover {
     padding: 0;
   }
   .owner-sheet-doc {
+    min-height: 242mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
     padding: 0;
     border: none;
     border-radius: 0;
     background: #ffffff !important;
     box-shadow: none;
   }
+  .owner-sheet-doc p,
+  .owner-sheet-doc h1,
+  .owner-sheet-doc h2 {
+    max-width: none !important;
+    width: 100%;
+  }
   .owner-sheet-header {
-    padding-bottom: 8px;
-    margin-bottom: 4px;
-    border-bottom: 1.5pt solid #2459a2;
+    padding-bottom: 12pt;
+    margin-bottom: 8pt;
+    border-bottom: 1.75pt solid #2459a2;
   }
   .owner-sheet-brand-row {
-    margin-bottom: 4px;
-    font-size: 9pt;
+    margin-bottom: 6pt;
+    font-size: 10pt;
     color: #2459a2 !important;
   }
   .owner-sheet-kicker {
     color: #374151 !important;
   }
   .owner-sheet-header h1 {
-    font-size: 15pt;
-    margin-bottom: 4px;
+    font-size: 17.5pt;
+    line-height: 1.22;
+    margin-bottom: 6pt;
     color: #111827 !important;
   }
   .owner-sheet-subtitle {
-    font-size: 9.2pt;
-    line-height: 1.35;
+    font-size: 10.5pt;
+    line-height: 1.42;
     color: #374151 !important;
   }
+  .owner-sheet-qa {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6pt;
+  }
   .owner-qa-item {
-    padding: 8px 0;
+    padding: 11pt 0;
     border-bottom: 0.75pt solid #d1d5db;
     break-inside: avoid;
   }
@@ -4192,13 +4218,13 @@ details.faq-item summary:hover {
     border-bottom: 0;
   }
   .owner-qa-item h2 {
-    font-size: 10.2pt;
-    margin-bottom: 2px;
+    font-size: 11.8pt;
+    margin-bottom: 4pt;
     color: #111827 !important;
   }
   .owner-qa-item p {
-    font-size: 9.1pt;
-    line-height: 1.36;
+    font-size: 10.5pt;
+    line-height: 1.46;
     color: #1f2937 !important;
   }
   .owner-qa-item a,
@@ -4207,14 +4233,14 @@ details.faq-item summary:hover {
     text-decoration: none;
   }
   .owner-sheet-print-foot {
-    margin-top: 10px;
-    padding-top: 7px;
-    border-top: 0.75pt solid #d1d5db;
-    font-size: 8.4pt;
-    line-height: 1.35;
+    margin-top: 10pt;
+    padding-top: 9pt;
+    border-top: 1pt solid #9ca3af;
+    font-size: 9.4pt;
+    line-height: 1.42;
     color: #374151 !important;
   }
   .owner-sheet-disclaimer {
-    font-size: 8pt;
+    font-size: 8.6pt;
   }
 }

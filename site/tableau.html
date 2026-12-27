@@ -901,7 +901,7 @@
                     <div class="actions doc-actions intervention-utility-actions">
                       <select id="pms-copy-format" class="pms-copy-format-select" aria-label="Format de copie pour logiciel de pharmacie">
                         <option value="standard">Copie : Standard</option>
-                        <option value="compact-pms">Copie : Compact LGP (Ubik / RxPro / Kroll)</option>
+                        <option value="compact-pms">Copie : Compact (logiciel de pharmacie)</option>
                         <option value="soap-only">Copie : Note SOAP seule</option>
                       </select>
                       <button type="button" id="copy-local-btn" class="secondary">Copier la note</button>
@@ -1767,7 +1767,7 @@
                 <span class="settings-card-eyebrow">Envoi aux patients</span>
                 <h3 id="settings-sharing-title">Envoi par SMS et courriel de la pharmacie</h3>
               </div>
-              <p id="settings-sharing-sub" class="muted small">Partagez le lien du formulaire par votre propre courriel, votre logiciel de pharmacie (Ubik, PrioRx, Assyst Rx, RxPro) ou un service SMS relié directement à votre compte — aucune donnée patient ne passe par <code>pharmasoins.ca</code>.</p>
+              <p id="settings-sharing-sub" class="muted small">Partagez le lien du formulaire par votre propre courriel, votre logiciel de pharmacie ou un service SMS relié directement à votre compte — aucune donnée patient ne passe par <code>pharmasoins.ca</code>.</p>
 
               <div id="byok-email-card" class="byok-subpanel">
                 <div class="byok-subpanel-head">
@@ -1804,7 +1804,7 @@
                 <div id="byok-sms-provider-grid" class="byok-provider-grid" role="radiogroup" aria-label="Méthode d’envoi SMS">
                   <button type="button" class="byok-provider-card is-selected" data-sms-provider="none" role="radio" aria-checked="true">
                     <span class="byok-provider-card-head"><strong>Copier-coller</strong><span class="byok-provider-pill is-easy">Sans configuration</span></span>
-                    <span class="small muted">Copier le lien en un clic pour Ubik, PrioRx, Assyst Rx, RxPro</span>
+                    <span class="small muted">Copier le lien en un clic pour votre logiciel de pharmacie</span>
                   </button>
                   <button type="button" class="byok-provider-card" data-sms-provider="pingram" role="radio" aria-checked="false">
                     <span class="byok-provider-card-head"><strong>Pingram (Canada)</strong><span class="byok-provider-pill is-rec">Recommandé</span></span>
@@ -1830,7 +1830,7 @@
 
                 <div id="byok-sms-guide-box" class="byok-guide-box">
                   <div id="byok-sms-none-box">
-                    <p class="small"><strong>Aucune configuration requise :</strong> ouvrez la fenêtre <em>Affiches / Partager</em> et cliquez sur <strong>Copier le message court</strong> pour le coller directement dans Ubik, PrioRx, Assyst Rx ou RxPro.</p>
+                    <p class="small"><strong>Aucune configuration requise :</strong> ouvrez la fenêtre <em>Affiches / Partager</em> et cliquez sur <strong>Copier le message court</strong> pour le coller directement dans votre logiciel de pharmacie.</p>
                     <div class="actions">
                       <button type="button" id="byok-sms-open-qr-btn" class="secondary compact-btn">Ouvrir Partager / Code QR</button>
                     </div>
@@ -2948,7 +2948,7 @@
           <span id="direct-link-pms-chars" class="small muted pms-char-pill"></span>
         </div>
         <p id="direct-link-sender-note" class="small muted" hidden></p>
-        <p id="direct-link-zero-setup-hint" class="small muted">Collez directement dans Ubik, PrioRx, Assyst Rx, RxPro ou votre messagerie. Aucune donnée patient incluse.</p>
+        <p id="direct-link-zero-setup-hint" class="small muted">Collez directement dans votre logiciel de pharmacie ou votre messagerie. Aucune donnée patient incluse.</p>
         <details id="direct-link-more-details" class="direct-link-more-details">
           <summary id="direct-link-more-summary" class="small">Autres options (Outlook, Gmail, application SMS)</summary>
           <div class="actions direct-link-zero-setup-actions">

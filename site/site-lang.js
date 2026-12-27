@@ -146,7 +146,7 @@ export const SITE_PAGE_EN = Object.freeze({
     ownerSheetLink: 'Print 1-page owner summary',
     level1Tag: 'Level 1 — 2 minutes, $0, no agreement',
     level1Title: 'Ready right away, no external AI',
-    level1Desc: 'Protected local folder, 8-language QR poster, 55 Quebec pharmacy protocols, and one-click copy into Ubik, PrioRx, Assyst Rx, RxPro, or Kroll.',
+    level1Desc: 'Protected local folder, 8-language QR poster, 55 Quebec pharmacy protocols, and quick copy into your pharmacy software.',
     level2Tag: 'Level 2 — Optional, AI on real files',
     level2Title: 'Direct CQL Canada account or local AI',
     level2Desc: 'Open the pharmacy’s own CQL Canada account (guided agreement helper in Settings) or connect offline local AI (Ollama, LM Studio).',
@@ -372,7 +372,7 @@ export const SITE_PAGE_EN = Object.freeze({
     a8: 'Your answers stay on your device first (a temporary RAMQ-free draft up to 7 days and your local receipt in “My requests”). When using a pharmacy’s waiting-room QR online, an envelope encrypted in your browser for that pharmacy’s public key passes temporarily through an ephemeral 24-hour zero-knowledge drop box and is deleted as soon as the pharmacy pulls it into its local folder. Zero plaintext clinical data or central patient database is kept on Pharmasoins servers. Demonstration mode writes nothing to browser storage.',
     hPharmacies: 'Pharmacists and pharmacy teams',
     q9: 'How can my pharmacy activate its dashboard and receive requests?',
-    a9: 'Open the Pharmacy space and choose a secure shared folder on your pharmacy’s local network, encrypted with AES-256-GCM and a team password by default (no web account registration or installer needed). You can try Test mode first to explore safely. Once open, print your waiting-room QR poster or share a short message (copy-paste into Ubik, PrioRx, Assyst Rx, RxPro, or Kroll, or open a draft in your own email): completed forms arrive automatically encrypted on your dashboard, and you can also scan backup QR codes via “Scan patient QR” or enter a request in assisted mode.',
+    a9: 'Open the Pharmacy space and choose a secure shared folder on your pharmacy’s local network, encrypted with AES-256-GCM and a team password by default (no web account registration or installer needed). You can try Test mode first to explore safely. Once open, print your waiting-room QR poster or share a short message (copy-paste into your pharmacy software, or open a draft in your own email): completed forms arrive automatically encrypted on your dashboard, and you can also scan backup QR codes via “Scan patient QR” or enter a request in assisted mode.',
     q10: 'Do we need to install special software on Windows workstations at the pharmacy?',
     a10: 'No. Nothing needs to be installed: pharmacy workstations open the pharmacy’s shared folder directly in Chrome, Edge, or Brave (with File System Access enabled). If your pharmacy has enabled remote access, workstations can also connect remotely. Real patient records stay in the pharmacy’s shared folder, never in browser-only storage.',
     q11: 'How are Law 67 and OPQ, INESSS, and RAMQ sources handled?',
@@ -1611,7 +1611,7 @@ function applyTableauPage(lang) {
 
   // Settings: Accueil & Partage (pharmacy email + SMS options).
   setText(qs('#settings-sharing-card .settings-card-eyebrow'), 'Patient sending', lang);
-  setText(byId('settings-sharing-sub'), 'Share the form link with your own email, your pharmacy software (Ubik, PrioRx, Assyst Rx, RxPro), or a direct SMS service linked to your account — zero patient data passes through pharmasoins.ca.', lang);
+  setText(byId('settings-sharing-sub'), 'Share the form link with your own email, your pharmacy software, or a direct SMS service linked to your account — zero patient data passes through pharmasoins.ca.', lang);
   setText(qs('#byok-email-card > p.hint'), 'Links open directly in your own email app (Outlook Web, Gmail, or computer email): Pharmasoins never sends or stores patient email addresses.', lang);
   const emailLabelSpans = document.querySelectorAll('#byok-email-card label.field > span');
   setText(emailLabelSpans[0], 'Pharmacy email', lang);
@@ -1625,7 +1625,7 @@ function applyTableauPage(lang) {
   }, lang);
   setText(qs('#byok-sms-card > p.hint'), 'Pick the simplest option for your team. No patient name, RAMQ number, diagnosis, or medication may be sent by SMS.', lang);
   const smsCardCopy = {
-    none: ['Copy & paste', 'No setup', '1-click copy for Ubik, PrioRx, Assyst Rx, RxPro'],
+    none: ['Copy & paste', 'No setup', '1-click copy for your pharmacy software'],
     pingram: ['Pingram (Canada)', 'Recommended', 'Hosted in Montreal · 1 key, no phone number required'],
     clicksend: ['ClickSend', 'Simple', 'Pay-as-you-go · no monthly phone number'],
     voipms: ['VoIP.ms (Canada)', 'Canadian', 'Uses your existing 10-digit VoIP.ms number'],
@@ -1643,7 +1643,7 @@ function applyTableauPage(lang) {
     ...makeStrongLead('No setup required:', ' open '),
     Object.assign(document.createElement('em'), { textContent: 'Posters / Share' }),
     document.createTextNode(' and click '),
-    ...makeStrongLead('Copy short message', ' to paste directly into Ubik, PrioRx, Assyst Rx, or RxPro.'),
+    ...makeStrongLead('Copy short message', ' to paste directly into your pharmacy software.'),
   ], lang);
   setText(qs('#byok-sms-webhook-url-wrap span'), 'Local service address', lang);
   setText(qs('#byok-sms-webhook-token-wrap span'), 'Password or token (optional)', lang);
@@ -1852,7 +1852,7 @@ function applyTableauPage(lang) {
   setText(qrSteps[2], 'Fill in your details: your request is encrypted in your browser for this pharmacy and sent automatically to its dashboard, with a backup QR code for the counter if needed.', lang);
   setText(byId('patient-qr-compact-note'), 'Scan with your phone to open the patient form.', lang);
   setText(qs('#patient-qr-sheet .qr-sheet-emergency'), 'Emergency: 911 · Info-Santé: 811, option 1', lang);
-  setText(byId('direct-link-zero-setup-hint'), 'Paste directly into Ubik, PrioRx, Assyst Rx, RxPro, or your email app. No patient data included.', lang);
+  setText(byId('direct-link-zero-setup-hint'), 'Paste directly into your pharmacy software or your email app. No patient data included.', lang);
   setText(byId('direct-link-tab-sms'), 'SMS', lang);
   setText(byId('direct-link-tab-email'), 'Email', lang);
   setText(byId('direct-link-fallback-text'), 'No automatic sending service is configured for your pharmacy yet. Use Quick sharing above or connect your SMS provider.', lang);
@@ -2273,7 +2273,7 @@ function applyOwnerSheetPage(lang) {
   setText(document.getElementById('owner-sheet-print-btn'), 'Print or save as PDF (1 page)', lang);
   setText(document.getElementById('owner-sheet-kicker'), 'Owner summary · 1 page', lang);
   setText(document.getElementById('owner-sheet-title'), 'Pharmasoins in your pharmacy: 5 key questions', lang);
-  setText(document.getElementById('owner-sheet-subtitle'), 'Free open-source tool for patient intake (8-language QR questionnaire, 55 Quebec pharmacy protocols, quick copy into Ubik, PrioRx, Assyst Rx, RxPro, or Kroll) and optional drafting assistance.', lang);
+  setText(document.getElementById('owner-sheet-subtitle'), 'Free open-source tool for patient intake (8-language QR questionnaire, 55 Quebec pharmacy protocols, quick copy into your pharmacy software) and optional drafting assistance.', lang);
   setText(document.getElementById('owner-q1-title'), '1. Where do patient files go?', lang);
   setText(document.getElementById('owner-q1-body'), 'Strictly inside a local folder on your pharmacy workstations or internal network, protected by your team password. No patient file is ever hosted or stored on Pharmasoins servers.', lang);
   setText(document.getElementById('owner-q2-title'), '2. How much does it cost?', lang);

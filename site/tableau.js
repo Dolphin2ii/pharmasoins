@@ -14940,7 +14940,7 @@ function bindDashboardOnce() {
     const locale = $('direct-link-lang')?.value === 'en' ? 'en' : 'fr';
     const pharmacyName = currentPharmacy?.name || activeVault?.meta?.pharmacy?.name || '';
     const pmsShare = buildCompactPmsShare({ url: patientShortShareUrl({ locale }), pharmacyName, locale });
-    void copyText(pmsShare.text, 'direct-link-status', `Message court copié (${pmsShare.charCount} car.) — prêt à coller dans Ubik, PrioRx ou RxPro.`);
+    void copyText(pmsShare.text, 'direct-link-status', `Message court copié (${pmsShare.charCount} car.) — prêt à coller dans votre logiciel de pharmacie.`);
   });
   $('direct-link-copy-short-url-btn')?.addEventListener('click', () => {
     const locale = $('direct-link-lang')?.value === 'en' ? 'en' : 'fr';
