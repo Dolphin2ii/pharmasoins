@@ -14392,25 +14392,19 @@ button.cal-day-add-slot:hover {
 .cql-helper-privacy-badge {
   display: inline-flex;
   align-items: center;
-  padding: 0.22rem 0.6rem;
-  border-radius: 999px;
-  border: 1px solid var(--ps-teal-600);
-  background: var(--ps-teal-050);
-  color: #0f5132;
-  font-size: 0.78rem;
+  color: var(--ps-teal-700, #0f5132);
+  font-size: 0.8rem;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.35;
 }
 :root[data-theme="dark"] .cql-helper-privacy-badge {
-  border-color: #2dd4bf;
-  background: #134e4a;
-  color: #ccfbf1;
+  color: #5eead4;
 }
 .cql-helper-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.55rem 0.75rem;
-  margin: 0.65rem 0 0.8rem;
+  gap: 0.6rem 0.85rem;
+  margin: 0.65rem 0 0.85rem;
 }
 .cql-helper-grid .field {
   margin: 0;
@@ -14421,14 +14415,13 @@ button.cal-day-add-slot:hover {
 .cql-email-groups {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.65rem;
-  margin-bottom: 0.7rem;
+  gap: 0.85rem 1.25rem;
+  padding: 0.75rem 0;
+  margin-bottom: 0.55rem;
+  border-top: 1px solid var(--ps-border-ui);
+  border-bottom: 1px solid var(--ps-border-ui);
 }
 .cql-email-group {
-  padding: 0.65rem 0.75rem;
-  border: 1px solid var(--ps-border-ui);
-  border-radius: 9px;
-  background: var(--ps-surface);
   display: flex;
   flex-direction: column;
   gap: 0.45rem;

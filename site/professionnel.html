@@ -104,52 +104,54 @@
     <nav aria-label="Navigation principale"><a href="/patient">Patient</a><a href="/professionnel" aria-current="page">Pharmacien</a><a href="/documents">Documents</a><a href="/faq">FAQ</a><a href="/don">Don</a></nav>
     <div class="bar-utils"><button type="button" id="site-lang-toggle" class="site-lang-toggle" aria-label="Switch to English" title="Switch to English" aria-pressed="false"><span data-lang-opt="fr" class="is-active">FR</span><span class="site-lang-sep" aria-hidden="true">/</span><span data-lang-opt="en">EN</span></button><button type="button" id="theme-toggle" class="theme-toggle" aria-label="Passer au mode sombre" title="Passer au mode sombre" aria-pressed="false" data-label-dark="Passer au mode sombre" data-label-light="Passer au mode clair"><svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button></div>
   </header>
-  <main id="main" class="home-main" tabindex="-1">
-    <section class="home-hero" aria-labelledby="title">
-      <div class="home-intro">
-        <div>
+  <main id="main" class="home-main pro-page-main" tabindex="-1">
+    <section class="home-hero pro-hero" aria-labelledby="title">
+      <div class="home-intro pro-hero-split">
+        <div class="pro-hero-copy">
           <p class="eyebrow">Pharmacien</p>
           <h1 id="title">Espace pharmacie</h1>
-          <p class="home-lede">Démarrez en 10 secondes : ouvrez le dossier de votre pharmacie, recevez les demandes de vos patients et planifiez vos suivis.</p>
-          <p class="cta-row"><a class="button" id="open-workspace-link" href="/tableau">Ouvrir le dossier de ma pharmacie</a><a class="button secondary" id="pro-remote-signin-link" href="/connexion" hidden>Se connecter à distance</a></p>
+          <p class="home-lede">Recevez les demandes patients en 8 langues, documentez vos consultations et gérez vos suivis directement dans le dossier de votre pharmacie.</p>
+          <p class="cta-row"><a class="button" id="open-workspace-link" href="/tableau">Ouvrir le dossier de ma pharmacie</a><a class="button secondary" id="pro-remote-signin-link" href="/connexion" hidden>Se connecter à distance</a><a id="pro-owner-sheet-link" class="text-link" href="/fiche-proprietaire">Imprimer la fiche propriétaire (1 page)</a></p>
           <div id="pro-browser-note" class="pro-browser-note" role="status" hidden><p id="pro-browser-note-text"></p><button type="button" id="pro-copy-brave-flag" class="button secondary small-button" hidden>Copier brave://flags/#file-system-access-api</button></div>
           <p class="fine"><span id="pharmacy-access-summary">Sans compte web, sans installation et sans aucune donnée patient sur nos serveurs.</span></p>
         </div>
+        <figure class="pro-hero-preview">
+          <button type="button" class="pro-shot-trigger" data-shot-index="0" aria-label="Agrandir l’aperçu du tableau de bord">
+            <div class="pro-shot-frame"><img src="/img/dashboard-queue.png" alt="Aperçu du tableau de bord pharmacie avec file active des consultations" width="1200" height="760"></div>
+          </button>
+        </figure>
       </div>
     </section>
     <section class="page-body" aria-label="Comment démarrer à la pharmacie" id="espace">
-      <div id="pro-onboarding-ladder" class="pro-ladder-card" aria-labelledby="pro-ladder-heading">
-        <div class="pro-ladder-head">
-          <h2 id="pro-ladder-heading">Démarrer à votre rythme : 2 niveaux simples</h2>
-          <a id="pro-owner-sheet-link" class="button secondary small-button" href="/fiche-proprietaire">Imprimer la fiche propriétaire (1 page)</a>
-        </div>
+      <div id="pro-onboarding-ladder" class="pro-ladder-band" aria-labelledby="pro-ladder-heading">
+        <h2 id="pro-ladder-heading">Démarrer à votre rythme</h2>
         <div class="pro-ladder-grid">
           <article id="pro-level-1" class="pro-ladder-level">
-            <p class="pro-level-tag" id="pro-level-1-tag">Niveau 1 · 2 minutes · 0 $ · Aucune entente</p>
+            <p class="pro-level-tag" id="pro-level-1-tag">Niveau 1 : 2 minutes, 0 $, aucune entente</p>
             <h3 id="pro-level-1-title">Prêt tout de suite, sans IA externe</h3>
-            <p id="pro-level-1-desc">Ouvrez votre dossier local protégé, imprimez l’affiche QR en 8 langues, utilisez les 55 protocoles québécois et copiez vos notes en un clic dans Ubik, PrioRx, Assyst Rx, RxPro ou Kroll.</p>
+            <p id="pro-level-1-desc">Dossier local protégé, affiche QR en 8 langues, 55 protocoles québécois et copie en un clic dans Ubik, PrioRx, Assyst Rx, RxPro ou Kroll.</p>
           </article>
           <article id="pro-level-2" class="pro-ladder-level">
-            <p class="pro-level-tag" id="pro-level-2-tag">Niveau 2 · Optionnel · IA sur vrais dossiers</p>
+            <p class="pro-level-tag" id="pro-level-2-tag">Niveau 2 : optionnel, IA sur vrais dossiers</p>
             <h3 id="pro-level-2-title">Compte CQL Canada direct ou IA locale</h3>
-            <p id="pro-level-2-desc">Lorsque vous voulez l’aide à la rédaction sur de vrais dossiers : ouvrez le propre compte CQL Canada de la pharmacie (entente directe pharmacie-CQL assistée dans Paramètres) ou branchez une IA locale (Ollama ou LM Studio, 100 % hors ligne).</p>
+            <p id="pro-level-2-desc">Ouvrez le propre compte CQL Canada de la pharmacie (assistant d’entente intégré dans Paramètres) ou branchez une IA locale hors ligne (Ollama, LM Studio).</p>
           </article>
         </div>
       </div>
       <div class="flow-steps">
-        <article class="flow-step"><span class="step-badge">1</span><h2>Démarrez en 10 secondes</h2><p>Ouvrez un dossier partagé sécurisé sur le réseau interne de votre pharmacie, protégé par mot de passe d’équipe par défaut. Aucun compte web ni installation requise. Un mode test est aussi disponible pour explorer sans risque.</p></article>
-        <article class="flow-step"><span class="step-badge">2</span><h2>Partagez votre lien ou code QR sans configuration</h2><p>Sans intégration à votre logiciel de pharmacie : copiez un message court pour votre logiciel de pharmacie (Ubik, PrioRx, Assyst Rx, RxPro, Kroll), ouvrez un brouillon dans votre propre courriel ou imprimez votre affiche pour le comptoir.</p></article>
-        <article class="flow-step"><span class="step-badge">3</span><h2>Recevez, documentez et planifiez localement</h2><p>Les réponses du patient (8 langues) arrivent structurées en français. Copiez la note clinique en un clic dans votre logiciel de pharmacie; notes, suivis et vaccination restent chez vous (<a href="/documents#confidentialite">confidentialité</a>).</p></article>
+        <article class="flow-step"><span class="step-badge">1</span><h2>Démarrez en 10 secondes</h2><p>Choisissez un dossier partagé protégé par mot de passe d’équipe, ou explorez en mode test.</p></article>
+        <article class="flow-step"><span class="step-badge">2</span><h2>Partagez votre lien ou code QR sans configuration</h2><p>Imprimez l’affiche du comptoir ou copiez un lien court dans votre logiciel de pharmacie.</p></article>
+        <article class="flow-step"><span class="step-badge">3</span><h2>Recevez, documentez et planifiez localement</h2><p>Les réponses arrivent structurées en français. Notes, suivis et vaccination restent chez vous (<a href="/documents#confidentialite">confidentialité</a>).</p></article>
       </div>
-      <p id="espace-ramq-note" class="fine">Le pharmacien consigne séparément son jugement clinique, l’activité professionnelle à vérifier, les critères de couverture et le suivi administratif. Pharmasoins ne calcule aucun montant et ne transmet aucune demande à la Régie de l’assurance maladie du Québec (RAMQ).</p>
       <aside id="pro-trust-banner" class="signup-trust-banner pro-trust-banner" aria-labelledby="pro-trust-title">
         <h2 id="pro-trust-title">Pourquoi créer votre espace pharmacie ?</h2>
         <ul>
-          <li><strong>Dossiers protégés dans le dossier partagé de la pharmacie :</strong> vos dossiers restent chiffrés chez vous avec le mot de passe de votre équipe, sans aucune donnée patient sur Pharmasoins.ca.</li>
-          <li><strong>Démarrage en 2 minutes :</strong> sans inscription web ni logiciel à installer. Choisissez simplement le dossier partagé de votre pharmacie ou lancez le mode test.</li>
-          <li><strong>100 % gratuit et ouvert :</strong> aucune carte de crédit, aucun abonnement. Connecter le compte d’IA canadienne ou le service SMS de votre pharmacie dans <em>Paramètres</em> demeure entièrement optionnel.</li>
+          <li><strong>Dossiers chez vous :</strong> chiffrés localement avec le mot de passe d’équipe, jamais sur Pharmasoins.ca.</li>
+          <li><strong>Zéro installation :</strong> fonctionne dans Chrome, Edge ou Brave, sans compte web.</li>
+          <li><strong>Gratuit et ouvert :</strong> aucun abonnement; votre compte IA ou SMS demeure optionnel.</li>
         </ul>
       </aside>
+      <p id="espace-ramq-note" class="fine">Le pharmacien consigne séparément son jugement clinique, l’activité professionnelle à vérifier, les critères de couverture et le suivi administratif. Pharmasoins ne calcule aucun montant et ne transmet aucune demande à la Régie de l’assurance maladie du Québec (RAMQ).</p>
       <details id="pro-tech-details" class="pro-tech-details">
         <summary id="pro-tech-details-summary">Détails techniques (RPRP / TI)</summary>
         <p id="pro-tech-details-body">Chiffrement local AES-256-GCM dans le navigateur (dérivation PBKDF2-SHA-256 à 600 000 itérations), sauvegardes locales chiffrées, logiciel libre sous licence GNU GPLv3 fourni tel quel (AS-IS), non certifié par Santé Québec. En mode connexion directe, les appels partent directement du poste vers votre fournisseur (zéro transit de dossiers patients par nos serveurs). <a id="pro-tech-art77-link" href="/contrat-art77">Consulter le guide RPRP et le modèle sans intermédiaire</a>.</p>
