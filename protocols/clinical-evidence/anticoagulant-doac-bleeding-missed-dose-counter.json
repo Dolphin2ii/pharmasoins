@@ -1,0 +1,376 @@
+{
+  "schemaVersion": "pharmasoins-clinical-evidence-v1",
+  "id": "anticoagulant-doac-bleeding-missed-dose-counter",
+  "jurisdiction": "QC",
+  "title": {
+    "fr": "Anticoagulants oraux directs (AOD) au comptoir — Doses manquées, prise avec aliments, triage des saignements, transitions et ajustements rénaux",
+    "en": "Retail DOAC Counter Guide — Missed-Dose Timing, Food/Crushing, Bleeding Triage vs 911, Anticoagulant Switching, and Renal Dosing"
+  },
+  "description": {
+    "fr": "Référentiel bilingue concis destiné aux pharmaciens communautaires du Québec pour les interventions quotidiennes sur les AOD (apixaban, rivaroxaban, édoxaban, dabigatran) : règles précises de doses manquées et d'oubli/double dose, exigences alimentaires (rivaroxaban 15/20 mg), écrasement et conservation du dabigatran hors pilulier, triage des saignements mineurs versus urgence 911, protocoles de transition AOD <-> warfarine / HBPM / autre AOD, et pièges fréquents d'ajustement rénal (Cockcroft-Gault) et d'interactions P-gp/CYP3A4/AINS.",
+    "en": "Concise bilingual Québec community pharmacy reference for daily DOAC (apixaban, rivaroxaban, edoxaban, dabigatran) counter interventions: missed-dose and double-dose timing rules, food requirements (rivaroxaban 15/20 mg), tablet crushing and dabigatran moisture/blister-pack rules, minor bleeding triage versus 911 emergencies, switching protocols (DOAC <-> warfarin, LMWH, and inter-DOAC), and frequent atrial-fibrillation Cockcroft-Gault renal dosing and P-gp/CYP3A4/NSAID interaction pitfalls."
+  },
+  "disclaimer": {
+    "fr": "Soutien documentaire Pharmasoins destiné aux pharmaciens du Québec; référentiel clinique sourcé compilé par assurance qualité automatisée exigeant la vérification par un pharmacien licencié au moment de l'intervention (monographies canadiennes Santé Canada BDPP, guides Thrombose Canada et profil rénal/laboratoire à jour). En cas de saignement majeur, traumatisme crânien, douleur thoracique, déficit neurologique ou instabilité hémodynamique, composer immédiatement le 911; pour un avis infirmier non urgent, composer Info-Santé 811.",
+    "en": "Pharmasoins documentation support for Québec pharmacists; source-backed clinical reference compiled via automated multi-stage QA requiring licensed pharmacist verification at point of care against current Canadian Health Canada DPD monographs, Thrombosis Canada Clinical Guides, and patient renal/lab parameters. For major bleeding, head trauma, chest pain, stroke symptoms, or hemodynamic instability, call 911 immediately; for non-urgent nursing advice, call Info-Santé 811."
+  },
+  "effectiveDate": "2026-12-27",
+  "verificationStatus": "community-proposed",
+  "provenance": {
+    "curationMode": "automatically curated; not human verified",
+    "humanVerification": "unverified",
+    "cleanRoomBasis": "Original clean-room bilingual FR/EN retail counter synthesis grounded in Thrombosis Canada Clinical Guides (cite-only) and Health Canada DPD Canadian product monographs for apixaban, rivaroxaban, edoxaban, and dabigatran, with zero copied source prose and sourceQuote set to null under cite-only policy.",
+    "lastReviewedAt": "2026-12-27",
+    "sourceAuthority": "Thrombosis Canada; Health Canada DPD Monographs",
+    "sourceUrls": [
+      "https://thrombosiscanada.ca/hcp/practice/clinical_guides",
+      "https://health-products.canada.ca/dpd-bdpp/index-eng.jsp"
+    ]
+  },
+  "items": [
+    {
+      "id": "doac-missed-dose-and-double-dose-timing-rules",
+      "sourceId": "health-canada-dpd",
+      "sourceType": "guideline-summary",
+      "clinicalScope": "chronic-condition",
+      "title": {
+        "fr": "AOD — Règles de doses manquées et de double dose accidentelle (apixaban, rivaroxaban, édoxaban, dabigatran)",
+        "en": "DOAC Missed-Dose and Accidental Double-Dose Timing Rules (Apixaban, Rivaroxaban, Edoxaban, Dabigatran)"
+      },
+      "summary": {
+        "fr": "Règle générale au comptoir : ne jamais doubler une dose pour compenser un oubli, avec une seule exception en phase d'attaque de TEV aiguë sous rivaroxaban 15 mg BID. Apixaban (BID) : prendre la dose oubliée dès que possible le même jour, puis reprendre l'horaire BID habituel sans doubler. Dabigatran (BID) : prendre la dose oubliée seulement s'il reste >= 6 heures avant la prochaine dose; sinon omettre et attendre la suivante. Rivaroxaban 10/15/20 mg DIE et édoxaban DIE : prendre dès l'oubli le même jour puis reprendre l'horaire DIE le lendemain (ne jamais prendre deux doses DIE le même jour). Exception rivaroxaban 15 mg BID (jours 1–21 TEV aiguë) : prendre immédiatement pour atteindre 30 mg/jour (deux comprimés de 15 mg peuvent être pris ensemble). Rivaroxaban 2,5 mg BID : omettre et attendre la prochaine dose.",
+        "en": "General counter rule: never take a double dose to make up for a missed dose, with one narrow exception during acute VTE lead-in on rivaroxaban 15 mg BID. Apixaban (BID): take the missed dose immediately when remembered the same day, then resume the usual BID schedule without doubling. Dabigatran (BID): take the missed dose only if >= 6 hours remain before the next scheduled dose; if < 6 hours remain, skip and take the next dose at the usual time. Once-daily rivaroxaban (10, 15, or 20 mg QD) and edoxaban (QD): take immediately the same day and resume regular QD dosing the next day (never two daily doses on the same day). Exception — rivaroxaban 15 mg BID (acute DVT/PE days 1–21): take immediately to reach 30 mg/day (two 15 mg tablets may be taken together). Rivaroxaban 2.5 mg BID: skip and resume next scheduled dose."
+      },
+      "clinicalTakeaways": [
+        {
+          "fr": "Double dose accidentelle (1 dose en trop) : sur un AOD BID (apixaban, dabigatran), sauter habituellement la dose suivante (12 h plus tard) et reprendre après 24 h; sur un AOD DIE (rivaroxaban, édoxaban), reprendre l'horaire habituel après 24 h. Évaluer la fonction rénale, le risque hémorragique et contacter le prescripteur ou le Centre antipoison du Québec (CAPQ) en cas de surdose multiple.",
+          "en": "Accidental single double dose: for BID DOACs (apixaban, dabigatran), generally omit the next 12-hour dose and resume 24 h later; for QD DOACs (rivaroxaban, edoxaban), resume the usual schedule 24 h later. Assess renal function and bleeding risk, and consult the prescriber or Centre antipoison du Québec (CAPQ) for larger overdoses."
+        },
+        {
+          "fr": "Si vomissement < 30 minutes après la prise ou suspicion d'oubli répété, évaluer l'adhésion (pilulier pour apixaban/rivaroxaban/édoxaban, alarme quotidienne) car la courte demi-vie des AOD laisse le patient non protégé dès 24–48 h d'arrêt.",
+          "en": "For recurrent missed doses, address adherence proactively (blister packaging for apixaban/rivaroxaban/edoxaban, daily reminders) because short DOAC half-lives rapidly leave patients unprotected within 24–48 hours."
+        }
+      ],
+      "conditions": [
+        "fibrillation-auriculaire",
+        "thromboembolie-veineuse",
+        "anticoagulotherapie-aod",
+        "doses-manquees-aod"
+      ],
+      "medications": [
+        "apixaban",
+        "rivaroxaban",
+        "edoxaban",
+        "dabigatran"
+      ],
+      "relatedProtocolIds": [
+        "chronic-anticoagulotherapie",
+        "chronic-fibrillation-auriculaire",
+        "chronic-thromboembolie-veineuse"
+      ],
+      "relatedBillingActIds": [
+        "prise-en-charge-anticoagulotherapie-mensuelle",
+        "opinion-pharmaceutique"
+      ],
+      "publishedDate": "2026-12-27",
+      "retrievedAt": "2026-12-27",
+      "ttlDays": 365,
+      "licence": "Open Government Licence – Canada v2.0 / Clean-room monograph synthesis",
+      "sourceQuote": null,
+      "citations": [
+        {
+          "id": "hc-dpd-doac-monographs-missed",
+          "authority": "Health Canada",
+          "title": "Health Canada Drug Product Database (DPD) — Canadian Product Monographs for Apixaban, Rivaroxaban, Edoxaban, and Dabigatran",
+          "url": "https://health-products.canada.ca/dpd-bdpp/index-eng.jsp",
+          "publishedDate": "2026-12-27"
+        },
+        {
+          "id": "thrombosis-canada-doac-guides-missed",
+          "authority": "Thrombosis Canada",
+          "title": "Thrombosis Canada Clinical Guides — Direct Oral Anticoagulants (DOACs) Practical Administration",
+          "url": "https://thrombosiscanada.ca/hcp/practice/clinical_guides",
+          "publishedDate": "2025-01-01"
+        }
+      ]
+    },
+    {
+      "id": "doac-food-crushing-enteral-and-blister-storage-rules",
+      "sourceId": "health-canada-dpd",
+      "sourceType": "guideline-summary",
+      "clinicalScope": "chronic-condition",
+      "title": {
+        "fr": "Administration des AOD — Prise avec nourriture, écrasement/sonde et conservation stricte du dabigatran",
+        "en": "DOAC Administration Pearls — Food Requirement, Crushing/Enteral Tubes, and Dabigatran Moisture Storage"
+      },
+      "summary": {
+        "fr": "Trois pièges galéniques majeurs au comptoir peuvent causer un échec thérapeutique ou un saignement grave : (1) Rivaroxaban 15 mg et 20 mg DOIVENT être pris AVEC UN REPAS (la prise à jeun abaisse la biodisponibilité d'environ 80–100 % à ~66 %, augmentant le risque d'AVC ou de récidive de TEV); rivaroxaban 2,5/10 mg, apixaban, édoxaban et dabigatran se prennent avec ou sans nourriture (un repas + grand verre d'eau atténue la dyspepsie du dabigatran). (2) Dabigatran : NE JAMAIS ouvrir, croquer ni écraser la capsule (l'ouverture accroît la biodisponibilité d'environ 75 % -> risque hémorragique majeur). (3) Dabigatran est très sensible à l'humidité : conserver dans la plaquette d'origine ou le flacon scellé avec dessiccant (usage <= 4 mois après ouverture selon la monographie), jamais en vrac dans un pilulier standard.",
+        "en": "Three critical formulation pitfalls at the retail counter can cause stroke/VTE failure or major hemorrhage: (1) Rivaroxaban 15 mg and 20 mg MUST be taken WITH A MEAL (fasting drops oral bioavailability from ~80–100% down to ~66%, risking therapeutic failure); rivaroxaban 2.5/10 mg, apixaban, edoxaban, and dabigatran may be taken with or without food (taking dabigatran with food and a full glass of water reduces dyspepsia). (2) Dabigatran capsules MUST NEVER be opened, chewed, or crushed (exposing pellets raises bioavailability by ~75% and markedly increases bleeding risk). (3) Dabigatran degrades with moisture: store strictly in the original blister pack or tightly closed desiccant bottle (discard <= 4 months after bottle opening per monograph); never repackage loose capsules into standard weekly dosettes."
+      },
+      "clinicalTakeaways": [
+        {
+          "fr": "Dysphagie ou sonde gastrique (NG/G-tube) : apixaban et rivaroxaban peuvent être écrasés et mélangés dans l'eau, le jus de pomme ou la compote de pommes pour administration immédiate (pour rivaroxaban 15/20 mg par sonde gastrique, administrer immédiatement suivi d'une nutrition entérale; éviter la sonde jéjunale post-pylorique pour le rivaroxaban).",
+          "en": "Dysphagia or gastric tube: apixaban and rivaroxaban tablets may be crushed and mixed in water, apple juice, or applesauce for immediate administration (for rivaroxaban 15/20 mg via gastric tube, follow immediately with enteral feeding; avoid post-pyloric/jejunal delivery for rivaroxaban)."
+        },
+        {
+          "fr": "Pour les patients en pilulier hebdomadaire ou incapables d'avaler des capsules intactes, privilégier un inhibiteur du facteur Xa (apixaban, rivaroxaban ou édoxaban) plutôt que le dabigatran.",
+          "en": "For patients requiring weekly compliance packaging or unable to swallow intact capsules, favor a factor Xa inhibitor (apixaban, rivaroxaban, or edoxaban) over dabigatran."
+        }
+      ],
+      "conditions": [
+        "fibrillation-auriculaire",
+        "thromboembolie-veineuse",
+        "dysphagie",
+        "administration-aod"
+      ],
+      "medications": [
+        "rivaroxaban",
+        "apixaban",
+        "edoxaban",
+        "dabigatran"
+      ],
+      "relatedProtocolIds": [
+        "chronic-anticoagulotherapie",
+        "chronic-fibrillation-auriculaire"
+      ],
+      "relatedBillingActIds": [
+        "prise-en-charge-anticoagulotherapie-initiale",
+        "prise-en-charge-anticoagulotherapie-mensuelle",
+        "opinion-pharmaceutique"
+      ],
+      "publishedDate": "2026-12-27",
+      "retrievedAt": "2026-12-27",
+      "ttlDays": 365,
+      "licence": "Open Government Licence – Canada v2.0 / Clean-room monograph synthesis",
+      "sourceQuote": null,
+      "citations": [
+        {
+          "id": "hc-dpd-doac-administration",
+          "authority": "Health Canada",
+          "title": "Health Canada Drug Product Database (DPD) — Bioavailability, Crushing, and Storage Sections of Canadian DOAC Monographs",
+          "url": "https://health-products.canada.ca/dpd-bdpp/index-eng.jsp",
+          "publishedDate": "2026-12-27"
+        },
+        {
+          "id": "thrombosis-canada-doac-admin",
+          "authority": "Thrombosis Canada",
+          "title": "Thrombosis Canada Clinical Guides — DOACs: Practical Administration and Adherence",
+          "url": "https://thrombosiscanada.ca/hcp/practice/clinical_guides",
+          "publishedDate": "2025-01-01"
+        }
+      ]
+    },
+    {
+      "id": "doac-bleeding-triage-minor-vs-911-emergency",
+      "sourceId": "thrombosis-canada",
+      "sourceType": "practice-bulletin",
+      "clinicalScope": "chronic-condition",
+      "title": {
+        "fr": "Triage des saignements sous AOD au comptoir — Saignement mineur autolimité vs drapeaux rouges 911",
+        "en": "DOAC Bleeding Triage at the Counter — Self-Limited Minor Bleeding vs 911 Red Flags"
+      },
+      "summary": {
+        "fr": "Orienter immédiatement vers le 911 / urgence devant tout drapeau rouge : traumatisme crânien ou chute sur la tête (même sans symptôme immédiat — risque d'hémorragie intracrânienne retardée), céphalée subite sévère, déficit neurologique, étourdissements/syncope/pâleur, méléna (selles noires goudronneuses), rectorragie, vomissement de sang ou marc de café, hémoptysie, hématurie macroscopique avec caillots, hématome expansif ou épistaxis/coupure non maîtrisée après 15–20 minutes de compression ferme. Pour un saignement mineur autolimité (ecchymoses faciles, léger saignement gingival au brossage, épistaxis brève cessant sous pression), appliquer des mesures locales d'hémostase et éviter l'arrêt unilatéral prolongé de l'AOD sans avis médical (risque rapide de rebond thrombotique en 24–48 h).",
+        "en": "Route immediately to 911 / emergency department for any red flag: head trauma or fall hitting the head (even without initial symptoms due to delayed intracranial hemorrhage), sudden severe headache, neurological deficit, dizziness/syncope/pallor, melena (black tarry stools), hematochezia, hematemesis/coffee-ground emesis, hemoptysis, gross hematuria with clots, expanding hematoma, or epistaxis/laceration persisting > 15–20 minutes despite firm direct pressure. For self-limited nuisance bleeding (easy bruising, brief gingival oozing, short epistaxis stopping with pinch pressure), apply local hemostatic measures and counsel patients NOT to abruptly stop their DOAC indefinitely without medical review (rapid 24–48 h rebound stroke/VTE hazard)."
+      },
+      "clinicalTakeaways": [
+        {
+          "fr": "En cas de transfert à l'urgence (911), remettre au patient ou aux paramédics le nom exact de l'AOD, la dose, l'heure de la dernière prise et la liste médicamenteuse pour guider l'hémostase hospitalière (ex. idarucizumab pour le dabigatran; CCP 4 facteurs ou protocole institutionnel pour les anti-Xa).",
+          "en": "During any 911/ED transfer, ensure the patient or EMS carries the exact DOAC name, dose, time of last dose, and medication list to guide hospital reversal/hemostasis (e.g., idarucizumab for dabigatran; 4-factor PCC or hospital protocol for factor Xa inhibitors)."
+        },
+        {
+          "fr": "Devant un saignement mineur récurrent (épistaxis répétées, nouvelle hématurie ou saignement rectal minime), vérifier la créatinine/ClCr, éliminer les AINS/AAS en vente libre et référer rapidement au prescripteur (ou Info-Santé 811 si non urgent) : un saignement digestif ou urinaire sous AOD révèle souvent une lésion sous-jacente.",
+          "en": "For recurrent minor bleeding (repeated epistaxis, new hematuria, or minor rectal bleeding), check CrCl, eliminate hidden OTC NSAIDs/ASA, and refer promptly to the prescriber (or Info-Santé 811 for non-urgent triage): GI or urinary bleeding on a DOAC frequently unmasks an underlying lesion."
+        }
+      ],
+      "conditions": [
+        "anticoagulotherapie-aod",
+        "saignement-anticoagulant",
+        "triage-urgence-911"
+      ],
+      "medications": [
+        "apixaban",
+        "rivaroxaban",
+        "edoxaban",
+        "dabigatran",
+        "warfarin",
+        "idarucizumab"
+      ],
+      "relatedProtocolIds": [
+        "chronic-anticoagulotherapie",
+        "chronic-fibrillation-auriculaire",
+        "chronic-thromboembolie-veineuse"
+      ],
+      "relatedBillingActIds": [
+        "prise-en-charge-anticoagulotherapie-mensuelle",
+        "demande-consultation",
+        "opinion-pharmaceutique"
+      ],
+      "publishedDate": "2026-12-27",
+      "retrievedAt": "2026-12-27",
+      "ttlDays": 365,
+      "licence": "Clean-room clinical synthesis; original publisher terms apply",
+      "sourceQuote": null,
+      "citations": [
+        {
+          "id": "thrombosis-canada-doac-bleeding",
+          "authority": "Thrombosis Canada",
+          "title": "Thrombosis Canada Clinical Guides — Direct Oral Anticoagulants (DOACs): Management of Bleeding",
+          "url": "https://thrombosiscanada.ca/hcp/practice/clinical_guides",
+          "publishedDate": "2025-01-01"
+        },
+        {
+          "id": "hc-dpd-doac-bleeding-safety",
+          "authority": "Health Canada",
+          "title": "Health Canada Drug Product Database (DPD) — Warnings, Precautions, and Overdose/Reversal Sections of DOAC Monographs",
+          "url": "https://health-products.canada.ca/dpd-bdpp/index-eng.jsp",
+          "publishedDate": "2026-12-27"
+        }
+      ]
+    },
+    {
+      "id": "doac-switching-warfarin-lmwh-and-inter-doac",
+      "sourceId": "thrombosis-canada",
+      "sourceType": "guideline-summary",
+      "clinicalScope": "chronic-condition",
+      "title": {
+        "fr": "Transitions d'anticoagulants au comptoir — Warfarine <-> AOD, HBPM <-> AOD et changement entre AOD",
+        "en": "Anticoagulant Switching Rules — Warfarin <-> DOAC, LMWH <-> DOAC, and Inter-DOAC Transitions"
+      },
+      "summary": {
+        "fr": "Transitions standards au comptoir canadien (confirmer la monographie et l'indication) : (1) Warfarine -> AOD : cesser la warfarine, suivre le RIN et débuter l'AOD à RIN < 2,0 (apixaban, dabigatran) ou <= 2,5 (rivaroxaban, édoxaban; la monographie FA tolère <= 3,0 pour rivaroxaban, mais <= 2,5 ou < 2,0 limite les saignements). (2) AOD -> Warfarine : anti-Xa (apixaban, rivaroxaban, édoxaban) -> co-administrer warfarine + AOD (réduire l'édoxaban de 50 %) en dosant le RIN au CREUX de l'AOD jusqu'à RIN >= 2,0 puis recontrôler 24–48 h après arrêt de l'AOD, OU relayer par HBPM + warfarine; dabigatran -> débuter la warfarine 3 j (ClCr >= 50), 2 j (ClCr 31–49) ou 1 j (ClCr 15–30) avant l'arrêt. (3) HBPM <-> AOD et AOD -> autre AOD : débuter le nouvel agent à l'heure prévue de la dose suivante du précédent.",
+        "en": "Standard Canadian counter switching rules (verify monograph and indication): (1) Warfarin -> DOAC: stop warfarin, monitor INR, and start the DOAC when INR < 2.0 (apixaban, dabigatran) or <= 2.5 (rivaroxaban, edoxaban; AF monograph allows <= 3.0 for rivaroxaban, though <= 2.5 or < 2.0 reduces bleed overlap). (2) DOAC -> Warfarin: for factor Xa inhibitors (apixaban, rivaroxaban, edoxaban), either co-administer warfarin with the DOAC (halve edoxaban dose during overlap) measuring INR strictly at DOAC trough until INR >= 2.0 and recheck 24–48 h after stopping the DOAC, or stop the DOAC and bridge with therapeutic LMWH + warfarin; for dabigatran, start warfarin 3 days (CrCl >= 50), 2 days (CrCl 31–49), or 1 day (CrCl 15–30) before stopping dabigatran. (3) LMWH <-> DOAC and DOAC -> another DOAC: start the new agent at the exact time the next scheduled dose of the prior agent would be due."
+      },
+      "clinicalTakeaways": [
+        {
+          "fr": "Les inhibiteurs du facteur Xa (surtout rivaroxaban et édoxaban) peuvent faussement élever le RIN près du pic plasmatique : ne jamais doser le RIN 2–6 h après la prise d'un anti-Xa pour décider de l'arrêt du chevauchement — toujours mesurer au creux (juste avant la dose suivante) et recontrôler 24–48 h après l'arrêt de l'AOD.",
+          "en": "Factor Xa inhibitors (especially rivaroxaban and edoxaban) can falsely elevate INR near peak levels: always draw INR strictly at DOAC trough (just before the next dose) during warfarin overlap, and recheck INR 24–48 h after stopping the DOAC."
+        },
+        {
+          "fr": "Ne jamais prescrire ou substituer un AOD chez un patient porteur d'une valve cardiaque mécanique ou atteint de sténose mitrale modérée à sévère (warfarine obligatoire : contre-indication formelle des AOD).",
+          "en": "Never switch patients with mechanical heart valves or moderate-to-severe mitral stenosis onto a DOAC (warfarin is mandatory; DOACs are strictly contraindicated)."
+        }
+      ],
+      "conditions": [
+        "fibrillation-auriculaire",
+        "thromboembolie-veineuse",
+        "transition-anticoagulant"
+      ],
+      "medications": [
+        "apixaban",
+        "rivaroxaban",
+        "edoxaban",
+        "dabigatran",
+        "warfarin",
+        "enoxaparin",
+        "dalteparin",
+        "tinzaparin"
+      ],
+      "relatedProtocolIds": [
+        "chronic-anticoagulotherapie",
+        "chronic-fibrillation-auriculaire",
+        "chronic-thromboembolie-veineuse"
+      ],
+      "relatedBillingActIds": [
+        "prise-en-charge-anticoagulotherapie-initiale",
+        "prise-en-charge-anticoagulotherapie-mensuelle",
+        "ajustement-therapie",
+        "laboratoire-prescription-analyse"
+      ],
+      "publishedDate": "2026-12-27",
+      "retrievedAt": "2026-12-27",
+      "ttlDays": 365,
+      "licence": "Clean-room clinical synthesis; original publisher terms apply",
+      "sourceQuote": null,
+      "citations": [
+        {
+          "id": "thrombosis-canada-switching",
+          "authority": "Thrombosis Canada",
+          "title": "Thrombosis Canada Clinical Guides — Switching Between Anticoagulants",
+          "url": "https://thrombosiscanada.ca/hcp/practice/clinical_guides",
+          "publishedDate": "2025-01-01"
+        },
+        {
+          "id": "hc-dpd-doac-switching",
+          "authority": "Health Canada",
+          "title": "Health Canada Drug Product Database (DPD) — Converting From/To Vitamin K Antagonists and Parenteral Anticoagulants",
+          "url": "https://health-products.canada.ca/dpd-bdpp/index-eng.jsp",
+          "publishedDate": "2026-12-27"
+        }
+      ]
+    },
+    {
+      "id": "doac-af-renal-dose-reduction-and-counter-interactions",
+      "sourceId": "health-canada-dpd",
+      "sourceType": "guideline-summary",
+      "clinicalScope": "chronic-condition",
+      "title": {
+        "fr": "AOD en fibrillation auriculaire — Critères stricts de réduction posologique (Cockcroft-Gault) et interactions P-gp/CYP3A4/AINS",
+        "en": "DOAC Atrial Fibrillation Renal Dose-Reduction Criteria (Cockcroft-Gault) and High-Risk P-gp/CYP3A4/NSAID Interactions"
+      },
+      "summary": {
+        "fr": "Le sous-dosage inapproprié des AOD en FA est l'une des erreurs de comptoir les plus fréquentes et augmente le risque d'AVC sans réduire les saignements. Toujours calculer la ClCr par Cockcroft-Gault (non le DFGe) : Apixaban 5 mg BID -> réduire à 2,5 mg BID SEULEMENT si >= 2 critères sur 3 (Âge >= 80 ans, Poids <= 60 kg, Créatinine sérique >= 133 µmol/L). Rivaroxaban 20 mg DIE avec repas -> 15 mg DIE avec repas si ClCr 15–49 mL/min (éviter < 15 mL/min). Édoxaban 60 mg DIE -> 30 mg DIE si ClCr 30–50 mL/min, poids <= 60 kg ou inhibiteur P-gp puissant (cyclosporine, dronédarone, érythromycine, kétoconazole); éviter si ClCr < 30 ou > 95 mL/min en FA. Dabigatran 150 mg BID -> 110 mg BID si âge >= 80 ans ou haut risque hémorragique (ClCr 30–50 mL/min, vérapamil); contre-indiqué si ClCr < 30 mL/min.",
+        "en": "Inappropriate DOAC under-dosing in AF is a common retail error that increases ischemic stroke without reducing major bleeding. Always calculate Cockcroft-Gault CrCl (not eGFR): Apixaban 5 mg BID -> reduce to 2.5 mg BID ONLY if >= 2 of 3 criteria (Age >= 80 y, Body weight <= 60 kg, SCr >= 133 µmol/L). Rivaroxaban 20 mg QD with food -> 15 mg QD with food if CrCl 15–49 mL/min (avoid < 15 mL/min). Edoxaban 60 mg QD -> 30 mg QD if CrCl 30–50 mL/min, weight <= 60 kg, or potent P-gp inhibitor (cyclosporine, dronedarone, erythromycin, ketoconazole); avoid in AF if CrCl < 30 or > 95 mL/min. Dabigatran 150 mg BID -> 110 mg BID if age >= 80 y or high bleed risk (CrCl 30–50 mL/min, verapamil); contraindicated if CrCl < 30 mL/min."
+      },
+      "clinicalTakeaways": [
+        {
+          "fr": "Interactions critiques au comptoir : éviter tous les inducteurs puissants P-gp/CYP3A4 (rifampicine, carbamazépine, phénytoïne, phénobarbital, millepertuis -> perte d'effet anticoagulant); éviter l'association rivaroxaban/apixaban avec les inhibiteurs combinés puissants CYP3A4/P-gp (ritonavir/Paxlovid, kétoconazole, itraconazole) et préférer un antibiotique alternatif à la clarithromycine lorsque cliniquement approprié.",
+          "en": "Critical counter interactions: avoid strong P-gp/CYP3A4 inducers (rifampin, carbamazepine, phenytoin, phenobarbital, St. John's wort -> loss of anticoagulation) across all DOACs; avoid rivaroxaban/apixaban with strong combined CYP3A4/P-gp inhibitors (ritonavir/Paxlovid, ketoconazole, itraconazole) and favor non-clarithromycin antibiotics when appropriate."
+        },
+        {
+          "fr": "Déconseiller systématiquement les AINS en vente libre (ibuprofène, naproxène, AAS à dose analgésique, sous-salicylate de bismuth) sous AOD : doublement à triplement du risque d'hémorragie digestive; privilégier l'acétaminophène ou un topique et réévaluer toute AAS 81 mg concomitante non justifiée (> 12 mois post-SCA/ICP stable).",
+          "en": "Counsel explicitly against OTC NSAIDs (ibuprofen, naproxen, analgesic ASA, bismuth subsalicylate) on any DOAC (2x–3x GI bleeding hazard): favor acetaminophen or topical options and reassess any unnecessary concomitant low-dose ASA (> 12 months post-ACS/PCI with stable CAD)."
+        }
+      ],
+      "conditions": [
+        "fibrillation-auriculaire",
+        "insuffisance-renale",
+        "interactions-aod",
+        "ajustement-posologique-aod"
+      ],
+      "medications": [
+        "apixaban",
+        "rivaroxaban",
+        "edoxaban",
+        "dabigatran",
+        "clarithromycin",
+        "carbamazepine",
+        "ibuprofen",
+        "naproxen",
+        "acetylsalicylic acid"
+      ],
+      "relatedProtocolIds": [
+        "chronic-anticoagulotherapie",
+        "chronic-fibrillation-auriculaire",
+        "chronic-maladie-renale-chronique"
+      ],
+      "relatedBillingActIds": [
+        "prise-en-charge-anticoagulotherapie-mensuelle",
+        "ajustement-therapie",
+        "laboratoire-prescription-analyse",
+        "opinion-pharmaceutique"
+      ],
+      "publishedDate": "2026-12-27",
+      "retrievedAt": "2026-12-27",
+      "ttlDays": 365,
+      "licence": "Open Government Licence – Canada v2.0 / Clean-room monograph synthesis",
+      "sourceQuote": null,
+      "citations": [
+        {
+          "id": "hc-dpd-doac-renal-interactions",
+          "authority": "Health Canada",
+          "title": "Health Canada Drug Product Database (DPD) — Dosage Adjustments and Drug Interactions in Canadian DOAC Monographs",
+          "url": "https://health-products.canada.ca/dpd-bdpp/index-eng.jsp",
+          "publishedDate": "2026-12-27"
+        },
+        {
+          "id": "thrombosis-canada-doac-dosing",
+          "authority": "Thrombosis Canada",
+          "title": "Thrombosis Canada Clinical Guides — NOACs/DOACs: Comparison, Renal Dosing, and Drug Interactions",
+          "url": "https://thrombosiscanada.ca/hcp/practice/clinical_guides",
+          "publishedDate": "2025-01-01"
+        }
+      ]
+    }
+  ]
+}

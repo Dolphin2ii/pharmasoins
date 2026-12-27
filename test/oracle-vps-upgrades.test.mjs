@@ -221,6 +221,7 @@ test('new retail counter clinical-evidence packs validate cleanly with zero cite
     'protocols/clinical-evidence/diabetes-devices-insulin-cgm-counter.json',
     'protocols/clinical-evidence/retail-therapeutic-substitution-equivalences.json',
     'protocols/clinical-evidence/oat-controlled-substances-retail-safety.json',
+    'protocols/clinical-evidence/anticoagulant-doac-bleeding-missed-dose-counter.json',
   ];
   for (const rel of packs) {
     const doc = JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
