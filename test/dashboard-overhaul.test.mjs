@@ -562,7 +562,7 @@ test('dashboard surface exposes the five-step workflow, tabbed collecte, merged 
   inside(interBlock, planLeft, '.pharm-plan-left inside #intervention-block');
   inside(planLeft, byId('intervention-patient-summary'), '#intervention-patient-summary inside .pharm-plan-left');
   inside(planLeft, byId('case-patient-plan-btn'), '#case-patient-plan-btn inside .pharm-plan-left');
-  inside(planLeft, refCard, '#ai-references-card inside .pharm-plan-left below Plan patient');
+  inside(interBlock, refCard, '#ai-references-card full-width inside #intervention-block below .pharm-plan-split');
   inside(interBlock, planSide, '.pharm-plan-side inside #intervention-block');
   inside(planSide, claimBox, '#ai-claimability-box inside .pharm-plan-side');
   inside(claimBox, byId('ai-claimability-law-pill'), '#ai-claimability-law-pill inside #ai-claimability-box');

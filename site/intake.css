@@ -15673,23 +15673,79 @@ a.toolbox-item-link:hover {
 }
 
 .ai-references-strip {
-  border: 1px solid #99f6e4;
-  border-left: 4px solid #0d9488;
-  background: #f0fdfa;
-  border-radius: 8px;
-  padding: 0.42rem 0.65rem;
+  width: 100%;
+  margin: 0.45rem 0 0.2rem;
+  padding: 0.42rem 0 0.15rem;
+  border: 0;
+  border-top: 1px solid var(--ps-border-ui);
+  border-radius: 0;
+  background: transparent;
+}
+.ai-references-strip .ai-ref-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin-bottom: 0.25rem;
 }
 .ai-references-strip .ai-ref-label {
-  color: #0f766e;
-  font-size: 0.78rem;
-  font-weight: 700;
+  color: var(--ps-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.ai-references-strip #ai-refs-toolbox-btn {
+  padding: 0;
+  min-height: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ps-muted);
+  text-decoration: underline;
+  background: transparent;
+  border: 0;
+}
+.ai-references-strip #ai-refs-toolbox-btn:hover {
+  color: var(--ps-blue-700);
 }
 .ai-references-strip .ai-ref-chips {
-  gap: 0.3rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .ai-references-strip .ai-ref-chip {
-  padding: 0.22rem 0.5rem;
-  font-size: 0.76rem;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  padding: 0.08rem 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ps-blue-700);
+  font-size: 0.74rem;
+  font-weight: 500;
+  line-height: 1.38;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  box-shadow: none;
+}
+.ai-references-strip .ai-ref-chip:hover {
+  background: transparent;
+  color: var(--ps-ink);
+}
+.ai-references-strip .ai-ref-chip-auth {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--ps-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.ai-references-strip .ai-ref-empty {
+  margin: 0;
+  font-size: 0.74rem;
 }
 
 /* Dark theme overrides for UX15 AI clinical color-coding */
@@ -15734,12 +15790,19 @@ a.toolbox-item-link:hover {
   border-left-color: #f87171;
 }
 :root[data-theme="dark"] .ai-references-strip {
-  background: #102a29;
-  border-color: #1f5c58;
-  border-left-color: #2dd4bf;
+  background: transparent;
+  border-color: var(--ps-border-ui);
 }
 :root[data-theme="dark"] .ai-references-strip .ai-ref-label {
-  color: #5eead4;
+  color: var(--ps-muted);
+}
+:root[data-theme="dark"] .ai-references-strip .ai-ref-chip {
+  background: transparent;
+  border: 0;
+  color: #93c5fd;
+}
+:root[data-theme="dark"] .ai-references-strip .ai-ref-chip:hover {
+  color: #e2e8f0;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] .ai-decision-summary-strip {
@@ -15783,12 +15846,16 @@ a.toolbox-item-link:hover {
     border-left-color: #f87171;
   }
   :root[data-theme="system"] .ai-references-strip {
-    background: #102a29;
-    border-color: #1f5c58;
-    border-left-color: #2dd4bf;
+    background: transparent;
+    border-color: var(--ps-border-ui);
   }
   :root[data-theme="system"] .ai-references-strip .ai-ref-label {
-    color: #5eead4;
+    color: var(--ps-muted);
+  }
+  :root[data-theme="system"] .ai-references-strip .ai-ref-chip {
+    background: transparent;
+    border: 0;
+    color: #93c5fd;
   }
 }
 

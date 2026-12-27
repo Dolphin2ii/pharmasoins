@@ -7,7 +7,7 @@
   <title>Tableau de la pharmacie — Pharmasoins</title>
   <link rel="icon" href="/favicon.svg?v=20261204-logo" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="stylesheet" href="/intake.css?v=20261226-p15">
+  <link rel="stylesheet" href="/intake.css?v=20261227-p16">
   <link rel="stylesheet" href="/vaccination.css?v=20261224-ux11">
   <script src="/theme.js?v=20261225-audit1"></script>
 </head>
@@ -861,15 +861,6 @@
                           </div>
                           <p id="patient-summary-sync-badge" class="patient-summary-sync-badge small muted" role="status" aria-live="polite" hidden></p>
                         </div>
-
-                        <div id="ai-references-card" class="ai-references-strip">
-                          <div class="ai-ref-head">
-                            <span id="ai-ref-label" class="ai-ref-label">Références cliniques</span>
-                            <button type="button" id="ai-refs-toolbox-btn" class="ghost compact-btn">Boîte à outils</button>
-                          </div>
-                          <ul id="ai-references-list" class="ai-ref-chips"></ul>
-                          <p id="ai-references-empty" class="small muted ai-ref-empty">Les références cliniques pertinentes s’afficheront ici.</p>
-                        </div>
                       </div>
 
                       <aside class="pharm-plan-side">
@@ -885,6 +876,15 @@
                           <p id="ai-claimability-rationale" class="ai-claimability-rationale small"></p>
                         </div>
                       </aside>
+                    </div>
+
+                    <div id="ai-references-card" class="ai-references-strip ai-references-footnotes">
+                      <div class="ai-ref-head">
+                        <span id="ai-ref-label" class="ai-ref-label">Références cliniques</span>
+                        <button type="button" id="ai-refs-toolbox-btn" class="ghost compact-btn">Boîte à outils</button>
+                      </div>
+                      <ul id="ai-references-list" class="ai-ref-chips"></ul>
+                      <p id="ai-references-empty" class="small muted ai-ref-empty">Les références cliniques pertinentes s’afficheront ici.</p>
                     </div>
 
                     <div class="intervention-save-row intervention-primary-bar">
