@@ -288,7 +288,7 @@ test('diffSourceHeadState and evaluateBackupFreshness work deterministically', (
   assert.equal(plainRes.reason, 'latest-backup-unencrypted');
 });
 
-test('checkSwmTtlZero passes only when shared-memory-ttl is permanently disabled (0)', async () => {
+test('checkSwmTtlZero passes only when shared-memory-ttl is permanently disabled (0) and resolves local .env token without leaking it', async (t) => {
   const okRes = await checkSwmTtlZero({
     dkgApiUrl: 'http://127.0.0.1:9200',
     dkgApiToken: 'test-token',
@@ -304,6 +304,34 @@ test('checkSwmTtlZero passes only when shared-memory-ttl is permanently disabled
   });
   assert.equal(badRes.ok, false);
   assert.equal(badRes.ttlDays, 30);
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ps-hc-env-'));
+  t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+  const fakeToken = 'synthetic-local-healthcheck-token';
+  const envFile = path.join(tmpDir, '.env');
+  fs.writeFileSync(envFile, `DKG_API_TOKEN="${fakeToken}"\n`, 'utf8');
+  let seenAuth = '';
+  const prevApiToken = process.env.DKG_API_TOKEN;
+  const prevAuthToken = process.env.DKG_AUTH_TOKEN;
+  delete process.env.DKG_API_TOKEN;
+  delete process.env.DKG_AUTH_TOKEN;
+  try {
+    const envRes = await checkSwmTtlZero({
+      dkgApiUrl: 'http://127.0.0.1:9200',
+      envPaths: [envFile],
+      tokenPath: '',
+      fetchImpl: async (_url, init) => {
+        seenAuth = init?.headers?.authorization || '';
+        return { ok: true, status: 200, json: async () => ({ ttlMs: 0, ttlDays: 0 }) };
+      },
+    });
+    assert.equal(envRes.ok, true);
+    assert.equal(seenAuth, `Bearer ${fakeToken}`);
+    assert.equal(JSON.stringify(envRes).includes(fakeToken), false);
+  } finally {
+    if (prevApiToken !== undefined) process.env.DKG_API_TOKEN = prevApiToken;
+    if (prevAuthToken !== undefined) process.env.DKG_AUTH_TOKEN = prevAuthToken;
+  }
 });
 
 test('new retail counter clinical-evidence packs validate cleanly with zero cite-only quotes', () => {

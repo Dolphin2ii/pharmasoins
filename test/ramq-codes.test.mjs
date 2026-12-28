@@ -350,7 +350,7 @@ test('lookupRamqCodes and lookupBillingCode support filtering, LIMIT >= 1000, cl
   assert.equal(byCode.codes[0].label, 'Code EX001 — Alpha molecule');
   assert.deepEqual(byCode.codes[0].dinList, ['09990001']);
   assert.deepEqual(byCode.codes[0].citationUrls, ['https://example.org/ramq-a']);
-  assert.match(byCode.unverifiedDisclaimer, /not human verified/i);
+  assert.match(byCode.unverifiedDisclaimer, /automated multi-stage QA[\s\S]*pharmacist must verify clinical applicability/i);
   assert.ok(seenQueries.some((q) => /\bLIMIT\s+1000\b/i.test(q)));
 
   const byInn = await lookupRamqCodes({ inn: 'alpha-example', request: mockRequest });

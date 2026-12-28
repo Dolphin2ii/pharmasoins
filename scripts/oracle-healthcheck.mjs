@@ -18,44 +18,89 @@ const DEFAULT_GRAPH = '0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins';
 const DEFAULT_STATUS_FILE = path.join(ROOT, 'data', 'healthcheck-status.json');
 const DEFAULT_BACKUP_DIR = '/var/backups/pharmasoins';
 
-async function checkHttpJson(url, timeoutMs = 8000) {
+async function checkHttpJson(url, timeoutMs = 8000, { retries = 1, retryDelayMs = 1500 } = {}) {
   const startedAt = Date.now();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, { signal: controller.signal });
-    const body = await res.json().catch(() => null);
-    return {
-      ok: res.ok && (body?.ok !== false),
-      status: res.status,
-      elapsedMs: Date.now() - startedAt,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      status: 0,
-      elapsedMs: Date.now() - startedAt,
-      error: err?.name === 'AbortError' ? 'timeout' : (err?.message || 'fetch-failed').slice(0, 120),
-    };
-  } finally {
-    clearTimeout(timer);
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { signal: controller.signal });
+      const body = await res.json().catch(() => null);
+      return {
+        ok: res.ok && (body?.ok !== false),
+        status: res.status,
+        elapsedMs: Date.now() - startedAt,
+      };
+    } catch (err) {
+      if (attempt < retries && err?.name !== 'AbortError') {
+        await new Promise((r) => setTimeout(r, retryDelayMs));
+        continue;
+      }
+      return {
+        ok: false,
+        status: 0,
+        elapsedMs: Date.now() - startedAt,
+        error: err?.name === 'AbortError' ? 'timeout' : (err?.message || 'fetch-failed').slice(0, 120),
+      };
+    } finally {
+      clearTimeout(timer);
+    }
   }
+}
+
+export function resolveLocalDkgToken({
+  dkgApiToken = process.env.DKG_API_TOKEN || process.env.DKG_AUTH_TOKEN || '',
+  envPaths = [path.join(ROOT, '.env'), '/root/pharmasoins-cg/.env', '/root/aipharmagent-cg/.env'],
+  tokenPath = '/root/.dkg/auth.token',
+} = {}) {
+  const direct = String(dkgApiToken || '').trim();
+  if (direct) return direct;
+  for (const envPath of envPaths) {
+    if (!envPath || !fs.existsSync(envPath)) continue;
+    try {
+      for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+        const m = /^(?:DKG_API_TOKEN|DKG_AUTH_TOKEN)=(.+)$/.exec(line.trim());
+        if (m) {
+          const val = m[1].replace(/^["']|["']$/g, '').trim();
+          if (val) return val;
+        }
+      }
+    } catch {
+      // Ignore unreadable env paths and try next fallback.
+    }
+  }
+  if (tokenPath && fs.existsSync(tokenPath)) {
+    try {
+      const val = fs.readFileSync(tokenPath, 'utf8').trim();
+      if (val) return val;
+    } catch {
+      // Ignore unreadable token path.
+    }
+  }
+  return '';
 }
 
 export async function checkSwmTtlZero({
   dkgApiUrl = process.env.DKG_API_URL || 'http://127.0.0.1:9200',
-  dkgApiToken = process.env.DKG_API_TOKEN || '',
+  dkgApiToken = '',
+  envPaths,
+  tokenPath,
   fetchImpl = global.fetch,
   timeoutMs = 8000,
 } = {}) {
   const base = String(dkgApiUrl || '').replace(/\/+$/, '');
   if (!base) return { ok: false, error: 'missing-dkg-api-url' };
+  const resolvedToken = resolveLocalDkgToken({
+    dkgApiToken: dkgApiToken || process.env.DKG_API_TOKEN || process.env.DKG_AUTH_TOKEN || '',
+    ...(envPaths !== undefined ? { envPaths } : {}),
+    ...(tokenPath !== undefined ? { tokenPath } : {}),
+  });
   const startedAt = Date.now();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const headers = {};
-    if (dkgApiToken) headers.authorization = `Bearer ${dkgApiToken}`;
+    if (resolvedToken) headers.authorization = `Bearer ${resolvedToken}`;
     const res = await fetchImpl(`${base}/api/settings/shared-memory-ttl`, {
       headers,
       signal: controller.signal,
@@ -303,7 +348,7 @@ async function main() {
     console.log(JSON.stringify(report, null, 2));
   } else {
     console.log(
-      `oracle-healthcheck: ${report.ok ? 'OK' : 'DEGRADED'} | mcp=${mcpHealth.ok} proxy=${proxyHealth.ok} swmTtlZero=${swmTtl.ok} `
+      `oracle-healthcheck: ${report.ok ? 'OK' : 'DEGRADED'} | mcp=${mcpHealth.ok} proxy=${proxyHealth.ok} web=${webHealth.ok} swmTtlZero=${swmTtl.ok} `
       + `parity=${parity.ok} disk=${disk.usedPct}% backup=${backup.ok}(enc=${Boolean(backup.encrypted)}) (${report.durationMs} ms)`,
     );
   }
