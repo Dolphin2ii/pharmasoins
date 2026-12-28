@@ -10,6 +10,7 @@
     "preview:8795": "node scripts/local-preview.mjs serve --port 8795 --replace",
     "vault:server": "node scripts/pharmacy-vault-server.mjs",
     "check": "node scripts/check.mjs",
+    "lint:ui": "npx --yes impeccable detect site/",
     "test": "node --test test/*.test.mjs",
     "test:ci": "node scripts/test-ci.mjs",
     "test:host": "node scripts/test-ci.mjs --host-only",
