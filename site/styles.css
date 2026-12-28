@@ -5698,6 +5698,66 @@ body.home h3 {
   font-size: 15.5px;
   color: var(--ps-blue-700, #1e40af);
 }
+.compliance-pager {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+.compliance-pager-link {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--ps-surface, #ffffff);
+  border: 1px solid var(--ps-line, #dce3ec);
+  text-decoration: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.compliance-pager-link:hover {
+  border-color: var(--ps-blue-600, #1d4ed8);
+  background: var(--ps-blue-050, #eff6ff);
+}
+.compliance-pager-link.is-next {
+  text-align: right;
+  align-items: flex-end;
+}
+.compliance-pager-dir {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ps-muted, #475569);
+}
+.compliance-pager-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ps-blue-700, #1e40af);
+}
+:root[data-theme="dark"] .compliance-pager-link:hover {
+  background: #142338;
+  border-color: #60a5fa;
+}
+:root[data-theme="dark"] .compliance-pager-title {
+  color: #93c5fd;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .compliance-pager-link:hover {
+    background: #142338;
+    border-color: #60a5fa;
+  }
+  :root[data-theme="system"] .compliance-pager-title {
+    color: #93c5fd;
+  }
+}
+@media (max-width: 720px) {
+  .compliance-pager {
+    grid-template-columns: 1fr;
+  }
+  .compliance-pager-link.is-next {
+    text-align: left;
+    align-items: flex-start;
+  }
+}
 
 /* Dark theme contrast tuning for Compliance Suite */
 :root[data-theme="dark"] .home.compliance-page {
@@ -5814,6 +5874,7 @@ body.home h3 {
   .compliance-subnav,
   .compliance-toc,
   .compliance-actions,
+  .compliance-pager,
   .site-footer {
     display: none !important;
   }
