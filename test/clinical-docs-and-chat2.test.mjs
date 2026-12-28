@@ -642,3 +642,55 @@ test('Reception preferences footer starts hidden (no flash on vault reopen), Age
   assert.match(formHtml, /id="intake-step0-privacy-note"/);
   assert.match(formHtml, /id="intake-step0-privacy-link"[^>]*href="\/documents#confidentialite"/);
 });
+
+test('Session-locked authorship: logged-in Pharmasoins user is authoritatively stamped on chat, agenda, completion, and stickies', async () => {
+  const store = createSharedMemoryStore();
+  const adapter = new MemoryVaultAdapter(store, 'Poste Traçabilité');
+  const modules = { crypto: vaultCrypto, metrics: clinicalMetrics, definitions: { fr: standaloneDefinition('fr') } };
+  const { vault } = await PharmacyVault.create({
+    adapter,
+    pharmacy: { name: 'Pharmacie Traçabilité' },
+    passphrase: 'TestPass1234!Trace',
+    iterations: 310_000,
+    modules,
+    deviceId: 'ws-trace-a',
+    idleTimeoutMs: 0,
+  });
+  const pharm = await vault.upsertStaffMember({ name: 'Dre Sophie Gagnon', role: 'pharmacist', initials: 'SG' });
+  await vault.selectStaffMember(pharm.id);
+  const tabId = vault.chat.tabs[0].id;
+
+  // Even if caller passes a different senderName, vault stamps the logged-in session user!
+  const addRes = await vault.dispatch('pharmacy-chat-message-add', {
+    tabId,
+    senderName: 'Nom Usurpé',
+    senderRole: 'atp',
+    text: 'Vérifier interaction warfarine',
+    isTask: true,
+    dueDate: '2026-12-28',
+  });
+  assert.equal(addRes.ok, true);
+  assert.equal(addRes.message.senderName, 'Dre Sophie Gagnon');
+  assert.equal(addRes.message.senderRole, 'pharmacist');
+  assert.equal(addRes.message.senderStaffId, pharm.id);
+
+  // Completion is also stamped from the logged-in session user.
+  const doneRes = await vault.dispatch('pharmacy-chat-message-update', {
+    id: addRes.message.id,
+    taskStatus: 'done',
+    completedBy: 'Autre Personne',
+  });
+  assert.equal(doneRes.ok, true);
+  assert.equal(doneRes.message.taskCompletedBy, 'Dre Sophie Gagnon');
+
+  // Sticky author is stamped from the logged-in session user.
+  const stickyRes = await vault.dispatch('pharmacy-chat-sticky-save', {
+    text: 'Rupture amoxicilline 500 mg',
+    color: 'amber',
+    authorName: 'Autre Personne',
+    authorRole: 'atp',
+  });
+  assert.equal(stickyRes.ok, true);
+  assert.equal(stickyRes.sticky.authorName, 'Dre Sophie Gagnon');
+  assert.equal(stickyRes.sticky.authorRole, 'pharmacist');
+});

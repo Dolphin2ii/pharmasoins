@@ -6163,8 +6163,12 @@ export class PharmacyVault {
       const tab = this.chat.tabs.find((t) => t.id === tabId);
       if (!tab) return { ok: false, code: 'chat-tab-not-found' };
       if (tab.archived) return { ok: false, code: 'chat-tab-archived' };
-      const senderName = cleanStr(body.senderName, 120);
+      // When a Pharmasoins staff session is active, stamp author strictly from the logged-in session for traceability.
+      const activeActor = this.currentActorMeta?.() ?? null;
+      const senderName = cleanStr(activeActor?.name || body.senderName, 120);
       if (!senderName) return { ok: false, code: 'chat-sender-required' };
+      const senderRole = activeActor?.name ? (activeActor.role || '') : body.senderRole;
+      const senderStaffId = activeActor?.id || body.senderStaffId;
       const msgTs = Math.max(Date.now(), (this._lastChatMsgTs ?? 0) + 1);
       const dueDate = normalizeChatDueDate(body.dueDate);
       const isTask = Object.hasOwn(body, 'isTask') ? Boolean(body.isTask) : Boolean(dueDate);
@@ -6172,8 +6176,8 @@ export class PharmacyVault {
         id: `msg-${randomHex(8)}`,
         tabId,
         senderName,
-        senderRole: body.senderRole,
-        senderStaffId: body.senderStaffId,
+        senderRole,
+        senderStaffId,
         senderSessionId: body.senderSessionId,
         senderDeviceId: this.deviceId,
         text: body.text,
@@ -6209,6 +6213,8 @@ export class PharmacyVault {
         ? Boolean(body.isTask)
         : (existing.isTask || Boolean(nextDueDate && !existing.dueDate));
       const resolvedStatus = nextStatusRaw || (nextIsTask ? (existing.taskStatus || 'todo') : '');
+      const activeActor = this.currentActorMeta?.() ?? null;
+      const stampedCompletedBy = cleanStr(activeActor?.name || body.completedBy, 120);
       const patch = {
         id: msgId,
         ...(Object.hasOwn(body, 'text') ? { text: cleanMultiline(body.text, 2000) } : {}),
@@ -6221,7 +6227,7 @@ export class PharmacyVault {
           ? (Object.hasOwn(body, 'shiftSlot') ? cleanStr(body.shiftSlot, 16).toLowerCase() : (existing.shiftSlot || ''))
           : '',
         taskCompletedBy: resolvedStatus === 'done'
-          ? (nextStatusRaw === 'done' ? cleanStr(body.completedBy, 120) : (existing.taskCompletedBy || cleanStr(body.completedBy, 120)))
+          ? (nextStatusRaw === 'done' ? stampedCompletedBy : (existing.taskCompletedBy || stampedCompletedBy))
           : '',
         taskCompletedAt: resolvedStatus === 'done'
           ? (nextStatusRaw === 'done' ? nowTs : (existing.taskCompletedAt || nowTs))
@@ -6246,13 +6252,14 @@ export class PharmacyVault {
       if (!existing && (this.chat.stickies || []).length >= MAX_CHAT_STICKIES) {
         return { ok: false, code: 'chat-sticky-quota' };
       }
+      const activeActor = this.currentActorMeta?.() ?? null;
       const nowTs = Math.max(Date.now(), (existing?.updatedAt || 0) + 1);
       const sticky = normalizeChatSticky({
         id: existing?.id || `stk-${randomHex(6)}`,
         text: body.text,
         color: body.color || existing?.color || 'amber',
-        authorName: cleanStr(body.authorName, 120) || existing?.authorName || '',
-        authorRole: body.authorRole || existing?.authorRole || '',
+        authorName: cleanStr(activeActor?.name || body.authorName, 120) || existing?.authorName || '',
+        authorRole: (activeActor?.name ? (activeActor.role || '') : body.authorRole) || existing?.authorRole || '',
         createdAt: existing?.createdAt || nowTs,
         updatedAt: nowTs,
       });

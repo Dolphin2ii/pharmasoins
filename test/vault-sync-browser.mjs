@@ -2733,31 +2733,48 @@ try {
   await ws1.locator('#complete-confirm-dialog[open]').waitFor({ state: 'detached' });
   await ws1.waitForFunction(() => (document.getElementById('case-followups-list')?.children.length ?? 0) > 0);
 
-  // Open Clavardage on Poste A (ws1), verify FR/EN label toggle, first-use prompt, and rapid quick-swap.
+  // Open Clavardage on Poste A (ws1), verify FR/EN label toggle, strict session login gate, and authenticated session switch.
   await ws1.locator('button[data-panel="chat"]').click();
   await ws1.locator('#chat-panel').waitFor({ state: 'visible' });
-  await ws1.locator('#chat-identity-prompt').waitFor({ state: 'visible' });
+  await ws1.locator('#chat-session-required').waitFor({ state: 'visible' });
   await ws1.locator('#site-lang-toggle').click();
   await ws1.waitForFunction(() => /^Chat/.test(document.querySelector('button[data-panel="chat"]')?.textContent?.trim() ?? ''));
   await ws1.locator('#site-lang-toggle').click();
   await ws1.waitForFunction(() => /^Clavardage/.test(document.querySelector('button[data-panel="chat"]')?.textContent?.trim() ?? ''));
 
-  await ws1.locator('#chat-sender-name-input').fill('Alex Pharm');
-  await ws1.locator('#chat-sender-role-select').selectOption('pharmacist');
-  await ws1.locator('#chat-sender-save-btn').click();
-  await ws1.locator('#chat-identity-prompt').waitFor({ state: 'hidden' });
-  assert.match(await ws1.locator('#chat-sender-pills .chat-sender-pill[aria-pressed="true"]').innerText(), /Alex Pharm/);
+  // Trying to send while logged out blocks sending and opens the official Pharmasoins user session login dialog.
+  await ws1.locator('#chat-composer-input').fill('Ne doit pas partir sans session');
+  await ws1.locator('#chat-send-btn').click();
+  await ws1.locator('#vault-staff-dialog[open]').waitFor({ state: 'visible' });
+  assert.equal(await ws1.locator('#chat-messages-list .chat-message').count(), 0);
 
-  // Add second coworker and verify 1-click swap preserves draft without leaving chat tab.
+  // Create and sign in as Alex Pharm in the official Pharmasoins session dialog.
+  await ws1.locator('#vault-staff-dialog-name').fill('Alex Pharm');
+  await ws1.locator('#vault-staff-dialog-role').selectOption('pharmacist');
+  await ws1.locator('#vault-staff-create-confirm').click();
+  await ws1.locator('#vault-staff-dialog[open]').waitFor({ state: 'detached' });
+  await ws1.locator('#chat-session-author').waitFor({ state: 'visible' });
+  assert.match(await ws1.locator('#chat-session-author').innerText(), /Alex Pharm/);
+
+  // Create second coworker via "Changer de session" (authenticated session switch preserves draft).
   await ws1.locator('#chat-composer-input').fill('Brouillon à garder');
-  await ws1.locator('#chat-sender-add-btn').click();
-  await ws1.locator('#chat-sender-name-input').fill('Marie Tech');
-  await ws1.locator('#chat-sender-role-select').selectOption('atp');
-  await ws1.locator('#chat-sender-save-btn').click();
-  assert.match(await ws1.locator('#chat-sender-pills .chat-sender-pill[aria-pressed="true"]').innerText(), /Marie Tech/);
+  await ws1.locator('#chat-session-switch-btn').click();
+  await ws1.locator('#vault-staff-dialog[open]').waitFor({ state: 'visible' });
+  await ws1.locator('#vault-staff-create-toggle').click();
+  await ws1.locator('#vault-staff-dialog-name').fill('Marie Tech');
+  await ws1.locator('#vault-staff-dialog-role').selectOption('atp');
+  await ws1.locator('#vault-staff-create-confirm').click();
+  await ws1.locator('#vault-staff-dialog[open]').waitFor({ state: 'detached' });
+  assert.match(await ws1.locator('#chat-session-author').innerText(), /Marie Tech/);
   assert.equal(await ws1.locator('#chat-composer-input').inputValue(), 'Brouillon à garder');
-  await ws1.locator('#chat-sender-pills button', { hasText: 'Alex Pharm' }).click();
-  assert.match(await ws1.locator('#chat-sender-pills .chat-sender-pill[aria-pressed="true"]').innerText(), /Alex Pharm/);
+
+  // Switch back to Alex Pharm through the session dialog.
+  await ws1.locator('#chat-session-switch-btn').click();
+  await ws1.locator('#vault-staff-dialog[open]').waitFor({ state: 'visible' });
+  await ws1.locator('#vault-staff-select-list .staff-select-option', { hasText: 'Alex Pharm' }).click();
+  await ws1.locator('#vault-staff-select-confirm').click();
+  await ws1.locator('#vault-staff-dialog[open]').waitFor({ state: 'detached' });
+  assert.match(await ws1.locator('#chat-session-author').innerText(), /Alex Pharm/);
   assert.equal(await ws1.locator('#chat-composer-input').inputValue(), 'Brouillon à garder');
 
   // Attach Consultation, Suivi, and Vaccination records + pin Consultation to thread header.
@@ -2862,7 +2879,15 @@ try {
   });
   assert.equal(smsAboveEmail, true, '#byok-sms-card must render above #byok-email-card in Settings');
 
-  // Sync onto Poste B (ws2): verify unread header badge, per-tab badge, clear only on read, agenda sync, and clickable links!
+  // Sync onto Poste B (ws2): once staff accounts sync, Poste B enforces mandatory user login.
+  const dismissWs2MandatoryStaffDialog = async () => {
+    const dlgOpen = await ws2.locator('#vault-staff-dialog[open]').isVisible().catch(() => false);
+    if (!dlgOpen) return;
+    await ws2.locator('#vault-staff-select-list .staff-select-option').first().click();
+    await ws2.locator('#vault-staff-select-confirm').click();
+    await ws2.locator('#vault-staff-dialog[open]').waitFor({ state: 'detached' });
+  };
+  await dismissWs2MandatoryStaffDialog();
   await ws2.locator('button[data-panel="settings"]').click();
   await ws2.locator('button[data-settings-tab="storage"]').click();
   await ws2.locator('#vault-sync-now').click();
@@ -2870,14 +2895,21 @@ try {
     const b = document.getElementById('chat-badge');
     return b && !b.hidden && Number(b.textContent) >= 1;
   });
+  await dismissWs2MandatoryStaffDialog();
   await ws2.locator('button[data-panel="chat"]').click();
   await ws2.locator('#chat-panel').waitFor({ state: 'visible' });
   await ws2.waitForFunction(() => document.getElementById('chat-badge')?.hidden === true);
   assert.match(await ws2.locator('#chat-messages-list').innerText(), /À vérifier pour Camille ChatLink SVP/);
 
-  // Verify synced agenda task on Poste B via dedicated Agenda tab and mark it done.
+  // Verify synced agenda task on Poste B via dedicated Agenda tab: switch session to Marie Tech, verify stamp, and mark done.
   await ws2.locator('button[data-panel="agenda"]').click();
   await ws2.waitForFunction(() => /Vérifier fax INR Mme Tremblay avant midi/.test(document.getElementById('chat-agenda-list')?.textContent ?? ''));
+  await ws2.locator('#chat-session-switch-btn').click();
+  await ws2.locator('#vault-staff-dialog[open]').waitFor({ state: 'visible' });
+  await ws2.locator('#vault-staff-select-list .staff-select-option', { hasText: 'Marie Tech' }).click();
+  await ws2.locator('#vault-staff-select-confirm').click();
+  await ws2.locator('#vault-staff-dialog[open]').waitFor({ state: 'detached' });
+  assert.match(await ws2.locator('#chat-session-author').innerText(), /Marie Tech/);
   await ws2.locator('#chat-agenda-list .chat-task-done-btn').first().click();
   await ws2.waitForFunction(() => document.getElementById('agenda-badge')?.hidden === true);
   await ws2.locator('button[data-panel="chat"]').click();

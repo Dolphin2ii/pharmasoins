@@ -16,7 +16,7 @@ import {
   parseIsoDateLocal,
   shiftIsoDate,
   summarizeAgendaByDate,
-} from './lab-chat-agenda-utils.js?v=20261228-w8';
+} from './lab-chat-agenda-utils.js?v=20261228-w9';
 
 const ROLE_LABELS_FR = Object.freeze({
   pharmacist: 'Pharmacien',
@@ -149,7 +149,6 @@ export function mountLabChatView(container, options = {}) {
   let linkOptions = { consultations: [], followups: [], vaccinations: [] };
   let renameOpen = false;
   let newTabOpen = false;
-  let identityFormOpen = false;
   let stickyFormOpen = false;
   let stickyColor = 'amber';
   let composeIsTask = false;
@@ -174,11 +173,9 @@ export function mountLabChatView(container, options = {}) {
   let agendaPendingLinks = [];
   let agendaMoveMsgId = '';
 
-  let senderStore = { activeId: '', activeSource: '', activeName: '', activeRole: '', localSenders: [] };
   let readCursors = {};
   let localSessionId = '';
   let scopePrefix = '';
-  let userOverrodeStaff = false;
   let loadSeq = 0;
 
   function helpers() {
@@ -194,19 +191,8 @@ export function mountLabChatView(container, options = {}) {
       scopePrefix = nextPrefix;
       localSessionId = h?.getOrCreateLocalChatSessionId?.(scopePrefix) || `poste-${Date.now()}`;
       readCursors = h?.loadLocalChatReadCursors?.(scopePrefix) || {};
-      senderStore = h?.loadLocalChatSenders?.(scopePrefix) || {
-        activeId: '', activeSource: '', activeName: '', activeRole: '', localSenders: [],
-      };
-      userOverrodeStaff = Boolean(senderStore.activeSource === 'local' && senderStore.activeName);
     }
     return { scopePrefix, localSessionId };
-  }
-
-  function persistSenders() {
-    const h = helpers();
-    if (scopePrefix && h?.saveLocalChatSenders) {
-      senderStore = h.saveLocalChatSenders(scopePrefix, senderStore);
-    }
   }
 
   function persistReadCursors() {
@@ -216,24 +202,9 @@ export function mountLabChatView(container, options = {}) {
     }
   }
 
-  // Defaults seamlessly to the active Pharmasoins session user (from "Choisir un utilisateur"),
-  // then saved workstation quick-switch, then first registered staff member.
+  // Strictly bound to the logged-in Pharmasoins session user (no free-form author picker)
+  // so every note, message, and completion carries reliable clinical traceability.
   function resolveActiveSender() {
-    if (senderStore.activeName && userOverrodeStaff) {
-      if (senderStore.activeSource === 'staff') {
-        const matched = staffRoster.find((m) => m.id === senderStore.activeId);
-        if (matched) {
-          return { source: 'staff', id: matched.id, name: matched.name, role: matched.role || '' };
-        }
-      } else {
-        return {
-          source: 'local',
-          id: senderStore.activeId || senderStore.activeName,
-          name: senderStore.activeName,
-          role: senderStore.activeRole || '',
-        };
-      }
-    }
     if (activeVaultActor?.name) {
       return {
         source: 'staff',
@@ -242,57 +213,18 @@ export function mountLabChatView(container, options = {}) {
         role: activeVaultActor.role || '',
       };
     }
-    if (senderStore.activeName) {
-      if (senderStore.activeSource === 'staff') {
-        const matched = staffRoster.find((m) => m.id === senderStore.activeId);
-        if (matched) {
-          return { source: 'staff', id: matched.id, name: matched.name, role: matched.role || '' };
-        }
-      } else {
-        return {
-          source: 'local',
-          id: senderStore.activeId || senderStore.activeName,
-          name: senderStore.activeName,
-          role: senderStore.activeRole || '',
-        };
-      }
-    }
-    const firstStaff = staffRoster.find((m) => m?.name && m.active !== false);
-    if (firstStaff) {
-      return { source: 'staff', id: firstStaff.id, name: firstStaff.name, role: firstStaff.role || '' };
-    }
     return null;
   }
 
-  function selectSender(sender, { explicit = true } = {}) {
-    if (!sender?.name) return;
-    if (explicit) {
-      userOverrodeStaff = !(activeVaultActor?.name && sender.source === 'staff' && sender.id === activeVaultActor.id);
-    }
-    senderStore = {
-      ...senderStore,
-      activeSource: sender.source === 'staff' ? 'staff' : 'local',
-      activeId: sender.id || sender.name,
-      activeName: sender.name,
-      activeRole: sender.role || '',
-    };
-    if (sender.source === 'local') {
-      const idx = senderStore.localSenders.findIndex(
-        (s) => s.id === senderStore.activeId || s.name.toLowerCase() === sender.name.toLowerCase(),
-      );
-      const entry = {
-        id: idx >= 0 ? senderStore.localSenders[idx].id : (sender.id || `local-${Date.now().toString(36)}`),
-        name: sender.name,
-        role: sender.role || '',
-        lastUsedAt: Date.now(),
-      };
-      senderStore.activeId = entry.id;
-      const next = [...senderStore.localSenders];
-      if (idx >= 0) next[idx] = entry;
-      else next.unshift(entry);
-      senderStore.localSenders = next.slice(0, 12);
-    }
-    persistSenders();
+  function requireSessionActor() {
+    const actor = resolveActiveSender();
+    if (actor) return actor;
+    const en = isEn();
+    setStatus(en
+      ? 'Sign in to your Pharmasoins session first to write or update notes.'
+      : 'Connectez-vous à votre session Pharmasoins pour écrire ou modifier une note.');
+    options.onOpenStaffSelector?.();
+    return null;
   }
 
   function computeUnread() {
@@ -410,48 +342,13 @@ export function mountLabChatView(container, options = {}) {
 
     const shell = el('div', 'chat-workspace-shell');
 
-    // Compact single-line header: View title + inline slim Author quick-switch strip
+    // Compact single-line header: View title + read-only session stamp (no unauthenticated sender picker)
     const topbar = el('div', 'chat-workspace-topbar');
     const title = el('h2', 'chat-workspace-title', en ? 'Team chat' : 'Clavardage');
     title.id = 'chat-panel-title';
 
     const senderBar = el('div', 'chat-sender-bar');
     senderBar.id = 'chat-sender-bar';
-    const senderPrefix = el('span', 'chat-sender-prefix small muted', en ? 'By:' : 'Par :');
-    senderPrefix.id = 'chat-sender-prefix';
-    const senderPills = el('div', 'chat-sender-pills');
-    senderPills.id = 'chat-sender-pills';
-    senderPills.setAttribute('role', 'group');
-    senderPills.setAttribute('aria-label', en ? 'Quick-switch author' : 'Auteur sur ce poste');
-
-    // Compact inline add-author / first-use form (single row, never a giant block)
-    const identityForm = el('form', 'chat-identity-inline');
-    identityForm.id = 'chat-identity-prompt';
-    identityForm.hidden = true;
-    const idName = el('input', 'chat-sender-inline-input');
-    idName.type = 'text';
-    idName.id = 'chat-sender-name-input';
-    idName.maxLength = 120;
-    idName.placeholder = en ? 'Name / initials…' : 'Prénom / initiales…';
-    idName.autocomplete = 'off';
-    const idRole = el('select', 'chat-sender-inline-role');
-    idRole.id = 'chat-sender-role-select';
-    idRole.setAttribute('aria-label', en ? 'Role (optional)' : 'Rôle (optionnel)');
-    for (const [val, txt] of [['', 'Rôle'], ['pharmacist', 'Pharmacien'], ['atp', 'Tech / ATP']]) {
-      const opt = el('option', '', txt);
-      opt.value = val;
-      idRole.append(opt);
-    }
-    const idSave = el('button', 'primary compact-btn', 'OK');
-    idSave.type = 'submit';
-    idSave.id = 'chat-sender-save-btn';
-    const idCancel = el('button', 'ghost compact-btn', '×');
-    idCancel.type = 'button';
-    idCancel.id = 'chat-sender-cancel-btn';
-    idCancel.setAttribute('aria-label', en ? 'Cancel' : 'Annuler');
-    identityForm.append(idName, idRole, idSave, idCancel);
-
-    senderBar.append(senderPrefix, senderPills, identityForm);
     topbar.append(title, senderBar);
 
     // Shared local record link picker
@@ -1020,30 +917,23 @@ export function mountLabChatView(container, options = {}) {
     }
     const newInput = q('chat-new-tab-input');
     if (newInput) newInput.placeholder = en ? 'e.g., Blister packs, Counter 2…' : 'Ex. : Piluliers, Comptoir 2…';
-    const idName = q('chat-sender-name-input');
-    if (idName) idName.placeholder = en ? 'Name / initials…' : 'Prénom / initiales…';
-    const roleSel = q('chat-sender-role-select');
-    if (roleSel && roleSel.options.length >= 3) {
-      roleSel.options[0].textContent = en ? 'Role' : 'Rôle';
-      roleSel.options[1].textContent = en ? 'Pharmacist' : 'Pharmacien';
-      roleSel.options[2].textContent = en ? 'Tech / PTA' : 'Tech / ATP';
-    }
     const lpSearch = q('chat-link-search');
     if (lpSearch) lpSearch.placeholder = en ? 'Search local records…' : 'Rechercher un dossier local…';
     const agSearch = q('chat-agenda-search');
     if (agSearch) agSearch.placeholder = en ? 'Search notes, author, patient…' : 'Rechercher une note, un auteur, un dossier…';
+    const hasSession = Boolean(resolveActiveSender());
     const comp = q('chat-composer-input');
     if (comp) {
-      comp.placeholder = en
-        ? 'Write a message for the lab… (Enter to send)'
-        : 'Écrire un message pour le laboratoire… (Entrée pour envoyer)';
+      comp.placeholder = hasSession
+        ? (en ? 'Write a message for the lab… (Enter to send)' : 'Écrire un message pour le laboratoire… (Entrée pour envoyer)')
+        : (en ? 'Sign in to your session to write…' : 'Connectez-vous à votre session pour écrire…');
     }
     const agIn = q('chat-agenda-input');
     if (agIn) {
       const targetLbl = formatShortAgendaDate(agendaSelectedDate, en);
-      agIn.placeholder = en
-        ? `Write a note for ${targetLbl}… (Enter to add)`
-        : `Écrire une note pour le ${targetLbl}… (Entrée pour ajouter)`;
+      agIn.placeholder = hasSession
+        ? (en ? `Write a note for ${targetLbl}… (Enter to add)` : `Écrire une note pour le ${targetLbl}… (Entrée pour ajouter)`)
+        : (en ? 'Sign in to your session to add a note…' : 'Connectez-vous à votre session pour ajouter une note…');
     }
     for (const btn of container.querySelectorAll('.chat-link-cat-btn')) {
       const cat = btn.dataset.linkCat;
@@ -1153,84 +1043,44 @@ export function mountLabChatView(container, options = {}) {
     list.replaceChildren(...tabButtons);
   }
 
-  // Slim 1-line author quick-switch bar reusing staffRoster ("Choisir un utilisateur")
+  // Read-only session authorship stamp: notes are strictly attributed to the logged-in Pharmasoins user.
   function renderSenders() {
     const en = isEn();
     const active = resolveActiveSender();
-    const pillsHost = q('chat-sender-pills');
-    const identityPrompt = q('chat-identity-prompt');
+    const host = q('chat-sender-bar');
+    if (!host) return;
 
-    if (pillsHost) {
-      const seenKeys = new Set();
-      const pills = [];
-      const addPill = (sender) => {
-        const key = `${sender.source}:${sender.id}`;
-        if (seenKeys.has(key)) return;
-        seenKeys.add(key);
-        const btn = el('button', 'chat-sender-pill');
-        btn.type = 'button';
-        btn.dataset.senderKey = key;
-        const isCurrent = Boolean(
-          active
-          && ((active.source === sender.source && active.id === sender.id)
-            || (active.name === sender.name && active.role === sender.role)),
-        );
-        btn.setAttribute('aria-pressed', String(isCurrent));
-        if (sender.role === 'pharmacist' || sender.role === 'atp') {
-          btn.append(el('span', `chat-color-dot is-${sender.role}`, ''));
-        }
-        btn.append(el('span', '', sender.name));
-        if (sender.role) btn.title = `${sender.name} · ${roleLabel(sender.role)}`;
-        btn.addEventListener('click', () => {
-          selectSender(sender, { explicit: true });
-          identityFormOpen = false;
-          setStatus('');
-          renderSenders();
-          const focusTarget = workspaceMode === 'agenda' ? q('chat-agenda-input') : q('chat-composer-input');
-          focusTarget?.focus?.();
-        });
-        pills.push(btn);
-      };
+    if (active) {
+      const badge = el('span', 'chat-session-author');
+      badge.id = 'chat-session-author';
+      const dotTone = active.role === 'pharmacist' ? 'is-pharmacist'
+        : (active.role === 'atp' ? 'is-atp' : 'is-comptoir');
+      badge.append(el('span', `chat-color-dot ${dotTone}`, ''));
+      const prefix = el('span', 'small muted', en ? 'Signed by:' : 'Signé par :');
+      const nameEl = el('strong', 'chat-session-author-name', active.name);
+      badge.append(prefix, nameEl);
+      const rLbl = roleLabel(active.role);
+      if (rLbl) badge.append(el('span', 'small muted', `· ${rLbl}`));
 
-      for (const m of staffRoster) {
-        if (!m?.name || m.active === false) continue;
-        addPill({ source: 'staff', id: m.id, name: m.name, role: m.role || '' });
-      }
-      const sortedLocal = [...senderStore.localSenders].sort((a, b) => (b.lastUsedAt || 0) - (a.lastUsedAt || 0));
-      for (const s of sortedLocal) {
-        if (!s?.name) continue;
-        // Skip local duplicate if same name already exists in staffRoster
-        if (staffRoster.some((m) => m?.name?.toLowerCase() === s.name.toLowerCase())) continue;
-        addPill({ source: 'local', id: s.id, name: s.name, role: s.role || '' });
-      }
-
-      const addBtn = el('button', 'chat-sender-pill chat-sender-add-btn', '+');
-      addBtn.type = 'button';
-      addBtn.id = 'chat-sender-add-btn';
-      addBtn.title = en ? 'Add another name on this shared workstation' : 'Ajouter un autre nom sur ce poste partagé';
-      addBtn.setAttribute('aria-label', addBtn.title);
-      addBtn.addEventListener('click', () => {
-        identityFormOpen = !identityFormOpen;
-        renderSenders();
-        if (identityFormOpen) q('chat-sender-name-input')?.focus?.();
-      });
-      pills.push(addBtn);
-
-      if (staffRoster.length > 0 && typeof options.onOpenStaffSelector === 'function') {
-        const switchStaffBtn = el('button', 'ghost compact-btn chat-sender-staff-btn', en ? 'Users' : 'Utilisateurs');
-        switchStaffBtn.type = 'button';
-        switchStaffBtn.title = en ? 'Switch Pharmasoins session user' : 'Changer l’utilisateur de la session';
-        switchStaffBtn.addEventListener('click', () => options.onOpenStaffSelector());
-        pills.push(switchStaffBtn);
-      }
-
-      pillsHost.replaceChildren(...pills);
+      const switchBtn = el('button', 'secondary compact-btn chat-session-switch-btn', en ? 'Switch session' : 'Changer de session');
+      switchBtn.type = 'button';
+      switchBtn.id = 'chat-session-switch-btn';
+      switchBtn.title = en
+        ? 'Sign in as another team member (Pharmasoins session)'
+        : 'Se connecter avec un autre compte (session Pharmasoins)';
+      switchBtn.addEventListener('click', () => options.onOpenStaffSelector?.());
+      host.replaceChildren(badge, switchBtn);
+    } else {
+      const warn = el('span', 'chat-session-required', en
+        ? 'Sign in to write notes'
+        : 'Connexion requise pour écrire');
+      warn.id = 'chat-session-required';
+      const loginBtn = el('button', 'primary compact-btn', en ? 'Sign in' : 'Se connecter');
+      loginBtn.type = 'button';
+      loginBtn.id = 'chat-session-login-btn';
+      loginBtn.addEventListener('click', () => options.onOpenStaffSelector?.());
+      host.replaceChildren(warn, loginBtn);
     }
-
-    const showInlineForm = identityFormOpen || !active;
-    if (identityPrompt) identityPrompt.hidden = !showInlineForm;
-    const cancelBtn = q('chat-sender-cancel-btn');
-    if (cancelBtn) cancelBtn.hidden = !active;
   }
 
   function renderLinkPicker() {
@@ -2179,11 +2029,12 @@ export function mountLabChatView(container, options = {}) {
   async function pinLinkToActiveTab(link) {
     const tab = currentTab();
     if (!tab) return;
-    const sender = resolveActiveSender();
+    const sender = requireSessionActor();
+    if (!sender) return;
     const reply = await options.api?.('pharmacy-chat-tab-save', {
       id: tab.id,
       pinnedLink: link,
-      pinnedBy: sender?.name || '',
+      pinnedBy: sender.name,
     });
     if (reply?.ok) {
       chatState = reply.chat;
@@ -2195,6 +2046,7 @@ export function mountLabChatView(container, options = {}) {
   async function unpinActiveTab() {
     const tab = currentTab();
     if (!tab) return;
+    if (!requireSessionActor()) return;
     const reply = await options.api?.('pharmacy-chat-tab-save', {
       id: tab.id,
       clearPinnedLink: true,
@@ -2207,11 +2059,12 @@ export function mountLabChatView(container, options = {}) {
   }
 
   async function updateTaskStatus(msgId, taskStatus) {
-    const sender = resolveActiveSender();
+    const sender = requireSessionActor();
+    if (!sender) return;
     const reply = await options.api?.('pharmacy-chat-message-update', {
       id: msgId,
       taskStatus,
-      completedBy: sender?.name || activeVaultActor?.name || '',
+      completedBy: sender.name,
     });
     if (reply?.ok) {
       chatState = reply.chat;
@@ -2220,6 +2073,7 @@ export function mountLabChatView(container, options = {}) {
   }
 
   async function updateMessageSchedule(msgId, { dueDate, shiftSlot } = {}) {
+    if (!requireSessionActor()) return;
     const payload = { id: msgId, dueDate: dueDate || '' };
     if (shiftSlot !== undefined) payload.shiftSlot = shiftSlot;
     const reply = await options.api?.('pharmacy-chat-message-update', payload);
@@ -2230,6 +2084,7 @@ export function mountLabChatView(container, options = {}) {
   }
 
   async function deleteChatMessage(msgId) {
+    if (!requireSessionActor()) return;
     const reply = await options.api?.('pharmacy-chat-message-delete', { id: msgId });
     if (reply?.ok) {
       chatState = reply.chat;
@@ -2241,14 +2096,8 @@ export function mountLabChatView(container, options = {}) {
     const en = isEn();
     const tab = currentTab();
     if (!tab || tab.archived) return;
-    const sender = resolveActiveSender();
-    if (!sender) {
-      identityFormOpen = true;
-      renderSenders();
-      setStatus(en ? 'Enter your name first.' : 'Indiquez votre prénom d’abord.');
-      q('chat-sender-name-input')?.focus?.();
-      return;
-    }
+    const sender = requireSessionActor();
+    if (!sender) return;
     const input = q('chat-composer-input');
     const textVal = input?.value?.trim?.() ?? '';
     if (!textVal && pendingLinks.length === 0) {
@@ -2265,7 +2114,7 @@ export function mountLabChatView(container, options = {}) {
         tabId: tab.id,
         senderName: sender.name,
         senderRole: sender.role,
-        senderStaffId: sender.source === 'staff' ? sender.id : '',
+        senderStaffId: sender.id,
         senderSessionId: localSessionId,
         text: textVal,
         links: pendingLinks,
@@ -2297,14 +2146,8 @@ export function mountLabChatView(container, options = {}) {
 
   async function addAgendaItem() {
     const en = isEn();
-    const sender = resolveActiveSender();
-    if (!sender) {
-      identityFormOpen = true;
-      renderSenders();
-      setStatus(en ? 'Enter your name first.' : 'Indiquez votre prénom d’abord.');
-      q('chat-sender-name-input')?.focus?.();
-      return;
-    }
+    const sender = requireSessionActor();
+    if (!sender) return;
     const input = q('chat-agenda-input');
     const textVal = input?.value?.trim?.() ?? '';
     if (!textVal && agendaPendingLinks.length === 0) {
@@ -2329,7 +2172,7 @@ export function mountLabChatView(container, options = {}) {
         tabId: targetTab.id,
         senderName: sender.name,
         senderRole: sender.role,
-        senderStaffId: sender.source === 'staff' ? sender.id : '',
+        senderStaffId: sender.id,
         senderSessionId: localSessionId,
         text: textVal,
         links: agendaPendingLinks,
@@ -2393,11 +2236,12 @@ export function mountLabChatView(container, options = {}) {
       ev.preventDefault();
       const titleVal = q('chat-new-tab-input')?.value?.trim?.() ?? '';
       if (!titleVal) return;
-      const sender = resolveActiveSender();
+      const sender = requireSessionActor();
+      if (!sender) return;
       const reply = await options.api?.('pharmacy-chat-tab-save', {
         title: titleVal,
         archived: false,
-        createdBy: sender?.name || '',
+        createdBy: sender.name,
       });
       if (reply?.ok) {
         chatState = reply.chat;
@@ -2477,35 +2321,6 @@ export function mountLabChatView(container, options = {}) {
     q('chat-archive-tab-btn')?.addEventListener('click', () => { void toggleArchive(); });
     q('chat-restore-inline-btn')?.addEventListener('click', () => { void toggleArchive(); });
 
-    q('chat-identity-prompt')?.addEventListener('submit', (ev) => {
-      ev.preventDefault();
-      const name = q('chat-sender-name-input')?.value?.trim?.() ?? '';
-      const role = q('chat-sender-role-select')?.value ?? '';
-      if (!name) {
-        setStatus(isEn() ? 'Enter your name.' : 'Entrez votre prénom.');
-        q('chat-sender-name-input')?.focus?.();
-        return;
-      }
-      selectSender({
-        source: 'local',
-        id: `local-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32) || Date.now()}`,
-        name,
-        role,
-      }, { explicit: true });
-      q('chat-sender-name-input').value = '';
-      q('chat-sender-role-select').value = '';
-      identityFormOpen = false;
-      setStatus('');
-      renderSenders();
-      const focusTarget = workspaceMode === 'agenda' ? q('chat-agenda-input') : q('chat-composer-input');
-      focusTarget?.focus?.();
-    });
-
-    q('chat-sender-cancel-btn')?.addEventListener('click', () => {
-      identityFormOpen = false;
-      q('chat-identity-prompt').hidden = true;
-    });
-
     const toggleLinkPicker = () => {
       linkPickerOpen = !linkPickerOpen;
       renderLinkPicker();
@@ -2565,12 +2380,13 @@ export function mountLabChatView(container, options = {}) {
       ev.preventDefault();
       const textVal = q('chat-sticky-input')?.value?.trim?.() ?? '';
       if (!textVal) return;
-      const sender = resolveActiveSender();
+      const sender = requireSessionActor();
+      if (!sender) return;
       const reply = await options.api?.('pharmacy-chat-sticky-save', {
         text: textVal,
         color: stickyColor,
-        authorName: sender?.name || activeVaultActor?.name || '',
-        authorRole: sender?.role || activeVaultActor?.role || '',
+        authorName: sender.name,
+        authorRole: sender.role,
       });
       if (reply?.ok) {
         chatState = reply.chat;
@@ -2685,6 +2501,7 @@ export function mountLabChatView(container, options = {}) {
     });
 
     q('chat-agenda-overdue-move-all')?.addEventListener('click', async () => {
+      if (!requireSessionActor()) return;
       const todayIso = localIsoDate();
       const summary = summarizeAgendaByDate(chatState.messages, {
         archivedTabIds: archivedTabIdSet(),
@@ -2784,11 +2601,8 @@ export function mountLabChatView(container, options = {}) {
 
   function syncStaffActor(actor) {
     activeVaultActor = actor ?? null;
-    if (actor?.name) {
-      // Explicit switch via topbar "Choisir un utilisateur" updates the active author seamlessly
-      userOverrodeStaff = false;
-      selectSender({ source: 'staff', id: actor.id || '', name: actor.name, role: actor.role || '' }, { explicit: false });
-    }
+    if (activeVaultActor?.name) setStatus('');
+    applyStaticLang();
     renderSenders();
   }
 
@@ -2851,7 +2665,6 @@ export function mountLabChatView(container, options = {}) {
     linkOptions = { consultations: [], followups: [], vaccinations: [] };
     renameOpen = false;
     newTabOpen = false;
-    identityFormOpen = false;
     stickyFormOpen = false;
     stickyColor = 'amber';
     composeIsTask = false;
@@ -2874,8 +2687,6 @@ export function mountLabChatView(container, options = {}) {
     scopePrefix = '';
     localSessionId = '';
     readCursors = {};
-    senderStore = { activeId: '', activeSource: '', activeName: '', activeRole: '', localSenders: [] };
-    userOverrodeStaff = false;
     const comp = q('chat-composer-input');
     if (comp) comp.value = '';
     const agIn = q('chat-agenda-input');

@@ -2616,7 +2616,7 @@ async function ensureLabChatMounted() {
     return null;
   }
   await loadVaultModules();
-  if (!labChatModulePromise) labChatModulePromise = import('/lab-chat-view.js?v=20261228-w8');
+  if (!labChatModulePromise) labChatModulePromise = import('/lab-chat-view.js?v=20261228-w9');
   const mod = await labChatModulePromise;
   if (!labChatController && mod?.mountLabChatView) {
     labChatController = mod.mountLabChatView(host, {
@@ -10840,6 +10840,7 @@ function syncActiveStaffTopbar() {
     btn.setAttribute('aria-label', tip);
   }
   btn.append(avatar, label, caret);
+  labChatController?.syncStaffActor?.(actor ?? null);
 }
 
 function updateStaffDialogPinVisibility(members) {
