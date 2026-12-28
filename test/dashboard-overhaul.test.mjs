@@ -592,6 +592,10 @@ test('dashboard surface exposes the five-step workflow, tabbed collecte, merged 
   inside(byId('case-filter-popover'), byId('case-group'), '#case-group inside #case-filter-popover');
   inside(byId('case-filter-popover'), byId('case-urgency-filter'), '#case-urgency-filter inside #case-filter-popover');
   inside(byId('case-filter-popover'), byId('case-sort'), '#case-sort inside #case-filter-popover');
+  assert.match(tableauHtml, /data-case-group="open"[^>]*aria-pressed="true"/, 'unwrapped filter pills highlight default Ouvertes');
+  assert.match(tableauHtml, /id="vacc-btnRangeToggle"/, 'vaccination range toggle present');
+  assert.match(tableauHtml, /id="vacc-scheduleDateEnd"/, 'vaccination end date input present');
+  assert.match(tableauHtml, /id="followup-edit-reopen"/, 'follow-up edit dialog includes Reopen button');
   inside(queueRail, byId('case-list'), '#case-list inside #cases-queue-rail');
   inside(byId('case-detail'), byId('case-list-toggle-btn'), '#case-list-toggle-btn inside #case-detail');
   assert.match(tableauHtml, /id="case-list-toggle-btn"[^>]*aria-controls="case-list"/, '#case-list-toggle-btn controls #case-list');

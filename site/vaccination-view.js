@@ -225,6 +225,8 @@ export function mountVaccinationView(root, { api, getRole, isVisible, beforeRest
   let saving = false;
   let mountToken = 0;
   let calendarMonth = '';
+  let rangeEnabled = false;
+  let rangeAnchor = '';
   let interestScheduleDate = '';
   let lastOverdueId = '';
   let cancelledDayVisible = false;
@@ -1355,9 +1357,38 @@ export function mountVaccinationView(root, { api, getRole, isVisible, beforeRest
     return true;
   }
 
+  function selectedDateBounds() {
+    const startRaw = $('#vacc-scheduleDate')?.value || localDate();
+    if (!rangeEnabled) return { start: startRaw, end: startRaw, multi: false };
+    const endRaw = $('#vacc-scheduleDateEnd')?.value || startRaw;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(endRaw)) return { start: startRaw, end: startRaw, multi: false };
+    const start = startRaw <= endRaw ? startRaw : endRaw;
+    const end = startRaw <= endRaw ? endRaw : startRaw;
+    return { start, end, multi: start !== end };
+  }
+
+  function inSelectedDateRange(isoDate) {
+    const { start, end } = selectedDateBounds();
+    return Boolean(isoDate && isoDate >= start && isoDate <= end);
+  }
+
+  function syncRangeUi() {
+    const btn = $('#vacc-btnRangeToggle');
+    const endInput = $('#vacc-scheduleDateEnd');
+    const sep = $('#vacc-rangeSep');
+    const en = isVaccEn();
+    if (btn) {
+      btn.setAttribute('aria-pressed', String(rangeEnabled));
+      btn.textContent = en ? 'Range' : 'Plage';
+      btn.title = en ? 'Select a date range' : 'Sélectionner une plage de dates';
+    }
+    if (endInput) endInput.classList.toggle('hidden', !rangeEnabled);
+    if (sep) sep.classList.toggle('hidden', !rangeEnabled);
+  }
+
   function matchesFilters(appointment, history = shingrixHistory()) {
     const query = $('#vacc-searchAllDates').checked ? '' : normalizeAppointmentSearch($('#vacc-search').value);
-    return appointment.date === $('#vacc-scheduleDate').value
+    return inSelectedDateRange(appointment.date)
       && (appointment.status !== 'annule' || cancelledDayVisible || $('#vacc-statusFilter').value === 'annule')
       && matchesAppointmentSelectors(appointment, history)
       && matchesAppointmentSearch(appointment, query);
@@ -1721,6 +1752,15 @@ export function mountVaccinationView(root, { api, getRole, isVisible, beforeRest
     });
     unspecified.textContent = inventory.grippeUnspecified ? `${inventory.grippeUnspecified} grippe sans produit choisi` : '';
     unspecified.classList.toggle('hidden', !inventory.grippeUnspecified);
+    const interestInv = $('.vacc-interest-inventory');
+    if (interestInv) {
+      const counters = [...interestInv.querySelectorAll('strong')];
+      counters.forEach((counter) => counter.parentElement.classList.toggle('hidden', Number(counter.textContent) <= 0));
+      interestInv.classList.toggle(
+        'hidden',
+        !counters.some((counter) => Number(counter.textContent) > 0) && unspecified.classList.contains('hidden'),
+      );
+    }
     list.replaceChildren();
     visible.forEach((interest) => list.append(renderInterest(interest)));
     if (!visible.length) {
@@ -1994,7 +2034,7 @@ export function mountVaccinationView(root, { api, getRole, isVisible, beforeRest
     start.setDate(1 - ((first.getDay() + 6) % 7));
     const counts = new Map();
     appointments.filter(isScheduled).forEach((item) => counts.set(item.date, (counts.get(item.date) || 0) + 1));
-    const selectedDate = $('#vacc-scheduleDate').value;
+    const { start: rangeStart, end: rangeEnd, multi: rangeMulti } = selectedDateBounds();
     const today = localDate();
 
     $('#vacc-monthLabel').textContent = new Intl.DateTimeFormat(isVaccEn() ? 'en-CA' : 'fr-CA', { month: 'long', year: 'numeric' }).format(first);
@@ -2006,17 +2046,34 @@ export function mountVaccinationView(root, { api, getRole, isVisible, beforeRest
       date.setDate(start.getDate() + index);
       const value = localDate(date);
       const count = counts.get(value) || 0;
+      const isStartOrEnd = value === rangeStart || (rangeMulti && value === rangeEnd);
+      const isInRange = rangeMulti && value >= rangeStart && value <= rangeEnd;
       const button = el('button', 'vacc-month-day');
       button.type = 'button';
       button.classList.toggle('outside', date.getMonth() !== month - 1);
       button.classList.toggle('today', value === today);
-      button.classList.toggle('selected', value === selectedDate);
-      if (value === selectedDate) button.setAttribute('aria-current', 'date');
+      button.classList.toggle('selected', isStartOrEnd);
+      button.classList.toggle('in-range', isInRange && !isStartOrEnd);
+      if (value === rangeStart) button.setAttribute('aria-current', 'date');
       button.setAttribute('aria-label', `${dateLabel(value)}${count ? `, ${count} rendez-vous` : ', aucun rendez-vous'}`);
       button.append(el('span', 'vacc-month-day-number', String(date.getDate())));
       if (count) button.append(el('span', 'vacc-month-day-count', String(count)));
       button.addEventListener('click', () => {
-        $('#vacc-scheduleDate').value = value;
+        if (rangeEnabled) {
+          if (!rangeAnchor) {
+            rangeAnchor = value;
+            $('#vacc-scheduleDate').value = value;
+            if ($('#vacc-scheduleDateEnd')) $('#vacc-scheduleDateEnd').value = value;
+          } else {
+            const lo = rangeAnchor <= value ? rangeAnchor : value;
+            const hi = rangeAnchor <= value ? value : rangeAnchor;
+            $('#vacc-scheduleDate').value = lo;
+            if ($('#vacc-scheduleDateEnd')) $('#vacc-scheduleDateEnd').value = hi;
+            rangeAnchor = '';
+          }
+        } else {
+          $('#vacc-scheduleDate').value = value;
+        }
         calendarMonth = value.slice(0, 7);
         render();
       });
@@ -2101,28 +2158,42 @@ export function mountVaccinationView(root, { api, getRole, isVisible, beforeRest
 
   function render() {
     const schedule = $('#vacc-schedule');
-    const selectedDate = $('#vacc-scheduleDate').value;
-    if (cancelledDayDate !== selectedDate) {
-      cancelledDayDate = selectedDate;
+    syncRangeUi();
+    const { start: rangeStart, end: rangeEnd, multi: rangeMulti } = selectedDateBounds();
+    const rangeKey = rangeMulti ? `${rangeStart}..${rangeEnd}` : rangeStart;
+    if (cancelledDayDate !== rangeKey) {
+      cancelledDayDate = rangeKey;
       cancelledDayVisible = false;
     }
-    try { localStorage.setItem('vaccination.scheduleDate', selectedDate); } catch {}
-    $('#vacc-dayTitle').textContent = dateLabel(selectedDate);
+    try { localStorage.setItem('vaccination.scheduleDate', rangeStart); } catch {}
+    $('#vacc-dayTitle').textContent = rangeMulti
+      ? `${shortDateLabel(rangeStart)} – ${shortDateLabel(rangeEnd)}`
+      : dateLabel(rangeStart);
     schedule.replaceChildren();
 
-    const dayAppointments = appointments.filter((item) => item.date === selectedDate);
+    const dayAppointments = appointments.filter((item) => inSelectedDateRange(item.date));
     const history = shingrixHistory();
-    const visible = appointments.filter((item) => matchesFilters(item, history)).sort(compareAppointmentQueue);
+    const visible = appointments
+      .filter((item) => matchesFilters(item, history))
+      .sort((a, b) => (rangeMulti ? a.date.localeCompare(b.date) : 0) || compareAppointmentQueue(a, b));
     const groups = new Map();
     visible.forEach((item) => {
-      const key = `${appointmentQueuePriority(item)}:${item.time}`;
-      if (!groups.has(key)) groups.set(key, { time: item.time, items: [] });
+      const key = rangeMulti
+        ? `${item.date}:${appointmentQueuePriority(item)}:${item.time}`
+        : `${appointmentQueuePriority(item)}:${item.time}`;
+      if (!groups.has(key)) groups.set(key, { date: item.date, time: item.time, items: [] });
       groups.get(key).items.push(item);
     });
 
-    for (const { time, items } of groups.values()) {
+    for (const { date, time, items } of groups.values()) {
       const slot = el('section', 'vacc-slot');
-      slot.append(el('div', 'vacc-slot-time', time));
+      const timeCol = el('div', 'vacc-slot-time');
+      if (rangeMulti) {
+        timeCol.append(el('span', 'vacc-slot-date', shortDateLabel(date)), el('span', '', time));
+      } else {
+        timeCol.textContent = time;
+      }
+      slot.append(timeCol);
       const cards = el('div', 'vacc-slot-cards');
       items.forEach((item) => cards.append(renderAppointment(item)));
       slot.append(cards);
@@ -2133,7 +2204,9 @@ export function mountVaccinationView(root, { api, getRole, isVisible, beforeRest
     if (!visible.length) {
       const message = dayAppointments.length
         ? (en ? 'No appointments match the selected filters.' : 'Aucun rendez-vous ne correspond aux filtres.')
-        : (en ? 'No appointments yet. Add the first patient for this day.' : 'Aucun rendez-vous. Ajoutez le premier patient de cette journée.');
+        : (rangeMulti
+          ? (en ? 'No appointments in this date range.' : 'Aucun rendez-vous sur cette plage de dates.')
+          : (en ? 'No appointments yet. Add the first patient for this day.' : 'Aucun rendez-vous. Ajoutez le premier patient de cette journée.'));
       schedule.append(el('div', 'vacc-empty', message));
     }
 
@@ -2803,6 +2876,21 @@ export function mountVaccinationView(root, { api, getRole, isVisible, beforeRest
   }
 
   function shiftScheduleDay(days) {
+    if (rangeEnabled) {
+      const { start, end } = selectedDateBounds();
+      const sDate = new Date(`${start}T12:00:00`);
+      const eDate = new Date(`${end}T12:00:00`);
+      const span = Math.max(1, Math.round((eDate - sDate) / 86_400_000) + 1);
+      const step = days * span;
+      sDate.setDate(sDate.getDate() + step);
+      eDate.setDate(eDate.getDate() + step);
+      $('#vacc-scheduleDate').value = localDate(sDate);
+      if ($('#vacc-scheduleDateEnd')) $('#vacc-scheduleDateEnd').value = localDate(eDate);
+      calendarMonth = $('#vacc-scheduleDate').value.slice(0, 7);
+      rangeAnchor = '';
+      render();
+      return;
+    }
     const date = new Date(`${$('#vacc-scheduleDate').value}T12:00:00`);
     date.setDate(date.getDate() + days);
     $('#vacc-scheduleDate').value = localDate(date);
@@ -3116,7 +3204,33 @@ export function mountVaccinationView(root, { api, getRole, isVisible, beforeRest
     $('#vacc-interestScheduleFilter').addEventListener('change', renderInterests);
     $('#vacc-interestAgeFilter').addEventListener('change', renderInterests);
     $('#vacc-interestSort').addEventListener('change', renderInterests);
-    $('#vacc-scheduleDate').addEventListener('change', () => { calendarMonth = $('#vacc-scheduleDate').value.slice(0, 7); render(); });
+    $('#vacc-scheduleDate').addEventListener('change', () => {
+      rangeAnchor = '';
+      const start = $('#vacc-scheduleDate').value;
+      if (rangeEnabled && $('#vacc-scheduleDateEnd') && (!$('#vacc-scheduleDateEnd').value || $('#vacc-scheduleDateEnd').value < start)) {
+        $('#vacc-scheduleDateEnd').value = start;
+      }
+      calendarMonth = start.slice(0, 7);
+      render();
+    });
+    $('#vacc-scheduleDateEnd')?.addEventListener('change', () => {
+      rangeAnchor = '';
+      render();
+    });
+    $('#vacc-btnRangeToggle')?.addEventListener('click', () => {
+      rangeEnabled = !rangeEnabled;
+      rangeAnchor = '';
+      if (rangeEnabled && $('#vacc-scheduleDateEnd')) {
+        const start = $('#vacc-scheduleDate').value || localDate();
+        const currentEnd = $('#vacc-scheduleDateEnd').value;
+        if (!currentEnd || currentEnd < start) {
+          const d = new Date(`${start}T12:00:00`);
+          d.setDate(d.getDate() + 6);
+          $('#vacc-scheduleDateEnd').value = localDate(d);
+        }
+      }
+      render();
+    });
     $('#vacc-search').addEventListener('input', render);
     $('#vacc-searchAllDates').addEventListener('change', render);
     $('#vacc-btnCloseGlobalSearch').addEventListener('click', () => {
@@ -3130,6 +3244,8 @@ export function mountVaccinationView(root, { api, getRole, isVisible, beforeRest
     $('#vacc-btnPreviousDay').addEventListener('click', () => shiftScheduleDay(-1));
     $('#vacc-btnNextDay').addEventListener('click', () => shiftScheduleDay(1));
     $('#vacc-btnToday').addEventListener('click', () => {
+      rangeEnabled = false;
+      rangeAnchor = '';
       $('#vacc-scheduleDate').value = localDate();
       calendarMonth = $('#vacc-scheduleDate').value.slice(0, 7);
       render();

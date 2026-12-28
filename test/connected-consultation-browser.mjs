@@ -280,7 +280,7 @@ try {
     await pharmacy.locator('#complete-confirm-dialog[open]').waitFor({ state: 'detached' });
     await pharmacy.getByText('Consultation terminée.').waitFor();
     await pharmacy.locator('#case-filter-toggle-btn').click();
-    await pharmacy.locator('#case-group').selectOption('closed');
+    await pharmacy.locator('#case-filter-popover [data-case-group="closed"]').click();
     await pharmacy.locator('#case-filter-done-btn').click();
     await pharmacy.locator('#case-list button', { hasText: cbReason }).waitFor();
 
@@ -298,7 +298,7 @@ try {
     await pharmacy.locator('#dashboard').waitFor();
     await pharmacy.locator('button[data-panel="cases"]').click();
     await pharmacy.locator('#case-filter-toggle-btn').click();
-    await pharmacy.locator('#case-group').selectOption('closed');
+    await pharmacy.locator('#case-filter-popover [data-case-group="closed"]').click();
     await pharmacy.locator('#case-filter-done-btn').click();
     await pharmacy.locator('#case-list button', { hasText: cbReason }).first().click();
     await pharmacy.locator('#case-detail').waitFor();

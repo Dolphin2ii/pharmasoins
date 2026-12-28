@@ -2408,7 +2408,7 @@ async function ensureVaccinationMounted() {
   if (!host || typeof globalThis.location?.protocol !== 'string' || !globalThis.location.protocol.startsWith('http')) {
     return null;
   }
-  if (!vaccModulePromise) vaccModulePromise = import('/vaccination-view.js?v=20261225-ux12');
+  if (!vaccModulePromise) vaccModulePromise = import('/vaccination-view.js?v=20261228-w12');
   const mod = await vaccModulePromise;
   if (!vaccController && mod?.mountVaccinationView) {
     vaccController = mod.mountVaccinationView(host, {
@@ -5145,6 +5145,16 @@ function renderSchedule() {
         if (fu.caseId) {
           actions.append(makeSchedBtn(en ? 'File' : 'Dossier', 'is-ghost', () => { panel('cases'); void openCase(fu.caseId); }));
         }
+        actions.append(makeSchedBtn(en ? 'Reopen' : 'Rouvrir', 'is-ghost', async () => {
+          const r = await api('pharmacy-followup-update', { id: fu.id, status: 'pending' });
+          if (r?.ok) {
+            await loadFollowUps();
+            renderMonth();
+            renderSchedule();
+            renderSettingsStats();
+            result(en ? 'Follow-up reopened.' : 'Suivi rouvert (en attente).');
+          }
+        }));
         actions.append(makeSchedBtn(en ? 'Edit' : 'Modifier', 'is-ghost', () => openFollowUpEditDialog(fu)));
       }
       row.append(time, body, actions);
@@ -7422,7 +7432,22 @@ function renderFollowUps(followUps = []) {
       editBtn.className = 'schedule-act-btn is-ghost';
       editBtn.textContent = en ? 'Edit' : 'Modifier';
       editBtn.addEventListener('click', () => openFollowUpEditDialog(followUp));
-      rowActions.append(treatBtn, editBtn);
+      rowActions.append(treatBtn);
+      if (followUp.status === 'completed') {
+        const reopenBtn = document.createElement('button');
+        reopenBtn.type = 'button';
+        reopenBtn.className = 'schedule-act-btn is-ghost';
+        reopenBtn.textContent = en ? 'Reopen' : 'Rouvrir';
+        reopenBtn.addEventListener('click', async () => {
+          const r = await api('pharmacy-followup-update', { id: followUp.id, status: 'pending' });
+          if (r?.ok) {
+            await refreshAll();
+            result(en ? 'Follow-up reopened.' : 'Suivi rouvert (en attente).');
+          }
+        });
+        rowActions.append(reopenBtn);
+      }
+      rowActions.append(editBtn);
       li.append(rowActions);
     }
     host.append(li);
@@ -7910,6 +7935,7 @@ function openFollowUpEditDialog(fu) {
       : '';
   }
   if ($('followup-edit-complete')) $('followup-edit-complete').hidden = fu.status === 'completed';
+  if ($('followup-edit-reopen')) $('followup-edit-reopen').hidden = fu.status === 'pending';
   if ($('followup-edit-cancel-fu')) $('followup-edit-cancel-fu').hidden = fu.status === 'cancelled';
   text('followup-edit-message', '');
   showModal(dialog, true);
@@ -8749,6 +8775,15 @@ function syncCasesFilterBadgeUi() {
   if (resetBtn) resetBtn.hidden = !hasCustom;
   const toggleBtn = $('case-filter-toggle-btn');
   if (toggleBtn) toggleBtn.dataset.hasActiveFilters = hasCustom ? 'true' : 'false';
+  for (const btn of document.querySelectorAll?.('#case-filter-popover [data-case-group]') ?? []) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.caseGroup === groupVal));
+  }
+  for (const btn of document.querySelectorAll?.('#case-filter-popover [data-case-urgency]') ?? []) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.caseUrgency === urgVal));
+  }
+  for (const btn of document.querySelectorAll?.('#case-filter-popover [data-case-sort]') ?? []) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.caseSort === sortVal));
+  }
 }
 
 function setCasesFilterPopoverOpen(open) {
@@ -14733,6 +14768,31 @@ function bindDashboardOnce() {
     syncCasesFilterBadgeUi();
     listCases();
   });
+  for (const btn of document.querySelectorAll?.('#case-filter-popover [data-case-group]') ?? []) {
+    btn.addEventListener('click', () => {
+      const val = btn.dataset.caseGroup || 'open';
+      if ($('case-group')) $('case-group').value = val;
+      syncCasesFilterBadgeUi();
+      void closeCaseDetail();
+    });
+  }
+  for (const btn of document.querySelectorAll?.('#case-filter-popover [data-case-urgency]') ?? []) {
+    btn.addEventListener('click', () => {
+      const val = btn.dataset.caseUrgency || 'all';
+      if ($('case-urgency-filter')) $('case-urgency-filter').value = val;
+      caseUrgencyFilter = val;
+      syncCasesFilterBadgeUi();
+      listCases();
+    });
+  }
+  for (const btn of document.querySelectorAll?.('#case-filter-popover [data-case-sort]') ?? []) {
+    btn.addEventListener('click', () => {
+      const val = btn.dataset.caseSort || 'urgency';
+      if ($('case-sort')) $('case-sort').value = val;
+      syncCasesFilterBadgeUi();
+      listCases();
+    });
+  }
   $('case-filter-toggle-btn')?.addEventListener('click', (event) => {
     event.stopPropagation();
     const pop = $('case-filter-popover');
@@ -15928,6 +15988,14 @@ function bindDashboardOnce() {
     closeFollowUpEditDialog();
     await refreshAll();
     result('Suivi complété.', true);
+  });
+  onClick('followup-edit-reopen', async () => {
+    if (!editingFollowUpId) return;
+    const reply = await api('pharmacy-followup-update', { id: editingFollowUpId, status: 'pending' });
+    if (!reply?.ok) return text('followup-edit-message', 'Action impossible.');
+    closeFollowUpEditDialog();
+    await refreshAll();
+    result(isDashEn() ? 'Follow-up reopened.' : 'Suivi rouvert (en attente).', true);
   });
   onClick('followup-edit-cancel-fu', async () => {
     if (!editingFollowUpId) return;

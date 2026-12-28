@@ -9,8 +9,8 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/tokens.css?v=20261228-w5">
   <link rel="stylesheet" href="/intake.css?v=20261228-w6">
-  <link rel="stylesheet" href="/tableau.css?v=20261228-w11">
-  <link rel="stylesheet" href="/vaccination.css?v=20261228-w4">
+  <link rel="stylesheet" href="/tableau.css?v=20261228-w12">
+  <link rel="stylesheet" href="/vaccination.css?v=20261228-w12">
   <script src="/theme.js?v=20261225-audit1"></script>
 </head>
 <body class="consultation-dashboard">
@@ -513,24 +513,38 @@
               </button>
             </div>
             <div id="case-filter-popover" class="cases-filter-popover" hidden>
-              <div class="field">
-                <label for="case-group">Filtrer</label>
-                <select id="case-group">
+              <div class="cases-filter-section">
+                <label for="case-group" class="cases-filter-label">Filtrer</label>
+                <div class="cases-filter-pills" role="group" aria-label="Filtrer">
+                  <button type="button" class="cases-filter-pill" data-case-group="open" aria-pressed="true">Ouvertes</button>
+                  <button type="button" class="cases-filter-pill" data-case-group="closed" aria-pressed="false">Fermées</button>
+                  <button type="button" class="cases-filter-pill" data-case-group="all" aria-pressed="false">Toutes</button>
+                </div>
+                <select id="case-group" hidden aria-hidden="true" tabindex="-1">
                   <option value="open">Ouvertes</option>
                   <option value="closed">Fermées</option>
                   <option value="all">Toutes</option>
                 </select>
               </div>
-              <div class="field">
-                <label for="case-urgency-filter">Priorité</label>
-                <select id="case-urgency-filter">
+              <div class="cases-filter-section">
+                <label for="case-urgency-filter" class="cases-filter-label">Priorité</label>
+                <div class="cases-filter-pills" role="group" aria-label="Priorité">
+                  <button type="button" class="cases-filter-pill" data-case-urgency="all" aria-pressed="true">Toutes</button>
+                  <button type="button" class="cases-filter-pill" data-case-urgency="urgent" aria-pressed="false">Urgent</button>
+                </div>
+                <select id="case-urgency-filter" hidden aria-hidden="true" tabindex="-1">
                   <option value="all" selected>Toutes</option>
                   <option value="urgent">Urgent</option>
                 </select>
               </div>
-              <div class="field">
-                <label for="case-sort">Trier par</label>
-                <select id="case-sort">
+              <div class="cases-filter-section">
+                <label for="case-sort" class="cases-filter-label">Trier par</label>
+                <div class="cases-filter-pills" role="group" aria-label="Trier par">
+                  <button type="button" class="cases-filter-pill" data-case-sort="urgency" aria-pressed="true">Urgence</button>
+                  <button type="button" class="cases-filter-pill" data-case-sort="recent" aria-pressed="false">Récentes</button>
+                  <button type="button" class="cases-filter-pill" data-case-sort="oldest" aria-pressed="false">Anciennes</button>
+                </div>
+                <select id="case-sort" hidden aria-hidden="true" tabindex="-1">
                   <option value="urgency" selected>Urgence</option>
                   <option value="recent">Plus récentes</option>
                   <option value="oldest">Plus anciennes</option>
@@ -1081,22 +1095,21 @@
 
         <div class="vacc-shell">
           <section class="vacc-schedule-panel">
-            <div class="vacc-schedule-heading">
-              <div>
-                <p class="eyebrow">RENDEZ-VOUS</p>
-                <h3 id="vacc-dayTitle">Horaire</h3>
+            <div class="vacc-top-controls">
+              <h3 id="vacc-dayTitle" class="visually-hidden">Horaire</h3>
+              <div class="vacc-date-nav" aria-label="Navigation par date">
+                <button id="vacc-btnPreviousDay" class="icon-button" type="button" aria-label="Jour précédent">‹</button>
+                <input id="vacc-scheduleDate" type="date" aria-label="Date de l’horaire de vaccination">
+                <span id="vacc-rangeSep" class="vacc-range-sep hidden" aria-hidden="true">→</span>
+                <input id="vacc-scheduleDateEnd" class="hidden" type="date" aria-label="Date de fin de plage">
+                <button id="vacc-btnNextDay" class="icon-button" type="button" aria-label="Jour suivant">›</button>
+                <button id="vacc-btnToday" class="secondary compact" type="button">Aujourd’hui</button>
+                <button id="vacc-btnRangeToggle" class="secondary compact vacc-range-toggle" type="button" aria-pressed="false" title="Sélectionner une plage de dates">Plage</button>
               </div>
               <div class="vacc-schedule-actions">
-                <button id="vacc-btnOpenInterests" class="secondary vacc-interest-trigger" type="button">Liste d’attente <span id="vacc-interestCount" class="vacc-interest-count">0</span></button>
-                <button id="vacc-btnNew" class="primary" type="button">+ Nouveau rendez-vous</button>
+                <button id="vacc-btnOpenInterests" class="secondary compact vacc-interest-trigger" type="button">Liste d’attente <span id="vacc-interestCount" class="vacc-interest-count">0</span></button>
+                <button id="vacc-btnNew" class="primary compact" type="button">+ Nouveau rendez-vous</button>
               </div>
-            </div>
-
-            <div class="vacc-date-nav" aria-label="Navigation par date">
-              <button id="vacc-btnPreviousDay" class="icon-button" type="button" aria-label="Jour précédent">‹</button>
-              <input id="vacc-scheduleDate" type="date" aria-label="Date de l’horaire de vaccination">
-              <button id="vacc-btnNextDay" class="icon-button" type="button" aria-label="Jour suivant">›</button>
-              <button id="vacc-btnToday" class="secondary" type="button">Aujourd’hui</button>
             </div>
 
             <div class="vacc-filters">
@@ -3354,6 +3367,7 @@
       <div class="actions">
         <button type="button" id="followup-edit-save" class="primary">Enregistrer</button>
         <button type="button" id="followup-edit-complete" class="secondary">Marquer comme terminé</button>
+        <button type="button" id="followup-edit-reopen" class="secondary" hidden>Rouvrir ce suivi</button>
         <button type="button" id="followup-edit-cancel-fu" class="danger-subtle">Annuler ce suivi</button>
         <button type="button" id="followup-edit-close-btn" class="secondary">Fermer</button>
       </div>
@@ -3944,7 +3958,7 @@
 
   <div id="info-tip-popover" class="info-tip-popover" role="tooltip" hidden></div>
 
-  <script type="module" src="/tableau.js?v=20261228-w11"></script>
+  <script type="module" src="/tableau.js?v=20261228-w12"></script>
   <script type="module" src="/site-lang.js?v=20261228-w8"></script>
 </body>
 </html>

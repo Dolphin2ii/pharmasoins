@@ -799,8 +799,8 @@ try {
   await staffPage.locator('button[data-panel="cases"]').click();
   await staffPage.locator('#cases-panel').waitFor({ state: 'visible' });
   await staffPage.locator('#case-filter-toggle-btn').click();
-  await staffPage.locator('#case-group').selectOption('closed');
-  await staffPage.locator('#case-group').selectOption('open');
+  await staffPage.locator('#case-filter-popover [data-case-group="closed"]').click();
+  await staffPage.locator('#case-filter-popover [data-case-group="open"]').click();
   await staffPage.locator('#case-filter-done-btn').click();
   await staffPage.locator('#case-list .case-card-btn').first().waitFor({ state: 'visible' });
   const checkCardHoverContrast = async (themeMode) => {
