@@ -23,6 +23,10 @@ export const CORE_FR_ONLY_ROUTES = Object.freeze([
   '/don',
   '/commentaires',
   '/formulaire',
+  '/conformite',
+  '/conformite-loi25',
+  '/conformite-efvp',
+  '/conformite-incidents',
 ]);
 
 const CATEGORY_GROUPS = Object.freeze([
@@ -867,9 +871,10 @@ ${renderHeader({ lang: 'en', currentNav: 'documents', alternateHref: '/documents
         <p><strong>Privacy Officer (RPRP) — Pharmacist:</strong> <!--email_off--><a href="mailto:confidentialite@pharmasoins.ca">confidentialite@pharmasoins.ca</a><!--/email_off-->. Never send patient health information by email.</p>
         <p>Pharmasoins maintains <strong>no central patient database</strong>. Pharmacy records stay encrypted (AES-256-GCM, PBKDF2-SHA-256 600,000 iterations) in the pharmacy’s local shared folder under keys held exclusively by the pharmacy. Pharmasoins does not claim Law 25 or LRSSS certification; each pharmacy completes its own privacy assessment using our open governance templates:</p>
         <ul class="sources">
-          <li><a href="https://github.com/pharmasoins/pharmasoins/blob/main/docs/adoption-loi25-pharmacie.md" target="_blank" rel="noopener noreferrer">Law 25 / LRSSS Pharmacy Adoption Checklist</a></li>
-          <li><a href="https://github.com/pharmasoins/pharmasoins/blob/main/docs/vendor-efvp-checklist.md" target="_blank" rel="noopener noreferrer">Vendor &amp; EFVP Checklist</a></li>
-          <li><a href="https://github.com/pharmasoins/pharmasoins/blob/main/docs/incident-response.md" target="_blank" rel="noopener noreferrer">Confidentiality Incident Response Guide</a></li>
+          <li><a href="/conformite">Compliance Hub (Law 25, LRSSS &amp; Bill 67 overview)</a></li>
+          <li><a href="/conformite-loi25">Law 25 / LRSSS Pharmacy Adoption Checklist (printable)</a></li>
+          <li><a href="/conformite-efvp">Vendor &amp; EFVP Checklist (outside-Quebec analysis)</a></li>
+          <li><a href="/conformite-incidents">Confidentiality Incident Response &amp; 30-Day Rights Guide</a></li>
           <li><a href="/documents#confidentialite">Full French privacy notice (authoritative text)</a></li>
         </ul>
       </div>

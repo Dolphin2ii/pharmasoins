@@ -54,6 +54,7 @@ Le tableau de bord journalise automatiquement les inférences IA externes (`ai-c
 
 ## 5. Liens vers les documents de gouvernance connexes
 
-- [`docs/contrat-art77-modele.md`](contrat-art77-modele.md) — Modèle de contrat / mandat fournisseur (art. 77 LRSSS / art. 18.3 Loi 25)
-- [`docs/efvp-art106-art78-modele.md`](efvp-art106-art78-modele.md) — Modèle d’EFVP et de transfert hors Québec (art. 106 & 78 LRSSS)
-- [`docs/incident-response.md`](incident-response.md) — Guide et registre des incidents de confidentialité (CAI, conservation 5 ans)
+- [`docs/contrat-art77-modele.md`](contrat-art77-modele.md) — Guide RPRP sans intermédiaire (art. 77 LRSSS / art. 18.3 Loi 25 ; version web : `/contrat-art77`)
+- [`docs/efvp-art106-art78-modele.md`](efvp-art106-art78-modele.md) — Modèle d’EFVP et de transfert hors Québec (art. 106 & 78 LRSSS ; version web : `/conformite-efvp`)
+- [`docs/incident-response.md`](incident-response.md) — Plan d’intervention et registre des incidents de confidentialité (CAI, conservation 5 ans ; version web : `/conformite-incidents`)
+- Centre de conformité web : https://pharmasoins.ca/conformite

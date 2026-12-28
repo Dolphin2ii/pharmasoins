@@ -24,9 +24,21 @@ export const SITE_PAGE_EN = Object.freeze({
     footerDonate: 'Donate',
     footerFeedback: 'Feedback',
     footerRprpTitle: 'Privacy Officer (RPRP) — Pharmacist',
-    footerRprpLaw25: 'Law 25 — pharmacy adoption sheet',
-    footerRprpEfvp: 'EFVP checklist',
-    footerRprpIncident: 'Incident response guide',
+    footerRprpHub: 'Compliance hub',
+    footerRprpLaw25: 'Law 25 — pharmacy adoption checklist',
+    footerRprpEfvp: 'EFVP — vendor checklist',
+    footerRprpIncident: 'Privacy incident & rights guide',
+    compNavHub: 'Compliance hub',
+    compNavLaw25: 'Law 25 adoption',
+    compNavEfvp: 'EFVP & vendors',
+    compNavIncidents: 'Incidents & rights',
+    compNavArt77: 'No-intermediary (s. 77)',
+    compNavTerms: 'Terms',
+    compPrintBtn: 'Print / Save as PDF',
+    compOwnerSheetBtn: 'Owner summary (1 page)',
+    compPrivacyPolicyBtn: 'Privacy policy',
+    compGithubSource: 'Markdown source (GitHub)',
+    compTocTitle: 'On this page',
     a11yTextLarge: 'Increase text size',
     a11yTextNormal: 'Normal text size',
   },
@@ -508,7 +520,7 @@ function applySharedChrome(lang) {
   ]) {
     for (const el of document.querySelectorAll(sel)) setText(el, val, lang);
   }
-  for (const el of document.querySelectorAll('footer [data-i18n^="footerRprp"]')) {
+  for (const el of document.querySelectorAll('footer [data-i18n^="footerRprp"], [data-i18n^="comp"]')) {
     const key = el.dataset.i18n;
     if (Object.hasOwn(s, key)) setText(el, s[key], lang);
   }
@@ -2096,14 +2108,14 @@ function applyDocumentsPage(lang) {
   });
   const privLinks = document.querySelectorAll('#confidentialite ul.sources li');
   [
-    ['https://github.com/pharmasoins/pharmasoins/blob/main/docs/adoption-loi25-pharmacie.md', 'Pharmacy Law 25 adoption sheet'],
-    ['https://github.com/pharmasoins/pharmasoins/blob/main/docs/vendor-efvp-checklist.md', 'Vendor EFVP checklist'],
-    ['https://github.com/pharmasoins/pharmasoins/blob/main/docs/incident-response.md', 'Privacy incident response guide'],
-    ['/contrat-art77.html', 'RPRP guide — No-intermediary model (direct account & self-hosting — no s. 77 mandate signed with pharmasoins.ca)'],
-    ['https://github.com/pharmasoins/pharmasoins/blob/main/docs/efvp-art106-art78-modele.md', 'EFVP & outside-Quebec assessment template (LRSSS s. 106/78 / Law 25 s. 17)'],
-    ['https://github.com/pharmasoins/pharmasoins/blob/main/docs/registre-pst-art107-modele.md', 'PST governance & s. 265 register template (LRSSS s. 107)'],
+    ['/conformite', 'Compliance hub (overview, responsibility matrix & 4-step pathway)'],
+    ['/conformite-loi25', 'Law 25 / LRSSS pharmacy adoption checklist (printable)'],
+    ['/conformite-efvp', 'Vendor & EFVP checklist (outside-Quebec analysis)'],
+    ['/conformite-incidents', 'Privacy incident response & 30-day rights guide'],
+    ['/contrat-art77', 'RPRP guide — No-intermediary model (direct account & self-hosting — no s. 77 mandate signed with pharmasoins.ca)'],
+    ['/fiche-proprietaire', '1-page pharmacy owner summary (printable)'],
   ].forEach(([href, label], i) => {
-    if (privLinks[i]) setRichNodes(privLinks[i], () => [Object.assign(makeLink(href, label), href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})], lang);
+    if (privLinks[i]) setRichNodes(privLinks[i], () => [makeLink(href, label)], lang);
   });
   const docFooterPrivacy = document.querySelector('footer a[href="#confidentialite"]');
   setText(docFooterPrivacy, 'Privacy & rights', lang);
@@ -2323,6 +2335,26 @@ function applyOwnerSheetPage(lang) {
   setText(document.getElementById('owner-sheet-legal-line'), 'Informational summary for the pharmacy owner and privacy officer / RPRP (not legal advice). Medical emergency: 911 · Nurse advice: Info-Santé 811.', lang);
 }
 
+function applyCompliancePage(lang) {
+  if (document.getElementById('comp-hub-title')) {
+    setDocTitle('Compliance hub (Law 25 & LRSSS) | Pharmasoins', lang);
+    setText(document.getElementById('comp-hub-title'), 'Quebec legal compliance: Law 25, LRSSS & Bill 67', lang);
+    setText(document.getElementById('comp-hub-lede'), 'Everything a pharmacy owner, privacy officer (RPRP), developer, or legal counsel needs to evaluate Pharmasoins transparently, understand shared responsibilities, and deploy it lawfully. The authoritative French text appears below.', lang);
+  } else if (document.getElementById('comp-law25-title')) {
+    setDocTitle('Law 25 & LRSSS pharmacy adoption checklist | Pharmasoins', lang);
+    setText(document.getElementById('comp-law25-title'), 'Pre-deployment checklist — Law 25 & LRSSS', lang);
+    setText(document.getElementById('comp-law25-lede'), 'Printable checklist for the pharmacy privacy officer (RPRP) before using Pharmasoins with real patients. Tick verified controls on screen and save as PDF for your private governance binder. Authoritative French text below.', lang);
+  } else if (document.getElementById('comp-efvp-title')) {
+    setDocTitle('EFVP & vendor checklist (Law 25) | Pharmasoins', lang);
+    setText(document.getElementById('comp-efvp-title'), 'EFVP & complete vendor matrix (Law 25 / LRSSS)', lang);
+    setText(document.getElementById('comp-efvp-lede'), 'Up-to-date inventory of every active component and vendor in the codebase (2026-12-28), outside-Quebec transfer assessment (Law 25 s. 17 / LRSSS s. 78), and risk register. Authoritative French text below.', lang);
+  } else if (document.getElementById('comp-inc-title')) {
+    setDocTitle('Confidentiality incidents & privacy rights | Pharmasoins', lang);
+    setText(document.getElementById('comp-inc-title'), 'Confidentiality incidents & 30-day privacy rights (Law 25 / LRSSS)', lang);
+    setText(document.getElementById('comp-inc-lede'), '4-step operational playbook for confidentiality incidents (CAI links, 5-year register retention) and 30-day access, correction, and portability procedure. Authoritative French text below.', lang);
+  }
+}
+
 export function applySitePageLanguage(lang) {
   if (typeof document === 'undefined') return;
   const active = lang === 'en' ? 'en' : 'fr';
@@ -2331,6 +2363,8 @@ export function applySitePageLanguage(lang) {
     applyLanding(active);
   } else if (document.body?.classList.contains('owner-sheet-page')) {
     applyOwnerSheetPage(active);
+  } else if (document.body?.classList.contains('compliance-page') && !document.getElementById('terms-title') && !document.getElementById('art77-title')) {
+    applyCompliancePage(active);
   } else if (document.body?.classList.contains('faq-page')) {
     applyFaqPage(active);
   } else if (document.body?.classList.contains('patient-page')) {

@@ -1,6 +1,6 @@
 # Conditions de participation des pharmacies
 
-Version en vigueur : 2026-12-04-v1 · Statut : Active · Contact : info@pharmasoins.ca
+Version en vigueur : 2026-12-04-v1 · Statut : Active · Contact confidentialité : confidentialite@pharmasoins.ca · Contact général : contact@pharmasoins.ca
 
 Le texte servi par l’API (`/relay/v1/terms`) et son empreinte SHA-256 constituent la version de référence; toute modification du texte change l’empreinte.
 
@@ -34,7 +34,7 @@ Une assistance par intelligence artificielle (IA) peut faciliter certaines étap
 
 Le coffre-fort de la pharmacie — chiffré, installé sans déploiement lourd et contrôlé par la pharmacie — ne conserve aucune donnée de santé de patient sur les serveurs centraux de la plateforme.
 
-Les renseignements d’inscription et les métadonnées opérationnelles sont traités par la plateforme et ses fournisseurs d’hébergement. Les questions relatives à la vie privée doivent être adressées à info@pharmasoins.ca; il ne faut jamais envoyer de renseignements de santé personnels (PHI) par courriel.
+Les renseignements d’inscription et les métadonnées opérationnelles sont traités par la plateforme et ses fournisseurs d’hébergement. Les questions relatives à la vie privée doivent être adressées à confidentialite@pharmasoins.ca ; il ne faut jamais envoyer de renseignements de santé personnels (PHI) par courriel. Pour naviguer les obligations de la pharmacie étape par étape, consulter également le Centre de conformité (https://pharmasoins.ca/conformite).
 
 La pharmacie et la plateforme doivent documenter une entente de confidentialité et une évaluation des facteurs relatifs à la vie privée (EFVP), y compris pour tout traitement hors Québec. Une case à cocher ne remplace ni ces documents, ni les décisions cliniques de la pharmacie.
 

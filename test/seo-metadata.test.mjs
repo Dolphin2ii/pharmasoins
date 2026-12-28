@@ -21,6 +21,10 @@ const PUBLIC_PAGES = [
   { file: 'don.html', canonical: 'https://pharmasoins.ca/don', types: ['WebPage', 'BreadcrumbList'] },
   { file: 'commentaires.html', canonical: 'https://pharmasoins.ca/commentaires', types: ['WebPage', 'BreadcrumbList'] },
   { file: 'formulaire.html', canonical: 'https://pharmasoins.ca/formulaire', types: ['WebPage', 'BreadcrumbList'] },
+  { file: 'conformite.html', canonical: 'https://pharmasoins.ca/conformite', types: ['WebPage', 'BreadcrumbList'] },
+  { file: 'conformite-loi25.html', canonical: 'https://pharmasoins.ca/conformite-loi25', types: ['WebPage', 'BreadcrumbList'] },
+  { file: 'conformite-efvp.html', canonical: 'https://pharmasoins.ca/conformite-efvp', types: ['WebPage', 'BreadcrumbList'] },
+  { file: 'conformite-incidents.html', canonical: 'https://pharmasoins.ca/conformite-incidents', types: ['WebPage', 'BreadcrumbList'] },
 ];
 
 test('all public indexable pages ship complete SEO metadata, hreflang, social cards, and CSP-safe JSON-LD', async () => {
@@ -176,7 +180,7 @@ test('generated bilingual care guides (/soins/*, /en/care/*) and /en/ mirrors ob
     }
 
     // Verify generated multilingual sitemap has all unique canonical URLs with xhtml hreflang links.
-    const expectedTotal = (5 * 2) + 3 + 2 + (expectedConditions * 2);
+    const expectedTotal = (5 * 2) + 7 + 2 + (expectedConditions * 2);
     const builtSitemap = fsSync.readFileSync(path.join(tmpDir, 'sitemap.xml'), 'utf8');
     const locs = [...builtSitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
     assert.equal(locs.length, expectedTotal, `expected ${expectedTotal} bilingual canonical URLs in dist/sitemap.xml, got ${locs.length}`);
