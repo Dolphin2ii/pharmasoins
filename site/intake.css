@@ -3777,6 +3777,7 @@ body.consultation-dashboard main {
   border-left-color: var(--ps-danger);
   color: var(--ps-ink);
 }
+.ai-attention-box.ai-redflags-box h5,
 .ai-attention-box.ai-redflags-box h6 {
   color: #991b1b;
 }
@@ -5043,6 +5044,7 @@ button.danger-subtle:focus-visible,
   border-left-color: var(--ps-danger);
   color: var(--ps-ink);
 }
+.ai-attention-box.ai-redflags-box h5,
 .ai-attention-box.ai-redflags-box h6 {
   color: #991b1b;
 }
@@ -8687,6 +8689,14 @@ body.consultation-dashboard .vault-gate {
   color: var(--muted);
   max-width: 100%;
   overflow-wrap: anywhere;
+}
+body > .footer {
+  max-width: 1120px;
+  margin: 2rem auto 1.5rem;
+  padding: 1.25rem 1.25rem 0;
+}
+body.consultation-dashboard > .footer {
+  max-width: 1360px;
 }
 .footer a,
 .footer span {

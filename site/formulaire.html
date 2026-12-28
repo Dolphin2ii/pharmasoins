@@ -381,7 +381,8 @@
         </div>
       </section>
       <div id="handoff-email-box" class="email-receipt-row" hidden>
-        <input id="handoff-email-input" type="email" autocomplete="email" inputmode="email" placeholder="votre@courriel.ca">
+        <label class="sr-only" for="handoff-email-input">Adresse courriel pour recevoir votre reçu</label>
+        <input id="handoff-email-input" type="email" autocomplete="email" inputmode="email" placeholder="votre@courriel.ca" aria-label="Adresse courriel pour recevoir votre reçu">
         <button type="button" class="secondary" id="handoff-email-send"></button>
         <p id="handoff-email-status" class="note" role="status" aria-live="polite"></p>
       </div>

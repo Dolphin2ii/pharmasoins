@@ -522,7 +522,7 @@ let cachedModules = null;
 async function defaultBrowserModules() {
   if (cachedModules) return cachedModules;
   const [cryptoMod, metricsMod, defMod, vaccMod] = await Promise.all([
-    import('/relay/v1/vault-crypto.js?v=20261214-vacc1'),
+    import('/relay/v1/vault-crypto.js'),
     import('/relay/v1/clinical-metrics.js'),
     import('/relay/v1/central/handoff-definition.js'),
     import('/relay/v1/vaccination-domain.js?v=20261214-vacc1'),

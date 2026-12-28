@@ -13,7 +13,7 @@ import { deriveRamq } from '/relay/v1/ramq.js';
 import { parseWeightInput, parseHeightInput, formatWeightDual, formatHeightDual } from '/relay/v1/clinical-metrics.js';
 import { formatLiveRamq, formatLivePhone, attachLiveFormatter } from '/relay/v1/input-format.js?v=20261216-ios1';
 import { enhanceDateInput } from '/date-input.js?v=20261216-ios1';
-import { stripIdentifiersForInference, scrubOutboundText } from '/relay/v1/privacy-pipeline.js?v=20261216-audit1';
+import { stripIdentifiersForInference, scrubOutboundText } from '/relay/v1/privacy-pipeline.js';
 import { handoffCopy } from '/consultation-handoff-copy.js';
 import { bindHandoff, closedHandoff, drawHandoff, handoffFetch } from '/consultation-handoff.js?v=20261225-fr1';
 import { clearDraft, readContact, readDraft, saveDraft, saveLocalHandoff } from '/consultation-local.js';

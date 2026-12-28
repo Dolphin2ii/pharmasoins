@@ -254,7 +254,8 @@ function renderHeader({ lang, currentNav, alternateHref }) {
   return `  <a class="skip" href="#main">${isEn ? 'Skip to content' : 'Aller au contenu'}</a>
   <header class="bar">
     <a class="mark" href="${homeHref}"><span class="home-cross" aria-hidden="true">+</span><span>Pharmasoins<small>${brandSub}</small></span></a>
-    <nav aria-label="${navAria}">${linksHtml}${langSwitchHtml}<button type="button" id="theme-toggle" class="theme-toggle" aria-label="${darkLabel}" title="${darkLabel}" aria-pressed="false" data-label-dark="${darkLabel}" data-label-light="${lightLabel}"><svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button></nav>
+    <nav aria-label="${navAria}">${linksHtml}</nav>
+    <div class="bar-utils">${langSwitchHtml}<button type="button" id="theme-toggle" class="theme-toggle" aria-label="${darkLabel}" title="${darkLabel}" aria-pressed="false" data-label-dark="${darkLabel}" data-label-light="${lightLabel}"><svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button></div>
   </header>`;
 }
 
@@ -457,8 +458,8 @@ ${renderHeader({ lang, currentNav: 'care', alternateHref })}
       </div>
     </div>
 
-${renderFooter(lang)}
   </main>
+${renderFooter(lang)}
 </body>
 </html>
 `;
@@ -551,8 +552,8 @@ ${renderHeader({ lang, currentNav: 'care', alternateHref })}
       </div>
     </section>`).join('\n\n    ')}
 
-${renderFooter(lang)}
   </main>
+${renderFooter(lang)}
 </body>
 </html>
 `;
@@ -658,8 +659,8 @@ ${renderHeader({ lang: 'en', currentNav: 'home', alternateHref: '/' })}
       <p class="care-all-link"><a class="text-link" href="/en/care">Explore all ${allItems.length} Quebec pharmacy care guides →</a></p>
     </section>
 
-${renderFooter('en')}
   </main>
+${renderFooter('en')}
 </body>
 </html>
 `;
@@ -731,8 +732,8 @@ ${renderHeader({ lang: 'en', currentNav: 'patient', alternateHref: '/patient' })
       </ol>
       <p class="care-all-link"><a class="text-link" href="/en/care">Read Quebec Bill 67 &amp; minor ailment care guides →</a></p>
     </section>
-${renderFooter('en')}
   </main>
+${renderFooter('en')}
 </body>
 </html>
 `;
@@ -807,8 +808,8 @@ ${renderHeader({ lang: 'en', currentNav: 'pharmacist', alternateHref: '/professi
       </div>
       <p class="fine">The pharmacist separately documents clinical judgment, professional activities, coverage criteria, and administrative follow-up. Pharmasoins calculates no fees and transmits no RAMQ claims.</p>
     </section>
-${renderFooter('en')}
   </main>
+${renderFooter('en')}
 </body>
 </html>
 `;
@@ -873,8 +874,8 @@ ${renderHeader({ lang: 'en', currentNav: 'documents', alternateHref: '/documents
         </ul>
       </div>
     </section>
-${renderFooter('en')}
   </main>
+${renderFooter('en')}
 </body>
 </html>
 `;
@@ -949,8 +950,8 @@ ${renderHeader({ lang: 'en', currentNav: 'faq', alternateHref: '/faq' })}
       </div>
       <p class="care-all-link"><a class="text-link" href="/faq">View full 18-question FAQ in French →</a></p>
     </section>
-${renderFooter('en')}
   </main>
+${renderFooter('en')}
 </body>
 </html>
 `;

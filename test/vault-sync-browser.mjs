@@ -2689,6 +2689,8 @@ try {
   assert.equal(seedChatIds, true);
   await ws1.locator('button[data-panel="vaccination"]').click();
   await ws1.locator('#vaccination-panel').waitFor({ state: 'visible' });
+  await ws1.locator('#vacc-appointmentDate').fill('2026-12-28');
+  await ws1.locator('#vacc-appointmentDate').dispatchEvent('change');
   await ws1.locator('#vacc-patientName').fill('Noemie VaccChat');
   await ws1.locator('#vacc-phone').fill('514-555-0194');
   await ws1.locator('#vacc-ramq').fill('VACC90510101');

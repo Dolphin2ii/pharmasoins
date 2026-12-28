@@ -13087,7 +13087,7 @@ async function loadVaultModules() {
       import('/vault-adapters.js?v=20261225-oracle1'),
       import('/pharmacy-vault.js?v=20261226-p13'),
       import('/relay/v1/qr.js'),
-      import('/relay/v1/vault-crypto.js?v=20261225-audit1'),
+      import('/relay/v1/vault-crypto.js'),
     ]);
     vaultModules = { ...adapters, ...engine, ...qr, ...crypto };
   }

@@ -239,6 +239,26 @@ export function mountVaccinationView(root, { api, getRole, isVisible, beforeRest
   let pendingRestore = null;
   let focusMode = false;
   const pendingShingrix = new Set();
+  const modalReturnStack = [];
+
+  function openVaccModal(dialog) {
+    if (!dialog || dialog.open) return;
+    const modalSelectors = [
+      '#vacc-statsDialog',
+      '#vacc-settingsDialog',
+      '#vacc-interestListDialog',
+      '#vacc-interestDialog',
+      '#vacc-scheduleInterestDialog',
+      '#vacc-clinicalDialog',
+      '#vacc-vaccineInfoDialog',
+    ];
+    const openParent = modalSelectors.map((sel) => $(sel)).find((el) => el && el !== dialog && el.open);
+    if (openParent) {
+      modalReturnStack.push({ child: dialog, parent: openParent });
+      openParent.close();
+    }
+    dialog.showModal();
+  }
 
   function syncFocusButtonLabel() {
     const btn = $('#vacc-btnFocus');
@@ -521,7 +541,7 @@ export function mountVaccinationView(root, { api, getRole, isVisible, beforeRest
     $('#vacc-clinicalConsentDetails').value = draft.consent.details;
     $('#vacc-clinicalWitness').value = draft.consent.witness;
     renderClinicalReviewer(draft.review);
-    $('#vacc-clinicalDialog').showModal();
+    openVaccModal($('#vacc-clinicalDialog'));
   }
 
   function applyClinicalDraft(event) {
@@ -755,7 +775,7 @@ export function mountVaccinationView(root, { api, getRole, isVisible, beforeRest
   async function openSettingsDialog() {
     setSettingsError();
     clearPendingRestore();
-    $('#vacc-settingsDialog').showModal();
+    openVaccModal($('#vacc-settingsDialog'));
     $('#vacc-btnSaveSettings').disabled = true;
     const token = mountToken;
     try {
@@ -2381,11 +2401,23 @@ export function mountVaccinationView(root, { api, getRole, isVisible, beforeRest
     $('#vacc-editorPanel').classList.add('open');
   }
 
+  function nextOpenClinicDate(startDate) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate || '')) return startDate;
+    const d = new Date(`${startDate}T12:00:00`);
+    for (let i = 0; i < 7; i += 1) {
+      const candidate = localDate(d);
+      if (clinicSlotTimes(candidate).length > 0) return candidate;
+      d.setDate(d.getDate() + 1);
+    }
+    return startDate;
+  }
+
   function newAppointment(date = $('#vacc-scheduleDate').value || localDate(), time = '', { focus = true } = {}) {
+    const resolvedDate = !time && clinicSlotTimes(date).length === 0 ? nextOpenClinicDate(date) : date;
     fillForm({
       id: '',
       revision: 0,
-      date,
+      date: resolvedDate,
       time,
       name: '',
       phone: '',
@@ -2600,14 +2632,14 @@ export function mountVaccinationView(root, { api, getRole, isVisible, beforeRest
     toggleInterestOtherVaccine();
     updateVaccineTriage('interest');
     syncBirthDateFromRamq('interest');
-    $('#vacc-interestDialog').showModal();
+    openVaccModal($('#vacc-interestDialog'));
     $('#vacc-interestName').focus();
   }
 
   function openInterestList() {
     interestScheduleDate = '';
     renderInterests();
-    $('#vacc-interestListDialog').showModal();
+    openVaccModal($('#vacc-interestListDialog'));
     $('#vacc-interestSearch').focus();
   }
 
@@ -2715,7 +2747,7 @@ export function mountVaccinationView(root, { api, getRole, isVisible, beforeRest
     interestScheduleDate = $('#vacc-scheduleInterestDate').value;
     setScheduleInterestError();
     renderScheduleSlots();
-    $('#vacc-scheduleInterestDialog').showModal();
+    openVaccModal($('#vacc-scheduleInterestDialog'));
     $('#vacc-scheduleInterestDate').focus();
   }
 
@@ -2906,7 +2938,26 @@ export function mountVaccinationView(root, { api, getRole, isVisible, beforeRest
     }
     window.addEventListener('pharmasoins:langchange', applyVaccLang);
     if (isVaccEn()) applyVaccLang();
-    $('#vacc-btnStats').addEventListener('click', () => { renderStats(); $('#vacc-statsDialog').showModal(); });
+    const VACC_MODAL_IDS = [
+      '#vacc-statsDialog',
+      '#vacc-settingsDialog',
+      '#vacc-interestListDialog',
+      '#vacc-interestDialog',
+      '#vacc-scheduleInterestDialog',
+      '#vacc-clinicalDialog',
+      '#vacc-vaccineInfoDialog',
+    ];
+    for (const sel of VACC_MODAL_IDS) {
+      const dlg = $(sel);
+      if (!dlg) continue;
+      dlg.addEventListener('close', () => {
+        if (modalReturnStack.length > 0 && modalReturnStack[modalReturnStack.length - 1].child === dlg) {
+          const { parent } = modalReturnStack.pop();
+          if (parent && !parent.open) parent.showModal();
+        }
+      });
+    }
+    $('#vacc-btnStats').addEventListener('click', () => { renderStats(); openVaccModal($('#vacc-statsDialog')); });
     $('#vacc-btnCloseStats').addEventListener('click', () => $('#vacc-statsDialog').close());
     $('#vacc-appointmentForm').addEventListener('submit', handleSave);
     $('#vacc-appointmentDate').addEventListener('change', () => { renderAppointmentSlots(''); setFormError(); });
@@ -2931,7 +2982,7 @@ export function mountVaccinationView(root, { api, getRole, isVisible, beforeRest
     $('#vacc-btnCloseInterestList').addEventListener('click', () => $('#vacc-interestListDialog').close());
     $('#vacc-btnCloseInterest').addEventListener('click', () => $('#vacc-interestDialog').close());
     $('#vacc-btnCancelInterest').addEventListener('click', () => $('#vacc-interestDialog').close());
-    root.querySelectorAll('[data-open-vaccine-info]').forEach((button) => button.addEventListener('click', () => $('#vacc-vaccineInfoDialog').showModal()));
+    root.querySelectorAll('[data-open-vaccine-info]').forEach((button) => button.addEventListener('click', () => openVaccModal($('#vacc-vaccineInfoDialog'))));
     $('#vacc-btnCloseVaccineInfo').addEventListener('click', () => $('#vacc-vaccineInfoDialog').close());
     $('#vacc-btnSettings').addEventListener('click', openSettingsDialog);
     $('#vacc-pharmacistSettingsForm').addEventListener('submit', saveSettings);

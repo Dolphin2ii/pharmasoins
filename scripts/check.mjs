@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -292,6 +293,50 @@ const FILES = [
 import { checkAllReleases } from './sync-releases.mjs';
 
 /**
+ * Guard against duplicate ES module instantiation (/relay/v1/*.js) and stale CSS ?v= drift across site/*.
+ */
+function checkAssetVersionConsistency() {
+  const siteDir = path.join(ROOT, 'site');
+  const relayModules = ['vault-crypto.js', 'privacy-pipeline.js'];
+  for (const mod of relayModules) {
+    const urls = new Map();
+    const re = new RegExp(`/relay/v1/${mod.replace('.', '\\.')}(?:\\?[^'"\\s)]+)?`, 'g');
+    for (const file of fs.readdirSync(siteDir).filter((f) => f.endsWith('.js'))) {
+      const text = fs.readFileSync(path.join(siteDir, file), 'utf8');
+      for (const m of text.matchAll(re)) {
+        const u = m[0];
+        if (!urls.has(u)) urls.set(u, []);
+        urls.get(u).push(file);
+      }
+    }
+    if (urls.size > 1) {
+      const detail = [...urls.entries()].map(([u, files]) => `${u} (${[...new Set(files)].join(', ')})`).join(' vs ');
+      console.error(`asset-check: split ES module URL for ${mod}: ${detail}`);
+      process.exit(1);
+    }
+  }
+  const styleUrls = new Map();
+  const styleRe = /\/styles\.css(?:\?[^'"\s>]+)?/g;
+  const styleTargets = [
+    ...fs.readdirSync(siteDir).filter((f) => f.endsWith('.html')).map((f) => path.join(siteDir, f)),
+    path.join(ROOT, 'scripts', 'generate-seo-pages.mjs'),
+  ];
+  for (const full of styleTargets) {
+    const text = fs.readFileSync(full, 'utf8');
+    for (const m of text.matchAll(styleRe)) {
+      const u = m[0];
+      if (!styleUrls.has(u)) styleUrls.set(u, []);
+      styleUrls.get(u).push(path.relative(ROOT, full));
+    }
+  }
+  if (styleUrls.size > 1) {
+    const detail = [...styleUrls.entries()].map(([u, files]) => `${u} (${[...new Set(files)].join(', ')})`).join(' vs ');
+    console.error(`asset-check: inconsistent styles.css ?v= query across pages: ${detail}`);
+    process.exit(1);
+  }
+}
+
+/**
  * Run `node --check` on every repository JS/MJS entry point without exceeding
  * Windows cmd.exe command-line length limits, then verify bilingual release notes.
  */
@@ -299,6 +344,7 @@ function runSyntaxChecks() {
   for (const file of FILES) {
     execFileSync(process.execPath, ['--check', path.join(ROOT, file)], { stdio: 'inherit' });
   }
+  checkAssetVersionConsistency();
   const releases = checkAllReleases();
   if (!releases.ok) {
     for (const issue of releases.issues) console.error(`release-check: ${issue}`);

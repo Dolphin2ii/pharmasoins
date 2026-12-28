@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr-CA">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,11 +11,12 @@
   <script src="/theme.js?v=20261225-audit1"></script>
 </head>
 <body class="suivi-body">
-  <main class="suivi-main">
-    <div class="suivi-topbar">
-      <p class="eyebrow">Pharmasoins</p>
-      <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Passer au mode sombre" title="Passer au mode sombre" aria-pressed="false" data-label-dark="Passer au mode sombre" data-label-light="Passer au mode clair"><svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button>
-    </div>
+  <a class="skip" href="#main">Aller au contenu</a>
+  <header class="suivi-topbar">
+    <a class="brand" href="/"><span class="home-cross" aria-hidden="true">+</span><span>Pharmasoins</span></a>
+    <div class="bar-utils"><button type="button" id="theme-toggle" class="theme-toggle" aria-label="Passer au mode sombre" title="Passer au mode sombre" aria-pressed="false" data-label-dark="Passer au mode sombre" data-label-light="Passer au mode clair"><svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button></div>
+  </header>
+  <main id="main" class="suivi-main" tabindex="-1">
     <h1 id="suivi-title">Suivi de votre demande</h1>
     <p id="suivi-subtitle" class="home-lede"></p>
     <section id="suivi-card" class="patient-tracking-card" hidden>
@@ -47,9 +48,9 @@
     <p id="suivi-error" class="error" role="alert" hidden></p>
     <div class="actions suivi-actions">
       <button type="button" id="suivi-refresh" class="secondary">Actualiser</button>
-      <a id="suivi-new-request" class="secondary" href="/formulaire">Nouvelle demande</a>
+      <a id="suivi-new-request" class="button secondary" href="/formulaire">Nouvelle demande</a>
     </div>
-    <p class="small muted">Urgence : 911 · Info-Santé : 811, option 1.</p>
+    <p class="small muted">Urgence : <strong><a href="tel:911">911</a></strong> — Info-Santé : <strong><a href="tel:811">811</a></strong>, option 1.</p>
   </main>
   <script type="module" src="/suivi.js?v=20261214-sync1"></script>
 </body>

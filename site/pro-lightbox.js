@@ -80,6 +80,13 @@ if (section && dialog) {
   triggers.forEach((trigger, index) => {
     trigger.addEventListener('click', () => open(index, trigger));
   });
+  for (const extraTrigger of document.querySelectorAll('.pro-shot-trigger')) {
+    if (triggers.includes(extraTrigger)) continue;
+    extraTrigger.addEventListener('click', () => {
+      const idx = Number.parseInt(extraTrigger.getAttribute('data-shot-index') || '0', 10);
+      open(Number.isFinite(idx) && idx >= 0 && idx < triggers.length ? idx : 0, extraTrigger);
+    });
+  }
 
   if (closeButton) closeButton.addEventListener('click', close);
   if (prevButton) {
