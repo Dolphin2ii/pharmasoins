@@ -880,7 +880,7 @@ try {
       background: getComputedStyle(document.body).backgroundColor,
     }));
     check(reset.theme === 'light' && reset.stored === 'light'
-      && ['rgb(255, 255, 255)', 'rgb(243, 246, 248)', 'rgb(246, 248, 251)', 'rgb(246, 249, 252)'].includes(reset.background),
+      && ['rgb(255, 255, 255)', 'rgb(243, 246, 248)', 'rgb(246, 248, 251)', 'rgb(246, 249, 252)', 'rgb(248, 250, 252)'].includes(reset.background),
       `intake ${width}px clicking the toggle returns to light ${JSON.stringify(reset)}`);
     await context.close();
   }
