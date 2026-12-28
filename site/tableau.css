@@ -624,25 +624,122 @@ html { scroll-padding-top: 72px; }
 }
 .urgency-pills-compact .urgency-choice-btn { min-height: 34px; font-size: 0.8rem; padding: 0.2rem 0.6rem; }
 
-/* Cases queue header, unified filter/search toolbar & visual active-case binding. */
+/* Cases queue header & compact left-rail search/filter/collapse toolbar. */
 .cases-head-bar {
-  display: flex; flex-direction: column; gap: 0.65rem; margin-bottom: 0.8rem;
+  display: flex; flex-direction: column; gap: 0.45rem; margin-bottom: 0.65rem;
 }
 .cases-head-bar h2 { margin: 0; }
-.cases-toolbar {
-  display: grid;
-  grid-template-columns: minmax(0, 1.75fr) repeat(3, minmax(0, 0.82fr));
-  gap: 0.55rem; align-items: end; padding: 0.65rem 0.75rem;
-  background: var(--ps-canvas); border: 1px solid var(--ps-line); border-radius: 12px;
+
+/* Queue rail: compact single-row [collapse | search | filter] + dropdown filter popover + cards. */
+.cases-queue-rail {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
 }
-.cases-toolbar .field { margin: 0; min-width: 0; }
-.cases-toolbar label { font-size: 0.8rem; margin-bottom: 0.2rem; }
-.cases-toolbar input, .cases-toolbar select { min-height: 38px; font-size: 0.88rem; }
-@media (max-width: 900px) {
-  .cases-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cases-rail-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
 }
-@media (max-width: 560px) {
-  .cases-toolbar { grid-template-columns: minmax(0, 1fr); }
+.cases-rail-search-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+.cases-rail-search-icon {
+  position: absolute;
+  left: 9px;
+  color: var(--ps-muted);
+  pointer-events: none;
+  flex: none;
+}
+.cases-rail-search-wrap input[type="search"] {
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  height: 34px;
+  padding: 0 0.55rem 0 1.85rem;
+  font-size: 0.84rem;
+  border-radius: 8px;
+  border: 1px solid var(--ps-control-border, var(--ps-border-ui));
+  background: var(--ps-surface);
+  color: var(--ps-ink);
+}
+.cases-rail-icon-btn {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid var(--ps-control-border, var(--ps-border-ui));
+  background: var(--ps-surface);
+  color: var(--ps-ink);
+  cursor: pointer;
+  box-shadow: none;
+}
+.cases-rail-icon-btn:hover,
+.cases-rail-icon-btn:focus-visible {
+  border-color: var(--ps-blue-600);
+  background: var(--ps-blue-050);
+  color: var(--ps-blue-700);
+}
+.cases-rail-icon-btn[aria-expanded="true"].case-filter-toggle-btn,
+.cases-rail-icon-btn[data-has-active-filters="true"] {
+  border-color: var(--ps-blue-600);
+  background: var(--ps-blue-050);
+  color: var(--ps-blue-700);
+}
+.cases-rail-icon-btn[hidden] { display: none; }
+.cases-filter-active-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--ps-blue-600);
+}
+.cases-filter-popover {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.65rem 0.7rem;
+  border-radius: 10px;
+  border: 1px solid var(--ps-control-border, var(--ps-line-strong));
+  background: var(--ps-surface);
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.12);
+}
+.cases-filter-popover[hidden] { display: none; }
+.cases-filter-popover .field { margin: 0; min-width: 0; }
+.cases-filter-popover label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--ps-muted);
+  margin-bottom: 0.18rem;
+}
+.cases-filter-popover select {
+  min-height: 34px;
+  height: 34px;
+  font-size: 0.84rem;
+}
+.cases-filter-popover-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--ps-line);
 }
 
 /* Queue cards: single clean left priority accent + master-detail split when a case is open. */
@@ -657,15 +754,18 @@ html { scroll-padding-top: 72px; }
 }
 @media (min-width: 1120px) {
   #cases-panel.has-open-case .cases-workspace-grid {
-    grid-template-columns: 244px minmax(0, 1fr);
+    grid-template-columns: 264px minmax(0, 1fr);
     gap: 0.85rem;
   }
-  #cases-panel.has-open-case .case-list {
+  #cases-panel.has-open-case .cases-queue-rail {
     position: sticky;
     top: 64px;
-    max-height: calc(100vh - 88px);
+    max-height: calc(100vh - 84px);
+  }
+  #cases-panel.has-open-case .case-list {
     overflow-y: auto;
-    padding-right: 0.25rem;
+    padding-right: 0.2rem;
+    min-height: 0;
   }
   #cases-panel.has-open-case .case-card-btn {
     padding: 0.6rem 0.72rem;
@@ -708,49 +808,56 @@ html { scroll-padding-top: 72px; }
 #cases-panel.has-open-case.is-list-collapsed .cases-workspace-grid {
   grid-template-columns: minmax(0, 1fr);
 }
+#cases-panel.has-open-case.is-list-collapsed #cases-queue-rail,
 #cases-panel.has-open-case.is-list-collapsed #case-list {
   display: none;
 }
-.case-list-toggle-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  flex: none;
-  white-space: nowrap;
-  border: 1px solid var(--ps-control-border, var(--ps-border-ui));
-  background: var(--ps-surface);
-  color: var(--ps-ink);
-  border-radius: 8px;
-  font-weight: 600;
+:root[data-theme="dark"] .cases-rail-icon-btn {
+  background: #15243a;
+  border-color: var(--ps-control-border, #7c92ac);
+  color: #f1f5f9;
 }
-.case-list-toggle-btn:hover,
-.case-list-toggle-btn:focus-visible {
-  border-color: var(--ps-blue-600);
-  background: var(--ps-blue-050);
-  color: var(--ps-blue-700);
-}
-.case-list-toggle-btn[aria-expanded="false"] {
-  border-color: var(--ps-blue-600);
-  background: var(--ps-blue-050);
-  color: var(--ps-blue-700);
-}
-:root[data-theme="dark"] .case-list-toggle-btn[aria-expanded="false"] {
+:root[data-theme="dark"] .cases-rail-icon-btn:hover,
+:root[data-theme="dark"] .cases-rail-icon-btn:focus-visible,
+:root[data-theme="dark"] .cases-rail-icon-btn[aria-expanded="true"].case-filter-toggle-btn,
+:root[data-theme="dark"] .cases-rail-icon-btn[data-has-active-filters="true"] {
   background: #17253d;
   border-color: #60a5fa;
   color: #dbeafe;
 }
+:root[data-theme="dark"] .cases-filter-popover {
+  background: #132238;
+  border-color: #334155;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+}
 @media (prefers-color-scheme: dark) {
-  :root[data-theme="system"] .case-list-toggle-btn[aria-expanded="false"] {
+  :root[data-theme="system"] .cases-rail-icon-btn {
+    background: #15243a;
+    border-color: var(--ps-control-border, #7c92ac);
+    color: #f1f5f9;
+  }
+  :root[data-theme="system"] .cases-rail-icon-btn:hover,
+  :root[data-theme="system"] .cases-rail-icon-btn:focus-visible,
+  :root[data-theme="system"] .cases-rail-icon-btn[aria-expanded="true"].case-filter-toggle-btn,
+  :root[data-theme="system"] .cases-rail-icon-btn[data-has-active-filters="true"] {
     background: #17253d;
     border-color: #60a5fa;
     color: #dbeafe;
+  }
+  :root[data-theme="system"] .cases-filter-popover {
+    background: #132238;
+    border-color: #334155;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
   }
 }
 .case-list-toggle-icon {
   flex: none;
 }
 @media print {
-  #case-list-toggle-btn { display: none !important; }
+  #case-list-toggle-btn,
+  #case-list-collapse-btn,
+  .cases-rail-toolbar,
+  #case-filter-popover { display: none !important; }
 }
 .case-list { gap: 0.5rem; }
 .case-list li,
@@ -14765,8 +14872,7 @@ body.consultation-dashboard .schedule-filters-badge {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-body.consultation-dashboard #schedule-panel .filter-bar .field label,
-body.consultation-dashboard #cases-panel .cases-toolbar .field label {
+body.consultation-dashboard #schedule-panel .filter-bar .field label {
   font-size: 11.5px;
   font-weight: 600;
   color: var(--ps-muted);
@@ -14932,15 +15038,9 @@ body.consultation-dashboard .schedule-layout .splitter:hover span {
   background: var(--ps-blue-600);
 }
 
-/* ── CONSULTATIONS TAB: FLATTENED TOOLBAR & CLEAN HIERARCHY ────────────── */
-body.consultation-dashboard #cases-panel .cases-toolbar {
-  background: transparent;
-  border: 0;
-  border-top: 1px solid var(--ps-line);
-  border-bottom: 1px solid var(--ps-line);
-  border-radius: 0;
-  padding: 12px 0;
-  margin: 10px 0 12px;
+/* ── CONSULTATIONS TAB: COMPACT QUEUE RAIL & CLEAN HIERARCHY ───────────── */
+body.consultation-dashboard #cases-panel .cases-head-bar {
+  margin-bottom: 10px;
 }
 
 /* ── PARAMÈTRES TAB: CLEAN HAIRLINE TILES, UNDERLINE SUBTABS, NO EYEBROWS ─ */

@@ -8738,26 +8738,56 @@ let casesListCollapsed = (() => {
   }
 })();
 
+function syncCasesFilterBadgeUi() {
+  const groupVal = $('case-group')?.value || 'open';
+  const urgVal = $('case-urgency-filter')?.value || 'all';
+  const sortVal = $('case-sort')?.value || 'urgency';
+  const hasCustom = groupVal !== 'open' || urgVal !== 'all' || sortVal !== 'urgency';
+  const dot = $('case-filter-active-dot');
+  if (dot) dot.hidden = !hasCustom;
+  const resetBtn = $('case-filter-reset-btn');
+  if (resetBtn) resetBtn.hidden = !hasCustom;
+  const toggleBtn = $('case-filter-toggle-btn');
+  if (toggleBtn) toggleBtn.dataset.hasActiveFilters = hasCustom ? 'true' : 'false';
+}
+
+function setCasesFilterPopoverOpen(open) {
+  const pop = $('case-filter-popover');
+  const btn = $('case-filter-toggle-btn');
+  const next = Boolean(open);
+  if (pop) pop.hidden = !next;
+  if (btn) btn.setAttribute('aria-expanded', String(next));
+}
+
 function syncCasesListCollapsedUi() {
   const panelEl = $('cases-panel');
-  const btn = $('case-list-toggle-btn');
-  const labelEl = $('case-list-toggle-label');
+  const expandBtn = $('case-list-toggle-btn');
+  const collapseBtn = $('case-list-collapse-btn');
   const hasOpenCase = Boolean(selected && !$('case-detail')?.hidden);
   const collapsed = Boolean(casesListCollapsed && hasOpenCase);
   panelEl?.classList?.toggle('is-list-collapsed', collapsed);
-  if (!btn) return;
   const en = isDashEn();
-  const textLabel = collapsed
-    ? (en ? 'Show list' : 'Afficher la liste')
-    : (en ? 'Hide list' : 'Masquer la liste');
-  const titleLabel = collapsed
-    ? (en ? 'Show consultations list' : 'Afficher la liste des consultations')
-    : (en ? 'Minimize consultations list' : 'Réduire la liste des consultations');
-  btn.setAttribute('aria-expanded', String(!collapsed));
-  btn.setAttribute('aria-label', titleLabel);
-  btn.title = titleLabel;
-  if (labelEl) labelEl.textContent = textLabel;
-  else btn.textContent = textLabel;
+  const hideLabel = en ? 'Hide list' : 'Masquer la liste';
+  const showLabel = en ? 'Show list' : 'Afficher la liste';
+  if (collapseBtn) {
+    collapseBtn.hidden = !hasOpenCase || collapsed;
+    collapseBtn.setAttribute('aria-expanded', String(!collapsed));
+    collapseBtn.setAttribute('aria-label', hideLabel);
+    collapseBtn.title = hideLabel;
+  }
+  if (expandBtn) {
+    expandBtn.hidden = !hasOpenCase || !collapsed;
+    expandBtn.setAttribute('aria-expanded', String(!collapsed));
+    expandBtn.setAttribute('aria-label', showLabel);
+    expandBtn.title = showLabel;
+  }
+  const filterBtn = $('case-filter-toggle-btn');
+  if (filterBtn) {
+    const filterLabel = en ? 'Filter and sort' : 'Filtrer et trier';
+    filterBtn.setAttribute('aria-label', filterLabel);
+    filterBtn.title = filterLabel;
+  }
+  if (collapsed) setCasesFilterPopoverOpen(false);
 }
 
 function setCasesListCollapsed(collapsed, { persist = true } = {}) {
@@ -14690,13 +14720,51 @@ function bindDashboardOnce() {
     });
   }
   $('case-search')?.addEventListener('input', listCases);
-  $('case-group')?.addEventListener('change', () => void closeCaseDetail());
-  $('case-sort')?.addEventListener('change', listCases);
-  $('case-urgency-filter')?.addEventListener('change', () => {
-    caseUrgencyFilter = $('case-urgency-filter').value || 'all';
+  $('case-group')?.addEventListener('change', () => {
+    syncCasesFilterBadgeUi();
+    void closeCaseDetail();
+  });
+  $('case-sort')?.addEventListener('change', () => {
+    syncCasesFilterBadgeUi();
     listCases();
   });
+  $('case-urgency-filter')?.addEventListener('change', () => {
+    caseUrgencyFilter = $('case-urgency-filter').value || 'all';
+    syncCasesFilterBadgeUi();
+    listCases();
+  });
+  $('case-filter-toggle-btn')?.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const pop = $('case-filter-popover');
+    setCasesFilterPopoverOpen(Boolean(pop?.hidden));
+  });
+  $('case-filter-done-btn')?.addEventListener('click', () => setCasesFilterPopoverOpen(false));
+  $('case-filter-reset-btn')?.addEventListener('click', () => {
+    const groupChanged = $('case-group') && $('case-group').value !== 'open';
+    if ($('case-group')) $('case-group').value = 'open';
+    if ($('case-urgency-filter')) $('case-urgency-filter').value = 'all';
+    if ($('case-sort')) $('case-sort').value = 'urgency';
+    caseUrgencyFilter = 'all';
+    syncCasesFilterBadgeUi();
+    if (groupChanged) void closeCaseDetail();
+    else listCases();
+  });
+  document.addEventListener('click', (event) => {
+    const pop = $('case-filter-popover');
+    if (!pop || pop.hidden) return;
+    const btn = $('case-filter-toggle-btn');
+    if (pop.contains(event.target) || btn?.contains?.(event.target)) return;
+    setCasesFilterPopoverOpen(false);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && $('case-filter-popover') && !$('case-filter-popover').hidden) {
+      setCasesFilterPopoverOpen(false);
+      $('case-filter-toggle-btn')?.focus?.();
+    }
+  });
+  syncCasesFilterBadgeUi();
   $('case-list-toggle-btn')?.addEventListener('click', toggleCasesListCollapsed);
+  $('case-list-collapse-btn')?.addEventListener('click', toggleCasesListCollapsed);
   syncCasesListCollapsedUi();
   $('case-detail-identity')?.addEventListener('click', toggleCaseDetailMinimized);
   $('case-detail-identity')?.addEventListener('keydown', (event) => {

@@ -279,7 +279,9 @@ try {
     await pharmacy.locator('#complete-confirm-ok').click();
     await pharmacy.locator('#complete-confirm-dialog[open]').waitFor({ state: 'detached' });
     await pharmacy.getByText('Consultation terminée.').waitFor();
+    await pharmacy.locator('#case-filter-toggle-btn').click();
     await pharmacy.locator('#case-group').selectOption('closed');
+    await pharmacy.locator('#case-filter-done-btn').click();
     await pharmacy.locator('#case-list button', { hasText: cbReason }).waitFor();
 
     await page.goto(origin + callback.caseHref);
@@ -295,7 +297,9 @@ try {
     await pharmacy.reload();
     await pharmacy.locator('#dashboard').waitFor();
     await pharmacy.locator('button[data-panel="cases"]').click();
+    await pharmacy.locator('#case-filter-toggle-btn').click();
     await pharmacy.locator('#case-group').selectOption('closed');
+    await pharmacy.locator('#case-filter-done-btn').click();
     await pharmacy.locator('#case-list button', { hasText: cbReason }).first().click();
     await pharmacy.locator('#case-detail').waitFor();
     assert.match(await pharmacy.locator('#case-answers').innerText(), /Sam[\s\S]*Exemple/);

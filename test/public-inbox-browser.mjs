@@ -302,7 +302,9 @@ try {
   await pharm.waitForFunction(() => /Luc ModeHorsLigne/.test(document.getElementById('case-answers')?.innerText ?? ''));
   assert.match(await pharm.locator('#case-answers').innerText(), /Luc ModeHorsLigne/);
   assert.equal(await pharm.locator('#case-list > li').count(), 1, 'open filter shows 1 active case (Nadia is completed)');
+  await pharm.locator('#case-filter-toggle-btn').click();
   await pharm.locator('#case-group').selectOption('all');
+  await pharm.locator('#case-filter-done-btn').click();
   assert.equal(await pharm.locator('#case-list > li').count(), 2, 'all filter shows both Nadia (completed) and Luc (open)');
 
   await pharmCtx.close();

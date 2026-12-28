@@ -1303,6 +1303,8 @@ function applyTableauPage(lang) {
     ['#vault-import-suivis-details p', 'Import your previous follow-up exports from Réclamacie (.json or .csv). Data is converted and protected locally on your pharmacy folder.'],
     ['#vault-import-section .settings-card-eyebrow', 'Local migration'],
     ['#settings-stats-section .settings-card-eyebrow', 'Clinical activity'],
+    ['#case-filter-reset-btn', 'Reset'],
+    ['#case-filter-done-btn', 'Close'],
     ['#claim-dialog .dashboard-topbar h2', 'Add request'],
     ['#settings-qr-dialog .dashboard-topbar h2', 'Posters & QR code'],
   ]) {
@@ -1399,7 +1401,7 @@ function applyTableauPage(lang) {
     ['quick-patient-name', c.quickNamePlaceholder],
     ['quick-ai-note', c.quickAiPlaceholder],
     ['quick-date', 'YYYY-MM-DD'],
-    ['case-search', 'Name, reason, symptom, product, RAMQ…'],
+    ['case-search', 'Search…'],
     ['patients-search', 'Name, phone, RAMQ, PAT-… dossier'],
     ['history-search', 'Name, phone, RAMQ, reason…'],
     ['ai-self-hosted-key', 'Optional — cleared on lock'],

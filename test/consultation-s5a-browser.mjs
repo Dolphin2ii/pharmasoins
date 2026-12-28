@@ -475,8 +475,10 @@ try {
   const railText = await signin.locator('#workflow-progress-list').innerText();
   assert.match(railText, /\bSuivi\b/);
   assert.doesNotMatch(railText, /si requis/);
+  await signin.locator('#case-filter-toggle-btn').click();
   assert.equal((await signin.locator('label[for="case-group"]').innerText()).trim(), 'Filtrer');
   assert.equal(await signin.locator('#case-sort').inputValue(), 'urgency');
+  await signin.locator('#case-filter-done-btn').click();
 
   // Urgent toggle + elapsed timer moved into the case detail context actions (top right), not the tech section.
   assert.equal(await signin.locator('#section-tech-intake #case-urgent-toggle').count(), 0);

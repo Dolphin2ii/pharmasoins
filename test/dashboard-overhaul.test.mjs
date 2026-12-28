@@ -584,8 +584,18 @@ test('dashboard surface exposes the five-step workflow, tabbed collecte, merged 
   inside(pharmSection, aiFooter, '#ai-engine-meta inside #section-pharmacist-eval');
   inside(aiFooter, byId('pharm-ai-judgment-disclaimer'), '#pharm-ai-judgment-disclaimer inside #ai-engine-meta');
   inside(aiFooter, byId('ai-open-settings-btn'), '#ai-open-settings-btn inside #ai-engine-meta');
+  const queueRail = byId('cases-queue-rail');
+  inside(queueRail, byId('case-list-collapse-btn'), '#case-list-collapse-btn inside #cases-queue-rail');
+  assert.ok(tableauHtml.slice(queueRail.innerStart, queueRail.innerEnd).includes('id="case-search"'), '#case-search inside #cases-queue-rail');
+  inside(queueRail, byId('case-filter-toggle-btn'), '#case-filter-toggle-btn inside #cases-queue-rail');
+  inside(queueRail, byId('case-filter-popover'), '#case-filter-popover inside #cases-queue-rail');
+  inside(byId('case-filter-popover'), byId('case-group'), '#case-group inside #case-filter-popover');
+  inside(byId('case-filter-popover'), byId('case-urgency-filter'), '#case-urgency-filter inside #case-filter-popover');
+  inside(byId('case-filter-popover'), byId('case-sort'), '#case-sort inside #case-filter-popover');
+  inside(queueRail, byId('case-list'), '#case-list inside #cases-queue-rail');
   inside(byId('case-detail'), byId('case-list-toggle-btn'), '#case-list-toggle-btn inside #case-detail');
   assert.match(tableauHtml, /id="case-list-toggle-btn"[^>]*aria-controls="case-list"/, '#case-list-toggle-btn controls #case-list');
+  assert.equal(tableauHtml.includes('class="cases-toolbar"'), false, 'full-width .cases-toolbar row removed in favor of compact left rail');
   assert.ok(byId('claimability-detail-dialog'), '#claimability-detail-dialog exists');
 
   // Depersonalized preview modal + printable case sheet live at root dialog/sheet level (no inline #ai-preview-details).

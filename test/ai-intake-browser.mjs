@@ -525,33 +525,51 @@ try {
     singleLineBar: true,
   });
 
-  // Left consultations list panel can be minimized completely for focused consultation width, and restored.
+  // Left consultations rail starts expanded with compact [collapse | search | filter] icons at top;
+  // clicking the rail collapse icon hides the entire rail and reveals the expand icon in #case-detail.
   const beforeCollapse = await staffPage.evaluate(() => ({
-    expanded: document.getElementById('case-list-toggle-btn')?.getAttribute('aria-expanded'),
-    listDisplay: getComputedStyle(document.getElementById('case-list')).display,
+    collapseVisible: !document.getElementById('case-list-collapse-btn')?.hidden,
+    expandHidden: Boolean(document.getElementById('case-list-toggle-btn')?.hidden),
+    expanded: document.getElementById('case-list-collapse-btn')?.getAttribute('aria-expanded'),
+    railDisplay: getComputedStyle(document.getElementById('cases-queue-rail')).display,
     detailWidth: document.getElementById('case-detail')?.getBoundingClientRect().width ?? 0,
   }));
+  assert.equal(beforeCollapse.collapseVisible, true, 'rail collapse icon is visible at top of left panel');
+  assert.equal(beforeCollapse.expandHidden, true, 'detail expand icon stays hidden while left panel is open');
   assert.equal(beforeCollapse.expanded, 'true', 'left consultations list starts expanded');
-  assert.notEqual(beforeCollapse.listDisplay, 'none', 'left consultations list is visible before collapse');
-  await staffPage.locator('#case-list-toggle-btn').click();
+  assert.notEqual(beforeCollapse.railDisplay, 'none', 'left consultations rail is visible before collapse');
+
+  // Filter icon toggles the compact filter/sort popover cleanly inside the left rail.
+  await staffPage.locator('#case-filter-toggle-btn').click();
+  await staffPage.locator('#case-filter-popover').waitFor({ state: 'visible' });
+  await staffPage.locator('#case-filter-done-btn').click();
+  await staffPage.locator('#case-filter-popover').waitFor({ state: 'hidden' });
+
+  await staffPage.locator('#case-list-collapse-btn').click();
   const afterCollapse = await staffPage.evaluate(() => ({
     expanded: document.getElementById('case-list-toggle-btn')?.getAttribute('aria-expanded'),
-    listDisplay: getComputedStyle(document.getElementById('case-list')).display,
+    expandVisible: !document.getElementById('case-list-toggle-btn')?.hidden,
+    railDisplay: getComputedStyle(document.getElementById('cases-queue-rail')).display,
     detailWidth: document.getElementById('case-detail')?.getBoundingClientRect().width ?? 0,
     savedPref: localStorage.getItem('ps_cases_list_collapsed_v1'),
   }));
   assert.equal(afterCollapse.expanded, 'false', 'toggle marks left consultations list collapsed');
-  assert.equal(afterCollapse.listDisplay, 'none', 'left consultations list is hidden when minimized');
+  assert.equal(afterCollapse.expandVisible, true, 'expand icon appears in #case-detail when left panel is hidden');
+  assert.equal(afterCollapse.railDisplay, 'none', 'left consultations rail is hidden when minimized');
   assert.equal(afterCollapse.savedPref, '1', 'collapsed preference persists in localStorage');
   assert.ok(afterCollapse.detailWidth > beforeCollapse.detailWidth + 150, `focused consultation expands wider when list is minimized (${beforeCollapse.detailWidth} -> ${afterCollapse.detailWidth})`);
   await staffPage.locator('#case-list-toggle-btn').click();
   const afterRestore = await staffPage.evaluate(() => ({
-    expanded: document.getElementById('case-list-toggle-btn')?.getAttribute('aria-expanded'),
-    listDisplay: getComputedStyle(document.getElementById('case-list')).display,
+    expanded: document.getElementById('case-list-collapse-btn')?.getAttribute('aria-expanded'),
+    collapseVisible: !document.getElementById('case-list-collapse-btn')?.hidden,
+    expandHidden: Boolean(document.getElementById('case-list-toggle-btn')?.hidden),
+    railDisplay: getComputedStyle(document.getElementById('cases-queue-rail')).display,
     savedPref: localStorage.getItem('ps_cases_list_collapsed_v1'),
   }));
   assert.equal(afterRestore.expanded, 'true', 'toggle restores expanded state');
-  assert.notEqual(afterRestore.listDisplay, 'none', 'left consultations list reappears on un-minimize');
+  assert.equal(afterRestore.collapseVisible, true, 'rail collapse icon reappears');
+  assert.equal(afterRestore.expandHidden, true, 'detail expand icon hides again once rail is restored');
+  assert.notEqual(afterRestore.railDisplay, 'none', 'left consultations rail reappears on un-minimize');
   assert.equal(afterRestore.savedPref, '0', 'restored preference persists in localStorage');
 
   // Merged Intervention pharmacien section keeps Précisions in main column and Claimability/Références side-by-side on desktop.
@@ -780,8 +798,10 @@ try {
   await staffPage.locator('button[data-panel="schedule"]').click();
   await staffPage.locator('button[data-panel="cases"]').click();
   await staffPage.locator('#cases-panel').waitFor({ state: 'visible' });
+  await staffPage.locator('#case-filter-toggle-btn').click();
   await staffPage.locator('#case-group').selectOption('closed');
   await staffPage.locator('#case-group').selectOption('open');
+  await staffPage.locator('#case-filter-done-btn').click();
   await staffPage.locator('#case-list .case-card-btn').first().waitFor({ state: 'visible' });
   const checkCardHoverContrast = async (themeMode) => {
     await staffPage.evaluate((mode) => {
