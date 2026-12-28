@@ -68,7 +68,7 @@ pharmasoins.ca {
   }
   handle @legacy_agent {
     import security_headers_base
-    redir / 302
+    redir * / 302
   }
   redir /intake /formulaire 308
   redir /intake.html /formulaire 308
