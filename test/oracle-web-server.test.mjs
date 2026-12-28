@@ -346,3 +346,37 @@ test('PharmacyVault lifts Cloudflare D1 polling throttles when connected to sove
   });
   vault.lock('done');
 });
+
+test('createPharmasoinsWebServer closeAll drains idle HTTP keep-alive sockets promptly instead of stalling restarts', async (t) => {
+  const dir = tmpDir('ps-oracle-close-');
+  const distDir = path.join(dir, 'dist');
+  fs.mkdirSync(distDir, { recursive: true });
+  fs.writeFileSync(path.join(distDir, 'index.html'), '<!doctype html><title>ok</title>');
+  const instance = createPharmasoinsWebServer({
+    dbPath: path.join(dir, 'vault.sqlite'),
+    blobDir: path.join(dir, 'blobs'),
+    distDir,
+    pruneIntervalMs: 0,
+    env: { NODE_ENV: 'test', QUIET_LOGS: 'true' },
+  });
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  await new Promise((resolve) => instance.server.listen(0, '127.0.0.1', resolve));
+  const { port } = instance.server.address();
+
+  // Hold an idle HTTP/1.1 keep-alive socket open (simulating Caddy upstream pooling).
+  const keepAliveSock = net.createConnection({ host: '127.0.0.1', port });
+  t.after(() => keepAliveSock.destroy());
+  await new Promise((resolve, reject) => {
+    keepAliveSock.once('error', reject);
+    keepAliveSock.once('connect', () => {
+      keepAliveSock.write(`GET /healthz HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nConnection: keep-alive\r\n\r\n`);
+    });
+    keepAliveSock.once('data', () => resolve());
+  });
+
+  const startedAt = Date.now();
+  await instance.closeAll();
+  const elapsedMs = Date.now() - startedAt;
+  assert.ok(elapsedMs < 2000, `expected closeAll() to drain idle keep-alive socket quickly, took ${elapsedMs}ms`);
+});

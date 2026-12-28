@@ -548,7 +548,18 @@ export function createPharmasoinsWebServer({
   const closeAll = async () => {
     if (pruneTimer) clearInterval(pruneTimer);
     wsHub.closeAll();
-    await new Promise((resolve) => server.close(() => resolve()));
+    await new Promise((resolve) => {
+      const forceTimer = setTimeout(() => {
+        server.closeAllConnections?.();
+        resolve();
+      }, 3000);
+      forceTimer.unref?.();
+      server.close(() => {
+        clearTimeout(forceTimer);
+        resolve();
+      });
+      server.closeIdleConnections?.();
+    });
     await Promise.allSettled([...backgroundPromises]);
     d1.close();
   };
