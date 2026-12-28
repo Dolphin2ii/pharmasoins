@@ -584,6 +584,8 @@ test('dashboard surface exposes the five-step workflow, tabbed collecte, merged 
   inside(pharmSection, aiFooter, '#ai-engine-meta inside #section-pharmacist-eval');
   inside(aiFooter, byId('pharm-ai-judgment-disclaimer'), '#pharm-ai-judgment-disclaimer inside #ai-engine-meta');
   inside(aiFooter, byId('ai-open-settings-btn'), '#ai-open-settings-btn inside #ai-engine-meta');
+  inside(byId('case-detail'), byId('case-list-toggle-btn'), '#case-list-toggle-btn inside #case-detail');
+  assert.match(tableauHtml, /id="case-list-toggle-btn"[^>]*aria-controls="case-list"/, '#case-list-toggle-btn controls #case-list');
   assert.ok(byId('claimability-detail-dialog'), '#claimability-detail-dialog exists');
 
   // Depersonalized preview modal + printable case sheet live at root dialog/sheet level (no inline #ai-preview-details).

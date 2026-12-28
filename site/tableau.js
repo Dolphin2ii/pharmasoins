@@ -3817,6 +3817,7 @@ function listCases() {
 
   const detailOpen = Boolean(selected && !$('case-detail')?.hidden);
   $('cases-panel')?.classList?.toggle('has-open-case', detailOpen);
+  syncCasesListCollapsedUi();
 
   for (const item of shown) {
     const row = document.createElement('li');
@@ -8726,6 +8727,49 @@ function syncCaseCompleteButton(reply = selectedCase) {
       || reply.workflowSteps?.follow_up === true),
   );
   bar.hidden = !ready;
+}
+
+const CASES_LIST_COLLAPSED_KEY = 'ps_cases_list_collapsed_v1';
+let casesListCollapsed = (() => {
+  try {
+    return globalThis.localStorage?.getItem(CASES_LIST_COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+})();
+
+function syncCasesListCollapsedUi() {
+  const panelEl = $('cases-panel');
+  const btn = $('case-list-toggle-btn');
+  const labelEl = $('case-list-toggle-label');
+  const hasOpenCase = Boolean(selected && !$('case-detail')?.hidden);
+  const collapsed = Boolean(casesListCollapsed && hasOpenCase);
+  panelEl?.classList?.toggle('is-list-collapsed', collapsed);
+  if (!btn) return;
+  const en = isDashEn();
+  const textLabel = collapsed
+    ? (en ? 'Show list' : 'Afficher la liste')
+    : (en ? 'Hide list' : 'Masquer la liste');
+  const titleLabel = collapsed
+    ? (en ? 'Show consultations list' : 'Afficher la liste des consultations')
+    : (en ? 'Minimize consultations list' : 'Réduire la liste des consultations');
+  btn.setAttribute('aria-expanded', String(!collapsed));
+  btn.setAttribute('aria-label', titleLabel);
+  btn.title = titleLabel;
+  if (labelEl) labelEl.textContent = textLabel;
+  else btn.textContent = textLabel;
+}
+
+function setCasesListCollapsed(collapsed, { persist = true } = {}) {
+  casesListCollapsed = Boolean(collapsed);
+  if (persist) {
+    try { globalThis.localStorage?.setItem(CASES_LIST_COLLAPSED_KEY, casesListCollapsed ? '1' : '0'); } catch { /* ignore */ }
+  }
+  syncCasesListCollapsedUi();
+}
+
+function toggleCasesListCollapsed() {
+  setCasesListCollapsed(!casesListCollapsed, { persist: true });
 }
 
 function setCaseDetailMinimized(minimized) {
@@ -14637,6 +14681,8 @@ function bindDashboardOnce() {
     caseUrgencyFilter = $('case-urgency-filter').value || 'all';
     listCases();
   });
+  $('case-list-toggle-btn')?.addEventListener('click', toggleCasesListCollapsed);
+  syncCasesListCollapsedUi();
   $('case-detail-identity')?.addEventListener('click', toggleCaseDetailMinimized);
   $('case-detail-identity')?.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' || event.key === ' ') {

@@ -525,6 +525,35 @@ try {
     singleLineBar: true,
   });
 
+  // Left consultations list panel can be minimized completely for focused consultation width, and restored.
+  const beforeCollapse = await staffPage.evaluate(() => ({
+    expanded: document.getElementById('case-list-toggle-btn')?.getAttribute('aria-expanded'),
+    listDisplay: getComputedStyle(document.getElementById('case-list')).display,
+    detailWidth: document.getElementById('case-detail')?.getBoundingClientRect().width ?? 0,
+  }));
+  assert.equal(beforeCollapse.expanded, 'true', 'left consultations list starts expanded');
+  assert.notEqual(beforeCollapse.listDisplay, 'none', 'left consultations list is visible before collapse');
+  await staffPage.locator('#case-list-toggle-btn').click();
+  const afterCollapse = await staffPage.evaluate(() => ({
+    expanded: document.getElementById('case-list-toggle-btn')?.getAttribute('aria-expanded'),
+    listDisplay: getComputedStyle(document.getElementById('case-list')).display,
+    detailWidth: document.getElementById('case-detail')?.getBoundingClientRect().width ?? 0,
+    savedPref: localStorage.getItem('ps_cases_list_collapsed_v1'),
+  }));
+  assert.equal(afterCollapse.expanded, 'false', 'toggle marks left consultations list collapsed');
+  assert.equal(afterCollapse.listDisplay, 'none', 'left consultations list is hidden when minimized');
+  assert.equal(afterCollapse.savedPref, '1', 'collapsed preference persists in localStorage');
+  assert.ok(afterCollapse.detailWidth > beforeCollapse.detailWidth + 150, `focused consultation expands wider when list is minimized (${beforeCollapse.detailWidth} -> ${afterCollapse.detailWidth})`);
+  await staffPage.locator('#case-list-toggle-btn').click();
+  const afterRestore = await staffPage.evaluate(() => ({
+    expanded: document.getElementById('case-list-toggle-btn')?.getAttribute('aria-expanded'),
+    listDisplay: getComputedStyle(document.getElementById('case-list')).display,
+    savedPref: localStorage.getItem('ps_cases_list_collapsed_v1'),
+  }));
+  assert.equal(afterRestore.expanded, 'true', 'toggle restores expanded state');
+  assert.notEqual(afterRestore.listDisplay, 'none', 'left consultations list reappears on un-minimize');
+  assert.equal(afterRestore.savedPref, '0', 'restored preference persists in localStorage');
+
   // Merged Intervention pharmacien section keeps Précisions in main column and Claimability/Références side-by-side on desktop.
   await staffPage.locator('#intervention-block').waitFor({ state: 'visible' });
   assert.equal((await staffPage.locator('#intervention-ai-draft-btn').innerText()).trim(), 'Affiner (IA)');

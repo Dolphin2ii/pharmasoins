@@ -705,6 +705,53 @@ html { scroll-padding-top: 72px; }
     pointer-events: none;
   }
 }
+#cases-panel.has-open-case.is-list-collapsed .cases-workspace-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+#cases-panel.has-open-case.is-list-collapsed #case-list {
+  display: none;
+}
+.case-list-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: none;
+  white-space: nowrap;
+  border: 1px solid var(--ps-control-border, var(--ps-border-ui));
+  background: var(--ps-surface);
+  color: var(--ps-ink);
+  border-radius: 8px;
+  font-weight: 600;
+}
+.case-list-toggle-btn:hover,
+.case-list-toggle-btn:focus-visible {
+  border-color: var(--ps-blue-600);
+  background: var(--ps-blue-050);
+  color: var(--ps-blue-700);
+}
+.case-list-toggle-btn[aria-expanded="false"] {
+  border-color: var(--ps-blue-600);
+  background: var(--ps-blue-050);
+  color: var(--ps-blue-700);
+}
+:root[data-theme="dark"] .case-list-toggle-btn[aria-expanded="false"] {
+  background: #17253d;
+  border-color: #60a5fa;
+  color: #dbeafe;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .case-list-toggle-btn[aria-expanded="false"] {
+    background: #17253d;
+    border-color: #60a5fa;
+    color: #dbeafe;
+  }
+}
+.case-list-toggle-icon {
+  flex: none;
+}
+@media print {
+  #case-list-toggle-btn { display: none !important; }
+}
 .case-list { gap: 0.5rem; }
 .case-list li,
 #case-list > li[data-priority-lane] {
@@ -3495,9 +3542,84 @@ dialog.intake-confirm-dialog::backdrop { background: rgba(11, 20, 27, 0.55); }
 }
 .pharm-ai-disclaimer {
   margin: 0;
-  font-size: 0.78rem;
-  line-height: 1.35;
+  font-size: 0.81rem;
+  font-weight: 600;
+  line-height: 1.38;
+  color: #78350f;
+  flex: 1 1 auto;
+}
+#ai-engine-meta.ai-footer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 0.85rem;
+  margin-top: 0.7rem;
+  padding: 0.48rem 0.8rem;
+  border: 1px solid #f59e0b;
+  border-left: 4px solid #b45309;
+  border-radius: 10px;
+  background: #fffbeb;
+  color: #78350f;
+}
+.ai-footer-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.48rem;
   flex: 1 1 18rem;
+  min-width: 0;
+}
+.ai-disclaimer-icon {
+  flex: none;
+  color: #b45309;
+}
+#ai-engine-meta #ai-open-settings-btn {
+  border: 1px solid var(--ps-control-border, #7b8ba1);
+  background: var(--ps-surface, #ffffff);
+  color: var(--ps-blue-700, #1e40af);
+  font-weight: 600;
+}
+#ai-engine-meta #ai-open-settings-btn:hover,
+#ai-engine-meta #ai-open-settings-btn:focus-visible {
+  background: var(--ps-blue-050);
+  border-color: var(--ps-blue-600);
+  color: var(--ps-blue-700);
+}
+:root[data-theme="dark"] #ai-engine-meta.ai-footer-bar {
+  background: #2b2010;
+  border-color: #92621d;
+  border-left-color: #fbbf24;
+  color: #fef3c7;
+}
+:root[data-theme="dark"] #ai-engine-meta .ai-disclaimer-icon {
+  color: #fbbf24;
+}
+:root[data-theme="dark"] #ai-engine-meta .pharm-ai-disclaimer {
+  color: #fef3c7;
+}
+:root[data-theme="dark"] #ai-engine-meta #ai-open-settings-btn {
+  background: var(--ps-surface, #111827);
+  border-color: var(--ps-control-border, #647a99);
+  color: #93c5fd;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] #ai-engine-meta.ai-footer-bar {
+    background: #2b2010;
+    border-color: #92621d;
+    border-left-color: #fbbf24;
+    color: #fef3c7;
+  }
+  :root[data-theme="system"] #ai-engine-meta .ai-disclaimer-icon {
+    color: #fbbf24;
+  }
+  :root[data-theme="system"] #ai-engine-meta .pharm-ai-disclaimer {
+    color: #fef3c7;
+  }
+  :root[data-theme="system"] #ai-engine-meta #ai-open-settings-btn {
+    background: var(--ps-surface, #111827);
+    border-color: var(--ps-control-border, #647a99);
+    color: #93c5fd;
+  }
 }
 dialog.staff-modal.claimability-detail-dialog {
   width: min(36rem, calc(100vw - 1.5rem));
