@@ -50,7 +50,10 @@ export const DON_COPY = Object.freeze({
     amountSuffixMonthly: 'CAD / mois',
     amountSuffixOnce: 'CAD',
     monthlyCancelNote: 'Modifiable ou annulable en tout temps à partir de votre reçu par courriel.',
-    submitLabel: () => 'Donner',
+    submitLabel: (amount, frequency) => {
+      const formatted = formatShortCad(amount, 'fr');
+      return frequency === 'monthly' ? `Donner ${formatted} / mois` : `Donner ${formatted}`;
+    },
     submitting: 'Redirection…',
     errAmount: `Montant invalide : entre ${DONATION_CONFIG.minAmountCad},00 $ et ${DONATION_CONFIG.maxAmountCad} $ CAD.`,
     errUnavailable: `Le paiement par carte n’est pas activé pour le moment. Écrivez-nous à ${DONATION_CONFIG.contactEmail}.`,
@@ -106,7 +109,10 @@ export const DON_COPY = Object.freeze({
     amountSuffixMonthly: 'CAD / mo',
     amountSuffixOnce: 'CAD',
     monthlyCancelNote: 'Modify or cancel anytime from your email receipt.',
-    submitLabel: () => 'Donate',
+    submitLabel: (amount, frequency) => {
+      const formatted = formatShortCad(amount, 'en');
+      return frequency === 'monthly' ? `Donate ${formatted} / mo` : `Donate ${formatted}`;
+    },
     submitting: 'Redirecting…',
     errAmount: `Invalid amount: enter $${DONATION_CONFIG.minAmountCad}.00–$${DONATION_CONFIG.maxAmountCad} CAD.`,
     errUnavailable: `Card checkout is not enabled here yet. Write to us at ${DONATION_CONFIG.contactEmail}.`,

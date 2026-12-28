@@ -11,8 +11,6 @@
   var currentTheme = 'light';
   var currentLang = 'fr';
   var currentTextScale = 'normal';
-  var cachedFrText = new WeakMap();
-  var cachedFrAttr = new WeakMap();
 
   try {
     var storedTheme = window.localStorage.getItem(THEME_KEY);
@@ -47,8 +45,10 @@
 
   function syncThemeButton(btn) {
     if (!btn) return;
-    if (document.getElementById('site-lang-toggle')) {
-      if (currentLang === 'en') {
+    var hasIntakeSelect = Boolean(document.getElementById('lang'));
+    var isEn = currentLang === 'en' || document.documentElement.lang === 'en';
+    if (!hasIntakeSelect) {
+      if (isEn) {
         btn.dataset.labelDark = 'Switch to dark mode';
         btn.dataset.labelLight = 'Switch to light mode';
       } else {
@@ -57,8 +57,8 @@
       }
     }
     var isDark = currentTheme === 'dark';
-    var labelDark = btn.dataset.labelDark || 'Passer au mode sombre';
-    var labelLight = btn.dataset.labelLight || 'Passer au mode clair';
+    var labelDark = btn.dataset.labelDark || (isEn ? 'Switch to dark mode' : 'Passer au mode sombre');
+    var labelLight = btn.dataset.labelLight || (isEn ? 'Switch to light mode' : 'Passer au mode clair');
     var label = isDark ? labelLight : labelDark;
     btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
     btn.setAttribute('aria-label', label);
@@ -91,24 +91,6 @@
     var enSpan = btn.querySelector('[data-lang-opt="en"]');
     if (frSpan) frSpan.classList.toggle('is-active', !isEn);
     if (enSpan) enSpan.classList.toggle('is-active', isEn);
-  }
-
-  function setTextWithCache(el, enText, lang) {
-    if (!el) return;
-    if (!cachedFrText.has(el)) cachedFrText.set(el, el.textContent);
-    el.textContent = lang === 'en' ? enText : cachedFrText.get(el);
-  }
-
-  function setAttrWithCache(el, attr, enValue, lang) {
-    if (!el) return;
-    var map = cachedFrAttr.get(el);
-    if (!map) {
-      map = {};
-      cachedFrAttr.set(el, map);
-    }
-    if (!Object.prototype.hasOwnProperty.call(map, attr)) map[attr] = el.getAttribute(attr);
-    var nextVal = lang === 'en' ? enValue : map[attr];
-    if (nextVal !== null && nextVal !== undefined) el.setAttribute(attr, nextVal);
   }
 
   function purgeExpiredPatientStorage() {

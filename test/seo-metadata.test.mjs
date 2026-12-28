@@ -202,7 +202,7 @@ test('enterprise hero copy and internal compliance docs remain consistent withou
   assert.doesNotMatch(faqHtml, /ni mot de passe obligatoire|ou OneDrive/i, 'faq.html avoids enterprise red-flag copy');
   assert.doesNotMatch(langJs, /no mandatory password|or OneDrive/i, 'site-lang.js avoids enterprise red-flag copy');
   assert.doesNotMatch(condHtml, /NIP à 6 chiffres/i, 'conditions.html removes outdated 6-digit PIN reference');
-  assert.match(condHtml, /code d’accès aléatoire Base32 de 12 caractères/);
+  assert.match(condHtml, /code d’accès aléatoire hybride de 2 mots \+ 5 caractères Base32/);
   assert.match(efvpMd, /local nominative staff registry/i, 'vendor-efvp-checklist reconciles local staff registry');
   assert.doesNotMatch(efvpMd, /no in-app staff login accounts/i, 'vendor-efvp-checklist removes contradiction');
   assert.match(securityMd, /realPatientReady: false/, 'SECURITY.md aligns central-relay status with llms.txt');

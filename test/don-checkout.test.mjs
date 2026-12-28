@@ -35,7 +35,7 @@ test('donation config, Stripe-only monthly-default copy, GNU GPLv3, contact emai
   assert.match(html, /<html lang="fr-CA">/);
   assert.match(html, /styles\.css\?v=20261226-ui1/);
   assert.match(html, /theme\.js\?v=20261225-audit1/);
-  assert.match(html, /don\.js\?v=20261224-fr1/);
+  assert.match(html, /don\.js\?v=20261225-fr1/);
   assert.match(html, /id="site-lang-toggle"/);
   assert.doesNotMatch(html, /don-lang-fr|don-lang-en/);
   assert.doesNotMatch(html, /<script(?![^>]*(?:\bsrc=|type="application\/ld\+json"))/i);
@@ -70,7 +70,7 @@ test('donation config, Stripe-only monthly-default copy, GNU GPLv3, contact emai
   assert.match(html, /<button type="button" id="don-freq-once" class="don-freq-btn" data-frequency="one_time" aria-pressed="false" data-i18n="freqOnce">Don unique<\/button>/);
   assert.ok(html.indexOf('id="don-freq-monthly"') < html.indexOf('id="don-freq-once"'), 'monthly must be listed first');
   assert.match(html, /<span id="don-amount-suffix" aria-hidden="true">CAD \/ mois<\/span>/);
-  assert.match(html, /<button type="button" id="don-stripe-submit" class="don-submit-btn">Donner<\/button>/);
+  assert.match(html, /<button type="button" id="don-stripe-submit" class="don-submit-btn">Donner 10 \$ \/ mois<\/button>/);
   assert.match(html, /<p id="don-monthly-note" class="don-monthly-note" data-i18n="monthlyCancelNote">/);
   assert.doesNotMatch(html, /id="don-monthly-note"[^>]*\bhidden\b/);
 
@@ -127,10 +127,10 @@ test('donation config, Stripe-only monthly-default copy, GNU GPLv3, contact emai
   assert.equal(formatShortCad(10, 'fr'), '10 $');
   assert.equal(formatCad(10, 'en'), '$10 CAD');
   assert.equal(formatCad(10, 'fr'), '10 $ CAD');
-  assert.equal(DON_COPY.fr.submitLabel(10, 'monthly'), 'Donner');
-  assert.equal(DON_COPY.fr.submitLabel(10, 'one_time'), 'Donner');
-  assert.equal(DON_COPY.en.submitLabel(10, 'monthly'), 'Donate');
-  assert.equal(DON_COPY.en.submitLabel(10, 'one_time'), 'Donate');
+  assert.equal(DON_COPY.fr.submitLabel(10, 'monthly'), 'Donner 10 $ / mois');
+  assert.equal(DON_COPY.fr.submitLabel(10, 'one_time'), 'Donner 10 $');
+  assert.equal(DON_COPY.en.submitLabel(10, 'monthly'), 'Donate $10 / mo');
+  assert.equal(DON_COPY.en.submitLabel(10, 'one_time'), 'Donate $10');
   assert.equal(isTrustedStripeRedirect('https://checkout.stripe.com/c/pay/cs_test_123'), true);
   assert.equal(isTrustedStripeRedirect('https://evil.example/'), false);
 });

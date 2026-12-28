@@ -1282,25 +1282,7 @@ input.is-places-loading,
 .field input[aria-busy="true"] {
   cursor: progress;
   border-color: var(--ps-blue-600);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ps-blue-600) 18%, transparent);
-  animation: ps-places-pulse 1.15s ease-in-out infinite;
-}
-@keyframes ps-places-pulse {
-  0%, 100% {
-    border-color: var(--ps-blue-600);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ps-blue-600) 18%, transparent);
-  }
-  50% {
-    border-color: var(--ps-border-ui);
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--ps-blue-600) 10%, transparent);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .address-autocomplete input[aria-busy="true"],
-  input.is-places-loading,
-  .field input[aria-busy="true"] {
-    animation: none;
-  }
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ps-blue-600) 16%, transparent);
 }
 .address-suggestions {
   list-style: none;
@@ -2980,13 +2962,6 @@ button.site-lang-toggle:hover {
   color: var(--ps-warn);
 }
 .sync-pill.is-offline .sync-dot { background: var(--ps-warn); }
-@keyframes ps-sync-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sync-pill.is-syncing .sync-dot { animation: none; }
-}
 
 .vault-gate {
   margin-top: 1rem;
@@ -4908,8 +4883,8 @@ button.ghost.compact-btn.danger-subtle:focus-visible {
 .apercu-trust-note {
   margin: 0.8rem 0 0;
   padding: 0.55rem 0.8rem;
-  border-left: 3px solid var(--ps-teal-600);
-  border-radius: 0 10px 10px 0;
+  border: 1px solid var(--ps-line);
+  border-radius: 10px;
   background: var(--ps-teal-050);
   color: var(--ps-teal-ink);
   font-size: 0.86rem;
@@ -4969,7 +4944,7 @@ ul.address-suggestions li[role="option"][aria-selected="true"] {
   border-left-color: var(--ps-blue-600);
   background: var(--ps-blue-050);
   color: var(--ps-blue-700);
-  outline: none;
+  outline: 2px solid transparent;
 }
 :root[data-theme="dark"] #r-address-suggestions.address-suggestions,
 :root[data-theme="dark"] ul.address-suggestions {
@@ -7906,7 +7881,7 @@ body.consultation-dashboard .dossier-section-followup .stage-step-num {
   border-color: var(--ps-blue-600);
   color: var(--ps-blue-700);
   background: var(--ps-blue-050);
-  outline: none;
+  outline: 2px solid transparent;
 }
 :root[data-theme="dark"] .capture-info-btn:hover,
 :root[data-theme="dark"] .capture-info-btn:focus-visible,

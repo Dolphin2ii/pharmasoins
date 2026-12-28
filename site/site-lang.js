@@ -35,7 +35,7 @@ export const SITE_PAGE_EN = Object.freeze({
     pageDescription: 'Pharmasoins is a free, open-source platform built in Quebec by a community pharmacist to simplify pharmacy consultations.',
     homeAria: 'Pharmasoins, home',
     navAria: 'Main navigation',
-    heroPill: 'Prepare your visit · No account required',
+    heroPill: 'Prepare your visit without an account',
     heroTitleTop: 'Pharmacy care,',
     heroTitleAccent: 'adapted to your needs.',
     heroLede: 'Explain your symptoms calmly on your phone before coming to the counter, then show your QR code to the pharmacist — a free, open-source Quebec platform in 8 languages.',

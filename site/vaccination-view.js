@@ -2335,36 +2335,44 @@ export function mountVaccinationView(root, { api, getRole, isVisible, beforeRest
   }
 
   function validatePatientRecord(record, { appointment = false } = {}) {
-    if (appointment && (!record.date || !record.time)) return isVaccEn() ? 'Date and time are required.' : 'Date et heure sont requises.';
-    if (!record.name || !record.phone) return 'Nom et téléphone sont requis.';
-    if (!/^[A-Z]{4}\d{8}$/.test(record.ramq.replace(/[^A-Z0-9]/g, '').toUpperCase())) return 'Entrez un RAMQ valide: 4 lettres et 8 chiffres.';
-    if (record.birthDate && !ageOnDate(record.birthDate)) return 'Entrez une date de naissance valide.';
-    if (!Object.values(record.vaccines).some(Boolean)) return 'Choisissez au moins un vaccin.';
-    if (record.vaccines.other && !record.otherVaccine) return 'Précisez le vaccin Autre.';
-    if (['grippe', 'covid', 'pneumonie', 'zona', 'vrs'].some((vaccine) => record.vaccines[vaccine]) && !record.birthDate) {
-      return 'Date de naissance requise pour déterminer la gratuité.';
+    const en = isVaccEn();
+    if (appointment && (!record.date || !record.time)) return en ? 'Date and time are required.' : 'Date et heure sont requises.';
+    if (!record.name || !record.phone) return en ? 'Name and phone number are required.' : 'Nom et téléphone sont requis.';
+    if (!/^[A-Z]{4}\d{8}$/.test(record.ramq.replace(/[^A-Z0-9]/g, '').toUpperCase())) {
+      return en ? 'Enter a valid RAMQ number: 4 letters and 8 digits.' : 'Entrez un RAMQ valide: 4 lettres et 8 chiffres.';
     }
-    if (record.vaccines.grippe && !record.vaccineDetails.grippeProduct) return 'Choisissez Fluad, Fluviral ou Fluzone.';
+    if (record.birthDate && !ageOnDate(record.birthDate)) return en ? 'Enter a valid date of birth.' : 'Entrez une date de naissance valide.';
+    if (!Object.values(record.vaccines).some(Boolean)) return en ? 'Select at least one vaccine.' : 'Choisissez au moins un vaccin.';
+    if (record.vaccines.other && !record.otherVaccine) return en ? 'Specify the other vaccine.' : 'Précisez le vaccin Autre.';
+    if (['grippe', 'covid', 'pneumonie', 'zona', 'vrs'].some((vaccine) => record.vaccines[vaccine]) && !record.birthDate) {
+      return en ? 'Date of birth is required to determine public coverage.' : 'Date de naissance requise pour déterminer la gratuité.';
+    }
+    if (record.vaccines.grippe && !record.vaccineDetails.grippeProduct) return en ? 'Choose Fluad, Fluviral, or Fluzone.' : 'Choisissez Fluad, Fluviral ou Fluzone.';
     if (record.vaccines.pneumonie && ageOnDate(record.birthDate)?.years >= 65 && !record.vaccineDetails.pneumoniaDoseAfter65) {
-      return 'Indiquez si une dose contre la pneumonie a été reçue depuis 65 ans.';
+      return en ? 'Indicate whether a pneumonia vaccine dose was received since age 65.' : 'Indiquez si une dose contre la pneumonie a été reçue depuis 65 ans.';
     }
     return '';
   }
 
   function validateForm(appointment) {
+    const en = isVaccEn();
     const patientError = validatePatientRecord(appointment, { appointment: true });
     if (patientError) return patientError;
-    if (appointment.callNumber && !['present', 'vaccine'].includes(appointment.status)) return 'Cliquez Présent avant d’entrer le numéro.';
+    if (appointment.callNumber && !['present', 'vaccine'].includes(appointment.status)) {
+      return en ? 'Mark patient as Present before assigning a call number.' : 'Cliquez Présent avant d’entrer le numéro.';
+    }
     const taken = appointment.callNumber && callNumberTaken(appointment.date, appointment.callNumber, appointment.id);
-    if (taken) return `Le numéro ${appointment.callNumber} est déjà utilisé par ${taken.name}.`;
+    if (taken) {
+      return en ? `Number ${appointment.callNumber} is already assigned to ${taken.name}.` : `Le numéro ${appointment.callNumber} est déjà utilisé par ${taken.name}.`;
+    }
     const current = appointments.find((item) => item.id === appointment.id);
     const unchanged = current && current.date === appointment.date && current.time === appointment.time;
     if (!unchanged && !clinicSlotTimes(appointment.date).includes(appointment.time)) {
-      return 'Choisissez un créneau disponible pendant les heures de vaccination.';
+      return en ? 'Choose an available slot during vaccination hours.' : 'Choisissez un créneau disponible pendant les heures de vaccination.';
     }
     if ((!unchanged || current?.status === 'annule') && appointment.status !== 'annule'
       && activeSlotAppointments(appointment.date, appointment.time).some((item) => item.id !== appointment.id)) {
-      return 'Ce créneau est déjà pris. Choisissez une autre heure.';
+      return en ? 'This time slot is already booked. Choose another time.' : 'Ce créneau est déjà pris. Choisissez une autre heure.';
     }
     return '';
   }
@@ -2906,6 +2914,27 @@ export function mountVaccinationView(root, { api, getRole, isVisible, beforeRest
       setLabel('vacc-birthDate', en ? 'Date of birth' : 'Date de naissance');
       setLabel('vacc-appointmentDate', en ? 'Date' : 'Date');
       setLabel('vacc-appointmentTime', en ? 'Available time' : 'Heure disponible');
+      setLabel('vacc-status', en ? 'Status' : 'Statut');
+      setLabel('vacc-notes', en ? 'Notes' : 'Notes');
+      set('#vacc-btnSave', en ? 'Save' : 'Sauvegarder');
+      set('#vacc-btnDelete', en ? 'Delete' : 'Supprimer');
+      set('#vacc-btnReturnToInterest', en ? 'Return to waitlist' : 'Retour liste');
+      set('#vacc-btnCloneAppointment', en ? 'Duplicate' : 'Cloner');
+      set('#vacc-btnNewInterestFromAppointment', en ? 'Add to waitlist' : 'Ajouter à la liste');
+      set('#vacc-btnPreImmunization', en ? 'Pre-immunization' : 'Pré-immunisation');
+      set('#vacc-btnInterestPreImmunization', en ? 'Pre-immunization' : 'Pré-immunisation');
+      const interestBtn = $('#vacc-btnOpenInterests');
+      if (interestBtn) {
+        const t = [...interestBtn.childNodes].find((n) => n.nodeType === 3 && n.nodeValue.trim());
+        if (t) t.nodeValue = en ? 'Waitlist ' : 'Liste d’attente ';
+      }
+      set('#vacc-btnNew', en ? '+ New appointment' : '+ Nouveau rendez-vous');
+      set('#vacc-btnStats', en ? 'Statistics' : 'Statistiques');
+      set('#vacc-btnSettings', en ? 'Settings & backup' : 'Paramètres et sauvegarde');
+      set('#vacc-scheduleInterestTitle', en ? 'Choose a time slot' : 'Choisir un créneau');
+      set('#vacc-btnCancelScheduleInterest', en ? 'Cancel' : 'Annuler');
+      set('#vacc-btnCancelInterest', en ? 'Cancel' : 'Annuler');
+      set('#vacc-btnCancelClinical', en ? 'Cancel' : 'Annuler');
       for (const selId of ['#vacc-statusFilter', '#vacc-status']) {
         const sel = $(selId);
         if (!sel) continue;

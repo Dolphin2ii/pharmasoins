@@ -284,14 +284,31 @@ export function mountLabChatView(container, options = {}) {
     return null;
   }
 
+  function isChatEn() {
+    return window.pharmasoinsSiteLang?.get?.() === 'en' || document.documentElement?.lang === 'en';
+  }
+
+  function applyChatLang() {
+    const en = isChatEn();
+    const set = (id, txt) => { const n = container.querySelector(`#${id}`); if (n) n.textContent = txt; };
+    set('chat-panel-title', en ? 'Team chat' : 'Clavardage');
+    set('chat-rename-tab-save', en ? 'Save' : 'Enregistrer');
+    set('chat-rename-tab-cancel', en ? 'Cancel' : 'Annuler');
+    set('chat-empty-state', en ? 'No messages in this tab yet.' : 'Aucun message dans cet onglet pour le moment.');
+    set('chat-archived-notice-text', en ? 'This tab is archived. Restore it to write a new message.' : 'Cet onglet est archivé. Restaurez-le pour écrire un nouveau message.');
+    set('chat-restore-inline-btn', en ? 'Restore' : 'Restaurer');
+    set('chat-identity-lead', en ? 'Who is writing on this workstation? Choose your name before sending a message (role optional).' : 'Qui écrit sur ce poste ? Choisissez votre nom avant d’envoyer un message (rôle facultatif).');
+  }
+
   function buildSkeleton() {
+    const en = isChatEn();
     container.replaceChildren();
     const layout = el('div', 'chat-layout');
 
     // Left sidebar
     const sidebar = el('aside', 'chat-sidebar');
     const sideHead = el('div', 'chat-sidebar-head');
-    const title = el('h2', '', 'Clavardage');
+    const title = el('h2', '', en ? 'Team chat' : 'Clavardage');
     title.id = 'chat-panel-title';
     const subtitle = el('p', 'small muted chat-subtitle', 'Messagerie interne du laboratoire · dossier chiffré local');
     subtitle.id = 'chat-panel-subtitle';
@@ -420,10 +437,10 @@ export function mountLabChatView(container, options = {}) {
     renameInput.id = 'chat-rename-tab-input';
     renameInput.maxLength = 80;
     renameInput.autocomplete = 'off';
-    const renameSave = el('button', 'primary compact-btn', 'Enregistrer');
+    const renameSave = el('button', 'primary compact-btn', en ? 'Save' : 'Enregistrer');
     renameSave.type = 'submit';
     renameSave.id = 'chat-rename-tab-save';
-    const renameCancel = el('button', 'secondary compact-btn', 'Annuler');
+    const renameCancel = el('button', 'secondary compact-btn', en ? 'Cancel' : 'Annuler');
     renameCancel.type = 'button';
     renameCancel.id = 'chat-rename-tab-cancel';
     renameForm.append(renameInput, renameSave, renameCancel);
@@ -437,16 +454,16 @@ export function mountLabChatView(container, options = {}) {
     messagesList.setAttribute('role', 'log');
     messagesList.setAttribute('aria-live', 'polite');
 
-    const emptyState = el('p', 'small muted chat-empty-state', 'Aucun message dans cet onglet pour le moment.');
+    const emptyState = el('p', 'small muted chat-empty-state', en ? 'No messages in this tab yet.' : 'Aucun message dans cet onglet pour le moment.');
     emptyState.id = 'chat-empty-state';
     emptyState.hidden = true;
 
     const archivedNotice = el('div', 'chat-archived-notice');
     archivedNotice.id = 'chat-archived-notice';
     archivedNotice.hidden = true;
-    const archivedMsg = el('span', 'small', 'Cet onglet est archivé. Restaurez-le pour écrire un nouveau message.');
+    const archivedMsg = el('span', 'small', en ? 'This tab is archived. Restore it to write a new message.' : 'Cet onglet est archivé. Restaurez-le pour écrire un nouveau message.');
     archivedMsg.id = 'chat-archived-notice-text';
-    const restoreInlineBtn = el('button', 'secondary compact-btn', 'Restaurer');
+    const restoreInlineBtn = el('button', 'secondary compact-btn', en ? 'Restore' : 'Restaurer');
     restoreInlineBtn.type = 'button';
     restoreInlineBtn.id = 'chat-restore-inline-btn';
     archivedNotice.append(archivedMsg, restoreInlineBtn);
@@ -454,19 +471,19 @@ export function mountLabChatView(container, options = {}) {
     // Sender quick-swap pill bar directly above composer
     const senderBar = el('div', 'chat-sender-bar');
     senderBar.id = 'chat-sender-bar';
-    const activeChip = el('span', 'chat-active-sender-chip', 'Envoi : non défini');
+    const activeChip = el('span', 'chat-active-sender-chip', en ? 'Sender: not set' : 'Envoi : non défini');
     activeChip.id = 'chat-active-sender-chip';
     const senderPills = el('div', 'chat-sender-pills');
     senderPills.id = 'chat-sender-pills';
     senderPills.setAttribute('role', 'group');
-    senderPills.setAttribute('aria-label', 'Changer rapidement d’expéditeur');
+    senderPills.setAttribute('aria-label', en ? 'Quick-switch sender' : 'Changer rapidement d’expéditeur');
     senderBar.append(activeChip, senderPills);
 
     // First-use name prompt / quick-add form
     const identityForm = el('form', 'chat-identity-prompt');
     identityForm.id = 'chat-identity-prompt';
     identityForm.hidden = true;
-    const idLead = el('p', 'small chat-identity-lead', 'Qui écrit sur ce poste ? Choisissez votre nom avant d’envoyer un message (rôle facultatif).');
+    const idLead = el('p', 'small chat-identity-lead', en ? 'Who is writing on this workstation? Choose your name before sending a message (role optional).' : 'Qui écrit sur ce poste ? Choisissez votre nom avant d’envoyer un message (rôle facultatif).');
     idLead.id = 'chat-identity-lead';
     const idRow = el('div', 'chat-identity-row');
     const idName = el('input', '');
@@ -1586,6 +1603,7 @@ export function mountLabChatView(container, options = {}) {
 
   buildSkeleton();
   window.addEventListener('pharmasoins:langchange', () => {
+    applyChatLang();
     render();
   });
 

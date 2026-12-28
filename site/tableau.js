@@ -1500,25 +1500,6 @@ function syncByokSettingsUi({ syncEmailInputs = true, syncSmsInputs = true } = {
   }
   prefillCqlHelperFieldsFromProfile();
 
-  if ($('byok-local-enabled')) $('byok-local-enabled').checked = byok.localEnabled;
-  if ($('byok-local-endpoint') && document.activeElement !== $('byok-local-endpoint')) {
-    $('byok-local-endpoint').value = byok.localEndpoint || LOCAL_BYOK_DEFAULT_ENDPOINT;
-  }
-  if ($('byok-local-model') && document.activeElement !== $('byok-local-model')) {
-    $('byok-local-model').value = byok.localModel || '';
-  }
-  if ($('byok-local-key') && document.activeElement !== $('byok-local-key')) {
-    $('byok-local-key').value = byok.localApiKey || '';
-  }
-  const localBadge = $('byok-local-summary-badge');
-  if (localBadge) {
-    const active = Boolean(byok.localEnabled && byok.localEndpoint && byok.localModel);
-    localBadge.textContent = active
-      ? (en ? 'Active · Offline' : 'Actif · Hors ligne')
-      : (en ? 'Disabled' : 'Désactivé');
-    localBadge.className = `ai-route-badge ${active ? 'is-active' : 'is-standby'}`;
-  }
-
   if ($('byok-telnyx-enabled')) $('byok-telnyx-enabled').checked = byok.telnyxEnabled;
   if ($('byok-telnyx-key') && document.activeElement !== $('byok-telnyx-key')) $('byok-telnyx-key').value = byok.telnyxApiKey;
   if ($('byok-telnyx-from') && document.activeElement !== $('byok-telnyx-from')) $('byok-telnyx-from').value = byok.telnyxFromNumber;
@@ -3073,6 +3054,15 @@ function panel(name, { sync = true } = {}) {
   for (const button of document.querySelectorAll('[data-panel]')) {
     button.setAttribute('aria-pressed', String(button.dataset.panel === name));
   }
+  try {
+    const curHash = String(window.location?.hash || '');
+    if (!curHash || curHash === '#' || curHash.startsWith('#panel=')) {
+      const targetHash = `#panel=${encodeURIComponent(name)}`;
+      if (curHash !== targetHash && typeof window.history?.replaceState === 'function') {
+        window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${targetHash}`);
+      }
+    }
+  } catch { /* ignore in non-browser/restricted contexts */ }
   if (name === 'cases') clearCasesBadge();
   if (sync && (name === 'cases' || name === 'schedule' || name === 'chat') && activeVault && !activeVault.locked) {
     const isCloudAdapter = activeVault.adapter?.kind === 'hybrid' || activeVault.adapter?.kind === 'remote';
@@ -18403,7 +18393,9 @@ function bindDashboardOnce() {
         return text('ai-settings-message', `Connexion réussie (${label}${res.latencyMs ? ` · ${res.latencyMs} ms` : ''}).`);
       }
       const outage = aiCanadaFailureMessage(resp.status, res);
-      return text('ai-settings-message', outage || `Test échoué (${res?.code || 'ai-unavailable'}). Vérifiez la configuration CQL Canada (direct.api.cql.ca).`);
+      return text('ai-settings-message', outage || (isDashEn()
+        ? `Test failed (${res?.code || 'ai-unavailable'}). Check your CQL Canada configuration (direct.api.cql.ca).`
+        : `Test échoué (${res?.code || 'ai-unavailable'}). Vérifiez la configuration CQL Canada (direct.api.cql.ca).`));
     } catch {
       return text('ai-settings-message', 'Service IA inaccessible depuis ce poste.');
     }
@@ -18528,49 +18520,14 @@ function bindDashboardOnce() {
       $('ai-self-hosted-model').value = res.models[0];
     }
     updateSelfHostedEndpointUi();
+    const en = isDashEn();
     text('ai-self-hosted-test-result', res.models.length
-      ? `${res.models.length} modèle(s) détecté(s) : ${res.models.slice(0, 6).join(', ')}${res.models.length > 6 ? '…' : ''}.`
-      : 'Serveur local joignable, mais aucun modèle retourné.');
-  });
-  $('byok-local-save-btn')?.addEventListener('click', async () => {
-    const enabled = Boolean($('byok-local-enabled')?.checked);
-    const endpoint = String($('byok-local-endpoint')?.value ?? '').trim() || LOCAL_BYOK_DEFAULT_ENDPOINT;
-    const model = String($('byok-local-model')?.value ?? '').trim();
-    const apiKey = String($('byok-local-key')?.value ?? '').trim();
-    if (classifyByokEndpoint(endpoint, { allowCustom: false, allowLocal: true }) !== 'local') {
-      return text('byok-local-status', 'URL refusée : utilisez uniquement http://localhost:<port>/v1 ou http://127.0.0.1:<port>/v1.');
-    }
-    if (enabled && !model) {
-      return text('byok-local-status', 'Indiquez un nom de modèle local (ex. llama3.2) avant d’activer.');
-    }
-    await persistByokPatch({
-      localEnabled: enabled,
-      ...(enabled ? { cqlEnabled: false } : {}),
-      localEndpoint: endpoint,
-      localModel: model,
-      localApiKey: apiKey,
-    });
-    text('byok-local-status', enabled
-      ? (isDashEn()
-        ? `Local AI enabled — 100% offline on ${endpoint} (${model}).`
-        : `IA locale activée — 100 % hors ligne sur ${endpoint} (${model}).`)
-      : (isDashEn()
-        ? 'Local AI settings saved (disabled).'
-        : 'Configuration IA locale enregistrée (désactivée).'));
-  });
-  $('byok-local-test-btn')?.addEventListener('click', async () => {
-    const cfg = normalizeByokConfig({
-      localEnabled: true,
-      localEndpoint: String($('byok-local-endpoint')?.value ?? '').trim() || LOCAL_BYOK_DEFAULT_ENDPOINT,
-      localModel: String($('byok-local-model')?.value ?? '').trim(),
-      localApiKey: String($('byok-local-key')?.value ?? '').trim(),
-    });
-    text('byok-local-status', 'Test de connexion locale (Ollama / LM Studio)…');
-    const res = await testLocalByokConnection(cfg);
-    if (res.ok && res.model && $('byok-local-model') && !$('byok-local-model').value.trim()) {
-      $('byok-local-model').value = res.model;
-    }
-    text('byok-local-status', res.messageFr);
+      ? (en
+        ? `${res.models.length} model(s) detected: ${res.models.slice(0, 6).join(', ')}${res.models.length > 6 ? '…' : ''}.`
+        : `${res.models.length} modèle(s) détecté(s) : ${res.models.slice(0, 6).join(', ')}${res.models.length > 6 ? '…' : ''}.`)
+      : (en
+        ? 'Local server reachable, but no models returned.'
+        : 'Serveur local joignable, mais aucun modèle retourné.'));
   });
   // Settings overview strip navigation chips.
   for (const chip of document.querySelectorAll?.('#settings-overview-strip [data-overview-tab]') ?? []) {
