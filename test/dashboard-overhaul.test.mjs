@@ -392,6 +392,7 @@ test('dashboard surface exposes the five-step workflow, tabbed collecte, merged 
   const WORKFLOW_STEPS = ['patient_form', 'tech_confirmed', 'intervention', 'follow_up', 'completed'];
   const tableauHtml = fs.readFileSync(new URL('../site/tableau.html', import.meta.url), 'utf8');
   const tableauJs = fs.readFileSync(new URL('../site/tableau.js', import.meta.url), 'utf8');
+  const tableauConstantsJs = fs.readFileSync(new URL('../site/tableau-constants.js', import.meta.url), 'utf8');
   const vaultJs = fs.readFileSync(new URL('../site/pharmacy-vault.js', import.meta.url), 'utf8');
 
   const progressSteps = (source) => {
@@ -401,7 +402,7 @@ test('dashboard surface exposes the five-step workflow, tabbed collecte, merged 
     assert.ok(end > start, 'PROGRESS_STEPS close');
     return [...source.slice(start, end).matchAll(/id:\s*'([^']+)'/g)].map((match) => match[1]);
   };
-  assert.deepEqual(progressSteps(tableauJs), WORKFLOW_STEPS);
+  assert.deepEqual(progressSteps(tableauConstantsJs), WORKFLOW_STEPS);
   assert.deepEqual(progressSteps(vaultJs), WORKFLOW_STEPS);
 
   // Resolve an element's character range from the marker index so containment and ordering
@@ -659,7 +660,9 @@ test('dashboard surface exposes the five-step workflow, tabbed collecte, merged 
     assert.equal(tableauJs.includes(`'${id}'`), false, `tableau.js must not reference #${id}`);
   }
   const consultationDisplayJs = fs.readFileSync(new URL('../site/consultation-display.js', import.meta.url), 'utf8');
-  const intakeCss = fs.readFileSync(new URL('../site/intake.css', import.meta.url), 'utf8');
+  const intakeCss = ['tokens.css', 'intake.css', 'tableau.css']
+    .map((f) => fs.readFileSync(new URL(`../site/${f}`, import.meta.url), 'utf8'))
+    .join('\n');
   for (const [name, src] of Object.entries({
     'tableau.html': tableauHtml,
     'tableau.js': tableauJs,
@@ -808,7 +811,9 @@ test('Wave 2B: zero innerHTML in site JS, reset recovery link, dead DOM pruning,
   const connexionHtml = fs.readFileSync(new URL('../site/connexion.html', import.meta.url), 'utf8');
   const connexionJs = fs.readFileSync(new URL('../site/connexion.js', import.meta.url), 'utf8');
   const siteLangJs = fs.readFileSync(new URL('../site/site-lang.js', import.meta.url), 'utf8');
-  const intakeCss = fs.readFileSync(new URL('../site/intake.css', import.meta.url), 'utf8');
+  const intakeCss = ['tokens.css', 'intake.css', 'tableau.css']
+    .map((f) => fs.readFileSync(new URL(`../site/${f}`, import.meta.url), 'utf8'))
+    .join('\n');
 
   assert.match(tableauHtml, /<template id="vacc-workspace-template">/);
   assert.match(tableauHtml, /id="vault-create-law25-notice"/);
@@ -876,7 +881,7 @@ test('Wave 3B hygiene: copy, print CSS, ARIA controls, language fallbacks and UR
   const tableauHtml = readSite('tableau.html');
   const tableauJs = readSite('tableau.js');
   const vaccJs = readSite('vaccination-view.js');
-  const intakeCss = readSite('intake.css');
+  const intakeCss = `${readSite('tokens.css')}\n${readSite('intake.css')}\n${readSite('tableau.css')}`;
   const formHtml = readSite('formulaire.html');
   const remiseHtml = readSite('remise.html');
   const remiseJs = readSite('remise.js');
@@ -1072,7 +1077,7 @@ test('backup reminder banner is compact and supports persistent Don’t show aga
   const tableauHtml = readSite('tableau.html');
   const tableauJs = readSite('tableau.js');
   const siteLangJs = readSite('site-lang.js');
-  const intakeCss = readSite('intake.css');
+  const intakeCss = `${readSite('tokens.css')}\n${readSite('intake.css')}\n${readSite('tableau.css')}`;
 
   assert.match(tableauHtml, /id="vault-reminder-never"[^>]*>Ne plus afficher<\/button>/);
   assert.match(siteLangJs, /\['vault-reminder-never',\s*'Don’t show again'\]/);
@@ -1119,7 +1124,7 @@ test('remote login gate hides local folder prompts and keeps remote-only copy wi
   const readSite = (name) => fs.readFileSync(new URL(`../site/${name}`, import.meta.url), 'utf8');
   const tableauHtml = readSite('tableau.html');
   const tableauJs = readSite('tableau.js');
-  const intakeCss = readSite('intake.css');
+  const intakeCss = `${readSite('tokens.css')}\n${readSite('intake.css')}\n${readSite('tableau.css')}`;
 
   for (const id of [
     'vault-opening-card',
@@ -1167,7 +1172,7 @@ test('expanded Horaire calendar views, Paramètres AI routing cards, and ZDR com
   const read = (rel) => fs.readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
   const tableauHtml = read('site/tableau.html');
   const tableauJs = read('site/tableau.js');
-  const intakeCss = read('site/intake.css');
+  const intakeCss = `${read('site/tokens.css')}\n${read('site/intake.css')}\n${read('site/tableau.css')}`;
   const siteLangJs = read('site/site-lang.js');
 
   for (const id of [
@@ -1229,7 +1234,7 @@ test('remote switch-pharmacy controls, compact month pills, and scoped schedule 
   const tableauHtml = readSite('tableau.html');
   const connexionHtml = readSite('connexion.html');
   const tableauJs = readSite('tableau.js');
-  const intakeCss = readSite('intake.css');
+  const intakeCss = `${readSite('tokens.css')}\n${readSite('intake.css')}\n${readSite('tableau.css')}`;
 
   for (const id of [
     'vault-remote-gate-switch',

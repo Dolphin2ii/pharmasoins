@@ -33,7 +33,7 @@ test.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
 test('the static build produces every public page and generated module', () => {
   for (const file of [
-    'index.html', 'formulaire.html', 'intake.js', 'intake.css', 'date-input.js', 'connexion.html', 'staff-discovery.js',
+    'index.html', 'formulaire.html', 'intake.js', 'tokens.css', 'intake.css', 'tableau.css', 'tableau-constants.js', 'tableau-schedule-utils.js', 'tableau-donate-modal.js', 'date-input.js', 'connexion.html', 'staff-discovery.js',
     'inscription.html', 'register.js', 'invitation.html', 'invite-central.js', 'documents.html', 'llms.txt', 'manifest.webmanifest', 'pro-lightbox.js',
     'demo-origin.html', 'demo-origin.css', 'remise.html', 'remise.js', 'consultation-handoff.js', 'don.html', 'don.js', 'commentaires.html', 'commentaires.js', 'site-lang.js', 'contrat-art77.html', '_redirects',
     'robots.txt', 'sitemap.xml', '404.html', '_headers',
@@ -214,7 +214,7 @@ test('the build ships crawl assets and a real 404 without inline code', () => {
   assert.match(notFound, /<h1[^>]*>Page introuvable\.<\/h1>/);
   assert.match(notFound, /href="\/">/);
   assert.match(notFound, /href="\/patient">/);
-  assert.match(notFound, /styles\.css\?v=20261226-ui1/);
+  assert.match(notFound, /styles\.css\?v=20261228-w3/);
   assert.match(notFound, /theme\.js\?v=20261225-audit1/);
   assert.doesNotMatch(notFound, /<style\b|<script(?![^>]*\bsrc=)/i);
   assert.doesNotMatch(notFound, /\son[a-z]+=/i);

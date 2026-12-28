@@ -1,0 +1,182 @@
+/* ============================================================================
+   PHARMASOINS — CANONICAL CLINICAL PRECISION DESIGN TOKENS (LIGHT & DARK)
+   Single source of truth shared across /formulaire, /connexion, /remise,
+   /suivi, /conditions, /inscription, and /tableau.
+   ============================================================================ */
+:root {
+  --ps-canvas: #f8fafc;
+  --ps-surface: #ffffff;
+  --ps-surface-2: #f1f5f9;
+  --ps-ink: #0f172a;
+  --ps-body: #3d5063;
+  --ps-muted: #475569;
+  --ps-line: #e2e8f0;
+  --ps-line-strong: #cbd5e1;
+  --ps-border-ui: #6f7f95;
+  --ps-control-border: #7b8ba1;
+  --ps-blue-600: #1d4ed8;
+  --ps-blue-700: #1e40af;
+  --ps-blue-050: #eff6ff;
+  --ps-teal-600: #0f766e;
+  --ps-teal-050: #f0fdfa;
+  --ps-teal-ink: #0b6658;
+  --ps-warn: #8a5a00;
+  --ps-warn-bg: #fff6e5;
+  --ps-danger: #b91c1c;
+  --ps-danger-bg: #fef2f2;
+  --ps-orange: #c2410c;
+  --ps-orange-bg: #fff7ed;
+  --ps-yellow: #a16207;
+  --ps-yellow-bg: #fefce8;
+  --ps-green: #15803d;
+  --ps-green-bg: #f0fdf4;
+  --ps-radius: 12px;
+  --ps-radius-field: 10px;
+  --ps-shadow: 0 1px 2px rgba(20, 36, 58, 0.06), 0 8px 24px rgba(20, 36, 58, 0.06);
+
+  /* Semantic aliases */
+  --bg: #f8fafc;
+  --canvas: var(--ps-canvas);
+  --surface: #ffffff;
+  --paper: #ffffff;
+  --ink: #0f172a;
+  --muted: #475569;
+  --line: #e2e8f0;
+  --accent: #1d4ed8;
+  --accent-hover: #1e40af;
+  --accent-soft: #eff6ff;
+  --accent-ink: #ffffff;
+  --danger: var(--ps-danger);
+  --danger-soft: var(--ps-danger-bg);
+  --warn-border: #d8b56c;
+  --warn-bg: var(--ps-warn-bg);
+  --shadow: var(--ps-shadow);
+  --radius: var(--ps-radius);
+  --radius-lg: 16px;
+  font-size: 17px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ps-canvas: #0b0f17;
+  --ps-surface: #111827;
+  --ps-surface-2: #192231;
+  --ps-ink: #f1f5f9;
+  --ps-body: #c7d4e1;
+  --ps-muted: #94a3b8;
+  --ps-line: #233044;
+  --ps-line-strong: #33455f;
+  --ps-border-ui: #8ea1bb;
+  --ps-control-border: #647a99;
+  --ps-blue-600: #3b82f6;
+  --ps-blue-700: #93c5fd;
+  --ps-blue-050: rgba(59, 130, 246, 0.14);
+  --ps-teal-600: #14b8a6;
+  --ps-teal-050: rgba(20, 184, 166, 0.14);
+  --ps-teal-ink: #8be0d8;
+  --ps-warn: #f0c978;
+  --ps-warn-bg: #3a3219;
+  --ps-danger: #f87171;
+  --ps-danger-bg: #3b1818;
+  --ps-orange: #fb923c;
+  --ps-orange-bg: #3b2112;
+  --ps-yellow: #facc15;
+  --ps-yellow-bg: #362c12;
+  --ps-green: #4ade80;
+  --ps-green-bg: #133321;
+
+  --bg: #0b0f17;
+  --canvas: #0b0f17;
+  --surface: #111827;
+  --paper: #111827;
+  --ink: #f1f5f9;
+  --muted: #94a3b8;
+  --line: #233044;
+  --accent: #3b82f6;
+  --accent-hover: #60a5fa;
+  --accent-soft: rgba(59, 130, 246, 0.14);
+  --accent-ink: #0b1524;
+  --danger: #ffb4a2;
+  --danger-soft: #3a2321;
+  --warn-border: #6b5a2b;
+  --warn-bg: #332b16;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    color-scheme: dark;
+    --ps-canvas: #0b0f17;
+    --ps-surface: #111827;
+    --ps-surface-2: #192231;
+    --ps-ink: #f1f5f9;
+    --ps-body: #c7d4e1;
+    --ps-muted: #94a3b8;
+    --ps-line: #233044;
+    --ps-line-strong: #33455f;
+    --ps-border-ui: #8ea1bb;
+    --ps-control-border: #647a99;
+    --ps-blue-600: #3b82f6;
+    --ps-blue-700: #93c5fd;
+    --ps-blue-050: rgba(59, 130, 246, 0.14);
+    --ps-teal-600: #14b8a6;
+    --ps-teal-050: rgba(20, 184, 166, 0.14);
+    --ps-teal-ink: #8be0d8;
+    --ps-warn: #f0c978;
+    --ps-warn-bg: #3a3219;
+    --ps-danger: #f87171;
+    --ps-danger-bg: #3b1818;
+    --ps-orange: #fb923c;
+    --ps-orange-bg: #3b2112;
+    --ps-yellow: #facc15;
+    --ps-yellow-bg: #362c12;
+    --ps-green: #4ade80;
+    --ps-green-bg: #133321;
+
+    --bg: #0b0f17;
+    --canvas: #0b0f17;
+    --surface: #111827;
+    --paper: #111827;
+    --ink: #f1f5f9;
+    --muted: #94a3b8;
+    --line: #233044;
+    --accent: #3b82f6;
+    --accent-hover: #60a5fa;
+    --accent-soft: rgba(59, 130, 246, 0.14);
+    --accent-ink: #0b1524;
+    --danger: #ffb4a2;
+    --danger-soft: #3a2321;
+    --warn-border: #6b5a2b;
+    --warn-bg: #332b16;
+  }
+}
+
+@media print {
+  :root, :root[data-theme], :root:not([data-theme]) {
+    color-scheme: light;
+    --ps-ink: #14243a;
+    --ps-body: #3d5063;
+    --ps-muted: #526478;
+    --ps-line: #dce4ee;
+    --ps-border-ui: #6f7f95;
+    --ps-canvas: #ffffff;
+    --ps-surface: #ffffff;
+    --ink: #182c46;
+    --muted: #526176;
+    --accent: #2459a2;
+    --accent-hover: #1b447e;
+    --accent-soft: #eaf1fa;
+    --accent-ink: #ffffff;
+    --canvas: #f3f6f8;
+    --surface: #ffffff;
+    --paper: #fffdf8;
+    --line: #d8e2ec;
+    --danger: #a1291b;
+    --danger-soft: #fdeeea;
+    --warn-border: #d8b56c;
+    --warn-bg: #fbf6eb;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { color-scheme: light; }

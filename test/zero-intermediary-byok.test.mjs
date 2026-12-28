@@ -1160,7 +1160,9 @@ test('tableau.html exposes Mode démo badge, sleek status tiles, self-contained 
 });
 
 test('ux11 audit invariants: readable wizard/SMS hover CSS, full EN parity, zero-intermediary docs, and scrubbed internal refs', () => {
-  const intakeCss = fs.readFileSync(new URL('../site/intake.css', import.meta.url), 'utf8');
+  const intakeCss = ['tokens.css', 'intake.css', 'tableau.css']
+    .map((f) => fs.readFileSync(new URL(`../site/${f}`, import.meta.url), 'utf8'))
+    .join('\n');
   const siteLangJs = fs.readFileSync(new URL('../site/site-lang.js', import.meta.url), 'utf8');
   const tableauJs = fs.readFileSync(new URL('../site/tableau.js', import.meta.url), 'utf8');
   const tableauHtml = fs.readFileSync(new URL('../site/tableau.html', import.meta.url), 'utf8');
@@ -1185,7 +1187,9 @@ test('ux11 audit invariants: readable wizard/SMS hover CSS, full EN parity, zero
 test('wizard Step 3 completion, Step 4 active Done button, and truthful workspace mode badge', () => {
   const tableauHtml = fs.readFileSync(new URL('../site/tableau.html', import.meta.url), 'utf8');
   const tableauJs = fs.readFileSync(new URL('../site/tableau.js', import.meta.url), 'utf8');
-  const intakeCss = fs.readFileSync(new URL('../site/intake.css', import.meta.url), 'utf8');
+  const intakeCss = ['tokens.css', 'intake.css', 'tableau.css']
+    .map((f) => fs.readFileSync(new URL(`../site/${f}`, import.meta.url), 'utf8'))
+    .join('\n');
   const siteLangJs = fs.readFileSync(new URL('../site/site-lang.js', import.meta.url), 'utf8');
 
   assert.ok(tableauHtml.includes('id="production-wizard-done"'), 'Step 4 footer must include #production-wizard-done');

@@ -33,7 +33,7 @@ test('donation config, Stripe-only monthly-default copy, GNU GPLv3, contact emai
 
   const html = await fs.readFile(new URL('../site/don.html', import.meta.url), 'utf8');
   assert.match(html, /<html lang="fr-CA">/);
-  assert.match(html, /styles\.css\?v=20261226-ui1/);
+  assert.match(html, /styles\.css\?v=20261228-w3/);
   assert.match(html, /theme\.js\?v=20261225-audit1/);
   assert.match(html, /don\.js\?v=20261225-fr1/);
   assert.match(html, /id="site-lang-toggle"/);
@@ -306,10 +306,11 @@ test('Security Wave 1 (L12): POST /api/donate/checkout enforces bounded 4KB body
 });
 
 test('tableau header donate trigger, compact modal, and new-tab Stripe checkout wiring stay compliant', async () => {
-  const [tableauHtml, tableauJs, intakeCss] = await Promise.all([
+  const [tableauHtml, tableauJs, tableauDonateJs, tableauCss] = await Promise.all([
     fs.readFile(new URL('../site/tableau.html', import.meta.url), 'utf8'),
     fs.readFile(new URL('../site/tableau.js', import.meta.url), 'utf8'),
-    fs.readFile(new URL('../site/intake.css', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../site/tableau-donate-modal.js', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../site/tableau.css', import.meta.url), 'utf8'),
   ]);
 
   assert.match(tableauHtml, /<header class="top">[\s\S]*?id="tableau-donate-open"[\s\S]*?<\/header>/);
@@ -339,14 +340,15 @@ test('tableau header donate trigger, compact modal, and new-tab Stripe checkout 
   const ids = [...tableauHtml.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(new Set(ids).size, ids.length, 'IDs must be unique on tableau.html');
 
-  assert.match(tableauJs, /function bindTableauDonateModal\(/);
+  assert.match(tableauJs, /createTableauDonateBinder\(/);
   assert.match(tableauJs, /bindTableauDonateModal\(\);/);
-  assert.match(tableauJs, /\/api\/donate\/checkout/);
-  assert.match(tableauJs, /opener\s*=\s*null/);
-  assert.match(tableauJs, /checkout\|buy\|donate/);
-  assert.match(tableauJs, /pharmasoins:langchange/);
+  assert.match(tableauDonateJs, /function bindTableauDonateModal\(/);
+  assert.match(tableauDonateJs, /\/api\/donate\/checkout/);
+  assert.match(tableauDonateJs, /opener\s*=\s*null/);
+  assert.match(tableauDonateJs, /checkout\|buy\|donate/);
+  assert.match(tableauDonateJs, /pharmasoins:langchange/);
 
-  assert.match(intakeCss, /\.tableau-donate-trigger\b/);
-  assert.match(intakeCss, /dialog\.staff-modal\.tableau-donate-modal\b/);
-  assert.match(intakeCss, /#8FBCF2/);
+  assert.match(tableauCss, /\.tableau-donate-trigger\b/);
+  assert.match(tableauCss, /dialog\.staff-modal\.tableau-donate-modal\b/);
+  assert.match(tableauCss, /:root\[data-theme="dark"\][\s\S]*tableau-donate-trigger/);
 });

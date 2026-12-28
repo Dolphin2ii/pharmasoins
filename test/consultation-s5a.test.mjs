@@ -395,6 +395,55 @@ async function runPageScript(file, { hash = '', signedIn = false, configAvailabl
     buildZeroPhiEmailDraft: () => ({ subject: '', body: '', fullText: '', mailtoHref: () => '', outlookWebHref: () => '', gmailHref: () => '' }),
     buildZeroPhiSmsText: () => '',
     consultationStates: { received: 'Recue' }, needsIdentityConfirmation: () => false,
+    TORONTO: 'America/Toronto',
+    closed: new Set(['done', 'cancelled', 'unreachable', 'refused']),
+    APPROACH_LABELS: { counter: 'Comptoir', phone: 'Téléphone', assisted: 'Assisté', tablet: 'Tablette', web: 'En ligne' },
+    APPROACH_LABELS_EN: { counter: 'Counter', phone: 'Phone', assisted: 'Assisted', tablet: 'Tablet', web: 'Online' },
+    APPROACH_FORM_LABELS: { web: 'Rempli en ligne', counter: 'Rempli au comptoir', phone: 'Rempli par téléphone', assisted: 'Rempli au comptoir (mode assisté)', tablet: 'Rempli sur tablette (kiosque)' },
+    APPROACH_FORM_LABELS_EN: { web: 'Filled online', counter: 'Filled at counter', phone: 'Filled by phone', assisted: 'Filled at counter (assisted)', tablet: 'Filled on tablet (kiosk)' },
+    URGENCY_LABELS: { urgent: 'Urgent', 'semi-urgent': 'Semi-urgent', 'non-urgent': 'Non urgent' },
+    URGENCY_LABELS_EN: { urgent: 'Urgent', 'semi-urgent': 'Semi-urgent', 'non-urgent': 'Non-urgent' },
+    URGENCY_ORDER: { urgent: 0, 'semi-urgent': 1, 'non-urgent': 2 },
+    ACT_LABELS: { 'suivi-clinique': 'Suivi clinique', ajustement: 'Ajustement', labo: 'Labo', vaccination: 'Vaccination', autre: 'Autre' },
+    ACT_LABELS_EN: { 'suivi-clinique': 'Clinical follow-up', ajustement: 'Adjustment', labo: 'Lab', vaccination: 'Vaccination', autre: 'Other' },
+    FOLLOWUP_OUTCOME_LABELS: { intervention: 'Intervention effectuée', stable: 'Stable / cible atteinte', adjusted: 'Ajustement / modification', referred: 'Référence médecin', unreachable: 'Non rejoint', other: 'Autre' },
+    FOLLOWUP_OUTCOME_LABELS_EN: { intervention: 'Intervention done', stable: 'Stable / target met', adjusted: 'Adjustment / change', referred: 'MD referral', unreachable: 'Unreachable', other: 'Other' },
+    CASE_STATUS_EN: { received: 'Pending', callback: 'Scheduled', done: 'Completed', completed: 'Completed', cancelled: 'Cancelled', unreachable: 'Unreachable', refused: 'Declined' },
+    PROGRESS_STEPS: [],
+    CATEGORY_DEFS: { consultation: { label: 'Consultation', en: 'Consultation' } },
+    AI_REASONING_STORAGE_KEY: 'pharmasoins:ai-reasoning-v1',
+    AI_REASONING_VALUES: ['auto', 'low', 'high'],
+    AI_RETIRED_STORAGE_PREFIXES: ['ps_ai_', 'ps_or_'],
+    AI_MODE_MANAGED: 'cql', AI_MODE_SELF_HOSTED: 'self-hosted-openai', AI_MODE_DISABLED: 'disabled',
+    AI_MANAGED_MODEL_LABEL: 'Digby-Dart-1 (CQL Canada)', AI_DEEP_MODEL_LABEL: 'DeepSeek-V4.1-Flash-1214 (CQL Canada)',
+    AI_MANAGED_PROVIDER_LABEL: 'Montréal → CQL Colombie-Britannique · sans conservation',
+    AI_MANAGED_PROVIDER_LABEL_EN: 'Montreal → CQL British Columbia · nothing saved',
+    AI_SELF_HOSTED_LABEL: 'Serveur local privé', AI_SELF_HOSTED_LABEL_EN: 'Private local server',
+    AI_CANADA_UNAVAILABLE_MESSAGE: 'IA clinique canadienne temporairement indisponible (CQL Canada).',
+    AI_ENDPOINT_BADGE_LABELS: { local: 'Sur cet ordinateur', lan: 'Réseau interne', public: 'Serveur externe', blocked: 'Adresse refusée' },
+    AI_ENDPOINT_BADGE_LABELS_EN: { local: 'This computer', lan: 'Internal network', public: 'External server', blocked: 'Blocked address' },
+    parsePendingClaim: () => {
+      const h = new URLSearchParams(String(location.hash ?? '').replace(/^#/, ''));
+      const q = (h.get('q') ?? '').trim();
+      if (q.startsWith('PSQ1:')) return q;
+      const v = (h.get('v') ?? '').trim();
+      if (v.startsWith('PSV1:')) return v;
+      const r = (h.get('r') ?? '').trim();
+      return /^[a-f0-9]{64}$/.test(r) ? r : '';
+    },
+    claimHashSuffix: (c) => (!c ? '' : c.startsWith('PSQ1:') ? '#q=' + encodeURIComponent(c) : c.startsWith('PSV1:') ? '#v=' + encodeURIComponent(c) : /^[a-f0-9]{64}$/.test(c) ? '#r=' + c : ''),
+    safeStorage: () => null,
+    purgeLegacyAiStorage: () => {},
+    aiCanadaFailureMessage: () => '',
+    readAiErrorPayload: async () => null,
+    addIsoDays: (d) => d,
+    addIsoMonths: (d) => d,
+    weekStartMonday: (d) => d,
+    monthGridInfo: () => ({ startIso: '', endIso: '', cells: [] }),
+    formatMonthHeading: () => '',
+    formatWeekHeading: () => '',
+    formatStatsDuration: () => '—',
+    createTableauDonateBinder: () => () => {},
   });
   vm.runInContext(source, context, { filename: file });
   for (let tick = 0; tick < 6; tick += 1) await new Promise((resolve) => setImmediate(resolve));

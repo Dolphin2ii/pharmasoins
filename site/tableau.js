@@ -42,136 +42,61 @@ import {
   validateSmsRelayUrl,
   validateTelnyxRelayUrl,
 } from '/relay/v1/byok-client.js?v=20261226-cql1';
+import {
+  TORONTO,
+  closed,
+  APPROACH_LABELS,
+  APPROACH_LABELS_EN,
+  APPROACH_FORM_LABELS,
+  APPROACH_FORM_LABELS_EN,
+  URGENCY_LABELS,
+  URGENCY_LABELS_EN,
+  URGENCY_ORDER,
+  ACT_LABELS,
+  ACT_LABELS_EN,
+  FOLLOWUP_OUTCOME_LABELS,
+  FOLLOWUP_OUTCOME_LABELS_EN,
+  CASE_STATUS_EN,
+  PROGRESS_STEPS,
+  CATEGORY_DEFS,
+  AI_REASONING_STORAGE_KEY,
+  AI_REASONING_VALUES,
+  AI_RETIRED_STORAGE_PREFIXES,
+  AI_MODE_MANAGED,
+  AI_MODE_SELF_HOSTED,
+  AI_MODE_DISABLED,
+  AI_MANAGED_MODEL_LABEL,
+  AI_DEEP_MODEL_LABEL,
+  AI_MANAGED_PROVIDER_LABEL,
+  AI_MANAGED_PROVIDER_LABEL_EN,
+  AI_SELF_HOSTED_LABEL,
+  AI_SELF_HOSTED_LABEL_EN,
+  AI_CANADA_UNAVAILABLE_MESSAGE,
+  AI_ENDPOINT_BADGE_LABELS,
+  AI_ENDPOINT_BADGE_LABELS_EN,
+  parsePendingClaim,
+  claimHashSuffix,
+  safeStorage,
+  purgeLegacyAiStorage,
+  aiCanadaFailureMessage,
+  readAiErrorPayload,
+} from '/tableau-constants.js?v=20261228-w3';
+import {
+  addIsoDays,
+  addIsoMonths,
+  weekStartMonday,
+  monthGridInfo,
+  formatMonthHeading,
+  formatWeekHeading,
+  formatStatsDuration,
+} from '/tableau-schedule-utils.js?v=20261228-w3';
+import { createTableauDonateBinder } from '/tableau-donate-modal.js?v=20261228-w3';
 
 const $ = (id) => document.getElementById(id);
-function parsePendingClaim() {
-  try {
-    const h = new URLSearchParams(String(location.hash ?? '').replace(/^#/, ''));
-    const q = (h.get('q') ?? '').trim();
-    if (q.startsWith('PSQ1:')) return q;
-    const v = (h.get('v') ?? '').trim();
-    if (v.startsWith('PSV1:')) return v;
-    const r = (h.get('r') ?? '').trim();
-    if (/^[a-f0-9]{64}$/.test(r)) return r;
-  } catch { /* ignore */ }
-  try {
-    const stored = String(sessionStorage.getItem('ps_pending_claim_ref') ?? '').trim();
-    if (stored.startsWith('PSQ1:') || stored.startsWith('PSV1:') || /^[a-f0-9]{64}$/.test(stored)) return stored;
-  } catch { /* storage blocked */ }
-  return '';
-}
-function claimHashSuffix(claim) {
-  if (!claim) return '';
-  if (claim.startsWith('PSQ1:')) return '#q=' + encodeURIComponent(claim);
-  if (claim.startsWith('PSV1:')) return '#v=' + encodeURIComponent(claim);
-  if (/^[a-f0-9]{64}$/.test(claim)) return '#r=' + claim;
-  return '';
-}
 const pending = parsePendingClaim();
 try { sessionStorage.removeItem('ps_pending_claim_ref'); } catch { /* storage blocked */ }
 if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 
-const TORONTO = 'America/Toronto';
-const closed = new Set(['done', 'cancelled', 'unreachable', 'refused']);
-const APPROACH_LABELS = { counter: 'Comptoir', phone: 'Téléphone', assisted: 'Assisté', tablet: 'Tablette', web: 'En ligne' };
-const APPROACH_LABELS_EN = { counter: 'Counter', phone: 'Phone', assisted: 'Assisted', tablet: 'Tablet', web: 'Online' };
-const APPROACH_FORM_LABELS = {
-  web: 'Rempli en ligne',
-  counter: 'Rempli au comptoir',
-  phone: 'Rempli par téléphone',
-  assisted: 'Rempli au comptoir (mode assisté)',
-  tablet: 'Rempli sur tablette (kiosque)',
-};
-const APPROACH_FORM_LABELS_EN = {
-  web: 'Filled online',
-  counter: 'Filled at counter',
-  phone: 'Filled by phone',
-  assisted: 'Filled at counter (assisted)',
-  tablet: 'Filled on tablet (kiosk)',
-};
-const URGENCY_LABELS = { urgent: 'Urgent', 'semi-urgent': 'Semi-urgent', 'non-urgent': 'Non urgent' };
-const URGENCY_LABELS_EN = { urgent: 'Urgent', 'semi-urgent': 'Semi-urgent', 'non-urgent': 'Non-urgent' };
-const URGENCY_ORDER = { urgent: 0, 'semi-urgent': 1, 'non-urgent': 2 };
-const ACT_LABELS = {
-  'suivi-clinique': 'Suivi clinique',
-  ajustement: 'Ajustement',
-  labo: 'Labo',
-  vaccination: 'Vaccination',
-  autre: 'Autre',
-};
-const ACT_LABELS_EN = {
-  'suivi-clinique': 'Clinical follow-up',
-  ajustement: 'Adjustment',
-  labo: 'Lab',
-  vaccination: 'Vaccination',
-  autre: 'Other',
-};
-const FOLLOWUP_OUTCOME_LABELS = {
-  intervention: 'Intervention effectuée',
-  stable: 'Stable / cible atteinte',
-  adjusted: 'Ajustement / modification',
-  referred: 'Référence médecin',
-  unreachable: 'Non rejoint',
-  other: 'Autre',
-};
-const FOLLOWUP_OUTCOME_LABELS_EN = {
-  intervention: 'Intervention done',
-  stable: 'Stable / target met',
-  adjusted: 'Adjustment / change',
-  referred: 'MD referral',
-  unreachable: 'Unreachable',
-  other: 'Other',
-};
-const CASE_STATUS_EN = {
-  received: 'Pending',
-  callback: 'Scheduled',
-  done: 'Completed',
-  completed: 'Completed',
-  cancelled: 'Cancelled',
-  unreachable: 'Unreachable',
-  refused: 'Declined',
-};
-const PROGRESS_STEPS = [
-  { id: 'patient_form', label: 'Formulaire patient', en: 'Patient form', target: 'section-patient-form' },
-  { id: 'tech_confirmed', label: 'Tech / ATP', en: 'Tech / PTA', target: 'section-tech-intake' },
-  { id: 'intervention', label: 'Intervention pharmacien', en: 'Pharmacist intervention', target: 'section-pharmacist-eval' },
-  { id: 'follow_up', label: 'Suivi', en: 'Follow-up', target: 'section-followups' },
-  { id: 'completed', label: 'Terminé', en: 'Completed', target: 'section-followups' },
-];
-// Category catalogue shared by the queue cards, schedule rows and patient index.
-const CATEGORY_DEFS = {
-  consultation: { label: 'Consultation', en: 'Consultation' },
-  voyage: { label: 'Santé voyage', en: 'Travel health' },
-  cou: { label: 'COU', en: 'EC' },
-  'nouveau-dossier': { label: 'Nouveau dossier', en: 'New file' },
-  vaccination: { label: 'Vaccination', en: 'Vaccination' },
-};
-
-const AI_REASONING_STORAGE_KEY = 'pharmasoins:ai-reasoning-v1';
-const AI_REASONING_VALUES = ['auto', 'low', 'high'];
-const AI_RETIRED_STORAGE_PREFIXES = ['ps_ai_', 'ps_or_'];
-const AI_MODE_MANAGED = 'cql';
-const AI_MODE_SELF_HOSTED = 'self-hosted-openai';
-const AI_MODE_DISABLED = 'disabled';
-const AI_MANAGED_MODEL_LABEL = 'Digby-Dart-1 (CQL Canada)';
-const AI_DEEP_MODEL_LABEL = 'DeepSeek-V4.1-Flash-1214 (CQL Canada)';
-const AI_MANAGED_PROVIDER_LABEL = 'Montréal → CQL Colombie-Britannique · sans conservation';
-const AI_MANAGED_PROVIDER_LABEL_EN = 'Montreal → CQL British Columbia · nothing saved';
-const AI_SELF_HOSTED_LABEL = 'Serveur local privé';
-const AI_SELF_HOSTED_LABEL_EN = 'Private local server';
-const AI_CANADA_UNAVAILABLE_MESSAGE = 'IA clinique canadienne temporairement indisponible (CQL Canada). Les protocoles cliniques locaux demeurent utilisables hors ligne.';
-const AI_ENDPOINT_BADGE_LABELS = {
-  local: 'Sur cet ordinateur',
-  lan: 'Réseau interne',
-  public: 'Serveur externe',
-  blocked: 'Adresse refusée',
-};
-const AI_ENDPOINT_BADGE_LABELS_EN = {
-  local: 'This computer',
-  lan: 'Internal network',
-  public: 'External server',
-  blocked: 'Blocked address',
-};
 let lastPublicAiStatus = null;
 let lastVaultSyncStatus = null;
 let lastAiFailureMessage = '';
@@ -184,32 +109,6 @@ const urgencyLabel = (value) => (isDashEn() ? (URGENCY_LABELS_EN[value] ?? 'Non-
 const actLabelText = (value) => (isDashEn() ? (ACT_LABELS_EN[value] ?? value ?? 'Follow-up') : (ACT_LABELS[value] ?? value ?? 'Suivi'));
 const followUpOutcomeLabel = (value) => (isDashEn() ? FOLLOWUP_OUTCOME_LABELS_EN[value] : FOLLOWUP_OUTCOME_LABELS[value]);
 const categoryLabel = (category) => (isDashEn() ? (CATEGORY_DEFS[category]?.en ?? 'Consultation') : (CATEGORY_DEFS[category]?.label ?? 'Consultation'));
-
-// Clears credentials left behind by the retired per-browser provider, including its OAuth verifier,
-// without keeping any of its key names in the bundle.
-function purgeLegacyAiStorage() {
-  for (const store of [safeStorage('localStorage'), safeStorage('sessionStorage')]) {
-    if (!store || typeof store.length !== 'number' || typeof store.key !== 'function') continue;
-    const doomed = [];
-    for (let index = 0; index < store.length; index += 1) {
-      const key = store.key(index);
-      if (typeof key === 'string' && AI_RETIRED_STORAGE_PREFIXES.some((prefix) => key.startsWith(prefix))) {
-        doomed.push(key);
-      }
-    }
-    for (const key of doomed) {
-      try { store.removeItem(key); } catch { /* storage blocked */ }
-    }
-  }
-}
-
-function safeStorage(name) {
-  try {
-    return globalThis[name] ?? null;
-  } catch {
-    return null;
-  }
-}
 
 function readAiProviderConfig() {
   if (typeof readSelfHostedConfig !== 'function') {
@@ -1987,24 +1886,6 @@ function takeAiFailureMessage(fallback) {
   const message = lastAiFailureMessage;
   lastAiFailureMessage = '';
   return message || fallback;
-}
-
-function aiCanadaFailureMessage(status, payload) {
-  const code = String(payload?.error ?? payload?.code ?? '');
-  const canadaDown = /(?:cql|ai_canada|budget)/i.test(code) && /unavailable|indisponible|exceeded/i.test(code);
-  if (status === 429 || status === 503 || canadaDown || payload?.error === 'AI_CANADA_UNAVAILABLE') {
-    return AI_CANADA_UNAVAILABLE_MESSAGE;
-  }
-  return '';
-}
-
-async function readAiErrorPayload(response) {
-  try {
-    const payload = await response.json();
-    return payload && typeof payload === 'object' ? payload : null;
-  } catch {
-    return null;
-  }
 }
 
 async function testSelfHostedFromSettings() {
@@ -4299,59 +4180,6 @@ function clearOverdueFilterOnDateNav() {
   }
 }
 
-function addIsoMonths(isoDay, delta) {
-  const base = validIsoDate(isoDay) ? isoDay : dayKey(new Date());
-  const [y, m, d] = base.split('-').map(Number);
-  const target = new Date(y, (m - 1) + delta, 1);
-  const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
-  const clamped = Math.min(d || 1, lastDay);
-  return `${target.getFullYear()}-${pad(target.getMonth() + 1)}-${pad(clamped)}`;
-}
-
-function weekStartMonday(isoDay) {
-  const base = validIsoDate(isoDay) ? isoDay : dayKey(new Date());
-  const [y, m, d] = base.split('-').map(Number);
-  const dt = new Date(y, m - 1, d, 12, 0, 0);
-  const offset = (dt.getDay() + 6) % 7;
-  return addIsoDays(base, -offset);
-}
-
-function monthGridInfo(year, month) {
-  const leading = (new Date(year, month, 1).getDay() + 6) % 7;
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const totalCells = Math.ceil((leading + daysInMonth) / 7) * 7;
-  const firstOfMonth = `${year}-${pad(month + 1)}-01`;
-  const cells = [];
-  for (let i = 0; i < totalCells; i += 1) {
-    const dayIso = addIsoDays(firstOfMonth, i - leading);
-    const inMonth = dayIso.startsWith(`${year}-${pad(month + 1)}-`);
-    cells.push({ dayIso, dayNum: Number(dayIso.slice(8, 10)), inMonth });
-  }
-  return { startIso: cells[0].dayIso, endIso: cells[cells.length - 1].dayIso, cells };
-}
-
-function formatMonthHeading(year, month, en) {
-  try {
-    const raw = new Intl.DateTimeFormat(en ? 'en-CA' : 'fr-CA', { month: 'long', year: 'numeric' }).format(new Date(year, month, 15));
-    return raw.charAt(0).toUpperCase() + raw.slice(1);
-  } catch {
-    return `${year}-${pad(month + 1)}`;
-  }
-}
-
-function formatWeekHeading(startIso, endIso, en) {
-  try {
-    const loc = en ? 'en-CA' : 'fr-CA';
-    const dStart = new Date(`${startIso}T12:00:00`);
-    const dEnd = new Date(`${endIso}T12:00:00`);
-    const shortFmt = new Intl.DateTimeFormat(loc, { timeZone: TORONTO, month: 'short', day: 'numeric' });
-    const endFmt = new Intl.DateTimeFormat(loc, { timeZone: TORONTO, month: 'short', day: 'numeric', year: 'numeric' });
-    return `${shortFmt.format(dStart)} – ${endFmt.format(dEnd)}`;
-  } catch {
-    return `${startIso} – ${endIso}`;
-  }
-}
-
 function setQuickDrawerOpen(open) {
   const panelEl = $('schedule-panel');
   const toggleBtn = $('schedule-quick-toggle');
@@ -4938,7 +4766,7 @@ function renderSchedule() {
     filtersBadge.textContent = String(secFilterCount);
     filtersBadge.hidden = secFilterCount === 0;
   }
-  if (filtersBtn) filtersBtn.classList.toggle('has-active-filters', secFilterCount > 0);
+  if (filtersBtn) filtersBtn.classList?.toggle?.('has-active-filters', secFilterCount > 0);
 
   const matchSearch = (parts) => !search || parts.filter(Boolean).join(' ').toLowerCase().includes(search);
 
@@ -6642,13 +6470,6 @@ function applyEvaluationTemplate(key) {
   pendingTemplateKey = key;
   if ($('eval-template-confirm')) $('eval-template-confirm').hidden = false;
   else commitEvaluationTemplate(key, 'replace');
-}
-
-function addIsoDays(dateStr, days) {
-  const base = /^\d{4}-\d{2}-\d{2}$/.test(String(dateStr ?? '')) ? dateStr : dayKey(new Date());
-  const [y, m, d] = base.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d + Number(days || 0), 12, 0, 0));
-  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
 }
 
 function clientKnownIdentifiers(identity = {}) {
@@ -12632,13 +12453,6 @@ function qrStudioCopy(template) {
       ? ['Open your phone camera.', 'Scan this QR code to open the secure form.', 'Complete your request before heading to the counter.']
       : ['Ouvrez l’appareil photo de votre téléphone.', 'Scannez ce code QR pour ouvrir le formulaire sécurisé.', 'Remplissez votre demande avant de vous présenter au comptoir.'],
   };
-}
-
-function formatStatsDuration(ms) {
-  if (!Number.isFinite(ms) || ms < 0) return '—';
-  const minutes = Math.round(ms / 60000);
-  if (!Number.isFinite(minutes)) return '—';
-  return `${Math.max(0, minutes)} min`;
 }
 
 function renderSettingsStats() {
@@ -18950,245 +18764,7 @@ async function launchDashboard(pharmacy) {
   startIncomingPoll();
 }
 
-const TABLEAU_DON_COPY = Object.freeze({
-  fr: {
-    triggerLabel: 'Faire un don',
-    title: 'Soutenir pharmasoins.ca',
-    closeLabel: 'Fermer',
-    lead: 'Pharmasoins.ca reste gratuit, sans dépendance imposée et open source (GNU GPLv3).',
-    costs: 'L’entretien de la plateforme et certains services intégrés — comme l’IA clinique, les SMS et l’hébergement — entraînent des frais continus. Votre contribution volontaire aide à garder ces outils actifs et gratuits pour toute la profession.',
-    cardLabel: 'Carte, Apple Pay ou Google Pay',
-    freqAria: 'Fréquence de contribution',
-    freqMonthly: 'Don mensuel',
-    freqOnce: 'Don unique',
-    presetsAria: 'Montants prédéfinis en dollars canadiens',
-    presetLabel: (amt) => `${amt} $`,
-    customLabel: 'Autre montant (CAD)',
-    suffixMonthly: 'CAD / mois',
-    suffixOnce: 'CAD',
-    submitLabel: 'Donner',
-    submitting: 'Redirection…',
-    monthlyNote: 'Modifiable ou annulable en tout temps depuis votre reçu par courriel.',
-    footnote: 'Contribution volontaire · Aucun reçu d’impôt officiel · La plateforme reste identique pour tous.',
-    fullLink: 'Voir la page complète de don',
-    errAmount: 'Montant invalide : entre 1,00 $ et 10000 $ CAD.',
-    errUnavailable: 'Le paiement par carte n’est pas activé pour le moment. Écrivez-nous à contact@pharmasoins.ca.',
-    errTier: (amounts) => `Montants mensuels disponibles : ${amounts.map((n) => `${n} $`).join(', ')}.`,
-    errGeneric: 'Impossible d’ouvrir le paiement pour le moment. Réessayez dans quelques instants.',
-  },
-  en: {
-    triggerLabel: 'Donate',
-    title: 'Support pharmasoins.ca',
-    closeLabel: 'Close',
-    lead: 'Pharmasoins.ca remains free, without vendor lock-in, and open source (GNU GPLv3).',
-    costs: 'Maintaining the website, hosting, public clinical references, and free demo clinical AI incurs ongoing costs. Your voluntary contribution helps keep these tools active and free for every pharmacy.',
-    cardLabel: 'Card, Apple Pay, or Google Pay',
-    freqAria: 'Donation frequency',
-    freqMonthly: 'Monthly donation',
-    freqOnce: 'One-time donation',
-    presetsAria: 'Preset CAD amounts',
-    presetLabel: (amt) => `$${amt}`,
-    customLabel: 'Other amount (CAD)',
-    suffixMonthly: 'CAD / mo',
-    suffixOnce: 'CAD',
-    submitLabel: 'Donate',
-    submitting: 'Redirecting…',
-    monthlyNote: 'Modify or cancel anytime from your email receipt.',
-    footnote: 'Voluntary contribution · No official tax receipt issued · The platform stays identical for everyone.',
-    fullLink: 'Open full donation page',
-    errAmount: 'Invalid amount: enter $1.00–$10000 CAD.',
-    errUnavailable: 'Card checkout is not enabled here yet. Write to us at contact@pharmasoins.ca.',
-    errTier: (amounts) => `Available monthly amounts: ${amounts.map((n) => `$${n}`).join(', ')}.`,
-    errGeneric: 'Unable to start checkout right now. Please try again in a moment.',
-  },
-});
-
-let tableauDonateBound = false;
-
-function validateTableauDonateAmount(rawValue) {
-  const num = typeof rawValue === 'number' ? rawValue : Number(String(rawValue ?? '').trim().replace(',', '.'));
-  if (!Number.isFinite(num) || num < 1 || num > 10000) return null;
-  const cents = Math.round(num * 100);
-  if (Math.abs(num * 100 - cents) > 1e-6 || cents < 100) return null;
-  return cents / 100;
-}
-
-function isTrustedTableauStripeUrl(url) {
-  return typeof url === 'string' && /^https:\/\/(?:checkout|buy|donate)\.stripe\.com\//.test(url);
-}
-
-function bindTableauDonateModal() {
-  if (tableauDonateBound) return;
-  const dialog = $('tableau-donate-dialog');
-  const openBtn = $('tableau-donate-open');
-  if (!dialog || !openBtn) return;
-  tableauDonateBound = true;
-
-  let frequency = 'monthly';
-  let selectedAmount = 10;
-
-  const closeBtn = $('tableau-donate-close');
-  const freqButtons = [...dialog.querySelectorAll('.tableau-don-freq-btn')];
-  const presetButtons = [...dialog.querySelectorAll('.tableau-don-preset-btn')];
-  const amountInput = $('tableau-don-amount');
-  const suffixEl = $('tableau-don-suffix');
-  const monthlyNote = $('tableau-don-monthly-note');
-  const errorEl = $('tableau-don-error');
-  const submitBtn = $('tableau-don-submit');
-
-  const copyFor = () => TABLEAU_DON_COPY[dashLang()] || TABLEAU_DON_COPY.fr;
-
-  const syncAmountUi = () => {
-    const c = copyFor();
-    const valid = validateTableauDonateAmount(amountInput ? amountInput.value : selectedAmount);
-    for (const btn of presetButtons) {
-      const amt = Number(btn.dataset.amount);
-      btn.textContent = c.presetLabel(amt);
-      const active = valid === amt;
-      btn.classList?.toggle?.('is-active', active);
-      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-    }
-    for (const btn of freqButtons) {
-      const active = btn.dataset.frequency === frequency;
-      btn.classList?.toggle?.('is-active', active);
-      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-    }
-    if (monthlyNote) monthlyNote.hidden = frequency !== 'monthly';
-    if (suffixEl) suffixEl.textContent = frequency === 'monthly' ? c.suffixMonthly : c.suffixOnce;
-    if (submitBtn && !submitBtn.disabled) submitBtn.textContent = c.submitLabel;
-  };
-
-  const applyDonateLocale = () => {
-    const lang = dashLang();
-    const c = TABLEAU_DON_COPY[lang] || TABLEAU_DON_COPY.fr;
-    text('tableau-donate-open-label', c.triggerLabel);
-    text('tableau-donate-title', c.title);
-    if (closeBtn) closeBtn.setAttribute('aria-label', c.closeLabel);
-    text('tableau-donate-lead', c.lead);
-    text('tableau-donate-costs', c.costs);
-    text('tableau-don-card-label', c.cardLabel);
-    $('tableau-don-freq-group')?.setAttribute('aria-label', c.freqAria);
-    text('tableau-don-freq-monthly', c.freqMonthly);
-    text('tableau-don-freq-once', c.freqOnce);
-    $('tableau-don-presets-group')?.setAttribute('aria-label', c.presetsAria);
-    text('tableau-don-amount-label', c.customLabel);
-    text('tableau-don-monthly-note', c.monthlyNote);
-    text('tableau-donate-footnote', c.footnote);
-    text('tableau-don-full-link', c.fullLink);
-    if ($('tableau-don-full-link')) {
-      $('tableau-don-full-link').href = lang === 'en' ? '/don.html?lang=en' : '/don.html';
-    }
-    syncAmountUi();
-  };
-
-  openBtn.addEventListener('click', () => {
-    applyDonateLocale();
-    if (errorEl) errorEl.hidden = true;
-    showModal(dialog, true);
-    submitBtn?.focus?.({ preventScroll: true });
-  });
-  closeBtn?.addEventListener('click', () => showModal(dialog, false));
-  dialog.addEventListener('click', (event) => {
-    if (event.target === dialog) showModal(dialog, false);
-  });
-
-  for (const btn of freqButtons) {
-    btn.addEventListener('click', () => {
-      frequency = btn.dataset.frequency === 'monthly' ? 'monthly' : 'one_time';
-      if (errorEl) errorEl.hidden = true;
-      syncAmountUi();
-    });
-  }
-  for (const btn of presetButtons) {
-    btn.addEventListener('click', () => {
-      const amt = Number(btn.dataset.amount);
-      selectedAmount = amt;
-      if (amountInput) amountInput.value = String(amt);
-      if (errorEl) errorEl.hidden = true;
-      syncAmountUi();
-    });
-  }
-  amountInput?.addEventListener('input', () => {
-    const parsed = validateTableauDonateAmount(amountInput.value);
-    if (parsed !== null) selectedAmount = parsed;
-    if (errorEl) errorEl.hidden = true;
-    syncAmountUi();
-  });
-  amountInput?.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      submitBtn?.click();
-    }
-  });
-
-  submitBtn?.addEventListener('click', async () => {
-    const locale = dashLang();
-    const c = copyFor();
-    const amount = validateTableauDonateAmount(amountInput ? amountInput.value : selectedAmount);
-    if (amount === null) {
-      if (errorEl) {
-        errorEl.textContent = c.errAmount;
-        errorEl.hidden = false;
-      }
-      amountInput?.focus?.();
-      return;
-    }
-    if (errorEl) errorEl.hidden = true;
-    submitBtn.disabled = true;
-    submitBtn.textContent = c.submitting;
-
-    let checkoutTab = null;
-    try {
-      checkoutTab = globalThis.open?.('', '_blank') ?? null;
-      if (checkoutTab) checkoutTab.opener = null;
-    } catch {
-      checkoutTab = null;
-    }
-    const closeCheckoutTab = () => {
-      try {
-        if (checkoutTab && !checkoutTab.closed) checkoutTab.close?.();
-      } catch { /* ignore */ }
-    };
-
-    try {
-      const response = await fetch('/api/donate/checkout', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ amount, frequency, locale }),
-      });
-      const data = await response.json().catch(() => null);
-      if (response.ok && data?.ok && isTrustedTableauStripeUrl(data.url)) {
-        if (checkoutTab && !checkoutTab.closed && checkoutTab.location?.replace) {
-          checkoutTab.location.replace(data.url);
-        } else {
-          globalThis.location?.assign?.(data.url);
-        }
-        showModal(dialog, false);
-        return;
-      }
-      closeCheckoutTab();
-      if (errorEl) {
-        if (data?.code === 'stripe-not-configured') errorEl.textContent = c.errUnavailable;
-        else if (data?.code === 'monthly-tier-unavailable' && Array.isArray(data.availableAmounts)) errorEl.textContent = c.errTier(data.availableAmounts);
-        else if (data?.code === 'invalid-amount') errorEl.textContent = c.errAmount;
-        else errorEl.textContent = c.errGeneric;
-        errorEl.hidden = false;
-      }
-    } catch {
-      closeCheckoutTab();
-      if (errorEl) {
-        errorEl.textContent = c.errGeneric;
-        errorEl.hidden = false;
-      }
-    } finally {
-      submitBtn.disabled = false;
-      syncAmountUi();
-    }
-  });
-
-  globalThis.addEventListener?.('pharmasoins:langchange', applyDonateLocale);
-  applyDonateLocale();
-}
+const bindTableauDonateModal = createTableauDonateBinder({ $, text, dashLang, showModal });
 
 async function init() {
   bindTableauDonateModal();

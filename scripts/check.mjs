@@ -137,6 +137,9 @@ const FILES = [
   'site/invite-central.js',
   'site/register.js',
   'site/tableau.js',
+  'site/tableau-constants.js',
+  'site/tableau-schedule-utils.js',
+  'site/tableau-donate-modal.js',
   'scripts/build-pages.mjs',
   'scripts/generate-seo-pages.mjs',
   'scripts/local-preview.mjs',
@@ -315,24 +318,27 @@ function checkAssetVersionConsistency() {
       process.exit(1);
     }
   }
-  const styleUrls = new Map();
-  const styleRe = /\/styles\.css(?:\?[^'"\s>]+)?/g;
+  const cssSheets = ['styles.css', 'tokens.css', 'intake.css', 'tableau.css'];
   const styleTargets = [
     ...fs.readdirSync(siteDir).filter((f) => f.endsWith('.html')).map((f) => path.join(siteDir, f)),
     path.join(ROOT, 'scripts', 'generate-seo-pages.mjs'),
   ];
-  for (const full of styleTargets) {
-    const text = fs.readFileSync(full, 'utf8');
-    for (const m of text.matchAll(styleRe)) {
-      const u = m[0];
-      if (!styleUrls.has(u)) styleUrls.set(u, []);
-      styleUrls.get(u).push(path.relative(ROOT, full));
+  for (const sheet of cssSheets) {
+    const sheetUrls = new Map();
+    const sheetRe = new RegExp(`/${sheet.replace('.', '\\.')}(?:\\?[^'"\\s>]+)?`, 'g');
+    for (const full of styleTargets) {
+      const text = fs.readFileSync(full, 'utf8');
+      for (const m of text.matchAll(sheetRe)) {
+        const u = m[0];
+        if (!sheetUrls.has(u)) sheetUrls.set(u, []);
+        sheetUrls.get(u).push(path.relative(ROOT, full));
+      }
     }
-  }
-  if (styleUrls.size > 1) {
-    const detail = [...styleUrls.entries()].map(([u, files]) => `${u} (${[...new Set(files)].join(', ')})`).join(' vs ');
-    console.error(`asset-check: inconsistent styles.css ?v= query across pages: ${detail}`);
-    process.exit(1);
+    if (sheetUrls.size > 1) {
+      const detail = [...sheetUrls.entries()].map(([u, files]) => `${u} (${[...new Set(files)].join(', ')})`).join(' vs ');
+      console.error(`asset-check: inconsistent ${sheet} ?v= query across pages: ${detail}`);
+      process.exit(1);
+    }
   }
 }
 
