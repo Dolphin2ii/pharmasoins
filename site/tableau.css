@@ -14350,7 +14350,7 @@ body.consultation-dashboard .schedule-stat-chip.is-active {
 
 /* Right sidebar: Nouveau suivi flattened (no nested card inside card!) */
 body.consultation-dashboard #quick-panel {
-  padding: 14px 16px;
+  padding: 8px 14px;
 }
 body.consultation-dashboard #quick-panel .quick-panel-head h2 {
   font-size: 15px;
@@ -14362,8 +14362,8 @@ body.consultation-dashboard #quick-panel .quick-ai-card {
   border-top: 1px solid var(--ps-line);
   border-bottom: 1px solid var(--ps-line);
   border-radius: 0;
-  padding: 10px 0;
-  margin: 8px 0;
+  padding: 6px 0;
+  margin: 4px 0;
   box-shadow: none;
 }
 body.consultation-dashboard #quick-panel .quick-ai-btn {
