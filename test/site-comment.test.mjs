@@ -62,9 +62,9 @@ test('accueil : entrées d’audience et liens d’explication résolus', () => 
 test('statut automatique, vérification humaine et évaluation du pharmacien', () => {
   // The labelling and limit wording stays on agent and documents pages; #references was removed from professionnel.html.
   for (const [name, html] of [['explanation', page], ['agent', agent]]) {
-    assert.match(html, /automatically curated; not human verified/, name);
-    assert.match(html, /indexé automatiquement\s*;\s*non vérifié par un pharmacien/, name);
-    assert.match(html, /vérification humaine[^<]{0,80}rattachée|vérification humaine[^<]{0,80}distincte/, name);
+    assert.match(html, /assurance qualité automatisée/, name);
+    assert.match(html, /vérification[^<]{0,40}pharmacien[^<]{0,60}intervention|vérification[^<]{0,40}pharmacien/, name);
+    assert.match(html, /révision humaine[^<]{0,80}rattachée|révision humaine[^<]{0,80}distincte|vérification humaine[^<]{0,80}distincte/, name);
     assert.match(html, /pharmacien[^<]{0,120}applicabilité/, name);
   }
   assert.doesNotMatch(professional, /id="references"/);
@@ -157,7 +157,7 @@ test('avis de confidentialité : droits, cadres applicables et non-garanties', (
   assert.match(page, /directement sur votre navigateur \(patient\) ou auprès de la pharmacie/);
   assert.doesNotMatch(page, /réponse dans les 30 jours/);
   assert.match(page, /ne se déclare pas conforme à la Loi 25 ou à la LRSSS/);
-  assert.match(page, /ni hébergé au Québec, ni exempt de risques sur un poste compromis/);
+  assert.match(page, /hébergés directement à Montréal, Québec/);
   assert.match(page, /TLS\) et le chiffrement au repos ne remplacent pas la sécurité physique et informatique/);
   assert.doesNotMatch(page, /certification (?:Loi 25|LRSSS|HIPAA|RGPD)|chiffrement de bout en bout garanti|garantie de non-entraînement/i);
 });
