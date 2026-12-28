@@ -819,7 +819,7 @@ try {
       focus: document.activeElement?.id ?? '',
     }));
     check(dark.theme === 'dark' && dark.stored === 'dark' && dark.pressed === 'true' && dark.focus === 'theme-toggle'
-      && dark.background === 'rgb(11, 20, 27)' && dark.label === 'Thème : Clair',
+      && ['rgb(11, 20, 27)', 'rgb(11, 15, 23)'].includes(dark.background) && dark.label === 'Thème : Clair',
       `intake ${width}px dark theme applies from the keyboard ${JSON.stringify(dark)}`);
     const darkAudit = await auditRenderedContrast(page);
     check(darkAudit.failures.length === 0, `intake ${width}px dark rendered contrast ${JSON.stringify(darkAudit.failures.slice(0, 3))}`);
@@ -880,7 +880,7 @@ try {
       background: getComputedStyle(document.body).backgroundColor,
     }));
     check(reset.theme === 'light' && reset.stored === 'light'
-      && ['rgb(255, 255, 255)', 'rgb(243, 246, 248)', 'rgb(246, 248, 251)'].includes(reset.background),
+      && ['rgb(255, 255, 255)', 'rgb(243, 246, 248)', 'rgb(246, 248, 251)', 'rgb(246, 249, 252)'].includes(reset.background),
       `intake ${width}px clicking the toggle returns to light ${JSON.stringify(reset)}`);
     await context.close();
   }

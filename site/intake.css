@@ -3595,3 +3595,167 @@ footer.footer a {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* Patient tracking (/remise & /suivi): six-step card stepper matching the pharmacy dashboard workflow. */
+.patient-wait-banner { border-left-color: var(--ps-warn-border); background: var(--ps-warn-bg); color: var(--ps-warn); }
+.suivi-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.25rem;
+}
+.patient-progress {
+  --step-size: 28px;
+  list-style: none;
+  counter-reset: patient-step;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin: 0.9rem 0 0.45rem;
+  padding: 0;
+}
+.patient-progress li {
+  counter-increment: patient-step;
+  position: relative;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: var(--step-size) minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 0.55rem;
+  row-gap: 0.08rem;
+  padding: 0.55rem 0.68rem;
+  border: 1px solid var(--ps-line);
+  border-radius: 12px;
+  background: var(--ps-canvas);
+  color: var(--ps-ink);
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+}
+.patient-progress li[data-state="done"],
+.patient-progress li[data-done="true"] {
+  background: var(--ps-green-bg);
+  border-color: var(--ps-green);
+}
+.patient-progress li[data-state="current"],
+.patient-progress li[aria-current="step"] {
+  background: var(--ps-blue-050);
+  border-color: var(--ps-blue-600);
+}
+.patient-progress li[data-state="refused"] {
+  background: var(--ps-danger-bg);
+  border-color: var(--ps-danger);
+  color: var(--ps-danger);
+}
+.patient-progress .step-node {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  width: var(--step-size);
+  height: var(--step-size);
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  border: 2px solid var(--ps-line);
+  border-radius: 50%;
+  background: var(--ps-surface);
+  color: var(--ps-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.patient-progress .step-node:empty::before { content: counter(patient-step); }
+.patient-progress li[data-state="done"] .step-node,
+.patient-progress li[data-done="true"] .step-node {
+  border-color: var(--ps-green);
+  background: var(--ps-green);
+  color: var(--accent-ink);
+}
+.patient-progress li[data-state="done"] .step-node:empty::before,
+.patient-progress li[data-done="true"] .step-node:empty::before { content: "✓"; }
+.patient-progress li[data-state="current"] .step-node,
+.patient-progress li[aria-current="step"] .step-node {
+  border-color: var(--ps-blue-600);
+  background: var(--ps-blue-600);
+  color: var(--accent-ink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ps-blue-600) 20%, transparent);
+}
+.patient-progress li[data-state="refused"] .step-node {
+  border-color: var(--ps-danger);
+  background: var(--ps-danger);
+  color: var(--accent-ink);
+}
+.patient-progress li[data-state="refused"] .step-node:empty::before { content: "✕"; }
+.patient-progress .step-caption {
+  grid-column: 2;
+  grid-row: 1;
+  font-weight: 600;
+  color: var(--ps-ink);
+  overflow-wrap: anywhere;
+}
+.patient-progress li[data-state="refused"] .step-caption {
+  color: var(--ps-danger);
+}
+.patient-progress .step-status {
+  grid-column: 2;
+  grid-row: 2;
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--ps-muted);
+}
+.patient-progress li.progress-step,
+.patient-progress li.patient-progress-notice {
+  grid-column: 1 / -1;
+  display: block;
+  padding: 0.72rem 0.92rem;
+  line-height: 1.48;
+}
+@media (max-width: 780px) {
+  .patient-progress {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 540px) {
+  .patient-progress {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+  .patient-progress li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: calc(0.68rem + var(--step-size) / 2 - 1px);
+    top: calc(100% + 1px);
+    width: 2px;
+    height: 0.5rem;
+    background: var(--ps-line);
+  }
+  .patient-progress li[data-state="done"]:not(:last-child)::after,
+  .patient-progress li[data-done="true"]:not(:last-child)::after {
+    background: var(--ps-green);
+  }
+}
+@media (prefers-contrast: more) {
+  .patient-progress li,
+  .patient-progress .step-node { border-width: 2px; }
+  .patient-progress li[data-state="pending"] .step-status { color: var(--ps-ink); }
+}
+
+/* Final print safeguard for intake/tracking pages: always dark ink on white paper even from dark theme */
+@media print {
+  :root,
+  :root[data-theme],
+  :root[data-theme="dark"],
+  :root[data-theme="system"],
+  html,
+  body,
+  :root[data-theme] body,
+  .top,
+  :root[data-theme] .top,
+  :root[data-theme="dark"] .top {
+    background: #ffffff !important;
+    color: #182c46 !important;
+  }
+}

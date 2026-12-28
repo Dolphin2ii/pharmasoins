@@ -775,8 +775,11 @@ export function createRelayApp({ config, store = null, now = () => Date.now(), l
   for (const asset of ['date-input.js', 'handoff-copy.js', 'consultation-local.js', 'consultation-handoff.js', 'consultation-handoff-copy.js', 'consultation-followup-copy.js', 'places-autocomplete.js']) {
     app.get('/' + asset, (_req, res) => page(res, PUBLIC_DIR + asset, 'text/javascript'));
   }
-  app.get('/intake.css', (_req, res) => page(res, `${PUBLIC_DIR}intake.css`, 'text/css'));
+  for (const css of ['tokens.css', 'intake.css', 'tableau.css', 'styles.css']) {
+    app.get('/' + css, (_req, res) => page(res, PUBLIC_DIR + css, 'text/css'));
+  }
   app.get('/theme.js', (_req, res) => page(res, `${PUBLIC_DIR}theme.js`, 'text/javascript'));
+  app.get('/site-lang.js', (_req, res) => page(res, `${PUBLIC_DIR}site-lang.js`, 'text/javascript'));
   app.get(['/inscription.html', '/inscription'], (_req, res) => page(res, `${PUBLIC_DIR}inscription.html`));
   app.get(['/register.html', '/register'], (req, res) => redirectClean(res, req, '/inscription'));
   app.get('/register.js', (_req, res) => page(res, `${PUBLIC_DIR}register.js`, 'text/javascript'));
