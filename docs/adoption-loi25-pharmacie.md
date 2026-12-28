@@ -1,6 +1,6 @@
 # À remplir avant d’utiliser Pharmasoins — Liste de vérification Loi 25 / LRSSS
 
-**Pharmacy pre-deployment checklist (Québec)** · Version 2026-12-24
+**Pharmacy pre-deployment checklist (Québec)** · Version 2026-12-28
 
 Cette liste doit être remplie, datée et signée par le responsable de la protection des renseignements
 personnels (RPRP) de la pharmacie **avant** d’utiliser Pharmasoins avec de vrais patients. Une copie par
@@ -60,7 +60,7 @@ pharmacie; conserver avec les dossiers de gouvernance de la pharmacie.
 | **IA directe BYOK — CQL Canada (`https://direct.api.cql.ca/v1`)** (`Digby-Dart-1`, mode *Approfondi* `DeepSeek-V4.1-Flash-1214`, Colombie-Britannique, **ZDR**, appel direct du navigateur) | Rédaction documentaire assistée (SOAP), questions d’accueil, traduction — contrat direct entre 2 parties `Pharmacie ↔ CQL` (aucun transit par `api.pharmasoins.ca`) | ☐ Activé (clé propre + DPA CQL signée) ☐ Désactivé |
 | **IA — auto-hébergée** (Ollama / LM Studio / vLLM / llama.cpp sur l’infrastructure de la pharmacie) | Aucune sortie infonuagique (100 % local) | ☐ Activé ☐ Désactivé |
 | **IA — désactivée** (mode hors ligne dans **Paramètres → IA clinique**) | Protocoles cliniques locaux hors ligne seulement, zéro sortie réseau | ☐ Activé ☐ Désactivé |
-| **Boîte QR éphémère chiffrée dans le navigateur** (Cloudflare, facultative — désactivable en mode hors ligne strict ou via serveur LAN local) | Collecte d’accueil ; paquets chiffrés AES-256-GCM pour la clé de la pharmacie supprimés dès récupération (max **24 h**) | ☐ Compris ☐ Mode hors ligne / LAN utilisé |
+| **Boîte QR éphémère chiffrée dans le navigateur** (serveur souverain Montréal `ca-montreal-1`, zéro proxy Cloudflare, facultative — désactivable en mode hors ligne strict ou via serveur LAN local) | Collecte d’accueil ; paquets chiffrés AES-256-GCM pour la clé de la pharmacie supprimés dès récupération (max **24 h**) | ☐ Compris ☐ Mode hors ligne / LAN utilisé |
 | **Partage SMS / courriel** (`SELF_HOSTED_MODE=false` sur `pharmasoins.ca` : envoi hébergé **désactivé**) | Copier-coller PMS, messagerie propre à la pharmacie, ou compte SMS direct côté navigateur (Pingram Canada, ClickSend, VoIP.ms, Telnyx — lien générique sans PHI uniquement) | ☐ Copier-coller / courriel propre ☐ Compte SMS direct (DPA archivée) |
 | **Télécopie / relais privé auto-hébergé** (`SELF_HOSTED_MODE=true` sur serveur de la pharmacie seulement) | Désactivé sur `pharmasoins.ca` ; si activé en auto-hébergement, une EFVP distincte est requise | ☐ Non utilisé ☐ Auto-hébergé — EFVP jointe |
 

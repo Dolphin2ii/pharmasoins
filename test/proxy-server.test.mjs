@@ -242,3 +242,49 @@ test('proxy/server.mjs hardens IPv6 /64 bucketing, X-Real-IP precedence, Sec-Fet
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('proxy/server.mjs hard-rejects unambiguous direct PII (RAMQ, phone, email, postal) with HTTP 400 and zero upstream CQL calls', async () => {
+  const logs = [];
+  let upstreamCalls = 0;
+  const budget = new SpendBudgetTracker({ dailyBudgetCad: 5.0, monthlyBudgetCad: 65.0, persist: false });
+  const server = createProxyServer(baseEnv(), {
+    fetchImpl: async () => {
+      upstreamCalls += 1;
+      return mockCqlOk();
+    },
+    logFn: (entry) => logs.push(entry),
+    rateLimiter: new HashedIpRateLimiter({ perMin: 30, perHour: 100 }),
+    budgetTracker: budget,
+  });
+
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const res = await fetch(`${origin}/api/ai/questions`, {
+      method: 'POST',
+      headers: { origin: 'https://pharmasoins.ca', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        locale: 'fr',
+        category: 'consultation',
+        motif: 'NAM TREJ80010112 tel 514-555-0199 patient@example.test H2X 1Y4 toux seche',
+      }),
+    });
+    assert.equal(res.status, 400);
+    const data = await res.json();
+    assert.equal(data.ok, false);
+    assert.equal(data.code, 'pii-detected');
+    assert.ok(data.categories.includes('ramq'));
+    assert.ok(data.categories.includes('phone'));
+    assert.ok(data.categories.includes('email'));
+    assert.ok(data.categories.includes('postal'));
+    assert.equal(upstreamCalls, 0, 'must never call upstream CQL when hard PII is present');
+    const serialized = JSON.stringify({ data, logs });
+    assert.equal(serialized.includes('TREJ80010112'), false);
+    assert.equal(serialized.includes('514-555-0199'), false);
+    assert.equal(serialized.includes('patient@example.test'), false);
+    assert.equal(serialized.includes('H2X 1Y4'), false);
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise((r) => server.close(r));
+  }
+});

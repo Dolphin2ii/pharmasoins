@@ -34,15 +34,15 @@
 | Flux / Donnée | Catégorie | Lieu de stockage / traitement | Chiffrement & accès | Conservation |
 | --- | --- | --- | --- | --- |
 | Dossier local pharmacie (`PharmacyVault`) | Identité, RAMQ, DDN, clinique, vaccination, audit | Dossier partagé / NAS / LAN de la pharmacie (copie chiffrée) | AES-256-GCM, PBKDF2 600k + registre nominatif du personnel (NIP PBKDF2) | Selon politique OPQ / pharmacie |
-| File d’attente QR (`public-inbox`, facultative — désactivable via mode hors ligne strict ou serveur LAN local) | Paquet patient chiffré dans le navigateur pour la clé publique de la pharmacie | Infrastructure relais Cloudflare (zéro-connaissance) | ECDH P-256 + HKDF + AES-256-GCM (sans clé sur le serveur) | Effacée dès récupération, max **24 h** |
+| File d’attente QR (`public-inbox`, facultative — désactivable via mode hors ligne strict ou serveur LAN local) | Paquet patient chiffré dans le navigateur pour la clé publique de la pharmacie | Serveur Montréal, Québec (`ca-montreal-1`, SQLite WAL, zéro proxy Cloudflare, zéro-connaissance) | ECDH P-256 + HKDF + AES-256-GCM (sans clé sur le serveur) | Effacée dès récupération, max **24 h** |
 | IA directe BYOK — **CQL Canada (`direct.api.cql.ca/v1`)** *(le proxy Montréal `ca-montreal-1` / `api.pharmasoins.ca` sert uniquement au Mode 1 démo publique dénominalisée, jamais aux vrais patients)* | Motif/faits filtrés, bande d’âge de 5 ans (aucun champ d’identité structuré) | Appel **direct du navigateur** → **Colombie-Britannique (HORS QUÉBEC)**, zéro transit `api.pharmasoins.ca` | TLS 1.3 ; `Digby-Dart-1` (mode *Approfondi* `DeepSeek-V4.1-Flash-1214`), politique **ZDR**, sel aléatoire 128 bits, en-têtes `CA-BC` & `cql-hardware` vérifiés, aucun outil web externe, aucun entraînement | Zéro rétention (nécessite analyse art. 17/78 pour la Colombie-Britannique + DPA directe `Pharmacie ↔ CQL` via `privacy@cql.ca`) |
-| Compteurs d’usage (`usage-beacon.js`) | Compteurs agrégés techniques sans donnée patient | Cloudflare D1 | Empreinte à sens unique, opt-out en un clic, désactivé si hors ligne strict | Agrégats sans RSSS |
+| Compteurs d’usage (`usage-beacon.js`) | Compteurs agrégés techniques sans donnée patient | SQLite WAL — Montréal, Québec (`ca-montreal-1`) | Empreinte à sens unique, opt-out en un clic, désactivé si hors ligne strict | Agrégats sans RSSS |
 
 ---
 
 ## 4. Analyse spécifique de communication hors Québec (art. 78 LRSSS / art. 17 Loi 25)
 
-*À remplir obligatoirement si la pharmacie connecte directement son compte CQL Canada (`direct.api.cql.ca`, Colombie-Britannique), utilise la boîte QR éphémère Cloudflare hors Québec ou un point de terminaison externe hors Québec :*
+*À remplir obligatoirement si la pharmacie connecte directement son compte CQL Canada (`direct.api.cql.ca`, Colombie-Britannique), utilise un fournisseur SMS/infonuagique hors Québec ou un point de terminaison externe hors Québec :*
 
 1. **Juridiction(s) de destination :** Colombie-Britannique (Canada — *PIPA BC* / *LPRPDE* fédérale), et/ou juridiction du fournisseur d’infrastructure CDN/relais.
 2. **Sensibilité des renseignements :** renseignements techniques minimisés (et potentiels identifiants résiduels en texte libre si non saisis en champ structuré) ; paquets `public-inbox` chiffrés dans le navigateur sans clé côté serveur.

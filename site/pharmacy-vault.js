@@ -2548,12 +2548,15 @@ export class PharmacyVault {
           this.settings.retention.legalHoldCaseIds = this.settings.retention.legalHoldCaseIds.filter((cid) => cid !== p.id);
           if (this.settings.retention.legalHoldReasons) delete this.settings.retention.legalHoldReasons[p.id];
         }
-        const explicitIds = new Set(Array.isArray(p.followUpIds) ? p.followUpIds : []);
+        const deletedFollowUpIds = new Set(Array.isArray(p.followUpIds) ? p.followUpIds : []);
         for (const [fid, f] of [...this.followUps.entries()]) {
-          if (f?.caseId === p.id || explicitIds.has(fid)) {
+          if (f?.caseId === p.id || deletedFollowUpIds.has(fid)) {
+            deletedFollowUpIds.add(fid);
             this.followUps.delete(fid);
           }
         }
+        // Law 25 art. 23: remove deleted case/follow-up patient labels & clinical motifs from local chat/agenda links.
+        this._purgeChatLinksForDeletedRecords(new Set([p.id]), deletedFollowUpIds, Number(event.ts) || 0);
         break;
       }
       case 'followup.upsert': {
@@ -2875,6 +2878,40 @@ export class PharmacyVault {
         break;
     }
     return fromRemote;
+  }
+
+  _purgeChatLinksForDeletedRecords(caseIds, followUpIds, ts = 0) {
+    if (!this.chat || (!caseIds?.size && !followUpIds?.size)) return;
+    const isDeletedLink = (link) => {
+      if (!link || typeof link !== 'object') return false;
+      const rid = String(link.recordId ?? '').trim();
+      if (!rid) return false;
+      if (link.kind === 'consultation' && caseIds?.has(rid)) return true;
+      if (link.kind === 'followup' && followUpIds?.has(rid)) return true;
+      return false;
+    };
+    let touched = false;
+    if (Array.isArray(this.chat.tabs)) {
+      for (const tab of this.chat.tabs) {
+        if (tab?.pinnedLink && isDeletedLink(tab.pinnedLink)) {
+          tab.pinnedLink = null;
+          touched = true;
+        }
+      }
+    }
+    if (Array.isArray(this.chat.messages)) {
+      for (const msg of this.chat.messages) {
+        if (!Array.isArray(msg?.links) || msg.links.length === 0) continue;
+        const kept = msg.links.filter((link) => !isDeletedLink(link));
+        if (kept.length !== msg.links.length) {
+          msg.links = kept;
+          touched = true;
+        }
+      }
+    }
+    if (touched && ts > 0) {
+      this.chat.updatedAt = Math.max(this.chat.updatedAt || 0, ts);
+    }
   }
 
   async flushPendingWrites() {
@@ -3763,8 +3800,12 @@ export class PharmacyVault {
       for (const did of this.deletedCaseIds) {
         this.cases.delete(did);
       }
+      const deletedFollowUpIds = new Set();
       for (const [fid, f] of [...this.followUps.entries()]) {
-        if (f?.caseId && this.deletedCaseIds.has(f.caseId)) this.followUps.delete(fid);
+        if (f?.caseId && this.deletedCaseIds.has(f.caseId)) {
+          deletedFollowUpIds.add(fid);
+          this.followUps.delete(fid);
+        }
       }
       for (const c of state.cases ?? []) {
         if (!c?.id || this.deletedCaseIds.has(c.id)) continue;
@@ -3772,7 +3813,10 @@ export class PharmacyVault {
       }
       for (const f of state.followUps ?? []) {
         if (!f?.id) continue;
-        if (f.caseId && this.deletedCaseIds.has(f.caseId)) continue;
+        if (f.caseId && this.deletedCaseIds.has(f.caseId)) {
+          deletedFollowUpIds.add(f.id);
+          continue;
+        }
         const prev = this.followUps.get(f.id);
         if (!prev || (f.updatedAt ?? 0) > (prev.updatedAt ?? 0)) {
           this.followUps.set(f.id, clone(f));
@@ -3785,6 +3829,7 @@ export class PharmacyVault {
       if (isObj(state.tools)) mergeToolsState(this.tools, state.tools);
       if (isObj(state.chat)) {
         this.chat = mergeChatState(this.chat, state.chat);
+        this._purgeChatLinksForDeletedRecords(this.deletedCaseIds, deletedFollowUpIds, restoredAt);
         this._lastChatMsgTs = this.chat.messages.reduce((max, m) => Math.max(max, Number(m.createdAt) || 0), 0);
       }
       const mergedStaff = new Map(this.staffRoster.map((m) => [m.id, m]));

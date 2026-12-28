@@ -524,3 +524,94 @@ test('Settings SMS card appears before Courriel card matching the overview statu
   assert.ok(cardSms > 0 && cardEmail > cardSms, 'Settings sharing section must place #byok-sms-card before #byok-email-card');
   assert.ok(wizSms > 0 && wizEmail > wizSms, 'Production wizard Step 3 must place SMS before Courriel');
 });
+
+test('Law 25 art. 23: deleting or purging a case strips linked patient names/motifs from Clavardage & Agenda', async () => {
+  const store = createSharedMemoryStore();
+  const adapter = new MemoryVaultAdapter(store, 'Poste Purge');
+  const modules = { crypto: vaultCrypto, qr: { encodeQrPayload: () => '' } };
+  const { vault } = await PharmacyVault.create({
+    adapter,
+    pharmacy: { name: 'Pharmacie Purge' },
+    passphrase: 'TestPass1234!Purge',
+    iterations: 310_000,
+    modules,
+    deviceId: 'ws-purge-a',
+    idleTimeoutMs: 0,
+  });
+
+  const oldTs = Date.now() - 800 * 86_400_000;
+  const caseId = 'case-purge-001';
+  const fuId = 'fu-purge-001';
+  await vault.appendEvent('case.upsert', caseId, {
+    case: {
+      id: caseId,
+      caseCode: 'PS-PURG-0001',
+      status: 'done',
+      approach: 'counter',
+      urgency: 'non-urgent',
+      form: { identity: { firstName: 'Camille', lastName: 'Bouchard' }, answers: { reason: 'Sinusite aiguë' } },
+      clinical: {},
+      notes: [],
+      createdAt: oldTs,
+      updatedAt: oldTs,
+    },
+  });
+  await vault.appendEvent('followup.upsert', caseId, {
+    followUps: [{
+      id: fuId,
+      caseId,
+      status: 'completed',
+      dueOn: '2024-06-01',
+      actType: 'suivi-clinique',
+      note: 'Contrôle sinusite Camille Bouchard',
+      updatedAt: oldTs,
+    }],
+  });
+
+  // Pin the case on a chat tab AND attach both case + follow-up links to an agenda message
+  const tabRes = await vault.dispatch('pharmacy-chat-tab-save', {
+    title: 'Dossier Camille',
+    pinnedLink: { kind: 'consultation', recordId: caseId, label: 'Camille Bouchard', meta: 'Sinusite aiguë' },
+  });
+  assert.equal(tabRes.ok, true);
+  const msgRes = await vault.dispatch('pharmacy-chat-message-add', {
+    tabId: tabRes.tab.id,
+    senderName: 'Marie',
+    text: 'Vérifier suivi sinusite',
+    isTask: true,
+    dueDate: '2026-12-28',
+    links: [
+      { kind: 'consultation', recordId: caseId, label: 'Camille Bouchard', meta: 'Sinusite aiguë' },
+      { kind: 'followup', recordId: fuId, label: 'Camille Bouchard', meta: 'Suivi 2024-06-01' },
+      { kind: 'vaccination', recordId: 'vax-keep-1', label: 'Autre patient', meta: 'Grippe' },
+    ],
+  });
+  assert.equal(msgRes.ok, true);
+
+  // Take a backup BEFORE retention purge so we can also test merge-restore tombstone scrubbing
+  const backupBeforePurge = await vault.exportBackup('TestPass1234!Purge', 310_000);
+
+  // Execute Law 25 retention purge
+  const purgeRes = await vault.executeRetentionPurge({ retentionDays: 730, confirm: true });
+  assert.equal(purgeRes.purgedCount, 1);
+  assert.ok(purgeRes.certificate);
+
+  const tabAfter = vault.chat.tabs.find((t) => t.id === tabRes.tab.id);
+  const msgAfter = vault.chat.messages.find((m) => m.id === msgRes.message.id);
+  assert.equal(tabAfter.pinnedLink, null, 'pinnedLink for purged case must be cleared');
+  assert.equal(msgAfter.links.length, 1, 'links to purged case and its follow-up must be removed');
+  assert.equal(msgAfter.links[0].recordId, 'vax-keep-1', 'unrelated links remain intact');
+  assert.equal(JSON.stringify(vault.chat).includes('Camille Bouchard'), false, 'deleted patient name must not remain in chat/agenda links');
+
+  // Merging an older pre-purge backup must NOT resurrect the deleted chat/agenda links
+  await vault.restoreBackup(backupBeforePurge, 'TestPass1234!Purge', { mode: 'merge' });
+  assert.equal(JSON.stringify(vault.chat).includes('Camille Bouchard'), false, 'merge restore must respect deletedCaseIds for chat links');
+});
+
+test('Reception preferences footer starts hidden (no flash on vault reopen) and formulaire Step 0 shows upfront AI notice', async () => {
+  const tableauHtml = await fs.readFile(path.resolve('site/tableau.html'), 'utf8');
+  const formHtml = await fs.readFile(path.resolve('site/formulaire.html'), 'utf8');
+  assert.match(tableauHtml, /<footer id="settings-save-footer" class="settings-footer-card" hidden>/);
+  assert.match(formHtml, /id="intake-step0-privacy-note"/);
+  assert.match(formHtml, /id="intake-step0-privacy-link"[^>]*href="\/documents#confidentialite"/);
+});

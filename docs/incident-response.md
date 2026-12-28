@@ -1,7 +1,7 @@
 # Incident response playbook — confidentiality incidents (Loi 25 / LRSSS)
 
 Status: operational draft. It does not create a legal notification decision and does not replace
-counsel. It covers both the public plane (Cloudflare / relay) and a pharmacy-local incident. Never put
+counsel. It covers both the public plane (Oracle VPS Montréal `ca-montreal-1` / Caddy / Node / SQLite WAL) and a pharmacy-local incident. Never put
 patient identifiers, credentials, ciphertext bodies or raw logs in this repository.
 
 Official references:
@@ -15,9 +15,7 @@ Official references:
 
 ### 1. Contain immediately — *endiguer sans délai*
 
-- Revoke or rotate every credential that may be exposed: Cloudflare `OPERATOR_TOKEN`, connector
-  enrollment, Oracle VPS Montréal proxy & CQL API credentials (`CQL_API_KEY` in `/etc/pharmasoins/proxy.env`), Telnyx, Resend, Stripe.
-  Use `relay/cloudflare-cli.mjs revoke-connector` for a connector, then rotate the Worker secret.
+- Revoke or rotate every credential that may be exposed: Oracle VPS Montréal proxy & web credentials (`/etc/pharmasoins/proxy.env`, `/etc/pharmasoins/web.env`, `CQL_API_KEY`, `PUBLIC_INBOX_NOTIFY_TOKEN`), Telnyx, Resend, Stripe, or any optional self-hosted connector secret.
 - Isolate the affected workstation or local vault folder: disconnect it from the network, lock the OS
   account, close the app, and stop any sync client (OneDrive, Dropbox, Google Drive) before copying
   anything.
@@ -48,8 +46,7 @@ Document, for each affected individual and each data category:
   d'accès à l'information du Québec using the official register/template and the CAI guidance above.
 - **Direct notice to affected persons:** inform them promptly, in clear and simple language, of the
   incident, the information concerned, the measures taken and the steps they can take.
-- **MSSS / Santé Québec:** check whether a reporting obligation applies under the *Loi sur les services
-  de santé et les services sociaux* (LRSSS) for a health-sector incident, and record the conclusion.
+- **MSSS / Santé Québec:** check whether a reporting obligation applies under the *Loi sur les renseignements de santé et de services sociaux* (LRSSS, RLRQ c. R-22.1) for a health-sector incident, and record the conclusion.
 - If no notification is made, record the reasons and the decision-maker. Do not promise instant deletion
   from vendor backups.
 
@@ -68,7 +65,7 @@ Document, for each affected individual and each data category:
    (`relay/cloudflare-cli.mjs revoke-connector`) and rotate the Worker secret (`wrangler secret put
    OPERATOR_TOKEN`). Do not reuse the DKG node-operator token or another project's credential.
 2. **Record facts only.** Start a private incident entry outside Git: incident id, UTC start, detector,
-   affected service (`pages`, `worker`, `D1`, `durable-object`, `connector`, `email`), observed symptom,
+   affected service (`pharmasoins-web`, `pharmasoins-proxy`, `caddy`, `sqlite-wal`, `mcp`, `email`), observed symptom,
    actions taken, who acted. Do not paste patient data.
 3. **Preserve evidence.** Export only the minimum sanitized platform metadata needed (timestamp, status
    code, route, request id). Never export envelope ciphertext, poll tokens, connector secrets or
@@ -95,11 +92,11 @@ clinical notes or credentials to this address).
 - Which individuals, pharmacies or authorities must be informed, and by whom.
 - Whether to suspend real/synthetic intake, withdraw a pharmacy from the directory, or deactivate a
   pharmacy.
-- Whether a processor (Cloudflare, Oracle Cloud `ca-montreal-1`, CQL Canada `privacy@cql.ca`, Telnyx, Resend, GitHub) must be engaged.
+- Whether a processor (Oracle Cloud `ca-montreal-1`, CQL Canada `privacy@cql.ca`, Telnyx / SMS BYOK vendor, Resend, Cloudflare DNS/email routing, GitHub) must be engaged.
 
 ## Recovery
 
-- Re-deploy only from a reviewed commit; apply D1 migrations non-destructively.
+- Re-deploy only from a reviewed commit (`deploy/oracle-vps/deploy-web.sh`); apply SQLite WAL migrations non-destructively.
 - Confirm `/relay/v1/health` reports the expected nonclinical readiness and no unexpected real-patient
   readiness.
 - Confirm directory publication, connector authentication, key approval and revocation with synthetic

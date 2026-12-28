@@ -25,6 +25,7 @@ import {
   CQL_REQUIRED_HOST,
   readCqlEnv,
 } from '../clinical/shared/cql-provider.mjs';
+import { scanPublicModePii } from '../clinical/shared/pii-guard.mjs';
 
 export const PROXY_HOST = '127.0.0.1';
 export const PROXY_PORT = 8787;
@@ -34,6 +35,7 @@ export const DEFAULT_RATE_PER_HOUR = 120;
 export const DEFAULT_SPEND_COUNTERS_PATH = '/var/lib/pharmasoins/spend-counters.json';
 
 const REASONING_MODES = new Set(['auto', 'low', 'high']);
+const HARD_PROXY_PII_KINDS = new Set(['ramq', 'sin', 'email', 'phone', 'postal']);
 const TRANSLATE_ALLOWED_FIELDS = [
   'sourceLocale', 'targetLocale', 'motif', 'allergies', 'intolerances', 'smoking', 'alcohol',
   'otherPharmacy', 'medsChanged', 'otcNatural', 'onset', 'course', 'location', 'tried',
@@ -647,6 +649,20 @@ export function createProxyServer(env = process.env, {
         ok: false,
         code: 'vision-disabled',
         message: 'L’analyse de captures d’écran côté serveur est désactivée par défaut pour protéger la confidentialité.',
+      });
+      return;
+    }
+
+    // Server-side defense-in-depth (Loi 25 / LRSSS): hard-reject unambiguous direct PII
+    // (RAMQ/NAM, SIN, email, phone, postal code) before calling upstream CQL.
+    const piiScan = scanPublicModePii(body);
+    const hardPiiCategories = (piiScan?.categories ?? []).filter((cat) => HARD_PROXY_PII_KINDS.has(cat));
+    if (hardPiiCategories.length > 0) {
+      finish(400, {
+        ok: false,
+        code: 'pii-detected',
+        categories: hardPiiCategories,
+        message: 'Requête refusée : retirez les identifiants directs (NAM/RAMQ, téléphone, courriel, code postal) avant d’utiliser le mode public dénominalisé.',
       });
       return;
     }

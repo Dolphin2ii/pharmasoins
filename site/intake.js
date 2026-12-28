@@ -912,6 +912,8 @@ const FORM_CHROME_UX = {
     phoneHandoffCopied: 'Lien copié.',
     phoneHandoffCopyFail: 'Impossible de copier le lien.',
     phoneHandoffClose: 'Fermer',
+    step0AiPrivacyNote: 'Pour adapter les questions suivantes, votre motif (sans identifiants personnels) peut être traité au Canada (C.-B.) sans conservation.',
+    privacyLinkLabel: 'Confidentialité',
   },
   en: {
     brandSub: 'Pharmacy · Quebec', navPatient: 'Patient', navMyRequests: 'My requests', navHome: 'Home',
@@ -932,6 +934,8 @@ const FORM_CHROME_UX = {
     phoneHandoffCopied: 'Link copied.',
     phoneHandoffCopyFail: 'Could not copy link.',
     phoneHandoffClose: 'Close',
+    step0AiPrivacyNote: 'To tailor the next questions, your reason (stripped of personal identifiers) may be processed in Canada (BC) with zero retention.',
+    privacyLinkLabel: 'Privacy',
   },
   vi: {
     brandSub: 'Nhà thuốc · Québec', navPatient: 'Bệnh nhân', navMyRequests: 'Yêu cầu của tôi', navHome: 'Trang chủ',
@@ -952,6 +956,8 @@ const FORM_CHROME_UX = {
     phoneHandoffCopied: 'Đã sao chép liên kết.',
     phoneHandoffCopyFail: 'Không thể sao chép liên kết.',
     phoneHandoffClose: 'Đóng',
+    step0AiPrivacyNote: 'Để điều chỉnh các câu hỏi tiếp theo, lý do của bạn (đã loại bỏ thông tin nhận dạng cá nhân) có thể được xử lý tại Canada (BC) mà không lưu giữ.',
+    privacyLinkLabel: 'Quyền riêng tư',
   },
   es: {
     brandSub: 'Farmacia · Québec', navPatient: 'Paciente', navMyRequests: 'Mis solicitudes', navHome: 'Inicio',
@@ -972,6 +978,8 @@ const FORM_CHROME_UX = {
     phoneHandoffCopied: 'Enlace copiado.',
     phoneHandoffCopyFail: 'No se pudo copiar el enlace.',
     phoneHandoffClose: 'Cerrar',
+    step0AiPrivacyNote: 'Para adaptar las siguientes preguntas, su motivo (sin datos personales) puede procesarse en Canadá (C.-B.) sin conservación.',
+    privacyLinkLabel: 'Privacidad',
   },
   el: {
     brandSub: 'Φαρμακείο · Κεμπέκ', navPatient: 'Ασθενής', navMyRequests: 'Τα αιτήματά μου', navHome: 'Αρχική',
@@ -992,6 +1000,8 @@ const FORM_CHROME_UX = {
     phoneHandoffCopied: 'Ο σύνδεσμος αντιγράφηκε.',
     phoneHandoffCopyFail: 'Δεν ήταν δυνατή η αντιγραφή του συνδέσμου.',
     phoneHandoffClose: 'Κλείσιμο',
+    step0AiPrivacyNote: 'Για την προσαρμογή των επόμενων ερωτήσεων, ο λόγος επίσκεψης (χωρίς προσωπικά στοιχεία) μπορεί να υποβληθεί σε επεξεργασία στον Καναδά (BC) χωρίς αποθήκευση.',
+    privacyLinkLabel: 'Απόρρητο',
   },
   it: {
     brandSub: 'Farmacia · Québec', navPatient: 'Paziente', navMyRequests: 'Le mie richieste', navHome: 'Home',
@@ -1012,6 +1022,8 @@ const FORM_CHROME_UX = {
     phoneHandoffCopied: 'Link copiato.',
     phoneHandoffCopyFail: 'Impossibile copiare il link.',
     phoneHandoffClose: 'Chiudi',
+    step0AiPrivacyNote: 'Per adattare le domande successive, il motivo (senza dati identificativi) può essere elaborato in Canada (BC) senza conservazione.',
+    privacyLinkLabel: 'Riservatezza',
   },
   'zh-Hans': {
     brandSub: '药房 · 魁北克', navPatient: '患者', navMyRequests: '我的请求', navHome: '首页',
@@ -1032,6 +1044,8 @@ const FORM_CHROME_UX = {
     phoneHandoffCopied: '链接已复制。',
     phoneHandoffCopyFail: '无法复制链接。',
     phoneHandoffClose: '关闭',
+    step0AiPrivacyNote: '为调整后续问题，您的咨询原因（已去除个人识别信息）可能在加拿大（BC）处理且不留存。',
+    privacyLinkLabel: '隐私政策',
   },
   'zh-Hant': {
     brandSub: '藥局 · 魁北克', navPatient: '患者', navMyRequests: '我的請求', navHome: '首頁',
@@ -1052,6 +1066,8 @@ const FORM_CHROME_UX = {
     phoneHandoffCopied: '連結已複製。',
     phoneHandoffCopyFail: '無法複製連結。',
     phoneHandoffClose: '關閉',
+    step0AiPrivacyNote: '為調整後續問題，您的諮詢原因（已移除個人識別資料）可能在加拿大（BC）處理且不留存。',
+    privacyLinkLabel: '隱私政策',
   },
 };
 for (const [locale, copy] of Object.entries(FORM_CHROME_UX)) Object.assign(STATIC[locale], copy);
@@ -1222,6 +1238,12 @@ function syncClinixioChromeText() {
   if (phoneCopy) phoneCopy.textContent = staticText('phoneHandoffCopy');
   const phoneClose = $('phone-handoff-close');
   if (phoneClose) phoneClose.textContent = staticText('phoneHandoffClose');
+  const step0PrivacyWrap = $('intake-step0-privacy-note');
+  if (step0PrivacyWrap) step0PrivacyWrap.hidden = Boolean(state.kiosk?.offlineOnly);
+  const step0PrivacyText = $('intake-step0-privacy-text');
+  if (step0PrivacyText) step0PrivacyText.textContent = staticText('step0AiPrivacyNote');
+  const step0PrivacyLink = $('intake-step0-privacy-link');
+  if (step0PrivacyLink) step0PrivacyLink.textContent = staticText('privacyLinkLabel');
 }
 
 function canSwitchLanguage() {

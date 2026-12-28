@@ -10,7 +10,7 @@
   <title>Demande de consultation — Pharmasoins</title>
   <link rel="stylesheet" href="/tokens.css?v=20261228-w5">
   <link rel="stylesheet" href="/intake.css?v=20261228-w6">
-  <link rel="modulepreload" href="/intake.js?v=20261228-w5">
+  <link rel="modulepreload" href="/intake.js?v=20261228-w7">
   <link rel="modulepreload" href="/relay/v1/central/handoff-definition.js">
   <script src="/theme.js?v=20261225-audit1"></script>
   <meta name="description" content="Formulaire de consultation en pharmacie au Québec (8 langues, sans compte) : décrivez vos symptômes et transmettez votre demande par code QR chiffré.">
@@ -204,6 +204,7 @@
                 <input id="intake-photo-input" class="sr-only" type="file" accept="image/*">
               </label>
             </div>
+            <p id="intake-step0-privacy-note" class="hint small"><span id="intake-step0-privacy-text">Pour adapter les questions suivantes, votre motif (sans identifiants personnels) peut être traité au Canada (C.-B.) sans conservation.</span> <a id="intake-step0-privacy-link" href="/documents#confidentialite" target="_blank" rel="noopener noreferrer">Confidentialité</a></p>
             <div id="intake-photo-preview-wrap" class="intake-photo-preview" hidden>
               <img id="intake-photo-thumb" class="intake-photo-thumb" width="84" height="84" alt="Aperçu de la photo jointe">
               <div class="intake-photo-meta-col">
@@ -463,6 +464,6 @@
       </div>
     </dialog>
   </main>
-  <script type="module" src="/intake.js?v=20261228-w5"></script>
+  <script type="module" src="/intake.js?v=20261228-w7"></script>
 </body>
 </html>
