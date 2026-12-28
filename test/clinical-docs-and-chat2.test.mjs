@@ -26,6 +26,14 @@ import {
   PharmacyVault,
   computeChatUnreadSummary,
 } from '../site/pharmacy-vault.js';
+import {
+  buildMonthCalendarCells,
+  buildWeekDays,
+  filterAgendaItems,
+  formatAgendaDateHeading,
+  shiftIsoDate,
+  summarizeAgendaByDate,
+} from '../site/lab-chat-agenda-utils.js';
 import { assistConsultation } from '../clinical/shared/ai-workflow-assist.mjs';
 
 test('clinical-docs catalog integrity (departments, 38 tests, 13 quick panels, 6 notice types)', () => {
@@ -293,6 +301,7 @@ test('CSP & Trusted-Types static safety on new/updated UI modules', async () => 
   const files = [
     path.resolve('site/clinical-docs-view.js'),
     path.resolve('site/lab-chat-view.js'),
+    path.resolve('site/lab-chat-agenda-utils.js'),
     path.resolve('clinical/shared/clinical-docs.mjs'),
   ];
   for (const fp of files) {
@@ -359,4 +368,159 @@ test('assistConsultation mode clinical-doc refines doctor, lab, and patient tabs
     vaultCrypto.extractQrPayload(`https:éépharmasoins.caéremise/q=PSQ1É${sampleToken}`),
     `PSQ1:${sampleToken}`,
   );
+});
+
+test('Clavardage Team Agenda: dated tasks, shift slots, overdue carry-over, reschedule, delete & encrypted reload', async () => {
+  const store = createSharedMemoryStore();
+  const modules = {
+    crypto: vaultCrypto,
+    metrics: clinicalMetrics,
+    definitions: { fr: standaloneDefinition('fr') },
+  };
+  const adapter = new MemoryVaultAdapter(store, 'Poste Agenda');
+  const { vault } = await PharmacyVault.create({
+    adapter,
+    pharmacy: { name: 'Pharmacie Agenda' },
+    passphrase: 'TestPass1234!Agenda',
+    iterations: 310_000,
+    modules,
+    deviceId: 'ws-agenda-a',
+    idleTimeoutMs: 0,
+  });
+  const tabId = vault.chat.tabs[0].id;
+
+  // Reject invalid dueDate on update
+  const addToday = await vault.dispatch('pharmacy-chat-message-add', {
+    tabId,
+    senderName: 'Marie',
+    senderRole: 'pharmacist',
+    senderSessionId: 'sess-a',
+    text: 'Vérifier fax INR Mme Tremblay',
+    isTask: true,
+    assigneeRole: 'pharmacist',
+    dueDate: '2026-12-28',
+    shiftSlot: 'am',
+    urgent: true,
+  });
+  assert.equal(addToday.ok, true);
+  assert.equal(addToday.message.dueDate, '2026-12-28');
+  assert.equal(addToday.message.shiftSlot, 'am');
+
+  const addOverdue = await vault.dispatch('pharmacy-chat-message-add', {
+    tabId,
+    senderName: 'Julie',
+    senderRole: 'atp',
+    senderSessionId: 'sess-b',
+    text: 'Relancer clinique renouvellement',
+    isTask: true,
+    assigneeRole: 'atp',
+    dueDate: '2026-12-26',
+    shiftSlot: 'pm',
+  });
+  assert.equal(addOverdue.ok, true);
+
+  const addFuture = await vault.dispatch('pharmacy-chat-message-add', {
+    tabId,
+    senderName: 'Alex',
+    senderRole: 'atp',
+    senderSessionId: 'sess-a',
+    text: 'Commander vaccin Shingrix',
+    assigneeRole: 'comptoir',
+    dueDate: '2026-12-30',
+    shiftSlot: 'evening',
+  });
+  assert.equal(addFuture.ok, true);
+  assert.equal(addFuture.message.isTask, true);
+
+  const unread = computeChatUnreadSummary(vault.chat, {
+    sessionId: 'sess-a',
+    readCursors: {},
+    todayIso: '2026-12-28',
+  });
+  assert.equal(unread.agendaTodayOpen, 1);
+  assert.equal(unread.agendaOverdue, 1);
+  assert.equal(unread.agendaUpcoming, 1);
+
+  const badDate = await vault.dispatch('pharmacy-chat-message-update', {
+    id: addOverdue.message.id,
+    dueDate: '2026-02-30',
+  });
+  assert.equal(badDate.ok, false);
+  assert.equal(badDate.code, 'chat-due-date-invalid');
+
+  // Reschedule overdue item to today + verify summary & filter/sort helpers
+  const moved = await vault.dispatch('pharmacy-chat-message-update', {
+    id: addOverdue.message.id,
+    dueDate: '2026-12-28',
+    shiftSlot: 'pm',
+  });
+  assert.equal(moved.ok, true);
+  assert.equal(moved.message.dueDate, '2026-12-28');
+
+  const agSummary = summarizeAgendaByDate(vault.chat.messages, { todayIso: '2026-12-28' });
+  assert.equal(agSummary.overdueCount, 0);
+  assert.equal(agSummary.todayOpen, 2);
+
+  const todayItems = filterAgendaItems(vault.chat.messages, {
+    dateIso: '2026-12-28',
+    roleFilter: 'all',
+    statusFilter: 'open',
+  });
+  assert.equal(todayItems.length, 2);
+  assert.equal(todayItems[0].id, addToday.message.id); // urgent AM first
+  assert.equal(todayItems[1].id, addOverdue.message.id); // PM second
+
+  // Complete an item, then edit its shiftSlot without clobbering taskCompletedBy
+  const doneRes = await vault.dispatch('pharmacy-chat-message-update', {
+    id: addToday.message.id,
+    taskStatus: 'done',
+    completedBy: 'Marie',
+  });
+  assert.equal(doneRes.ok, true);
+  const shiftAfterDone = await vault.dispatch('pharmacy-chat-message-update', {
+    id: addToday.message.id,
+    shiftSlot: 'pm',
+  });
+  assert.equal(shiftAfterDone.ok, true);
+  assert.equal(shiftAfterDone.message.taskStatus, 'done');
+  assert.equal(shiftAfterDone.message.taskCompletedBy, 'Marie');
+
+  // Delete future item and verify encrypted reload
+  const delRes = await vault.dispatch('pharmacy-chat-message-delete', { id: addFuture.message.id });
+  assert.equal(delRes.ok, true);
+
+  const adapter2 = new MemoryVaultAdapter(store, 'Poste Agenda 2');
+  const vault2 = await PharmacyVault.unlock({
+    adapter: adapter2,
+    secret: 'TestPass1234!Agenda',
+    modules,
+    deviceId: 'ws-agenda-b',
+    idleTimeoutMs: 0,
+  });
+  assert.equal(vault2.chat.messages.some((m) => m.id === addFuture.message.id), false);
+  const reloadedToday = vault2.chat.messages.find((m) => m.id === addToday.message.id);
+  assert.equal(reloadedToday.dueDate, '2026-12-28');
+  assert.equal(reloadedToday.shiftSlot, 'pm');
+  assert.equal(reloadedToday.taskCompletedBy, 'Marie');
+
+  // Pure calendar utilities sanity
+  const cells = buildMonthCalendarCells(2026, 11);
+  assert.ok(cells.length === 35 || cells.length === 42);
+  assert.equal(buildWeekDays('2026-12-28').length, 7);
+  assert.equal(shiftIsoDate('2026-12-28', 1), '2026-12-29');
+  assert.equal(formatAgendaDateHeading('2026-12-28', { todayIso: '2026-12-28', en: false }).relative, 'Aujourd’hui');
+  assert.equal(formatAgendaDateHeading('2026-12-29', { todayIso: '2026-12-28', en: true }).relative, 'Tomorrow');
+});
+
+test('Settings SMS card appears before Courriel card matching the overview status strip', async () => {
+  const html = await fs.readFile(path.resolve('site/tableau.html'), 'utf8');
+  const overviewSms = html.indexOf('id="settings-overview-sms"');
+  const overviewEmail = html.indexOf('id="settings-overview-email"');
+  const cardSms = html.indexOf('id="byok-sms-card"');
+  const cardEmail = html.indexOf('id="byok-email-card"');
+  const wizSms = html.indexOf('id="prod-opt-sms-title"');
+  const wizEmail = html.indexOf('id="prod-opt-email-title"');
+  assert.ok(overviewSms > 0 && overviewEmail > overviewSms, 'Overview strip must list SMS before Courriel');
+  assert.ok(cardSms > 0 && cardEmail > cardSms, 'Settings sharing section must place #byok-sms-card before #byok-email-card');
+  assert.ok(wizSms > 0 && wizEmail > wizSms, 'Production wizard Step 3 must place SMS before Courriel');
 });

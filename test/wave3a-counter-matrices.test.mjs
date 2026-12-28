@@ -310,14 +310,14 @@ test('all 5 Wave 3A KAs compile deterministically with 7/7 G3 predicates and mat
       assert.ok(joined.includes(pred), `${ntName} missing G3 predicate ${pred}`);
     }
     const ntPath = path.join(ROOT, 'data', 'dkg-compiled', ntName);
-    assert.equal(fs.existsSync(ntPath), true, `missing local compiled file ${ntName}`);
-    const onDisk = fs.readFileSync(ntPath, 'utf8');
+    // `/data/` is gitignored on clean CI checkouts; always check compiled triples and verify on-disk file when present.
+    const textToScan = fs.existsSync(ntPath) ? fs.readFileSync(ntPath, 'utf8') : joined;
     // Strip 64-char hex sha256 literals before PHONE_RE scan (hex digests can start with 10 decimal digits)
-    const stripped = onDisk.replace(/"[0-9a-f]{64}"/g, '""');
+    const stripped = textToScan.replace(/"[0-9a-f]{64}"/g, '""');
     assert.deepEqual([...stripped.matchAll(PHONE_RE)], [], `${ntName} unexpected PHONE_RE hit`);
-    assert.deepEqual([...onDisk.matchAll(EMAIL_RE)], [], `${ntName} unexpected EMAIL_RE hit`);
-    assert.deepEqual([...onDisk.matchAll(PATH_RE)], [], `${ntName} unexpected PATH_RE hit`);
-    assert.equal(/\bPharmaSoins\b/.test(onDisk), false, `${ntName} brand casing`);
+    assert.deepEqual([...textToScan.matchAll(EMAIL_RE)], [], `${ntName} unexpected EMAIL_RE hit`);
+    assert.deepEqual([...textToScan.matchAll(PATH_RE)], [], `${ntName} unexpected PATH_RE hit`);
+    assert.equal(/\bPharmaSoins\b/.test(textToScan), false, `${ntName} brand casing`);
   }
 });
 

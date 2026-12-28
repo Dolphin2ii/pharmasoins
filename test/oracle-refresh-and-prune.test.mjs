@@ -309,7 +309,7 @@ test('systemd refresh service and timer units use strict LF and contain no secre
   assert.match(serviceText, /^EnvironmentFile=\/root\/pharmasoins-cg\/\.env$/m);
   assert.match(serviceText, /^ExecStart=\/usr\/bin\/node \/root\/pharmasoins-cg\/scripts\/oracle-auto-refresh\.mjs --graph 0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155\/pharmasoins --status-file \/root\/pharmasoins-cg\/data\/oracle-refresh-status\.json --json$/m);
   assert.match(serviceText, /^Nice=10$/m);
-  assert.match(serviceText, /^TimeoutStartSec=600$/m);
+  assert.match(serviceText, /^TimeoutStartSec=1800$/m);
 
   assert.match(timerText, /^OnCalendar=\*-\*-\* 05:15:00 UTC$/m);
   assert.match(timerText, /^RandomizedDelaySec=15m$/m);

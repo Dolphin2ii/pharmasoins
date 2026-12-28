@@ -582,8 +582,27 @@ const CHAT_LINK_KINDS = new Set(['consultation', 'followup', 'vaccination']);
 const CHAT_ROLES = new Set(['pharmacist', 'atp', 'intern', 'resident', 'student', 'admin']);
 const CHAT_ASSIGNEE_ROLES = new Set(['comptoir', 'atp', 'pharmacist']);
 const CHAT_TASK_STATUSES = new Set(['todo', 'doing', 'done']);
+const CHAT_SHIFT_SLOTS = new Set(['am', 'pm', 'evening']);
+const CHAT_DUE_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const CHAT_STICKY_COLORS = new Set(['amber', 'blue', 'teal', 'rose']);
 const memoryChatStorage = new Map();
+
+function normalizeChatDueDate(raw) {
+  const val = cleanStr(raw, 16);
+  const m = CHAT_DUE_DATE_RE.exec(val);
+  if (!m) return '';
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  if (y < 2000 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+  const probe = new Date(y, mo - 1, d);
+  return probe.getFullYear() === y && probe.getMonth() === mo - 1 && probe.getDate() === d ? val : '';
+}
+
+function localTodayIso() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
 function normalizeChatLink(raw) {
   if (!isObj(raw)) return null;
@@ -644,6 +663,9 @@ function normalizeChatMessage(raw) {
   if (!text && links.length === 0) return null;
   const assigneeRaw = cleanStr(raw.assigneeRole, 24).toLowerCase();
   const assigneeRole = CHAT_ASSIGNEE_ROLES.has(assigneeRaw) ? assigneeRaw : '';
+  const dueDate = normalizeChatDueDate(raw.dueDate);
+  const shiftRaw = cleanStr(raw.shiftSlot, 16).toLowerCase();
+  const shiftSlot = dueDate && CHAT_SHIFT_SLOTS.has(shiftRaw) ? shiftRaw : '';
   const isTask = Boolean(raw.isTask);
   const taskStatusRaw = cleanStr(raw.taskStatus, 16).toLowerCase();
   const taskStatus = isTask
@@ -661,6 +683,8 @@ function normalizeChatMessage(raw) {
     links,
     urgent: Boolean(raw.urgent),
     assigneeRole,
+    dueDate,
+    shiftSlot,
     isTask,
     taskStatus,
     taskCompletedBy: taskStatus === 'done' ? cleanStr(raw.taskCompletedBy, 120) : '',
@@ -797,18 +821,27 @@ function mergeChatState(target, incoming) {
   };
 }
 
-export function computeChatUnreadSummary(chat, { sessionId = '', readCursors = {} } = {}) {
+export function computeChatUnreadSummary(chat, { sessionId = '', readCursors = {}, todayIso = '' } = {}) {
   const state = normalizeChatState(chat);
   const tabById = new Map(state.tabs.map((t) => [t.id, t]));
+  const today = normalizeChatDueDate(todayIso) || localTodayIso();
   const byTab = {};
   const latestByTab = {};
   let total = 0;
   let openTasks = 0;
   let urgentUnread = 0;
+  let agendaTodayOpen = 0;
+  let agendaOverdue = 0;
+  let agendaUpcoming = 0;
   for (const m of state.messages) {
     const tab = tabById.get(m.tabId);
     if (m.isTask && m.taskStatus !== 'done' && !tab?.archived) {
       openTasks += 1;
+    }
+    if (m.dueDate && !tab?.archived && (!m.isTask || m.taskStatus !== 'done')) {
+      if (m.dueDate === today) agendaTodayOpen += 1;
+      else if (m.dueDate < today) agendaOverdue += 1;
+      else agendaUpcoming += 1;
     }
     latestByTab[m.tabId] = Math.max(latestByTab[m.tabId] || 0, m.createdAt || 0);
     if (m.senderSessionId && sessionId && m.senderSessionId === sessionId) continue;
@@ -833,6 +866,9 @@ export function computeChatUnreadSummary(chat, { sessionId = '', readCursors = {
     urgentUnread,
     stickyCount: (state.stickies || []).length,
     stickyColors,
+    agendaTodayOpen,
+    agendaOverdue,
+    agendaUpcoming,
   };
 }
 
@@ -2772,22 +2808,42 @@ export class PharmacyVault {
           const prev = this.chat.messages[idx];
           const nextUpdated = Number(p.updatedAt) || Number(event.ts) || 0;
           if (nextUpdated >= (prev.updatedAt || prev.createdAt || 0)) {
-            const nextStatus = CHAT_TASK_STATUSES.has(cleanStr(p.taskStatus, 16).toLowerCase())
-              ? cleanStr(p.taskStatus, 16).toLowerCase()
-              : prev.taskStatus;
+            const nextIsTask = Object.hasOwn(p, 'isTask') ? Boolean(p.isTask) : prev.isTask;
+            const rawStatus = cleanStr(p.taskStatus, 16).toLowerCase();
+            const nextStatus = CHAT_TASK_STATUSES.has(rawStatus)
+              ? rawStatus
+              : (nextIsTask ? (prev.taskStatus || 'todo') : '');
+            const nextDueDate = Object.hasOwn(p, 'dueDate') ? normalizeChatDueDate(p.dueDate) : (prev.dueDate || '');
+            const nextShiftSlot = Object.hasOwn(p, 'shiftSlot') ? p.shiftSlot : (prev.shiftSlot || '');
+            const nextText = Object.hasOwn(p, 'text') && cleanMultiline(p.text, 2000) ? p.text : prev.text;
             const merged = normalizeChatMessage({
               ...prev,
-              isTask: Object.hasOwn(p, 'isTask') ? Boolean(p.isTask) : prev.isTask,
+              text: nextText,
+              isTask: nextIsTask,
               taskStatus: nextStatus,
               urgent: Object.hasOwn(p, 'urgent') ? Boolean(p.urgent) : prev.urgent,
               assigneeRole: Object.hasOwn(p, 'assigneeRole') ? p.assigneeRole : prev.assigneeRole,
-              taskCompletedBy: nextStatus === 'done' ? cleanStr(p.taskCompletedBy, 120) : '',
-              taskCompletedAt: nextStatus === 'done' ? (Number(p.taskCompletedAt) || nextUpdated) : 0,
+              dueDate: nextDueDate,
+              shiftSlot: nextDueDate ? nextShiftSlot : '',
+              taskCompletedBy: nextStatus === 'done'
+                ? (Object.hasOwn(p, 'taskCompletedBy') ? cleanStr(p.taskCompletedBy, 120) : (prev.taskCompletedBy || ''))
+                : '',
+              taskCompletedAt: nextStatus === 'done'
+                ? (Object.hasOwn(p, 'taskCompletedAt') ? (Number(p.taskCompletedAt) || nextUpdated) : (prev.taskCompletedAt || nextUpdated))
+                : 0,
               updatedAt: nextUpdated,
             });
             if (merged) this.chat.messages[idx] = merged;
             this.chat.updatedAt = Math.max(this.chat.updatedAt || 0, nextUpdated);
           }
+        }
+        break;
+      }
+      case 'chat.message.delete': {
+        const msgId = cleanStr(p.id, 64);
+        if (msgId && Array.isArray(this.chat.messages)) {
+          this.chat.messages = this.chat.messages.filter((m) => m.id !== msgId);
+          this.chat.updatedAt = Math.max(this.chat.updatedAt || 0, Number(event.ts) || 0);
         }
         break;
       }
@@ -6065,6 +6121,8 @@ export class PharmacyVault {
       const senderName = cleanStr(body.senderName, 120);
       if (!senderName) return { ok: false, code: 'chat-sender-required' };
       const msgTs = Math.max(Date.now(), (this._lastChatMsgTs ?? 0) + 1);
+      const dueDate = normalizeChatDueDate(body.dueDate);
+      const isTask = Object.hasOwn(body, 'isTask') ? Boolean(body.isTask) : Boolean(dueDate);
       const message = normalizeChatMessage({
         id: `msg-${randomHex(8)}`,
         tabId,
@@ -6077,8 +6135,10 @@ export class PharmacyVault {
         links: body.links,
         urgent: Boolean(body.urgent),
         assigneeRole: body.assigneeRole,
-        isTask: Boolean(body.isTask),
-        taskStatus: body.isTask ? (body.taskStatus || 'todo') : '',
+        dueDate,
+        shiftSlot: dueDate ? body.shiftSlot : '',
+        isTask,
+        taskStatus: isTask ? (body.taskStatus || 'todo') : '',
         createdAt: msgTs,
         updatedAt: msgTs,
       });
@@ -6092,23 +6152,47 @@ export class PharmacyVault {
       const existing = this.chat.messages.find((m) => m.id === msgId);
       if (!existing) return { ok: false, code: 'chat-message-not-found' };
       const nowTs = Math.max(Date.now(), (existing.updatedAt || existing.createdAt || 0) + 1);
-      const nextStatus = cleanStr(body.taskStatus, 16).toLowerCase();
-      if (nextStatus && !CHAT_TASK_STATUSES.has(nextStatus)) {
+      const nextStatusRaw = Object.hasOwn(body, 'taskStatus') ? cleanStr(body.taskStatus, 16).toLowerCase() : '';
+      if (nextStatusRaw && !CHAT_TASK_STATUSES.has(nextStatusRaw)) {
         return { ok: false, code: 'chat-task-status-invalid' };
       }
+      if (Object.hasOwn(body, 'dueDate') && body.dueDate && !normalizeChatDueDate(body.dueDate)) {
+        return { ok: false, code: 'chat-due-date-invalid' };
+      }
+      const nextDueDate = Object.hasOwn(body, 'dueDate') ? normalizeChatDueDate(body.dueDate) : (existing.dueDate || '');
+      const nextIsTask = Object.hasOwn(body, 'isTask')
+        ? Boolean(body.isTask)
+        : (existing.isTask || Boolean(nextDueDate && !existing.dueDate));
+      const resolvedStatus = nextStatusRaw || (nextIsTask ? (existing.taskStatus || 'todo') : '');
       const patch = {
         id: msgId,
-        isTask: Object.hasOwn(body, 'isTask') ? Boolean(body.isTask) : existing.isTask,
-        taskStatus: nextStatus || existing.taskStatus || 'todo',
+        ...(Object.hasOwn(body, 'text') ? { text: cleanMultiline(body.text, 2000) } : {}),
+        isTask: nextIsTask,
+        taskStatus: resolvedStatus,
         urgent: Object.hasOwn(body, 'urgent') ? Boolean(body.urgent) : existing.urgent,
         assigneeRole: Object.hasOwn(body, 'assigneeRole') ? body.assigneeRole : existing.assigneeRole,
-        taskCompletedBy: nextStatus === 'done' ? cleanStr(body.completedBy, 120) : '',
-        taskCompletedAt: nextStatus === 'done' ? nowTs : 0,
+        dueDate: nextDueDate,
+        shiftSlot: nextDueDate
+          ? (Object.hasOwn(body, 'shiftSlot') ? cleanStr(body.shiftSlot, 16).toLowerCase() : (existing.shiftSlot || ''))
+          : '',
+        taskCompletedBy: resolvedStatus === 'done'
+          ? (nextStatusRaw === 'done' ? cleanStr(body.completedBy, 120) : (existing.taskCompletedBy || cleanStr(body.completedBy, 120)))
+          : '',
+        taskCompletedAt: resolvedStatus === 'done'
+          ? (nextStatusRaw === 'done' ? nowTs : (existing.taskCompletedAt || nowTs))
+          : 0,
         updatedAt: nowTs,
       };
       await this.appendEvent('chat.message.update', msgId, patch);
       const saved = this.chat.messages.find((m) => m.id === msgId) ?? existing;
       return { ok: true, message: clone(saved), chat: clone(this.chat) };
+    }
+
+    if (action === 'pharmacy-chat-message-delete') {
+      const msgId = cleanStr(body.id, 64);
+      if (!msgId) return { ok: false, code: 'chat-message-not-found' };
+      await this.appendEvent('chat.message.delete', msgId, { id: msgId });
+      return { ok: true, chat: clone(this.chat) };
     }
 
     if (action === 'pharmacy-chat-sticky-save') {

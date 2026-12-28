@@ -2616,7 +2616,7 @@ async function ensureLabChatMounted() {
     return null;
   }
   await loadVaultModules();
-  if (!labChatModulePromise) labChatModulePromise = import('/lab-chat-view.js?v=20261226-p13');
+  if (!labChatModulePromise) labChatModulePromise = import('/lab-chat-view.js?v=20261228-w6');
   const mod = await labChatModulePromise;
   if (!labChatController && mod?.mountLabChatView) {
     labChatController = mod.mountLabChatView(host, {
@@ -2694,6 +2694,8 @@ function updateChatBadge(summary = null) {
   const count = Number(resolved?.total) || 0;
   const urgentUnread = Number(resolved?.urgentUnread) || 0;
   const openTasks = Number(resolved?.openTasks) || 0;
+  const agendaTodayOpen = Number(resolved?.agendaTodayOpen) || 0;
+  const agendaOverdue = Number(resolved?.agendaOverdue) || 0;
   const stickyColors = Array.isArray(resolved?.stickyColors) ? resolved.stickyColors : [];
   const stickyCount = Number(resolved?.stickyCount) || 0;
 
@@ -2726,6 +2728,8 @@ function updateChatBadge(summary = null) {
   const tipBits = [];
   if (count > 0) tipBits.push(en ? `${count} unread` : `${count} non lu(s)`);
   if (openTasks > 0) tipBits.push(en ? `${openTasks} open task(s)` : `${openTasks} tâche(s) à faire`);
+  if (agendaTodayOpen > 0) tipBits.push(en ? `${agendaTodayOpen} on today's agenda` : `${agendaTodayOpen} à l’agenda aujourd’hui`);
+  if (agendaOverdue > 0) tipBits.push(en ? `${agendaOverdue} overdue` : `${agendaOverdue} en retard`);
   if (urgentUnread > 0) tipBits.push(en ? `${urgentUnread} urgent` : `${urgentUnread} urgent(s)`);
   if (stickyCount > 0) tipBits.push(en ? `${stickyCount} sticky note(s)` : `${stickyCount} post-it(s)`);
   const tip = tipBits.join(' · ');
@@ -12955,7 +12959,7 @@ async function loadVaultModules() {
   if (!vaultModules) {
     const [adapters, engine, qr, crypto] = await Promise.all([
       import('/vault-adapters.js?v=20261225-oracle1'),
-      import('/pharmacy-vault.js?v=20261226-p13'),
+      import('/pharmacy-vault.js?v=20261228-w6'),
       import('/relay/v1/qr.js'),
       import('/relay/v1/vault-crypto.js'),
     ]);
@@ -18418,6 +18422,7 @@ function bindDashboardOnce() {
         : 'Serveur local joignable, mais aucun modèle retourné.'));
   });
   // Settings overview strip navigation chips.
+  let overviewHighlightTimer = null;
   for (const chip of document.querySelectorAll?.('#settings-overview-strip [data-overview-tab]') ?? []) {
     chip.addEventListener('click', () => {
       const tab = chip.dataset.overviewTab || 'pharmacy';
@@ -18425,7 +18430,17 @@ function bindDashboardOnce() {
       setSettingsTab(tab);
       if (targetId) {
         const node = $(targetId);
-        node?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+        if (node) {
+          for (const prev of document.querySelectorAll?.('.is-overview-highlight') ?? []) {
+            prev.classList?.remove?.('is-overview-highlight');
+          }
+          node.classList?.add?.('is-overview-highlight');
+          if (overviewHighlightTimer) clearTimeout(overviewHighlightTimer);
+          overviewHighlightTimer = setTimeout(() => {
+            node.classList?.remove?.('is-overview-highlight');
+          }, 1800);
+          node.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+        }
       }
     });
   }

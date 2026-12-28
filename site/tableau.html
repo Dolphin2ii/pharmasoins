@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/tokens.css?v=20261228-w5">
   <link rel="stylesheet" href="/intake.css?v=20261228-w5">
-  <link rel="stylesheet" href="/tableau.css?v=20261228-w5">
+  <link rel="stylesheet" href="/tableau.css?v=20261228-w6">
   <link rel="stylesheet" href="/vaccination.css?v=20261228-w4">
   <script src="/theme.js?v=20261225-audit1"></script>
 </head>
@@ -1769,31 +1769,6 @@
               </div>
               <p id="settings-sharing-sub" class="muted small">Partagez le lien du formulaire par votre propre courriel, votre logiciel de pharmacie ou un service SMS relié directement à votre compte — aucune donnée patient ne passe par <code>pharmasoins.ca</code>.</p>
 
-              <div id="byok-email-card" class="byok-subpanel">
-                <div class="byok-subpanel-head">
-                  <h4 id="byok-email-title">Courriel de la pharmacie</h4>
-                  <span id="byok-email-summary-badge" class="ai-route-badge is-standby">Messagerie de l’ordinateur</span>
-                </div>
-                <p class="hint small">Les liens s’ouvrent directement dans votre propre messagerie (Outlook sur le Web, Gmail ou messagerie de l’ordinateur) : Pharmasoins n’envoie ni ne conserve jamais le courriel de vos patients.</p>
-                <div class="two-columns">
-                  <label class="field"><span>Courriel de la pharmacie</span><input id="byok-email-sender" type="email" maxlength="254" autocomplete="email" placeholder="pharmacie@exemple.ca"></label>
-                  <label class="field"><span>Messagerie préférée pour ouvrir les liens</span>
-                    <select id="byok-email-client">
-                      <option value="mailto">Messagerie de l’ordinateur (Outlook / Apple Mail)</option>
-                      <option value="outlook">Outlook sur le Web (Microsoft 365)</option>
-                      <option value="gmail">Gmail</option>
-                      <option value="copy">Copier le texte seulement (toute autre messagerie)</option>
-                    </select>
-                  </label>
-                </div>
-                <label class="field"><span>Signature courte (optionnelle — sans donnée patient)</span><input id="byok-email-signature" type="text" maxlength="140" autocomplete="off" placeholder="ex. Pharmacie Exemple · 514-555-0100"></label>
-                <div class="actions">
-                  <button type="button" id="byok-email-save-btn" class="primary compact-btn">Enregistrer le courriel</button>
-                  <button type="button" id="byok-email-preview-btn" class="secondary compact-btn">Tester dans ma messagerie</button>
-                </div>
-                <p id="byok-email-status" class="status small" role="status" aria-live="polite"></p>
-              </div>
-
               <div id="byok-sms-card" class="byok-subpanel">
                 <div class="byok-subpanel-head">
                   <h4 id="byok-sms-title">Envoi par SMS aux patients</h4>
@@ -1892,6 +1867,31 @@
                     <p id="byok-telnyx-status" class="status small" role="status" aria-live="polite"></p>
                   </div>
                 </div>
+              </div>
+
+              <div id="byok-email-card" class="byok-subpanel">
+                <div class="byok-subpanel-head">
+                  <h4 id="byok-email-title">Courriel de la pharmacie</h4>
+                  <span id="byok-email-summary-badge" class="ai-route-badge is-standby">Messagerie de l’ordinateur</span>
+                </div>
+                <p class="hint small">Les liens s’ouvrent directement dans votre propre messagerie (Outlook sur le Web, Gmail ou messagerie de l’ordinateur) : Pharmasoins n’envoie ni ne conserve jamais le courriel de vos patients.</p>
+                <div class="two-columns">
+                  <label class="field"><span>Courriel de la pharmacie</span><input id="byok-email-sender" type="email" maxlength="254" autocomplete="email" placeholder="pharmacie@exemple.ca"></label>
+                  <label class="field"><span>Messagerie préférée pour ouvrir les liens</span>
+                    <select id="byok-email-client">
+                      <option value="mailto">Messagerie de l’ordinateur (Outlook / Apple Mail)</option>
+                      <option value="outlook">Outlook sur le Web (Microsoft 365)</option>
+                      <option value="gmail">Gmail</option>
+                      <option value="copy">Copier le texte seulement (toute autre messagerie)</option>
+                    </select>
+                  </label>
+                </div>
+                <label class="field"><span>Signature courte (optionnelle — sans donnée patient)</span><input id="byok-email-signature" type="text" maxlength="140" autocomplete="off" placeholder="ex. Pharmacie Exemple · 514-555-0100"></label>
+                <div class="actions">
+                  <button type="button" id="byok-email-save-btn" class="primary compact-btn">Enregistrer le courriel</button>
+                  <button type="button" id="byok-email-preview-btn" class="secondary compact-btn">Tester dans ma messagerie</button>
+                </div>
+                <p id="byok-email-status" class="status small" role="status" aria-live="polite"></p>
               </div>
             </section>
 
@@ -3805,26 +3805,10 @@
           </svg>
         </div>
         <div class="wizard-title-row">
-          <h3 id="wizard-step3-title">Courriel et SMS (facultatif)</h3>
+          <h3 id="wizard-step3-title">SMS et courriel (facultatif)</h3>
         </div>
         <p id="wizard-step3-lead" class="small muted">Ces options ne bloquent pas l’activation. Modifiez-les ici ou plus tard.</p>
         <div id="production-optional-list" class="production-optional-grid wiz-opt-two">
-          <div class="production-opt-card">
-            <div class="production-step-head">
-              <strong id="prod-opt-email-title" class="small">Courriel de la pharmacie</strong>
-              <span id="prod-opt-email-badge" class="production-step-pill is-opt">Facultatif</span>
-            </div>
-            <label class="field"><span id="wiz-email-client-label">Messagerie</span>
-              <select id="wiz-email-client">
-                <option value="mailto">Messagerie de l’ordinateur</option>
-                <option value="outlook">Outlook sur le Web</option>
-                <option value="gmail">Gmail</option>
-                <option value="copy">Copier le texte</option>
-              </select>
-            </label>
-            <label class="field"><span id="wiz-email-sender-label">Adresse (optionnelle)</span><input id="wiz-email-sender" type="email" maxlength="254" autocomplete="email" placeholder="pharmacie@exemple.ca"></label>
-            <p id="prod-opt-email-status" class="small muted">Messagerie locale prête.</p>
-          </div>
           <div class="production-opt-card">
             <div class="production-step-head">
               <strong id="prod-opt-sms-title" class="small">Envoi par SMS</strong>
@@ -3846,6 +3830,22 @@
               <button type="button" id="wiz-sms-save-btn" class="primary compact-btn">Enregistrer SMS</button>
             </div>
             <p id="prod-opt-sms-status" class="small muted">Copier-coller prêt, sans compte.</p>
+          </div>
+          <div class="production-opt-card">
+            <div class="production-step-head">
+              <strong id="prod-opt-email-title" class="small">Courriel de la pharmacie</strong>
+              <span id="prod-opt-email-badge" class="production-step-pill is-opt">Facultatif</span>
+            </div>
+            <label class="field"><span id="wiz-email-client-label">Messagerie</span>
+              <select id="wiz-email-client">
+                <option value="mailto">Messagerie de l’ordinateur</option>
+                <option value="outlook">Outlook sur le Web</option>
+                <option value="gmail">Gmail</option>
+                <option value="copy">Copier le texte</option>
+              </select>
+            </label>
+            <label class="field"><span id="wiz-email-sender-label">Adresse (optionnelle)</span><input id="wiz-email-sender" type="email" maxlength="254" autocomplete="email" placeholder="pharmacie@exemple.ca"></label>
+            <p id="prod-opt-email-status" class="small muted">Messagerie locale prête.</p>
           </div>
         </div>
       </section>
@@ -3916,7 +3916,7 @@
 
   <div id="info-tip-popover" class="info-tip-popover" role="tooltip" hidden></div>
 
-  <script type="module" src="/tableau.js?v=20261228-w5"></script>
-  <script type="module" src="/site-lang.js?v=20261228-w5"></script>
+  <script type="module" src="/tableau.js?v=20261228-w6"></script>
+  <script type="module" src="/site-lang.js?v=20261228-w6"></script>
 </body>
 </html>

@@ -1058,7 +1058,7 @@ function applyTableauPage(lang) {
     ['wiz-local-detect-btn', 'Detect'],
     ['wiz-local-test-btn', 'Test'],
     ['wiz-local-save-btn', 'Save'],
-    ['wizard-step3-title', 'Email & SMS (optional)'],
+    ['wizard-step3-title', 'SMS & Email (optional)'],
     ['wizard-step3-lead', 'These options do not block activation. Edit them here or later.'],
     ['wiz-email-client-label', 'Email app'],
     ['wiz-email-sender-label', 'Address (optional)'],

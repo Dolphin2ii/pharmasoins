@@ -5236,4 +5236,25 @@ body.home h3 {
   :root[data-theme="dark"] .home .mark {
     color: #192f40 !important;
   }
+  /* Keep /patient.html compact enough to fit reliably on 1 single A4 or Letter sheet across OS font metrics */
+  .patient-page .bar { min-height: 0; padding: 0 0 6pt; border-bottom: 1pt solid #cbd5e1; }
+  .patient-page .home-main { padding: 0; }
+  .patient-page .home-hero,
+  .patient-page .home-hero:has(+ .page-body) { padding: 8pt 0 6pt; }
+  .patient-page .home-intro h1 { font-size: 20pt; line-height: 1.15; margin: 4pt 0; }
+  .patient-page .home-lede { font-size: 10.5pt; line-height: 1.35; margin: 4pt 0 6pt; }
+  .patient-page .safety { font-size: 10pt; line-height: 1.35; padding: 6pt 9pt; margin: 4pt 0; }
+  .patient-page .page-body { padding: 4pt 0 0; }
+  .patient-page .flow-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6pt; margin: 6pt 0; }
+  .patient-page .flow-step { padding: 6pt 8pt; }
+  .patient-page .flow-step h2 { font-size: 10.5pt; margin: 4pt 0 2pt; }
+  .patient-page .flow-step p,
+  .patient-page .flow-step-desc { font-size: 9pt; line-height: 1.3; }
+  .patient-page .patient-examples { margin: 6pt 0; }
+  .patient-page .patient-examples-heading { font-size: 11.5pt; margin: 0 0 4pt; }
+  .patient-page .patient-examples-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5pt; }
+  .patient-page .patient-example-card { padding: 5pt 8pt; }
+  .patient-page .patient-example-card strong { font-size: 9.5pt; }
+  .patient-page .patient-example-card span { font-size: 8.5pt; line-height: 1.25; }
+  .patient-page .fine { font-size: 8.5pt; line-height: 1.3; margin: 6pt 0 0; }
 }
