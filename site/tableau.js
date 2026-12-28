@@ -2616,7 +2616,7 @@ async function ensureLabChatMounted() {
     return null;
   }
   await loadVaultModules();
-  if (!labChatModulePromise) labChatModulePromise = import('/lab-chat-view.js?v=20261228-w6');
+  if (!labChatModulePromise) labChatModulePromise = import('/lab-chat-view.js?v=20261228-w8');
   const mod = await labChatModulePromise;
   if (!labChatController && mod?.mountLabChatView) {
     labChatController = mod.mountLabChatView(host, {
@@ -2635,6 +2635,8 @@ async function ensureLabChatMounted() {
         saveLocalChatSenders: vaultModules?.saveLocalChatSenders,
       }),
       onOpenLinkedRecord: openLinkedRecordFromChat,
+      onOpenStaffSelector: () => openStaffSelectorDialog(),
+      onSwitchWorkspaceMode: (mode) => panel(mode === 'agenda' ? 'agenda' : 'chat'),
       onUnreadChange: updateChatBadge,
       onStatus: (msg) => result(msg),
       isVisible: () => Boolean($('chat-panel') && !$('chat-panel').hidden),
@@ -2667,20 +2669,28 @@ function sendDesktopUrgentChatNotification() {
 
 function updateChatBadge(summary = null) {
   const badge = $('chat-badge');
+  const agendaBadge = $('agenda-badge');
   const stickyDots = $('chat-sticky-dots');
   const chatTabBtn = document.querySelector?.('button.tab[data-panel="chat"]') ?? null;
-  if (!badge && !stickyDots) return;
+  const agendaTabBtn = document.querySelector?.('button.tab[data-panel="agenda"]') ?? null;
+  if (!badge && !stickyDots && !agendaBadge) return;
   if (!activeVault || activeVault.locked) {
     if (badge) {
       badge.hidden = true;
       badge.textContent = '0';
       delete badge.dataset.urgent;
     }
+    if (agendaBadge) {
+      agendaBadge.hidden = true;
+      agendaBadge.textContent = '0';
+      delete agendaBadge.dataset.urgent;
+    }
     if (stickyDots) {
       stickyDots.hidden = true;
       stickyDots.replaceChildren?.();
     }
     if (chatTabBtn) chatTabBtn.title = '';
+    if (agendaTabBtn) agendaTabBtn.title = '';
     lastKnownUrgentChatCount = null;
     return;
   }
@@ -2714,6 +2724,13 @@ function updateChatBadge(summary = null) {
     if (urgentUnread > 0) badge.dataset.urgent = 'true';
     else delete badge.dataset.urgent;
   }
+  const agendaDueNow = agendaTodayOpen + agendaOverdue;
+  if (agendaBadge) {
+    agendaBadge.hidden = agendaDueNow <= 0;
+    agendaBadge.textContent = agendaDueNow > 99 ? '99+' : String(agendaDueNow);
+    if (agendaOverdue > 0) agendaBadge.dataset.urgent = 'true';
+    else delete agendaBadge.dataset.urgent;
+  }
   if (stickyDots) {
     stickyDots.replaceChildren?.();
     for (const col of stickyColors.slice(0, 4)) {
@@ -2728,13 +2745,56 @@ function updateChatBadge(summary = null) {
   const tipBits = [];
   if (count > 0) tipBits.push(en ? `${count} unread` : `${count} non lu(s)`);
   if (openTasks > 0) tipBits.push(en ? `${openTasks} open task(s)` : `${openTasks} tâche(s) à faire`);
-  if (agendaTodayOpen > 0) tipBits.push(en ? `${agendaTodayOpen} on today's agenda` : `${agendaTodayOpen} à l’agenda aujourd’hui`);
-  if (agendaOverdue > 0) tipBits.push(en ? `${agendaOverdue} overdue` : `${agendaOverdue} en retard`);
   if (urgentUnread > 0) tipBits.push(en ? `${urgentUnread} urgent` : `${urgentUnread} urgent(s)`);
   if (stickyCount > 0) tipBits.push(en ? `${stickyCount} sticky note(s)` : `${stickyCount} post-it(s)`);
   const tip = tipBits.join(' · ');
   if (badge) badge.title = tip;
   if (chatTabBtn) chatTabBtn.title = tip;
+
+  const agendaTipBits = [];
+  if (agendaTodayOpen > 0) agendaTipBits.push(en ? `${agendaTodayOpen} today` : `${agendaTodayOpen} aujourd’hui`);
+  if (agendaOverdue > 0) agendaTipBits.push(en ? `${agendaOverdue} overdue` : `${agendaOverdue} en retard`);
+  const agendaTip = agendaTipBits.join(' · ');
+  if (agendaBadge) agendaBadge.title = agendaTip;
+  if (agendaTabBtn) agendaTabBtn.title = agendaTip;
+  syncViewTabsOverflow();
+}
+
+let viewTabsOverflowBound = false;
+function syncViewTabsOverflow() {
+  const nav = $('view-tabs-nav');
+  const prevBtn = $('view-tabs-prev');
+  const nextBtn = $('view-tabs-next');
+  const scroller = $('view-tabs-scroller');
+  if (!nav || !prevBtn || !nextBtn) return;
+  const maxScroll = Math.max(0, nav.scrollWidth - nav.clientWidth);
+  const overflowing = maxScroll > 2;
+  prevBtn.hidden = !overflowing || nav.scrollLeft <= 2;
+  nextBtn.hidden = !overflowing || nav.scrollLeft >= maxScroll - 2;
+  scroller?.classList?.toggle?.('is-overflowing', overflowing);
+}
+
+function bindViewTabsOverflowOnce() {
+  if (viewTabsOverflowBound) return;
+  const nav = $('view-tabs-nav');
+  const prevBtn = $('view-tabs-prev');
+  const nextBtn = $('view-tabs-next');
+  if (!nav || !prevBtn || !nextBtn) return;
+  viewTabsOverflowBound = true;
+  const step = () => Math.max(180, Math.round(nav.clientWidth * 0.65));
+  prevBtn.addEventListener('click', () => {
+    nav.scrollBy?.({ left: -step(), behavior: 'smooth' });
+  });
+  nextBtn.addEventListener('click', () => {
+    nav.scrollBy?.({ left: step(), behavior: 'smooth' });
+  });
+  nav.addEventListener('scroll', () => syncViewTabsOverflow(), { passive: true });
+  window.addEventListener?.('resize', () => syncViewTabsOverflow(), { passive: true });
+  if (typeof ResizeObserver === 'function') {
+    const ro = new ResizeObserver(() => syncViewTabsOverflow());
+    ro.observe(nav);
+  }
+  requestAnimationFrame?.(() => syncViewTabsOverflow());
 }
 
 async function invokeClinicalDocAi({ tab, systemInstruction, context }) {
@@ -2976,12 +3036,17 @@ async function openLinkedRecordFromChat(link) {
 }
 
 function panel(name, { sync = true } = {}) {
+  const domPanel = name === 'agenda' ? 'chat' : name;
   for (const id of ['schedule', 'cases', 'vaccination', 'history', 'tools', 'settings', 'patients', 'chat']) {
     const node = $(`${id}-panel`);
-    if (node) node.hidden = id !== name;
+    if (node) node.hidden = id !== domPanel;
   }
   for (const button of document.querySelectorAll('[data-panel]')) {
-    button.setAttribute('aria-pressed', String(button.dataset.panel === name));
+    const isActive = button.dataset.panel === name;
+    button.setAttribute('aria-pressed', String(isActive));
+    if (isActive && typeof button.scrollIntoView === 'function') {
+      try { button.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' }); } catch { /* ignore */ }
+    }
   }
   try {
     const curHash = String(window.location?.hash || '');
@@ -2993,7 +3058,7 @@ function panel(name, { sync = true } = {}) {
     }
   } catch { /* ignore in non-browser/restricted contexts */ }
   if (name === 'cases') clearCasesBadge();
-  if (sync && (name === 'cases' || name === 'schedule' || name === 'chat') && activeVault && !activeVault.locked) {
+  if (sync && (name === 'cases' || name === 'schedule' || name === 'chat' || name === 'agenda') && activeVault && !activeVault.locked) {
     const isCloudAdapter = activeVault.adapter?.kind === 'hybrid' || activeVault.adapter?.kind === 'remote';
     if (!activeVault._inboxSocketOpen || isCloudAdapter) {
       const now = Date.now();
@@ -3022,9 +3087,10 @@ function panel(name, { sync = true } = {}) {
       if ($('tools-panel') && !$('tools-panel').hidden) ctrl?.activate?.();
     });
   }
-  if (name === 'chat') {
+  if (name === 'chat' || name === 'agenda') {
+    const targetMode = name === 'agenda' ? 'agenda' : 'chat';
     void ensureLabChatMounted().then((ctrl) => {
-      if ($('chat-panel') && !$('chat-panel').hidden) void ctrl?.activate?.();
+      if ($('chat-panel') && !$('chat-panel').hidden) void ctrl?.activate?.(targetMode);
     });
   }
   if (name === 'vaccination') {
@@ -18819,6 +18885,8 @@ async function launchDashboard(pharmacy) {
     }
   }
   if ($('dashboard')) $('dashboard').hidden = false;
+  bindViewTabsOverflowOnce();
+  syncViewTabsOverflow();
   void loadAiSettingsStatus();
   if (pending) {
     openClaimView({ focus: isPinQrInput(pending) ? 'pin' : 'confirm' });

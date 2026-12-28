@@ -1,13 +1,13 @@
-// Private lab chat ("Clavardage") and team agenda view for the Pharmasoins dashboard.
-// Stores and syncs tabs, messages, dated team agenda tasks, linked record cards, and stickies
-// strictly via client-side PharmacyVault events. Strictly DOM-safe (pure createElement/textContent,
-// zero inline styles, zero third-party network calls, zero client cookies).
+// Private lab chat ("Clavardage") and Team Agenda ("Agenda d'équipe") for the Pharmasoins dashboard.
+// All discussions, stickies, dated team agenda notes, and linked record cards stay strictly inside
+// the pharmacy's local encrypted PharmacyVault. Pure DOM APIs (zero innerHTML, zero inline styles).
 
 import {
   buildMonthCalendarCells,
   buildWeekDays,
   filterAgendaItems,
   formatAgendaDateHeading,
+  formatCreatedStamp,
   formatMonthTitle,
   formatShortAgendaDate,
   isAgendaItemDone,
@@ -16,7 +16,7 @@ import {
   parseIsoDateLocal,
   shiftIsoDate,
   summarizeAgendaByDate,
-} from './lab-chat-agenda-utils.js?v=20261228-w6';
+} from './lab-chat-agenda-utils.js?v=20261228-w8';
 
 const ROLE_LABELS_FR = Object.freeze({
   pharmacist: 'Pharmacien',
@@ -72,24 +72,9 @@ const SHIFT_LABELS_EN = Object.freeze({
   evening: 'Evening',
 });
 
-const QUICK_TASK_PRESETS = Object.freeze([
-  { fr: 'Prendre TA', en: 'Take BP' },
-  { fr: 'Appeler patient', en: 'Call patient' },
-  { fr: 'Faxer MD', en: 'Fax MD' },
-  { fr: 'Préparer vaccin', en: 'Prep vaccine' },
-  { fr: 'Vérifier assurances', en: 'Check coverage' },
-]);
-
-const AGENDA_TASK_PRESETS = Object.freeze([
-  { fr: 'Vérifier fax / MD', en: 'Check MD fax' },
-  { fr: 'Appeler patient', en: 'Call patient' },
-  { fr: 'Suivi labo / INR', en: 'Lab / INR follow-up' },
-  { fr: 'Commande / frigo', en: 'Order / fridge' },
-  { fr: 'Pilulier / livraison', en: 'Blister / delivery' },
-]);
-
-const WEEKDAYS_FR = Object.freeze(['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam']);
-const WEEKDAYS_EN = Object.freeze(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
+// Monday-first weekday headers matching Horaire (#month-calendar)
+const WEEKDAYS_FR = Object.freeze(['LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM', 'DIM']);
+const WEEKDAYS_EN = Object.freeze(['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']);
 const STICKY_COLORS = Object.freeze(['amber', 'blue', 'teal', 'rose']);
 
 function isEn() {
@@ -179,9 +164,10 @@ export function mountLabChatView(container, options = {}) {
   let agendaSelectedDate = initToday;
   let agendaCalYear = initParsed.getFullYear();
   let agendaCalMonth = initParsed.getMonth();
-  let agendaSpan = 'day'; // 'day' | 'week'
+  let agendaView = 'day'; // 'day' | 'week' | 'month' | 'list'
   let agendaStatusFilter = 'open'; // 'open' | 'all' | 'done'
-  let agendaRoleFilter = 'all'; // 'all' | 'pharmacist' | 'atp' | 'comptoir'
+  let agendaRoleFilter = 'all'; // 'all' | 'pharmacist' | 'atp' | 'comptoir' | 'urgent'
+  let agendaQuery = '';
   let agendaAssignee = 'comptoir';
   let agendaShift = '';
   let agendaUrgent = false;
@@ -230,17 +216,14 @@ export function mountLabChatView(container, options = {}) {
     }
   }
 
+  // Defaults seamlessly to the active Pharmasoins session user (from "Choisir un utilisateur"),
+  // then saved workstation quick-switch, then first registered staff member.
   function resolveActiveSender() {
-    if (senderStore.activeName) {
+    if (senderStore.activeName && userOverrodeStaff) {
       if (senderStore.activeSource === 'staff') {
         const matched = staffRoster.find((m) => m.id === senderStore.activeId);
         if (matched) {
-          return {
-            source: 'staff',
-            id: matched.id,
-            name: matched.name,
-            role: matched.role || '',
-          };
+          return { source: 'staff', id: matched.id, name: matched.name, role: matched.role || '' };
         }
       } else {
         return {
@@ -251,7 +234,7 @@ export function mountLabChatView(container, options = {}) {
         };
       }
     }
-    if (activeVaultActor?.name && !userOverrodeStaff) {
+    if (activeVaultActor?.name) {
       return {
         source: 'staff',
         id: activeVaultActor.id || '',
@@ -259,12 +242,33 @@ export function mountLabChatView(container, options = {}) {
         role: activeVaultActor.role || '',
       };
     }
+    if (senderStore.activeName) {
+      if (senderStore.activeSource === 'staff') {
+        const matched = staffRoster.find((m) => m.id === senderStore.activeId);
+        if (matched) {
+          return { source: 'staff', id: matched.id, name: matched.name, role: matched.role || '' };
+        }
+      } else {
+        return {
+          source: 'local',
+          id: senderStore.activeId || senderStore.activeName,
+          name: senderStore.activeName,
+          role: senderStore.activeRole || '',
+        };
+      }
+    }
+    const firstStaff = staffRoster.find((m) => m?.name && m.active !== false);
+    if (firstStaff) {
+      return { source: 'staff', id: firstStaff.id, name: firstStaff.name, role: firstStaff.role || '' };
+    }
     return null;
   }
 
   function selectSender(sender, { explicit = true } = {}) {
     if (!sender?.name) return;
-    if (explicit) userOverrodeStaff = sender.source === 'local';
+    if (explicit) {
+      userOverrodeStaff = !(activeVaultActor?.name && sender.source === 'staff' && sender.id === activeVaultActor.id);
+    }
     senderStore = {
       ...senderStore,
       activeSource: sender.source === 'staff' ? 'staff' : 'local',
@@ -384,7 +388,11 @@ export function mountLabChatView(container, options = {}) {
     schedulePopoverMsgId = '';
     agendaMoveMsgId = '';
     if (isValidIsoDate(iso)) selectAgendaDate(iso);
-    render();
+    if (typeof options.onSwitchWorkspaceMode === 'function') {
+      options.onSwitchWorkspaceMode('agenda');
+    } else {
+      render();
+    }
   }
 
   function activePendingLinks() {
@@ -402,82 +410,51 @@ export function mountLabChatView(container, options = {}) {
 
     const shell = el('div', 'chat-workspace-shell');
 
-    // Top bar with mode switcher: Discussions | Agenda d'équipe
+    // Compact single-line header: View title + inline slim Author quick-switch strip
     const topbar = el('div', 'chat-workspace-topbar');
-    const titleBlock = el('div', 'chat-workspace-title-block');
-    const title = el('h2', '', en ? 'Team chat' : 'Clavardage');
+    const title = el('h2', 'chat-workspace-title', en ? 'Team chat' : 'Clavardage');
     title.id = 'chat-panel-title';
-    const subtitle = el('p', 'small muted chat-subtitle', en ? 'Team discussions & dated shift agenda' : 'Messagerie interne et agenda d’équipe');
-    subtitle.id = 'chat-panel-subtitle';
-    titleBlock.append(title, subtitle);
 
-    const modeSwitch = el('div', 'chat-mode-switch');
-    modeSwitch.id = 'chat-workspace-switch';
-    modeSwitch.setAttribute('role', 'tablist');
-    modeSwitch.setAttribute('aria-label', en ? 'Team chat view' : 'Vue de clavardage');
-
-    const chatModeBtn = el('button', 'secondary compact-btn chat-workspace-tab', en ? 'Discussions' : 'Discussions');
-    chatModeBtn.type = 'button';
-    chatModeBtn.id = 'chat-mode-chat';
-    chatModeBtn.setAttribute('role', 'tab');
-    chatModeBtn.setAttribute('aria-selected', 'true');
-
-    const agendaModeBtn = el('button', 'secondary compact-btn chat-workspace-tab');
-    agendaModeBtn.type = 'button';
-    agendaModeBtn.id = 'chat-mode-agenda';
-    agendaModeBtn.setAttribute('role', 'tab');
-    agendaModeBtn.setAttribute('aria-selected', 'false');
-    const agendaModeLabel = el('span', '', en ? 'Team agenda' : 'Agenda d’équipe');
-    agendaModeLabel.id = 'chat-mode-agenda-label';
-    const agendaModeBadge = el('span', 'chat-agenda-mode-badge', '0');
-    agendaModeBadge.id = 'chat-agenda-mode-badge';
-    agendaModeBadge.hidden = true;
-    agendaModeBtn.append(agendaModeLabel, agendaModeBadge);
-
-    modeSwitch.append(chatModeBtn, agendaModeBtn);
-    topbar.append(titleBlock, modeSwitch);
-
-    // Shared workstation sender quick-swap bar + first-use prompt
     const senderBar = el('div', 'chat-sender-bar');
     senderBar.id = 'chat-sender-bar';
-    const activeChip = el('span', 'chat-active-sender-chip', en ? 'Sender: not set' : 'Envoi : non défini');
-    activeChip.id = 'chat-active-sender-chip';
+    const senderPrefix = el('span', 'chat-sender-prefix small muted', en ? 'By:' : 'Par :');
+    senderPrefix.id = 'chat-sender-prefix';
     const senderPills = el('div', 'chat-sender-pills');
     senderPills.id = 'chat-sender-pills';
     senderPills.setAttribute('role', 'group');
-    senderPills.setAttribute('aria-label', en ? 'Quick-switch sender' : 'Changer rapidement d’expéditeur');
-    senderBar.append(activeChip, senderPills);
+    senderPills.setAttribute('aria-label', en ? 'Quick-switch author' : 'Auteur sur ce poste');
 
-    const identityForm = el('form', 'chat-identity-prompt');
+    // Compact inline add-author / first-use form (single row, never a giant block)
+    const identityForm = el('form', 'chat-identity-inline');
     identityForm.id = 'chat-identity-prompt';
     identityForm.hidden = true;
-    const idLead = el('p', 'small chat-identity-lead', en ? 'Who is writing on this workstation? Choose your name before sending a message (role optional).' : 'Qui écrit sur ce poste ? Choisissez votre nom avant d’envoyer un message (rôle facultatif).');
-    idLead.id = 'chat-identity-lead';
-    const idRow = el('div', 'chat-identity-row');
-    const idName = el('input', '');
+    const idName = el('input', 'chat-sender-inline-input');
     idName.type = 'text';
     idName.id = 'chat-sender-name-input';
     idName.maxLength = 120;
-    idName.placeholder = 'Ex. : Marie, Alex…';
+    idName.placeholder = en ? 'Name / initials…' : 'Prénom / initiales…';
     idName.autocomplete = 'off';
-    const idRole = el('select', '');
+    const idRole = el('select', 'chat-sender-inline-role');
     idRole.id = 'chat-sender-role-select';
-    idRole.setAttribute('aria-label', 'Rôle facultatif');
-    for (const [val, txt] of [['', 'Rôle (optionnel)'], ['pharmacist', 'Pharmacien(ne)'], ['atp', 'Tech / ATP']]) {
+    idRole.setAttribute('aria-label', en ? 'Role (optional)' : 'Rôle (optionnel)');
+    for (const [val, txt] of [['', 'Rôle'], ['pharmacist', 'Pharmacien'], ['atp', 'Tech / ATP']]) {
       const opt = el('option', '', txt);
       opt.value = val;
       idRole.append(opt);
     }
-    const idSave = el('button', 'primary compact-btn', 'Confirmer');
+    const idSave = el('button', 'primary compact-btn', 'OK');
     idSave.type = 'submit';
     idSave.id = 'chat-sender-save-btn';
-    const idCancel = el('button', 'secondary compact-btn', 'Annuler');
+    const idCancel = el('button', 'ghost compact-btn', '×');
     idCancel.type = 'button';
     idCancel.id = 'chat-sender-cancel-btn';
-    idRow.append(idName, idRole, idSave, idCancel);
-    identityForm.append(idLead, idRow);
+    idCancel.setAttribute('aria-label', en ? 'Cancel' : 'Annuler');
+    identityForm.append(idName, idRole, idSave, idCancel);
 
-    // Shared local record link picker (used in both Discussions and Agenda)
+    senderBar.append(senderPrefix, senderPills, identityForm);
+    topbar.append(title, senderBar);
+
+    // Shared local record link picker
     const linkPicker = el('div', 'chat-link-picker');
     linkPicker.id = 'chat-link-picker';
     linkPicker.hidden = true;
@@ -503,7 +480,7 @@ export function mountLabChatView(container, options = {}) {
     lpResults.id = 'chat-link-results';
     linkPicker.append(lpHead, lpResults);
 
-    // ---- VIEW 1: DISCUSSIONS ----
+    // ---- VIEW 1: CLAVARDAGE (DISCUSSIONS) ----
     const layout = el('div', 'chat-layout');
     layout.id = 'chat-discussions-pane';
 
@@ -665,16 +642,6 @@ export function mountLabChatView(container, options = {}) {
 
     const composerForm = el('form', 'chat-composer-form');
     composerForm.id = 'chat-composer-form';
-    const taskPresetsRow = el('div', 'chat-task-presets');
-    taskPresetsRow.id = 'chat-task-presets';
-    taskPresetsRow.hidden = true;
-    for (const preset of QUICK_TASK_PRESETS) {
-      const pBtn = el('button', 'ghost compact-btn chat-task-preset-chip', preset.fr);
-      pBtn.type = 'button';
-      pBtn.dataset.presetFr = preset.fr;
-      pBtn.dataset.presetEn = preset.en;
-      taskPresetsRow.append(pBtn);
-    }
     const composerInput = el('textarea', 'chat-composer-input');
     composerInput.id = 'chat-composer-input';
     composerInput.rows = 2;
@@ -692,7 +659,7 @@ export function mountLabChatView(container, options = {}) {
     assigneeSelect.id = 'chat-assignee-select';
     assigneeSelect.setAttribute('aria-label', 'Destinataire de la tâche');
     assigneeSelect.hidden = true;
-    for (const [val, txt] of [['comptoir', '→ Comptoir'], ['atp', '→ Tech / ATP'], ['pharmacist', '→ Pharmacien']]) {
+    for (const [val, txt] of [['comptoir', 'Comptoir'], ['atp', 'Tech / ATP'], ['pharmacist', 'Pharmacien']]) {
       const opt = el('option', '', txt);
       opt.value = val;
       assigneeSelect.append(opt);
@@ -701,7 +668,6 @@ export function mountLabChatView(container, options = {}) {
     composerDueWrap.id = 'chat-composer-due-wrap';
     composerDueWrap.hidden = true;
     const composerDueLbl = el('span', 'visually-hidden', 'Date agenda');
-    composerDueLbl.id = 'chat-composer-due-label';
     const composerDueInput = el('input', 'chat-composer-due-input');
     composerDueInput.type = 'date';
     composerDueInput.id = 'chat-composer-due-date';
@@ -720,7 +686,7 @@ export function mountLabChatView(container, options = {}) {
     sendBtn.type = 'submit';
     sendBtn.id = 'chat-send-btn';
     composerBar.append(attachBtn, taskToggleBtn, assigneeSelect, composerDueWrap, urgentToggleBtn, statusLine, sendBtn);
-    composerForm.append(taskPresetsRow, composerInput, composerBar);
+    composerForm.append(composerInput, composerBar);
 
     main.append(
       threadHead,
@@ -735,39 +701,193 @@ export function mountLabChatView(container, options = {}) {
     );
     layout.append(sidebar, main);
 
-    // ---- VIEW 2: AGENDA D'ÉQUIPE ----
+    // ---- VIEW 2: AGENDA D'ÉQUIPE (FAST, COLOR-CODED, SUIVI-STYLE CALENDAR) ----
     const agendaPane = el('div', 'chat-agenda-layout');
     agendaPane.id = 'chat-agenda-pane';
     agendaPane.hidden = true;
 
+    // Main left/center board
+    const agendaBoard = el('div', 'chat-agenda-board');
+    agendaBoard.id = 'chat-agenda-board';
+
+    // Top command bar: Date nav + Aujourd'hui | View switcher (Jour / Semaine / Mois / Liste) | Search | Print
+    const boardHead = el('div', 'chat-agenda-board-head');
+
+    const navCluster = el('div', 'chat-agenda-board-nav');
+    const prevDateBtn = el('button', 'secondary compact-btn', '‹');
+    prevDateBtn.type = 'button';
+    prevDateBtn.id = 'chat-agenda-prev-step';
+    prevDateBtn.setAttribute('aria-label', en ? 'Previous' : 'Précédent');
+    const todayBtn = el('button', 'secondary compact-btn', en ? 'Today' : 'Aujourd’hui');
+    todayBtn.type = 'button';
+    todayBtn.id = 'chat-agenda-today-btn';
+    const nextDateBtn = el('button', 'secondary compact-btn', '›');
+    nextDateBtn.type = 'button';
+    nextDateBtn.id = 'chat-agenda-next-step';
+    nextDateBtn.setAttribute('aria-label', en ? 'Next' : 'Suivant');
+    const headingWrap = el('div', 'chat-agenda-heading-wrap');
+    const agendaHeading = el('h3', 'chat-agenda-heading', '');
+    agendaHeading.id = 'chat-agenda-heading';
+    const agendaRelPill = el('span', 'chat-agenda-rel-pill', '');
+    agendaRelPill.id = 'chat-agenda-rel-pill';
+    agendaRelPill.hidden = true;
+    headingWrap.append(agendaHeading, agendaRelPill);
+    navCluster.append(prevDateBtn, todayBtn, nextDateBtn, headingWrap);
+
+    const viewSwitch = el('div', 'schedule-view-switch chat-agenda-view-switch');
+    viewSwitch.id = 'chat-agenda-view-switch';
+    viewSwitch.setAttribute('role', 'group');
+    viewSwitch.setAttribute('aria-label', en ? 'Agenda view' : 'Affichage de l’agenda');
+    for (const [k, fr, enStr] of [
+      ['day', 'Jour', 'Day'],
+      ['week', 'Semaine', 'Week'],
+      ['month', 'Mois', 'Month'],
+      ['list', 'Liste', 'List'],
+    ]) {
+      const btn = el('button', 'schedule-view-btn chat-agenda-view-btn', en ? enStr : fr);
+      btn.type = 'button';
+      btn.id = `chat-agenda-view-${k}`;
+      btn.dataset.agendaView = k;
+      btn.setAttribute('aria-pressed', String(k === agendaView));
+      viewSwitch.append(btn);
+    }
+
+    const printAgendaBtn = el('button', 'secondary compact-btn chat-agenda-print-btn', en ? 'Print' : 'Imprimer');
+    printAgendaBtn.type = 'button';
+    printAgendaBtn.id = 'chat-agenda-print-btn';
+
+    boardHead.append(navCluster, viewSwitch, printAgendaBtn);
+
+    // Search + compact color-coded filter strip
+    const queryBar = el('div', 'chat-agenda-query-bar');
+    const searchWrap = el('div', 'chat-agenda-search-wrap');
+    const searchInput = el('input', 'chat-agenda-search');
+    searchInput.type = 'search';
+    searchInput.id = 'chat-agenda-search';
+    searchInput.autocomplete = 'off';
+    searchInput.placeholder = en ? 'Search notes, author, patient…' : 'Rechercher une note, un auteur, un dossier…';
+    searchInput.setAttribute('aria-label', searchInput.placeholder);
+    searchWrap.append(searchInput);
+
+    const roleFilterWrap = el('div', 'chat-agenda-filter-group chat-agenda-color-filters');
+    roleFilterWrap.setAttribute('role', 'group');
+    roleFilterWrap.setAttribute('aria-label', en ? 'Category color filter' : 'Filtre par couleur');
+    for (const [key, lbl, dotCls] of [
+      ['all', 'Tout', ''],
+      ['pharmacist', 'Pharmacien', 'is-pharmacist'],
+      ['atp', 'Tech / ATP', 'is-atp'],
+      ['comptoir', 'Comptoir', 'is-comptoir'],
+      ['urgent', 'Urgent', 'is-urgent'],
+    ]) {
+      const btn = el('button', 'chat-agenda-color-pill chat-agenda-role-btn');
+      btn.type = 'button';
+      btn.dataset.agendaRole = key;
+      btn.setAttribute('aria-pressed', String(key === agendaRoleFilter));
+      if (dotCls) btn.append(el('span', `chat-color-dot ${dotCls}`, ''));
+      btn.append(el('span', 'chat-agenda-role-lbl', lbl));
+      roleFilterWrap.append(btn);
+    }
+
+    const statusFilterWrap = el('div', 'chat-agenda-filter-group');
+    statusFilterWrap.setAttribute('role', 'group');
+    statusFilterWrap.setAttribute('aria-label', en ? 'Status filter' : 'Filtre par état');
+    for (const [key, lbl] of [['open', 'À faire'], ['all', 'Toutes'], ['done', 'Faites']]) {
+      const btn = el('button', 'secondary compact-btn chat-agenda-status-btn', lbl);
+      btn.type = 'button';
+      btn.dataset.agendaStatus = key;
+      btn.setAttribute('aria-pressed', String(key === agendaStatusFilter));
+      statusFilterWrap.append(btn);
+    }
+
+    queryBar.append(searchWrap, roleFilterWrap, statusFilterWrap);
+
+    // Fast 1-line inline composer (zero template clutter — type & press Enter)
+    const agendaForm = el('form', 'chat-agenda-form');
+    agendaForm.id = 'chat-agenda-form';
+    const agendaMainRow = el('div', 'chat-agenda-composer-main');
+    const agendaInput = el('input', 'chat-agenda-input');
+    agendaInput.type = 'text';
+    agendaInput.id = 'chat-agenda-input';
+    agendaInput.maxLength = 1000;
+    agendaInput.autocomplete = 'off';
+    agendaInput.placeholder = en
+      ? 'Write a note for this date… (Enter to add)'
+      : 'Écrire une note pour cette date… (Entrée pour ajouter)';
+    const agendaSubmitBtn = el('button', 'primary compact-btn', en ? 'Add' : 'Ajouter');
+    agendaSubmitBtn.type = 'submit';
+    agendaSubmitBtn.id = 'chat-agenda-submit';
+    agendaMainRow.append(agendaInput, agendaSubmitBtn);
+
+    const agendaPendingStrip = el('div', 'chat-pending-links');
+    agendaPendingStrip.id = 'chat-agenda-pending-links';
+    agendaPendingStrip.hidden = true;
+
+    const agendaControls = el('div', 'chat-agenda-controls');
+    const agendaDateInput = el('input', 'chat-agenda-date-input');
+    agendaDateInput.type = 'date';
+    agendaDateInput.id = 'chat-agenda-date';
+    agendaDateInput.value = agendaSelectedDate;
+    agendaDateInput.setAttribute('aria-label', en ? 'Target date' : 'Date cible');
+
+    const agendaAssigneeSel = el('select', 'chat-assignee-select chat-agenda-role-select');
+    agendaAssigneeSel.id = 'chat-agenda-assignee';
+    agendaAssigneeSel.setAttribute('aria-label', en ? 'Team color' : 'Équipe');
+    for (const [val, txt] of [['comptoir', 'Comptoir'], ['atp', 'Tech / ATP'], ['pharmacist', 'Pharmacien']]) {
+      const opt = el('option', '', txt);
+      opt.value = val;
+      agendaAssigneeSel.append(opt);
+    }
+
+    const agendaShiftSel = el('select', 'chat-assignee-select');
+    agendaShiftSel.id = 'chat-agenda-shift';
+    agendaShiftSel.setAttribute('aria-label', en ? 'Shift' : 'Quart');
+    for (const [val, txt] of [['', 'Journée'], ['am', 'Matin'], ['pm', 'Après-midi'], ['evening', 'Soir']]) {
+      const opt = el('option', '', txt);
+      opt.value = val;
+      agendaShiftSel.append(opt);
+    }
+
+    const agendaUrgentBtn = el('button', 'secondary compact-btn chat-mode-toggle chat-urgent-toggle', 'Urgent');
+    agendaUrgentBtn.type = 'button';
+    agendaUrgentBtn.id = 'chat-agenda-urgent';
+    agendaUrgentBtn.setAttribute('aria-pressed', 'false');
+
+    const agendaAttachBtn = el('button', 'secondary compact-btn', en ? 'Link record' : 'Lier');
+    agendaAttachBtn.type = 'button';
+    agendaAttachBtn.id = 'chat-agenda-attach';
+
+    const agendaStatusLine = el('p', 'small status chat-status', '');
+    agendaStatusLine.id = 'chat-agenda-status';
+    agendaStatusLine.setAttribute('role', 'status');
+    agendaStatusLine.setAttribute('aria-live', 'polite');
+
+    agendaControls.append(
+      agendaDateInput,
+      agendaAssigneeSel,
+      agendaShiftSel,
+      agendaUrgentBtn,
+      agendaAttachBtn,
+      agendaStatusLine,
+    );
+    agendaForm.append(agendaMainRow, agendaPendingStrip, agendaControls);
+
+    const searchBanner = el('div', 'chat-agenda-search-banner');
+    searchBanner.id = 'chat-agenda-search-banner';
+    searchBanner.hidden = true;
+    const searchBannerText = el('span', 'small', '');
+    searchBannerText.id = 'chat-agenda-search-banner-text';
+    const searchClearBtn = el('button', 'ghost compact-btn', en ? 'Clear' : 'Effacer');
+    searchClearBtn.type = 'button';
+    searchClearBtn.id = 'chat-agenda-search-clear';
+    searchBanner.append(searchBannerText, searchClearBtn);
+
+    const agendaList = el('div', 'chat-agenda-list');
+    agendaList.id = 'chat-agenda-list';
+
+    agendaBoard.append(boardHead, queryBar, agendaForm, searchBanner, agendaList);
+
+    // Right sidebar (mirrors Horaire layout: main content left, month calendar right!)
     const agendaRail = el('aside', 'chat-agenda-rail');
-
-    const quickJumpBar = el('div', 'chat-agenda-quick-jumps');
-    const jumpTodayBtn = el('button', 'secondary compact-btn', en ? 'Today' : 'Aujourd’hui');
-    jumpTodayBtn.type = 'button';
-    jumpTodayBtn.id = 'chat-agenda-jump-today';
-    const jumpTomorrowBtn = el('button', 'secondary compact-btn', en ? 'Tomorrow' : 'Demain');
-    jumpTomorrowBtn.type = 'button';
-    jumpTomorrowBtn.id = 'chat-agenda-jump-tomorrow';
-    const jumpWeekBtn = el('button', 'secondary compact-btn', en ? '+7 d' : '+7 j');
-    jumpWeekBtn.type = 'button';
-    jumpWeekBtn.id = 'chat-agenda-jump-plus7';
-    quickJumpBar.append(jumpTodayBtn, jumpTomorrowBtn, jumpWeekBtn);
-
-    const spanSwitch = el('div', 'chat-agenda-span-switch');
-    spanSwitch.setAttribute('role', 'group');
-    spanSwitch.setAttribute('aria-label', en ? 'Agenda range' : 'Affichage de l’agenda');
-    const spanDayBtn = el('button', 'secondary compact-btn chat-agenda-span-btn', en ? 'Day' : 'Jour');
-    spanDayBtn.type = 'button';
-    spanDayBtn.id = 'chat-agenda-span-day';
-    spanDayBtn.dataset.agendaSpan = 'day';
-    spanDayBtn.setAttribute('aria-pressed', 'true');
-    const spanWeekBtn = el('button', 'secondary compact-btn chat-agenda-span-btn', en ? '7 days' : 'Semaine');
-    spanWeekBtn.type = 'button';
-    spanWeekBtn.id = 'chat-agenda-span-week';
-    spanWeekBtn.dataset.agendaSpan = 'week';
-    spanWeekBtn.setAttribute('aria-pressed', 'false');
-    spanSwitch.append(spanDayBtn, spanWeekBtn);
 
     const calBox = el('div', 'chat-agenda-cal');
     const calHead = el('div', 'chat-agenda-cal-head');
@@ -787,7 +907,21 @@ export function mountLabChatView(container, options = {}) {
     calWeekdays.id = 'chat-agenda-cal-weekdays';
     const calGrid = el('div', 'chat-agenda-cal-grid');
     calGrid.id = 'chat-agenda-cal-grid';
-    calBox.append(calHead, calWeekdays, calGrid);
+
+    const calLegend = el('div', 'chat-agenda-cal-legend small muted');
+    calLegend.id = 'chat-agenda-cal-legend';
+    for (const [cls, lbl] of [
+      ['is-urgent', 'Urgent'],
+      ['is-pharmacist', 'Pharm.'],
+      ['is-atp', 'Tech'],
+      ['is-comptoir', 'Comptoir'],
+    ]) {
+      const item = el('span', 'chat-agenda-legend-item');
+      item.append(el('span', `chat-color-dot ${cls}`, ''), el('span', '', lbl));
+      calLegend.append(item);
+    }
+
+    calBox.append(calHead, calWeekdays, calGrid, calLegend);
 
     const overdueBox = el('section', 'chat-agenda-overdue-box');
     overdueBox.id = 'chat-agenda-overdue';
@@ -795,7 +929,7 @@ export function mountLabChatView(container, options = {}) {
     const overdueHead = el('div', 'chat-agenda-overdue-head');
     const overdueTitle = el('h3', 'chat-agenda-overdue-title', en ? 'Overdue' : 'En retard');
     overdueTitle.id = 'chat-agenda-overdue-title';
-    const overdueMoveAllBtn = el('button', 'secondary compact-btn', en ? 'Move all to today' : 'Tout → Aujourd’hui');
+    const overdueMoveAllBtn = el('button', 'secondary compact-btn', en ? 'All → Today' : 'Tout → Auj.');
     overdueMoveAllBtn.type = 'button';
     overdueMoveAllBtn.id = 'chat-agenda-overdue-move-all';
     overdueHead.append(overdueTitle, overdueMoveAllBtn);
@@ -803,146 +937,10 @@ export function mountLabChatView(container, options = {}) {
     overdueList.id = 'chat-agenda-overdue-list';
     overdueBox.append(overdueHead, overdueList);
 
-    agendaRail.append(quickJumpBar, spanSwitch, calBox, overdueBox);
+    agendaRail.append(calBox, overdueBox);
+    agendaPane.append(agendaBoard, agendaRail);
 
-    // Right board
-    const agendaBoard = el('div', 'chat-agenda-board');
-    agendaBoard.id = 'chat-agenda-board';
-
-    const boardHead = el('div', 'chat-agenda-board-head');
-    const boardNavGroup = el('div', 'chat-agenda-board-nav');
-    const prevDateBtn = el('button', 'secondary compact-btn', '‹');
-    prevDateBtn.type = 'button';
-    prevDateBtn.id = 'chat-agenda-prev-step';
-    prevDateBtn.setAttribute('aria-label', en ? 'Previous day' : 'Jour précédent');
-    const headingWrap = el('div', 'chat-agenda-heading-wrap');
-    const agendaHeading = el('h3', 'chat-agenda-heading', '');
-    agendaHeading.id = 'chat-agenda-heading';
-    const agendaRelPill = el('span', 'chat-agenda-rel-pill', '');
-    agendaRelPill.id = 'chat-agenda-rel-pill';
-    agendaRelPill.hidden = true;
-    const agendaSummary = el('span', 'small muted chat-agenda-summary', '');
-    agendaSummary.id = 'chat-agenda-summary';
-    headingWrap.append(agendaHeading, agendaRelPill, agendaSummary);
-    const nextDateBtn = el('button', 'secondary compact-btn', '›');
-    nextDateBtn.type = 'button';
-    nextDateBtn.id = 'chat-agenda-next-step';
-    nextDateBtn.setAttribute('aria-label', en ? 'Next day' : 'Jour suivant');
-    boardNavGroup.append(prevDateBtn, headingWrap, nextDateBtn);
-
-    const printAgendaBtn = el('button', 'secondary compact-btn chat-agenda-print-btn', en ? 'Print day' : 'Imprimer');
-    printAgendaBtn.type = 'button';
-    printAgendaBtn.id = 'chat-agenda-print-btn';
-    boardHead.append(boardNavGroup, printAgendaBtn);
-
-    const agendaFilters = el('div', 'chat-agenda-filters');
-    const statusFilterWrap = el('div', 'chat-agenda-filter-group');
-    statusFilterWrap.setAttribute('role', 'group');
-    statusFilterWrap.setAttribute('aria-label', en ? 'Status filter' : 'Filtre par état');
-    for (const [key, lbl] of [['open', 'À faire'], ['all', 'Tous'], ['done', 'Faits']]) {
-      const btn = el('button', 'secondary compact-btn chat-agenda-status-btn', lbl);
-      btn.type = 'button';
-      btn.dataset.agendaStatus = key;
-      btn.setAttribute('aria-pressed', String(key === agendaStatusFilter));
-      statusFilterWrap.append(btn);
-    }
-    const roleFilterWrap = el('div', 'chat-agenda-filter-group');
-    roleFilterWrap.setAttribute('role', 'group');
-    roleFilterWrap.setAttribute('aria-label', en ? 'Team role filter' : 'Filtre par rôle');
-    for (const [key, lbl] of [['all', 'Toute l’équipe'], ['pharmacist', 'Pharmacien'], ['atp', 'Tech / ATP'], ['comptoir', 'Comptoir']]) {
-      const btn = el('button', 'secondary compact-btn chat-agenda-role-btn', lbl);
-      btn.type = 'button';
-      btn.dataset.agendaRole = key;
-      btn.setAttribute('aria-pressed', String(key === agendaRoleFilter));
-      roleFilterWrap.append(btn);
-    }
-    agendaFilters.append(statusFilterWrap, roleFilterWrap);
-
-    // Inline quick-add agenda note form
-    const agendaForm = el('form', 'chat-agenda-form');
-    agendaForm.id = 'chat-agenda-form';
-    const agendaPresetsRow = el('div', 'chat-task-presets');
-    agendaPresetsRow.id = 'chat-agenda-presets';
-    for (const preset of AGENDA_TASK_PRESETS) {
-      const pBtn = el('button', 'ghost compact-btn chat-agenda-preset-chip', preset.fr);
-      pBtn.type = 'button';
-      pBtn.dataset.presetFr = preset.fr;
-      pBtn.dataset.presetEn = preset.en;
-      agendaPresetsRow.append(pBtn);
-    }
-    const agendaInput = el('textarea', 'chat-agenda-input');
-    agendaInput.id = 'chat-agenda-input';
-    agendaInput.rows = 2;
-    agendaInput.maxLength = 2000;
-    agendaInput.placeholder = en
-      ? 'Add a dated note or task for the team working on this date… (Enter to add)'
-      : 'Note ou tâche pour l’équipe de cette journée… (Entrée pour ajouter)';
-
-    const agendaPendingStrip = el('div', 'chat-pending-links');
-    agendaPendingStrip.id = 'chat-agenda-pending-links';
-    agendaPendingStrip.hidden = true;
-
-    const agendaControls = el('div', 'chat-agenda-controls');
-    const agendaDateInput = el('input', 'chat-agenda-date-input');
-    agendaDateInput.type = 'date';
-    agendaDateInput.id = 'chat-agenda-date';
-    agendaDateInput.value = agendaSelectedDate;
-    agendaDateInput.setAttribute('aria-label', en ? 'Target date' : 'Date cible');
-
-    const agendaShiftSel = el('select', 'chat-assignee-select');
-    agendaShiftSel.id = 'chat-agenda-shift';
-    agendaShiftSel.setAttribute('aria-label', en ? 'Shift' : 'Quart');
-    for (const [val, txt] of [['', 'Journée'], ['am', 'Matin'], ['pm', 'Après-midi'], ['evening', 'Soir']]) {
-      const opt = el('option', '', txt);
-      opt.value = val;
-      agendaShiftSel.append(opt);
-    }
-
-    const agendaAssigneeSel = el('select', 'chat-assignee-select');
-    agendaAssigneeSel.id = 'chat-agenda-assignee';
-    agendaAssigneeSel.setAttribute('aria-label', en ? 'Assigned to' : 'Destinataire');
-    for (const [val, txt] of [['comptoir', '→ Comptoir'], ['atp', '→ Tech / ATP'], ['pharmacist', '→ Pharmacien']]) {
-      const opt = el('option', '', txt);
-      opt.value = val;
-      agendaAssigneeSel.append(opt);
-    }
-
-    const agendaUrgentBtn = el('button', 'secondary compact-btn chat-mode-toggle chat-urgent-toggle', 'Urgent');
-    agendaUrgentBtn.type = 'button';
-    agendaUrgentBtn.id = 'chat-agenda-urgent';
-    agendaUrgentBtn.setAttribute('aria-pressed', 'false');
-
-    const agendaAttachBtn = el('button', 'secondary compact-btn', en ? 'Link record' : 'Lier un dossier');
-    agendaAttachBtn.type = 'button';
-    agendaAttachBtn.id = 'chat-agenda-attach';
-
-    const agendaStatusLine = el('p', 'small status chat-status', '');
-    agendaStatusLine.id = 'chat-agenda-status';
-    agendaStatusLine.setAttribute('role', 'status');
-    agendaStatusLine.setAttribute('aria-live', 'polite');
-
-    const agendaSubmitBtn = el('button', 'primary compact-btn', en ? 'Add' : 'Ajouter');
-    agendaSubmitBtn.type = 'submit';
-    agendaSubmitBtn.id = 'chat-agenda-submit';
-
-    agendaControls.append(
-      agendaDateInput,
-      agendaShiftSel,
-      agendaAssigneeSel,
-      agendaUrgentBtn,
-      agendaAttachBtn,
-      agendaStatusLine,
-      agendaSubmitBtn,
-    );
-    agendaForm.append(agendaPresetsRow, agendaInput, agendaPendingStrip, agendaControls);
-
-    const agendaList = el('div', 'chat-agenda-list');
-    agendaList.id = 'chat-agenda-list';
-
-    agendaBoard.append(boardHead, agendaFilters, agendaForm, agendaList);
-    agendaPane.append(agendaRail, agendaBoard);
-
-    shell.append(topbar, senderBar, identityForm, linkPicker, layout, agendaPane);
+    shell.append(topbar, linkPicker, layout, agendaPane);
     container.append(shell);
 
     bindEvents();
@@ -962,10 +960,12 @@ export function mountLabChatView(container, options = {}) {
       const node = q(id);
       if (node) node.textContent = en ? enStr : fr;
     };
-    t('chat-panel-title', 'Clavardage', 'Lab Chat');
-    t('chat-panel-subtitle', 'Messagerie interne et agenda d’équipe', 'Internal lab chat & team agenda');
-    t('chat-mode-chat', 'Discussions', 'Discussions');
-    t('chat-mode-agenda-label', 'Agenda d’équipe', 'Team agenda');
+    t(
+      'chat-panel-title',
+      workspaceMode === 'agenda' ? 'Agenda d’équipe' : 'Clavardage',
+      workspaceMode === 'agenda' ? 'Team agenda' : 'Team chat',
+    );
+    t('chat-sender-prefix', 'Par :', 'By:');
     t('chat-new-tab-btn', '+ Nouvel onglet', '+ New tab');
     t('chat-new-tab-submit', 'Créer', 'Create');
     t('chat-new-tab-cancel', 'Annuler', 'Cancel');
@@ -977,11 +977,6 @@ export function mountLabChatView(container, options = {}) {
       'Cet onglet est archivé. Restaurez-le pour écrire un nouveau message.',
       'This tab is archived. Restore it to send a new message.');
     t('chat-restore-inline-btn', 'Restaurer', 'Restore');
-    t('chat-identity-lead',
-      'Qui écrit sur ce poste ? Choisissez votre nom avant d’envoyer un message (rôle facultatif).',
-      'Who is typing at this workstation? Enter your name before sending (optional role).');
-    t('chat-sender-save-btn', 'Confirmer', 'Confirm');
-    t('chat-sender-cancel-btn', 'Annuler', 'Cancel');
     t('chat-attach-toggle', 'Lier un dossier', 'Link record');
     t('chat-task-toggle', 'Tâche', 'Task');
     t('chat-urgent-toggle', 'Urgent', 'Urgent');
@@ -990,16 +985,17 @@ export function mountLabChatView(container, options = {}) {
     t('chat-sticky-cancel', 'Annuler', 'Cancel');
     t('chat-link-picker-close', 'Fermer', 'Close');
     t('chat-send-btn', 'Envoyer', 'Send');
-    t('chat-agenda-jump-today', 'Aujourd’hui', 'Today');
-    t('chat-agenda-jump-tomorrow', 'Demain', 'Tomorrow');
-    t('chat-agenda-jump-plus7', '+7 j', '+7 d');
-    t('chat-agenda-span-day', 'Jour', 'Day');
-    t('chat-agenda-span-week', 'Semaine', '7 days');
-    t('chat-agenda-overdue-move-all', 'Tout → Aujourd’hui', 'All → Today');
+    t('chat-agenda-today-btn', 'Aujourd’hui', 'Today');
+    t('chat-agenda-view-day', 'Jour', 'Day');
+    t('chat-agenda-view-week', 'Semaine', 'Week');
+    t('chat-agenda-view-month', 'Mois', 'Month');
+    t('chat-agenda-view-list', 'Liste', 'List');
+    t('chat-agenda-overdue-move-all', 'Tout → Auj.', 'All → Today');
     t('chat-agenda-print-btn', 'Imprimer', 'Print');
     t('chat-agenda-urgent', 'Urgent', 'Urgent');
-    t('chat-agenda-attach', 'Lier un dossier', 'Link record');
+    t('chat-agenda-attach', 'Lier', 'Link');
     t('chat-agenda-submit', 'Ajouter', 'Add');
+    t('chat-agenda-search-clear', 'Effacer', 'Clear');
 
     const stickyIn = q('chat-sticky-input');
     if (stickyIn) {
@@ -1010,9 +1006,9 @@ export function mountLabChatView(container, options = {}) {
     for (const selId of ['chat-assignee-select', 'chat-agenda-assignee']) {
       const asSel = q(selId);
       if (asSel && asSel.options.length >= 3) {
-        asSel.options[0].textContent = en ? '→ Counter' : '→ Comptoir';
-        asSel.options[1].textContent = en ? '→ Tech / PTA' : '→ Tech / ATP';
-        asSel.options[2].textContent = en ? '→ Pharmacist' : '→ Pharmacien';
+        asSel.options[0].textContent = en ? 'Counter' : 'Comptoir';
+        asSel.options[1].textContent = en ? 'Tech / PTA' : 'Tech / ATP';
+        asSel.options[2].textContent = en ? 'Pharmacist' : 'Pharmacien';
       }
     }
     const shSel = q('chat-agenda-shift');
@@ -1022,32 +1018,32 @@ export function mountLabChatView(container, options = {}) {
       shSel.options[2].textContent = en ? 'Afternoon' : 'Après-midi';
       shSel.options[3].textContent = en ? 'Evening' : 'Soir';
     }
-    for (const pBtn of container.querySelectorAll('.chat-task-preset-chip, .chat-agenda-preset-chip')) {
-      pBtn.textContent = en ? (pBtn.dataset.presetEn || '') : (pBtn.dataset.presetFr || '');
-    }
     const newInput = q('chat-new-tab-input');
     if (newInput) newInput.placeholder = en ? 'e.g., Blister packs, Counter 2…' : 'Ex. : Piluliers, Comptoir 2…';
     const idName = q('chat-sender-name-input');
-    if (idName) idName.placeholder = en ? 'e.g., Marie, Alex…' : 'Ex. : Marie, Alex…';
+    if (idName) idName.placeholder = en ? 'Name / initials…' : 'Prénom / initiales…';
     const roleSel = q('chat-sender-role-select');
     if (roleSel && roleSel.options.length >= 3) {
-      roleSel.options[0].textContent = en ? 'Role (optional)' : 'Rôle (optionnel)';
-      roleSel.options[1].textContent = en ? 'Pharmacist' : 'Pharmacien(ne)';
+      roleSel.options[0].textContent = en ? 'Role' : 'Rôle';
+      roleSel.options[1].textContent = en ? 'Pharmacist' : 'Pharmacien';
       roleSel.options[2].textContent = en ? 'Tech / PTA' : 'Tech / ATP';
     }
     const lpSearch = q('chat-link-search');
     if (lpSearch) lpSearch.placeholder = en ? 'Search local records…' : 'Rechercher un dossier local…';
+    const agSearch = q('chat-agenda-search');
+    if (agSearch) agSearch.placeholder = en ? 'Search notes, author, patient…' : 'Rechercher une note, un auteur, un dossier…';
     const comp = q('chat-composer-input');
     if (comp) {
       comp.placeholder = en
-        ? 'Write a message for the lab… (Enter to send, Shift+Enter for new line)'
-        : 'Écrire un message pour le laboratoire… (Entrée pour envoyer, Maj+Entrée pour nouvelle ligne)';
+        ? 'Write a message for the lab… (Enter to send)'
+        : 'Écrire un message pour le laboratoire… (Entrée pour envoyer)';
     }
     const agIn = q('chat-agenda-input');
     if (agIn) {
+      const targetLbl = formatShortAgendaDate(agendaSelectedDate, en);
       agIn.placeholder = en
-        ? 'Note or task for the team working on this date… (Enter to add)'
-        : 'Note ou tâche pour l’équipe de cette journée… (Entrée pour ajouter)';
+        ? `Write a note for ${targetLbl}… (Enter to add)`
+        : `Écrire une note pour le ${targetLbl}… (Entrée pour ajouter)`;
     }
     for (const btn of container.querySelectorAll('.chat-link-cat-btn')) {
       const cat = btn.dataset.linkCat;
@@ -1059,15 +1055,18 @@ export function mountLabChatView(container, options = {}) {
     for (const btn of container.querySelectorAll('.chat-agenda-status-btn')) {
       const st = btn.dataset.agendaStatus;
       if (st === 'open') btn.textContent = en ? 'To do' : 'À faire';
-      else if (st === 'all') btn.textContent = en ? 'All' : 'Tous';
-      else if (st === 'done') btn.textContent = en ? 'Done' : 'Faits';
+      else if (st === 'all') btn.textContent = en ? 'All' : 'Toutes';
+      else if (st === 'done') btn.textContent = en ? 'Done' : 'Faites';
     }
     for (const btn of container.querySelectorAll('.chat-agenda-role-btn')) {
       const r = btn.dataset.agendaRole;
-      if (r === 'all') btn.textContent = en ? 'Whole team' : 'Toute l’équipe';
-      else if (r === 'pharmacist') btn.textContent = en ? 'Pharmacist' : 'Pharmacien';
-      else if (r === 'atp') btn.textContent = en ? 'Tech / PTA' : 'Tech / ATP';
-      else if (r === 'comptoir') btn.textContent = en ? 'Counter' : 'Comptoir';
+      const lbl = btn.querySelector('.chat-agenda-role-lbl');
+      if (!lbl) continue;
+      if (r === 'all') lbl.textContent = en ? 'All' : 'Tout';
+      else if (r === 'pharmacist') lbl.textContent = en ? 'Pharmacist' : 'Pharmacien';
+      else if (r === 'atp') lbl.textContent = en ? 'Tech / PTA' : 'Tech / ATP';
+      else if (r === 'comptoir') lbl.textContent = en ? 'Counter' : 'Comptoir';
+      else if (r === 'urgent') lbl.textContent = 'Urgent';
     }
   }
 
@@ -1125,8 +1124,7 @@ export function mountLabChatView(container, options = {}) {
       const btn = el('button', 'chat-thread-tab');
       btn.type = 'button';
       btn.dataset.tabId = tab.id;
-      const isSelected = tab.id === activeTabId;
-      if (isSelected) btn.setAttribute('aria-current', 'true');
+      if (tab.id === activeTabId) btn.setAttribute('aria-current', 'true');
       const left = el('span', 'chat-thread-tab-main');
       left.append(el('span', 'chat-thread-tab-title', tab.title));
       const latestTs = unread.latestByTab?.[tab.id] || 0;
@@ -1155,32 +1153,21 @@ export function mountLabChatView(container, options = {}) {
     list.replaceChildren(...tabButtons);
   }
 
+  // Slim 1-line author quick-switch bar reusing staffRoster ("Choisir un utilisateur")
   function renderSenders() {
     const en = isEn();
     const active = resolveActiveSender();
-    const chip = q('chat-active-sender-chip');
-    if (chip) {
-      if (active) {
-        const role = roleLabel(active.role);
-        chip.textContent = en
-          ? `Sending as: ${active.name}${role ? ` · ${role}` : ''}`
-          : `Envoi : ${active.name}${role ? ` · ${role}` : ''}`;
-        chip.classList.remove('is-unset');
-      } else {
-        chip.textContent = en ? 'Sender: not set' : 'Envoi : nom requis';
-        chip.classList.add('is-unset');
-      }
-    }
     const pillsHost = q('chat-sender-pills');
+    const identityPrompt = q('chat-identity-prompt');
+
     if (pillsHost) {
-      const seenNames = new Set();
+      const seenKeys = new Set();
       const pills = [];
       const addPill = (sender) => {
         const key = `${sender.source}:${sender.id}`;
-        const labelText = sender.role ? `${sender.name} (${roleLabel(sender.role)})` : sender.name;
-        if (seenNames.has(key)) return;
-        seenNames.add(key);
-        const btn = el('button', 'secondary compact-btn chat-sender-pill', labelText);
+        if (seenKeys.has(key)) return;
+        seenKeys.add(key);
+        const btn = el('button', 'chat-sender-pill');
         btn.type = 'button';
         btn.dataset.senderKey = key;
         const isCurrent = Boolean(
@@ -1189,52 +1176,59 @@ export function mountLabChatView(container, options = {}) {
             || (active.name === sender.name && active.role === sender.role)),
         );
         btn.setAttribute('aria-pressed', String(isCurrent));
+        if (sender.role === 'pharmacist' || sender.role === 'atp') {
+          btn.append(el('span', `chat-color-dot is-${sender.role}`, ''));
+        }
+        btn.append(el('span', '', sender.name));
+        if (sender.role) btn.title = `${sender.name} · ${roleLabel(sender.role)}`;
         btn.addEventListener('click', () => {
           selectSender(sender, { explicit: true });
           identityFormOpen = false;
           setStatus('');
           renderSenders();
-          q('chat-identity-prompt').hidden = true;
           const focusTarget = workspaceMode === 'agenda' ? q('chat-agenda-input') : q('chat-composer-input');
           focusTarget?.focus?.();
         });
         pills.push(btn);
       };
+
       for (const m of staffRoster) {
-        if (!m?.name) continue;
+        if (!m?.name || m.active === false) continue;
         addPill({ source: 'staff', id: m.id, name: m.name, role: m.role || '' });
       }
       const sortedLocal = [...senderStore.localSenders].sort((a, b) => (b.lastUsedAt || 0) - (a.lastUsedAt || 0));
       for (const s of sortedLocal) {
         if (!s?.name) continue;
+        // Skip local duplicate if same name already exists in staffRoster
+        if (staffRoster.some((m) => m?.name?.toLowerCase() === s.name.toLowerCase())) continue;
         addPill({ source: 'local', id: s.id, name: s.name, role: s.role || '' });
       }
-      const addBtn = el('button', 'secondary compact-btn chat-sender-pill chat-sender-add-btn', en ? '+ Add' : '+ Ajouter');
+
+      const addBtn = el('button', 'chat-sender-pill chat-sender-add-btn', '+');
       addBtn.type = 'button';
       addBtn.id = 'chat-sender-add-btn';
+      addBtn.title = en ? 'Add another name on this shared workstation' : 'Ajouter un autre nom sur ce poste partagé';
+      addBtn.setAttribute('aria-label', addBtn.title);
       addBtn.addEventListener('click', () => {
-        identityFormOpen = true;
-        const form = q('chat-identity-prompt');
-        if (form) form.hidden = false;
-        const cancelBtn = q('chat-sender-cancel-btn');
-        if (cancelBtn) cancelBtn.hidden = !resolveActiveSender();
-        q('chat-sender-name-input')?.focus?.();
+        identityFormOpen = !identityFormOpen;
+        renderSenders();
+        if (identityFormOpen) q('chat-sender-name-input')?.focus?.();
       });
       pills.push(addBtn);
+
+      if (staffRoster.length > 0 && typeof options.onOpenStaffSelector === 'function') {
+        const switchStaffBtn = el('button', 'ghost compact-btn chat-sender-staff-btn', en ? 'Users' : 'Utilisateurs');
+        switchStaffBtn.type = 'button';
+        switchStaffBtn.title = en ? 'Switch Pharmasoins session user' : 'Changer l’utilisateur de la session';
+        switchStaffBtn.addEventListener('click', () => options.onOpenStaffSelector());
+        pills.push(switchStaffBtn);
+      }
+
       pillsHost.replaceChildren(...pills);
     }
 
-    const identityPrompt = q('chat-identity-prompt');
-    const needsSenderHere = workspaceMode === 'agenda'
-      ? !active
-      : (!active && Boolean(currentTab()) && !currentTab()?.archived);
-    if (identityPrompt) {
-      identityPrompt.hidden = !(identityFormOpen || needsSenderHere);
-    }
-    const senderBarEl = q('chat-sender-bar');
-    if (senderBarEl) {
-      senderBarEl.hidden = Boolean(!active && identityPrompt && !identityPrompt.hidden);
-    }
+    const showInlineForm = identityFormOpen || !active;
+    if (identityPrompt) identityPrompt.hidden = !showInlineForm;
     const cancelBtn = q('chat-sender-cancel-btn');
     if (cancelBtn) cancelBtn.hidden = !active;
   }
@@ -1376,7 +1370,6 @@ export function mountLabChatView(container, options = {}) {
     const tBtn = q('chat-task-toggle');
     const uBtn = q('chat-urgent-toggle');
     const asSel = q('chat-assignee-select');
-    const presets = q('chat-task-presets');
     const dueWrap = q('chat-composer-due-wrap');
     const dueInput = q('chat-composer-due-date');
     if (tBtn) tBtn.setAttribute('aria-pressed', String(composeIsTask));
@@ -1387,24 +1380,35 @@ export function mountLabChatView(container, options = {}) {
     }
     if (dueWrap) dueWrap.hidden = !composeIsTask;
     if (dueInput && document.activeElement !== dueInput) dueInput.value = composeDueDate;
-    if (presets) presets.hidden = !composeIsTask;
 
     const agUrg = q('chat-agenda-urgent');
     if (agUrg) agUrg.setAttribute('aria-pressed', String(agendaUrgent));
     const agShift = q('chat-agenda-shift');
     if (agShift) agShift.value = agendaShift;
     const agAss = q('chat-agenda-assignee');
-    if (agAss) agAss.value = agendaAssignee;
+    if (agAss) {
+      agAss.value = agendaAssignee;
+      agAss.dataset.roleColor = agendaAssignee || 'comptoir';
+    }
     const agDate = q('chat-agenda-date');
     if (agDate && document.activeElement !== agDate) agDate.value = agendaSelectedDate;
   }
 
-  function buildAgendaCard(m, { tabTitleById, todayIso, showDateChip = false } = {}) {
+  function roleToneClass(m) {
+    if (isAgendaItemDone(m)) return 'is-done';
+    if (m.urgent) return 'is-urgent';
+    const role = m.assigneeRole === 'pharmacist' || m.assigneeRole === 'atp' ? m.assigneeRole : 'comptoir';
+    return `is-role-${role}`;
+  }
+
+  function buildAgendaCard(m, { todayIso, showDateChip = false } = {}) {
     const en = isEn();
     const done = isAgendaItemDone(m);
     const overdue = Boolean(m.dueDate && m.dueDate < todayIso && !done);
+    const roleKey = m.assigneeRole === 'pharmacist' || m.assigneeRole === 'atp' ? m.assigneeRole : 'comptoir';
     const cls = [
       'chat-agenda-card',
+      `is-role-${roleKey}`,
       m.urgent ? 'is-urgent' : '',
       done ? 'is-done' : '',
       overdue ? 'is-overdue' : '',
@@ -1412,72 +1416,70 @@ export function mountLabChatView(container, options = {}) {
     const card = el('article', cls);
     card.dataset.agendaId = m.id;
 
-    const head = el('div', 'chat-agenda-card-head');
-    const badges = el('div', 'chat-agenda-card-badges');
+    const row = el('div', 'chat-agenda-card-row');
+
+    // Left 1-click check button
+    const checkBtn = el('button', `chat-agenda-check chat-task-done-btn${done ? ' is-checked' : ''}`, done ? '✓' : '');
+    checkBtn.type = 'button';
+    checkBtn.setAttribute('aria-pressed', String(done));
+    checkBtn.setAttribute('aria-label', done ? (en ? 'Reopen note' : 'Rouvrir la note') : (en ? 'Mark note done' : 'Marquer fait'));
+    checkBtn.addEventListener('click', () => {
+      void updateTaskStatus(m.id, done ? 'todo' : 'done');
+    });
+
+    // Center content: note text + scannable Who / When written / When for metadata
+    const body = el('div', 'chat-agenda-card-body');
+    if (m.text) {
+      body.append(el('p', 'chat-agenda-card-text', m.text));
+    }
+
+    const meta = el('div', 'chat-agenda-card-meta');
     if (showDateChip && m.dueDate) {
-      const dPill = el('span', `chat-due-pill${overdue ? ' is-overdue' : ''}`, formatShortAgendaDate(m.dueDate, en));
-      badges.append(dPill);
+      const dLbl = formatShortAgendaDate(m.dueDate, en);
+      const dPill = el('span', `chat-due-pill${overdue ? ' is-overdue' : ''}`, en ? `For ${dLbl}` : `Pour le ${dLbl}`);
+      meta.append(dPill);
     }
     const sh = shiftLabel(m.shiftSlot);
-    if (sh) badges.append(el('span', `chat-shift-pill is-${m.shiftSlot}`, sh));
-    const aLabel = assigneeLabel(m.assigneeRole || 'comptoir');
-    if (aLabel) badges.append(el('span', 'chat-assignee-pill', `→ ${aLabel}`));
-    if (m.urgent) badges.append(el('span', 'chat-urgent-pill', 'Urgent'));
-    const stText = done
-      ? (en ? `Done ✓${m.taskCompletedBy ? ` · ${m.taskCompletedBy}` : ''}` : `Fait ✓${m.taskCompletedBy ? ` · ${m.taskCompletedBy}` : ''}`)
-      : (m.taskStatus === 'doing' ? (en ? 'In progress' : 'En cours') : (en ? 'To do' : 'À faire'));
-    badges.append(el('span', `chat-task-status-pill is-${m.taskStatus || 'todo'}`, stText));
-    const tabTitle = tabTitleById?.get(m.tabId);
-    if (tabTitle && m.tabId !== 'lab-general') {
-      badges.append(el('span', 'chat-role-pill', tabTitle));
-    }
-    head.append(badges);
-    card.append(head);
+    if (sh) meta.append(el('span', `chat-shift-pill is-${m.shiftSlot}`, sh));
 
-    if (m.text) {
-      card.append(el('p', 'chat-agenda-card-text', m.text));
+    const rPill = el('span', `chat-agenda-role-tag is-${roleKey}`, assigneeLabel(roleKey));
+    meta.append(rPill);
+
+    if (m.urgent) meta.append(el('span', 'chat-urgent-pill', 'Urgent'));
+
+    const writtenStamp = formatCreatedStamp(m.createdAt, en);
+    const authorLine = [m.senderName, writtenStamp].filter(Boolean).join(' · ');
+    if (authorLine) {
+      meta.append(el('span', 'chat-agenda-author-meta small muted', en ? `by ${authorLine}` : `par ${authorLine}`));
     }
+    if (done) {
+      const doneStamp = m.taskCompletedAt ? formatCreatedStamp(m.taskCompletedAt, en) : '';
+      const doneBy = [m.taskCompletedBy, doneStamp].filter(Boolean).join(' · ');
+      meta.append(el('span', 'chat-agenda-done-meta small', en ? `✓ Done${doneBy ? ` (${doneBy})` : ''}` : `✓ Fait${doneBy ? ` (${doneBy})` : ''}`));
+    }
+    body.append(meta);
+
     if (Array.isArray(m.links) && m.links.length > 0) {
       const linksWrap = el('div', 'chat-message-links');
       for (const link of m.links) {
         linksWrap.append(makeLinkCard(link));
       }
-      card.append(linksWrap);
+      body.append(linksWrap);
     }
 
-    const foot = el('div', 'chat-agenda-card-foot');
-    const authorBits = [m.senderName, formatMessageTime(m.createdAt)].filter(Boolean).join(' · ');
-    foot.append(el('span', 'small muted', en ? `Added by ${authorBits}` : `Ajouté par ${authorBits}`));
-
+    // Quiet right actions
     const actions = el('div', 'chat-agenda-card-actions');
-    if (!done && m.taskStatus !== 'doing') {
-      const doingBtn = el('button', 'ghost compact-btn', en ? 'In progress' : 'En cours');
-      doingBtn.type = 'button';
-      doingBtn.addEventListener('click', () => { void updateTaskStatus(m.id, 'doing'); });
-      actions.append(doingBtn);
-    }
-    const doneBtn = el(
-      'button',
-      done ? 'ghost compact-btn' : 'primary compact-btn chat-task-done-btn',
-      done ? (en ? 'Reopen' : 'Rouvrir') : (en ? 'Done ✓' : 'Fait ✓'),
-    );
-    doneBtn.type = 'button';
-    doneBtn.addEventListener('click', () => {
-      void updateTaskStatus(m.id, done ? 'todo' : 'done');
-    });
-    actions.append(doneBtn);
-
     if (!done) {
       const baseDate = m.dueDate && m.dueDate >= todayIso ? m.dueDate : todayIso;
       const nextDay = shiftIsoDate(baseDate, 1);
-      const rollBtn = el('button', 'secondary compact-btn', en ? '→ Next day' : '→ Demain');
+      const rollBtn = el('button', 'ghost compact-btn', en ? '+1d' : '→ Dem.');
       rollBtn.type = 'button';
       rollBtn.title = en ? `Move to ${nextDay}` : `Reporter au ${nextDay}`;
       rollBtn.addEventListener('click', () => { void updateMessageSchedule(m.id, { dueDate: nextDay }); });
       actions.append(rollBtn);
     }
 
-    const moveBtn = el('button', 'ghost compact-btn', en ? 'Move' : 'Déplacer');
+    const moveBtn = el('button', 'ghost compact-btn', en ? 'Date' : 'Date');
     moveBtn.type = 'button';
     moveBtn.setAttribute('aria-expanded', String(agendaMoveMsgId === m.id));
     moveBtn.addEventListener('click', () => {
@@ -1486,13 +1488,15 @@ export function mountLabChatView(container, options = {}) {
     });
     actions.append(moveBtn);
 
-    const delBtn = el('button', 'ghost compact-btn chat-agenda-del-btn', en ? 'Delete' : 'Supprimer');
+    const delBtn = el('button', 'ghost compact-btn chat-agenda-del-btn', '×');
     delBtn.type = 'button';
+    delBtn.setAttribute('aria-label', en ? 'Delete note' : 'Supprimer la note');
+    delBtn.title = en ? 'Delete note' : 'Supprimer la note';
     delBtn.addEventListener('click', () => { void deleteChatMessage(m.id); });
     actions.append(delBtn);
 
-    foot.append(actions);
-    card.append(foot);
+    row.append(checkBtn, body, actions);
+    card.append(row);
 
     if (agendaMoveMsgId === m.id) {
       const moveRow = el('form', 'chat-agenda-move-row');
@@ -1508,9 +1512,9 @@ export function mountLabChatView(container, options = {}) {
         if (val === (m.shiftSlot || '')) opt.selected = true;
         sIn.append(opt);
       }
-      const saveBtn = el('button', 'primary compact-btn', en ? 'Apply' : 'Appliquer');
+      const saveBtn = el('button', 'primary compact-btn', 'OK');
       saveBtn.type = 'submit';
-      const cancelBtn = el('button', 'ghost compact-btn', en ? 'Cancel' : 'Annuler');
+      const cancelBtn = el('button', 'ghost compact-btn', '×');
       cancelBtn.type = 'button';
       cancelBtn.addEventListener('click', () => {
         agendaMoveMsgId = '';
@@ -1529,37 +1533,8 @@ export function mountLabChatView(container, options = {}) {
     return card;
   }
 
-  function renderAgendaView() {
+  function renderAgendaMiniCalendar(summary, todayIso) {
     const en = isEn();
-    const todayIso = localIsoDate();
-    const archivedIds = archivedTabIdSet();
-    const summary = summarizeAgendaByDate(chatState.messages, { archivedTabIds: archivedIds, todayIso });
-    const tabTitleById = new Map((chatState.tabs || []).map((t) => [t.id, t.title]));
-
-    // Update top mode badge
-    const modeBadge = q('chat-agenda-mode-badge');
-    const dueNowCount = summary.todayOpen + summary.overdueCount;
-    if (modeBadge) {
-      modeBadge.hidden = dueNowCount <= 0;
-      modeBadge.textContent = dueNowCount > 99 ? '99+' : String(dueNowCount);
-      if (summary.overdueCount > 0) modeBadge.dataset.overdue = 'true';
-      else delete modeBadge.dataset.overdue;
-    }
-
-    if (workspaceMode !== 'agenda') return;
-
-    // Span toggle states
-    for (const btn of container.querySelectorAll('.chat-agenda-span-btn')) {
-      btn.setAttribute('aria-pressed', String(btn.dataset.agendaSpan === agendaSpan));
-    }
-    for (const btn of container.querySelectorAll('.chat-agenda-status-btn')) {
-      btn.setAttribute('aria-pressed', String(btn.dataset.agendaStatus === agendaStatusFilter));
-    }
-    for (const btn of container.querySelectorAll('.chat-agenda-role-btn')) {
-      btn.setAttribute('aria-pressed', String(btn.dataset.agendaRole === agendaRoleFilter));
-    }
-
-    // Mini month calendar
     const calTitle = q('chat-agenda-cal-title');
     if (calTitle) calTitle.textContent = formatMonthTitle(agendaCalYear, agendaCalMonth, en);
     const wdRow = q('chat-agenda-cal-weekdays');
@@ -1568,87 +1543,318 @@ export function mountLabChatView(container, options = {}) {
       wdRow.replaceChildren(...names.map((w) => el('span', 'chat-agenda-cal-wd', w)));
     }
     const calGrid = q('chat-agenda-cal-grid');
-    if (calGrid) {
-      const cells = buildMonthCalendarCells(agendaCalYear, agendaCalMonth);
-      const weekHighlight = agendaSpan === 'week' ? new Set(buildWeekDays(agendaSelectedDate)) : null;
-      const cellNodes = cells.map((cell) => {
-        const stats = summary.byDate.get(cell.iso);
-        const cls = [
-          'chat-agenda-cal-cell',
-          cell.inMonth ? '' : 'is-outside',
-          cell.iso === todayIso ? 'is-today' : '',
-          cell.iso === agendaSelectedDate ? 'is-selected' : '',
-          weekHighlight?.has(cell.iso) ? 'is-in-week' : '',
-          stats?.open ? 'is-has-open' : '',
-          stats?.urgent ? 'is-has-urgent' : '',
-          stats && !stats.open && stats.done ? 'is-all-done' : '',
-        ].filter(Boolean).join(' ');
-        const btn = el('button', cls);
-        btn.type = 'button';
-        btn.dataset.agendaCell = cell.iso;
-        btn.setAttribute('aria-pressed', String(cell.iso === agendaSelectedDate));
-        btn.append(el('span', 'chat-agenda-cal-day', String(cell.day)));
-        if (stats?.open) {
-          btn.append(el('span', 'chat-agenda-cal-count', String(stats.open)));
-        } else if (stats?.done) {
-          btn.append(el('span', 'chat-agenda-cal-dot', ''));
-        }
-        btn.addEventListener('click', () => {
-          selectAgendaDate(cell.iso);
-          renderAgendaView();
-        });
-        return btn;
-      });
-      calGrid.replaceChildren(...cellNodes);
-    }
+    if (!calGrid) return;
 
-    // Overdue box
-    const overdueBox = q('chat-agenda-overdue');
-    const overdueTitle = q('chat-agenda-overdue-title');
-    const overdueList = q('chat-agenda-overdue-list');
-    if (overdueBox && overdueTitle && overdueList) {
-      overdueBox.hidden = summary.overdue.length === 0;
-      overdueTitle.textContent = en
-        ? `Overdue (${summary.overdue.length})`
-        : `En retard (${summary.overdue.length})`;
-      if (summary.overdue.length > 0) {
-        const rows = summary.overdue.map((item) => {
-          const row = el('div', 'chat-agenda-overdue-item');
-          const top = el('div', 'chat-agenda-overdue-meta');
-          top.append(el('span', 'chat-due-pill is-overdue', formatShortAgendaDate(item.dueDate, en)));
-          if (item.urgent) top.append(el('span', 'chat-urgent-pill', 'Urgent'));
-          const aLbl = assigneeLabel(item.assigneeRole || 'comptoir');
-          if (aLbl) top.append(el('span', 'chat-assignee-pill', `→ ${aLbl}`));
-          row.append(top, el('p', 'chat-agenda-overdue-text', item.text));
-          const btns = el('div', 'chat-agenda-overdue-actions');
-          const toTodayBtn = el('button', 'secondary compact-btn', en ? '→ Today' : '→ Aujourd’hui');
-          toTodayBtn.type = 'button';
-          toTodayBtn.addEventListener('click', () => {
-            void updateMessageSchedule(item.id, { dueDate: todayIso });
-          });
-          const doneBtn = el('button', 'primary compact-btn', en ? 'Done ✓' : 'Fait ✓');
-          doneBtn.type = 'button';
-          doneBtn.addEventListener('click', () => {
-            void updateTaskStatus(item.id, 'done');
-          });
-          btns.append(toTodayBtn, doneBtn);
-          row.append(btns);
-          return row;
-        });
-        overdueList.replaceChildren(...rows);
-      } else {
-        overdueList.replaceChildren();
+    const cells = buildMonthCalendarCells(agendaCalYear, agendaCalMonth);
+    const weekHighlight = agendaView === 'week' ? new Set(buildWeekDays(agendaSelectedDate)) : null;
+
+    const cellNodes = cells.map((cell) => {
+      const stats = summary.byDate.get(cell.iso);
+      const hasOverdue = Boolean(stats?.overdue);
+      const hasUrgent = Boolean(stats?.urgent);
+      const cls = [
+        'chat-agenda-cal-cell',
+        cell.inMonth ? '' : 'is-outside',
+        cell.iso === todayIso ? 'is-today' : '',
+        cell.iso === agendaSelectedDate ? 'is-selected' : '',
+        weekHighlight?.has(cell.iso) ? 'is-in-week' : '',
+        stats?.open ? 'is-has-open' : '',
+        hasUrgent || hasOverdue ? 'is-has-urgent' : '',
+        stats && !stats.open && stats.done ? 'is-all-done' : '',
+      ].filter(Boolean).join(' ');
+
+      const btn = el('button', cls);
+      btn.type = 'button';
+      btn.dataset.agendaCell = cell.iso;
+      btn.setAttribute('aria-pressed', String(cell.iso === agendaSelectedDate));
+      const openCnt = stats?.open || 0;
+      const doneCnt = stats?.done || 0;
+      btn.setAttribute(
+        'aria-label',
+        en
+          ? `${cell.iso}, ${openCnt} open, ${doneCnt} done`
+          : `${cell.iso}, ${openCnt} à faire, ${doneCnt} fait(s)`,
+      );
+
+      btn.append(el('span', 'chat-agenda-cal-day', String(cell.day)));
+
+      if (openCnt > 0) {
+        btn.append(el('span', 'chat-agenda-cal-count', String(openCnt)));
       }
+
+      // Color-coded indicator dots (mirrors Suivi calendar signifiers at a glance)
+      if (stats) {
+        const dots = el('span', 'chat-agenda-cal-dots');
+        dots.setAttribute('aria-hidden', 'true');
+        if (hasUrgent || hasOverdue) dots.append(el('span', 'chat-cal-sign is-urgent', ''));
+        if (stats.roles?.pharmacist > 0) dots.append(el('span', 'chat-cal-sign is-pharmacist', ''));
+        if (stats.roles?.atp > 0) dots.append(el('span', 'chat-cal-sign is-atp', ''));
+        if (stats.roles?.comptoir > 0) dots.append(el('span', 'chat-cal-sign is-comptoir', ''));
+        if (openCnt === 0 && doneCnt > 0) dots.append(el('span', 'chat-cal-sign is-done', ''));
+        if (dots.childNodes.length > 0) btn.append(dots);
+      }
+
+      btn.addEventListener('click', () => {
+        selectAgendaDate(cell.iso);
+        if (agendaView === 'month') agendaView = 'day';
+        applyStaticLang();
+        renderAgendaView();
+      });
+      return btn;
+    });
+
+    calGrid.replaceChildren(...cellNodes);
+  }
+
+  function renderAgendaOverdue(summary, todayIso) {
+    const en = isEn();
+    const box = q('chat-agenda-overdue');
+    const titleEl = q('chat-agenda-overdue-title');
+    const listEl = q('chat-agenda-overdue-list');
+    if (!box || !listEl) return;
+    if (!summary.overdue.length) {
+      box.hidden = true;
+      listEl.replaceChildren();
+      return;
+    }
+    box.hidden = false;
+    if (titleEl) {
+      titleEl.textContent = en ? `Overdue (${summary.overdue.length})` : `En retard (${summary.overdue.length})`;
+    }
+    const items = summary.overdue.slice(0, 10).map((item) => {
+      const row = el('div', 'chat-agenda-overdue-item');
+      const meta = el('div', 'chat-agenda-overdue-meta');
+      meta.append(el('span', 'chat-due-pill is-overdue', formatShortAgendaDate(item.dueDate, en)));
+      const aLbl = assigneeLabel(item.assigneeRole || 'comptoir');
+      if (aLbl) meta.append(el('span', `chat-agenda-role-tag is-${item.assigneeRole || 'comptoir'}`, aLbl));
+      const txt = el('p', 'chat-agenda-overdue-text', item.text || '—');
+      const act = el('div', 'chat-agenda-overdue-actions');
+      const toToday = el('button', 'secondary compact-btn', en ? '→ Today' : '→ Auj.');
+      toToday.type = 'button';
+      toToday.addEventListener('click', () => { void updateMessageSchedule(item.id, { dueDate: todayIso }); });
+      const doneBtn = el('button', 'ghost compact-btn', '✓');
+      doneBtn.type = 'button';
+      doneBtn.setAttribute('aria-label', en ? 'Mark done' : 'Marquer fait');
+      doneBtn.addEventListener('click', () => { void updateTaskStatus(item.id, 'done'); });
+      act.append(toToday, doneBtn);
+      row.append(meta, txt, act);
+      return row;
+    });
+    listEl.replaceChildren(...items);
+  }
+
+  function renderAgendaMonthGrid(archivedIds, todayIso) {
+    const en = isEn();
+    const cells = buildMonthCalendarCells(agendaCalYear, agendaCalMonth);
+    const cellSet = new Set(cells.map((c) => c.iso));
+    const items = filterAgendaItems(chatState.messages, {
+      dateSet: cellSet,
+      archivedTabIds: archivedIds,
+      roleFilter: agendaRoleFilter,
+      statusFilter: agendaStatusFilter,
+    });
+    const byDate = new Map();
+    for (const item of items) {
+      const arr = byDate.get(item.dueDate) || [];
+      arr.push(item);
+      byDate.set(item.dueDate, arr);
     }
 
-    // Board heading & list
+    const wrap = el('div', 'chat-agenda-month-board');
+    const wdRow = el('div', 'chat-agenda-month-weekdays');
+    for (const w of (en ? WEEKDAYS_EN : WEEKDAYS_FR)) {
+      wdRow.append(el('span', 'chat-agenda-cal-wd', w));
+    }
+    const grid = el('div', 'chat-agenda-month-grid');
+    for (const cell of cells) {
+      const dayItems = byDate.get(cell.iso) || [];
+      const box = el('div', [
+        'chat-agenda-month-cell',
+        cell.inMonth ? '' : 'is-outside',
+        cell.iso === todayIso ? 'is-today' : '',
+        cell.iso === agendaSelectedDate ? 'is-selected' : '',
+      ].filter(Boolean).join(' '));
+      box.dataset.monthDay = cell.iso;
+
+      const head = el('div', 'chat-agenda-month-cell-head');
+      const numBtn = el('button', 'chat-agenda-month-day-btn', String(cell.day));
+      numBtn.type = 'button';
+      numBtn.addEventListener('click', () => {
+        selectAgendaDate(cell.iso);
+        agendaView = 'day';
+        applyStaticLang();
+        renderAgendaView();
+      });
+      const addBtn = el('button', 'ghost compact-btn chat-agenda-month-add', '+');
+      addBtn.type = 'button';
+      addBtn.setAttribute('aria-label', en ? `Add note for ${cell.iso}` : `Ajouter une note pour le ${cell.iso}`);
+      addBtn.addEventListener('click', () => {
+        selectAgendaDate(cell.iso);
+        applyStaticLang();
+        renderAgendaView();
+        q('chat-agenda-input')?.focus?.();
+      });
+      head.append(numBtn, addBtn);
+      box.append(head);
+
+      if (dayItems.length > 0) {
+        const list = el('div', 'chat-agenda-month-items');
+        for (const item of dayItems.slice(0, 3)) {
+          const pill = el('button', `chat-agenda-month-pill ${roleToneClass(item)}`, item.text || '—');
+          pill.type = 'button';
+          pill.title = `${item.text || ''} (${item.senderName || ''})`;
+          pill.addEventListener('click', () => {
+            selectAgendaDate(cell.iso);
+            agendaView = 'day';
+            applyStaticLang();
+            renderAgendaView();
+          });
+          list.append(pill);
+        }
+        if (dayItems.length > 3) {
+          const more = el('button', 'chat-agenda-month-more', `+${dayItems.length - 3}`);
+          more.type = 'button';
+          more.addEventListener('click', () => {
+            selectAgendaDate(cell.iso);
+            agendaView = 'day';
+            applyStaticLang();
+            renderAgendaView();
+          });
+          list.append(more);
+        }
+        box.append(list);
+      }
+      grid.append(box);
+    }
+    wrap.append(wdRow, grid);
+    return wrap;
+  }
+
+  function renderAgendaChronologicalList(items, todayIso) {
+    const en = isEn();
+    if (!items.length) {
+      return [el('p', 'small muted chat-agenda-empty',
+        agendaQuery.trim()
+          ? (en ? 'No matching notes found.' : 'Aucune note ne correspond à cette recherche.')
+          : (en ? 'No scheduled team notes yet.' : 'Aucune note planifiée pour le moment.'))];
+    }
+    const groups = new Map();
+    for (const item of items) {
+      const key = item.dueDate || 'undated';
+      const arr = groups.get(key) || [];
+      arr.push(item);
+      groups.set(key, arr);
+    }
+    const sections = [];
+    for (const [dateIso, groupItems] of groups.entries()) {
+      const info = formatAgendaDateHeading(dateIso, { todayIso, en });
+      const isOverdueGroup = dateIso < todayIso && groupItems.some((m) => !isAgendaItemDone(m));
+      const sec = el('section', `chat-agenda-list-group${dateIso === todayIso ? ' is-today' : ''}${isOverdueGroup ? ' is-overdue' : ''}`);
+      const head = el('div', 'chat-agenda-list-group-head');
+      const titleBtn = el('button', 'chat-agenda-week-day-title', info.label);
+      titleBtn.type = 'button';
+      titleBtn.addEventListener('click', () => {
+        selectAgendaDate(dateIso);
+        agendaView = 'day';
+        agendaQuery = '';
+        const sIn = q('chat-agenda-search');
+        if (sIn) sIn.value = '';
+        applyStaticLang();
+        renderAgendaView();
+      });
+      const meta = el('div', 'chat-agenda-week-day-meta');
+      if (info.relative) {
+        meta.append(el('span', `chat-agenda-rel-pill${isOverdueGroup ? ' is-overdue' : ''}`, info.relative));
+      }
+      meta.append(el('span', 'small muted', String(groupItems.length)));
+      head.append(titleBtn, meta);
+      sec.append(head);
+
+      const stack = el('div', 'chat-agenda-cards-stack');
+      for (const item of groupItems) {
+        stack.append(buildAgendaCard(item, { todayIso, showDateChip: false }));
+      }
+      sec.append(stack);
+      sections.push(sec);
+    }
+    return sections;
+  }
+
+  function renderAgendaView() {
+    const en = isEn();
+    const todayIso = localIsoDate();
+    const archivedIds = archivedTabIdSet();
+    const summary = summarizeAgendaByDate(chatState.messages, { archivedTabIds: archivedIds, todayIso });
+
+    if (workspaceMode !== 'agenda') return;
+
+    for (const btn of container.querySelectorAll('.chat-agenda-view-btn')) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.agendaView === agendaView));
+    }
+    for (const btn of container.querySelectorAll('.chat-agenda-status-btn')) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.agendaStatus === agendaStatusFilter));
+    }
+    for (const btn of container.querySelectorAll('.chat-agenda-role-btn')) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.agendaRole === agendaRoleFilter));
+    }
+
+    renderAgendaMiniCalendar(summary, todayIso);
+    renderAgendaOverdue(summary, todayIso);
+
     const headingEl = q('chat-agenda-heading');
     const relPill = q('chat-agenda-rel-pill');
-    const summaryEl = q('chat-agenda-summary');
     const listHost = q('chat-agenda-list');
+    const searchBanner = q('chat-agenda-search-banner');
+    const searchBannerText = q('chat-agenda-search-banner-text');
     if (!listHost) return;
 
-    if (agendaSpan === 'week') {
+    const trimmedQuery = agendaQuery.trim();
+    if (trimmedQuery) {
+      const matches = filterAgendaItems(chatState.messages, {
+        archivedTabIds: archivedIds,
+        roleFilter: agendaRoleFilter,
+        statusFilter: agendaStatusFilter,
+        query: trimmedQuery,
+        chronological: true,
+      });
+      if (headingEl) headingEl.textContent = en ? 'Search results' : 'Résultats de recherche';
+      if (relPill) relPill.hidden = true;
+      if (searchBanner) searchBanner.hidden = false;
+      if (searchBannerText) {
+        searchBannerText.textContent = en
+          ? `${matches.length} note(s) matching “${trimmedQuery}” across all dates`
+          : `${matches.length} note(s) correspondant à « ${trimmedQuery} » (toutes les dates)`;
+      }
+      listHost.replaceChildren(...renderAgendaChronologicalList(matches, todayIso));
+      return;
+    }
+
+    if (searchBanner) searchBanner.hidden = true;
+
+    if (agendaView === 'list') {
+      const allItems = filterAgendaItems(chatState.messages, {
+        archivedTabIds: archivedIds,
+        roleFilter: agendaRoleFilter,
+        statusFilter: agendaStatusFilter,
+        chronological: true,
+      });
+      if (headingEl) headingEl.textContent = en ? 'All notes (chronological)' : 'Toutes les notes (chronologique)';
+      if (relPill) {
+        relPill.hidden = false;
+        relPill.textContent = String(allItems.length);
+      }
+      listHost.replaceChildren(...renderAgendaChronologicalList(allItems, todayIso));
+      return;
+    }
+
+    if (agendaView === 'month') {
+      if (headingEl) headingEl.textContent = formatMonthTitle(agendaCalYear, agendaCalMonth, en);
+      if (relPill) relPill.hidden = true;
+      listHost.replaceChildren(renderAgendaMonthGrid(archivedIds, todayIso));
+      return;
+    }
+
+    if (agendaView === 'week') {
       const days = buildWeekDays(agendaSelectedDate);
       const firstLbl = formatShortAgendaDate(days[0], en);
       const lastLbl = formatShortAgendaDate(days[days.length - 1], en);
@@ -1656,13 +1862,7 @@ export function mountLabChatView(container, options = {}) {
         headingEl.textContent = en ? `Week of ${firstLbl} – ${lastLbl}` : `Semaine du ${firstLbl} au ${lastLbl}`;
       }
       if (relPill) relPill.hidden = true;
-
-      let weekOpen = 0;
-      let weekDone = 0;
       const sections = days.map((dayIso) => {
-        const dayStats = summary.byDate.get(dayIso) || { open: 0, done: 0 };
-        weekOpen += dayStats.open;
-        weekDone += dayStats.done;
         const items = filterAgendaItems(chatState.messages, {
           dateIso: dayIso,
           archivedTabIds: archivedIds,
@@ -1676,7 +1876,8 @@ export function mountLabChatView(container, options = {}) {
         titleBtn.type = 'button';
         titleBtn.addEventListener('click', () => {
           selectAgendaDate(dayIso);
-          agendaSpan = 'day';
+          agendaView = 'day';
+          applyStaticLang();
           renderAgendaView();
         });
         const right = el('div', 'chat-agenda-week-day-meta');
@@ -1686,6 +1887,7 @@ export function mountLabChatView(container, options = {}) {
         addHereBtn.setAttribute('aria-label', en ? `Add note for ${dayIso}` : `Ajouter une note pour le ${dayIso}`);
         addHereBtn.addEventListener('click', () => {
           selectAgendaDate(dayIso);
+          applyStaticLang();
           renderAgendaView();
           q('chat-agenda-input')?.focus?.();
         });
@@ -1698,49 +1900,40 @@ export function mountLabChatView(container, options = {}) {
         } else {
           const cardsWrap = el('div', 'chat-agenda-cards-stack');
           for (const item of items) {
-            cardsWrap.append(buildAgendaCard(item, { tabTitleById, todayIso }));
+            cardsWrap.append(buildAgendaCard(item, { todayIso }));
           }
           sec.append(cardsWrap);
         }
         return sec;
       });
-      if (summaryEl) {
-        summaryEl.textContent = en
-          ? `${weekOpen} to do · ${weekDone} done`
-          : `${weekOpen} à faire · ${weekDone} fait(s)`;
-      }
       listHost.replaceChildren(...sections);
+      return;
+    }
+
+    // Default: Day view
+    const info = formatAgendaDateHeading(agendaSelectedDate, { todayIso, en });
+    if (headingEl) headingEl.textContent = info.label;
+    if (relPill) {
+      relPill.hidden = !info.relative;
+      relPill.textContent = info.relative;
+    }
+    const items = filterAgendaItems(chatState.messages, {
+      dateIso: agendaSelectedDate,
+      archivedTabIds: archivedIds,
+      roleFilter: agendaRoleFilter,
+      statusFilter: agendaStatusFilter,
+    });
+    if (items.length === 0) {
+      const emptyText = agendaStatusFilter === 'done'
+        ? (en ? 'No completed notes for this date.' : 'Aucune note complétée pour cette date.')
+        : (en ? 'No notes for this date — type above and press Enter.' : 'Aucune note pour cette date — écrivez ci-dessus puis Entrée.');
+      listHost.replaceChildren(el('p', 'small muted chat-agenda-empty', emptyText));
     } else {
-      const info = formatAgendaDateHeading(agendaSelectedDate, { todayIso, en });
-      const dayStats = summary.byDate.get(agendaSelectedDate) || { open: 0, done: 0 };
-      if (headingEl) headingEl.textContent = info.label;
-      if (relPill) {
-        relPill.hidden = !info.relative;
-        relPill.textContent = info.relative;
+      const cardsWrap = el('div', 'chat-agenda-cards-stack');
+      for (const item of items) {
+        cardsWrap.append(buildAgendaCard(item, { todayIso }));
       }
-      if (summaryEl) {
-        summaryEl.textContent = en
-          ? `${dayStats.open} to do · ${dayStats.done} done`
-          : `${dayStats.open} à faire · ${dayStats.done} fait(s)`;
-      }
-      const items = filterAgendaItems(chatState.messages, {
-        dateIso: agendaSelectedDate,
-        archivedTabIds: archivedIds,
-        roleFilter: agendaRoleFilter,
-        statusFilter: agendaStatusFilter,
-      });
-      if (items.length === 0) {
-        const emptyText = agendaStatusFilter === 'done'
-          ? (en ? 'No completed notes for this date.' : 'Aucune note complétée pour cette date.')
-          : (en ? 'No team notes scheduled for this date.' : 'Aucune note d’équipe prévue pour cette date.');
-        listHost.replaceChildren(el('p', 'small muted chat-agenda-empty', emptyText));
-      } else {
-        const cardsWrap = el('div', 'chat-agenda-cards-stack');
-        for (const item of items) {
-          cardsWrap.append(buildAgendaCard(item, { tabTitleById, todayIso }));
-        }
-        listHost.replaceChildren(cardsWrap);
-      }
+      listHost.replaceChildren(cardsWrap);
     }
   }
 
@@ -1751,16 +1944,12 @@ export function mountLabChatView(container, options = {}) {
     const todayIso = localIsoDate();
     const unread = notifyUnread();
 
-    // Workspace mode tabs visibility
-    const chatModeBtn = q('chat-mode-chat');
-    const agendaModeBtn = q('chat-mode-agenda');
     const discussionsPane = q('chat-discussions-pane');
     const agendaPane = q('chat-agenda-pane');
-    if (chatModeBtn) chatModeBtn.setAttribute('aria-selected', String(workspaceMode === 'chat'));
-    if (agendaModeBtn) agendaModeBtn.setAttribute('aria-selected', String(workspaceMode === 'agenda'));
     if (discussionsPane) discussionsPane.hidden = workspaceMode !== 'chat';
     if (agendaPane) agendaPane.hidden = workspaceMode !== 'agenda';
 
+    renderSenders();
     renderAgendaView();
     renderTabs(unread);
     renderStickies();
@@ -1805,7 +1994,6 @@ export function mountLabChatView(container, options = {}) {
       }
       if (archivedNotice) archivedNotice.hidden = true;
       if (composerForm) composerForm.hidden = true;
-      renderSenders();
       renderLinkPicker();
       renderPendingLinks();
       return;
@@ -1860,7 +2048,7 @@ export function mountLabChatView(container, options = {}) {
         if (m.urgent) head.append(el('span', 'chat-urgent-pill', 'Urgent'));
         if (m.isTask) {
           const aLabel = assigneeLabel(m.assigneeRole);
-          if (aLabel) head.append(el('span', 'chat-assignee-pill', `→ ${aLabel}`));
+          if (aLabel) head.append(el('span', `chat-agenda-role-tag is-${m.assigneeRole || 'comptoir'}`, aLabel));
           const stText = m.taskStatus === 'done'
             ? (en ? `Done ✓${m.taskCompletedBy ? ` · ${m.taskCompletedBy}` : ''}` : `Fait ✓${m.taskCompletedBy ? ` · ${m.taskCompletedBy}` : ''}`)
             : (m.taskStatus === 'doing' ? (en ? 'In progress' : 'En cours') : (en ? 'To do' : 'À faire'));
@@ -1910,7 +2098,7 @@ export function mountLabChatView(container, options = {}) {
           const schedBtn = el(
             'button',
             'ghost compact-btn chat-msg-agenda-btn',
-            m.dueDate ? (en ? 'Reschedule' : 'Changer date') : (en ? '+ Agenda' : '+ Agenda'),
+            m.dueDate ? (en ? 'Reschedule' : 'Changer date') : '+ Agenda',
           );
           schedBtn.type = 'button';
           schedBtn.setAttribute('aria-expanded', String(schedulePopoverMsgId === m.id));
@@ -1976,7 +2164,6 @@ export function mountLabChatView(container, options = {}) {
     if (archivedNotice) archivedNotice.hidden = !tab.archived;
     if (composerForm) composerForm.hidden = Boolean(tab.archived);
 
-    renderSenders();
     renderLinkPicker();
     renderPendingLinks();
   }
@@ -2058,7 +2245,7 @@ export function mountLabChatView(container, options = {}) {
     if (!sender) {
       identityFormOpen = true;
       renderSenders();
-      setStatus(en ? 'Enter your name before sending a message.' : 'Indiquez votre nom avant d’envoyer un message.');
+      setStatus(en ? 'Enter your name first.' : 'Indiquez votre prénom d’abord.');
       q('chat-sender-name-input')?.focus?.();
       return;
     }
@@ -2114,7 +2301,7 @@ export function mountLabChatView(container, options = {}) {
     if (!sender) {
       identityFormOpen = true;
       renderSenders();
-      setStatus(en ? 'Enter your name first.' : 'Indiquez votre nom d’abord.');
+      setStatus(en ? 'Enter your name first.' : 'Indiquez votre prénom d’abord.');
       q('chat-sender-name-input')?.focus?.();
       return;
     }
@@ -2153,7 +2340,7 @@ export function mountLabChatView(container, options = {}) {
         urgent: agendaUrgent,
       });
       if (!reply?.ok) {
-        setStatus(en ? 'Unable to add agenda note.' : 'Impossible d’ajouter la note.');
+        setStatus(en ? 'Unable to add note.' : 'Impossible d’ajouter la note.');
         return;
       }
       chatState = reply.chat;
@@ -2172,23 +2359,6 @@ export function mountLabChatView(container, options = {}) {
   }
 
   function bindEvents() {
-    q('chat-mode-chat')?.addEventListener('click', () => {
-      workspaceMode = 'chat';
-      linkPickerOpen = false;
-      agendaMoveMsgId = '';
-      const tab = currentTab();
-      if (tab && !tab.archived) markTabRead(tab.id);
-      render();
-      scrollMessagesToBottom();
-    });
-
-    q('chat-mode-agenda')?.addEventListener('click', () => {
-      workspaceMode = 'agenda';
-      linkPickerOpen = false;
-      schedulePopoverMsgId = '';
-      render();
-    });
-
     q('chat-filter-active')?.addEventListener('click', () => {
       tabFilter = 'active';
       renameOpen = false;
@@ -2312,7 +2482,7 @@ export function mountLabChatView(container, options = {}) {
       const name = q('chat-sender-name-input')?.value?.trim?.() ?? '';
       const role = q('chat-sender-role-select')?.value ?? '';
       if (!name) {
-        setStatus(isEn() ? 'Enter your name.' : 'Entrez votre nom.');
+        setStatus(isEn() ? 'Enter your name.' : 'Entrez votre prénom.');
         q('chat-sender-name-input')?.focus?.();
         return;
       }
@@ -2431,17 +2601,6 @@ export function mountLabChatView(container, options = {}) {
       q('chat-composer-input')?.focus?.();
     });
 
-    for (const pBtn of container.querySelectorAll('.chat-task-preset-chip')) {
-      pBtn.addEventListener('click', () => {
-        const input = q('chat-composer-input');
-        if (!input) return;
-        const snippet = isEn() ? (pBtn.dataset.presetEn || '') : (pBtn.dataset.presetFr || '');
-        const prev = input.value.trim();
-        input.value = prev ? `${prev} — ${snippet}` : `${snippet} : `;
-        input.focus?.();
-      });
-    }
-
     q('chat-composer-input')?.addEventListener('keydown', (ev) => {
       if (ev.key === 'Enter' && !ev.shiftKey) {
         ev.preventDefault();
@@ -2455,27 +2614,35 @@ export function mountLabChatView(container, options = {}) {
     });
 
     // ---- Agenda events ----
-    q('chat-agenda-jump-today')?.addEventListener('click', () => {
+    q('chat-agenda-today-btn')?.addEventListener('click', () => {
       selectAgendaDate(localIsoDate());
+      if (agendaView === 'list') agendaView = 'day';
+      applyStaticLang();
       renderAgendaView();
     });
 
-    q('chat-agenda-jump-tomorrow')?.addEventListener('click', () => {
-      selectAgendaDate(shiftIsoDate(localIsoDate(), 1));
-      renderAgendaView();
-    });
-
-    q('chat-agenda-jump-plus7')?.addEventListener('click', () => {
-      selectAgendaDate(shiftIsoDate(localIsoDate(), 7));
-      renderAgendaView();
-    });
-
-    for (const btn of container.querySelectorAll('.chat-agenda-span-btn')) {
+    for (const btn of container.querySelectorAll('.chat-agenda-view-btn')) {
       btn.addEventListener('click', () => {
-        agendaSpan = btn.dataset.agendaSpan === 'week' ? 'week' : 'day';
-        renderAgendaView();
+        const nextView = btn.dataset.agendaView;
+        if (['day', 'week', 'month', 'list'].includes(nextView)) {
+          agendaView = nextView;
+          renderAgendaView();
+        }
       });
     }
+
+    q('chat-agenda-search')?.addEventListener('input', (ev) => {
+      agendaQuery = ev.target?.value ?? '';
+      renderAgendaView();
+    });
+
+    q('chat-agenda-search-clear')?.addEventListener('click', () => {
+      agendaQuery = '';
+      const sIn = q('chat-agenda-search');
+      if (sIn) sIn.value = '';
+      renderAgendaView();
+      sIn?.focus?.();
+    });
 
     q('chat-agenda-cal-prev')?.addEventListener('click', () => {
       agendaCalMonth -= 1;
@@ -2496,12 +2663,24 @@ export function mountLabChatView(container, options = {}) {
     });
 
     q('chat-agenda-prev-step')?.addEventListener('click', () => {
-      selectAgendaDate(shiftIsoDate(agendaSelectedDate, agendaSpan === 'week' ? -7 : -1));
+      if (agendaView === 'month') {
+        agendaCalMonth -= 1;
+        if (agendaCalMonth < 0) { agendaCalMonth = 11; agendaCalYear -= 1; }
+      } else {
+        selectAgendaDate(shiftIsoDate(agendaSelectedDate, agendaView === 'week' ? -7 : -1));
+      }
+      applyStaticLang();
       renderAgendaView();
     });
 
     q('chat-agenda-next-step')?.addEventListener('click', () => {
-      selectAgendaDate(shiftIsoDate(agendaSelectedDate, agendaSpan === 'week' ? 7 : 1));
+      if (agendaView === 'month') {
+        agendaCalMonth += 1;
+        if (agendaCalMonth > 11) { agendaCalMonth = 0; agendaCalYear += 1; }
+      } else {
+        selectAgendaDate(shiftIsoDate(agendaSelectedDate, agendaView === 'week' ? 7 : 1));
+      }
+      applyStaticLang();
       renderAgendaView();
     });
 
@@ -2549,6 +2728,7 @@ export function mountLabChatView(container, options = {}) {
       const val = ev.target?.value || '';
       if (isValidIsoDate(val)) {
         selectAgendaDate(val);
+        applyStaticLang();
         renderAgendaView();
       }
     });
@@ -2559,30 +2739,13 @@ export function mountLabChatView(container, options = {}) {
 
     q('chat-agenda-assignee')?.addEventListener('change', (ev) => {
       agendaAssignee = ev.target?.value || 'comptoir';
+      syncComposerModeUi();
     });
 
     q('chat-agenda-urgent')?.addEventListener('click', () => {
       agendaUrgent = !agendaUrgent;
       syncComposerModeUi();
       q('chat-agenda-input')?.focus?.();
-    });
-
-    for (const pBtn of container.querySelectorAll('.chat-agenda-preset-chip')) {
-      pBtn.addEventListener('click', () => {
-        const input = q('chat-agenda-input');
-        if (!input) return;
-        const snippet = isEn() ? (pBtn.dataset.presetEn || '') : (pBtn.dataset.presetFr || '');
-        const prev = input.value.trim();
-        input.value = prev ? `${prev} — ${snippet}` : `${snippet} : `;
-        input.focus?.();
-      });
-    }
-
-    q('chat-agenda-input')?.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Enter' && !ev.shiftKey) {
-        ev.preventDefault();
-        void addAgendaItem();
-      }
     });
 
     q('chat-agenda-form')?.addEventListener('submit', (ev) => {
@@ -2606,8 +2769,14 @@ export function mountLabChatView(container, options = {}) {
     render();
   }
 
-  async function activate() {
+  async function activate(mode = '') {
     ensureLocalScope();
+    if (mode === 'chat' || mode === 'agenda') {
+      workspaceMode = mode;
+      linkPickerOpen = false;
+      schedulePopoverMsgId = '';
+      agendaMoveMsgId = '';
+    }
     await refresh({ markReadIfVisible: true });
     if (workspaceMode === 'chat') scrollMessagesToBottom();
     if (linkPickerOpen) void refreshLinkOptions();
@@ -2615,16 +2784,17 @@ export function mountLabChatView(container, options = {}) {
 
   function syncStaffActor(actor) {
     activeVaultActor = actor ?? null;
-    if (actor?.name && !userOverrodeStaff) {
+    if (actor?.name) {
+      // Explicit switch via topbar "Choisir un utilisateur" updates the active author seamlessly
+      userOverrodeStaff = false;
       selectSender({ source: 'staff', id: actor.id || '', name: actor.name, role: actor.role || '' }, { explicit: false });
     }
     renderSenders();
   }
 
   async function composeForRecord(link, { isTask = true, assigneeRole = 'comptoir', urgent = false, text = '', dueDate = '' } = {}) {
-    await activate();
     if (isValidIsoDate(dueDate)) {
-      workspaceMode = 'agenda';
+      await activate('agenda');
       selectAgendaDate(dueDate);
       if (link && link.kind && link.recordId) {
         const k = linkKey(link);
@@ -2642,7 +2812,7 @@ export function mountLabChatView(container, options = {}) {
       }
       return;
     }
-    workspaceMode = 'chat';
+    await activate('chat');
     tabFilter = 'active';
     msgFilter = 'all';
     const activeTabs = filteredTabs();
@@ -2690,9 +2860,10 @@ export function mountLabChatView(container, options = {}) {
     composeDueDate = '';
     schedulePopoverMsgId = '';
     agendaMoveMsgId = '';
-    agendaSpan = 'day';
+    agendaView = 'day';
     agendaStatusFilter = 'open';
     agendaRoleFilter = 'all';
+    agendaQuery = '';
     agendaAssignee = 'comptoir';
     agendaShift = '';
     agendaUrgent = false;
@@ -2709,6 +2880,8 @@ export function mountLabChatView(container, options = {}) {
     if (comp) comp.value = '';
     const agIn = q('chat-agenda-input');
     if (agIn) agIn.value = '';
+    const agSearch = q('chat-agenda-search');
+    if (agSearch) agSearch.value = '';
     setStatus('');
     render();
   }

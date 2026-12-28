@@ -1,4 +1,4 @@
-// Pure date, calendar, and filtering utilities for the Clavardage team agenda view.
+// Pure date, calendar, search, and filtering utilities for the Team Agenda ("Agenda d'équipe") view.
 // Zero DOM dependencies so every helper is deterministically unit-testable in Node.
 
 export const AGENDA_SHIFT_ORDER = Object.freeze({
@@ -9,6 +9,14 @@ export const AGENDA_SHIFT_ORDER = Object.freeze({
 });
 
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function foldSearch(value) {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
 
 export function isValidIsoDate(value) {
   if (typeof value !== 'string') return false;
@@ -44,11 +52,12 @@ export function shiftIsoDate(iso, deltaDays) {
   return localIsoDate(d);
 }
 
+// Monday-first week start (matches Horaire #month-calendar: LUN MAR MER JEU VEN SAM DIM).
 export function startOfWeekIso(iso) {
   const d = parseIsoDateLocal(iso);
   if (!d) return '';
-  const dayOfWeek = d.getDay(); // 0 = Sunday (standard Quebec calendar week)
-  d.setDate(d.getDate() - dayOfWeek);
+  const monOffset = (d.getDay() + 6) % 7;
+  d.setDate(d.getDate() - monOffset);
   return localIsoDate(d);
 }
 
@@ -64,7 +73,7 @@ export function buildWeekDays(anchorIso) {
 
 export function buildMonthCalendarCells(year, monthIndex) {
   const first = new Date(year, monthIndex, 1, 12, 0, 0, 0);
-  const startOffset = first.getDay();
+  const startOffset = (first.getDay() + 6) % 7; // Monday = 0 .. Sunday = 6
   const daysInMonth = new Date(year, monthIndex + 1, 0, 12, 0, 0, 0).getDate();
   const totalCells = startOffset + daysInMonth > 35 ? 42 : 35;
   const cells = [];
@@ -98,7 +107,14 @@ export function summarizeAgendaByDate(messages = [], { archivedTabIds = new Set(
     const done = isAgendaItemDone(msg);
     let bucket = byDate.get(due);
     if (!bucket) {
-      bucket = { total: 0, open: 0, urgent: 0, done: 0 };
+      bucket = {
+        total: 0,
+        open: 0,
+        urgent: 0,
+        done: 0,
+        overdue: 0,
+        roles: { pharmacist: 0, atp: 0, comptoir: 0 },
+      };
       byDate.set(due, bucket);
     }
     bucket.total += 1;
@@ -107,8 +123,12 @@ export function summarizeAgendaByDate(messages = [], { archivedTabIds = new Set(
     } else {
       bucket.open += 1;
       if (msg.urgent) bucket.urgent += 1;
-      if (due === today) todayOpen += 1;
-      else if (due < today) {
+      const role = msg.assigneeRole === 'pharmacist' || msg.assigneeRole === 'atp' ? msg.assigneeRole : 'comptoir';
+      bucket.roles[role] += 1;
+      if (due === today) {
+        todayOpen += 1;
+      } else if (due < today) {
+        bucket.overdue += 1;
         overdueCount += 1;
         overdue.push(msg);
       }
@@ -131,8 +151,12 @@ export function summarizeAgendaByDate(messages = [], { archivedTabIds = new Set(
   };
 }
 
-export function sortAgendaItems(items = []) {
+export function sortAgendaItems(items = [], { chronological = false } = {}) {
   return [...items].sort((a, b) => {
+    if (chronological) {
+      const dateCmp = String(a.dueDate || '').localeCompare(String(b.dueDate || ''));
+      if (dateCmp !== 0) return dateCmp;
+    }
     const aDone = Number(isAgendaItemDone(a));
     const bDone = Number(isAgendaItemDone(b));
     if (aDone !== bDone) return aDone - bDone;
@@ -146,24 +170,50 @@ export function sortAgendaItems(items = []) {
   });
 }
 
+export function matchesAgendaQuery(msg, rawQuery) {
+  const q = foldSearch(rawQuery);
+  if (!q) return true;
+  const linkHay = Array.isArray(msg?.links)
+    ? msg.links.map((l) => `${l?.label || ''} ${l?.meta || ''} ${l?.recordId || ''}`).join(' ')
+    : '';
+  const hay = foldSearch([
+    msg?.text,
+    msg?.senderName,
+    msg?.taskCompletedBy,
+    msg?.dueDate,
+    msg?.assigneeRole,
+    linkHay,
+  ].filter(Boolean).join(' '));
+  return q.split(/\s+/).every((tok) => !tok || hay.includes(tok));
+}
+
 export function filterAgendaItems(messages = [], {
   dateIso = '',
+  dateSet = null,
   archivedTabIds = new Set(),
   roleFilter = 'all',
   statusFilter = 'open',
+  query = '',
+  chronological = false,
 } = {}) {
   const out = [];
   for (const msg of Array.isArray(messages) ? messages : []) {
     if (!msg || !isValidIsoDate(msg.dueDate)) continue;
     if (archivedTabIds?.has?.(msg.tabId)) continue;
     if (dateIso && msg.dueDate !== dateIso) continue;
-    if (roleFilter && roleFilter !== 'all' && (msg.assigneeRole || 'comptoir') !== roleFilter) continue;
+    if (dateSet && !dateSet.has(msg.dueDate)) continue;
+    if (roleFilter === 'urgent') {
+      if (!msg.urgent) continue;
+    } else if (roleFilter && roleFilter !== 'all') {
+      if ((msg.assigneeRole || 'comptoir') !== roleFilter) continue;
+    }
     const done = isAgendaItemDone(msg);
     if (statusFilter === 'open' && done) continue;
     if (statusFilter === 'done' && !done) continue;
+    if (query && !matchesAgendaQuery(msg, query)) continue;
     out.push(msg);
   }
-  return sortAgendaItems(out);
+  return sortAgendaItems(out, { chronological: chronological || (!dateIso && !dateSet) });
 }
 
 export function formatAgendaDateHeading(isoDate, { todayIso = '', en = false } = {}) {
@@ -186,7 +236,7 @@ export function formatAgendaDateHeading(isoDate, { todayIso = '', en = false } =
   if (isoDate === today) relative = en ? 'Today' : 'Aujourd’hui';
   else if (isoDate === shiftIsoDate(today, 1)) relative = en ? 'Tomorrow' : 'Demain';
   else if (isoDate === shiftIsoDate(today, -1)) relative = en ? 'Yesterday' : 'Hier';
-  else if (isoDate < today) relative = en ? 'Past date' : 'Date passée';
+  else if (isoDate < today) relative = en ? 'Overdue' : 'En retard';
 
   return { label, relative };
 }
@@ -208,5 +258,19 @@ export function formatMonthTitle(year, monthIndex, en = false) {
     return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
   } catch {
     return `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
+  }
+}
+
+export function formatCreatedStamp(ts, en = false) {
+  if (!ts) return '';
+  try {
+    const d = new Date(Number(ts));
+    if (Number.isNaN(d.getTime())) return '';
+    const loc = en ? 'en-CA' : 'fr-CA';
+    const day = d.toLocaleDateString(loc, { month: 'short', day: 'numeric' });
+    const time = d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' });
+    return `${day} · ${time}`;
+  } catch {
+    return '';
   }
 }

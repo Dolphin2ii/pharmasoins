@@ -31,7 +31,9 @@ import {
   buildWeekDays,
   filterAgendaItems,
   formatAgendaDateHeading,
+  matchesAgendaQuery,
   shiftIsoDate,
+  startOfWeekIso,
   summarizeAgendaByDate,
 } from '../site/lab-chat-agenda-utils.js';
 import { assistConsultation } from '../clinical/shared/ai-workflow-assist.mjs';
@@ -503,13 +505,34 @@ test('Clavardage Team Agenda: dated tasks, shift slots, overdue carry-over, resc
   assert.equal(reloadedToday.shiftSlot, 'pm');
   assert.equal(reloadedToday.taskCompletedBy, 'Marie');
 
-  // Pure calendar utilities sanity
+  // Pure calendar utilities sanity (Monday-first matching Horaire #month-calendar)
   const cells = buildMonthCalendarCells(2026, 11);
   assert.ok(cells.length === 35 || cells.length === 42);
+  assert.equal(cells[0].weekday, 1, 'Month calendar grid must start on Monday');
+  assert.equal(startOfWeekIso('2026-12-30'), '2026-12-28'); // Wed -> Mon
   assert.equal(buildWeekDays('2026-12-28').length, 7);
   assert.equal(shiftIsoDate('2026-12-28', 1), '2026-12-29');
   assert.equal(formatAgendaDateHeading('2026-12-28', { todayIso: '2026-12-28', en: false }).relative, 'Aujourd’hui');
   assert.equal(formatAgendaDateHeading('2026-12-29', { todayIso: '2026-12-28', en: true }).relative, 'Tomorrow');
+
+  // Instant search, urgent color filter, chronological list, and per-date role counts
+  const sampleItems = [
+    { id: 'n1', tabId: 'lab-general', dueDate: '2026-12-29', shiftSlot: 'pm', assigneeRole: 'atp', isTask: true, taskStatus: 'todo', senderName: 'Julie', text: 'Appeler clinique pour renouvellement', createdAt: 2 },
+    { id: 'n2', tabId: 'lab-general', dueDate: '2026-12-28', shiftSlot: 'am', assigneeRole: 'pharmacist', isTask: true, taskStatus: 'todo', urgent: true, senderName: 'Éric', text: 'Vérifier fax INR Mme Tremblay', createdAt: 1 },
+    { id: 'n3', tabId: 'lab-general', dueDate: '2026-12-28', shiftSlot: 'pm', assigneeRole: 'comptoir', isTask: true, taskStatus: 'done', senderName: 'Alex', text: 'Remettre pilulier prêt', createdAt: 3 },
+  ];
+  const richSummary = summarizeAgendaByDate(sampleItems, { todayIso: '2026-12-28' });
+  assert.equal(richSummary.byDate.get('2026-12-28')?.roles.pharmacist, 1);
+  assert.equal(richSummary.byDate.get('2026-12-28')?.urgent, 1);
+  assert.equal(richSummary.byDate.get('2026-12-28')?.done, 1);
+  assert.equal(matchesAgendaQuery(sampleItems[1], 'tremblay eric'), true);
+  assert.equal(matchesAgendaQuery(sampleItems[0], 'tremblay'), false);
+  const queried = filterAgendaItems(sampleItems, { query: 'renouvellement', statusFilter: 'open' });
+  assert.deepEqual(queried.map((x) => x.id), ['n1']);
+  const urgentOnly = filterAgendaItems(sampleItems, { roleFilter: 'urgent', statusFilter: 'open' });
+  assert.deepEqual(urgentOnly.map((x) => x.id), ['n2']);
+  const chronoAll = filterAgendaItems(sampleItems, { statusFilter: 'all', chronological: true });
+  assert.deepEqual(chronoAll.map((x) => x.id), ['n2', 'n3', 'n1']);
 });
 
 test('Settings SMS card appears before Courriel card matching the overview status strip', async () => {
@@ -608,10 +631,14 @@ test('Law 25 art. 23: deleting or purging a case strips linked patient names/mot
   assert.equal(JSON.stringify(vault.chat).includes('Camille Bouchard'), false, 'merge restore must respect deletedCaseIds for chat links');
 });
 
-test('Reception preferences footer starts hidden (no flash on vault reopen) and formulaire Step 0 shows upfront AI notice', async () => {
+test('Reception preferences footer starts hidden (no flash on vault reopen), Agenda has dedicated tab + overflow arrows, and formulaire Step 0 shows upfront AI notice', async () => {
   const tableauHtml = await fs.readFile(path.resolve('site/tableau.html'), 'utf8');
   const formHtml = await fs.readFile(path.resolve('site/formulaire.html'), 'utf8');
   assert.match(tableauHtml, /<footer id="settings-save-footer" class="settings-footer-card" hidden>/);
+  assert.match(tableauHtml, /data-panel="agenda"/);
+  assert.match(tableauHtml, /id="agenda-badge"/);
+  assert.match(tableauHtml, /id="view-tabs-prev"/);
+  assert.match(tableauHtml, /id="view-tabs-next"/);
   assert.match(formHtml, /id="intake-step0-privacy-note"/);
   assert.match(formHtml, /id="intake-step0-privacy-link"[^>]*href="\/documents#confidentialite"/);
 });

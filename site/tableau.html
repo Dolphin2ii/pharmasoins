@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/tokens.css?v=20261228-w5">
   <link rel="stylesheet" href="/intake.css?v=20261228-w6">
-  <link rel="stylesheet" href="/tableau.css?v=20261228-w6">
+  <link rel="stylesheet" href="/tableau.css?v=20261228-w8">
   <link rel="stylesheet" href="/vaccination.css?v=20261228-w4">
   <script src="/theme.js?v=20261225-audit1"></script>
 </head>
@@ -218,16 +218,21 @@
 
     <div id="dashboard" hidden>
       <div class="dashboard-topbar dashboard-workspace-topbar">
-        <nav class="view-tabs" aria-label="Tableau">
-          <button type="button" class="tab" data-panel="schedule" aria-pressed="true">Horaire</button>
-          <button type="button" class="tab" data-panel="cases" aria-pressed="false">Consultations <span id="cases-badge" class="tab-badge" hidden>0</span></button>
-          <button type="button" class="tab" data-panel="vaccination" aria-pressed="false">Vaccination</button>
-          <button type="button" class="tab" data-panel="patients" aria-pressed="false">Patients</button>
-          <button type="button" class="tab" data-panel="history" aria-pressed="false">Historique</button>
-          <button type="button" class="tab" data-panel="tools" aria-pressed="false">Autres outils</button>
-          <button type="button" class="tab" data-panel="settings" aria-pressed="false">Paramètres</button>
-          <button type="button" class="tab" data-panel="chat" aria-pressed="false">Clavardage <span id="chat-sticky-dots" class="chat-sticky-dots" hidden aria-hidden="true"></span><span id="chat-badge" class="tab-badge" hidden>0</span></button>
-        </nav>
+        <div class="view-tabs-scroller" id="view-tabs-scroller">
+          <button type="button" id="view-tabs-prev" class="view-tabs-arrow is-prev" aria-label="Onglets précédents" hidden>‹</button>
+          <nav class="view-tabs" id="view-tabs-nav" aria-label="Tableau">
+            <button type="button" class="tab" data-panel="schedule" aria-pressed="true">Horaire</button>
+            <button type="button" class="tab" data-panel="cases" aria-pressed="false">Consultations <span id="cases-badge" class="tab-badge" hidden>0</span></button>
+            <button type="button" class="tab" data-panel="vaccination" aria-pressed="false">Vaccination</button>
+            <button type="button" class="tab" data-panel="patients" aria-pressed="false">Patients</button>
+            <button type="button" class="tab" data-panel="history" aria-pressed="false">Historique</button>
+            <button type="button" class="tab" data-panel="tools" aria-pressed="false">Autres outils</button>
+            <button type="button" class="tab" data-panel="settings" aria-pressed="false">Paramètres</button>
+            <button type="button" class="tab" data-panel="chat" aria-pressed="false">Clavardage <span id="chat-sticky-dots" class="chat-sticky-dots" hidden aria-hidden="true"></span><span id="chat-badge" class="tab-badge" hidden>0</span></button>
+            <button type="button" class="tab" data-panel="agenda" aria-pressed="false">Agenda d’équipe <span id="agenda-badge" class="tab-badge" hidden>0</span></button>
+          </nav>
+          <button type="button" id="view-tabs-next" class="view-tabs-arrow is-next" aria-label="Onglets suivants" hidden>›</button>
+        </div>
         <div class="topbar-utilities">
           <button id="toolbox-open" type="button" class="secondary compact-btn">Boîte à outils</button>
           <button id="vault-active-staff-btn" type="button" class="secondary compact-btn staff-user-chip" hidden>Choisir un utilisateur</button>
@@ -3916,7 +3921,7 @@
 
   <div id="info-tip-popover" class="info-tip-popover" role="tooltip" hidden></div>
 
-  <script type="module" src="/tableau.js?v=20261228-w7"></script>
-  <script type="module" src="/site-lang.js?v=20261228-w6"></script>
+  <script type="module" src="/tableau.js?v=20261228-w8"></script>
+  <script type="module" src="/site-lang.js?v=20261228-w8"></script>
 </body>
 </html>

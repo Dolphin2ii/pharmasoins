@@ -2746,7 +2746,7 @@ try {
   await ws1.locator('#chat-sender-role-select').selectOption('pharmacist');
   await ws1.locator('#chat-sender-save-btn').click();
   await ws1.locator('#chat-identity-prompt').waitFor({ state: 'hidden' });
-  assert.match(await ws1.locator('#chat-active-sender-chip').innerText(), /Alex Pharm/);
+  assert.match(await ws1.locator('#chat-sender-pills .chat-sender-pill[aria-pressed="true"]').innerText(), /Alex Pharm/);
 
   // Add second coworker and verify 1-click swap preserves draft without leaving chat tab.
   await ws1.locator('#chat-composer-input').fill('Brouillon à garder');
@@ -2754,10 +2754,10 @@ try {
   await ws1.locator('#chat-sender-name-input').fill('Marie Tech');
   await ws1.locator('#chat-sender-role-select').selectOption('atp');
   await ws1.locator('#chat-sender-save-btn').click();
-  assert.match(await ws1.locator('#chat-active-sender-chip').innerText(), /Marie Tech/);
+  assert.match(await ws1.locator('#chat-sender-pills .chat-sender-pill[aria-pressed="true"]').innerText(), /Marie Tech/);
   assert.equal(await ws1.locator('#chat-composer-input').inputValue(), 'Brouillon à garder');
   await ws1.locator('#chat-sender-pills button', { hasText: 'Alex Pharm' }).click();
-  assert.match(await ws1.locator('#chat-active-sender-chip').innerText(), /Alex Pharm/);
+  assert.match(await ws1.locator('#chat-sender-pills .chat-sender-pill[aria-pressed="true"]').innerText(), /Alex Pharm/);
   assert.equal(await ws1.locator('#chat-composer-input').inputValue(), 'Brouillon à garder');
 
   // Attach Consultation, Suivi, and Vaccination records + pin Consultation to thread header.
@@ -2804,15 +2804,18 @@ try {
   assert.ok(chatMobileOverflow <= 1, `#chat-panel overflows at 390px by ${chatMobileOverflow}px`);
   await ws1.setViewportSize({ width: 1440, height: 900 });
 
-  // Switch to Clavardage Team Agenda ("Agenda d'équipe"): add a dated shift task, audit Light/Dark contrast & 390px overflow, switch to Week view.
-  await ws1.locator('#chat-mode-agenda').click();
+  // Switch to dedicated topbar Team Agenda tab ("Agenda d'équipe"): add a dated shift note, verify calendar signifiers,
+  // Jour / Semaine / Mois / Liste views, instant search, header overflow arrows on compact screens, Light/Dark contrast & 390px overflow.
+  await ws1.locator('button[data-panel="agenda"]').click();
   await ws1.locator('#chat-agenda-pane').waitFor({ state: 'visible' });
   await ws1.locator('#chat-agenda-shift').selectOption('am');
   await ws1.locator('#chat-agenda-assignee').selectOption('pharmacist');
   await ws1.locator('#chat-agenda-input').fill('Vérifier fax INR Mme Tremblay avant midi');
   await ws1.locator('#chat-agenda-submit').click();
   await ws1.waitForFunction(() => /Vérifier fax INR Mme Tremblay avant midi/.test(document.getElementById('chat-agenda-list')?.textContent ?? ''));
-  await ws1.waitForFunction(() => Number(document.getElementById('chat-agenda-mode-badge')?.textContent) >= 1);
+  await ws1.waitForFunction(() => Number(document.getElementById('agenda-badge')?.textContent) >= 1);
+  // Suivi-style calendar must display a visual color signifier on the selected day with notes.
+  assert.ok(await ws1.locator('#chat-agenda-cal-grid .chat-agenda-cal-cell.is-has-open .chat-agenda-cal-dots').count() >= 1);
 
   const agendaLightContrast = await auditRenderedContrast(ws1);
   assert.deepEqual(agendaLightContrast.failures, [], `agenda light contrast violations: ${JSON.stringify(agendaLightContrast.failures)}`);
@@ -2821,15 +2824,32 @@ try {
   assert.deepEqual(agendaDarkContrast.failures, [], `agenda dark contrast violations: ${JSON.stringify(agendaDarkContrast.failures)}`);
   await ws1.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
 
+  // Compact laptop width: header tab bar stays single-line and reveals scroll arrow when overflowing.
+  await ws1.setViewportSize({ width: 920, height: 844 });
+  await ws1.waitForFunction(() => {
+    const nav = document.getElementById('view-tabs-nav');
+    const prev = document.getElementById('view-tabs-prev');
+    const next = document.getElementById('view-tabs-next');
+    return nav && nav.scrollWidth > nav.clientWidth && ((!prev.hidden) || (!next.hidden));
+  });
+
   await ws1.setViewportSize({ width: 390, height: 844 });
   const agendaMobileOverflow = await ws1.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(agendaMobileOverflow <= 1, `#chat-agenda-pane overflows at 390px by ${agendaMobileOverflow}px`);
   await ws1.setViewportSize({ width: 1440, height: 900 });
 
-  await ws1.locator('#chat-agenda-span-week').click();
+  // Switch between Semaine, Mois, Liste, and instant search across dates.
+  await ws1.locator('#chat-agenda-view-week').click();
   await ws1.waitForFunction(() => document.querySelectorAll('.chat-agenda-week-day').length === 7);
-  await ws1.locator('#chat-agenda-span-day').click();
-  await ws1.locator('#chat-mode-chat').click();
+  await ws1.locator('#chat-agenda-view-month').click();
+  await ws1.waitForFunction(() => document.querySelectorAll('.chat-agenda-month-cell').length >= 35);
+  await ws1.locator('#chat-agenda-view-list').click();
+  await ws1.waitForFunction(() => document.querySelectorAll('.chat-agenda-list-group').length >= 1);
+  await ws1.locator('#chat-agenda-search').fill('Tremblay');
+  await ws1.waitForFunction(() => /Vérifier fax INR Mme Tremblay avant midi/.test(document.getElementById('chat-agenda-list')?.textContent ?? ''));
+  await ws1.locator('#chat-agenda-search').fill('');
+  await ws1.locator('#chat-agenda-view-day').click();
+  await ws1.locator('button[data-panel="chat"]').click();
 
   // Verify Settings overview jump order: SMS card renders above Courriel card.
   await ws1.locator('button[data-panel="settings"]').click();
@@ -2855,12 +2875,12 @@ try {
   await ws2.waitForFunction(() => document.getElementById('chat-badge')?.hidden === true);
   assert.match(await ws2.locator('#chat-messages-list').innerText(), /À vérifier pour Camille ChatLink SVP/);
 
-  // Verify synced agenda task on Poste B and mark it done.
-  await ws2.locator('#chat-mode-agenda').click();
+  // Verify synced agenda task on Poste B via dedicated Agenda tab and mark it done.
+  await ws2.locator('button[data-panel="agenda"]').click();
   await ws2.waitForFunction(() => /Vérifier fax INR Mme Tremblay avant midi/.test(document.getElementById('chat-agenda-list')?.textContent ?? ''));
   await ws2.locator('#chat-agenda-list .chat-task-done-btn').first().click();
-  await ws2.waitForFunction(() => document.getElementById('chat-agenda-mode-badge')?.hidden === true);
-  await ws2.locator('#chat-mode-chat').click();
+  await ws2.waitForFunction(() => document.getElementById('agenda-badge')?.hidden === true);
+  await ws2.locator('button[data-panel="chat"]').click();
 
   // Click Consultation link -> opens #case-detail.
   await ws2.locator('#chat-messages-list .chat-link-open[data-record-kind="consultation"]').first().click();

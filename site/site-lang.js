@@ -268,6 +268,7 @@ export const SITE_PAGE_EN = Object.freeze({
       tools: 'More tools',
       settings: 'Settings',
       chat: 'Chat',
+      agenda: 'Team agenda',
     },
     settingsTabs: {
       pharmacy: 'Pharmacy',

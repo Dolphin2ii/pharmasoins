@@ -12913,12 +12913,142 @@ a.toolbox-item-link:hover {
   display: none;
 }
 
+/* Slim inline workstation author bar */
+.chat-workspace-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.85rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--ps-line);
+}
+.chat-workspace-title {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--ps-ink);
+}
+.chat-sender-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.chat-sender-prefix {
+  font-weight: 600;
+  margin-right: 0.1rem;
+}
+.chat-sender-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+.chat-sender-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  min-height: 28px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--ps-control-border, var(--ps-line-strong));
+  background: var(--ps-surface);
+  color: var(--ps-ink);
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.chat-sender-pill:hover {
+  border-color: var(--ps-blue-600);
+  background: var(--ps-surface-2);
+}
+.chat-sender-pill[aria-pressed="true"] {
+  background: var(--ps-blue-600);
+  border-color: var(--ps-blue-600);
+  color: #ffffff;
+  font-weight: 600;
+}
+.chat-sender-pill[aria-pressed="true"] .chat-color-dot {
+  box-shadow: 0 0 0 1.5px #ffffff;
+}
+.chat-sender-add-btn {
+  padding: 2px 8px;
+  font-weight: 700;
+}
+.chat-sender-staff-btn {
+  min-height: 28px;
+  padding: 2px 7px;
+  font-size: 0.76rem;
+}
+.chat-identity-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+.chat-identity-inline[hidden] { display: none; }
+.chat-sender-inline-input {
+  width: 150px;
+  min-height: 28px;
+  padding: 2px 8px;
+  font-size: 0.8rem;
+  border-radius: 7px;
+}
+.chat-sender-inline-role {
+  width: auto;
+  min-height: 28px;
+  padding: 2px 6px;
+  font-size: 0.78rem;
+  border-radius: 7px;
+}
+
+/* Color-code dots & role tags */
+.chat-color-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex: none;
+}
+.chat-color-dot.is-pharmacist,
+.chat-cal-sign.is-pharmacist { background: #2563eb; }
+.chat-color-dot.is-atp,
+.chat-cal-sign.is-atp { background: #0f766e; }
+.chat-color-dot.is-comptoir,
+.chat-cal-sign.is-comptoir { background: #d97706; }
+.chat-color-dot.is-urgent,
+.chat-cal-sign.is-urgent { background: #dc2626; }
+.chat-cal-sign.is-done { background: #16a34a; }
+
+.chat-agenda-role-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.48rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.chat-agenda-role-tag.is-pharmacist {
+  background: #dbeafe;
+  color: #1e40af;
+}
+.chat-agenda-role-tag.is-atp {
+  background: #ccfbf1;
+  color: #115e59;
+}
+.chat-agenda-role-tag.is-comptoir {
+  background: #fef3c7;
+  color: #92400e;
+}
+
 .chat-composer-due-wrap[hidden] { display: none; }
 .chat-composer-due-input,
 .chat-agenda-date-input {
   width: auto;
-  min-width: 142px;
-  padding: 0.24rem 0.45rem;
+  min-width: 138px;
+  min-height: 32px;
+  padding: 0.22rem 0.45rem;
   font-size: 0.82rem;
   border: 1px solid var(--ps-control-border, var(--ps-border-ui));
   border-radius: 8px;
@@ -12928,9 +13058,9 @@ a.toolbox-item-link:hover {
 .chat-due-pill {
   display: inline-flex;
   align-items: center;
-  padding: 0.1rem 0.5rem;
+  padding: 0.08rem 0.48rem;
   border-radius: 999px;
-  border: 1px solid var(--ps-blue-200, #93c5fd);
+  border: 1px solid var(--ps-blue-600, #1d4ed8);
   background: var(--ps-blue-050, #eff6ff);
   color: var(--ps-blue-700, #1d4ed8);
   font-size: 0.72rem;
@@ -12938,7 +13068,7 @@ a.toolbox-item-link:hover {
   cursor: pointer;
 }
 .chat-due-pill.is-overdue {
-  border-color: #fca5a5;
+  border-color: #dc2626;
   background: #fee2e2;
   color: #991b1b;
 }
@@ -12961,9 +13091,10 @@ a.toolbox-item-link:hover {
   color: #5b21b6;
 }
 
+/* Agenda layout (mirrors Horaire: main board left, calendar right) */
 .chat-agenda-layout {
   display: grid;
-  grid-template-columns: minmax(250px, 290px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(252px, 286px);
   gap: 1rem;
   align-items: start;
 }
@@ -12971,175 +13102,14 @@ a.toolbox-item-link:hover {
   display: flex;
   flex-direction: column;
   gap: 0.7rem;
-  padding-right: 0.85rem;
-  border-right: 1px solid var(--ps-line);
+  padding-left: 0.85rem;
+  border-left: 1px solid var(--ps-line);
   min-width: 0;
 }
-.chat-agenda-quick-jumps,
-.chat-agenda-span-switch {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-}
-.chat-agenda-span-btn[aria-pressed="true"],
-.chat-agenda-status-btn[aria-pressed="true"],
-.chat-agenda-role-btn[aria-pressed="true"] {
-  background: var(--ps-blue-600);
-  border-color: var(--ps-blue-600);
-  color: var(--accent-ink);
-}
-.chat-agenda-cal {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  padding: 0.65rem;
-  border-radius: 12px;
-  border: 1px solid var(--ps-line);
-  background: var(--ps-canvas);
-}
-.chat-agenda-cal-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.35rem;
-}
-.chat-agenda-cal-title {
-  font-size: 0.9rem;
-  color: var(--ps-ink);
-}
-.chat-agenda-cal-weekdays,
-.chat-agenda-cal-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 0.2rem;
-}
-.chat-agenda-cal-wd {
-  text-align: center;
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--ps-muted);
-  padding: 0.15rem 0;
-}
-.chat-agenda-cal-cell {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.08rem;
-  min-height: 36px;
-  padding: 0.2rem 0.1rem;
-  border-radius: 8px;
-  border: 1px solid transparent;
-  background: var(--ps-surface);
-  color: var(--ps-ink);
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-.chat-agenda-cal-cell:hover {
-  border-color: var(--ps-blue-600);
-  background: var(--ps-blue-050);
-  color: var(--ps-ink);
-}
-.chat-agenda-cal-cell.is-outside {
-  opacity: 0.45;
-}
-.chat-agenda-cal-cell.is-in-week {
-  background: color-mix(in srgb, var(--ps-blue-050) 65%, var(--ps-surface));
-}
-.chat-agenda-cal-cell.is-today {
-  border-color: var(--ps-blue-600);
-}
-.chat-agenda-cal-cell.is-selected {
-  background: var(--ps-blue-600);
-  border-color: var(--ps-blue-600);
-  color: var(--accent-ink);
-}
-.chat-agenda-cal-count {
-  font-size: 0.65rem;
-  line-height: 1;
-  padding: 0.08rem 0.28rem;
-  border-radius: 999px;
-  background: var(--ps-blue-050);
-  color: var(--ps-blue-700);
-  font-weight: 700;
-}
-.chat-agenda-cal-cell.is-has-urgent .chat-agenda-cal-count {
-  background: #fee2e2;
-  color: #991b1b;
-}
-.chat-agenda-cal-cell.is-selected .chat-agenda-cal-count {
-  background: #ffffff;
-  color: #1d4ed8;
-}
-.chat-agenda-cal-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: #15803d;
-}
-.chat-agenda-cal-cell.is-selected .chat-agenda-cal-dot {
-  background: #ffffff;
-}
-
-.chat-agenda-overdue-box {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.65rem;
-  border-radius: 12px;
-  border: 1px solid #fca5a5;
-  background: #fef2f2;
-}
-.chat-agenda-overdue-box[hidden] { display: none; }
-.chat-agenda-overdue-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.35rem;
-}
-.chat-agenda-overdue-title {
-  margin: 0;
-  font-size: 0.9rem;
-  color: #991b1b;
-}
-.chat-agenda-overdue-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-  max-height: 280px;
-  overflow-y: auto;
-}
-.chat-agenda-overdue-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  padding: 0.48rem 0.55rem;
-  border-radius: 9px;
-  border: 1px solid #fecaca;
-  background: var(--ps-surface);
-}
-.chat-agenda-overdue-meta,
-.chat-agenda-overdue-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.3rem;
-}
-.chat-agenda-overdue-text {
-  margin: 0;
-  font-size: 0.84rem;
-  line-height: 1.35;
-  color: var(--ps-ink);
-  overflow-wrap: anywhere;
-}
-
 .chat-agenda-board {
   display: flex;
   flex-direction: column;
-  gap: 0.7rem;
+  gap: 0.65rem;
   min-width: 0;
 }
 .chat-agenda-board-head {
@@ -13153,20 +13123,22 @@ a.toolbox-item-link:hover {
 }
 .chat-agenda-board-nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.35rem;
   min-width: 0;
 }
 .chat-agenda-heading-wrap {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.4rem;
+  margin-left: 0.25rem;
   min-width: 0;
 }
 .chat-agenda-heading {
   margin: 0;
-  font-size: 1.08rem;
+  font-size: 1.04rem;
   color: var(--ps-ink);
 }
 .chat-agenda-rel-pill {
@@ -13176,120 +13148,426 @@ a.toolbox-item-link:hover {
   border-radius: 999px;
   background: var(--ps-blue-050);
   color: var(--ps-blue-700);
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 700;
 }
+.chat-agenda-rel-pill.is-overdue {
+  background: #fee2e2;
+  color: #991b1b;
+}
 .chat-agenda-rel-pill[hidden] { display: none; }
-.chat-agenda-filters {
+
+/* Search + color-coded filter strip */
+.chat-agenda-query-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.45rem;
+  gap: 0.45rem 0.65rem;
+}
+.chat-agenda-search-wrap {
+  flex: 1 1 210px;
+  min-width: 180px;
+}
+.chat-agenda-search {
+  width: 100%;
+  min-height: 34px;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.85rem;
+  border-radius: 8px;
 }
 .chat-agenda-filter-group {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.3rem;
+  align-items: center;
+  gap: 0.28rem;
 }
+.chat-agenda-color-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  min-height: 30px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--ps-control-border, var(--ps-line-strong));
+  background: var(--ps-surface);
+  color: var(--ps-ink);
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.chat-agenda-color-pill:hover {
+  border-color: var(--ps-blue-600);
+  background: var(--ps-surface-2);
+}
+.chat-agenda-color-pill[aria-pressed="true"],
+.chat-agenda-status-btn[aria-pressed="true"],
+body.consultation-dashboard .chat-agenda-view-switch .chat-agenda-view-btn[aria-pressed="true"] {
+  background: var(--ps-blue-600);
+  border-color: var(--ps-blue-600);
+  color: #ffffff;
+  font-weight: 600;
+}
+.chat-agenda-color-pill[aria-pressed="true"] .chat-color-dot {
+  box-shadow: 0 0 0 1.5px #ffffff;
+}
+.chat-agenda-search-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--ps-blue-200, #93c5fd);
+  background: var(--ps-blue-050);
+  color: var(--ps-blue-700);
+}
+.chat-agenda-search-banner[hidden] { display: none; }
+
+/* Fast 1-line inline composer */
 .chat-agenda-form {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
-  padding: 0.7rem;
-  border-radius: 12px;
+  gap: 0.42rem;
+  padding: 0.6rem 0.7rem;
+  border-radius: 10px;
   border: 1px solid var(--ps-line);
   background: var(--ps-canvas);
 }
+.chat-agenda-composer-main {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
 .chat-agenda-input {
-  width: 100%;
-  resize: vertical;
-  min-height: 54px;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0.4rem 0.7rem;
+  font-size: 0.92rem;
+  border-radius: 8px;
 }
 .chat-agenda-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.4rem;
 }
-.chat-agenda-cards-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-}
-.chat-agenda-card {
+.chat-agenda-role-select[data-role-color="pharmacist"] { border-left: 3px solid #2563eb; }
+.chat-agenda-role-select[data-role-color="atp"] { border-left: 3px solid #0f766e; }
+.chat-agenda-role-select[data-role-color="comptoir"] { border-left: 3px solid #d97706; }
+
+/* Sidebar Mini-Calendar (Suivi-style signs + color dots) */
+.chat-agenda-cal {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
-  padding: 0.7rem 0.8rem;
-  border-radius: 12px;
+  padding: 0.65rem;
+  border-radius: 10px;
   border: 1px solid var(--ps-line);
-  border-left: 4px solid var(--ps-blue-600);
-  background: var(--ps-surface);
-  color: var(--ps-ink);
-  overflow-wrap: anywhere;
+  background: var(--ps-canvas);
 }
-.chat-agenda-card.is-urgent {
-  border-left-color: #dc2626;
-  background: #fef2f2;
-}
-.chat-agenda-card.is-done {
-  border-left-color: #15803d;
-  opacity: 0.78;
-}
-.chat-agenda-card.is-done .chat-agenda-card-text {
-  text-decoration: line-through;
-}
-.chat-agenda-card-head,
-.chat-agenda-card-badges {
+.chat-agenda-cal-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 0.35rem;
 }
-.chat-agenda-card-text {
-  margin: 0;
-  white-space: pre-wrap;
-  line-height: 1.45;
+.chat-agenda-cal-title {
+  font-size: 0.88rem;
   color: var(--ps-ink);
 }
-.chat-agenda-card-foot {
+.chat-agenda-cal-weekdays,
+.chat-agenda-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.2rem;
+}
+.chat-agenda-cal-wd {
+  text-align: center;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--ps-muted);
+  padding: 0.12rem 0;
+}
+.chat-agenda-cal-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 40px;
+  padding: 0.18rem 0.08rem;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ps-ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chat-agenda-cal-cell:hover {
+  border-color: var(--ps-blue-600);
+  background: var(--ps-blue-050);
+  color: var(--ps-ink);
+}
+.chat-agenda-cal-cell.is-outside {
+  color: var(--ps-muted);
+  font-weight: 500;
+}
+.chat-agenda-cal-cell.is-in-week {
+  background: color-mix(in srgb, var(--ps-blue-050) 55%, transparent);
+}
+.chat-agenda-cal-cell.is-today {
+  border-color: var(--ps-blue-600);
+}
+.chat-agenda-cal-cell.is-has-open {
+  border-color: var(--ps-blue-600);
+}
+.chat-agenda-cal-cell.is-has-urgent {
+  border-color: #dc2626;
+}
+.chat-agenda-cal-cell.is-selected {
+  background: var(--ps-blue-600);
+  border-color: var(--ps-blue-600);
+  color: #ffffff;
+}
+.chat-agenda-cal-count {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  font-size: 0.6rem;
+  line-height: 1;
+  padding: 1px 4px;
+  border-radius: 999px;
+  background: var(--ps-blue-050);
+  color: var(--ps-blue-700);
+  font-weight: 700;
+}
+.chat-agenda-cal-cell.is-has-urgent .chat-agenda-cal-count {
+  background: #fee2e2;
+  color: #991b1b;
+}
+.chat-agenda-cal-cell.is-selected .chat-agenda-cal-count {
+  background: #ffffff;
+  color: #1d4ed8;
+}
+.chat-agenda-cal-dots {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 6px;
+}
+.chat-cal-sign {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+}
+.chat-agenda-cal-cell.is-selected .chat-cal-sign {
+  background: #ffffff;
+}
+.chat-agenda-cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.45rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--ps-line);
+  font-size: 0.72rem;
+}
+.chat-agenda-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* Overdue sidebar alert */
+.chat-agenda-overdue-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.6rem;
+  border-radius: 10px;
+  border: 1px solid #fca5a5;
+  background: #fef2f2;
+}
+.chat-agenda-overdue-box[hidden] { display: none; }
+.chat-agenda-overdue-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 0.35rem;
+}
+.chat-agenda-overdue-title {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #991b1b;
+}
+.chat-agenda-overdue-list {
+  display: flex;
+  flex-direction: column;
   gap: 0.4rem;
-  padding-top: 0.3rem;
-  border-top: 1px solid var(--ps-line);
+  max-height: 260px;
+  overflow-y: auto;
+}
+.chat-agenda-overdue-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.45rem 0.5rem;
+  border-radius: 8px;
+  border: 1px solid #fecaca;
+  background: var(--ps-surface);
+}
+.chat-agenda-overdue-meta,
+.chat-agenda-overdue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.28rem;
+}
+.chat-agenda-overdue-text {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  color: var(--ps-ink);
+  overflow-wrap: anywhere;
+}
+
+/* Color-coded scannable agenda note cards */
+.chat-agenda-cards-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.chat-agenda-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 10px;
+  border: 1px solid var(--ps-line);
+  border-left: 4px solid #d97706;
+  background: var(--ps-surface);
+  color: var(--ps-ink);
+  overflow-wrap: anywhere;
+}
+.chat-agenda-card.is-role-pharmacist { border-left-color: #2563eb; }
+.chat-agenda-card.is-role-atp { border-left-color: #0f766e; }
+.chat-agenda-card.is-role-comptoir { border-left-color: #d97706; }
+.chat-agenda-card.is-urgent,
+.chat-agenda-card.is-overdue {
+  border-left-color: #dc2626;
+  background: #fef2f2;
+}
+.chat-agenda-card.is-done {
+  border-left-color: #16a34a;
+  background: var(--ps-canvas);
+}
+.chat-agenda-card.is-done .chat-agenda-card-text {
+  text-decoration: line-through;
+  color: var(--ps-muted);
+}
+.chat-agenda-card-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+.chat-agenda-check {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  min-height: 24px;
+  margin-top: 1px;
+  padding: 0;
+  border-radius: 6px;
+  border: 2px solid var(--ps-control-border, #64748b);
+  background: var(--ps-surface);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.chat-agenda-check:hover {
+  border-color: var(--ps-blue-600);
+}
+.chat-agenda-check.is-checked {
+  border-color: #15803d;
+  background: #15803d;
+  color: #ffffff;
+}
+.chat-agenda-card-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.chat-agenda-card-text {
+  margin: 0;
+  font-size: 0.93rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--ps-ink);
+  white-space: pre-wrap;
+}
+.chat-agenda-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.45rem;
+}
+.chat-agenda-done-meta {
+  color: #15803d;
+  font-weight: 600;
 }
 .chat-agenda-card-actions,
 .chat-agenda-move-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.25rem;
+}
+.chat-agenda-card-actions {
+  flex: none;
 }
 .chat-agenda-move-row {
-  margin-top: 0.25rem;
+  margin-top: 0.2rem;
   padding-top: 0.35rem;
   border-top: 1px dashed var(--ps-line);
 }
-.chat-agenda-week-day {
+
+/* Week, List, and Full Month Board views */
+.chat-agenda-week-day,
+.chat-agenda-list-group {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
-  padding: 0.65rem 0.75rem;
-  border-radius: 12px;
+  gap: 0.4rem;
+  padding: 0.6rem 0.7rem;
+  border-radius: 10px;
   border: 1px solid var(--ps-line);
   background: var(--ps-canvas);
 }
-.chat-agenda-week-day + .chat-agenda-week-day {
-  margin-top: 0.6rem;
+.chat-agenda-week-day + .chat-agenda-week-day,
+.chat-agenda-list-group + .chat-agenda-list-group {
+  margin-top: 0.55rem;
 }
-.chat-agenda-week-day.is-today {
+.chat-agenda-week-day.is-today,
+.chat-agenda-list-group.is-today {
   border-color: var(--ps-blue-600);
 }
-.chat-agenda-week-day-head {
+.chat-agenda-list-group.is-overdue {
+  border-color: #fca5a5;
+}
+.chat-agenda-week-day-head,
+.chat-agenda-list-group-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -13300,7 +13578,7 @@ a.toolbox-item-link:hover {
   border: 0;
   background: transparent;
   padding: 0;
-  font-size: 0.94rem;
+  font-size: 0.92rem;
   font-weight: 700;
   color: var(--ps-ink);
   cursor: pointer;
@@ -13320,47 +13598,189 @@ a.toolbox-item-link:hover {
   margin: 0.15rem 0;
 }
 
-@media (max-width: 900px) {
+.chat-agenda-month-board {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.chat-agenda-month-weekdays,
+.chat-agenda-month-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+.chat-agenda-month-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-height: 88px;
+  padding: 0.32rem;
+  border-radius: 8px;
+  border: 1px solid var(--ps-line);
+  background: var(--ps-surface);
+  min-width: 0;
+}
+.chat-agenda-month-cell.is-outside {
+  opacity: 0.48;
+  background: var(--ps-canvas);
+}
+.chat-agenda-month-cell.is-today {
+  border-color: var(--ps-blue-600);
+}
+.chat-agenda-month-cell.is-selected {
+  box-shadow: inset 0 0 0 1px var(--ps-blue-600);
+}
+.chat-agenda-month-cell-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.2rem;
+}
+.chat-agenda-month-day-btn {
+  border: 0;
+  background: transparent;
+  padding: 0 3px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ps-ink);
+  cursor: pointer;
+}
+.chat-agenda-month-add {
+  min-height: 22px;
+  padding: 0 5px;
+  font-size: 0.78rem;
+}
+.chat-agenda-month-items {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.chat-agenda-month-pill {
+  width: 100%;
+  border: 0;
+  border-left: 3px solid #d97706;
+  border-radius: 4px;
+  padding: 2px 5px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: #fef3c7;
+  color: #78350f;
+  cursor: pointer;
+}
+.chat-agenda-month-pill.is-role-pharmacist {
+  border-left-color: #2563eb;
+  background: #dbeafe;
+  color: #1e3a8a;
+}
+.chat-agenda-month-pill.is-role-atp {
+  border-left-color: #0f766e;
+  background: #ccfbf1;
+  color: #134e4a;
+}
+.chat-agenda-month-pill.is-urgent {
+  border-left-color: #dc2626;
+  background: #fee2e2;
+  color: #991b1b;
+  font-weight: 700;
+}
+.chat-agenda-month-pill.is-done {
+  border-left-color: #16a34a;
+  background: var(--ps-canvas);
+  color: var(--ps-muted);
+  text-decoration: line-through;
+}
+.chat-agenda-month-more {
+  border: 0;
+  background: transparent;
+  padding: 0 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--ps-blue-700);
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (max-width: 960px) {
   .chat-agenda-layout {
     grid-template-columns: minmax(0, 1fr);
   }
   .chat-agenda-rail {
-    padding-right: 0;
-    padding-bottom: 0.75rem;
-    border-right: 0;
-    border-bottom: 1px solid var(--ps-line);
+    padding-left: 0;
+    padding-top: 0.75rem;
+    border-left: 0;
+    border-top: 1px solid var(--ps-line);
+  }
+  .chat-agenda-month-grid {
+    gap: 0.18rem;
+  }
+  .chat-agenda-month-cell {
+    min-height: 64px;
+    padding: 0.2rem;
   }
 }
 
-/* Dark theme for Clavardage Agenda */
-:root[data-theme="dark"] .chat-agenda-mode-badge {
-  background: #1d4ed8;
+/* Dark theme for Team Agenda & compact author bar */
+:root[data-theme="dark"] .chat-sender-pill,
+:root[data-theme="dark"] .chat-agenda-color-pill {
+  background: #15243a;
+  color: #f1f5f9;
+  border-color: var(--ps-control-border, #7c92ac);
+}
+:root[data-theme="dark"] .chat-sender-pill[aria-pressed="true"],
+:root[data-theme="dark"] .chat-agenda-color-pill[aria-pressed="true"],
+:root[data-theme="dark"] .chat-agenda-status-btn[aria-pressed="true"],
+:root[data-theme="dark"] body.consultation-dashboard .chat-agenda-view-switch .chat-agenda-view-btn[aria-pressed="true"] {
+  background: #2563eb;
+  border-color: #93c5fd;
   color: #ffffff;
 }
-:root[data-theme="dark"] .chat-agenda-mode-badge[data-overdue="true"] {
-  background: #b91c1c;
-  color: #ffffff;
+:root[data-theme="dark"] .chat-agenda-role-tag.is-pharmacist {
+  background: #173057;
+  color: #bfdbfe;
 }
-:root[data-theme="dark"] .chat-workspace-tab[aria-selected="true"] .chat-agenda-mode-badge {
-  background: #0b1524;
-  color: #93c5fd;
+:root[data-theme="dark"] .chat-agenda-role-tag.is-atp {
+  background: #133b37;
+  color: #99f6e4;
 }
-:root[data-theme="dark"] .chat-workspace-tab[aria-selected="true"] .chat-agenda-mode-badge[data-overdue="true"] {
-  background: #450a0a;
-  color: #fecaca;
+:root[data-theme="dark"] .chat-agenda-role-tag.is-comptoir {
+  background: #422b08;
+  color: #fde68a;
 }
 :root[data-theme="dark"] .chat-agenda-cal,
 :root[data-theme="dark"] .chat-agenda-form,
-:root[data-theme="dark"] .chat-agenda-week-day {
+:root[data-theme="dark"] .chat-agenda-week-day,
+:root[data-theme="dark"] .chat-agenda-list-group {
   background: #111d2e;
   border-color: #2c415e;
 }
 :root[data-theme="dark"] .chat-agenda-cal-cell {
+  background: transparent;
+  color: #f1f5f9;
+  border-color: transparent;
+}
+:root[data-theme="dark"] .chat-agenda-cal-cell.is-outside {
+  color: #94a3b8;
+}
+:root[data-theme="dark"] .chat-agenda-cal-cell.is-today,
+:root[data-theme="dark"] .chat-agenda-cal-cell.is-has-open {
+  border-color: #60a5fa;
+}
+:root[data-theme="dark"] .chat-agenda-cal-cell.is-has-urgent {
+  border-color: #f87171;
+}
+:root[data-theme="dark"] .chat-agenda-month-cell {
   background: #15243a;
   color: #f1f5f9;
+  border-color: #2c415e;
 }
 :root[data-theme="dark"] .chat-agenda-cal-cell:hover {
   background: #1e3a5f;
+  border-color: #93c5fd;
   color: #ffffff;
 }
 :root[data-theme="dark"] .chat-agenda-cal-cell.is-selected {
@@ -13370,12 +13790,14 @@ a.toolbox-item-link:hover {
 }
 :root[data-theme="dark"] .chat-agenda-cal-count,
 :root[data-theme="dark"] .chat-agenda-rel-pill,
-:root[data-theme="dark"] .chat-due-pill {
+:root[data-theme="dark"] .chat-due-pill,
+:root[data-theme="dark"] .chat-agenda-search-banner {
   background: #173057;
   border-color: #3b82f6;
   color: #dbeafe;
 }
 :root[data-theme="dark"] .chat-due-pill.is-overdue,
+:root[data-theme="dark"] .chat-agenda-rel-pill.is-overdue,
 :root[data-theme="dark"] .chat-agenda-cal-cell.is-has-urgent .chat-agenda-cal-count {
   background: #451218;
   border-color: #f87171;
@@ -13392,9 +13814,29 @@ a.toolbox-item-link:hover {
   background: #141e2e;
   border-color: #7f1d1d;
 }
-:root[data-theme="dark"] .chat-agenda-card.is-urgent {
+:root[data-theme="dark"] .chat-agenda-card.is-urgent,
+:root[data-theme="dark"] .chat-agenda-card.is-overdue {
   background: #2f1215;
   border-left-color: #ef4444;
+}
+:root[data-theme="dark"] .chat-agenda-done-meta {
+  color: #86efac;
+}
+:root[data-theme="dark"] .chat-agenda-month-pill {
+  background: #422b08;
+  color: #fde68a;
+}
+:root[data-theme="dark"] .chat-agenda-month-pill.is-role-pharmacist {
+  background: #173057;
+  color: #bfdbfe;
+}
+:root[data-theme="dark"] .chat-agenda-month-pill.is-role-atp {
+  background: #133b37;
+  color: #99f6e4;
+}
+:root[data-theme="dark"] .chat-agenda-month-pill.is-urgent {
+  background: #451218;
+  color: #fecaca;
 }
 :root[data-theme="dark"] .chat-shift-pill {
   background: #0c3554;
@@ -13408,91 +13850,18 @@ a.toolbox-item-link:hover {
   background: #2e1b5b;
   color: #ddd6fe;
 }
-@media (prefers-color-scheme: dark) {
-  :root[data-theme="system"] .chat-agenda-mode-badge {
-    background: #1d4ed8;
-    color: #ffffff;
-  }
-  :root[data-theme="system"] .chat-agenda-mode-badge[data-overdue="true"] {
-    background: #b91c1c;
-    color: #ffffff;
-  }
-  :root[data-theme="system"] .chat-workspace-tab[aria-selected="true"] .chat-agenda-mode-badge {
-    background: #0b1524;
-    color: #93c5fd;
-  }
-  :root[data-theme="system"] .chat-workspace-tab[aria-selected="true"] .chat-agenda-mode-badge[data-overdue="true"] {
-    background: #450a0a;
-    color: #fecaca;
-  }
-  :root[data-theme="system"] .chat-agenda-cal,
-  :root[data-theme="system"] .chat-agenda-form,
-  :root[data-theme="system"] .chat-agenda-week-day {
-    background: #111d2e;
-    border-color: #2c415e;
-  }
-  :root[data-theme="system"] .chat-agenda-cal-cell {
-    background: #15243a;
-    color: #f1f5f9;
-  }
-  :root[data-theme="system"] .chat-agenda-cal-cell.is-selected {
-    background: #2563eb;
-    border-color: #93c5fd;
-    color: #ffffff;
-  }
-  :root[data-theme="system"] .chat-agenda-cal-count,
-  :root[data-theme="system"] .chat-agenda-rel-pill,
-  :root[data-theme="system"] .chat-due-pill {
-    background: #173057;
-    border-color: #3b82f6;
-    color: #dbeafe;
-  }
-  :root[data-theme="system"] .chat-due-pill.is-overdue,
-  :root[data-theme="system"] .chat-agenda-cal-cell.is-has-urgent .chat-agenda-cal-count {
-    background: #451218;
-    border-color: #f87171;
-    color: #fecaca;
-  }
-  :root[data-theme="system"] .chat-agenda-overdue-box {
-    background: #2a1115;
-    border-color: #991b1b;
-  }
-  :root[data-theme="system"] .chat-agenda-overdue-title {
-    color: #fecaca;
-  }
-  :root[data-theme="system"] .chat-agenda-overdue-item {
-    background: #141e2e;
-    border-color: #7f1d1d;
-  }
-  :root[data-theme="system"] .chat-agenda-card.is-urgent {
-    background: #2f1215;
-    border-left-color: #ef4444;
-  }
-  :root[data-theme="system"] .chat-shift-pill {
-    background: #0c3554;
-    color: #bae6fd;
-  }
-  :root[data-theme="system"] .chat-shift-pill.is-pm {
-    background: #452908;
-    color: #fde68a;
-  }
-  :root[data-theme="system"] .chat-shift-pill.is-evening {
-    background: #2e1b5b;
-    color: #ddd6fe;
-  }
-}
 
 @media print {
   #chat-panel[data-print-agenda="true"] .chat-workspace-topbar,
-  #chat-panel[data-print-agenda="true"] .chat-sender-bar,
-  #chat-panel[data-print-agenda="true"] .chat-identity-prompt,
   #chat-panel[data-print-agenda="true"] .chat-link-picker,
   #chat-panel[data-print-agenda="true"] .chat-agenda-rail,
-  #chat-panel[data-print-agenda="true"] .chat-agenda-filters,
+  #chat-panel[data-print-agenda="true"] .chat-agenda-query-bar,
   #chat-panel[data-print-agenda="true"] .chat-agenda-form,
+  #chat-panel[data-print-agenda="true"] .chat-agenda-view-switch,
   #chat-panel[data-print-agenda="true"] .chat-agenda-card-actions,
   #chat-panel[data-print-agenda="true"] .chat-agenda-print-btn,
   #chat-panel[data-print-agenda="true"] #chat-agenda-prev-step,
+  #chat-panel[data-print-agenda="true"] #chat-agenda-today-btn,
   #chat-panel[data-print-agenda="true"] #chat-agenda-next-step {
     display: none !important;
   }
@@ -14015,12 +14384,61 @@ body.consultation-dashboard .dashboard-workspace-topbar {
   box-shadow: none;
   align-items: center;
 }
+/* Responsive horizontal tab scroller with overflow arrows on smaller screens */
+body.consultation-dashboard .dashboard-workspace-topbar .view-tabs-scroller {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  position: relative;
+}
 body.consultation-dashboard .dashboard-workspace-topbar .view-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: nowrap;
   gap: 2px;
   align-items: stretch;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+}
+body.consultation-dashboard .dashboard-workspace-topbar .view-tabs::-webkit-scrollbar {
+  display: none;
+}
+body.consultation-dashboard .dashboard-workspace-topbar .view-tabs-arrow {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  min-width: 28px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid var(--ps-control-border, var(--ps-line-strong));
+  background: var(--ps-surface);
+  color: var(--ps-ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: none;
+}
+body.consultation-dashboard .dashboard-workspace-topbar .view-tabs-arrow:hover {
+  background: var(--ps-surface-2);
+  border-color: var(--ps-blue-600);
+  color: var(--ps-blue-700);
+}
+body.consultation-dashboard .dashboard-workspace-topbar .view-tabs-arrow[hidden] {
+  display: none;
 }
 body.consultation-dashboard .dashboard-workspace-topbar .view-tabs .tab {
   position: relative;
+  flex: 0 0 auto;
+  white-space: nowrap;
   border: 0;
   border-bottom: 2px solid transparent;
   border-radius: 0;
@@ -14028,7 +14446,7 @@ body.consultation-dashboard .dashboard-workspace-topbar .view-tabs .tab {
   color: var(--ps-muted);
   font-size: 13.5px;
   font-weight: 500;
-  padding: 11px 11px 9px;
+  padding: 11px 10px 9px;
   min-height: 42px;
   box-shadow: none;
   transition: color 0.14s ease, border-color 0.14s ease;
