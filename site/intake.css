@@ -17685,6 +17685,195 @@ body.consultation-dashboard .settings-card-eyebrow {
   display: none;
 }
 
+/* ── CLAVARDAGE TAB: CALM TINTED CONTROLS, SINGLE PRIMARY CTA & CLEAN EMPTY STATE ── */
+body.consultation-dashboard #chat-panel .chat-filter-bar,
+body.consultation-dashboard #chat-panel .chat-msg-filter-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+body.consultation-dashboard #chat-panel .chat-filter-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+body.consultation-dashboard #chat-panel .chat-filter-btn,
+body.consultation-dashboard #chat-panel .chat-msg-filter-btn {
+  min-height: 30px;
+  padding: 3px 10px;
+  border: 1px solid var(--ps-control-border, #64748b);
+  border-radius: 7px;
+  background: var(--ps-surface);
+  color: var(--ps-body);
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow: none;
+}
+body.consultation-dashboard #chat-panel .chat-filter-btn:hover,
+body.consultation-dashboard #chat-panel .chat-msg-filter-btn:hover {
+  color: var(--ps-ink);
+  background: var(--ps-surface-2);
+  border-color: var(--ps-blue-600);
+}
+body.consultation-dashboard #chat-panel .chat-filter-btn[aria-pressed="true"],
+body.consultation-dashboard #chat-panel .chat-msg-filter-btn[aria-pressed="true"] {
+  background: var(--ps-blue-050);
+  color: var(--ps-blue-700);
+  font-weight: 600;
+  border-color: var(--ps-blue-600);
+  box-shadow: none;
+}
+:root[data-theme="dark"] body.consultation-dashboard #chat-panel .chat-filter-btn[aria-pressed="true"],
+:root[data-theme="dark"] body.consultation-dashboard #chat-panel .chat-msg-filter-btn[aria-pressed="true"] {
+  background: #17253d;
+  color: #dbeafe;
+  border-color: #60a5fa;
+}
+body.consultation-dashboard #chat-panel #chat-new-tab-btn.primary {
+  background: var(--ps-surface);
+  color: var(--ps-ink);
+  border: 1px solid var(--ps-control-border, #64748b);
+  font-weight: 600;
+  box-shadow: none;
+}
+body.consultation-dashboard #chat-panel #chat-new-tab-btn.primary:hover {
+  background: var(--ps-surface-2);
+  border-color: var(--ps-blue-600);
+  color: var(--ps-blue-700);
+}
+body.consultation-dashboard #chat-panel .chat-tab-item {
+  border-radius: 8px;
+  border: 1px solid var(--ps-control-border, #64748b);
+  background: var(--ps-surface);
+  color: var(--ps-body);
+  box-shadow: none;
+}
+body.consultation-dashboard #chat-panel .chat-tab-item:hover {
+  background: var(--ps-surface-2);
+  color: var(--ps-ink);
+}
+body.consultation-dashboard #chat-panel .chat-tab-item.is-active,
+body.consultation-dashboard #chat-panel .chat-tab-item[aria-current="true"] {
+  background: var(--ps-blue-050);
+  color: var(--ps-ink);
+  border-color: var(--ps-blue-600);
+  font-weight: 600;
+}
+body.consultation-dashboard #chat-panel .chat-tab-item.is-active .muted,
+body.consultation-dashboard #chat-panel .chat-tab-item[aria-current="true"] .muted,
+body.consultation-dashboard #chat-panel .chat-tab-item.is-active .chat-tab-meta {
+  color: var(--ps-blue-700);
+}
+:root[data-theme="dark"] body.consultation-dashboard #chat-panel .chat-tab-item.is-active,
+:root[data-theme="dark"] body.consultation-dashboard #chat-panel .chat-tab-item[aria-current="true"] {
+  background: #17253d;
+  color: #f1f5f9;
+  border-color: #60a5fa;
+}
+:root[data-theme="dark"] body.consultation-dashboard #chat-panel .chat-tab-item.is-active .muted,
+:root[data-theme="dark"] body.consultation-dashboard #chat-panel .chat-tab-item[aria-current="true"] .muted,
+:root[data-theme="dark"] body.consultation-dashboard #chat-panel .chat-tab-item.is-active .chat-tab-meta {
+  color: #93c5fd;
+}
+body.consultation-dashboard #chat-panel .chat-messages-list[hidden] {
+  display: none;
+}
+body.consultation-dashboard #chat-panel .chat-empty-state {
+  margin: 0;
+  padding: 28px 16px;
+  text-align: center;
+  border-radius: 8px;
+  border: 1px solid var(--ps-line);
+  background: var(--ps-canvas);
+  color: var(--ps-muted);
+}
+body.consultation-dashboard #chat-panel .chat-identity-prompt {
+  border: 1px solid var(--ps-line);
+  border-radius: 10px;
+  background: var(--ps-canvas);
+  padding: 12px 14px;
+  box-shadow: none;
+}
+
+/* ── AUTRES OUTILS TAB: UNDERLINE SUBTABS & CLEAN SECTION LABELS ──────── */
+body.consultation-dashboard #tools-panel .tools-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0;
+  margin: 0 0 16px;
+  border-bottom: 1px solid var(--ps-line);
+}
+body.consultation-dashboard #tools-panel .tools-subtab-btn {
+  min-height: 36px;
+  padding: 8px 12px 9px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ps-muted);
+  font-size: 13.5px;
+  font-weight: 500;
+  box-shadow: none;
+}
+body.consultation-dashboard #tools-panel .tools-subtab-btn:hover {
+  color: var(--ps-ink);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid var(--ps-line-strong);
+}
+body.consultation-dashboard #tools-panel .tools-subtab-btn.is-active,
+body.consultation-dashboard #tools-panel .tools-subtab-btn[aria-selected="true"] {
+  background: transparent;
+  color: var(--ps-ink);
+  font-weight: 600;
+  border: 0;
+  border-bottom: 2px solid var(--ps-blue-600);
+  box-shadow: none;
+}
+:root[data-theme="dark"] body.consultation-dashboard #tools-panel .tools-subtab-btn.is-active,
+:root[data-theme="dark"] body.consultation-dashboard #tools-panel .tools-subtab-btn[aria-selected="true"] {
+  background: transparent;
+  color: var(--ps-ink);
+  border: 0;
+  border-bottom: 2px solid #60a5fa;
+  box-shadow: none;
+}
+body.consultation-dashboard #tools-panel .tools-transfer-group-title {
+  text-transform: none;
+  letter-spacing: -0.01em;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ps-ink);
+  margin: 0 0 8px;
+}
+
+/* ── PATIENTS & HISTORIQUE TABS: ALIGNED SEARCH FIELDS & QUIET COUNTS ─── */
+body.consultation-dashboard #patients-panel .patients-count {
+  border: 0;
+  background: transparent;
+  padding: 0 4px;
+  min-height: auto;
+  color: var(--ps-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+body.consultation-dashboard #history-panel .dashboard-topbar {
+  align-items: flex-end;
+  gap: 12px 18px;
+}
+body.consultation-dashboard #history-panel .history-search-field {
+  min-width: min(100%, 280px);
+  flex: 0 1 320px;
+}
+body.consultation-dashboard #history-panel .history-search-field input[type="search"] {
+  width: 100%;
+  min-height: 36px;
+}
+
 /* Responsive adjustments */
 @media (max-width: 960px) {
   body.consultation-dashboard .filter-bar-secondary {

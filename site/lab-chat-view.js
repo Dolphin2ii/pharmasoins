@@ -310,7 +310,7 @@ export function mountLabChatView(container, options = {}) {
     const sideHead = el('div', 'chat-sidebar-head');
     const title = el('h2', '', en ? 'Team chat' : 'Clavardage');
     title.id = 'chat-panel-title';
-    const subtitle = el('p', 'small muted chat-subtitle', 'Messagerie interne du laboratoire · dossier chiffré local');
+    const subtitle = el('p', 'small muted chat-subtitle', 'Messagerie interne du laboratoire');
     subtitle.id = 'chat-panel-subtitle';
     sideHead.append(title, subtitle);
 
@@ -623,8 +623,8 @@ export function mountLabChatView(container, options = {}) {
     };
     t('chat-panel-title', 'Clavardage', 'Lab Chat');
     t('chat-panel-subtitle',
-      'Messagerie interne du laboratoire · dossier chiffré local',
-      'Internal lab chat · local encrypted pharmacy folder');
+      'Messagerie interne du laboratoire',
+      'Internal lab chat');
     t('chat-new-tab-btn', '+ Nouvel onglet', '+ New tab');
     t('chat-new-tab-submit', 'Créer', 'Create');
     t('chat-new-tab-cancel', 'Annuler', 'Cancel');
@@ -849,6 +849,10 @@ export function mountLabChatView(container, options = {}) {
     const shouldForcePrompt = !active && Boolean(currentTab()) && !currentTab()?.archived;
     if (identityPrompt) {
       identityPrompt.hidden = !(identityFormOpen || shouldForcePrompt);
+    }
+    const senderBarEl = q('chat-sender-bar');
+    if (senderBarEl) {
+      senderBarEl.hidden = Boolean(!active && identityPrompt && !identityPrompt.hidden);
     }
     const cancelBtn = q('chat-sender-cancel-btn');
     if (cancelBtn) cancelBtn.hidden = !active;
@@ -1135,6 +1139,7 @@ export function mountLabChatView(container, options = {}) {
         return article;
       });
       messagesList.replaceChildren(...nodes);
+      messagesList.hidden = msgs.length === 0;
     }
     if (emptyState) {
       emptyState.hidden = msgs.length > 0;

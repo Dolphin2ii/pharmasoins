@@ -227,6 +227,7 @@ function renderHeader({ lang, currentNav, alternateHref }) {
         { key: 'care', href: '/en/care', label: 'Care guides' },
         { key: 'documents', href: '/en/documents', label: 'Documents' },
         { key: 'faq', href: '/en/faq', label: 'FAQ' },
+        { key: 'don', href: '/don?lang=en', label: 'Donate' },
       ]
     : [
         { key: 'patient', href: '/patient', label: 'Patient' },
@@ -234,6 +235,7 @@ function renderHeader({ lang, currentNav, alternateHref }) {
         { key: 'care', href: '/soins', label: 'Guides de soins' },
         { key: 'documents', href: '/documents', label: 'Documents' },
         { key: 'faq', href: '/faq', label: 'FAQ' },
+        { key: 'don', href: '/don', label: 'Don' },
       ];
   const homeHref = isEn ? '/en/' : '/';
   const brandSub = isEn ? 'Pharmacy · Quebec' : 'Pharmacie · Québec';
@@ -457,7 +459,6 @@ ${renderHeader({ lang, currentNav: 'care', alternateHref })}
         <a class="button secondary" href="${proHref}">${isEn ? 'Pharmacy space' : 'Espace pharmacien'}</a>
       </div>
     </div>
-
   </main>
 ${renderFooter(lang)}
 </body>
@@ -551,7 +552,6 @@ ${renderHeader({ lang, currentNav: 'care', alternateHref })}
         }).join('\n        ')}
       </div>
     </section>`).join('\n\n    ')}
-
   </main>
 ${renderFooter(lang)}
 </body>

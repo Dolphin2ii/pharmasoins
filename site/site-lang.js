@@ -36,7 +36,7 @@ export const SITE_PAGE_EN = Object.freeze({
     homeAria: 'Pharmasoins, home',
     navAria: 'Main navigation',
     heroPill: 'Prepare your visit without an account',
-    heroTitleTop: 'Pharmacy care,',
+    heroTitleTop: 'Pharmacy care, ',
     heroTitleAccent: 'adapted to your needs.',
     heroLede: 'Explain your symptoms calmly on your phone before coming to the counter, then show your QR code to the pharmacist — a free, open-source Quebec platform in 8 languages.',
     entrancesAria: 'Choose your workspace',
@@ -1385,6 +1385,7 @@ function applyTableauPage(lang) {
     ['quick-date', 'YYYY-MM-DD'],
     ['case-search', 'Name, reason, symptom, product, RAMQ…'],
     ['patients-search', 'Name, phone, RAMQ, PAT-… dossier'],
+    ['history-search', 'Name, phone, RAMQ, reason…'],
     ['ai-self-hosted-key', 'Optional — cleared on lock'],
     ['claim-ref', '64-char code, PSQ1:… or PSV1:…'],
   ]) {
