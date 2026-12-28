@@ -41,7 +41,7 @@ test("reader can read graph_info and cannot write or skip the token", async () =
     assert.equal(pubInfo.access, "public-reader");
     assert.equal(pubInfo.contextGraphId, "pharmasoins");
     assert.equal(pubInfo.legacyArchiveContextGraphId, "aipharmagent");
-    assert.match(pubInfo.dkgContextGraphId, /pharmasoins$/);
+    assert.match(pubInfo.dkgContextGraphId, /pharmasoins-curated$/);
 
     process.env.AIPHARM_PUBLIC_READ = "false";
     const denied = await fetch(`${base}/mcp`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
@@ -554,7 +554,7 @@ test("searchPharmasoinsProducts and listPharmasoinsTopics enforce PHI guards and
   };
 
   const dpdResult = await searchPharmasoinsProducts({ term: "amoxicillin", request: fakeRequest });
-  assert.equal(dpdResult.contextGraphId, "0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins");
+  assert.equal(dpdResult.contextGraphId, "0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins-curated");
   assert.equal(dpdResult.count, 1);
   assert.equal(dpdResult.items[0].din, "02240123");
   assert.deepEqual(dpdResult.items[0].matchedInns, ["amoxicilline"]);

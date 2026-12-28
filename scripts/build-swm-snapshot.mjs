@@ -13,7 +13,7 @@ import { pharmasoinsGraphId } from './dkg.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DEFAULT_OUT = path.join(ROOT, 'data', 'swm-snapshot.json');
-const DEFAULT_GRAPH = '0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins';
+const DEFAULT_GRAPH = '0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins-curated';
 
 function parseCliArgs(argv) {
   const out = {

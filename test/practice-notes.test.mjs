@@ -375,7 +375,7 @@ test('pharmasoins-graph, server (/api/practice-notes & /mcp), and dkg-rag enforc
       env: { PHARMASOINS_MCP_ORIGIN: 'https://mcp.pharmasoins.test' },
       scrubbed: { locale: 'fr', category: 'consultation', motif: 'Acné modérée doxycycline' },
       fetchImpl: async () => new Response(JSON.stringify({
-        contextGraphId: '0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins',
+        contextGraphId: '0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins-curated',
         matchedProtocols: [
           {
             id: 'proto-heavy-1',

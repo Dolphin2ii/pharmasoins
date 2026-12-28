@@ -3,7 +3,7 @@
 // fallback on 404/405, or direct .../mcp JSON-RPC) or direct DKG v10 SWM (/api/query) over
 // the read-only `pharmasoins` clinical protocol context graph. Fail-open on timeouts/errors.
 
-export const DEFAULT_PHARMASOINS_DKG_GRAPH_ID = '0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins';
+export const DEFAULT_PHARMASOINS_DKG_GRAPH_ID = '0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins-curated';
 
 const PS = 'https://pharmasoins.ca/ontology#';
 const RDFS_LABEL = 'http://www.w3.org/2000/01/rdf-schema#label';
@@ -42,7 +42,7 @@ export function isAllowedMcpEndpoint(raw) {
     return false;
   }
 }
-const SAFE_GRAPH_ID_RE = /^(?:0x[a-fA-F0-9]{40}\/)?pharmasoins$/;
+const SAFE_GRAPH_ID_RE = /^(?:0x[a-fA-F0-9]{40}\/)?pharmasoins(?:-curated)?$/;
 const CURATION_DEFAULT_LABEL = 'automatically curated; not human verified';
 const DKG_CURATION_WARNING = 'Source-backed SWM protocols and catalog entries may be automatically curated; not human verified. Review statuses remain distinct and retrieval does not certify clinical correctness. A pharmacist must verify clinical applicability and official sources (OPQ, INESSS, RAMQ, Santé Canada) at use time.';
 
@@ -2469,7 +2469,7 @@ export async function fetchClinicalKnowledgeContext({
   }
 
   const rawGraphId = String(env?.PHARMASOINS_DKG_GRAPH_ID || '').trim();
-  const graphId = SAFE_GRAPH_ID_RE.test(rawGraphId) && rawGraphId !== 'pharmasoins'
+  const graphId = SAFE_GRAPH_ID_RE.test(rawGraphId) && rawGraphId !== 'pharmasoins' && rawGraphId !== 'pharmasoins-curated'
     ? rawGraphId
     : DEFAULT_PHARMASOINS_DKG_GRAPH_ID;
 

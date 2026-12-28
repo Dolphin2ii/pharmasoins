@@ -57,7 +57,7 @@ test('fetchClinicalKnowledgeContext queries loopback MCP origin and blocks non-l
   const mockFetch = async (url, init) => {
     calls.push({ url, method: init?.method, auth: init?.headers?.authorization });
     return new Response(JSON.stringify({
-      contextGraphId: '0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins',
+      contextGraphId: '0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins-curated',
       matchedProtocols: [
         {
           id: 'minor-pharyngite',

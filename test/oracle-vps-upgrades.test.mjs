@@ -237,15 +237,15 @@ test('hydratePharmasoinsGraphFromSnapshot validates schema and hydrates index/de
 
   const ok = hydratePharmasoinsGraphFromSnapshot({
     schemaVersion: SWM_SNAPSHOT_SCHEMA_VERSION,
-    graphId: '0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins',
+    graphId: '0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins-curated',
     builtAt: '2026-12-26T00:00:00Z',
     indexCaches: {
       protocols: {
-        '0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins::fr': [{ id: 'pl67-uti', title: 'UTI' }],
+        '0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins-curated::fr': [{ id: 'pl67-uti', title: 'UTI' }],
       },
     },
     detailCache: {
-      'protocol::0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins::pl67-uti::fr': { protocol: { id: 'pl67-uti' } },
+      'protocol::0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins-curated::pl67-uti::fr': { protocol: { id: 'pl67-uti' } },
     },
   });
   assert.equal(ok.ok, true);

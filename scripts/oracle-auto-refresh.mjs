@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { pharmasoinsGraphId } from './dkg.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const DEFAULT_GRAPH_ID = '0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins';
+const DEFAULT_GRAPH_ID = '0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins-curated';
 const RECALLS_PATH = path.join(ROOT, 'protocols', 'safety-alerts', 'health-canada-pharmacy-recalls.json');
 const TRAVEL_PATH = path.join(ROOT, 'protocols', 'travel-destinations', 'quebec-travel-destinations.json');
 const SWM_SNAPSHOT_PATH = path.join(ROOT, 'data', 'swm-snapshot.json');

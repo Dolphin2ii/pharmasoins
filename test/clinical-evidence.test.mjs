@@ -355,7 +355,7 @@ test('pharmasoins-graph, server (/api/clinical-evidence & /mcp), and dkg-rag han
     // Oversized payload compaction check: serialized promptBlock MUST remain <= 4000 chars
     const bigString = 'Motif clinique détaillé avec suivi complet et surveillance rigoureuse des paramètres rénaux et hépatiques. '.repeat(12);
     const oversizedPayload = {
-      contextGraphId: '0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins',
+      contextGraphId: '0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins-curated',
       matchedProtocols: [1, 2].map((n) => ({
         id: `proto-${n}`,
         title: `Protocole ${n}: ${bigString}`,

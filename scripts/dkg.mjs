@@ -6,19 +6,19 @@ if (process.env.AIPHARM_GRAPH_ID && process.env.AIPHARM_GRAPH_ID !== GRAPH_ID) {
 export const GRAPH_NAME = "AI PharmAgent";
 export const GRAPH_DESCRIPTION = "De-identified Quebec pharmacy knowledge: clinical acts, claim eligibility, guidelines, and follow-up. No patient data.";
 
-export const PHARMASOINS_GRAPH_ID_DEFAULT = "0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins";
+export const PHARMASOINS_GRAPH_ID_DEFAULT = "0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins-curated";
 export const PRIMARY_GRAPH_SLUG = "pharmasoins";
 export const PRIMARY_GRAPH_ID = PHARMASOINS_GRAPH_ID_DEFAULT;
 export const PRIMARY_GRAPH_NAME = "Pharmasoins";
 export const PRIMARY_GRAPH_DESCRIPTION =
   "De-identified Quebec pharmacy knowledge graph: clinical protocols (PL 67, chronic care, PL 41/31), bilingual reference catalog, and Health Canada DPD product metadata. No patient data.";
-const PHARMASOINS_GRAPH_RE = /^(?:0x[a-fA-F0-9]{40}\/)?pharmasoins$/;
+const PHARMASOINS_GRAPH_RE = /^(?:0x[a-fA-F0-9]{40}\/)?pharmasoins(?:-curated)?$/;
 
 export function pharmasoinsGraphId(env = process.env) {
   const raw = typeof env?.PHARMASOINS_DKG_GRAPH_ID === "string"
     ? env.PHARMASOINS_DKG_GRAPH_ID.trim()
     : "";
-  if (!raw || raw === "pharmasoins") return PHARMASOINS_GRAPH_ID_DEFAULT;
+  if (!raw || raw === "pharmasoins" || raw === "pharmasoins-curated") return PHARMASOINS_GRAPH_ID_DEFAULT;
   if (!PHARMASOINS_GRAPH_RE.test(raw)) {
     throw new Error("PHARMASOINS_DKG_GRAPH_ID must target the pharmasoins context graph");
   }

@@ -650,10 +650,11 @@ test('docs/ ne contient aucune mention ni aucun nom de fichier AQPP (cadre Loi 6
 });
 
 test('pharmasoinsGraphId et fetchClinicalKnowledgeContext normalisent pharmasoins vers le graphe canonique 0xE1c9E8C8... en lecture seule', async () => {
-  assert.equal(PHARMASOINS_GRAPH_ID_DEFAULT, '0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins');
+  assert.equal(PHARMASOINS_GRAPH_ID_DEFAULT, '0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins-curated');
   assert.equal(DEFAULT_PHARMASOINS_DKG_GRAPH_ID, PHARMASOINS_GRAPH_ID_DEFAULT);
   assert.equal(pharmasoinsGraphId({}), PHARMASOINS_GRAPH_ID_DEFAULT);
   assert.equal(pharmasoinsGraphId({ PHARMASOINS_DKG_GRAPH_ID: 'pharmasoins' }), PHARMASOINS_GRAPH_ID_DEFAULT);
+  assert.equal(pharmasoinsGraphId({ PHARMASOINS_DKG_GRAPH_ID: 'pharmasoins-curated' }), PHARMASOINS_GRAPH_ID_DEFAULT);
   assert.throws(() => pharmasoinsGraphId({ PHARMASOINS_DKG_GRAPH_ID: 'https://evil.example/graph' }));
 
   const swmCalls = [];

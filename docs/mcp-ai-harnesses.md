@@ -15,7 +15,7 @@ The **Pharmasoins context graph** (`pharmasoins`, with read-only legacy archive 
 
 ## Private Invite-Only Access, OAuth 2.1 & Curator-Gated Contributors
 
-When `AIPHARM_PUBLIC_READ=false` is active (the production setting on `pharmasoins.ca`), the clean-room protocol JSON packs remain publicly auditable on GitHub while the hosted `/mcp` querying endpoint and compiled `0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins` index are restricted to invited users and Pharmasoins internal services:
+When `AIPHARM_PUBLIC_READ=false` is active (the production setting on `pharmasoins.ca`), the clean-room protocol JSON packs remain publicly auditable on GitHub while the hosted `/mcp` querying endpoint and the curated invite-only DKG context graph (`0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins-curated`, `accessPolicy: 1`, manual join approval) are restricted to invited users and Pharmasoins internal services:
 
 - **Pharmasoins internal agents (`dkg-rag.mjs`):** Authenticate using `AIPHARM_READER_TOKEN` in `Authorization: Bearer <TOKEN>` (kept in Cloudflare Pages & server secrets).
 - **Web AI connectors (ChatGPT, Claude.ai, OAuth Gemini connectors):** Point the connector to `https://pharmasoins.ca/mcp`. It discovers OAuth 2.1 + PKCE + Dynamic Client Registration automatically and opens `/oauth/authorize`, where the invited user enters their single-use invite code (`PHS-INV-...`) once.
