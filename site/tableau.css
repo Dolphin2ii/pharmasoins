@@ -15222,3 +15222,27 @@ body.consultation-dashboard #history-panel .history-search-field input[type="sea
     padding: 18px 16px;
   }
 }
+
+.direct-link-demo-notice {
+  margin: 6px 0 8px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1px solid #d97706;
+  background: #fffbeb;
+  color: #78350f;
+  font-size: 12.5px;
+  line-height: 1.45;
+  font-weight: 500;
+}
+:root[data-theme="dark"] .direct-link-demo-notice {
+  background: #2b2111;
+  border-color: #f59e0b;
+  color: #fde68a;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .direct-link-demo-notice {
+    background: #2b2111;
+    border-color: #f59e0b;
+    color: #fde68a;
+  }
+}

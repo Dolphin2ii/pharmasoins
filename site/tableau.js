@@ -12314,6 +12314,16 @@ function updateDirectLinkUi() {
     sendBtn.hidden = Boolean(probeFinished && !currentChannelReady);
     sendBtn.disabled = directLinkBusy || !currentChannelReady;
   }
+  const demoNotice = $('direct-link-demo-notice');
+  const isServerDemoMode = Boolean(!(isSms && smsByok) && cap?.ok && channelCap?.mode === 'demo');
+  if (demoNotice) {
+    demoNotice.hidden = !isServerDemoMode;
+    if (isServerDemoMode) {
+      demoNotice.textContent = en
+        ? 'Demo mode only — send this generic link strictly to your own test phone or email, never to a real patient.'
+        : 'Mode démonstration uniquement — envoyez ce lien générique seulement à votre propre téléphone ou courriel d’essai, jamais à un vrai patient.';
+    }
+  }
   if (isSms && smsByok) {
     const provMeta = SMS_PROVIDER_LABELS[smsByok.smsProvider || 'telnyx'] || SMS_PROVIDER_LABELS.telnyx;
     text('direct-link-channel-status', en ? `Configured · ${provMeta.en}` : `Configuré · ${provMeta.fr}`);
@@ -12327,6 +12337,9 @@ function updateDirectLinkUi() {
   }
   if (cap?.ok && channelCap?.mode === 'live') {
     text('direct-link-channel-status', en ? 'Ready' : 'Prêt');
+    if (statusPill) statusPill.className = 'direct-link-status-pill is-ready';
+  } else if (cap?.ok && channelCap?.mode === 'demo') {
+    text('direct-link-channel-status', en ? 'Demo mode (self-test only)' : 'Mode démo (essai seulement)');
     if (statusPill) statusPill.className = 'direct-link-status-pill is-ready';
   } else if (cap?.ok && channelCap?.mode === 'simulated') {
     text('direct-link-channel-status', en ? 'Local simulation mode' : 'Mode simulation local');
@@ -12474,7 +12487,9 @@ async function sendDirectLink() {
     }
     if (reply?.ok) {
       if ($('direct-link-dest')) $('direct-link-dest').value = '';
-      const simNote = reply.simulated ? ' (mode simulation local)' : '';
+      const simNote = reply.simulated
+        ? ' (mode simulation local)'
+        : (reply.demoOnly ? ' (mode démo — essai seulement)' : '');
       text('direct-link-status', isSms
         ? `Lien envoyé par SMS${simNote}.`
         : `Lien envoyé par courriel${simNote}.`);

@@ -41,6 +41,14 @@ export function isSelfHostedMode(env) {
   return String(env?.SELF_HOSTED_MODE ?? '').trim().toLowerCase() === 'true';
 }
 
+export function isDemoDirectLinkMode(env) {
+  return String(env?.DEMO_DIRECT_LINK_ENABLED ?? '').trim().toLowerCase() === 'true';
+}
+
+export function isHostedDirectLinkAllowed(env) {
+  return isSelfHostedMode(env) || isDemoDirectLinkMode(env);
+}
+
 export function resolveSmsProvider(env) {
   const explicit = String(env?.SMS_PROVIDER ?? '').trim().toLowerCase();
   if (explicit) return SUPPORTED_SET.has(explicit) ? explicit : 'unsupported';
@@ -78,7 +86,7 @@ export function smsSelfHostedReady(env) {
 }
 
 export function smsConfigReason(env) {
-  if (!isSelfHostedMode(env)) return 'self-hosted-only';
+  if (!isHostedDirectLinkAllowed(env)) return 'self-hosted-only';
   const provider = resolveSmsProvider(env);
   if (provider === 'unsupported') return 'unsupported-provider';
   if (provider === 'telnyx') {
@@ -114,7 +122,7 @@ export async function sendSms(env, {
   }
 
   const simulated = env?.CONSULTATION_PHARMACY_MODE === 'isolated-fixtures';
-  if (!isSelfHostedMode(env) && !simulated) {
+  if (!isHostedDirectLinkAllowed(env) && !simulated) {
     return { ok: false, code: 'sms-unavailable', reason: 'self-hosted-only' };
   }
 

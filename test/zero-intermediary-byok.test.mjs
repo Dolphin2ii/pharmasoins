@@ -1204,3 +1204,87 @@ test('wizard Step 3 completion, Step 4 active Done button, and truthful workspac
   assert.match(tableauHtml, /id="schedule-print-btn"/);
   assert.match(tableauJs, /staff-avatar/);
 });
+
+test('DEMO_DIRECT_LINK_ENABLED allows rate-limited demo Email (Resend) and SMS (Telnyx) without enabling SELF_HOSTED_MODE', async () => {
+  const sentCalls = [];
+  const mockFetch = async (url, init) => {
+    sentCalls.push({ url: String(url), method: init?.method || 'GET', body: init?.body ? JSON.parse(init.body) : null });
+    return new Response(JSON.stringify({ id: 'demo-msg-1', data: { id: 'demo-telnyx-1' } }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+  const demoEnv = {
+    SELF_HOSTED_MODE: 'false',
+    DEMO_DIRECT_LINK_ENABLED: 'true',
+    DIRECT_LINK_AUTH_TOKEN: 'demo-auth-token-123456',
+    RESEND_API_KEY: 're_demo_test_key_123456',
+    CONSULTATION_EMAIL_FROM: 'suivi@pharmasoins.ca',
+    TELNYX_API_KEY: 'KEY_demo_test_123456',
+    TELNYX_FROM: '+15145550190',
+    RL: { limit: async () => ({ success: true }) },
+  };
+
+  const getRes = await onDirectLink({
+    request: new Request('https://pharmasoins.ca/api/direct-link', { method: 'GET' }),
+    env: demoEnv,
+  });
+  const getBody = await getRes.json();
+  assert.equal(getRes.status, 200);
+  assert.equal(getBody.demoOnly, true);
+  assert.equal(getBody.email.ready, true);
+  assert.equal(getBody.email.mode, 'demo');
+  assert.equal(getBody.sms.ready, true);
+  assert.equal(getBody.sms.mode, 'demo');
+
+  const emailRes = await onDirectLink({
+    request: new Request('https://pharmasoins.ca/api/direct-link', {
+      method: 'POST',
+      headers: {
+        origin: 'https://pharmasoins.ca',
+        'content-type': 'application/json',
+        'x-ps-direct-link-token': 'demo-auth-token-123456',
+      },
+      body: JSON.stringify({
+        channel: 'email',
+        destination: 'demo-self-test@example.com',
+        url: 'https://pharmasoins.ca/formulaire?pharmacy=demo-pharma',
+        pharmacyName: 'Pharmacie Démo',
+        locale: 'fr',
+      }),
+    }),
+    env: demoEnv,
+    fetchImpl: mockFetch,
+  });
+  const emailBody = await emailRes.json();
+  assert.equal(emailRes.status, 200);
+  assert.equal(emailBody.ok, true);
+  assert.equal(emailBody.demoOnly, true);
+
+  const smsRes = await onDirectLink({
+    request: new Request('https://pharmasoins.ca/api/direct-link', {
+      method: 'POST',
+      headers: {
+        origin: 'https://pharmasoins.ca',
+        'content-type': 'application/json',
+        'x-ps-direct-link-token': 'demo-auth-token-123456',
+      },
+      body: JSON.stringify({
+        channel: 'sms',
+        destination: '514-555-0199',
+        url: 'https://pharmasoins.ca/formulaire?pharmacy=demo-pharma',
+        pharmacyName: 'Pharmacie Démo',
+        locale: 'fr',
+      }),
+    }),
+    env: demoEnv,
+    fetchImpl: mockFetch,
+  });
+  const smsBody = await smsRes.json();
+  assert.equal(smsRes.status, 200);
+  assert.equal(smsBody.ok, true);
+  assert.equal(smsBody.demoOnly, true);
+  assert.equal(sentCalls.length, 2);
+  assert.match(sentCalls[0].url, /resend\.com/);
+  assert.match(sentCalls[1].url, /telnyx\.com/);
+});

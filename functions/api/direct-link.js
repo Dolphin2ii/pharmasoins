@@ -9,6 +9,8 @@ import {
   smsConfigReason,
   normalizeSmsDestination,
   isSelfHostedMode,
+  isDemoDirectLinkMode,
+  isHostedDirectLinkAllowed,
 } from '../../clinical/shared/sms/index.mjs';
 import { smtpConfigured, sendSmtpEmail } from '../../clinical/shared/email-smtp.mjs';
 import {
@@ -51,6 +53,14 @@ const SMS_HOURLY_LIMIT = 30;
 const EMAIL_HOURLY_LIMIT = 60;
 const GLOBAL_SMS_HOURLY_LIMIT = 150;
 const GLOBAL_EMAIL_HOURLY_LIMIT = 300;
+const DEMO_DEST_COOLDOWN_MS = 120_000;
+const DEMO_DEST_WINDOW_MS = 24 * 60 * 60_000;
+const DEMO_SMS_DEST_DAILY_LIMIT = 2;
+const DEMO_EMAIL_DEST_DAILY_LIMIT = 3;
+const DEMO_SMS_HOURLY_LIMIT = 5;
+const DEMO_EMAIL_HOURLY_LIMIT = 10;
+const DEMO_GLOBAL_SMS_HOURLY_LIMIT = 25;
+const DEMO_GLOBAL_EMAIL_HOURLY_LIMIT = 60;
 const MAX_RATE_LIMIT_ENTRIES = 2000;
 
 const destSendLog = new Map();
@@ -88,7 +98,7 @@ async function hasLiveAuthGate(env, request) {
 }
 
 function emailConfigReason(env) {
-  if (!isSelfHostedMode(env)) return 'self-hosted-only';
+  if (!isHostedDirectLinkAllowed(env)) return 'self-hosted-only';
   if (smtpConfigured(env)) return null;
   return (Boolean(emailConfigured(env) && emailFrom(env))) ? null : 'missing-configuration';
 }
@@ -223,13 +233,16 @@ export const onRequest = async (context) => {
   if (request.method === 'GET') {
     const simulatedFallback = env?.CONSULTATION_PHARMACY_MODE === 'isolated-fixtures';
     const liveAllowed = loopback || await hasLiveAuthGate(env, request);
-    const emailReady = isSelfHostedMode(env) && (smtpConfigured(env) || Boolean(emailConfigured(env) && emailFrom(env)));
-    const smsReady = isSelfHostedMode(env) && Boolean(smsConfigured(env));
+    const demoOnly = !isSelfHostedMode(env) && isDemoDirectLinkMode(env);
+    const hostedAllowed = isHostedDirectLinkAllowed(env);
+    const emailReady = hostedAllowed && (smtpConfigured(env) || Boolean(emailConfigured(env) && emailFrom(env)));
+    const smsReady = hostedAllowed && Boolean(smsConfigured(env));
+    const activeMode = demoOnly ? 'demo' : 'live';
     const emailMode = emailReady
-      ? (liveAllowed ? 'live' : 'auth-required')
+      ? (liveAllowed ? activeMode : 'auth-required')
       : (simulatedFallback ? 'simulated' : 'unavailable');
     const smsMode = smsReady
-      ? (liveAllowed ? 'live' : 'auth-required')
+      ? (liveAllowed ? activeMode : 'auth-required')
       : (simulatedFallback ? 'simulated' : 'unavailable');
     const emailReason = emailMode === 'auth-required'
       ? 'auth-required'
@@ -239,14 +252,17 @@ export const onRequest = async (context) => {
       : (smsMode === 'unavailable' ? smsConfigReason(env) : null);
     return apiJson(200, {
       ok: true,
+      ...(demoOnly ? { demoOnly: true } : {}),
       email: {
-        ready: emailMode === 'live' || emailMode === 'simulated',
+        ready: emailMode === 'live' || emailMode === 'demo' || emailMode === 'simulated',
         mode: emailMode,
+        ...(demoOnly && emailMode === 'demo' ? { demoOnly: true } : {}),
         ...(emailReason ? { reason: emailReason } : {}),
       },
       sms: {
-        ready: smsMode === 'live' || smsMode === 'simulated',
+        ready: smsMode === 'live' || smsMode === 'demo' || smsMode === 'simulated',
         mode: smsMode,
+        ...(demoOnly && smsMode === 'demo' ? { demoOnly: true } : {}),
         ...(smsReason ? { reason: smsReason } : {}),
       },
     });
@@ -312,16 +328,18 @@ export const onRequest = async (context) => {
     return apiJson(400, { ok: false, code: 'url-invalid' });
   }
 
-  if (channel === 'sms' && !isSelfHostedMode(env) && env?.CONSULTATION_PHARMACY_MODE !== 'isolated-fixtures') {
+  const demoOnly = !isSelfHostedMode(env) && isDemoDirectLinkMode(env);
+  const hostedAllowed = isHostedDirectLinkAllowed(env);
+  if (channel === 'sms' && !hostedAllowed && env?.CONSULTATION_PHARMACY_MODE !== 'isolated-fixtures') {
     return apiJson(503, { ok: false, code: 'sms-unavailable', reason: 'self-hosted-only' });
   }
-  if (channel === 'email' && !isSelfHostedMode(env) && env?.CONSULTATION_PHARMACY_MODE !== 'isolated-fixtures') {
+  if (channel === 'email' && !hostedAllowed && env?.CONSULTATION_PHARMACY_MODE !== 'isolated-fixtures') {
     return apiJson(503, { ok: false, code: 'email-unavailable', reason: 'self-hosted-only' });
   }
 
   const channelLiveConfigured = channel === 'sms'
-    ? (isSelfHostedMode(env) && Boolean(smsConfigured(env)))
-    : (isSelfHostedMode(env) && (smtpConfigured(env) || Boolean(emailConfigured(env) && emailFrom(env))));
+    ? (hostedAllowed && Boolean(smsConfigured(env)))
+    : (hostedAllowed && (smtpConfigured(env) || Boolean(emailConfigured(env) && emailFrom(env))));
   if (!channelLiveConfigured && env?.CONSULTATION_PHARMACY_MODE !== 'isolated-fixtures') {
     return apiJson(503, { ok: false, code: channel === 'sms' ? 'sms-unavailable' : 'email-unavailable' });
   }
@@ -349,13 +367,21 @@ export const onRequest = async (context) => {
   const now = Date.now();
   const destHash = await sha256Hex(`direct-link:dest:${channel}:${normalizedDest}`);
   const ipHash = await sha256Hex(`direct-link:ip:${channel}:${rawIp}`);
-  const hourlyLimit = channel === 'sms' ? SMS_HOURLY_LIMIT : EMAIL_HOURLY_LIMIT;
-  const rawGlobalCap = channel === 'sms'
-    ? Number(env?.DIRECT_LINK_MAX_SMS_PER_HOUR || GLOBAL_SMS_HOURLY_LIMIT)
-    : Number(env?.DIRECT_LINK_MAX_EMAIL_PER_HOUR || GLOBAL_EMAIL_HOURLY_LIMIT);
-  const globalLimit = Number.isFinite(rawGlobalCap) && rawGlobalCap > 0
-    ? rawGlobalCap
+  const destCooldownMs = demoOnly ? DEMO_DEST_COOLDOWN_MS : DEST_COOLDOWN_MS;
+  const destWindowMs = demoOnly ? DEMO_DEST_WINDOW_MS : DEST_WINDOW_MS;
+  const destWindowLimit = demoOnly
+    ? (channel === 'sms' ? DEMO_SMS_DEST_DAILY_LIMIT : DEMO_EMAIL_DEST_DAILY_LIMIT)
+    : DEST_WINDOW_LIMIT;
+  const hourlyLimit = demoOnly
+    ? (channel === 'sms' ? DEMO_SMS_HOURLY_LIMIT : DEMO_EMAIL_HOURLY_LIMIT)
+    : (channel === 'sms' ? SMS_HOURLY_LIMIT : EMAIL_HOURLY_LIMIT);
+  const defaultGlobalLimit = demoOnly
+    ? (channel === 'sms' ? DEMO_GLOBAL_SMS_HOURLY_LIMIT : DEMO_GLOBAL_EMAIL_HOURLY_LIMIT)
     : (channel === 'sms' ? GLOBAL_SMS_HOURLY_LIMIT : GLOBAL_EMAIL_HOURLY_LIMIT);
+  const rawGlobalCap = demoOnly
+    ? Number(channel === 'sms' ? env?.DEMO_DIRECT_LINK_MAX_SMS_PER_HOUR : env?.DEMO_DIRECT_LINK_MAX_EMAIL_PER_HOUR)
+    : Number(channel === 'sms' ? env?.DIRECT_LINK_MAX_SMS_PER_HOUR : env?.DIRECT_LINK_MAX_EMAIL_PER_HOUR);
+  const globalLimit = Number.isFinite(rawGlobalCap) && rawGlobalCap > 0 ? rawGlobalCap : defaultGlobalLimit;
 
   const db = env?.RATE_LIMIT_DB || env?.REMOTE_VAULT_DB || env?.CONSULTATION_DB;
   let usedDurable = false;
@@ -368,8 +394,8 @@ export const onRequest = async (context) => {
 
   if (typeof env?.RL?.limit === 'function' || typeof db?.prepare === 'function') {
     const tiers = [
-      { bucket: `direct-link-dest-cd:${channel}`, key: destHash, limit: 1, windowMs: DEST_COOLDOWN_MS, code: 'recipient-rate-limited' },
-      { bucket: `direct-link-dest-win:${channel}`, key: destHash, limit: DEST_WINDOW_LIMIT, windowMs: DEST_WINDOW_MS, code: 'recipient-rate-limited' },
+      { bucket: `direct-link-dest-cd:${channel}`, key: destHash, limit: 1, windowMs: destCooldownMs, code: 'recipient-rate-limited' },
+      { bucket: `direct-link-dest-win:${channel}`, key: destHash, limit: destWindowLimit, windowMs: destWindowMs, code: 'recipient-rate-limited' },
       { bucket: `direct-link-ip:${channel}`, key: ipHash, limit: hourlyLimit, windowMs: IP_WINDOW_MS, code: 'pharmacy-rate-limited' },
       { bucket: `direct-link-global:${channel}`, key: 'global', limit: globalLimit, windowMs: IP_WINDOW_MS, code: 'pharmacy-rate-limited' },
     ];
@@ -399,20 +425,20 @@ export const onRequest = async (context) => {
   let memMarker = null;
   if (!usedDurable) {
     // Synchronous reserve-before-send closes concurrent check-then-act races inside the isolate.
-    pruneRateMap(destSendLog, DEST_WINDOW_MS, now);
+    pruneRateMap(destSendLog, destWindowMs, now);
     pruneRateMap(ipSendLog, IP_WINDOW_MS, now);
     pruneRateMap(globalSendLog, IP_WINDOW_MS, now);
 
-    const recentDest = (destSendLog.get(destHash) ?? []).filter((entry) => entry.ts > now - DEST_WINDOW_MS);
+    const recentDest = (destSendLog.get(destHash) ?? []).filter((entry) => entry.ts > now - destWindowMs);
     if (recentDest.length > 0) {
       const latest = recentDest[recentDest.length - 1].ts;
-      if (latest > now - DEST_COOLDOWN_MS) {
-        const retryAfterSec = Math.max(1, Math.ceil((latest + DEST_COOLDOWN_MS - now) / 1000));
+      if (latest > now - destCooldownMs) {
+        const retryAfterSec = Math.max(1, Math.ceil((latest + destCooldownMs - now) / 1000));
         return apiJson(429, { ok: false, code: 'recipient-rate-limited', retryAfterSec }, { 'retry-after': String(retryAfterSec) });
       }
-      if (recentDest.length >= DEST_WINDOW_LIMIT) {
+      if (recentDest.length >= destWindowLimit) {
         const oldest = recentDest[0].ts;
-        const retryAfterSec = Math.max(1, Math.ceil((oldest + DEST_WINDOW_MS - now) / 1000));
+        const retryAfterSec = Math.max(1, Math.ceil((oldest + destWindowMs - now) / 1000));
         return apiJson(429, { ok: false, code: 'recipient-rate-limited', retryAfterSec }, { 'retry-after': String(retryAfterSec) });
       }
     }
@@ -432,7 +458,7 @@ export const onRequest = async (context) => {
     }
 
     memMarker = { ts: now };
-    reserveMarker(destSendLog, destHash, DEST_WINDOW_MS, memMarker);
+    reserveMarker(destSendLog, destHash, destWindowMs, memMarker);
     reserveMarker(ipSendLog, ipHash, IP_WINDOW_MS, memMarker);
     reserveMarker(globalSendLog, channel, IP_WINDOW_MS, memMarker);
   }
@@ -478,6 +504,7 @@ export const onRequest = async (context) => {
     sent: true,
     channel,
     simulated: sendResult.simulated === true,
+    ...(demoOnly ? { demoOnly: true } : {}),
     url: safeUrl,
     ...(channel === 'sms' ? { segments: sendResult.segments ?? 1, gsm7: sendResult.gsm7 === true } : {}),
   });
