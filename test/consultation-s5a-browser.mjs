@@ -423,7 +423,7 @@ try {
   await signin.waitForFunction(() => document.getElementById('lab-save-status')?.dataset?.state === 'saved');
   await signin.waitForFunction(() => /Créatinine/.test(document.getElementById('labs-list')?.textContent ?? ''));
 
-  assert.equal((await signin.locator('#ai-panel-title').innerText()).trim(), 'Suggestion IA (pharmacien)');
+  assert.equal((await signin.locator('#ai-panel-title').innerText()).trim(), 'Synthèse IA');
   await signin.locator('#pharm-capture-dropzone').waitFor({ state: 'visible' });
   await signin.locator('#pharmacist-reanalyze-btn').waitFor({ state: 'visible' });
   await signin.locator('#ai-decision-card').waitFor({ state: 'visible' });

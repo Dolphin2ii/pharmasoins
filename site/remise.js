@@ -1,5 +1,5 @@
 import { handoffCopy } from '/consultation-handoff-copy.js';
-import { drawHandoff, handoffFetch } from '/consultation-handoff.js?v=20261225-fr1';
+import { drawHandoff, handoffFetch } from '/consultation-handoff.js?v=20261228-w5';
 import { renderAddenda, renderAnswers } from '/consultation-display.js';
 import { followupCopy, followupDate, followupUrl, preferredFollowupLocale, statusLabel } from '/consultation-followup-copy.js';
 import { AI_CLIENT_TIMEOUT_MS, fetchAiWithTimeout, resolveAiApiUrl } from '/relay/v1/ai-endpoint.js';
@@ -922,7 +922,7 @@ async function openLocalReceipt(localId) {
     const [{ deleteLocalHandoff, getLocalHandoff }, { qrMatrixAuto }, { downloadQrPng }] = await Promise.all([
       import('/consultation-local.js'),
       import('/relay/v1/qr.js'),
-      import('/consultation-handoff.js?v=20261225-fr1'),
+      import('/consultation-handoff.js?v=20261228-w5'),
     ]);
     if (nav !== navigation) return;
     const entry = getLocalHandoff(localId);

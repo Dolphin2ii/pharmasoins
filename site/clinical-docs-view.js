@@ -148,7 +148,7 @@ export function mountClinicalDocsModal(dialogEl, options = {}) {
     // Compact collapsible local identity / pharmacist bar (auto-filled, editable in 1 click)
     const idDetails = el('details', 'cdoc-id-details');
     idDetails.id = 'cdoc-id-details';
-    const idSummary = el('summary', 'small cdoc-id-summary', 'Patient & pharmacien (impression locale)');
+    const idSummary = el('summary', 'small cdoc-id-summary', 'Patient et pharmacien');
     idSummary.id = 'cdoc-id-summary';
     const idGrid = el('div', 'cdoc-id-grid');
     const mkInput = (id, labelFr, placeholder = '', maxLength = 120, labelEn = '') => {
@@ -212,13 +212,13 @@ export function mountClinicalDocsModal(dialogEl, options = {}) {
     const replyCheck = el('input', '');
     replyCheck.type = 'checkbox';
     replyCheck.id = 'cdoc-md-reply-box';
-    replyCheckLbl.append(replyCheck, el('span', '', 'Inclure bloc réponse médecin (Approuvé / Modifié / Refusé)'));
+    replyCheckLbl.append(replyCheck, el('span', '', 'Bloc réponse médecin'));
     const art265Lbl = el('label', 'inline-check small');
     const art265Check = el('input', '');
     art265Check.type = 'checkbox';
     art265Check.id = 'cdoc-md-log-art265';
     art265Check.checked = true;
-    art265Lbl.append(art265Check, el('span', '', 'Consigner au registre (art. 265)'));
+    art265Lbl.append(art265Check, el('span', '', 'Consigner au registre'));
     docChecksRow.append(replyCheckLbl, art265Lbl);
 
     const docActions = el('div', 'actions cdoc-actions');
@@ -303,7 +303,7 @@ export function mountClinicalDocsModal(dialogEl, options = {}) {
     const labOtherIn = mkInput('cdoc-lab-other', 'Autres analyses / Précisions de prélèvement', 'ex. Vitamine D, PSA, site anatomique…', 220);
 
     const labActions = el('div', 'actions cdoc-actions');
-    const labPrintBtn = el('button', 'primary', 'Imprimer / PDF (Requête)');
+    const labPrintBtn = el('button', 'primary', 'Imprimer / PDF');
     labPrintBtn.type = 'button';
     labPrintBtn.id = 'cdoc-lab-print';
     const labCopyBtn = el('button', 'secondary', 'Copier la liste');
@@ -383,7 +383,7 @@ export function mountClinicalDocsModal(dialogEl, options = {}) {
       btn.textContent = en ? btn.dataset.labelEn : btn.dataset.labelFr;
     }
     const idSum = q('cdoc-id-summary');
-    if (idSum) idSum.textContent = en ? 'Patient & pharmacist (local print only)' : 'Patient & pharmacien (impression locale)';
+    if (idSum) idSum.textContent = en ? 'Patient & pharmacist' : 'Patient et pharmacien';
     for (const c of dialogEl.querySelectorAll('#cdoc-doc-types .chip')) {
       const def = DOCTOR_NOTICE_TYPES.find((t) => t.id === c.dataset.noticeType);
       if (def) c.textContent = en ? def.labelEn : def.labelFr;

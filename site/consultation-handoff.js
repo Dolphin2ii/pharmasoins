@@ -176,8 +176,8 @@ const RECEIPT_EXTRA = {
     directSentHeading: 'Demande transmise directement à la pharmacie',
     directSentNote: 'Votre dossier confidentiel a été transmis à {pharmacy}.',
     directSentCode: 'Référence : {code}',
-    backupQrShow: 'Afficher le code QR de secours',
-    backupQrHide: 'Masquer le code QR de secours',
+    backupQrShow: 'Afficher le code QR',
+    backupQrHide: 'Masquer le code QR',
     pinQrHeading: 'Présentez ce code QR et le code d’accès au comptoir',
     vaultQrHeading: 'Présentez ce code QR au comptoir',
     pinQrExpiry: 'Le code d’accès est valide 7 jours et doit être conservé séparément de l’image.',
@@ -191,8 +191,8 @@ const RECEIPT_EXTRA = {
     directSentHeading: 'Request sent directly to your pharmacy',
     directSentNote: 'Your confidential dossier was delivered to {pharmacy}.',
     directSentCode: 'Reference: {code}',
-    backupQrShow: 'Show backup QR code',
-    backupQrHide: 'Hide backup QR code',
+    backupQrShow: 'Show QR code',
+    backupQrHide: 'Hide QR code',
     pinQrHeading: 'Present this QR code and the access code at the counter',
     vaultQrHeading: 'Present this QR code at the counter',
     pinQrExpiry: 'The access code is valid for 7 days and must be kept separately from the image.',
@@ -206,8 +206,8 @@ const RECEIPT_EXTRA = {
     directSentHeading: 'Yêu cầu đã được gửi trực tiếp đến nhà thuốc',
     directSentNote: 'Hồ sơ bảo mật của bạn đã được chuyển đến {pharmacy}.',
     directSentCode: 'Mã tham chiếu: {code}',
-    backupQrShow: 'Hiện mã QR dự phòng',
-    backupQrHide: 'Ẩn mã QR dự phòng',
+    backupQrShow: 'Hiện mã QR',
+    backupQrHide: 'Ẩn mã QR',
     pinQrHeading: 'Xuất trình mã QR và mã truy cập này tại quầy',
     vaultQrHeading: 'Xuất trình mã QR này tại quầy',
     pinQrExpiry: 'Mã truy cập có hiệu lực 7 ngày và phải được giữ riêng khỏi hình ảnh.',
@@ -221,8 +221,8 @@ const RECEIPT_EXTRA = {
     directSentHeading: 'Solicitud enviada directamente a la farmacia',
     directSentNote: 'Su expediente confidencial se ha enviado a {pharmacy}.',
     directSentCode: 'Referencia: {code}',
-    backupQrShow: 'Mostrar el código QR de respaldo',
-    backupQrHide: 'Ocultar el código QR de respaldo',
+    backupQrShow: 'Mostrar el código QR',
+    backupQrHide: 'Ocultar el código QR',
     pinQrHeading: 'Presente este código QR y el código de acceso en el mostrador',
     vaultQrHeading: 'Presente este código QR en el mostrador',
     pinQrExpiry: 'El código de acceso es válido durante 7 días y debe conservarse por separado de la imagen.',
@@ -236,8 +236,8 @@ const RECEIPT_EXTRA = {
     directSentHeading: 'Το αίτημα στάλθηκε απευθείας στο φαρμακείο',
     directSentNote: 'Ο εμπιστευτικός σας φάκελος διαβιβάστηκε στο {pharmacy}.',
     directSentCode: 'Αναφορά: {code}',
-    backupQrShow: 'Εμφάνιση εφεδρικού κωδικού QR',
-    backupQrHide: 'Απόκρυψη εφεδρικού κωδικού QR',
+    backupQrShow: 'Εμφάνιση κωδικού QR',
+    backupQrHide: 'Απόκρυψη κωδικού QR',
     pinQrHeading: 'Παρουσιάστε αυτόν τον κωδικό QR και τον κωδικό πρόσβασης στο ταμείο',
     vaultQrHeading: 'Παρουσιάστε αυτόν τον κωδικό QR στο ταμείο',
     pinQrExpiry: 'Ο κωδικός πρόσβασης ισχύει για 7 ημέρες και πρέπει να φυλάσσεται χωριστά από την εικόνα.',
@@ -251,8 +251,8 @@ const RECEIPT_EXTRA = {
     directSentHeading: 'Richiesta inviata direttamente alla farmacia',
     directSentNote: 'Il suo fascicolo riservato è stato trasmesso a {pharmacy}.',
     directSentCode: 'Riferimento: {code}',
-    backupQrShow: 'Mostra il codice QR di riserva',
-    backupQrHide: 'Nascondi il codice QR di riserva',
+    backupQrShow: 'Mostra il codice QR',
+    backupQrHide: 'Nascondi il codice QR',
     pinQrHeading: 'Presenti questo codice QR e il codice di accesso al banco',
     vaultQrHeading: 'Presenti questo codice QR al banco',
     pinQrExpiry: 'Il codice di accesso è valido 7 giorni e deve essere conservato separatamente dall’immagine.',
@@ -266,8 +266,8 @@ const RECEIPT_EXTRA = {
     directSentHeading: '请求已直接发送至药房',
     directSentNote: '您的保密档案已发送至 {pharmacy}。',
     directSentCode: '参考编号：{code}',
-    backupQrShow: '显示备用二维码',
-    backupQrHide: '隐藏备用二维码',
+    backupQrShow: '显示二维码',
+    backupQrHide: '隐藏二维码',
     pinQrHeading: '请在柜台出示此二维码和访问码',
     vaultQrHeading: '请在柜台出示此二维码',
     pinQrExpiry: '访问码有效期为 7 天，请与图片分开保存。',
@@ -281,8 +281,8 @@ const RECEIPT_EXTRA = {
     directSentHeading: '請求已直接傳送至藥局',
     directSentNote: '您的機密檔案已傳送至 {pharmacy}。',
     directSentCode: '參考編號：{code}',
-    backupQrShow: '顯示備用 QR 碼',
-    backupQrHide: '隱藏備用 QR 碼',
+    backupQrShow: '顯示 QR 碼',
+    backupQrHide: '隱藏 QR 碼',
     pinQrHeading: '請在櫃台出示此 QR 碼和存取碼',
     vaultQrHeading: '請在櫃台出示此 QR 碼',
     pinQrExpiry: '存取碼有效期為 7 天，請與圖片分開保存。',
@@ -436,7 +436,10 @@ export function drawPharmasoinsMark(pen, x, y, size) {
 export function drawHandoff(canvas, rows, { withLogo = true, targetPx = 340 } = {}) {
   if (!canvas || !Array.isArray(rows) || rows.length === 0) return;
   const size = rows.length;
-  const scale = Math.max(2, Math.floor(targetPx / (size + 8)));
+  // Dense encrypted patient QRs (V12-V40, >65 modules) need >=3px modules so 2D pharmacy counter
+  // scanners resolve every module cleanly on phone screens.
+  const minScale = size > 65 ? 3 : 2;
+  const scale = Math.max(minScale, Math.floor(targetPx / (size + 8)));
   const innerPx = size * scale;
   canvas.width = (size + 8) * scale;
   canvas.height = canvas.width;

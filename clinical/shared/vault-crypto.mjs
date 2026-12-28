@@ -3153,9 +3153,9 @@ export function extractQrPayload(text) {
     if (found) return found;
   } catch { /* ignore non-URL */ }
   // Recover payloads from USB HID barcode wedges with mismatched keyboard layouts (e.g. Windows fr-CA `É`/`é`) or Caps Lock.
-  const directToken = value.match(/(?:^|[^A-Za-z0-9_-])(PS(?:Q1|V1))(?::|%3[Aa])([A-Za-z0-9_-]{16,})(?=$|[\s&#])/);
+  const directToken = value.match(/(?:^|[^A-Za-z0-9_-])(PS(?:Q1|V1))(?::|%3[Aa]|[Éé])([A-Za-z0-9_-]{16,})(?=$|[\s&#/é])/);
   if (directToken) return `${directToken[1]}:${directToken[2]}`;
-  const capsToken = value.match(/(?:^|[^A-Za-z0-9_-])(ps(?:q1|v1))(?::|%3[Aa])([A-Za-z0-9_-]{16,})(?=$|[\s&#])/);
+  const capsToken = value.match(/(?:^|[^A-Za-z0-9_-])(ps(?:q1|v1))(?::|%3[Aa]|[Éé])([A-Za-z0-9_-]{16,})(?=$|[\s&#/é])/);
   if (capsToken) return `${capsToken[1].toUpperCase()}:${swapAsciiCase(capsToken[2])}`;
   const relayMatch = value.match(/(?:^|[^A-Za-z0-9_-])(?:r|case|R|CASE)=([a-fA-F0-9]{64})(?=$|[\s&#])/);
   if (relayMatch) return relayMatch[1].toLowerCase();

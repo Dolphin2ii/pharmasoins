@@ -1,4 +1,4 @@
-import { handoffFetch } from '/consultation-handoff.js?v=20261225-fr1';
+import { handoffFetch } from '/consultation-handoff.js?v=20261228-w5';
 import { clearDraft, deleteLocalHandoff, readContact, readDraft, readLocalHandoffs } from '/consultation-local.js';
 import { followupCopy, followupDate, followupUrl, preferredFollowupLocale, statusLabel } from '/consultation-followup-copy.js';
 

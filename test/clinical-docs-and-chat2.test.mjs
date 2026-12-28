@@ -26,6 +26,7 @@ import {
   PharmacyVault,
   computeChatUnreadSummary,
 } from '../site/pharmacy-vault.js';
+import { assistConsultation } from '../clinical/shared/ai-workflow-assist.mjs';
 
 test('clinical-docs catalog integrity (departments, 38 tests, 13 quick panels, 6 notice types)', () => {
   assert.equal(LAB_DEPARTMENTS.length, 6);
@@ -302,4 +303,60 @@ test('CSP & Trusted-Types static safety on new/updated UI modules', async () => 
     assert.equal(/\.style\.cssText\b/.test(src), false, `style.cssText found in ${fp}`);
     assert.equal(/\beval\s*\(/.test(src), false, `eval found in ${fp}`);
   }
+});
+
+test('assistConsultation mode clinical-doc refines doctor, lab, and patient tabs via zero-PII CQL proxy', async () => {
+  const seenPrompts = [];
+  const fakeFetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    seenPrompts.push(body);
+    const sys = body.messages?.[0]?.content || '';
+    const json = sys.includes('testIds')
+      ? { testIds: ['CREAT', 'IONO'], fasting: false, trough: false, urgent: false, indication: 'Suivi périndopril', otherTests: '' }
+      : (sys.includes('noticeType')
+        ? { subject: 'Prolongation — Périndopril 4 mg', body: 'Prolongation de 30 jours effectuée en attente du rendez-vous médical.', followUp: 'Contrôle TA dans 14 j.' }
+        : { summary: 'Votre pharmacien a renouvelé votre médicament.', howToTake: '• 1 comprimé le matin', whatToExpect: 'Surveillez votre pression.', redFlags: 'Étourdissements graves : 911 ou Info-Santé 811.' });
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      json: async () => ({
+        model: 'Digby-Dart-1',
+        choices: [{ message: { content: JSON.stringify(json) } }],
+        usage: { prompt_tokens: 50, completion_tokens: 40 },
+      }),
+    };
+  };
+  const env = { CQL_API_KEY: 'cql-test-key' };
+
+  for (const tab of ['patient', 'doctor', 'lab']) {
+    const res = await assistConsultation({
+      mode: 'clinical-doc',
+      tab,
+      locale: 'fr',
+      context: {
+        reason: 'Toux sèche / suivi HTA — contacter Jean Tremblay 514-555-0199 NAM TREJ80010112',
+        note: 'Périndopril 4 mg die',
+        noticeType: 'prolongation',
+      },
+    }, { env, fetchImpl: fakeFetch });
+    assert.equal(res.ok, true, `clinical-doc failed for tab=${tab}`);
+    assert.equal(res.tab, tab);
+    assert.ok(res.data && typeof res.data === 'object');
+    assert.ok(typeof res.rawText === 'string' && res.rawText.startsWith('{'));
+  }
+  // Verify PII was scrubbed from outbound user prompt before sending to CQL.
+  const combinedOutbound = seenPrompts.map((p) => JSON.stringify(p.messages)).join('\n');
+  assert.doesNotMatch(combinedOutbound, /514-555-0199|TREJ80010112/);
+
+  // FR-CA USB HID barcode wedge recovery on PSV1 and PSQ1 QR payloads.
+  const sampleToken = 'AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_';
+  assert.equal(
+    vaultCrypto.extractQrPayload(`https:éépharmasoins.caéremise/v=PSV1É${sampleToken}`),
+    `PSV1:${sampleToken}`,
+  );
+  assert.equal(
+    vaultCrypto.extractQrPayload(`https:éépharmasoins.caéremise/q=PSQ1É${sampleToken}`),
+    `PSQ1:${sampleToken}`,
+  );
 });

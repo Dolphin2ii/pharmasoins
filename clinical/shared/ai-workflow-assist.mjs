@@ -26,6 +26,7 @@ import {
 } from './aqpp-claimability-data.mjs';
 import { SUPPORTED_LOCALES, translateProtocolQaItem } from './cou-questions-i18n.mjs';
 import { fetchClinicalKnowledgeContext } from './dkg-rag.mjs';
+import { buildClinicalDocAiInstruction } from './clinical-docs.mjs';
 
 export { parseClinicalTextOffline, sanitizeImages };
 
@@ -2330,6 +2331,116 @@ export async function ingestClinicalData(input = {}, { env = null, reasoningMode
   };
 }
 
+const VALID_CLINICAL_DOC_TABS = new Set(['doctor', 'lab', 'patient']);
+
+/**
+ * Zero-PII clinical document refinement for /api/ai/assist (mode: 'clinical-doc').
+ * Supports Avis médecin ('doctor'), Requête labo ('lab'), and Plan d'action patient ('patient').
+ */
+export async function generateClinicalDocDraft(input = {}, { env = null, reasoningMode = 'auto', fetchImpl = fetch } = {}) {
+  const tab = String(input?.tab ?? '').trim().toLowerCase();
+  if (!VALID_CLINICAL_DOC_TABS.has(tab)) {
+    return { ok: false, code: 'body-invalid', message: 'Invalid clinical document tab.' };
+  }
+  const locale = String(input?.locale ?? 'fr').trim().toLowerCase().startsWith('en') ? 'en' : 'fr';
+  const bannedTokens = extractBannedTokens(input);
+  const rawCtx = isObj(input?.context) ? input.context : {};
+  const scrubField = (val, maxLen = 1200) => {
+    const s = String(val ?? '').trim();
+    return s ? scrubTextForAi(s, maxLen, bannedTokens) : '';
+  };
+  const safeContext = {
+    source: scrubField(rawCtx.source || 'consultation', 40),
+    act: scrubField(rawCtx.act, 120),
+    category: scrubField(rawCtx.category, 60),
+    outcome: scrubField(rawCtx.outcome, 120),
+    urgency: scrubField(rawCtx.urgency, 40),
+    reason: scrubField(rawCtx.reason, 400),
+    note: scrubField(rawCtx.note, 2000),
+    origNote: scrubField(rawCtx.origNote, 1200),
+    assessment: scrubField(rawCtx.assessment, 1600),
+    medications: scrubField(rawCtx.medications, 800),
+    nextDueOn: scrubField(rawCtx.nextDueOn, 32),
+    nextNote: scrubField(rawCtx.nextNote, 400),
+    ...(tab === 'doctor' ? { noticeType: scrubField(rawCtx.noticeType || 'opinion', 40) } : {}),
+  };
+
+  const systemInstruction = buildClinicalDocAiInstruction(tab, locale);
+  const aiRes = await invokeClinicalAi({
+    env,
+    task: 'clinical-doc',
+    reasoningEffort: reasoningMode === 'high' ? 'medium' : 'low',
+    thinkingLevel: 'LOW',
+    fetchImpl,
+    maxTokens: 1536,
+    messages: [
+      { role: 'system', content: systemInstruction },
+      { role: 'user', content: JSON.stringify(safeContext) },
+    ],
+  });
+
+  if (aiRes?.aiUnavailable) {
+    return {
+      ok: false,
+      tab,
+      ...aiUnavailableField(aiRes),
+      source: 'protocol-local',
+      model: 'protocol-qc-v1',
+      aiMeta: localAiMeta(null, aiRes?.aiMeta),
+    };
+  }
+
+  const aiData = aiRes?.data && isObj(aiRes.data) ? aiRes.data : null;
+  if (!aiData) {
+    return {
+      ok: true,
+      tab,
+      data: null,
+      rawText: '',
+      source: 'protocol-local',
+      model: 'protocol-qc-v1',
+      aiMeta: localAiMeta(null, aiRes?.aiMeta),
+      privacyNotice: AI_PRIVACY_NOTICE,
+    };
+  }
+
+  let cleaned = null;
+  if (tab === 'lab') {
+    cleaned = {
+      testIds: Array.isArray(aiData.testIds) ? aiData.testIds.map((id) => String(id ?? '').trim()).filter(Boolean).slice(0, 12) : [],
+      fasting: Boolean(aiData.fasting),
+      trough: Boolean(aiData.trough),
+      urgent: Boolean(aiData.urgent),
+      indication: scrubField(aiData.indication, 300),
+      otherTests: scrubField(aiData.otherTests, 240),
+    };
+  } else if (tab === 'doctor') {
+    cleaned = {
+      subject: scrubField(aiData.subject, 180),
+      body: scrubField(aiData.body, 2400),
+      followUp: scrubField(aiData.followUp, 260),
+    };
+  } else {
+    cleaned = {
+      summary: scrubField(aiData.summary, 800),
+      howToTake: scrubField(aiData.howToTake, 1200),
+      whatToExpect: scrubField(aiData.whatToExpect, 800),
+      redFlags: scrubField(aiData.redFlags, 800),
+    };
+  }
+
+  return {
+    ok: true,
+    tab,
+    data: cleaned,
+    rawText: JSON.stringify(cleaned),
+    source: aiRes.source,
+    model: aiRes.model,
+    aiMeta: aiRes.aiMeta,
+    privacyNotice: AI_PRIVACY_NOTICE,
+  };
+}
+
 /**
  * Unified zero-PII clinical assist dispatcher for /api/ai/assist and pharmacy-ai-assist.
  */
@@ -2342,5 +2453,6 @@ export async function assistConsultation(input = {}, opts = {}) {
   if (mode === 'documentation') return generateDocumentationDraft(input, opts);
   if (mode === 'followup') return generateFollowUpSuggestion(input, opts);
   if (mode === 'translate-summary') return translateClinicalSummary(input, opts);
+  if (mode === 'clinical-doc') return generateClinicalDocDraft(input, opts);
   return { ok: false, code: 'mode-invalid', message: 'Unsupported AI assist mode.' };
 }

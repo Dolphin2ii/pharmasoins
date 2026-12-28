@@ -10,8 +10,8 @@
   <meta name="description" content="Guide RPRP Pharmasoins : logiciel libre sans intermédiaire (connexion directe CQL / Telnyx ou auto-hébergement) et obligations Loi 25 / LRSSS des pharmacies.">
   <link rel="canonical" href="https://pharmasoins.ca/contrat-art77">
   <title>Guide RPRP — Modèle sans intermédiaire (connexion directe et auto-hébergement) — Pharmasoins</title>
-  <link rel="stylesheet" href="/tokens.css?v=20261228-w4">
-  <link rel="stylesheet" href="/intake.css?v=20261228-w4">
+  <link rel="stylesheet" href="/tokens.css?v=20261228-w5">
+  <link rel="stylesheet" href="/intake.css?v=20261228-w5">
   <script src="/theme.js?v=20261225-audit1"></script>
 </head>
 <body>
@@ -57,12 +57,12 @@
       <h2 id="art77-direct-contracts">2. Contrats directs à deux parties (Pharmacie ↔ Fournisseur)</h2>
       <p>En mode connexion directe ou auto-hébergé, la pharmacie conclut directement ses ententes de traitement des données (DPA / mandat art. 77 LRSSS et art. 18.3 de la Loi 25) avec chaque fournisseur qu’elle choisit :</p>
       <ul>
-        <li><strong>IA souveraine au Canada — Canada Quant Labs Inc. (CQL) :</strong> portail <a href="https://app.cql.ca" target="_blank" rel="noopener noreferrer">app.cql.ca</a> · politique de confidentialité <a href="https://cql.ca/privacy.html" target="_blank" rel="noopener noreferrer">cql.ca/privacy.html</a> · demande de trousse EFVP/DPA Loi 25 et hébergement dédié en Colombie-Britannique via <!--email_off--><a href="mailto:privacy@cql.ca">privacy@cql.ca</a><!--/email_off--> / <!--email_off--><a href="mailto:paul@cql.ca">paul@cql.ca</a><!--/email_off-->. L’inférence s’exécute directement au Canada (Colombie-Britannique) sans conservation des données.
+        <li><strong>IA souveraine au Canada — Canada Quant Labs Inc. (CQL) :</strong> portail <a href="https://app.cql.ca/account/keys#bc-pinning" target="_blank" rel="noopener noreferrer">app.cql.ca/account/keys#bc-pinning</a> · politique de confidentialité <a href="https://cql.ca/privacy.html" target="_blank" rel="noopener noreferrer">cql.ca/privacy.html</a> · trousse EFVP/DPA Loi 25 via <!--email_off--><a href="mailto:privacy@cql.ca">privacy@cql.ca</a><!--/email_off--> / <!--email_off--><a href="mailto:paul@cql.ca">paul@cql.ca</a><!--/email_off-->. Contrat autonome à deux parties entre la pharmacie et CQL (droit de la Colombie-Britannique avec réserve impérative préservant la Loi 25, la LRSSS et la signature électronique LCCJTI, sans aucune implication de Pharmasoins).
           <ol>
-            <li>Ouvrez le propre compte CQL de la pharmacie sur <a href="https://app.cql.ca" target="_blank" rel="noopener noreferrer">app.cql.ca</a>.</li>
-            <li>Écrivez à <!--email_off--><a href="mailto:privacy@cql.ca">privacy@cql.ca</a><!--/email_off--> (objet exact : <code>Law 25 / LRSSS art. 77 DPA — [Nom légal de la pharmacie]</code>) ou utilisez l’assistant local dans <em>Paramètres → IA clinique</em>.</li>
-            <li>Fournissez les 4 informations de la section 04 (nom légal exact au REQ, adresse officielle, signataire autorisé avec titre, RPRP avec nom et courriel) ainsi que le courriel du compte CQL pour demander l’activation de l’ancrage matériel exclusif en Colombie-Britannique (<code>sovereign_models</code>).</li>
-            <li>Signez l’entente directe à deux parties avec CQL et conservez-la localement dans votre cartable RPRP / EFVP (jamais sur Pharmasoins), puis cliquez sur <strong>Vérifier la connexion Canada (C.-B.)</strong> dans <em>Paramètres → IA clinique</em>.</li>
+            <li>Ouvrez le compte CQL de la pharmacie sur <a href="https://app.cql.ca/account/keys#bc-pinning" target="_blank" rel="noopener noreferrer">app.cql.ca/account/keys#bc-pinning</a>, activez en un clic <strong>Pin all models to CQL-owned BC hardware (fail-closed)</strong> et désactivez les outils Web côté serveur (<code>web_search</code>, <code>web_fetch</code>, <code>web_research</code>) sur la clé API de la pharmacie.</li>
+            <li>Écrivez à <!--email_off--><a href="mailto:privacy@cql.ca">privacy@cql.ca</a><!--/email_off--> (objet exact : <code>Law 25 / LRSSS art. 77 DPA — [Nom légal de la pharmacie]</code>) ou utilisez l’assistant local dans <em>Paramètres → IA clinique</em> avec les 4 informations de la section 04 (nom légal exact au REQ, adresse officielle, signataire autorisé avec titre, RPRP avec nom et courriel) et le courriel du compte CQL afin de recevoir le PDF pré-rempli prêt à signer et de faire confirmer l’ancrage C.-B. (<code>sovereign_models</code>).</li>
+            <li>En un seul retour, CQL envoie le PDF prêt à signer (sans portail tiers) : le pharmacien propriétaire vérifie et signe la page 5, retourne le PDF par courriel à <!--email_off--><a href="mailto:privacy@cql.ca">privacy@cql.ca</a><!--/email_off--> pour contresignature, puis archive la copie contresignée et la trousse EFVP dans son cartable RPRP privé (jamais sur Pharmasoins).</li>
+            <li>Collez votre clé dans <em>Paramètres → IA clinique</em> puis cliquez sur <strong>Vérifier la connexion</strong> pour valider <code>GET /v1/auth/key</code> (<code>sovereign_models</code>, 0 jeton) et les en-têtes <code>CA-BC</code> / <code>cql-hardware</code>.</li>
           </ol>
         </li>
         <li><strong>IA locale (optionnelle, 100 % hors ligne) :</strong> Ollama ou LM Studio sur l’ordinateur ou le serveur interne de la pharmacie — aucune transmission externe ni traitement hors Québec.</li>
@@ -102,6 +102,6 @@
 
   </main>
   <footer class="footer"><span class="footer-brand">Pharmasoins <span>· Québec</span></span><a href="/">Accueil</a><a href="/#a-propos">À propos</a><a href="/documents">Documents</a><a href="/faq">FAQ</a><a href="/documents#confidentialite">Confidentialité</a><a href="/conditions">Conditions</a><a href="https://github.com/pharmasoins/pharmasoins" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://www.facebook.com/profile.php?id=61597707914292" target="_blank" rel="noopener noreferrer">Facebook</a><span><strong data-i18n="footerRprpTitle">Responsable de la protection des renseignements personnels (RPRP) — Pharmacien</strong> · <!--email_off--><a href="mailto:confidentialite@pharmasoins.ca">confidentialite@pharmasoins.ca</a><!--/email_off--> · <a href="https://github.com/pharmasoins/pharmasoins/blob/main/docs/adoption-loi25-pharmacie.md" target="_blank" rel="noopener noreferrer" data-i18n="footerRprpLaw25">Loi 25 — adoption en pharmacie</a> · <a href="https://github.com/pharmasoins/pharmasoins/blob/main/docs/vendor-efvp-checklist.md" target="_blank" rel="noopener noreferrer" data-i18n="footerRprpEfvp">EFVP — liste des fournisseurs</a> · <a href="https://github.com/pharmasoins/pharmasoins/blob/main/docs/incident-response.md" target="_blank" rel="noopener noreferrer" data-i18n="footerRprpIncident">Guide — incidents de confidentialité</a></span></footer>
-  <script type="module" src="/site-lang.js?v=20261226-p13"></script>
+  <script type="module" src="/site-lang.js?v=20261228-w5"></script>
 </body>
 </html>

@@ -329,6 +329,11 @@ try {
       aiInsideMain: Boolean(mainCol && aiPanel && mainCol.contains(aiPanel)),
       progRightOfMain: Boolean(progRect && mainRect && progRect.left >= mainRect.right - 2),
       activeRowHeight: activeRow ? activeRow.getBoundingClientRect().height : -1,
+      splitQueueLeftOfDetail: (() => {
+        const listRect = document.getElementById('case-list')?.getBoundingClientRect();
+        const detailRect = document.getElementById('case-detail')?.getBoundingClientRect();
+        return Boolean(listRect && detailRect && listRect.right <= detailRect.left + 2);
+      })(),
       dupNameHeight: dupSummaryName ? dupSummaryName.getBoundingClientRect().height : -1,
     };
   });
@@ -340,7 +345,10 @@ try {
   assert.equal(layoutCheck.progContainsAi, false);
   assert.equal(layoutCheck.aiInsideMain, true);
   assert.equal(layoutCheck.progRightOfMain, true);
-  assert.ok(layoutCheck.activeRowHeight >= 0 && layoutCheck.activeRowHeight <= 2, `active card row should collapse vertically, got ${layoutCheck.activeRowHeight}`);
+  assert.ok(
+    layoutCheck.splitQueueLeftOfDetail || (layoutCheck.activeRowHeight >= 0 && layoutCheck.activeRowHeight <= 2),
+    `active card should sit in left split rail or collapse when stacked (split=${layoutCheck.splitQueueLeftOfDetail}, h=${layoutCheck.activeRowHeight})`,
+  );
   assert.ok(layoutCheck.dupNameHeight >= 0 && layoutCheck.dupNameHeight <= 2, `duplicate patient name in summary should stay visually collapsed, got ${layoutCheck.dupNameHeight}`);
 
   // Wait for case summary & translation/synthesis banner, verify Section 1 SOAP-S narrative + collapsed raw Q&A,
@@ -478,7 +486,7 @@ try {
   );
 
   // Section 3 (Pharmacist View): side-by-side .pharm-plan-grid on desktop, compact footer bar, zero MCP/DKG/deterministic noise.
-  assert.equal((await staffPage.locator('#ai-panel-title').innerText()).trim(), 'Suggestion IA (pharmacien)');
+  assert.equal((await staffPage.locator('#ai-panel-title').innerText()).trim(), 'Synthèse IA');
   await staffPage.locator('#pharm-capture-dropzone').waitFor({ state: 'visible' });
   const slimBox = await staffPage.locator('#pharm-capture-dropzone').boundingBox();
   assert.ok(slimBox && slimBox.height <= 56, `expected compact capture bar <= 56px, got ${slimBox?.height}`);

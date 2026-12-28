@@ -1,4 +1,4 @@
-import { downloadQrPng, drawHandoff, handoffFetch } from '/consultation-handoff.js?v=20261225-fr1';
+import { downloadQrPng, drawHandoff, handoffFetch } from '/consultation-handoff.js?v=20261228-w5';
 import { LAB_PANELS, computeDashboardMetrics, calculateAge, buildZeroPiiAiBrief, formatZeroPiiAiBriefText, buildLocalPharmacyCopy, buildPharmacistNoteCopy, inferRelevantCalculators, parseWeightInput, parseHeightInput, formatWeightDual, formatHeightDual, isValidIsoDate } from '/relay/v1/clinical-metrics.js';
 import { deriveRamq } from '/relay/v1/ramq.js';
 import { formatLiveRamq, formatLivePhone, attachLiveFormatter } from '/relay/v1/input-format.js?v=20261216-ios1';
@@ -41,7 +41,7 @@ import {
   testLocalByokConnection,
   validateSmsRelayUrl,
   validateTelnyxRelayUrl,
-} from '/relay/v1/byok-client.js?v=20261226-cql1';
+} from '/relay/v1/byok-client.js?v=20261228-w5';
 import {
   TORONTO,
   closed,
@@ -433,6 +433,26 @@ const INFO_TIPS = Object.freeze({
   'law25-resp': {
     fr: 'La pharmacie demeure responsable de son dossier partagé local, de ses sauvegardes, de ses accès d’équipe et des ententes directes signées avec ses fournisseurs externes (ex. CQL Canada ou service SMS choisi). Pharmasoins n’est pas certifié par Santé Québec.',
     en: 'Your pharmacy remains responsible for its shared local folder, backups, team access, and direct agreements signed with external providers (e.g., CQL Canada or your chosen SMS service). Pharmasoins is not certified by Santé Québec.',
+  },
+  'ai-cql-privacy': {
+    fr: 'Avant chaque envoi, les identifiants restent sur votre poste, l’âge est arrondi par tranches de 5 ans et un filtre automatique nettoie le texte. Révisez toujours le texte libre. Les captures d’écran ne sont pas nettoyées automatiquement.',
+    en: 'Before each call, direct identifiers stay on your device, age is rounded to a 5-year band, and a client filter scrubs the text. Always review free text. Screenshots are not scrubbed automatically.',
+  },
+  'ai-cql-dpa': {
+    fr: 'Contrat autonome à deux parties entre votre pharmacie et Canada Quant Labs Inc. (paiement à l’usage, sans abonnement mensuel obligatoire). Envoyez vos 4 informations section 04 à privacy@cql.ca : CQL retourne un PDF prêt à signer (page 5), sans portail tiers, à archiver dans votre cartable EFVP.',
+    en: 'Standalone two-party contract between your pharmacy and Canada Quant Labs Inc. (pay-as-you-go, no monthly minimum). Send your 4 Section 04 items to privacy@cql.ca: CQL replies with a ready-to-sign PDF (Page 5) to archive in your EFVP binder.',
+  },
+  'ai-cql-pinning': {
+    fr: 'Sur app.cql.ca/account/keys#bc-pinning, activez « Pin all models to CQL-owned BC hardware (fail-closed) » et désactivez les outils Web côté serveur (web_search, web_fetch, web_research) sur la clé API. Le bouton Vérifier teste d’abord GET /v1/auth/key (0 jeton) puis les en-têtes CA-BC / cql-hardware.',
+    en: 'At app.cql.ca/account/keys#bc-pinning, enable "Pin all models to CQL-owned BC hardware (fail-closed)" and disable per-key web tools (web_search, web_fetch, web_research). Verify checks GET /v1/auth/key first (0 tokens) then live CA-BC / cql-hardware headers.',
+  },
+  'ai-cql-key': {
+    fr: 'Votre clé CQL est chiffrée localement dans votre dossier pharmacie (PharmacyVault) et envoyée directement de votre navigateur à direct.api.cql.ca, jamais à Pharmasoins.',
+    en: 'Your CQL key is encrypted locally in PharmacyVault and sent directly from your browser to direct.api.cql.ca, never to Pharmasoins.',
+  },
+  'ai-local-cors': {
+    fr: 'Connexion directe du navigateur vers votre ordinateur ou serveur interne, sans passer par nos serveurs ni par Internet. Avec Ollama, définissez OLLAMA_ORIGINS=https://pharmasoins.ca puis redémarrez-le.',
+    en: 'Direct browser connection to your local computer or internal server, with no transit through Pharmasoins or the internet. For Ollama, set OLLAMA_ORIGINS=https://pharmasoins.ca and restart.',
   },
 });
 
@@ -2771,6 +2791,30 @@ async function invokeClinicalDocAi({ tab, systemInstruction, context }) {
     }
     return null;
   }
+  // Mode 1 (public CQL proxy via Montreal ca-montreal-1): strictly de-identified clinical-doc refinement.
+  const piiCheck = checkPublicModePiiGuard({ safeExtra: scrubbedCtx });
+  if (!piiCheck.allowed) return null;
+  if (typeof fetch !== 'function') return null;
+  try {
+    const resp = await fetchAiWithTimeout('/api/ai/assist', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...getAiReasoningHeaders() },
+      cache: 'no-store',
+      body: JSON.stringify({
+        mode: 'clinical-doc',
+        tab,
+        locale: isDashEn() ? 'en' : 'fr',
+        context: scrubbedCtx,
+      }),
+    }, { timeoutMs: AI_CLIENT_TIMEOUT_MS });
+    if (resp.ok) {
+      const reply = await resp.json().catch(() => null);
+      if (reply?.data && typeof reply.data === 'object') return JSON.stringify(reply.data);
+      if (typeof reply?.rawText === 'string' && reply.rawText.trim()) return reply.rawText;
+    }
+  } catch {
+    // Graceful fallback to deterministic draft in clinical-docs-view.js
+  }
   return null;
 }
 
@@ -2780,7 +2824,7 @@ async function ensureClinicalDocsMounted() {
   if (!dialogEl || typeof globalThis.location?.protocol !== 'string' || !globalThis.location.protocol.startsWith('http')) {
     return null;
   }
-  if (!clinicalDocsModulePromise) clinicalDocsModulePromise = import('/clinical-docs-view.js?v=20261226-p14');
+  if (!clinicalDocsModulePromise) clinicalDocsModulePromise = import('/clinical-docs-view.js?v=20261228-w5');
   const mod = await clinicalDocsModulePromise;
   if (!clinicalDocsController && mod?.mountClinicalDocsModal) {
     clinicalDocsController = mod.mountClinicalDocsModal(dialogEl, {
@@ -9285,11 +9329,17 @@ function renderAiAnalysis(analysis, caseId = selected) {
     const sourceBadge = $('ai-source-badge');
     if (isLocalFallback) {
       sourceBadge.textContent = '';
+      sourceBadge.title = '';
       sourceBadge.hidden = true;
     } else {
-      const mod = aiMeta?.modelDisplay || AI_MANAGED_MODEL_LABEL;
-      const prov = aiMeta?.providerLabel || AI_MANAGED_PROVIDER_LABEL;
-      sourceBadge.textContent = `${mod} · ${prov}`;
+      const rawMod = String(aiMeta?.modelDisplay || AI_MANAGED_MODEL_LABEL);
+      const rawProv = String(aiMeta?.providerLabel || AI_MANAGED_PROVIDER_LABEL);
+      const shortMod = rawMod.replace(/\s*\([^)]*\)\s*/g, '').trim() || rawMod;
+      const shortProv = /cql/i.test(rawProv)
+        ? 'CQL Canada'
+        : (/ollama|lm studio|local/i.test(rawProv) ? (isDashEn() ? 'Local AI' : 'IA locale') : rawProv.replace(/\s*\([^)]*\)\s*/g, '').trim());
+      sourceBadge.textContent = shortProv ? `${shortMod} · ${shortProv}` : shortMod;
+      sourceBadge.title = `${rawMod} · ${rawProv}`;
       sourceBadge.hidden = false;
     }
   }
@@ -10512,9 +10562,9 @@ function extractClaimRefInput(raw) {
     const found = fromParams(parsed.hash) || fromParams(parsed.search);
     if (found) return found;
   } catch { /* ignore non-URL */ }
-  const directToken = value.match(/(?:^|[^A-Za-z0-9_-])(PS(?:Q1|V1))(?::|%3[Aa])([A-Za-z0-9_-]{16,})(?=$|[\s&#])/);
+  const directToken = value.match(/(?:^|[^A-Za-z0-9_-])(PS(?:Q1|V1))(?::|%3[Aa]|[Éé])([A-Za-z0-9_-]{16,})(?=$|[\s&#/é])/);
   if (directToken) return `${directToken[1]}:${directToken[2]}`;
-  const capsToken = value.match(/(?:^|[^A-Za-z0-9_-])(ps(?:q1|v1))(?::|%3[Aa])([A-Za-z0-9_-]{16,})(?=$|[\s&#])/);
+  const capsToken = value.match(/(?:^|[^A-Za-z0-9_-])(ps(?:q1|v1))(?::|%3[Aa]|[Éé])([A-Za-z0-9_-]{16,})(?=$|[\s&#/é])/);
   if (capsToken) return `${capsToken[1].toUpperCase()}:${swapClaimCase(capsToken[2])}`;
   const relayMatch = value.match(/(?:^|[^A-Za-z0-9_-])(?:r|case|R|CASE)=([a-fA-F0-9]{64})(?=$|[\s&#])/);
   if (relayMatch) return relayMatch[1].toLowerCase();

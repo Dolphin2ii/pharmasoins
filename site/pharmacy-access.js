@@ -1,4 +1,4 @@
-import { handoffFetch } from '/consultation-handoff.js?v=20261225-fr1';
+import { handoffFetch } from '/consultation-handoff.js?v=20261228-w5';
 
 const id = (name) => document.getElementById(name);
 const claim = new URLSearchParams(location.hash.slice(1)).get('r');

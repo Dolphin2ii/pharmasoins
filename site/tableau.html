@@ -7,9 +7,9 @@
   <title>Tableau de la pharmacie — Pharmasoins</title>
   <link rel="icon" href="/favicon.svg?v=20261204-logo" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="stylesheet" href="/tokens.css?v=20261228-w4">
-  <link rel="stylesheet" href="/intake.css?v=20261228-w4">
-  <link rel="stylesheet" href="/tableau.css?v=20261228-w4">
+  <link rel="stylesheet" href="/tokens.css?v=20261228-w5">
+  <link rel="stylesheet" href="/intake.css?v=20261228-w5">
+  <link rel="stylesheet" href="/tableau.css?v=20261228-w5">
   <link rel="stylesheet" href="/vaccination.css?v=20261228-w4">
   <script src="/theme.js?v=20261225-audit1"></script>
 </head>
@@ -520,6 +520,7 @@
               </div>
             </div>
           </div>
+          <div class="cases-workspace-grid">
           <ul id="case-list" class="list case-list"></ul>
 
           <div id="case-detail" hidden>
@@ -738,7 +739,7 @@
 
                   <section class="ai-clinical-panel" id="ai-clinical-panel" tabindex="-1" aria-labelledby="ai-panel-title">
                     <div class="ai-panel-top">
-                      <h4 id="ai-panel-title">Suggestion IA (pharmacien)</h4>
+                      <h4 id="ai-panel-title">Synthèse IA</h4>
                     </div>
                     <p id="ai-panel-status" class="small muted" role="status" aria-live="polite"></p>
                     <div id="ai-analysis-loading" class="ai-analysis-loading" hidden aria-busy="true">
@@ -758,7 +759,7 @@
 
                     <div id="ai-decision-card" class="ai-decision-card" hidden>
                       <div class="ai-triage-row">
-                        <span id="ai-doc-badge" class="section-role-badge">Aide documentaire (sans triage automatisé)</span>
+                        <span id="ai-doc-badge" class="section-role-badge" title="Aide documentaire uniquement — aucun triage automatisé">Aide documentaire</span>
                         <span id="ai-source-badge" class="section-role-badge" hidden></span>
                       </div>
                       <div class="ai-decision-summary-strip">
@@ -766,7 +767,7 @@
                         <p id="ai-decision-rationale" class="ai-decision-rationale small muted"></p>
                       </div>
                       <div id="ai-redflags-box" class="ai-attention-box ai-redflags-box" hidden>
-                        <h5>Signaux d’alarme déclarés par le patient (urgence : 911 · Info-Santé : 811)</h5>
+                        <h5>Signaux d’alarme · 911 / 811</h5>
                         <ul id="ai-redflags-list"></ul>
                       </div>
                       <div id="ai-attention-box" class="ai-attention-box" hidden>
@@ -790,7 +791,7 @@
                           <button type="button" id="public-mode-setup-btn" class="secondary compact-btn">Activer pour de vrais patients</button>
                         </div>
                         <div class="eval-label-row">
-                          <label for="pharmacist-clarification">Précisions cliniques (DSQ, examens)</label>
+                          <label for="pharmacist-clarification">Précisions cliniques</label>
                           <div class="actions">
                             <button type="button" id="pharmacist-reanalyze-btn" class="primary compact-btn" title="Met à jour la suggestion IA, la facturation, les références, la note clinique et le plan patient avec vos précisions">Actualiser IA</button>
                           </div>
@@ -806,7 +807,7 @@
                         <span id="pharmacist-dictate-status" class="small muted" role="status" aria-live="polite"></span>
                         <div id="pharm-capture-dropzone" class="capture-dropzone capture-dropzone-slim" tabindex="0">
                           <div class="capture-dropzone-row">
-                            <span class="capture-dropzone-label">Captures DSQ / labos <span class="muted">(Ctrl+V)</span></span>
+                            <span class="capture-dropzone-label">Captures DSQ</span>
                             <div class="capture-actions">
                               <button type="button" id="pharm-capture-browse" class="secondary compact-btn">Importer image</button>
                               <button type="button" id="pharm-capture-info-btn" class="capture-info-btn" aria-expanded="false" aria-controls="pharm-capture-info" aria-label="Raccourcis et confidentialité des captures" title="Raccourcis et confidentialité">i</button>
@@ -1024,6 +1025,7 @@
                 </div>
               </aside>
             </div>
+          </div>
           </div>
         </div>
       </section>
@@ -1530,12 +1532,11 @@
         <div class="patients-head-bar">
           <div class="patients-head-title">
             <h2 id="patients-panel-title">Patients</h2>
-            <p class="muted small">Répertoire indexé des dossiers patients et de leurs consultations.</p>
           </div>
           <div class="patients-toolbar">
             <div class="field patients-search-field">
               <label for="patients-search">Rechercher</label>
-              <input id="patients-search" type="search" autocomplete="off" placeholder="Nom, téléphone, RAMQ, dossier PAT-…">
+              <input id="patients-search" type="search" autocomplete="off" placeholder="Nom, téléphone, RAMQ…">
             </div>
             <div class="field">
               <label for="patients-category-filter">Catégorie</label>
@@ -1563,9 +1564,9 @@
             <button type="button" id="patient-dossier-close" class="secondary compact-btn">Fermer</button>
           </div>
           <div id="patient-dossier-rights-actions" class="patient-dossier-rights-bar">
-            <button type="button" id="patient-dossier-export-json" class="secondary compact-btn">Exporter dossier (JSON — Loi 25)</button>
-            <button type="button" id="patient-dossier-print-access" class="secondary compact-btn">Imprimer la fiche d’accès patient (PDF)</button>
-            <button type="button" id="patient-dossier-new-rights-req" class="secondary compact-btn">Enregistrer la demande (30 j)</button>
+            <button type="button" id="patient-dossier-export-json" class="secondary compact-btn">Exporter JSON</button>
+            <button type="button" id="patient-dossier-print-access" class="secondary compact-btn">Imprimer la fiche</button>
+            <button type="button" id="patient-dossier-new-rights-req" class="secondary compact-btn">Demande d’accès</button>
           </div>
           <p id="patient-dossier-rights-status" class="status small" role="status" aria-live="polite"></p>
           <h4>Consultations et suivis</h4>
@@ -1961,16 +1962,16 @@
               </div>
               <div class="ai-mode-switch" role="radiogroup" aria-label="Mode d’intelligence artificielle">
                 <button type="button" id="ai-mode-cql" class="chip ai-mode-card" role="radio" aria-checked="true">
-                  <span id="ai-mode-cql-title" class="ai-mode-card-title">IA hébergée au Canada</span>
-                  <span id="ai-mode-cql-desc" class="ai-mode-card-desc">Mode démo gratuit (sans nom de patient) ou compte CQL de la pharmacie</span>
+                  <span id="ai-mode-cql-title" class="ai-mode-card-title">CQL Canada</span>
+                  <span id="ai-mode-cql-desc" class="ai-mode-card-desc">Mode démo gratuit ou compte direct de la pharmacie</span>
                 </button>
                 <button type="button" id="ai-mode-self-hosted" class="chip ai-mode-card" role="radio" aria-checked="false">
-                  <span id="ai-mode-self-hosted-title" class="ai-mode-card-title">IA sur cet ordinateur / serveur</span>
-                  <span id="ai-mode-self-hosted-desc" class="ai-mode-card-desc">Ollama ou LM Studio, 100 % hors ligne depuis ce navigateur</span>
+                  <span id="ai-mode-self-hosted-title" class="ai-mode-card-title">IA locale</span>
+                  <span id="ai-mode-self-hosted-desc" class="ai-mode-card-desc">Ollama ou LM Studio, hors ligne</span>
                 </button>
                 <button type="button" id="ai-mode-disabled" class="chip ai-mode-card" role="radio" aria-checked="false">
                   <span id="ai-mode-disabled-title" class="ai-mode-card-title">Sans IA externe</span>
-                  <span id="ai-mode-disabled-desc" class="ai-mode-card-desc">Protocoles cliniques locaux hors ligne seulement</span>
+                  <span id="ai-mode-disabled-desc" class="ai-mode-card-desc">Protocoles locaux seulement</span>
                 </button>
               </div>
 
@@ -1979,117 +1980,120 @@
                   <div class="ai-engine-header-row">
                     <div class="ai-engine-title-wrap">
                       <span class="ai-engine-badge-dot" aria-hidden="true"></span>
-                      <p id="ai-active-engine-summary"><strong>Mode démo gratuit (Canada)</strong> · sans noms · aucune conservation</p>
+                      <p id="ai-active-engine-summary"><strong>Mode démo · CQL Canada</strong> · sans noms · aucune conservation</p>
+                      <button type="button" class="info-tip-btn" data-info-tip="ai-cql-privacy" aria-expanded="false" aria-label="Détails de confidentialité IA">i</button>
                     </div>
                     <ul id="ai-privacy-pills" class="ai-privacy-pills" aria-label="Garanties de confidentialité">
-                      <li id="ai-pill-region" class="ai-privacy-pill is-safe">Canada uniquement</li>
+                      <li id="ai-pill-region" class="ai-privacy-pill is-safe">Colombie-Britannique</li>
                       <li id="ai-pill-stateless" class="ai-privacy-pill is-safe">Aucune conservation</li>
-                      <li id="ai-pill-depersonalized" class="ai-privacy-pill is-safe">Identifiants retirés avant envoi</li>
-                      <li id="ai-pill-images" class="ai-privacy-pill is-neutral">Photos désactivées par défaut</li>
+                      <li id="ai-pill-depersonalized" class="ai-privacy-pill is-safe">Sans identifiants</li>
+                      <li id="ai-pill-images" class="ai-privacy-pill is-neutral">Photos désactivées</li>
                     </ul>
                   </div>
                   <div id="ai-routing-grid" class="ai-routing-grid">
                     <div id="ai-primary-card" class="ai-route-card is-primary">
                       <div class="ai-route-card-head">
-                        <span class="ai-route-eyebrow">Moteur principal (rapide et adaptatif)</span>
+                        <span class="ai-route-eyebrow">Quotidien</span>
                         <span id="ai-primary-status-badge" class="ai-route-badge is-active">Actif</span>
                       </div>
-                      <p id="ai-primary-model" class="ai-route-model"><strong>CQL Canada — Mode quotidien</strong></p>
-                      <p id="ai-primary-details" class="muted small">Questions, rédaction et analyse clinique au quotidien · Traitement au Canada, sans conservation.</p>
+                      <p id="ai-primary-model" class="ai-route-model"><strong>Digby-Dart-1 · CQL</strong></p>
+                      <p id="ai-primary-details" class="muted small">Questions, rédaction et analyse clinique.</p>
                     </div>
                     <div id="ai-deep-card" class="ai-route-card is-deep">
                       <div class="ai-route-card-head">
-                        <span class="ai-route-eyebrow">Mode Approfondi (sur demande)</span>
-                        <span id="ai-deep-status-badge" class="ai-route-badge is-standby">Optionnel</span>
+                        <span class="ai-route-eyebrow">Approfondi</span>
+                        <span id="ai-deep-status-badge" class="ai-route-badge is-standby">Sur demande</span>
                       </div>
-                      <p id="ai-deep-model" class="ai-route-model"><strong>CQL Canada — Analyse approfondie</strong></p>
-                      <p id="ai-deep-details" class="muted small">Activé uniquement lorsque vous choisissez le mode « Approfondi » · Aucune sauvegarde des textes ni recherche Web.</p>
+                      <p id="ai-deep-model" class="ai-route-model"><strong>DeepSeek-V4.1-Flash · CQL</strong></p>
+                      <p id="ai-deep-details" class="muted small">Utilisé uniquement en mode Approfondi.</p>
                     </div>
                   </div>
                   <details id="ai-engine-details" class="settings-sub-details">
-                    <summary class="small">Détails techniques et protection des données</summary>
-                    <p id="ai-privacy-stance" class="muted small">Avant chaque envoi, les identifiants du patient restent sur votre poste, l’âge est arrondi par tranches de 5 ans et un filtre automatique nettoie le texte — révisez toujours le texte libre. Les captures d’écran ne sont pas nettoyées automatiquement.</p>
-                    <p id="ai-pool-status" class="muted small">Modèles épinglés CQL Canada (Colombie-Britannique, sans conservation) : Digby-Dart-1 · Approfondi : DeepSeek-V4.1-Flash-1214 · Protocoles cliniques disponibles hors ligne.</p>
+                    <summary class="small">Détails techniques</summary>
+                    <p id="ai-privacy-stance" class="muted small">Les identifiants restent sur votre poste, l’âge est arrondi par tranches de 5 ans et un filtre nettoie le texte — révisez toujours le texte libre. Les captures d’écran ne sont pas nettoyées automatiquement.</p>
+                    <p id="ai-pool-status" class="muted small">Modèles épinglés CQL C.-B. sans conservation : Digby-Dart-1 et DeepSeek-V4.1-Flash-1214. Protocoles cliniques disponibles hors ligne.</p>
                   </details>
                 </div>
 
                 <div id="byok-cql-card" class="byok-subpanel ai-cql-setup-card">
                   <div class="byok-subpanel-head">
-                    <h4 id="byok-cql-heading">Compte CQL Canada de votre pharmacie</h4>
+                    <h4 id="byok-cql-heading">Compte CQL de votre pharmacie</h4>
                     <span id="byok-cql-summary-badge" class="ai-route-badge is-standby">Mode démo</span>
                   </div>
                   <div class="cql-mandatory-step">
                     <div class="cql-helper-head">
-                      <p id="byok-cql-dpa-title" class="small"><strong>Étape 1 : Assistant CQL et entente directe (Loi 25 / LRSSS)</strong></p>
-                      <a id="byok-cql-owner-sheet-link" class="secondary compact-btn" href="/fiche-proprietaire" target="_blank" rel="noopener noreferrer">Imprimer la fiche propriétaire (1 page)</a>
+                      <p id="byok-cql-dpa-title" class="small"><strong>Étape 1 : Entente directe Loi 25 / LRSSS</strong> <button type="button" class="info-tip-btn" data-info-tip="ai-cql-dpa" aria-expanded="false" aria-label="Détails sur l’entente directe CQL">i</button></p>
+                      <a id="byok-cql-owner-sheet-link" class="secondary compact-btn" href="/fiche-proprietaire" target="_blank" rel="noopener noreferrer">Fiche propriétaire</a>
                     </div>
-                    <p id="byok-cql-dpa-note" class="hint small">Pour utiliser CQL avec de vrais dossiers patients, la pharmacie conclut une entente écrite directe avec Canada Quant Labs (paiement à l’usage, sans abonnement mensuel obligatoire ; voir les tarifs et crédits de bienvenue en vigueur sur <a href="https://cql.ca" target="_blank" rel="noopener noreferrer">cql.ca</a>).</p>
+                    <p id="byok-cql-dpa-note" class="hint small">Un seul courriel à <code>privacy@cql.ca</code> suffit pour recevoir le PDF prêt à signer (page 5) sur <a href="https://cql.ca" target="_blank" rel="noopener noreferrer">cql.ca</a>.</p>
                     <p id="cql-helper-privacy-badge" class="cql-helper-privacy-badge small" role="note">Ces infos restent dans votre navigateur et ne sont jamais envoyées à Pharmasoins.</p>
                     <div id="cql-onboarding-helper-fields" class="cql-helper-grid">
                       <label class="field">
-                        <span id="cql-helper-legal-label">Nom légal exact de la pharmacie (tel qu’au REQ)</span>
-                        <input id="cql-helper-legal-name" type="text" maxlength="160" autocomplete="off" placeholder="ex. Pharmacie Uniprix Jean-Talon inc.">
+                        <span id="cql-helper-legal-label">Nom légal de la pharmacie</span>
+                        <input id="cql-helper-legal-name" type="text" maxlength="160" autocomplete="off" placeholder="ex. Pharmacie Exemple inc.">
                       </label>
                       <label class="field">
-                        <span id="cql-helper-address-label">Adresse officielle de la pharmacie</span>
-                        <input id="cql-helper-address" type="text" maxlength="220" autocomplete="off" placeholder="ex. 1234 rue Jean-Talon Est, Montréal (QC) H2R 1W8">
+                        <span id="cql-helper-address-label">Adresse officielle</span>
+                        <input id="cql-helper-address" type="text" maxlength="220" autocomplete="off" placeholder="ex. 1234 rue Exemple, Montréal, QC">
                       </label>
                       <label class="field">
-                        <span id="cql-helper-signatory-label">Signataire autorisé(e) (nom et titre)</span>
-                        <input id="cql-helper-signatory" type="text" maxlength="140" autocomplete="off" placeholder="ex. Dre Marie Tremblay, pharmacienne propriétaire">
+                        <span id="cql-helper-signatory-label">Signataire autorisé</span>
+                        <input id="cql-helper-signatory" type="text" maxlength="140" autocomplete="off" placeholder="ex. Dre Marie Tremblay, propriétaire">
                       </label>
                       <label class="field">
-                        <span id="cql-helper-rprp-label">RPRP (nom et courriel)</span>
-                        <input id="cql-helper-rprp" type="text" maxlength="180" autocomplete="off" placeholder="ex. Dre Marie Tremblay (rprp@pharmacie.ca)">
+                        <span id="cql-helper-rprp-label">RPRP</span>
+                        <input id="cql-helper-rprp" type="text" maxlength="180" autocomplete="off" placeholder="ex. Dre Marie Tremblay, rprp@pharmacie.example">
                       </label>
                       <label class="field cql-helper-span-full">
-                        <span id="cql-helper-account-email-label">Courriel du compte CQL de la pharmacie (facultatif)</span>
-                        <input id="cql-helper-account-email" type="email" maxlength="254" autocomplete="off" placeholder="ex. pharmacie@gmail.com">
+                        <span id="cql-helper-account-email-label">Courriel du compte CQL</span>
+                        <input id="cql-helper-account-email" type="email" maxlength="254" autocomplete="off" placeholder="facultatif">
                       </label>
                     </div>
                     <div class="cql-email-groups">
                       <div class="cql-email-group">
-                        <span id="cql-owner-group-title" class="cql-email-group-title small"><strong>Courriel A : Demander l’accord du propriétaire</strong></span>
+                        <span id="cql-owner-group-title" class="cql-email-group-title small"><strong>Courriel A : Accord du propriétaire</strong></span>
                         <div class="actions">
-                          <button type="button" id="cql-owner-copy-btn" class="primary compact-btn">Copier le courriel complet</button>
-                          <button type="button" id="cql-owner-gmail-btn" class="secondary compact-btn">Ouvrir dans Gmail (web)</button>
-                          <button type="button" id="cql-owner-mailto-btn" class="ghost compact-btn">Ouvrir dans mon logiciel courriel</button>
+                          <button type="button" id="cql-owner-copy-btn" class="primary compact-btn">Copier</button>
+                          <button type="button" id="cql-owner-gmail-btn" class="secondary compact-btn">Gmail</button>
+                          <button type="button" id="cql-owner-mailto-btn" class="ghost compact-btn">Messagerie locale</button>
                         </div>
                       </div>
                       <div class="cql-email-group">
-                        <span id="cql-dpa-group-title" class="cql-email-group-title small"><strong>Courriel B : Demander l’entente à CQL (privacy@cql.ca)</strong></span>
+                        <span id="cql-dpa-group-title" class="cql-email-group-title small"><strong>Courriel B : Demander le PDF à CQL</strong></span>
                         <div class="actions">
-                          <button type="button" id="byok-cql-copy-btn" class="primary compact-btn">Copier le courriel complet</button>
-                          <button type="button" id="cql-dpa-gmail-btn" class="secondary compact-btn">Ouvrir dans Gmail (web)</button>
-                          <button type="button" id="byok-cql-prefill-btn" class="ghost compact-btn">Ouvrir dans mon logiciel courriel</button>
+                          <button type="button" id="byok-cql-copy-btn" class="primary compact-btn">Copier</button>
+                          <button type="button" id="cql-dpa-gmail-btn" class="secondary compact-btn">Gmail</button>
+                          <button type="button" id="byok-cql-prefill-btn" class="ghost compact-btn">Messagerie locale</button>
                         </div>
                       </div>
                     </div>
                     <p id="cql-helper-email-status" class="status small" role="status" aria-live="polite"></p>
-                    <label id="byok-cql-dpa-wrap" class="inline-check small cql-dpa-check-row"><input type="checkbox" id="byok-cql-dpa-signed"> <span id="byok-cql-dpa-label">J’ai reçu et signé l’entente de confidentialité directe avec CQL Canada (hébergement en Colombie-Britannique activé).</span></label>
+                    <label id="byok-cql-dpa-wrap" class="inline-check small cql-dpa-check-row"><input type="checkbox" id="byok-cql-dpa-signed"> <span id="byok-cql-dpa-label">Entente directe signée avec CQL et archivée dans notre cartable EFVP.</span></label>
                   </div>
                   <div class="cql-key-step">
-                    <p id="byok-cql-key-title" class="small"><strong>Étape 2 : Clé d’accès CQL et vérification Canada (C.-B.)</strong></p>
-                    <label class="inline-check small"><input type="checkbox" id="byok-cql-enabled"> <span>Utiliser le compte CQL de la pharmacie pour les appels IA</span></label>
-                    <label class="field"><span>Clé d’accès CQL (confidentielle, jamais transmise à Pharmasoins)</span><input id="byok-cql-key" type="password" autocomplete="off" spellcheck="false" placeholder="cql-..."></label>
+                    <div class="cql-helper-head">
+                      <p id="byok-cql-key-title" class="small"><strong>Étape 2 : Épinglage C.-B. et clé CQL</strong> <button type="button" class="info-tip-btn" data-info-tip="ai-cql-pinning" aria-expanded="false" aria-label="Instructions d’épinglage C.-B. et outils Web">i</button></p>
+                      <a id="byok-cql-bc-pinning-link" class="secondary compact-btn" href="https://app.cql.ca/account/keys#bc-pinning" target="_blank" rel="noopener noreferrer">Ouvrir l’épinglage C.-B. sur CQL</a>
+                    </div>
+                    <p id="byok-cql-bc-pinning-note" class="hint small">Sur <a href="https://app.cql.ca/account/keys#bc-pinning" target="_blank" rel="noopener noreferrer">app.cql.ca/account/keys#bc-pinning</a>, activez l’épinglage matériel en Colombie-Britannique, désactivez les outils Web (<code>web_search</code>, <code>web_fetch</code>, <code>web_research</code>) sur la clé, puis collez-la ci-dessous.</p>
+                    <label class="inline-check small"><input type="checkbox" id="byok-cql-enabled"> <span>Utiliser le compte CQL de la pharmacie</span></label>
+                    <label class="field"><span>Clé d’accès CQL <button type="button" class="info-tip-btn" data-info-tip="ai-cql-key" aria-expanded="false" aria-label="Stockage de la clé CQL">i</button></span><input id="byok-cql-key" type="password" autocomplete="off" spellcheck="false" placeholder="cql-..."></label>
                     <div class="actions">
-                      <button type="button" id="byok-cql-save-btn" class="primary compact-btn">Enregistrer la clé CQL</button>
+                      <button type="button" id="byok-cql-save-btn" class="primary compact-btn">Enregistrer la clé</button>
                       <button type="button" id="byok-cql-test-btn" class="secondary compact-btn">Vérifier la connexion Canada (C.-B.)</button>
                     </div>
                   </div>
                   <p id="byok-cql-status" class="status small" role="status" aria-live="polite"></p>
                   <details class="byok-advanced-details">
-                    <summary class="small">Options techniques avancées et liens CQL</summary>
+                    <summary class="small">Options avancées</summary>
                     <div class="byok-advanced-body">
-                      <p class="small byok-links"><strong>Liens utiles :</strong> <a href="https://app.cql.ca" target="_blank" rel="noopener noreferrer">Portail CQL</a> · <a href="https://cql.ca/privacy.html" target="_blank" rel="noopener noreferrer">Confidentialité</a> · <!--email_off--><a href="mailto:privacy@cql.ca">privacy@cql.ca</a><!--/email_off--> / <!--email_off--><a href="mailto:paul@cql.ca">paul@cql.ca</a><!--/email_off--></p>
+                      <p class="small byok-links"><strong>Liens CQL :</strong> <a href="https://app.cql.ca/account/keys#bc-pinning" target="_blank" rel="noopener noreferrer">Épinglage C.-B. &amp; clés</a> · <a href="https://cql.ca/privacy.html" target="_blank" rel="noopener noreferrer">Confidentialité</a> · <!--email_off--><a href="mailto:privacy@cql.ca">privacy@cql.ca</a><!--/email_off--> / <!--email_off--><a href="mailto:paul@cql.ca">paul@cql.ca</a><!--/email_off--></p>
                       <label class="field"><span>Adresse du serveur CQL</span><input id="byok-cql-endpoint" type="url" autocomplete="off" spellcheck="false" value="https://direct.api.cql.ca/v1" readonly></label>
-                      <label class="inline-check small"><input type="checkbox" id="byok-cql-custom-endpoint-toggle"> <span>Utiliser une autre adresse (auto-hébergement)</span></label>
-                      <p class="hint small">Pour votre sécurité, seuls les serveurs autorisés fonctionnent directement depuis pharmasoins.ca. Pour utiliser un autre serveur externe, vous devez héberger vous-même le site.</p>
+                      <label class="inline-check small"><input type="checkbox" id="byok-cql-custom-endpoint-toggle"> <span>Autre adresse auto-hébergée</span></label>
                       <div class="two-columns">
-                        <label class="field"><span>Code d’isolation privé de la pharmacie</span><input id="byok-cql-salt" type="text" autocomplete="off" spellcheck="false" readonly placeholder="Généré automatiquement"></label>
+                        <label class="field"><span>Code d’isolation du cache</span><input id="byok-cql-salt" type="text" autocomplete="off" spellcheck="false" readonly placeholder="Généré automatiquement"></label>
                         <div class="field byok-inline-btn-wrap">
-                          <span class="small muted">Sépare la mémoire temporaire de votre pharmacie de celle des autres, sans donnée personnelle.</span>
-                          <button type="button" id="byok-cql-salt-regen" class="secondary compact-btn">Générer un nouveau code</button>
+                          <button type="button" id="byok-cql-salt-regen" class="secondary compact-btn">Régénérer</button>
                         </div>
                       </div>
                     </div>
@@ -2098,17 +2102,17 @@
               </div>
 
               <div id="ai-self-hosted-fields" class="ai-self-hosted-fields" hidden>
-                <p id="ai-self-hosted-cors-hint" class="hint small">Connexion directe depuis ce navigateur vers votre ordinateur ou serveur interne, sans passer par nos serveurs ni par Internet. Avec Ollama, autorisez <code>pharmasoins.ca</code> dans ses réglages (<code>OLLAMA_ORIGINS=https://pharmasoins.ca</code>) puis redémarrez-le.</p>
+                <p id="ai-self-hosted-cors-hint" class="hint small">Connexion directe vers votre poste local. Avec Ollama, définissez <code>OLLAMA_ORIGINS=https://pharmasoins.ca</code>. <button type="button" class="info-tip-btn" data-info-tip="ai-local-cors" aria-expanded="false" aria-label="Détails sur l’IA locale">i</button></p>
                 <div class="field ai-self-hosted-url-row">
                   <label for="ai-self-hosted-url">Adresse du serveur local</label>
                   <div class="ai-self-hosted-url-input">
                     <input id="ai-self-hosted-url" type="url" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:11434/v1">
-                    <span id="ai-self-hosted-badge" class="ai-endpoint-badge" data-tier="local" role="status" aria-live="polite">Sur cet ordinateur</span>
+                    <span id="ai-self-hosted-badge" class="ai-endpoint-badge" data-tier="local" role="status" aria-live="polite">Local</span>
                   </div>
                 </div>
                 <div class="two-columns">
                   <div class="field">
-                    <label for="ai-self-hosted-model">Nom du modèle</label>
+                    <label for="ai-self-hosted-model">Modèle</label>
                     <div class="ai-model-detect-row">
                       <input id="ai-self-hosted-model" type="text" list="byok-local-models-list" autocomplete="off" spellcheck="false" placeholder="llama3.2">
                       <button type="button" id="byok-local-fetch-models-btn" class="secondary compact-btn">Détecter</button>
@@ -2116,8 +2120,8 @@
                     <datalist id="byok-local-models-list"></datalist>
                   </div>
                   <div class="field">
-                    <label for="ai-self-hosted-key">Clé d’accès facultative (effacée au verrouillage)</label>
-                    <input id="ai-self-hosted-key" type="password" autocomplete="off" spellcheck="false" placeholder="Optionnelle — effacée au verrouillage">
+                    <label for="ai-self-hosted-key">Clé facultative</label>
+                    <input id="ai-self-hosted-key" type="password" autocomplete="off" spellcheck="false" placeholder="Effacée au verrouillage">
                   </div>
                 </div>
                 <div id="ai-self-hosted-dpa-wrap" class="field ai-dpa-wrap" hidden>
@@ -3756,13 +3760,17 @@
         </div>
 
         <div id="wiz-ai-cql-panel" class="wiz-inline-card" hidden>
-          <p id="wiz-cql-step1-title" class="small"><strong>1. Entente directe obligatoire (Loi 25 / LRSSS)</strong></p>
+          <p id="wiz-cql-step1-title" class="small"><strong>1. Entente directe Loi 25 / LRSSS</strong></p>
           <div class="actions">
-            <button type="button" id="prod-cql-draft-email-btn" class="primary compact-btn">Envoyer la demande à CQL</button>
+            <button type="button" id="prod-cql-draft-email-btn" class="primary compact-btn">Demander le PDF à CQL</button>
             <button type="button" id="prod-cql-copy-req-btn" class="secondary compact-btn">Copier</button>
           </div>
-          <label class="inline-check small"><input type="checkbox" id="wiz-cql-dpa-signed"> <span id="wiz-cql-dpa-label">J’ai reçu et signé l’entente directe avec CQL Canada.</span></label>
-          <p id="wiz-cql-step2-title" class="small"><strong>2. Clé d’accès CQL</strong></p>
+          <label class="inline-check small"><input type="checkbox" id="wiz-cql-dpa-signed"> <span id="wiz-cql-dpa-label">Entente directe signée avec CQL.</span></label>
+          <div class="cql-helper-head">
+            <p id="wiz-cql-step2-title" class="small"><strong>2. Épinglage C.-B. et clé CQL</strong></p>
+            <a id="wiz-cql-bc-pinning-link" class="secondary compact-btn" href="https://app.cql.ca/account/keys#bc-pinning" target="_blank" rel="noopener noreferrer">Ouvrir l’épinglage C.-B.</a>
+          </div>
+          <p id="wiz-cql-bc-pinning-note" class="hint small">Activez l’épinglage matériel en Colombie-Britannique et désactivez les outils Web (<code>web_search</code>, <code>web_fetch</code>, <code>web_research</code>) sur votre clé.</p>
           <div class="wiz-inline-row">
             <label class="field wiz-inline-grow"><span id="wiz-cql-key-label">Clé CQL</span><input id="wiz-cql-key" type="password" autocomplete="off" spellcheck="false" placeholder="cql-..."></label>
             <button type="button" id="wiz-cql-test-btn" class="secondary compact-btn">Tester</button>
@@ -3908,7 +3916,7 @@
 
   <div id="info-tip-popover" class="info-tip-popover" role="tooltip" hidden></div>
 
-  <script type="module" src="/tableau.js?v=20261228-w4"></script>
-  <script type="module" src="/site-lang.js?v=20261226-p13"></script>
+  <script type="module" src="/tableau.js?v=20261228-w5"></script>
+  <script type="module" src="/site-lang.js?v=20261228-w5"></script>
 </body>
 </html>

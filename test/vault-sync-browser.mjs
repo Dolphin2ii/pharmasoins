@@ -797,7 +797,7 @@ try {
   assert.equal((await ws1.locator('#save-case-note').innerText()).trim(), 'Ajouter');
   await ws1.locator('#pharm-capture-dropzone').waitFor({ state: 'visible' });
   await ws1.locator('#pharmacist-reanalyze-btn').waitFor({ state: 'visible' });
-  assert.equal((await ws1.locator('#ai-panel-title').innerText()).trim(), 'Suggestion IA (pharmacien)');
+  assert.equal((await ws1.locator('#ai-panel-title').innerText()).trim(), 'Synthèse IA');
   assert.doesNotMatch(await ws1.locator('body').innerText(), /Sans PII|IA OpenCode Go|Pharmasoins MCP|DKG clinique|Analyse déterministe sans transmission externe/i);
   await ws1.locator('#section-pharmacist-eval #intervention-block').waitFor({ state: 'visible' });
   assert.equal((await ws1.locator('#intervention-ai-draft-btn').innerText()).trim(), 'Affiner (IA)');

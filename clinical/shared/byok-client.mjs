@@ -711,8 +711,8 @@ export async function callCqlByok({
         error: 'CQL_PROVENANCE_UNVERIFIED',
         provenance,
         message: provenance.headersExposed
-          ? `En-têtes de provenance CQL non conformes (région : ${provenance.region || 'absente'}, classe : ${provenance.capacityClass || 'absente'}). Demandez l’épinglage sovereign_models C.-B. à privacy@cql.ca.`
-          : 'En-têtes de provenance X-CQL-Serving-Region / X-CQL-Capacity-Class absents ou non exposés par CORS. Vérifiez l’épinglage sovereign_models C.-B. auprès de privacy@cql.ca.',
+          ? `En-têtes de provenance CQL non conformes (région : ${provenance.region || 'absente'}, classe : ${provenance.capacityClass || 'absente'}). Activez l’épinglage C.-B. sur app.cql.ca/account/keys#bc-pinning (ou écrivez à privacy@cql.ca si le problème persiste).`
+          : 'En-têtes de provenance X-CQL-Serving-Region / X-CQL-Capacity-Class absents ou non exposés par CORS. Activez l’épinglage C.-B. sur app.cql.ca/account/keys#bc-pinning (ou vérifiez auprès de privacy@cql.ca).',
       };
     }
 
@@ -773,10 +773,161 @@ export async function callCqlByok({
   }
 }
 
+export const CQL_BC_PINNING_URL = 'https://app.cql.ca/account/keys#bc-pinning';
+
+function extractSovereignModelsList(payload) {
+  if (!payload || typeof payload !== 'object') return { present: false, models: [] };
+  const candidates = [
+    payload.sovereign_models,
+    payload.data?.sovereign_models,
+    payload.key?.sovereign_models,
+    payload.account?.sovereign_models,
+  ];
+  for (const cand of candidates) {
+    if (cand === undefined) continue;
+    if (Array.isArray(cand)) {
+      return {
+        present: true,
+        models: cand.map((m) => str(typeof m === 'string' ? m : (m?.id || m?.model || m?.name))).filter(Boolean),
+      };
+    }
+    if (cand && typeof cand === 'object') {
+      const enabled = Object.entries(cand)
+        .filter(([, v]) => Boolean(v))
+        .map(([k]) => str(k))
+        .filter(Boolean);
+      return { present: true, models: enabled };
+    }
+    return { present: true, models: [] };
+  }
+  return { present: false, models: [] };
+}
+
+/**
+ * Zero-token key & BC sovereign_models inspection against GET https://direct.api.cql.ca/v1/auth/key.
+ */
+export async function checkCqlAuthKey(config, { fetchImpl = fetch, timeoutMs = 10_000 } = {}) {
+  const cfg = normalizeByokConfig(config);
+  const endpoint = cfg.cqlCustomEndpointEnabled ? cfg.cqlEndpoint : CQL_BYOK_DEFAULT_ENDPOINT;
+  if (classifyByokEndpoint(endpoint, { allowCustom: cfg.cqlCustomEndpointEnabled }) !== 'cql-direct') {
+    return { skipped: true, ok: true, status: 0, latencyMs: 0, present: false, models: [], missingModels: [] };
+  }
+  if (!cfg.cqlApiKey) {
+    return {
+      skipped: false,
+      ok: false,
+      status: 0,
+      latencyMs: 0,
+      error: 'CQL_KEY_MISSING',
+      present: false,
+      models: [],
+      missingModels: [...CQL_BYOK_PINNED_MODELS],
+    };
+  }
+  const startedAt = Date.now();
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller && timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const response = await fetchImpl(`${endpoint.replace(/\/+$/, '')}/auth/key`, {
+      method: 'GET',
+      headers: { authorization: `Bearer ${cfg.cqlApiKey}` },
+      cache: 'no-store',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      ...(controller ? { signal: controller.signal } : {}),
+    });
+    const latencyMs = Math.max(1, Date.now() - startedAt);
+    const status = Number(response?.status) || 0;
+    if (status === 401 || status === 403) {
+      return {
+        skipped: false,
+        ok: false,
+        status,
+        latencyMs,
+        error: 'CQL_AUTH_ERROR',
+        present: false,
+        models: [],
+        missingModels: [...CQL_BYOK_PINNED_MODELS],
+      };
+    }
+    if (!response?.ok) {
+      // Non-auth unexpected status (e.g. 404/503): let Step B enforce live headers/503 cleanly.
+      return { skipped: true, ok: true, status, latencyMs, present: false, models: [], missingModels: [] };
+    }
+    const body = await response.json().catch(() => null);
+    const { present, models } = extractSovereignModelsList(body);
+    if (!present) {
+      return { skipped: true, ok: true, status, latencyMs, present: false, models: [], missingModels: [] };
+    }
+    const lowerSet = new Set(models.map((m) => m.toLowerCase()));
+    const missingModels = CQL_BYOK_PINNED_MODELS.filter((req) => !lowerSet.has(req.toLowerCase()));
+    return {
+      skipped: false,
+      ok: missingModels.length === 0,
+      status,
+      latencyMs,
+      present: true,
+      models,
+      missingModels,
+      ...(missingModels.length > 0 ? { error: 'CQL_SOVEREIGN_MODELS_UNPINNED' } : {}),
+    };
+  } catch (err) {
+    return {
+      skipped: true,
+      ok: true,
+      status: 0,
+      latencyMs: Math.max(1, Date.now() - startedAt),
+      error: err?.name === 'AbortError' ? 'ABORTED' : 'NETWORK_ERROR',
+      present: false,
+      models: [],
+      missingModels: [],
+    };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 /**
  * Minimal synthetic connection self-test directly against direct.api.cql.ca/v1.
+ * Step A: zero-token GET /v1/auth/key check for sovereign_models BC pinning.
+ * Step B: minimal completion probe confirming live CA-BC & cql-hardware headers.
  */
 export async function testCqlByokConnection(config, { fetchImpl = fetch, timeoutMs = 15_000 } = {}) {
+  const keyCheck = await checkCqlAuthKey(config, { fetchImpl, timeoutMs: Math.min(timeoutMs, 10_000) });
+  if (!keyCheck.skipped && keyCheck.error === 'CQL_AUTH_ERROR') {
+    return {
+      ok: false,
+      pinned: false,
+      tone: 'error',
+      status: keyCheck.status || 401,
+      latencyMs: keyCheck.latencyMs || 0,
+      error: 'CQL_AUTH_ERROR',
+      provenance: null,
+      sovereignUnavailable: false,
+      zeroTokenCheck: true,
+      messageFr: `Clé refusée par CQL (HTTP ${keyCheck.status || '401/403'}). Vérifiez que vous avez copié la clé complète depuis app.cql.ca.`,
+      messageEn: `Key rejected by CQL (HTTP ${keyCheck.status || '401/403'}). Verify that you copied the full key from app.cql.ca.`,
+    };
+  }
+  if (!keyCheck.skipped && keyCheck.error === 'CQL_SOVEREIGN_MODELS_UNPINNED') {
+    return {
+      ok: false,
+      pinned: false,
+      tone: 'warn',
+      unpinnedWarning: true,
+      zeroTokenCheck: true,
+      status: keyCheck.status || 200,
+      latencyMs: keyCheck.latencyMs || 0,
+      error: 'CQL_PROVENANCE_UNVERIFIED',
+      provenance: null,
+      sovereignModels: keyCheck.models,
+      missingModels: keyCheck.missingModels,
+      sovereignUnavailable: false,
+      messageFr: `Épinglage matériel C.-B. (sovereign_models) inactif sur cette clé (0 jeton consommé). Activez « Pin all models to CQL-owned BC hardware (fail-closed) » sur ${CQL_BC_PINNING_URL}, désactivez les outils Web sur la clé, puis relancez le test (ou écrivez à privacy@cql.ca si le problème persiste).`,
+      messageEn: `BC hardware pinning (sovereign_models) is not active on this key (0 tokens spent). Enable "Pin all models to CQL-owned BC hardware (fail-closed)" at ${CQL_BC_PINNING_URL}, disable per-key web tools, and re-test (or email privacy@cql.ca if still unpinned).`,
+    };
+  }
+
   const res = await callCqlByok({
     config,
     messages: [{ role: 'user', content: 'OK' }],
@@ -798,11 +949,12 @@ export async function testCqlByokConnection(config, { fetchImpl = fetch, timeout
       status: res.status,
       latencyMs: res.latencyMs,
       provenance: res.provenance,
+      ...(keyCheck.present ? { sovereignModels: keyCheck.models } : {}),
       messageFr: verified
-        ? `Connexion directe au Canada (C.-B., ${CQL_BYOK_EXPECTED_REGION}) vérifiée : matériel canadien épinglé, aucune donnée conservée (${res.latencyMs} ms).`
+        ? `Connexion directe en Colombie-Britannique (${CQL_BYOK_EXPECTED_REGION}) vérifiée : matériel CQL épinglé, aucune donnée conservée (${res.latencyMs} ms).`
         : `Connecté (serveur personnalisé, ${res.latencyMs} ms) : en-têtes d’épinglage CQL non vérifiés.`,
       messageEn: verified
-        ? `Direct connection to Canada (BC, ${CQL_BYOK_EXPECTED_REGION}) verified: Canadian hardware pinned, zero data retained (${res.latencyMs} ms).`
+        ? `Direct connection to British Columbia (${CQL_BYOK_EXPECTED_REGION}) verified: CQL hardware pinned, zero data retained (${res.latencyMs} ms).`
         : `Connected (custom endpoint, ${res.latencyMs} ms): CQL pinning headers not verified.`,
     };
   }
@@ -818,8 +970,8 @@ export async function testCqlByokConnection(config, { fetchImpl = fetch, timeout
       error: res.error,
       provenance: res.provenance || null,
       sovereignUnavailable: false,
-      messageFr: 'Attention : réponse reçue, mais l’épinglage matériel Canada (C.-B.) n’est pas encore confirmé sur ce compte. Vérifiez auprès de privacy@cql.ca que l’option sovereign_models est activée.',
-      messageEn: 'Warning: response received, but Canadian (BC) hardware pinning is not yet confirmed on this account. Check with privacy@cql.ca that sovereign_models is enabled.',
+      messageFr: `Réponse reçue, mais l’épinglage matériel C.-B. (sovereign_models) n’est pas confirmé. Activez-le en un clic sur ${CQL_BC_PINNING_URL} puis relancez le test (ou écrivez à privacy@cql.ca si le problème persiste).`,
+      messageEn: `Response received, but BC hardware pinning (sovereign_models) is not confirmed. Enable it in one click at ${CQL_BC_PINNING_URL} and re-test (or contact privacy@cql.ca if still unpinned).`,
     };
   }
 
@@ -1665,9 +1817,9 @@ export function buildCqlDpaRequestDraft({
         'Section 04 pharmacy details:',
         ...infoLines,
         '',
-        'In a single turnaround if possible, could you please:',
-        '1. Send the pre-filled single-pharmacy Quebec Law 25 (art. 18.3) / LRSSS (art. 77) DPA and EFVP documentation pack ready for direct signature between our pharmacy and Canada Quant Labs Inc.;',
-        '2. Enable fail-closed British Columbia hardware pinning (sovereign_models, X-CQL-Serving-Region: CA-BC, X-CQL-Capacity-Class: cql-hardware, HTTP 503 with zero third-party spillover) on our pharmacy CQL account for Digby-Dart-1 and DeepSeek-V4.1-Flash-1214;',
+        'In a single reply if possible, could you please:',
+        '1. Send the ready-to-sign pre-filled PDF single-pharmacy Quebec Law 25 (art. 18.3) / LRSSS (art. 77) DPA and EFVP documentation pack (no third-party e-signature portal needed; we will sign Page 5 and return by email for countersignature and private archiving in our EFVP binder);',
+        '2. Confirm that fail-closed British Columbia hardware pinning (sovereign_models, X-CQL-Serving-Region: CA-BC, X-CQL-Capacity-Class: cql-hardware, HTTP 503 with zero third-party spillover) is active on our pharmacy CQL account for Digby-Dart-1 and DeepSeek-V4.1-Flash-1214 (we activated it via https://app.cql.ca/account/keys#bc-pinning and disabled per-key server-side web tools);',
         '3. Confirm zero data retention (no prompt, completion, or reasoning logging and no training) and per-account volatile cache isolation.',
         '',
         'Thank you for your help.',
@@ -1685,9 +1837,9 @@ export function buildCqlDpaRequestDraft({
         'Informations pour la section 04 de l’entente :',
         ...infoLines,
         '',
-        'Avant toute utilisation avec de vrais dossiers patients, pourriez-vous (en un seul envoi si possible) :',
-        '1. Nous transmettre votre entente DPA et votre dossier EFVP conformes à la Loi 25 (art. 18.3) et à la LRSSS (art. 77), pré-remplis et prêts à être signés directement entre notre pharmacie et Canada Quant Labs Inc. ;',
-        '2. Activer l’ancrage matériel exclusif en Colombie-Britannique (sovereign_models, X-CQL-Serving-Region: CA-BC, X-CQL-Capacity-Class: cql-hardware, refus sécuritaire HTTP 503 sans débordement externe) sur le compte CQL de notre pharmacie pour Digby-Dart-1 et DeepSeek-V4.1-Flash-1214 ;',
+        'Avant toute utilisation avec de vrais dossiers patients, pourriez-vous (en un seul retour si possible) :',
+        '1. Nous transmettre le PDF pré-rempli et prêt à signer de l’entente DPA Loi 25 (art. 18.3) / LRSSS (art. 77) ainsi que votre trousse EFVP (sans portail de signature tiers : nous signerons la page 5 et vous la retournerons par courriel pour contresignature et archivage privé dans notre cartable EFVP) ;',
+        '2. Confirmer que l’ancrage matériel exclusif en Colombie-Britannique (sovereign_models, X-CQL-Serving-Region: CA-BC, X-CQL-Capacity-Class: cql-hardware, refus sécuritaire HTTP 503 sans débordement externe) est actif sur le compte CQL de notre pharmacie pour Digby-Dart-1 et DeepSeek-V4.1-Flash-1214 (nous l’avons activé via https://app.cql.ca/account/keys#bc-pinning et désactivé les outils Web sur notre clé) ;',
         '3. Confirmer par écrit l’absence totale de conservation des échanges (aucune journalisation des requêtes, réponses ni raisonnement, aucun entraînement) et l’isolation de la mémoire temporaire par compte.',
         '',
         'Merci pour votre collaboration.',

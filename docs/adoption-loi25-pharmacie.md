@@ -105,7 +105,9 @@ pharmacie; conserver avec les dossiers de gouvernance de la pharmacie.
 
 ### Parcours direct confirmé avec Canada Quant Labs (CQL) en 4 étapes
 
-1. **Ouvrir le compte de la pharmacie** directement sur `https://app.cql.ca`.
+1. **Ouvrir le compte et activer l’épinglage C.-B. en libre-service** sur `https://app.cql.ca/account/keys#bc-pinning` :
+   - activer en un clic **Pin all models to CQL-owned BC hardware (fail-closed)** ;
+   - désactiver les outils Web côté serveur (`web_search`, `web_fetch`, `web_research`) sur la clé API de la pharmacie.
 2. **Écrire à `privacy@cql.ca`** avec l’objet exact :
    `Law 25 / LRSSS art. 77 DPA — [Nom légal de la pharmacie]`
    *(ou utiliser l’assistant local dans **Paramètres → IA clinique** pour générer ce courriel sans envoyer vos informations à Pharmasoins).*
@@ -114,8 +116,8 @@ pharmacie; conserver avec les dossiers de gouvernance de la pharmacie.
    - Adresse officielle enregistrée de la pharmacie ;
    - Signataire autorisé(e) (nom complet et titre) ;
    - Responsable de la protection des renseignements personnels / RPRP (nom complet et courriel) ;
-   - Courriel du compte CQL de la pharmacie (avec demande d’activation de l’épinglage matériel exclusif en Colombie-Britannique `sovereign_models`, refus sécuritaire HTTP 503 sans débordement hors Canada).
-4. **Signer et archiver localement :** signer l’entente à deux parties directement avec CQL, la classer dans le cartable RPRP / EFVP privé de la pharmacie, puis cliquer sur **Vérifier la connexion Canada (C.-B.)** dans **Paramètres → IA clinique** pour confirmer `X-CQL-Serving-Region: CA-BC` et `X-CQL-Capacity-Class: cql-hardware`.
+   - Courriel du compte CQL de la pharmacie (pour obtenir en un seul retour le PDF pré-rempli prêt à signer et faire confirmer l’épinglage matériel exclusif en Colombie-Britannique `sovereign_models`, refus sécuritaire HTTP 503 sans débordement hors Canada).
+4. **Signer en 1 retour PDF et archiver localement :** l’entente directe à deux parties entre la pharmacie et Canada Quant Labs Inc. (contrat autonome régi par le droit de la Colombie-Britannique avec réserve impérative préservant la Loi 25, la LRSSS et la signature électronique LCCJTI, sans aucune implication de Pharmasoins) est transmise en PDF prêt à signer (sans portail tiers). Signer la page 5, retourner le PDF par courriel à `privacy@cql.ca` pour contresignature, archiver la copie contresignée et la trousse EFVP dans le cartable RPRP privé de la pharmacie (avec l’EFVP écrite du RPRP couvrant le traitement hors Québec en C.-B.), puis cliquer sur **Vérifier la connexion** dans **Paramètres → IA clinique** pour confirmer `GET /v1/auth/key` (`sovereign_models`) ainsi que `X-CQL-Serving-Region: CA-BC` et `X-CQL-Capacity-Class: cql-hardware`.
 
 > Pour remettre un résumé simple en 1 page au pharmacien propriétaire, imprimer la page [`/fiche-proprietaire`](https://pharmasoins.ca/fiche-proprietaire).
 

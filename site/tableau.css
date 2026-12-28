@@ -645,16 +645,80 @@ html { scroll-padding-top: 72px; }
   .cases-toolbar { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* Queue cards: urgency color on the left border, compact scannable meta. */
+/* Queue cards: single clean left priority accent + master-detail split when a case is open. */
+.cases-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+  align-items: start;
+}
+#cases-panel.has-open-case .cases-workspace-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 1120px) {
+  #cases-panel.has-open-case .cases-workspace-grid {
+    grid-template-columns: 244px minmax(0, 1fr);
+    gap: 0.85rem;
+  }
+  #cases-panel.has-open-case .case-list {
+    position: sticky;
+    top: 64px;
+    max-height: calc(100vh - 88px);
+    overflow-y: auto;
+    padding-right: 0.25rem;
+  }
+  #cases-panel.has-open-case .case-card-btn {
+    padding: 0.6rem 0.72rem;
+    gap: 0.24rem;
+  }
+  #cases-panel.has-open-case .case-card-name {
+    font-size: 0.92rem;
+  }
+  #cases-panel.has-open-case .case-card-head {
+    gap: 0.3rem;
+  }
+  #cases-panel.has-open-case .case-card-reason {
+    font-size: 0.8rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  #cases-panel.has-open-case .case-card-time {
+    margin-left: 0;
+    font-size: 0.74rem;
+  }
+}
+@media (max-width: 1119px) {
+  #cases-panel.has-open-case .case-list { position: relative; }
+  #cases-panel.has-open-case .case-list li.is-active-row {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+    pointer-events: none;
+  }
+}
 .case-list { gap: 0.5rem; }
-.case-list li { border: 0; padding: 0; background: transparent; }
+.case-list li,
+#case-list > li[data-priority-lane] {
+  border: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+}
 .case-card-btn {
   display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem;
   width: 100%; text-align: left; min-height: 0;
   padding: 0.7rem 0.95rem 0.75rem;
-  border: 1px solid var(--ps-line); border-left: 6px solid var(--ps-blue-600);
-  border-radius: 12px; background: var(--ps-surface); color: var(--ps-ink);
-  transition: border-color 120ms ease, background-color 120ms ease, opacity 120ms ease;
+  border: 1px solid var(--ps-line); border-left: 4px solid var(--ps-blue-600);
+  border-radius: 10px; background: var(--ps-surface); color: var(--ps-ink);
+  transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
 }
 .case-card-btn[data-urgency="urgent"] { border-left-color: var(--ps-danger); }
 .case-card-btn[data-urgency="semi-urgent"] { border-left-color: var(--ps-orange); }
@@ -666,26 +730,12 @@ html { scroll-padding-top: 72px; }
 .case-card-btn.is-active:hover { color: var(--ps-ink); }
 .case-card-btn:hover .case-card-name,
 .case-card-btn.is-active .case-card-name { color: var(--ps-ink); }
-#cases-panel.has-open-case .case-list { position: relative; }
-#cases-panel.has-open-case .case-list li.is-active-row {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
-  pointer-events: none;
-}
-#cases-panel.has-open-case .case-card-btn:not(.is-active) { opacity: 0.76; }
+#cases-panel.has-open-case .case-card-btn:not(.is-active) { opacity: 0.86; }
 #cases-panel.has-open-case .case-card-btn:not(.is-active):hover { opacity: 1; }
 .case-card-btn.is-active {
   background: var(--ps-blue-050);
   border-color: var(--ps-blue-600);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ps-blue-600) 22%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ps-blue-600) 20%, transparent);
 }
 .case-card-open-tag {
   font-size: 0.72rem; font-weight: 700; padding: 0.08rem 0.48rem;
@@ -2870,14 +2920,13 @@ button.btn-assisted-standout {
 }
 .schedule-item[data-priority-lane],
 .case-item[data-priority-lane],
-#case-list > li[data-priority-lane],
 .appointment-item[data-priority-lane] {
-  border-left: 5px solid var(--lane-accent, var(--ps-line));
+  border-left: 4px solid var(--lane-accent, var(--ps-line));
   background: color-mix(in srgb, var(--lane-tint, var(--ps-canvas)) 58%, var(--ps-surface));
 }
 .case-card-btn[data-priority-lane] {
-  border-left: 6px solid var(--lane-accent, var(--ps-line));
-  background: color-mix(in srgb, var(--lane-tint, var(--ps-canvas)) 55%, var(--ps-surface));
+  border-left: 4px solid var(--lane-accent, var(--ps-line));
+  background: color-mix(in srgb, var(--lane-tint, var(--ps-canvas)) 45%, var(--ps-surface));
 }
 .case-card-btn[data-priority-lane]:hover,
 .case-card-btn[data-priority-lane].is-active {

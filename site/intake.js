@@ -15,7 +15,7 @@ import { formatLiveRamq, formatLivePhone, attachLiveFormatter } from '/relay/v1/
 import { enhanceDateInput } from '/date-input.js?v=20261216-ios1';
 import { stripIdentifiersForInference, scrubOutboundText } from '/relay/v1/privacy-pipeline.js';
 import { handoffCopy } from '/consultation-handoff-copy.js';
-import { bindHandoff, closedHandoff, drawHandoff, handoffFetch } from '/consultation-handoff.js?v=20261225-fr1';
+import { bindHandoff, closedHandoff, drawHandoff, handoffFetch } from '/consultation-handoff.js?v=20261228-w5';
 import { clearDraft, readContact, readDraft, saveDraft, saveLocalHandoff } from '/consultation-local.js';
 import { followupCopy, followupDate, statusLabel } from '/consultation-followup-copy.js';
 import { AI_CLIENT_TIMEOUT_MS, fetchAiWithTimeout } from '/relay/v1/ai-endpoint.js';
@@ -249,12 +249,12 @@ for (const [locale, copy] of Object.entries(SLOT_COPY)) Object.assign(STATIC[loc
 
 // Compact identity helpers: date parts, the default "no allergies" choice and the receipt view link.
 const FIELD_UI = {
-  fr: { yearLabel: 'Année', monthLabel: 'Mois', dayLabel: 'Jour', allergyNone: 'Aucune', intoleranceNone: 'Non', yesChoice: 'Oui', finishEditing: 'Terminer', sexRequired: 'Indiquez votre sexe.', sexPlaceholder: 'Choisir', viewRequest: 'Voir ma demande', dueDateRequired: 'Indiquez la date d’accouchement prévue.', weightPlaceholder: 'ex. 72 kg / 160 lb', heightPlaceholder: 'ex. 175 cm / 5\'10"' },
-  en: { yearLabel: 'Year', monthLabel: 'Month', dayLabel: 'Day', allergyNone: 'None', intoleranceNone: 'No', yesChoice: 'Yes', finishEditing: 'Finish', sexRequired: 'Select your sex.', sexPlaceholder: 'Choose', viewRequest: 'View my request', dueDateRequired: 'Enter the expected due date.', weightPlaceholder: 'e.g. 72 kg / 160 lb', heightPlaceholder: 'e.g. 175 cm / 5\'10"' },
-  vi: { yearLabel: 'Năm', monthLabel: 'Tháng', dayLabel: 'Ngày', allergyNone: 'Không có', intoleranceNone: 'Không', yesChoice: 'Có', finishEditing: 'Hoàn tất', sexRequired: 'Chọn giới tính.', sexPlaceholder: 'Chọn', viewRequest: 'Xem yêu cầu của tôi', dueDateRequired: 'Nhập ngày dự sinh.', weightPlaceholder: 'vd. 72 kg / 160 lb', heightPlaceholder: 'vd. 175 cm / 5\'10"' },
-  es: { yearLabel: 'Año', monthLabel: 'Mes', dayLabel: 'Día', allergyNone: 'Ninguna', intoleranceNone: 'No', yesChoice: 'Sí', finishEditing: 'Terminar', sexRequired: 'Indique su sexo.', sexPlaceholder: 'Elegir', viewRequest: 'Ver mi solicitud', dueDateRequired: 'Indique la fecha probable de parto.', weightPlaceholder: 'p. ej. 72 kg / 160 lb', heightPlaceholder: 'p. ej. 175 cm / 5\'10"' },
-  el: { yearLabel: 'Έτος', monthLabel: 'Μήνας', dayLabel: 'Ημέρα', allergyNone: 'Κανένα', intoleranceNone: 'Όχι', yesChoice: 'Ναι', finishEditing: 'Ολοκλήρωση', sexRequired: 'Επιλέξτε φύλο.', sexPlaceholder: 'Επιλογή', viewRequest: 'Προβολή αιτήματος', dueDateRequired: 'Εισαγάγετε την αναμενόμενη ημερομηνία τοκετού.', weightPlaceholder: 'π.χ. 72 kg / 160 lb', heightPlaceholder: 'π.χ. 175 cm / 5\'10"' },
-  it: { yearLabel: 'Anno', monthLabel: 'Mese', dayLabel: 'Giorno', allergyNone: 'Nessuna', intoleranceNone: 'No', yesChoice: 'Sì', finishEditing: 'Termina', sexRequired: 'Indichi il sesso.', sexPlaceholder: 'Scegli', viewRequest: 'Vedi la mia richiesta', dueDateRequired: 'Indichi la data presunta del parto.', weightPlaceholder: 'es. 72 kg / 160 lb', heightPlaceholder: 'es. 175 cm / 5\'10"' },
+  fr: { yearLabel: 'Année', monthLabel: 'Mois', dayLabel: 'Jour', allergyNone: 'Non', intoleranceNone: 'Non', yesChoice: 'Oui', finishEditing: 'Terminer', sexRequired: 'Indiquez votre sexe.', sexPlaceholder: 'Choisir', viewRequest: 'Voir ma demande', dueDateRequired: 'Indiquez la date d’accouchement prévue.', weightPlaceholder: 'ex. 72 kg / 160 lb', heightPlaceholder: 'ex. 175 cm / 5\'10"' },
+  en: { yearLabel: 'Year', monthLabel: 'Month', dayLabel: 'Day', allergyNone: 'No', intoleranceNone: 'No', yesChoice: 'Yes', finishEditing: 'Finish', sexRequired: 'Select your sex.', sexPlaceholder: 'Choose', viewRequest: 'View my request', dueDateRequired: 'Enter the expected due date.', weightPlaceholder: 'e.g. 72 kg / 160 lb', heightPlaceholder: 'e.g. 175 cm / 5\'10"' },
+  vi: { yearLabel: 'Năm', monthLabel: 'Tháng', dayLabel: 'Ngày', allergyNone: 'Không', intoleranceNone: 'Không', yesChoice: 'Có', finishEditing: 'Hoàn tất', sexRequired: 'Chọn giới tính.', sexPlaceholder: 'Chọn', viewRequest: 'Xem yêu cầu của tôi', dueDateRequired: 'Nhập ngày dự sinh.', weightPlaceholder: 'vd. 72 kg / 160 lb', heightPlaceholder: 'vd. 175 cm / 5\'10"' },
+  es: { yearLabel: 'Año', monthLabel: 'Mes', dayLabel: 'Día', allergyNone: 'No', intoleranceNone: 'No', yesChoice: 'Sí', finishEditing: 'Terminar', sexRequired: 'Indique su sexo.', sexPlaceholder: 'Elegir', viewRequest: 'Ver mi solicitud', dueDateRequired: 'Indique la fecha probable de parto.', weightPlaceholder: 'p. ej. 72 kg / 160 lb', heightPlaceholder: 'p. ej. 175 cm / 5\'10"' },
+  el: { yearLabel: 'Έτος', monthLabel: 'Μήνας', dayLabel: 'Ημέρα', allergyNone: 'Όχι', intoleranceNone: 'Όχι', yesChoice: 'Ναι', finishEditing: 'Ολοκλήρωση', sexRequired: 'Επιλέξτε φύλο.', sexPlaceholder: 'Επιλογή', viewRequest: 'Προβολή αιτήματος', dueDateRequired: 'Εισαγάγετε την αναμενόμενη ημερομηνία τοκετού.', weightPlaceholder: 'π.χ. 72 kg / 160 lb', heightPlaceholder: 'π.χ. 175 cm / 5\'10"' },
+  it: { yearLabel: 'Anno', monthLabel: 'Mese', dayLabel: 'Giorno', allergyNone: 'No', intoleranceNone: 'No', yesChoice: 'Sì', finishEditing: 'Termina', sexRequired: 'Indichi il sesso.', sexPlaceholder: 'Scegli', viewRequest: 'Vedi la mia richiesta', dueDateRequired: 'Indichi la data presunta del parto.', weightPlaceholder: 'es. 72 kg / 160 lb', heightPlaceholder: 'es. 175 cm / 5\'10"' },
   'zh-Hans': { yearLabel: '年', monthLabel: '月', dayLabel: '日', allergyNone: '无', intoleranceNone: '无', yesChoice: '是', finishEditing: '完成', sexRequired: '请选择性别。', sexPlaceholder: '选择', viewRequest: '查看我的请求', dueDateRequired: '请输入预产期。', weightPlaceholder: '例如 72 kg / 160 lb', heightPlaceholder: '例如 175 cm / 5\'10"' },
   'zh-Hant': { yearLabel: '年', monthLabel: '月', dayLabel: '日', allergyNone: '無', intoleranceNone: '無', yesChoice: '是', finishEditing: '完成', sexRequired: '請選擇性別。', sexPlaceholder: '選擇', viewRequest: '查看我的請求', dueDateRequired: '請輸入預產期。', weightPlaceholder: '例如 72 kg / 160 lb', heightPlaceholder: '例如 175 cm / 5\'10"' },
 };
@@ -1961,7 +1961,16 @@ function buildToggleControl({ idPrefix, field, value, onInput }) {
       button.setAttribute('aria-pressed', button.dataset.value === current ? 'true' : 'false');
     }
   };
-  for (const option of field.values ?? []) {
+  const rawOptions = Array.isArray(field.values) ? field.values : [];
+  // Keep Health toggles (allergies, intolerances, pregnancy, breastfeeding) consistently Non | Oui.
+  const orderedOptions = (field.id === 'pregnant' || field.id === 'breastfeeding')
+    ? [
+        ...rawOptions.filter((o) => o.value === 'no'),
+        ...rawOptions.filter((o) => o.value === 'yes'),
+        ...rawOptions.filter((o) => o.value !== 'no' && o.value !== 'yes'),
+      ]
+    : rawOptions;
+  for (const option of orderedOptions) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'toggle-pill';
@@ -2130,7 +2139,16 @@ function buildControl({ field, value, onInput, idPrefix }) {
     empty.value = '';
     empty.textContent = field.id === 'sex' ? t('sexPlaceholder') : '—';
     control.append(empty);
-    for (const option of field.values ?? []) {
+    const rawOptions = Array.isArray(field.values) ? field.values : [];
+  // Keep Health toggles (allergies, intolerances, pregnancy, breastfeeding) consistently Non | Oui.
+  const orderedOptions = (field.id === 'pregnant' || field.id === 'breastfeeding')
+    ? [
+        ...rawOptions.filter((o) => o.value === 'no'),
+        ...rawOptions.filter((o) => o.value === 'yes'),
+        ...rawOptions.filter((o) => o.value !== 'no' && o.value !== 'yes'),
+      ]
+    : rawOptions;
+  for (const option of orderedOptions) {
       const node = document.createElement('option');
       node.value = option.value;
       node.textContent = option.label;
@@ -3021,20 +3039,39 @@ function renderAdaptiveQuestions() {
   host.classList.toggle('is-new-dossier', isNewDossier);
   const lang = state.locale;
   const groupCopy = QA_GROUP_LABELS[lang] ?? QA_GROUP_LABELS.en;
-  for (const q of state.aiQuestions ?? []) {
+  const rawQuestions = Array.isArray(state.aiQuestions) ? state.aiQuestions : [];
+  // Cluster questions by their group label (preserving first-seen group order & relative order
+  // within each group) so "Signes à vérifier" / "Symptômes ciblés" appear once per section instead
+  // of repeating on every card.
+  const groupedQuestions = [];
+  const seenGroupOrder = [];
+  const byGroup = new Map();
+  for (const q of rawQuestions) {
+    const key = q.redFlagIf ? 'red_flags' : (groupCopy[q.group] ? q.group : 'clinical');
+    if (!byGroup.has(key)) {
+      byGroup.set(key, []);
+      seenGroupOrder.push(key);
+    }
+    byGroup.get(key).push({ q, groupKey: key });
+  }
+  for (const key of seenGroupOrder) groupedQuestions.push(...byGroup.get(key));
+
+  let lastShownGroupKey = null;
+  for (const { q, groupKey } of groupedQuestions) {
     const card = document.createElement('div');
     card.className = 'ai-question-card';
     card.dataset.questionId = q.id;
     const label = document.createElement('p');
     label.className = 'ai-question-label';
     label.textContent = q.label;
-    // The new-file questionnaire already reads as one short list: repeating "Contexte" on every
-    // card is noise for elderly patients. Only red flags keep their tag so alerts stand out.
-    if (!isNewDossier || Boolean(q.redFlagIf)) {
+    // Show each group tag once at the start of its section (and in new-file mode, only for red flags).
+    const shouldShowTag = groupKey !== lastShownGroupKey && (!isNewDossier || Boolean(q.redFlagIf));
+    if (shouldShowTag) {
       const tag = document.createElement('span');
       tag.className = q.redFlagIf ? 'ai-question-group-tag is-redflag' : 'ai-question-group-tag';
-      tag.textContent = groupCopy[q.group] || groupCopy.clinical;
+      tag.textContent = groupCopy[groupKey] || groupCopy.clinical;
       card.append(tag);
+      lastShownGroupKey = groupKey;
     }
     card.append(label);
 

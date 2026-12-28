@@ -1,117 +1,127 @@
-# Pharmasoins
+<div align="center">
 
-Plateforme gratuite et open source conçue au Québec par un pharmacien pour simplifier les consultations en pharmacie communautaire, la vaccination et les suivis cliniques — avec une architecture **locale par défaut** : les données cliniques restent dans le dossier de la pharmacie, jamais sur les serveurs de Pharmasoins.
+# 🩺 Pharmasoins
 
-*Free, open-source platform built in Quebec by a pharmacist to streamline community pharmacy consultations, vaccination workflows, and clinical follow-ups — using a **local-folder-first, zero-central-patient-database** architecture.*
+**Plateforme libre et gratuite pour les consultations en pharmacie communautaire au Québec**<br>
+*Free, open-source community pharmacy consultation, vaccination & follow-up platform built in Quebec*
 
-**Liens officiels / Official links :** [pharmasoins.ca](https://pharmasoins.ca) · [Facebook](https://www.facebook.com/profile.php?id=61597707914292) · [GitHub](https://github.com/pharmasoins/pharmasoins)
+[![Site officiel](https://img.shields.io/badge/Site-pharmasoins.ca-2563eb?style=flat-square&logo=googlechrome&logoColor=white)](https://pharmasoins.ca)
+[![Facebook](https://img.shields.io/badge/Communaut%C3%A9-Facebook-1877F2?style=flat-square&logo=facebook&logoColor=white)](https://www.facebook.com/profile.php?id=61597707914292)
+[![Licence GPLv3](https://img.shields.io/badge/Licence-GNU%20GPLv3-0f766e?style=flat-square)](LICENSE)
+[![Local-First](https://img.shields.io/badge/Confidentialit%C3%A9-Local--First%20%C2%B7%20Loi%2025-15803d?style=flat-square)](PRIVACY.md)
+[![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B-339933?style=flat-square&logo=node.js&logoColor=white)](package.json)
+[![Releases](https://img.shields.io/github/v/release/pharmasoins/pharmasoins?style=flat-square&label=Releases)](https://github.com/pharmasoins/pharmasoins/releases)
 
-Licence : **GNU GPLv3** (`GPL-3.0-or-later`) — Copyright © 2026 Pharmasoins / brxtrac et contributeurs. Cette licence couvre le code source et la documentation propres au projet ; les documents et extraits de tiers conservent leurs propres conditions et droits d’auteur.
+**[🇫🇷 Français](#-français)** · **[🇨🇦 English](#-english)** · **[🔒 Confidentialité / Privacy](PRIVACY.md)** · **[🏥 Auto-hébergement / Self-Hosting](SELF-HOSTING.md)** · **[📘 Docs](docs/)**
 
----
-
-## Architecture sans intermédiaire (3 paliers de déploiement)
-
-Pharmasoins est un logiciel libre (**GNU GPLv3**) fourni « tel quel » (*AS-IS*, sans garantie) : le mainteneur de `pharmasoins.ca` n’héberge ni ne fait transiter de dossiers patients de pharmacies partenaires. Détails complets : [`SELF-HOSTING.md`](SELF-HOSTING.md).
-
-1. **Mode 1 — Référence publique (`pharmasoins.ca`, par défaut)** : requêtes cliniques dénominalisées uniquement (pare-feu client PII bloquant NAM, téléphone, courriel, code postal, nom, date complète). Les envois SMS et courriels hébergés partagés sont **désactivés** (`SELF_HOSTED_MODE=false`, réponse fail-closed HTTP `503`).
-2. **Mode 2 — Interface hébergée + BYOK direct (recommandé en pharmacie)** : le navigateur communique directement avec les comptes propres à la pharmacie (`https://direct.api.cql.ca/v1` pour l’IA souveraine CQL C.-B., sa propre messagerie courriel, et copier-coller PMS ou SMS direct Pingram Canada / ClickSend / VoIP.ms / Telnyx sans PHI), sous contrats directs à deux parties (`Pharmacie ↔ fournisseur`), **sans jamais transiter par `api.pharmasoins.ca`**.
-3. **Mode 3 — Auto-hébergement complet (LAN / Docker / VPS)** : serveur local `scripts/pharmacy-vault-server.mjs`, relais SMS/SMTP `SELF_HOSTED_MODE=true` (ou [`docs/telnyx-byok-relay/`](docs/telnyx-byok-relay/README.md)) et IA locale (Ollama/vLLM/llama.cpp) ou souveraine.
-
-> **Protection du mainteneur et non-hébergement :** Pharmasoins n’est **pas** certifié PST/TGV par Santé Québec (`realPatientReady: false`). Le mainteneur bénévole de `pharmasoins.ca` n’exploite aucune base centrale de dossiers patients, ne détient aucune clé de déchiffrement des pharmacies et ne signe aucun mandat de fournisseur LRSSS art. 77 / Loi 25 art. 18.3. Chaque pharmacie héberge ses dossiers localement et contracte directement avec ses fournisseurs externes.
+</div>
 
 ---
 
-## Principes de confidentialité (Loi 25 · « local-first »)
-
-1. **Aucun compte web central, aucun stockage patient en clair chez Pharmasoins :**
-   Le patient remplit le formulaire directement dans son navigateur (offert en 8 langues avec traduction automatique en français pour le pharmacien). Avec le code QR affiché en pharmacie (`#mode=qr&patient=1`), son navigateur chiffre le dossier en ECDH P-256 + HKDF-SHA256 + AES-256-GCM pour la clé publique de la pharmacie et dépose uniquement le colis chiffré dans une **boîte éphémère à connaissance nulle (`/api/remote-vault/public-inbox/*`, TTL max 24 h)**, effacée immédiatement dès que le tableau de bord de la pharmacie s’authentifie par preuve ECDH de possession de sa clé privée et importe le dossier localement (avec code QR `PSV1:` de secours dédupliqué et mode hors ligne strict `offline=1` en option). Sans pharmacie cible, le formulaire génère un **code QR chiffré hors ligne** (`PSQ1:` avec un **code d’accès aléatoire hybride (2 mots + 5 caractères Base32 — ~47 bits, PBKDF2 600 000 itérations, valide 7 jours)**), sans jamais placer le code d’accès dans l’URL ni sur les images PNG téléchargées. Aucune base centrale de dossiers patients ni donnée en clair ne réside chez Pharmasoins.
-2. **Lien de rappel courriel sans données de santé (`/api/email-receipt`, auto-hébergement seulement) :**
-   Sur l’instance publique `pharmasoins.ca`, l’envoi courriel hébergé est **désactivé par défaut** (`SELF_HOSTED_MODE=false`, HTTP `503`). Sur un déploiement privé auto-hébergé (`SELF_HOSTED_MODE=true`), la route `/api/email-receipt` accepte **strictement** les liens relayés par le serveur (`#case=` ou `#r=`) : elle refuse les charges QR chiffrées hors ligne (`#q=` / `#v=`) et ne transporte jamais de données cliniques ni de code d’accès.
-3. **Dossier local chiffré sous le contrôle exclusif de la pharmacie (`/tableau`) :**
-   Chaque pharmacie conserve ses consultations, suivis, notes et dossiers de vaccination dans son propre dossier chiffré côté client (`PharmacyVault`, AES-256-GCM + PBKDF2 600 000 itérations). Aucun logiciel lourd n’est requis :
-   - **Dossier partagé local** (*File System Access API*) : la pharmacie ouvre directement le dossier partagé situé sur son serveur interne, son NAS ou OneDrive depuis **Chrome, Edge ou Brave**, et synchronise plusieurs postes sans compte web central ;
-   - **Stockage navigateur (IndexedDB)** pour démarrer immédiatement sur un poste unique ;
-   - **Serveur LAN optionnel (`scripts/pharmacy-vault-server.mjs`)** pour les postes et tablettes/iPad au comptoir sur le réseau interne de la pharmacie.
-4. **Sauvegardes chiffrées automatiques & restauration facile (`.psbackup.enc`) :**
-   - Téléchargement en un clic d’une archive `.psbackup.enc` v2 (déchiffrable avec la phrase secrète de la pharmacie ou sa clé de récupération `PS-…`), ou archive portable v1 à phrase distincte.
-   - Sauvegarde automatique planifiée vers un dossier choisi (disque local, NAS, OneDrive, Google Drive) avec rétention configurable (`on-change`, horaire, quotidienne ou au verrouillage) et points de reprise locaux chiffrés dans IndexedDB.
-   - Restauration sécurisée avec prévisualisation, **point de reprise automatique avant restauration**, choix **Remplacer** ou **Fusionner**, migration entre navigateurs/dossiers et récupération directe depuis l’écran de verrouillage sur un nouvel ordinateur.
-5. **Accès distant chiffré en option (Option A) :**
-   Voir la section « Accès distant chiffré (Option A) » ci-dessous. Il est **désactivé par défaut** et ne s’active qu’après un choix explicite dans **Paramètres**.
+> ⚠️ **Avertissement clinique / Clinical Disclaimer:** Pharmasoins organise les renseignements fournis par le patient et facilite l’accès aux sources officielles. Il ne pose aucun diagnostic, ne réalise aucun triage automatisé et ne transmet aucune réclamation à la RAMQ. Le pharmacien demeure seul responsable de l’évaluation clinique. **Urgence : 911 · Info-Santé : 811.**
+>
+> *Pharmasoins structures patient-submitted information and facilitates access to official references. It does not diagnose, perform automated triage, or submit RAMQ claims. The pharmacist retains full clinical responsibility. **Emergency: 911 · Info-Santé: 811.***
 
 ---
 
-## Accès distant chiffré (Option A)
+## 🇫🇷 Français
 
-Pour les pharmacies qui souhaitent consulter leur dossier local à distance, Pharmasoins propose une **Option A** de synchronisation chiffrée à connaissance nulle (zero-knowledge), entièrement facultative :
+Conçue au Québec par un pharmacien communautaire, **Pharmasoins** simplifie l’accueil patient (code QR en 8 langues, traduction clinique en français), les consultations (PL 67 / conditions mineures), la vaccination et les suivis cliniques — avec une architecture **locale par défaut** : les dossiers patients restent chiffrés dans le dossier de la pharmacie, **sans base centrale de patients** sur nos serveurs.
 
-- **Points de terminaison `/api/remote-vault/*`** : le navigateur conserve les clés ; le serveur ne reçoit que des blobs chiffrés et ne peut jamais lire les données cliniques. Inclut la boîte de dépôt chiffrée éphémère (`/api/remote-vault/public-inbox/*`, TTL 24 h, suppression immédiate à la récupération) permettant aux demandes issues du code QR patient d’apparaître automatiquement dans `/tableau` sans compte web ni phrase secrète distante (authentification par preuve de possession ECDH P-256).
-- **Cloudflare D1** pour les métadonnées chiffrées et **R2 optionnel** pour les instantanés/objets chiffrés plus volumineux.
-- **Mise en place assistée** via `scripts/setup-remote-vault-cloudflare.mjs` (modes `--check`, `--generate-pepper`, `--apply` avec `--with-r2`).
-- **Désactivé par défaut** : tant que l’opérateur n’a pas configuré D1/R2 et activé l’option dans **Paramètres**, les points de terminaison répondent de façon sécurisée (`configured: false`) et aucune donnée ne quitte le poste.
+**Liens officiels :** [🌐 pharmasoins.ca](https://pharmasoins.ca) · [💬 Page Facebook Pharmasoins](https://www.facebook.com/profile.php?id=61597707914292) · [📦 Notes de version (FR/EN)](https://github.com/pharmasoins/pharmasoins/releases) · [🛡️ Guide RPRP / Loi 25](https://pharmasoins.ca/contrat-art77) · [📄 Fiche propriétaire (1 page)](https://pharmasoins.ca/fiche-proprietaire)
 
----
+### 🏗️ Architecture sans intermédiaire (3 paliers)
 
-## Services serveur optionnels
+Pharmasoins est un logiciel libre (**GNU GPLv3**) fourni « tel quel » (*AS-IS*, sans garantie). Le mainteneur bénévole de `pharmasoins.ca` n’exploite aucune base centrale de dossiers patients, ne détient aucune clé de déchiffrement des pharmacies et ne signe pas de mandat de fournisseur LRSSS art. 77 / Loi 25 art. 18.3.
 
-Tous les services ci-dessous sont facultatifs et n’exposent jamais de données patient identifiantes.
+| Palier | Usage recommandé | Transit des données | Entente requise |
+| :--- | :--- | :--- | :--- |
+| **1. Local hors ligne (défaut)** | Accueil QR, 55 protocoles québécois, dossiers locaux chiffrés, vaccination, suivis | 100 % sur le poste ou le dossier partagé de la pharmacie (AES-256-GCM) | **Aucune** |
+| **2. Connexion directe pharmacie (BYOK)** | IA documentaire directe avec vrais dossiers (CQL Canada C.-B. ou Ollama / LM Studio) | Directement du navigateur vers le compte CQL de la pharmacie (`direct.api.cql.ca/v1`, épinglage C.-B. libre-service) ou IA locale | Entente directe à 2 parties (`Pharmacie ↔ CQL`) |
+| **3. Auto-hébergement complet** | Déploiement interne LAN, Docker ou VPS privé avec relais SMS/courriel dédié | 100 % infrastructure de la pharmacie (`SELF_HOSTED_MODE=true`) | Gouvernance interne de la pharmacie |
 
-- **Autocomplétion d’adresses et de pharmacies — Google Places API (New) :**
-  `/api/places/search` et `/api/places/detail` gardent la clé `GOOGLE_PLACES_API_KEY` strictement côté serveur et permettent aux dossiers locaux comme aux formulaires cloud de rechercher des pharmacies et adresses du Québec, en même origine.
-- **IA clinique — Mode 1 démo publique (`api.pharmasoins.ca`, `ca-montreal-1` → CQL Canada `direct.api.cql.ca/v1`) vs Mode 2 pharmacie directe (BYOK) :**
-  Sur l’instance publique `pharmasoins.ca`, les routes `/api/ai/*` (`https://api.pharmasoins.ca`, proxy Montréal `ca-montreal-1` DNS-Only → `https://direct.api.cql.ca/v1` en Colombie-Britannique, `Digby-Dart-1` / `DeepSeek-V4.1-Flash-1214`, ZDR, zéro journalisation sur disque, aucun outil web externe, aucun entraînement) servent **exclusivement au Mode 1 (référence publique dénominalisée / essais)** avec pare-feu PII bloquant les identifiants côté navigateur. **Pour de vrais patients (Mode 2 BYOK)**, aucune requête ne transite par `api.pharmasoins.ca` : la pharmacie connecte directement son propre compte **CQL Canada (`https://direct.api.cql.ca/v1`)** (après entente directe DPA `privacy@cql.ca` et EFVP art. 17 Loi 25 / art. 78 LRSSS), exécute une **IA locale** (Ollama / LM Studio), ou travaille **hors ligne** avec les protocoles cliniques locaux. Détails : [`PRIVACY.md`](PRIVACY.md) ; runbook auto-hébergement : [`docs/oracle-vps-cql-runbook.md`](docs/oracle-vps-cql-runbook.md) ; inventaire EFVP : [`docs/vendor-efvp-checklist.md`](docs/vendor-efvp-checklist.md).
-- **MCP public en lecture seule & graphe de connaissances DKG `pharmasoins` :**
-  `/mcp` expose un serveur MCP public en lecture seule (`server.mjs`, `pharmasoins-graph.mjs`) sur le graphe de connaissances `pharmasoins` (sources OPQ, INESSS, RAMQ, Santé Canada DPD). Le graphe archive `aipharmagent` demeure accessible en lecture seule à titre d’archive historique — aucune donnée patient n’y transite.
+> **Statut réglementaire :** Pharmasoins n’est **pas** certifié PST/TGV par Santé Québec (`realPatientReady: false`). En Mode 1 (démo publique sur `pharmasoins.ca`), un pare-feu client bloque les identifiants directs (NAM/RAMQ, nom, téléphone, courriel, code postal, date complète) avant tout appel dénominalisé.
 
----
+### 🔒 Confidentialité & Sécurité (Loi 25 · LRSSS)
 
-## Parcours et routes principales
+- **Dossier local chiffré (`PharmacyVault`) :** chiffrement côté client **AES-256-GCM + PBKDF2-SHA-256 (600 000 itérations)** dans un dossier partagé local (File System Access API sur Chrome/Edge/Brave), IndexedDB, ou serveur LAN (`scripts/pharmacy-vault-server.mjs`).
+- **Codes QR chiffrés en 8 langues :**
+  - *Avec affiche QR pharmacie :* enveloppe chiffrée ECDH P-256 + HKDF-SHA256 + AES-256-GCM pour la clé publique de la pharmacie, remise via boîte éphémère à connaissance nulle (TTL max 24 h, effacée dès réception) avec code QR hors ligne `PSV1:` (et mode hors ligne strict `offline=1` disponible).
+  - *Sans pharmacie cible :* code QR chiffré hors ligne `PSQ1:` protégé par un code d’accès hybride aléatoire (2 mots + 5 caractères Base32, valide 7 jours), jamais inscrit dans l’URL ni sur le PNG téléchargé.
+- **Sauvegardes chiffrées (`.psbackup.enc`) :** sauvegarde manuelle ou planifiée (local, NAS, OneDrive, Google Drive) avec clé de récupération `PS-…`, point de reprise automatique avant restauration et fusion/remplacement sécurisé.
+- **IA souveraine canadienne & locale :**
+  - *Mode 1 démo publique (dénominalisé uniquement) :* proxy Montréal (`ca-montreal-1`, `api.pharmasoins.ca`) → CQL Canada direct (`direct.api.cql.ca/v1`, Colombie-Britannique, ZDR, zéro journalisation, aucun outil Web, aucun entraînement).
+  - *Mode 2 pharmacie (dossiers réels) :* connexion directe du navigateur vers le compte CQL propre à la pharmacie (épinglage matériel C.-B. en 1 clic sur `app.cql.ca/account/keys#bc-pinning`, entente directe PDF via `privacy@cql.ca`) ou IA 100 % locale (Ollama / LM Studio).
+- **MCP clinique public en lecture seule (`/mcp`) :** accès structuré aux protocoles PL 67, guides INESSS/OPQ/RAMQ et données ouvertes Santé Canada DPD — aucune donnée patient n’y transite.
 
-- `/patient` — accueil et parcours patient.
-- `/formulaire` — formulaire de consultation / demande.
-- `/professionnel` — espace pharmacie et équipe (la route héritée `/equipe` redirige vers `/professionnel`).
-- `/tableau` — tableau de bord pharmacie et dossier local chiffré.
-- `/demandes` — file des demandes et suivis.
-- `/connexion` — connexion de l’équipe pharmacie.
-- `/faq` — questions fréquentes.
-- `/documents` — documents et références.
-- `/don` — soutien au projet (dons Stripe).
+### 🗺️ Parcours principaux sur `pharmasoins.ca`
 
----
-
-## Structure du dépôt
-
-- `site/` — Pages publiques statiques, formulaire patient (`intake.js`), lecture/remise QR (`remise.js`), dossier chiffré local (`pharmacy-vault.js`, `vault-adapters.js`), tableau de bord pharmacie (`tableau.html`, `tableau.js`) et module de dons Stripe (`don.html`, `don.js`).
-- `functions/` — Fonctions Cloudflare Pages (`/api/donate/*`, `/api/email-receipt`, `/api/places/*`, `/api/ai/*`, `/api/remote-vault/*`, `/mcp`, `/status`, `/relay/v1/*`).
-- `clinical/shared/` — Moteur cryptographique WebCrypto (`vault-crypto.mjs`), utilitaires RAMQ, protocoles Loi 67, catalogue de références, domaine vaccination et assistant IA dé-identifié.
-- `cloudflare/` — Schéma et Worker optionnel (dont D1/R2 pour l’accès distant) pour déploiements auto-hébergés privés.
-- `relay/` & `connector/` — Briques d’auto-hébergement privées pour connecteur local ou relais dédié.
-- `scripts/` — Génération `dist/` (`build-pages.mjs`), serveur LAN (`pharmacy-vault-server.mjs`), configuration de l’accès distant (`setup-remote-vault-cloudflare.mjs`), ingestion de sources publiques et vérification CI.
-- `docs/` — Documentation d’architecture, de sécurité, de conformité et d’intégration MCP.
-- `test/` — Tests unitaires Node (`node --test`) et suites navigateur Playwright.
+| Route | Description |
+| :--- | :--- |
+| `/patient` & `/formulaire` | Parcours patient en 8 langues avec questions cliniques adaptatives et remise QR chiffrée |
+| `/professionnel` & `/tableau` | Espace pharmacien : horaire, consultations, vaccination, patients, documents cliniques (avis médecin, requête labo OPTiLAB, plan patient) et paramètres |
+| `/fiche-proprietaire` | Résumé imprimable (1 page) pour pharmaciens propriétaires et RPRP |
+| `/contrat-art77` | Guide RPRP, modèle sans intermédiaire et étapes d’entente directe Loi 25 / LRSSS |
+| `/soins` & `/documents` | Guides de soins bilingues, politique de confidentialité et documentation publique |
+| `/faq` · `/commentaires` · `/don` | Foire aux questions, commentaires utilisateurs et soutien volontaire (Stripe) |
 
 ---
 
-## Développement local et vérification
+## 🇨🇦 English
 
-Prérequis : **Node.js 22+**.
+Built in Quebec by a community pharmacist, **Pharmasoins** streamlines patient intake (8-language QR form with automatic French clinical translation), consultations (Quebec Bill 67 / minor ailments), vaccination clinics, and clinical follow-ups — using a **local-first, zero-central-patient-database** architecture where clinical records stay encrypted inside the pharmacy’s own folder.
+
+**Official Links:** [🌐 pharmasoins.ca](https://pharmasoins.ca) · [💬 Pharmasoins Facebook Page](https://www.facebook.com/profile.php?id=61597707914292) · [📦 Bilingual Releases (FR/EN)](https://github.com/pharmasoins/pharmasoins/releases) · [🛡️ Privacy Officer Guide](https://pharmasoins.ca/contrat-art77) · [📄 1-Page Owner Summary](https://pharmasoins.ca/fiche-proprietaire)
+
+### 🏗️ Zero-Intermediary Architecture (3 Deployment Tiers)
+
+Pharmasoins is free open-source software (**GNU GPLv3**) provided **AS-IS**, without warranty. The volunteer maintainer of `pharmasoins.ca` operates no central patient database, holds zero pharmacy decryption keys, and does not sign LRSSS s. 77 / Quebec Law 25 s. 18.3 service-provider mandates.
+
+1. **Tier 1 — Local-First Offline (Default):** Client-side encrypted `PharmacyVault` (AES-256-GCM + PBKDF2-SHA-256, 600,000 iterations) stored in a local shared folder (File System Access API), browser IndexedDB, or optional LAN server (`scripts/pharmacy-vault-server.mjs`). Includes 55 Quebec clinical protocols, vaccination clinic scheduler, follow-ups, and encrypted `.psbackup.enc` backups. **No external agreement required.**
+2. **Tier 2 — Direct Pharmacy Connections (BYOK):** For optional AI clinical drafting on real dossiers, the pharmacy connects directly from its browser to its own **CQL Canada** account (`https://direct.api.cql.ca/v1`, self-serve fail-closed BC hardware pinning at `app.cql.ca/account/keys#bc-pinning`, direct two-party Law 25 / LRSSS PDF DPA via `privacy@cql.ca`) or runs **100% local offline AI** (Ollama / LM Studio) — zero intermediary transit through `api.pharmasoins.ca`.
+3. **Tier 3 — Full Self-Hosting (LAN / Docker / Private VPS):** Run the full stack, optional encrypted sync, and private SMS/email relay (`SELF_HOSTED_MODE=true`) on pharmacy-controlled infrastructure. See [`SELF-HOSTING.md`](SELF-HOSTING.md).
+
+> **Regulatory Notice:** Pharmasoins is **not** PST/TGV certified by Santé Québec (`realPatientReady: false`). Public demo mode on `pharmasoins.ca` is strictly for de-identified reference queries with a client-side PII firewall.
+
+---
+
+## 📁 Structure du dépôt / Repository Layout
+
+| Dossier / Folder | Rôle / Purpose |
+| :--- | :--- |
+| `site/` | Pages publiques, formulaire patient (`intake.js`), remise QR (`remise.js`), dossier chiffré (`pharmacy-vault.js`), tableau de bord (`tableau.html`, `tableau.js`, `tableau.css`, `clinical-docs-view.js`) |
+| `clinical/shared/` | Chiffrement WebCrypto (`vault-crypto.mjs`), protocoles PL 67, règles AQPP/RAMQ, documents cliniques (`clinical-docs.mjs`), client BYOK CQL/local (`byok-client.mjs`), assistant IA dépersonnalisé |
+| `protocols/` | Protocoles cliniques québécois, codes RAMQ, données vaccinales PIQ, fiches médicaments et registre de sources ouvertes |
+| `deploy/oracle-vps/` | Serveur souverain Montréal (`web-server.mjs`, SQLite WAL, WebSocket in-process) et unités systemd durcies |
+| `proxy/` & `functions/` | Proxy IA dépersonnalisé Montréal (`ca-montreal-1`) et points d’accès serveur optionnels (`/api/ai/*`, `/api/remote-vault/*`, `/mcp`, `/api/donate/*`) |
+| `scripts/` | Build statique (`build-pages.mjs`), serveur LAN (`pharmacy-vault-server.mjs`), vérifications (`check.mjs`), santé VPS (`oracle-healthcheck.mjs`) et synchronisation des notes de version |
+| `docs/` | Guides Loi 25 / EFVP, gouvernance RPRP, sécurité et architecture |
+| `test/` | Tests unitaires Node (`node --test`) et suites E2E navigateur Playwright (accessibilité WCAG 2.1 AA clair/sombre) |
+
+---
+
+## 🛠️ Développement et vérification / Local Development & Verification
+
+Prérequis / Prerequisite: **Node.js 22+**.
 
 ```sh
-# 1. Installer les dépendances
+# 1. Installer les dépendances / Install dependencies
 npm install
 
-# 2. Vérifier la syntaxe JS et générer dist/
+# 2. Vérifier la syntaxe, les notes de version et générer dist/
 npm run check
 
-# 3. Lancer la suite de tests CI
+# 3. Lancer la suite de tests CI / Run CI test suite
 npm run test:ci
 
-# 4. Aperçu local du site statique
+# 4. Vérifier la qualité UI / Run deterministic UI lint
+npm run lint:ui
+
+# 5. Aperçu local du site / Local preview server
 node scripts/local-preview.mjs
 ```
 
-Pour lancer l’ensemble des vérifications navigateur Playwright :
+Suites navigateur Playwright / Playwright E2E suites:
 
 ```sh
 node test/browser-check.mjs
@@ -119,20 +129,13 @@ node test/redesign-browser.mjs
 node test/ai-intake-browser.mjs
 node test/vault-sync-browser.mjs
 node test/consultation-handoff-browser.mjs
-node test/consultation-s4-browser.mjs
 node test/consultation-s5a-browser.mjs
 ```
 
 ---
 
-## Variables d’environnement
+## 🔐 Variables d’environnement & Sécurité / Environment & Security
 
-Consultez [`.env.example`](.env.example) pour la liste des variables de configuration (aucun secret n’est versionné dans le dépôt).
-
----
-
-## Avertissement clinique
-
-Pharmasoins organise les renseignements fournis par le patient et facilite l’accès aux sources officielles. Il ne pose aucun diagnostic, ne constitue pas un avis médical ni un triage d’urgence et ne transmet aucune réclamation à la RAMQ. Le pharmacien demeure seul responsable de l’évaluation clinique au comptoir. En cas d’urgence : **911**. Situations non urgentes : **Info-Santé 811**.
-
-Pour toute question ou signalement : [`SECURITY.md`](SECURITY.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md).
+- Configuration : consultez [`.env.example`](.env.example) (aucun secret n’est jamais versionné).
+- Sécurité & divulgation responsable : [`SECURITY.md`](SECURITY.md) · [`PRIVACY.md`](PRIVACY.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md).
+- Licence : **GNU GPLv3** (`GPL-3.0-or-later`) — Copyright © 2026 Pharmasoins / brxtrac et contributeurs. Les extraits et références de tiers conservent leurs propres licences et droits d’auteur.

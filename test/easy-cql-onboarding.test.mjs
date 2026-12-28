@@ -44,6 +44,8 @@ test('buildCqlDpaRequestDraft formats exact Paul Cozzolino subject, 4 Section 04
   assert.match(draft.body, /sovereign_models/);
   assert.match(draft.body, /X-CQL-Serving-Region: CA-BC/);
   assert.match(draft.body, /X-CQL-Capacity-Class: cql-hardware/);
+  assert.match(draft.body, /https:\/\/app\.cql\.ca\/account\/keys#bc-pinning/);
+  assert.match(draft.body, /page 5/i);
   assert.match(draft.fullText, /Law 25 \/ LRSSS art\. 77 DPA —/);
   assert.match(draft.gmailHref(), /^https:\/\/mail\.google\.com\/mail\/\?view=cm&fs=1&to=privacy%40cql\.ca/);
   assert.match(draft.mailtoHref(), /^mailto:privacy%40cql\.ca\?cc=paul%40cql\.ca&subject=Law%2025/);
@@ -70,16 +72,46 @@ test('buildCqlOwnerApprovalDraft uses plain Quebec French with zero em dashes, z
   assert.match(fr.mailtoHref(), /^mailto:\?subject=/);
 });
 
-test('testCqlByokConnection reports all 4 color-coded states (CA-BC ok, unpinned warn, 401/403 error, 503 fail-closed error)', async () => {
+test('testCqlByokConnection checks GET /v1/auth/key first (0 tokens) and reports all 4 color-coded states', async () => {
   const baseCfg = {
     cqlEnabled: true,
     cqlApiKey: 'cql-test-key',
     cqlEndpoint: CQL_BYOK_DEFAULT_ENDPOINT,
   };
 
+  // Zero-token unpinned sovereign_models warning must NOT call /chat/completions.
+  const unpinnedCalls = [];
+  const zeroTokenWarn = await testCqlByokConnection(baseCfg, {
+    fetchImpl: async (url, init) => {
+      unpinnedCalls.push({ url, method: init?.method || 'GET' });
+      return fakeResponse({
+        status: 200,
+        body: { sovereign_models: [] },
+      });
+    },
+  });
+  assert.equal(unpinnedCalls.length, 1);
+  assert.match(unpinnedCalls[0].url, /\/auth\/key$/);
+  assert.equal(unpinnedCalls[0].method, 'GET');
+  assert.equal(zeroTokenWarn.ok, false);
+  assert.equal(zeroTokenWarn.tone, 'warn');
+  assert.equal(zeroTokenWarn.unpinnedWarning, true);
+  assert.equal(zeroTokenWarn.zeroTokenCheck, true);
+  assert.match(zeroTokenWarn.messageFr, /app\.cql\.ca\/account\/keys#bc-pinning/);
+  assert.match(zeroTokenWarn.messageEn, /app\.cql\.ca\/account\/keys#bc-pinning/);
+
+  // Pinned sovereign_models proceeds to live CA-BC / cql-hardware completion probe.
   let capturedBody = null;
+  const okUrls = [];
   const okRes = await testCqlByokConnection(baseCfg, {
-    fetchImpl: async (_url, init) => {
+    fetchImpl: async (url, init) => {
+      okUrls.push(url);
+      if (url.endsWith('/auth/key')) {
+        return fakeResponse({
+          status: 200,
+          body: { sovereign_models: ['Digby-Dart-1', 'DeepSeek-V4.1-Flash-1214'] },
+        });
+      }
       capturedBody = JSON.parse(init.body);
       return fakeResponse({
         status: 200,
@@ -90,13 +122,16 @@ test('testCqlByokConnection reports all 4 color-coded states (CA-BC ok, unpinned
       });
     },
   });
+  assert.equal(okUrls.length, 2);
+  assert.match(okUrls[0], /\/auth\/key$/);
+  assert.match(okUrls[1], /\/chat\/completions$/);
   assert.equal(capturedBody.max_tokens, 1);
   assert.equal(capturedBody.messages[0].content, 'OK');
   assert.equal(okRes.ok, true);
   assert.equal(okRes.pinned, true);
   assert.equal(okRes.tone, 'ok');
   assert.match(okRes.messageFr, /CA-BC/);
-  assert.match(okRes.messageFr, /C\.-B\./);
+  assert.match(okRes.messageFr, /Colombie-Britannique|C\.-B\./);
 
   const warnRes = await testCqlByokConnection(baseCfg, {
     fetchImpl: async () => fakeResponse({ status: 200, headers: {} }),
@@ -106,6 +141,7 @@ test('testCqlByokConnection reports all 4 color-coded states (CA-BC ok, unpinned
   assert.equal(warnRes.tone, 'warn');
   assert.equal(warnRes.unpinnedWarning, true);
   assert.match(warnRes.messageFr, /sovereign_models/);
+  assert.match(warnRes.messageFr, /app\.cql\.ca\/account\/keys#bc-pinning/);
   assert.match(warnRes.messageFr, /privacy@cql\.ca/);
 
   const authRes = await testCqlByokConnection(baseCfg, {
@@ -143,10 +179,14 @@ test('tableau.html exposes the strictly local 4-field CQL & Owner helper with 3 
     'cql-dpa-gmail-btn',
     'byok-cql-prefill-btn',
     'byok-cql-owner-sheet-link',
+    'byok-cql-bc-pinning-link',
+    'wiz-cql-bc-pinning-link',
     'byok-cql-test-btn',
   ]) {
     assert.match(html, new RegExp(`id="${id}"`), `Missing #${id} in site/tableau.html`);
   }
+  assert.match(html, /https:\/\/app\.cql\.ca\/account\/keys#bc-pinning/);
+  assert.match(html, /web_search[\s\S]*web_fetch[\s\S]*web_research/);
   assert.match(html, /Ces infos restent dans votre navigateur et ne sont jamais envoyées à Pharmasoins\./);
   assert.match(html, /Vérifier la connexion Canada \(C\.-B\.\)/);
   assert.match(html, /href="\/fiche-proprietaire"/);
@@ -202,6 +242,9 @@ test('adoption-loi25-pharmacie.md and contrat-art77.html sync Paul Cozzolino exa
 
   for (const content of [md, art77]) {
     assert.match(content, /Law 25 \/ LRSSS art\. 77 DPA — \[Nom légal de la pharmacie\]/);
+    assert.match(content, /https:\/\/app\.cql\.ca\/account\/keys#bc-pinning/);
+    assert.match(content, /web_search/);
+    assert.match(content, /page 5/i);
     assert.match(content, /privacy@cql\.ca/);
     assert.match(content, /sovereign_models/);
     assert.match(content, /\/fiche-proprietaire/);
