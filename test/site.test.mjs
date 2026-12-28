@@ -96,7 +96,8 @@ test('public pages retain review boundaries without exposing private paths or un
   const html = await fs.readFile(new URL('../site/agent.html', import.meta.url), 'utf8');
   const professional = await fs.readFile(new URL('../site/professionnel.html', import.meta.url), 'utf8');
   assert.match(html, /contextGraphId vaut exactement pharmasoins/);
-  assert.match(html, /Accès gratuit en lecture seule[\s\S]*sans jeton requis/);
+  assert.match(html, /Accès sur invitation en lecture seule[\s\S]*OAuth 2\.1[\s\S]*github\.com\/pharmasoins\/pharmasoins/);
+  assert.doesNotMatch(html, /sans jeton requis|aucun jeton requis/i);
   assert.match(html, /list_topics[\s\S]*search_catalog[\s\S]*get_document[\s\S]*search_products/);
   assert.match(html, /assurance qualité automatisée[\s\S]*vérification par un pharmacien requise au moment de l’intervention/);
   assert.match(html, /search_evidence puis get_evidence/);
@@ -136,6 +137,9 @@ test('public branding is Pharmasoins on pharmasoins.ca while the clinical graph 
   assert.match(instructions, /^# Pharmasoins/);
   assert.match(instructions, /https:\/\/pharmasoins\.ca\/mcp/);
   assert.match(instructions, /Graphe attendu : pharmasoins/);
+  assert.match(instructions, /sur invitation uniquement/i);
+  assert.match(instructions, /github\.com\/pharmasoins\/pharmasoins\/tree\/main\/protocols/);
+  assert.doesNotMatch(instructions, /aucun jeton requis|sans jeton requis|N’inventez ni OAuth/i);
   assert.doesNotMatch(instructions, /AI PharmAgent/);
   const intakeScript = await read('intake.js');
   assert.match(intakeScript, /new Notification\('Pharmasoins'/);

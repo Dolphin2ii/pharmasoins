@@ -52,7 +52,7 @@ Pharmasoins est un logiciel libre (**GNU GPLv3**) fourni « tel quel » (*AS-IS*
 - **IA souveraine canadienne & locale :**
   - *Mode 1 démo publique (dénominalisé uniquement) :* proxy Montréal (`ca-montreal-1`, `api.pharmasoins.ca`) → CQL Canada direct (`direct.api.cql.ca/v1`, Colombie-Britannique, ZDR, zéro journalisation, aucun outil Web, aucun entraînement).
   - *Mode 2 pharmacie (dossiers réels) :* connexion directe du navigateur vers le compte CQL propre à la pharmacie (épinglage matériel C.-B. en 1 clic sur `app.cql.ca/account/keys#bc-pinning`, entente directe PDF via `privacy@cql.ca`) ou IA 100 % locale (Ollama / LM Studio).
-- **MCP clinique public en lecture seule (`/mcp`) :** accès structuré aux protocoles PL 67, guides INESSS/OPQ/RAMQ et données ouvertes Santé Canada DPD — aucune donnée patient n’y transite.
+- **MCP clinique sur invitation (`/mcp`) & sources vérifiables sur GitHub :** interrogation structurée sur invitation (OAuth 2.1 + code à usage unique ou jeton Bearer) des protocoles PL 67, guides INESSS/OPQ/RAMQ et données ouvertes Santé Canada DPD — aucune donnée patient n’y transite, et les fichiers JSON sources demeurent publiquement vérifiables dans [`protocols/`](protocols/).
 
 ### 🗺️ Parcours principaux sur `pharmasoins.ca`
 

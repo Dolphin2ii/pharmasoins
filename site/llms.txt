@@ -1,6 +1,6 @@
 # Pharmasoins
 
-Référentiel de pharmacie au Québec en construction. Le MCP est gratuit, public en lecture seule (aucun jeton requis pour consulter la mémoire partagée; en-tête Authorization: Bearer optionnel pour un jeton lecteur dédié ou le dépôt propriétaire). La mémoire partagée sert à découvrir et à consulter des connaissances appuyées par des sources; elle ne certifie pas leur exactitude clinique. Sa disponibilité et son contenu doivent être vérifiés par les outils, sans supposer qu’ils sont complets. Aucun dossier patient n’est accepté.
+Référentiel de pharmacie au Québec en construction. L’accès au serveur MCP hébergé sur pharmasoins.ca est sur invitation uniquement (OAuth 2.1 + PKCE avec code d’invitation à usage unique, ou en-tête Authorization: Bearer pour un jeton personnel ou interne; accès anonyme refusé en 401). Les fichiers JSON sources des protocoles et repères cliniques demeurent publiquement vérifiables sur GitHub (https://github.com/pharmasoins/pharmasoins/tree/main/protocols). La mémoire partagée sert à découvrir et à consulter des connaissances appuyées par des sources; elle ne certifie pas leur exactitude clinique. Sa disponibilité et son contenu doivent être vérifiés par les outils, sans supposer qu’ils sont complets. Aucun dossier patient n’est accepté.
 
 ## Connexion
 
@@ -15,14 +15,15 @@ Référentiel de pharmacie au Québec en construction. Le MCP est gratuit, publi
 - Foire aux questions : https://pharmasoins.ca/faq
 - Serveur MCP : https://pharmasoins.ca/mcp
 - Transport : Streamable HTTP
-- Authentification : Aucune requise en lecture publique (débit limité par adresse client); Authorization: Bearer <jeton> optionnel pour un jeton lecteur dédié ou le dépôt propriétaire (`stage_source`).
+- Authentification : Sur invitation uniquement — OAuth 2.1 + PKCE (`/.well-known/oauth-protected-resource`, `/oauth/authorize` avec code d’invitation à usage unique `PHS-INV-...`) ou en-tête `Authorization: Bearer <jeton>` (jeton personnel échangé sur `/oauth/access` ou émis par l’exploitant). Les requêtes anonymes retournent `401`.
+- Vérification publique des sources JSON : https://github.com/pharmasoins/pharmasoins/tree/main/protocols
 - Graphe attendu : pharmasoins (archive documentaire héritée : aipharmagent)
 
 Utilisez un client compatible avec le MCP distant Streamable HTTP. Si vous configurez un jeton Bearer privé, placez-le uniquement dans les réglages sécurisés du client ou son environnement local, jamais dans le clavardage, une URL, le code source ou une sortie publique.
 
-Si le client ne permet pas une connexion MCP Streamable HTTP, arrêtez et expliquez la limite. N’inventez ni OAuth ni écriture non autorisée.
+Si le client ne permet pas une connexion MCP Streamable HTTP, arrêtez et expliquez la limite. N’inventez ni jeton ni écriture non autorisée : utilisez le flux OAuth 2.1 annoncé par le serveur ou un jeton Bearer fourni en privé.
 
-Exemple de configuration publique (sans jeton requis) :
+Exemple de configuration client MCP (OAuth 2.1 automatique pour connecteurs Web/CLI compatibles, ou ajoutez l’en-tête `Authorization: Bearer` dans les réglages sécurisés) :
 
 ```json
 {
@@ -34,7 +35,7 @@ Exemple de configuration publique (sans jeton requis) :
 }
 ```
 
-Dans tout client MCP compatible (Claude, Codex, Cursor, OpenCode), configurez cette URL en transport Streamable HTTP; pour un jeton lecteur ou propriétaire optionnel, ajoutez l’en-tête `Authorization: Bearer` dans les réglages sécurisés du client.
+Dans tout client MCP compatible (ChatGPT, Claude, Gemini, Codex, Cursor, OpenCode), configurez cette URL en transport Streamable HTTP; les connecteurs OAuth 2.1 déclenchent automatiquement l’écran d’invitation `/oauth/authorize`, et les clients par jeton ajoutent l’en-tête `Authorization: Bearer` dans leurs réglages sécurisés.
 
 Listez les outils et appelez graph_info. Continuez seulement si contextGraphId vaut exactement pharmasoins. Si l’appel échoue, si le champ manque ou si le graphe diffère, arrêtez et signalez le problème. Ne confirmez la connexion qu’après cette vérification. Ne basculez pas vers un autre graphe.
 
@@ -71,7 +72,7 @@ Aucune pharmacie réelle n’est activée pour les patients sur ce site au sein 
 
 L’usage d’outils d’IA dans l’espace pharmacie est 100 % optionnel : une équipe qui ne connecte aucun outil conserve toutes les fonctionnalités. Quand un outil est branché, la règle est stricte : zéro donnée nominative. Les dossiers ne sont exposés que par des codes opaques `PS-XXXX-XXXX` (dossier) et `PAT-XXXXXXXX` (lien patient) — jamais de nom, de numéro d’assurance maladie, de date de naissance, de téléphone, de courriel ou d’adresse.
 
-Trois modes ouverts et sans dépendance à un fournisseur existent : l’aperçu `Copier pour IA` du tableau de bord, qui produit un résumé structurel déjà épuré; le format sémantique JSON-LD (`pharm:caseCode`, `pharm:patientLinkId`, `pharm:dkgUal`), qui sert de mémoire de cas auditable et respectueuse de la vie privée; et le pont MCP local `scripts/pharmacy-mcp.mjs` relié au graphe SQLite local `scripts/pharmacy-graph.mjs` sur le poste de la pharmacie, qui expose `list_deidentified_cases`, `get_deidentified_case`, `audit_missed_pl67_claims`, `list_open_slots`, `sync_local_case_graph`, `query_patient_graph`, `search_case_graph` et `export_graph_jsonld` aux clients MCP compatibles (ChatGPT, Claude Desktop, Cursor). Le serveur public `https://pharmasoins.ca/mcp` reste exclusivement réservé aux références cliniques partagées; aucune donnée de consultation patient n’y transite. Le pont local se lie à l’espace pharmacie avec un cookie de personnel fourni en privé; si un champ nominatif apparaît malgré tout, la réponse ou l’indexation est refusée plutôt que transmise. Aucun de ces modes n’est requis et aucun ne remplace la validation du pharmacien.
+Trois modes ouverts et sans dépendance à un fournisseur existent : l’aperçu `Copier pour IA` du tableau de bord, qui produit un résumé structurel déjà épuré; le format sémantique JSON-LD (`pharm:caseCode`, `pharm:patientLinkId`, `pharm:dkgUal`), qui sert de mémoire de cas auditable et respectueuse de la vie privée; et le pont MCP local `scripts/pharmacy-mcp.mjs` relié au graphe SQLite local `scripts/pharmacy-graph.mjs` sur le poste de la pharmacie, qui expose `list_deidentified_cases`, `get_deidentified_case`, `audit_missed_pl67_claims`, `list_open_slots`, `sync_local_case_graph`, `query_patient_graph`, `search_case_graph` et `export_graph_jsonld` aux clients MCP compatibles (ChatGPT, Claude Desktop, Cursor). Le serveur distant `https://pharmasoins.ca/mcp` (accès sur invitation) reste exclusivement réservé aux références cliniques partagées; aucune donnée de consultation patient n’y transite. Le pont local se lie à l’espace pharmacie avec un cookie de personnel fourni en privé; si un champ nominatif apparaît malgré tout, la réponse ou l’indexation est refusée plutôt que transmise. Aucun de ces modes n’est requis et aucun ne remplace la validation du pharmacien.
 
 ## Actes, rendez-vous et facturation
 
@@ -81,10 +82,10 @@ Toute création ou modification de rendez-vous exige un connecteur d’agenda au
 
 ## Sources, contributions et droits
 
-Le lecteur ne permet ni écriture, ni publication, ni automatisation d’actions. Les sources professionnelles sont reçues dans un espace privé réservé à l’exploitation du projet; aucune page publique de dépôt n’est offerte. Les sources restent en mémoire de travail privée jusqu’à leur admissibilité à la publication. La politique permet la publication automatisée après validation déterministe de la structure, de l’appui exact des sources, de la provenance complète, de la confidentialité, des droits de réutilisation et des doublons/versions. Une citation seule ne suffit pas. Tout contenu non étayé, non résolu ou bloqué reste privé. Le référentiel Pharmasoins est identifié comme une référence clinique sourcée compilée par assurance qualité automatisée exigeant la vérification d’un pharmacien au moment de l’intervention (l’archive héritée `aipharmagent` conserve son propre statut distinct); toute révision humaine individuelle demeure distincte et liée au contenu exact. Aucune conversation n’est recueillie automatiquement.
+Les jetons lecteur ne permettent ni écriture, ni publication, ni automatisation d’actions. Les jetons contributeur (accordés sur invitation) soumettent uniquement des brouillons vers une file locale privée examinée par le curateur — jamais directement dans la mémoire partagée (SWM). Les sources professionnelles sont reçues dans un espace privé réservé à l’exploitation du projet; aucune page publique de dépôt n’est offerte. Les sources restent en mémoire de travail privée jusqu’à leur admissibilité à la publication. La politique permet la publication automatisée après validation déterministe de la structure, de l’appui exact des sources, de la provenance complète, de la confidentialité, des droits de réutilisation et des doublons/versions. Une citation seule ne suffit pas. Tout contenu non étayé, non résolu ou bloqué reste privé. Le référentiel Pharmasoins est identifié comme une référence clinique sourcée compilée par assurance qualité automatisée exigeant la vérification d’un pharmacien au moment de l’intervention (l’archive héritée `aipharmagent` conserve son propre statut distinct); toute révision humaine individuelle demeure distincte et liée au contenu exact. Aucune conversation n’est recueillie automatiquement.
 
 Limites internes : fichiers professionnels de 50 Mo (50 MiB) maximum; téléchargements par URL et texte de 8 Mo (8 MiB) maximum; extraits de 2 à 30 000 caractères, avec 128 Ko maximum pour l’envoi JSON complet. Ces limites n’autorisent jamais le dépôt de documents patient.
 
-## Gratuité, licence et droits de tiers
+## Accès sur invitation, licence et droits de tiers
 
-L’accès public au lecteur MCP en lecture seule est gratuit et sans jeton; des jetons lecteur ou propriétaire dédiés restent fournis en privé au besoin. Le code du projet est publié sous licence GNU GPLv3 afin de favoriser une collaboration ouverte. La licence du code ne couvre pas les documents et extraits de tiers : leurs conditions, attributions et restrictions, notamment les usages non commerciaux lorsqu’ils sont exigés, demeurent applicables. La gratuité de l’accès ne rend pas tout usage libre et ne garantit pas la gratuité des soins ou des médicaments.
+L’interrogation du serveur MCP hébergé (`https://pharmasoins.ca/mcp`) est réservée aux personnes et services invités (codes d’invitation à usage unique, OAuth 2.1 ou jetons Bearer dédiés fournis en privé). Le code du projet ainsi que les fichiers JSON sources des protocoles cliniques sont publiés sous licence GNU GPLv3 sur GitHub (`https://github.com/pharmasoins/pharmasoins`) afin d’en permettre la vérification publique et l’auto-hébergement. La licence du code ne couvre pas les documents et extraits de tiers : leurs conditions, attributions et restrictions, notamment les usages non commerciaux lorsqu’ils sont exigés, demeurent applicables. L’ouverture du code source ne rend pas tout usage libre et ne garantit pas la gratuité des soins ou des médicaments.

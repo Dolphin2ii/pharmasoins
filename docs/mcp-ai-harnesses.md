@@ -1,20 +1,21 @@
 # Connect Any AI Harness to the Pharmasoins Context Graph (`/mcp`)
 
-The **Pharmasoins context graph** (`pharmasoins`, with read-only legacy archive `aipharmagent`) is exposed as a **public, free, read-only, auditable Model Context Protocol (MCP)** endpoint over **Streamable HTTP**. Any pharmacy, developer, or researcher can connect it to their preferred AI client—or fork and self-host the entire stack—while keeping **all patient files strictly local on the pharmacy's work computer**.
+The **Pharmasoins context graph** (`pharmasoins`, with read-only legacy archive `aipharmagent`) is exposed as an **invite-only, auditable Model Context Protocol (MCP)** endpoint over **Streamable HTTP**. Hosted querying on `https://pharmasoins.ca/mcp` is gated via one-time invite codes (**OAuth 2.1 + PKCE**) or personal Bearer tokens, while the underlying clean-room protocol JSON files remain **publicly verifiable on GitHub** (`https://github.com/pharmasoins/pharmasoins/tree/main/protocols`) so anyone can audit provenance or fork and self-host the entire stack—keeping **all patient files strictly local on the pharmacy's work computer**.
 
 ---
 
 ## Connection Contract
 
-- **Public endpoint:** `https://pharmasoins.ca/mcp` (or `http://127.0.0.1:27133/mcp` for a local/forked instance with `AIPHARM_MCP_HOST=127.0.0.1`)
+- **Hosted endpoint (invite-only):** `https://pharmasoins.ca/mcp` (or `http://127.0.0.1:27133/mcp` for a local/forked instance with `AIPHARM_MCP_HOST=127.0.0.1`)
 - **Transport:** Streamable HTTP (`HTTP`)
-- **Authentication:** Optional `Authorization: Bearer` token (`AIPHARM_READER_TOKEN`, personal invite-redeemed token, or `AIPHARM_OWNER_TOKEN`), or **OAuth 2.1 + PKCE (`S256`)** gated by one-time invite codes (`/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `/oauth/authorize`, `/oauth/access`). When `AIPHARM_PUBLIC_READ=false` is set on the host, anonymous `/mcp` access fails closed (`401`) with RFC 9728 discovery metadata; public/authenticated limits remain **60 reads/min per client, 8 concurrent** (overridable per grant). Never commit tokens or invite codes to Git or paste them in public chats.
+- **Authentication:** **Invite-only on `pharmasoins.ca` (`AIPHARM_PUBLIC_READ=false`).** Anonymous `/mcp` requests fail closed (`401`) with RFC 9728 discovery metadata pointing to **OAuth 2.1 + PKCE (`S256`)** gated by one-time invite codes (`/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `/oauth/authorize`, `/oauth/access`), or an `Authorization: Bearer` token (`AIPHARM_READER_TOKEN`, personal invite-redeemed token, or `AIPHARM_OWNER_TOKEN`). Default limits remain **60 reads/min per client, 8 concurrent** (overridable per grant). Never commit tokens or invite codes to Git or paste them in public chats.
+- **Public source JSON verification:** [`protocols/`](https://github.com/pharmasoins/pharmasoins/tree/main/protocols) on GitHub (clean-room JSON packs, citations, and SHA-256 history).
 
 ---
 
 ## Private Invite-Only Access, OAuth 2.1 & Curator-Gated Contributors
 
-When `AIPHARM_PUBLIC_READ=false` is active, the underlying `0x6c6ad1453153ea0dc5e0c86524e1756aa279C1Ad/pharmasoins` context graph remains publicly verifiable on the DKG network, while the hosted `/mcp` compute endpoint is restricted to invited users and Pharmasoins internal services:
+When `AIPHARM_PUBLIC_READ=false` is active (the production setting on `pharmasoins.ca`), the clean-room protocol JSON packs remain publicly auditable on GitHub while the hosted `/mcp` querying endpoint and compiled `0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins` index are restricted to invited users and Pharmasoins internal services:
 
 - **Pharmasoins internal agents (`dkg-rag.mjs`):** Authenticate using `AIPHARM_READER_TOKEN` in `Authorization: Bearer <TOKEN>` (kept in Cloudflare Pages & server secrets).
 - **Web AI connectors (ChatGPT, Claude.ai, OAuth Gemini connectors):** Point the connector to `https://pharmasoins.ca/mcp`. It discovers OAuth 2.1 + PKCE + Dynamic Client Registration automatically and opens `/oauth/authorize`, where the invited user enters their single-use invite code (`PHS-INV-...`) once.
