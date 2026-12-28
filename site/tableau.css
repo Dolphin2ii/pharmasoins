@@ -6688,80 +6688,6 @@ button.settings-tab:focus-visible {
   }
 }
 
-/* 2026-12-08 Accessible text-size toggle (A+) in the shared patient header.
-   Matches the compact theme toggle: 44px target, light/dark contrast and a
-   distinct pressed state for the enlarged reading mode. */
-button.a11y-text-toggle {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 0.55rem;
-  border: 1px solid var(--ps-border-ui);
-  border-radius: 10px;
-  background: var(--ps-surface);
-  color: var(--ps-ink);
-  font-size: 1rem;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: 0.01em;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  cursor: pointer;
-}
-button.a11y-text-toggle:hover {
-  background: var(--ps-blue-050);
-  border-color: var(--ps-blue-600);
-  color: var(--ps-blue-700);
-}
-button.a11y-text-toggle:focus-visible {
-  outline: 3px solid var(--ps-blue-600);
-  outline-offset: 2px;
-}
-button.a11y-text-toggle[aria-pressed="true"] {
-  background: var(--ps-blue-600);
-  border-color: var(--ps-blue-600);
-  color: #ffffff;
-}
-:root[data-theme="dark"] button.a11y-text-toggle {
-  border-color: #8ea1bb;
-  background: var(--ps-surface);
-  color: var(--ps-ink);
-}
-:root[data-theme="dark"] button.a11y-text-toggle:hover {
-  background: #1d2c42;
-  border-color: #93c5fd;
-  color: var(--ps-ink);
-}
-:root[data-theme="dark"] button.a11y-text-toggle[aria-pressed="true"] {
-  background: #93c5fd;
-  border-color: #93c5fd;
-  color: #08121d;
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-theme="system"] button.a11y-text-toggle {
-    border-color: #8ea1bb;
-    background: var(--ps-surface);
-    color: var(--ps-ink);
-  }
-  :root[data-theme="system"] button.a11y-text-toggle:hover {
-    background: #1d2c42;
-    border-color: #93c5fd;
-    color: var(--ps-ink);
-  }
-  :root[data-theme="system"] button.a11y-text-toggle[aria-pressed="true"] {
-    background: #93c5fd;
-    border-color: #93c5fd;
-    color: #08121d;
-  }
-}
-@media print {
-  .a11y-text-toggle { display: none !important; }
-}
-
-/* Enlarged reading mode: comfortably larger body, labels, hints, inputs and
-   buttons without horizontal overflow at 320, 390 or 1440 px. */
-
 /* 2026-12-08 Poster editable pharmacy title + Autres outils workspace & print sheets */
 .qr-custom-name-field {
   margin: 0.35rem 0 0.65rem;
@@ -14206,4 +14132,3 @@ body.consultation-dashboard #history-panel .history-search-field input[type="sea
     padding: 18px 16px;
   }
 }
-

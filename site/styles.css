@@ -4273,6 +4273,7 @@ details.faq-item summary:hover {
   --ps-muted: #475569;
   --ps-line: #e2e8f0;
   --ps-line-strong: #cbd5e1;
+  --ps-control-border: #7b8ba1;
   --ps-blue-600: #1d4ed8;
   --ps-blue-700: #1e40af;
   --ps-blue-050: #eff6ff;
@@ -4288,8 +4289,9 @@ details.faq-item summary:hover {
   --ps-muted: #94a3b8;
   --ps-line: #233044;
   --ps-line-strong: #33455f;
+  --ps-control-border: #647a99;
   --ps-blue-600: #3b82f6;
-  --ps-blue-700: #2563eb;
+  --ps-blue-700: #93c5fd;
   --ps-blue-050: rgba(59, 130, 246, 0.14);
   --ps-teal-600: #14b8a6;
   --ps-teal-050: rgba(20, 184, 166, 0.14);
@@ -4303,8 +4305,9 @@ details.faq-item summary:hover {
     --ps-muted: #94a3b8;
     --ps-line: #233044;
     --ps-line-strong: #33455f;
+    --ps-control-border: #647a99;
     --ps-blue-600: #3b82f6;
-    --ps-blue-700: #2563eb;
+    --ps-blue-700: #93c5fd;
     --ps-blue-050: rgba(59, 130, 246, 0.14);
     --ps-teal-600: #14b8a6;
     --ps-teal-050: rgba(20, 184, 166, 0.14);
@@ -4387,23 +4390,25 @@ body.home h3 {
   border-radius: 8px 8px 2px 2px;
 }
 .home .site-lang-toggle {
-  min-height: 34px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 3px 9px;
   border-radius: 8px;
-  border: 1px solid var(--ps-line);
+  border: 1px solid var(--ps-control-border);
   background: var(--ps-surface);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
 }
 .home .theme-toggle,
 .home .a11y-text-toggle {
-  width: 34px;
-  height: 34px;
-  min-width: 34px;
-  min-height: 34px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   border-radius: 8px;
-  border: 1px solid var(--ps-line);
+  border: 1px solid var(--ps-control-border);
   background: var(--ps-surface);
+  color: var(--ps-ink);
 }
 
 /* Remove decorative eyebrow pills & ALL-CAPS section eyebrows (keep accessible text intact) */
@@ -4444,6 +4449,26 @@ body.home h3 {
   border-color: var(--ps-blue-700);
   transform: none;
   box-shadow: none;
+}
+:root[data-theme="dark"] .home .button,
+:root[data-theme="dark"] .home a.button {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+:root[data-theme="dark"] .home .button:hover,
+:root[data-theme="dark"] .home a.button:hover {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .home .button,
+  :root[data-theme="system"] .home a.button {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #ffffff;
+  }
 }
 .home .button.secondary,
 .home a.button.secondary {
@@ -4683,7 +4708,8 @@ body.home h3 {
   border-radius: 8px;
   border: 1px solid color-mix(in srgb, #b45309 30%, var(--ps-line));
   background: color-mix(in srgb, #fef3c7 55%, var(--ps-surface));
-  font-size: 13.5px;
+  font-size: 16px;
+  line-height: 1.45;
   margin: 16px 0 0;
 }
 :root[data-theme="dark"] .patient-page .safety {
@@ -5060,7 +5086,7 @@ body.home h3 {
 .home .footer,
 .home .site-footer {
   border-top: 1px solid var(--ps-line);
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ps-muted);
 }
 
@@ -5104,13 +5130,110 @@ body.home h3 {
     padding: 8px 14px;
   }
   .home .bar nav {
-    gap: 4px;
+    gap: 2px;
   }
   .home .bar nav a {
-    min-width: 32px;
-    min-height: 32px;
-    padding: 4px 8px;
-    font-size: 12.5px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 6px 8px;
+    font-size: 13.5px;
     border-radius: 7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .home .bar .site-lang-toggle,
+  .home .bar .theme-toggle,
+  .home .bar .a11y-text-toggle {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* 200% zoom on mobile phones (<=260px CSS viewport): keep /patient 911/811 safety line above the fold */
+@media (max-width: 260px) {
+  .home.patient-page .bar {
+    min-height: 36px;
+    padding: 4px 8px;
+    gap: 4px;
+  }
+  .home.patient-page .bar nav,
+  .home.patient-page .mark small {
+    display: none;
+  }
+  .home.patient-page .bar .site-lang-toggle,
+  .home.patient-page .bar .theme-toggle,
+  .home.patient-page .bar .a11y-text-toggle {
+    min-width: 30px;
+    min-height: 30px;
+    width: 30px;
+    height: 30px;
+    padding: 0 4px;
+    font-size: 11px;
+  }
+  .home.patient-page .home-main {
+    padding: 0 8px 16px;
+  }
+  .home.patient-page .home-hero {
+    padding: 6px 0 8px;
+  }
+  .home.patient-page .home-intro h1,
+  .home.patient-page h1 {
+    font-size: 17px;
+    line-height: 1.15;
+    margin: 0 0 4px;
+  }
+  .home.patient-page .home-intro .home-lede,
+  .home.patient-page .home-lede {
+    font-size: 12px;
+    line-height: 1.24;
+    margin: 0 0 6px;
+  }
+  .home.patient-page .cta-row {
+    gap: 6px;
+    margin: 0;
+  }
+  .home.patient-page .cta-row .button,
+  .home.patient-page .cta-row a.button {
+    min-height: 34px;
+    padding: 5px 10px;
+    font-size: 12.5px;
+  }
+  .home.patient-page .safety {
+    font-size: 14px;
+    line-height: 1.22;
+    padding: 5px 8px;
+    margin: 6px 0 0;
+  }
+}
+
+/* Final print safeguard: always print dark ink on white paper even if dark theme is active */
+@media print {
+  :root,
+  :root[data-theme],
+  :root[data-theme="dark"],
+  :root[data-theme="system"],
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --ink: #192f40;
+    --paper: #ffffff;
+    --canvas: #ffffff;
+    --ps-canvas: #ffffff;
+    --ps-surface: #ffffff;
+    --ps-surface-2: #f8fafc;
+    --ps-ink: #0f172a;
+    --ps-muted: #475569;
+    --ps-line: #cbd5e1;
+    --ps-blue-600: #1d4ed8;
+    --ps-blue-700: #1e40af;
+  }
+  body.home,
+  :root[data-theme="dark"] body.home {
+    background: #ffffff !important;
+    color: #192f40 !important;
+  }
+  .home .mark,
+  :root[data-theme="dark"] .home .mark {
+    color: #192f40 !important;
   }
 }

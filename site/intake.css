@@ -2944,7 +2944,7 @@ header.top .home-cross {
 header.top nav.lang a {
   padding: 5px 10px;
   border-radius: 7px;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--ps-muted);
 }
@@ -2970,22 +2970,24 @@ header.top nav.lang a:hover {
   color: var(--ps-ink);
 }
 header.top .site-lang-toggle {
-  min-height: 32px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 3px 8px;
   border-radius: 7px;
   border: 1px solid var(--ps-control-border);
   background: var(--ps-surface);
-  font-size: 12px;
+  font-size: 12.5px;
 }
 header.top .theme-toggle,
 header.top .a11y-text-toggle {
-  width: 32px;
-  height: 32px;
-  min-width: 32px;
-  min-height: 32px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   border-radius: 7px;
   border: 1px solid var(--ps-control-border);
   background: var(--ps-surface);
+  color: var(--ps-ink);
 }
 
 /* ── PATIENT INTAKE (/formulaire) ──────────────────────────────────────── */
@@ -3032,19 +3034,19 @@ body.patient-intake .intake-preferences label.lang {
 body.patient-intake .intake-preferences select#lang {
   border: 0;
   background: transparent;
-  min-height: 28px;
+  min-height: 44px;
   padding: 0 4px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 body.patient-intake .phone-handoff-btn {
-  min-height: 36px;
+  min-height: 44px;
   padding: 6px 12px;
   border-radius: 8px;
-  border: 1px solid var(--ps-line-strong);
+  border: 1px solid var(--ps-control-border);
   background: var(--ps-surface);
   color: var(--ps-ink);
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 500;
   box-shadow: none;
 }
@@ -3112,6 +3114,22 @@ body.patient-intake #form-progress-list > li.current {
   border-color: color-mix(in srgb, var(--ps-blue-600) 35%, transparent);
   color: var(--ps-blue-600);
   font-weight: 600;
+}
+@media (max-width: 560px) {
+  body.patient-intake .progress-stack {
+    margin: 0 0 12px;
+    padding-bottom: 8px;
+  }
+  body.patient-intake .progress-bar-row {
+    margin-bottom: 6px;
+  }
+  body.patient-intake #form-progress-list.progress {
+    gap: 2px;
+  }
+  body.patient-intake #form-progress-list > li {
+    padding: 3px 3px;
+    font-size: 11px;
+  }
 }
 body.patient-intake .category-cards {
   gap: 10px;
@@ -3482,4 +3500,98 @@ body.patient-intake :is(h1, h2, h3)[tabindex="-1"]:focus-visible,
   body.patient-intake .step-card {
     padding: 18px 16px;
   }
+}
+
+/* Shared accessible text-size toggle (A+) for /formulaire & intake pages */
+button.a11y-text-toggle {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.55rem;
+  border: 1px solid var(--ps-control-border);
+  border-radius: 10px;
+  background: var(--ps-surface);
+  color: var(--ps-ink);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  cursor: pointer;
+}
+button.a11y-text-toggle:hover {
+  background: var(--ps-blue-050);
+  border-color: var(--ps-blue-600);
+  color: var(--ps-blue-700);
+}
+button.a11y-text-toggle:focus-visible {
+  outline: 3px solid var(--ps-blue-600);
+  outline-offset: 2px;
+}
+button.a11y-text-toggle[aria-pressed="true"] {
+  background: var(--ps-blue-600);
+  border-color: var(--ps-blue-600);
+  color: #ffffff;
+}
+:root[data-theme="dark"] button.a11y-text-toggle {
+  border-color: var(--ps-control-border);
+  background: var(--ps-surface);
+  color: var(--ps-ink);
+}
+:root[data-theme="dark"] button.a11y-text-toggle:hover {
+  background: #1d2c42;
+  border-color: #93c5fd;
+  color: var(--ps-ink);
+}
+:root[data-theme="dark"] button.a11y-text-toggle[aria-pressed="true"] {
+  background: #93c5fd;
+  border-color: #93c5fd;
+  color: #08121d;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] button.a11y-text-toggle {
+    border-color: var(--ps-control-border);
+    background: var(--ps-surface);
+    color: var(--ps-ink);
+  }
+  :root[data-theme="system"] button.a11y-text-toggle:hover {
+    background: #1d2c42;
+    border-color: #93c5fd;
+    color: var(--ps-ink);
+  }
+  :root[data-theme="system"] button.a11y-text-toggle[aria-pressed="true"] {
+    background: #93c5fd;
+    border-color: #93c5fd;
+    color: #08121d;
+  }
+}
+@media print {
+  .a11y-text-toggle { display: none !important; }
+}
+
+/* Legal/intake footer wrapping on mobile (/conditions, /contrat-art77, etc.) */
+footer.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.9rem;
+  max-width: 100%;
+  padding: 1.25rem max(1rem, calc((100vw - 56rem) / 2)) 2rem;
+  border-top: 1px solid var(--ps-line);
+  font-size: 0.88rem;
+  color: var(--ps-muted);
+  overflow-wrap: anywhere;
+}
+footer.footer > span {
+  flex: 1 1 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+footer.footer a {
+  color: var(--ps-blue-700);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

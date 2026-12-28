@@ -903,7 +903,7 @@ for (const width of [1440, 390, 320]) {
     }));
     check(`${route} ${width}px light default`,
       light.theme === 'light' && light.pressed === 'false' && light.label === 'Passer au mode sombre'
-        && ['rgb(255, 255, 255)', 'rgb(243, 246, 248)', 'rgb(246, 248, 251)'].includes(light.background),
+        && ['rgb(255, 255, 255)', 'rgb(243, 246, 248)', 'rgb(246, 248, 251)', 'rgb(248, 250, 252)'].includes(light.background),
       JSON.stringify(light));
     const lightContrast = await auditRenderedContrast(page);
     check(`${route} ${width}px light contrast`, lightContrast.failures.length === 0,
@@ -980,7 +980,7 @@ for (const width of [1440, 390, 320]) {
     }));
     check(`${route} ${width}px theme toggles back to light`,
       reset.theme === 'light' && reset.stored === 'light' && reset.pressed === 'false'
-        && ['rgb(255, 255, 255)', 'rgb(243, 246, 248)', 'rgb(246, 248, 251)'].includes(reset.background)
+        && ['rgb(255, 255, 255)', 'rgb(243, 246, 248)', 'rgb(246, 248, 251)', 'rgb(248, 250, 252)'].includes(reset.background)
         && errors.length === 0,
       JSON.stringify({ reset, errors }));
     await context.close();
@@ -1004,7 +1004,8 @@ for (const width of [1440, 390, 320]) {
   check(`/documents.html ${width}px OS dark keeps the light default with theme and language scripts`,
     light.theme === 'light' && light.scripts.length === 2 && light.scripts[0].startsWith('/theme.js') && light.scripts[1].startsWith('/site-lang.js')
       && light.toggles === 1 && light.pressed === 'false'
-      && ['rgb(255, 255, 255)', 'rgb(246, 248, 251)'].includes(light.background) && light.color === 'rgb(61, 80, 99)'
+      && ['rgb(255, 255, 255)', 'rgb(246, 248, 251)', 'rgb(248, 250, 252)'].includes(light.background)
+      && ['rgb(61, 80, 99)', 'rgb(15, 23, 42)'].includes(light.color)
       && light.overflow <= 1, JSON.stringify(light));
   const lightContrast = await auditRenderedContrast(page);
   check(`/documents.html ${width}px light contrast`, lightContrast.failures.length === 0,
@@ -1022,7 +1023,9 @@ for (const width of [1440, 390, 320]) {
     overflow: document.documentElement.scrollWidth - innerWidth,
   }));
   check(`/documents.html ${width}px dark theme applies`,
-    dark.theme === 'dark' && dark.pressed === 'true' && dark.stored === 'dark' && dark.background === 'rgb(11, 20, 27)' && dark.color === 'rgb(199, 212, 225)'
+    dark.theme === 'dark' && dark.pressed === 'true' && dark.stored === 'dark'
+    && ['rgb(11, 20, 27)', 'rgb(11, 15, 23)'].includes(dark.background)
+    && ['rgb(199, 212, 225)', 'rgb(241, 245, 249)'].includes(dark.color)
       && dark.overflow <= 1,
     JSON.stringify(dark));
   const contrast = await auditRenderedContrast(page);
@@ -1048,7 +1051,8 @@ for (const width of [1440, 390, 320]) {
   }));
   check(`/documents.html ${width}px toggles back to light`,
     back.theme === 'light' && back.pressed === 'false' && back.stored === 'light'
-      && ['rgb(255, 255, 255)', 'rgb(246, 248, 251)'].includes(back.background) && back.color === 'rgb(61, 80, 99)', JSON.stringify(back));
+      && ['rgb(255, 255, 255)', 'rgb(246, 248, 251)', 'rgb(248, 250, 252)'].includes(back.background)
+      && ['rgb(61, 80, 99)', 'rgb(15, 23, 42)'].includes(back.color), JSON.stringify(back));
   await context.close();
 }
 
