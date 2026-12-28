@@ -1,6 +1,6 @@
 # Sovereign full-stack Caddyfile for Pharmasoins on Oracle VPS (ca-montreal-1, Montreal).
 # Zero Cloudflare dependency: terminates TLS 1.3 directly in Quebec for pharmasoins.ca,
-# www.pharmasoins.ca, api.pharmasoins.ca, and mcp.pharmasoins.ca (DNS A records -> 168.138.65.44, Grey Cloud).
+# www.pharmasoins.ca, api.pharmasoins.ca, and mcp.pharmasoins.ca (DNS A records -> <YOUR_VPS_IP>, Grey Cloud).
 # Privacy invariant: zero request/response body, header, IP, or clinical query access logs.
 
 {
@@ -66,7 +66,10 @@ pharmasoins.ca {
   @legacy_agent {
     path /agent /agent/ /agent.html
   }
-  redir @legacy_agent / 302
+  handle @legacy_agent {
+    import security_headers_base
+    redir / 302
+  }
   redir /intake /formulaire 308
   redir /intake.html /formulaire 308
   redir /register /inscription 308
@@ -103,6 +106,9 @@ pharmasoins.ca {
     reverse_proxy 127.0.0.1:8790 {
       header_up X-Real-IP {remote_host}
       header_up -CF-Connecting-IP
+      header_up -X-Pharmasoins-Client-IP
+      header_up -X-Pharmasoins-Forwarded-Origin
+      header_up -X-Pharmasoins-Proxy-Secret
       flush_interval -1
       transport http {
         read_timeout 60s
@@ -118,6 +124,9 @@ pharmasoins.ca {
     reverse_proxy 127.0.0.1:8790 {
       header_up X-Real-IP {remote_host}
       header_up -CF-Connecting-IP
+      header_up -X-Pharmasoins-Client-IP
+      header_up -X-Pharmasoins-Forwarded-Origin
+      header_up -X-Pharmasoins-Proxy-Secret
       flush_interval -1
     }
   }
@@ -132,6 +141,9 @@ pharmasoins.ca {
     reverse_proxy 127.0.0.1:8790 {
       header_up X-Real-IP {remote_host}
       header_up -CF-Connecting-IP
+      header_up -X-Pharmasoins-Client-IP
+      header_up -X-Pharmasoins-Forwarded-Origin
+      header_up -X-Pharmasoins-Proxy-Secret
       flush_interval -1
       transport http {
         read_timeout 120s
@@ -173,6 +185,10 @@ pharmasoins.ca {
     @nostore {
       path /formulaire /formulaire.html /remise /remise.html /connexion /connexion.html /inscription /inscription.html /invitation /invitation.html /patient-demo /patient-demo.html /demo-origin /demo-origin.html /conditions /conditions.html /contrat-art77 /contrat-art77.html /demandes /demandes.html /statistiques /statistiques.html /suivi /suivi.html
     }
+    @public_cache {
+      not path /formulaire /formulaire.html /remise /remise.html /connexion /connexion.html /inscription /inscription.html /invitation /invitation.html /patient-demo /patient-demo.html /demo-origin /demo-origin.html /conditions /conditions.html /contrat-art77 /contrat-art77.html /demandes /demandes.html /statistiques /statistiques.html /suivi /suivi.html
+    }
+    header @public_cache Cache-Control "public, max-age=300, must-revalidate"
     header @nostore Cache-Control "no-store"
 
     @noindex {
@@ -186,6 +202,8 @@ pharmasoins.ca {
   }
 
   handle_errors {
+    import security_headers_base
+    header Cache-Control "no-store"
     @404 expression `{http.error.status_code} == 404`
     rewrite @404 /404.html
     root * /opt/pharmasoins/dist
@@ -213,6 +231,10 @@ api.pharmasoins.ca {
   import block_scanners
   reverse_proxy 127.0.0.1:8787 {
     header_up X-Real-IP {remote_host}
+    header_up -CF-Connecting-IP
+    header_up -X-Pharmasoins-Client-IP
+    header_up -X-Pharmasoins-Forwarded-Origin
+    header_up -X-Pharmasoins-Proxy-Secret
     flush_interval -1
     transport http {
       read_timeout 120s
@@ -241,6 +263,10 @@ mcp.pharmasoins.ca {
   import block_scanners
   reverse_proxy 127.0.0.1:27133 {
     header_up X-Real-IP {remote_host}
+    header_up -CF-Connecting-IP
+    header_up -X-Pharmasoins-Client-IP
+    header_up -X-Pharmasoins-Forwarded-Origin
+    header_up -X-Pharmasoins-Proxy-Secret
     flush_interval -1
     transport http {
       read_timeout 120s

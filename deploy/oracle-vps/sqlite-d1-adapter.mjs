@@ -105,7 +105,8 @@ export function createSqliteD1Adapter(dbPath, { migrationsDir = DEFAULT_MIGRATIO
       try {
         for (const st of statements) {
           if (st instanceof SqliteD1Statement) {
-            results.push(await st.run());
+            const returnsRows = /^\s*(?:SELECT|WITH|PRAGMA|EXPLAIN)\b|\bRETURNING\b/i.test(st._sql);
+            results.push(returnsRows ? await st.all() : await st.run());
           }
         }
         db.exec('COMMIT;');

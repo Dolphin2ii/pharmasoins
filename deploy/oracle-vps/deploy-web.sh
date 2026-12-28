@@ -47,5 +47,5 @@ done
 
 echo "[5/5] Validating Caddyfile.full syntax..."
 caddy validate --config "${APP_DIR}/deploy/oracle-vps/Caddyfile.full" --adapter caddyfile
-echo "Oracle VPS web server is live on 127.0.0.1:8790. To cut over DNS + Caddy, point pharmasoins.ca, www.pharmasoins.ca, and mcp.pharmasoins.ca A records to 168.138.65.44 (DNS-Only) and run:"
+echo "Oracle VPS web server is live on 127.0.0.1:8790. To cut over DNS + Caddy, point pharmasoins.ca, www.pharmasoins.ca, and mcp.pharmasoins.ca A records to <YOUR_VPS_IP> (DNS-Only) and run:"
 echo "  sudo cp ${APP_DIR}/deploy/oracle-vps/Caddyfile.full /etc/caddy/Caddyfile && sudo systemctl reload caddy"

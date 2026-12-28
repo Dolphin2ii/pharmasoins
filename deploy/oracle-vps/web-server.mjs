@@ -10,13 +10,14 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { createSqliteD1Adapter, createLocalBlobBucket } from './sqlite-d1-adapter.mjs';
 import { SovereignInboxWsHub } from './ws-inbox-hub.mjs';
 
 import { createD1RemoteVaultStore, handleRemoteVaultRequest } from '../../cloudflare/worker/remote-vault-core.mjs';
-import { API_SECURITY_HEADERS } from '../../cloudflare/worker/pages-guard.mjs';
+import { API_SECURITY_HEADERS, normalizeRateKey } from '../../cloudflare/worker/pages-guard.mjs';
 import { proxyOAuthRoute, proxyWellKnown } from '../../cloudflare/worker/mcp-oauth-proxy.mjs';
 import { currentTerms, termsVersion } from '../../cloudflare/worker/terms.mjs';
 
@@ -102,7 +103,7 @@ class FastBurstGuard {
   }
 
   check(ip, isWrite, now = Date.now()) {
-    const key = `${isWrite ? 'w' : 'r'}:${ip}`;
+    const key = `${isWrite ? 'w' : 'r'}:${normalizeRateKey(ip)}`;
     const limit = isWrite ? this.writePerMin : this.readPerMin;
     const winMs = 60_000;
     const cutoff = now - winMs;
@@ -205,8 +206,27 @@ async function writeWebResponse(res, webRes) {
     res.end();
     return;
   }
-  const ab = await webRes.arrayBuffer();
-  res.end(Buffer.from(ab));
+  const nodeStream = Readable.fromWeb(webRes.body);
+  await new Promise((resolve) => {
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+    const cleanup = () => {
+      if (!nodeStream.destroyed) nodeStream.destroy();
+      done();
+    };
+    res.once('close', cleanup);
+    res.once('finish', done);
+    res.once('error', cleanup);
+    nodeStream.once('error', () => {
+      try { res.end(); } catch { /* ignore */ }
+      done();
+    });
+    nodeStream.pipe(res);
+  });
 }
 
 function sanitizePathGroup(pathname) {
@@ -221,7 +241,12 @@ function sanitizePathGroup(pathname) {
 
 function tryServeStatic(distDir, pathname, method) {
   if (!distDir || (method !== 'GET' && method !== 'HEAD')) return null;
-  const cleanPath = decodeURIComponent(pathname.split('?')[0]);
+  let cleanPath;
+  try {
+    cleanPath = decodeURIComponent(pathname.split('?')[0]);
+  } catch {
+    return null;
+  }
   if (cleanPath.includes('..') || cleanPath.includes('\\')) return null;
 
   const candidates = [];

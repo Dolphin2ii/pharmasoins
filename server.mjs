@@ -139,8 +139,8 @@ function clientKey(req, token) {
       expectedSecret && sameToken(String(req.headers["x-pharmasoins-proxy-secret"] || ""), expectedSecret),
     );
     const rawForwarded = (proxySecretOk ? req.headers["x-pharmasoins-client-ip"] : null)
-      || req.headers["cf-connecting-ip"]
-      || req.headers["x-real-ip"];
+      || req.headers["x-real-ip"]
+      || req.headers["cf-connecting-ip"];
     if (typeof rawForwarded === "string") {
       const candidate = rawForwarded.split(",")[0].trim();
       if (isIP(candidate)) return `ip:${normalizeIpKey(candidate)}`;

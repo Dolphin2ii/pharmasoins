@@ -138,8 +138,10 @@ export function evaluateBackupFreshness(backupDir, { maxAgeHours = 36, nowMs = D
   }
   const latest = files[0];
   const ageHours = Math.round(((nowMs - latest.mtimeMs) / 3_600_000) * 100) / 100;
+  const freshAndEncrypted = ageHours <= maxAgeHours && latest.sizeBytes > 100 && latest.encrypted === true;
   return {
-    ok: ageHours <= maxAgeHours && latest.sizeBytes > 100,
+    ok: freshAndEncrypted,
+    ...(latest.encrypted ? {} : { reason: 'latest-backup-unencrypted' }),
     count: files.length,
     encrypted: latest.encrypted,
     latestName: latest.name,

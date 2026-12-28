@@ -8,6 +8,7 @@ import path from 'node:path';
 
 import { createSqliteD1Adapter, createLocalBlobBucket } from '../deploy/oracle-vps/sqlite-d1-adapter.mjs';
 import { createPharmasoinsWebServer } from '../deploy/oracle-vps/web-server.mjs';
+import { takeDurableRateLimits } from '../cloudflare/worker/pages-guard.mjs';
 import * as vaultCrypto from '../clinical/shared/vault-crypto.mjs';
 import { PharmacyVault } from '../site/pharmacy-vault.js';
 
@@ -117,6 +118,18 @@ test('SQLite D1 adapter applies migrations, supports WAL batch/CRUD + VACUUM INT
     assert.equal(row.count, 3);
     const all = await d1.prepare('SELECT metric, count FROM usage_daily_counts ORDER BY metric ASC').all();
     assert.equal(all.results.length, 2);
+
+    // Regression: SQLite D1 batch() must return .results for INSERT ... RETURNING statements
+    // so takeDurableRateLimits() enforces rate limits instead of failing open.
+    const t0 = 1_750_000_000_000;
+    const rlEnv = { REMOTE_VAULT_DB: d1 };
+    const rlChecks = [{ bucketName: 'wave1-sqlite-rl', key: '203.0.113.42', limit: 2, windowMs: 60_000 }];
+    const [r1] = await takeDurableRateLimits(rlEnv, rlChecks, { now: t0 });
+    const [r2] = await takeDurableRateLimits(rlEnv, rlChecks, { now: t0 });
+    const [r3] = await takeDurableRateLimits(rlEnv, rlChecks, { now: t0 });
+    assert.equal(r1.allowed, true);
+    assert.equal(r2.allowed, true);
+    assert.equal(r3.allowed, false, '3rd request must be rate-limited on SQLite D1 batch()');
 
     const backupPath = path.join(dir, 'backup.sqlite');
     d1.backupTo(backupPath);

@@ -161,3 +161,84 @@ test('createProxyServer fails fast on Cloudflare-proxied api.cql.ca or missing C
   assert.throws(() => createProxyServer(baseEnv({ CQL_BASE_URL: 'https://api.cql.ca/v1' })), /direct\.api\.cql\.ca/);
   assert.throws(() => createProxyServer(baseEnv({ CQL_API_KEY: '' })), /CQL_API_KEY/);
 });
+
+test('proxy/server.mjs hardens IPv6 /64 bucketing, X-Real-IP precedence, Sec-Fetch-Site, mode-invalid 400, and concurrent budget reservation', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ps-proxy-w1-'));
+  const countersPath = path.join(tmpDir, 'spend-counters.json');
+  const budget = new SpendBudgetTracker({ countersPath, dailyBudgetCad: 0.05, monthlyBudgetCad: 5.0, persist: false });
+  const limiter = new HashedIpRateLimiter({ perMin: 2, perHour: 10 });
+
+  // IPv6 /64 collapsing shares bucket across distinct host suffixes
+  assert.equal(limiter.consume('2001:db8:abcd:1::1').allowed, true);
+  assert.equal(limiter.consume('2001:db8:abcd:1::ffff').allowed, true);
+  assert.equal(limiter.consume('2001:db8:abcd:1::2').allowed, false);
+  assert.equal(limiter.consume('2001:db8:abcd:2::1').allowed, true);
+
+  let releaseSlow;
+  const slowGate = new Promise((r) => { releaseSlow = r; });
+  const fetchImpl = async () => {
+    await slowGate;
+    return mockCqlOk();
+  };
+  const server = createProxyServer(baseEnv({ SPEND_COUNTERS_PATH: countersPath, AI_BUDGET_RESERVE_CAD: '0.03' }), {
+    fetchImpl,
+    logFn: () => {},
+    rateLimiter: new HashedIpRateLimiter({ perMin: 20, perHour: 100 }),
+    budgetTracker: budget,
+  });
+
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  try {
+    // Cross-site Sec-Fetch-Site rejected with 403
+    const crossSite = await fetch(`${origin}/api/ai/questions`, {
+      method: 'POST',
+      headers: {
+        origin: 'https://pharmasoins.ca',
+        'sec-fetch-site': 'cross-site',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ locale: 'fr', motif: 'toux' }),
+    });
+    assert.equal(crossSite.status, 403);
+    assert.equal((await crossSite.json()).code, 'cross-site-refused');
+
+    // Invalid assist mode returns HTTP 400 (not 200)
+    const badMode = await fetch(`${origin}/api/ai/assist`, {
+      method: 'POST',
+      headers: { origin: 'https://pharmasoins.ca', 'content-type': 'application/json' },
+      body: JSON.stringify({ mode: 'not-a-real-mode' }),
+    });
+    assert.equal(badMode.status, 400);
+    assert.equal((await badMode.json()).code, 'mode-invalid');
+
+    // Concurrent budget reservation prevents parallel overshoot beyond 0.05 CAD (reserve = 0.03 CAD)
+    const inFlight1 = fetch(`${origin}/api/ai/questions`, {
+      method: 'POST',
+      headers: { origin: 'https://pharmasoins.ca', 'content-type': 'application/json', 'x-real-ip': '198.51.100.10' },
+      body: JSON.stringify({ locale: 'fr', motif: 'toux' }),
+    });
+    await new Promise((r) => setTimeout(r, 30));
+    const inFlight2 = fetch(`${origin}/api/ai/questions`, {
+      method: 'POST',
+      headers: { origin: 'https://pharmasoins.ca', 'content-type': 'application/json', 'x-real-ip': '198.51.100.11' },
+      body: JSON.stringify({ locale: 'fr', motif: 'fievre' }),
+    });
+    await new Promise((r) => setTimeout(r, 30));
+    const inFlight3 = await fetch(`${origin}/api/ai/questions`, {
+      method: 'POST',
+      headers: { origin: 'https://pharmasoins.ca', 'content-type': 'application/json', 'x-real-ip': '198.51.100.12' },
+      body: JSON.stringify({ locale: 'fr', motif: 'otite' }),
+    });
+    assert.equal(inFlight3.status, 503);
+    assert.equal((await inFlight3.json()).code, 'ai-budget-exceeded');
+    releaseSlow();
+    const [res1, res2] = await Promise.all([inFlight1, inFlight2]);
+    assert.equal(res1.status, 200);
+    assert.equal(res2.status, 200);
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise((r) => server.close(r));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

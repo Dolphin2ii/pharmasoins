@@ -157,7 +157,9 @@ async function main() {
 
   // 2. Pack freshness TTL check
   const freshRes = runNodeJson('scripts/refresh-sources.mjs', ['--check', '--json']);
-  const stalePacks = Array.isArray(freshRes.parsed?.stale) ? freshRes.parsed.stale : [];
+  const stalePacks = Array.isArray(freshRes.parsed?.packs)
+    ? freshRes.parsed.packs.filter((p) => p && p.stale)
+    : (Array.isArray(freshRes.parsed?.stale) ? freshRes.parsed.stale : []);
 
   // 3. Polite HEAD change detection on active open/attribution registry sources
   const registry = JSON.parse(fs.readFileSync(REGISTRY_PATH, 'utf8'));

@@ -91,10 +91,24 @@ export async function readJson(request, maxBytes) {
 }
 
 /** Only the platform-set header is trusted. A caller-supplied X-Real-IP or X-Forwarded-For is never
- * read: Cloudflare overwrites CF-Connecting-IP at the edge, and a service binding preserves it. */
+ * read: Cloudflare overwrites CF-Connecting-IP at the edge, and a service binding preserves it.
+ * IPv6 addresses are collapsed to their /64 prefix to prevent trivial per-address rate-limit rotation. */
 export function clientKey(request) {
-  const ip = request.headers.get('cf-connecting-ip');
-  return ip && /^[0-9a-f:.]{3,64}$/i.test(ip) ? ip : 'unknown';
+  const raw = request.headers.get('cf-connecting-ip');
+  if (!raw || !/^[0-9a-f:.]{3,64}$/i.test(raw)) return 'unknown';
+  let s = raw.trim().toLowerCase();
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(s);
+  if (mapped) return mapped[1];
+  if (!s.includes(':')) return s;
+  const halves = s.split('::');
+  if (halves.length > 2) return s;
+  const left = halves[0] ? halves[0].split(':').filter(Boolean) : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(':').filter(Boolean) : [];
+  const missing = halves.length === 2 ? 8 - (left.length + right.length) : 0;
+  if (missing < 0 || (halves.length === 1 && left.length !== 8)) return s;
+  const groups = [...left, ...Array(missing).fill('0'), ...right];
+  if (groups.length !== 8 || groups.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return s;
+  return `${groups.slice(0, 4).map((g) => g.padStart(4, '0')).join(':')}::/64`;
 }
 
 export async function limited(env, request, bucket, limit, windowMs = 60_000) {

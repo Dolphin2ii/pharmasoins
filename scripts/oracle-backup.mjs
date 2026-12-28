@@ -87,6 +87,7 @@ export function runOracleBackup({
   vaultSqlitePath = DEFAULT_VAULT_SQLITE,
   targets = STATIC_TARGETS,
   retentionCount = RETENTION_COUNT,
+  allowPlaintext = false,
 } = {}) {
   fs.mkdirSync(backupDir, { recursive: true, mode: 0o700 });
   try { fs.chmodSync(backupDir, 0o700); } catch { /* ignore on non-POSIX */ }
@@ -124,6 +125,9 @@ export function runOracleBackup({
     try { fs.chmodSync(rawTar, 0o600); } catch { /* ignore */ }
 
     const recipient = readAgeRecipient(agePubPath);
+    if (!recipient && !allowPlaintext) {
+      throw new Error(`Refusing unencrypted backup: age recipient missing at ${agePubPath} (pass --allow-plaintext only for emergency non-production runs)`);
+    }
     let finalPath = outPlain;
     let encrypted = false;
     if (recipient) {
@@ -175,7 +179,8 @@ const isMainModule = process.argv[1]
 
 if (isMainModule) {
   try {
-    const res = runOracleBackup();
+    const allowPlaintext = process.argv.includes('--allow-plaintext');
+    const res = runOracleBackup({ allowPlaintext });
     console.log(
       `BACKUP_OK ${res.fileName} ${res.sizeBytes} bytes encrypted=${res.encrypted} vaultSnap=${res.vaultSnapshotIncluded} offbox=${res.offboxPushed}`,
     );

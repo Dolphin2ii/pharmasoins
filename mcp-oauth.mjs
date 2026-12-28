@@ -67,7 +67,7 @@ export function resolvePublicBaseUrl(req, {
   const proxyTrusted = trustedProxies.has(remote) || Boolean(proxySecret && safeStrEqual(presentedSecret, proxySecret));
 
   const forwardedOrigin = String(req.headers?.['x-pharmasoins-forwarded-origin'] || '').trim();
-  if (forwardedOrigin && (proxyTrusted || allowedSet.size > 0)) {
+  if (forwardedOrigin && proxyTrusted) {
     try {
       const parsed = new URL(forwardedOrigin);
       const hostname = parsed.hostname.toLowerCase();

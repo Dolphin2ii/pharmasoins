@@ -196,6 +196,15 @@ test('diffSourceHeadState and evaluateBackupFreshness work deterministically', (
   const fresh = evaluateBackupFreshness(tmpDir, { maxAgeHours: 36 });
   assert.equal(fresh.ok, true);
   assert.equal(fresh.encrypted, true);
+
+  // Plaintext backup must fail closed even when fresh
+  const plainDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ps-backup-plain-'));
+  t.after(() => fs.rmSync(plainDir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(plainDir, 'pharmasoins-state-20261227T020000Z.tar.gz'), 'x'.repeat(512));
+  const plainRes = evaluateBackupFreshness(plainDir, { maxAgeHours: 36 });
+  assert.equal(plainRes.ok, false);
+  assert.equal(plainRes.encrypted, false);
+  assert.equal(plainRes.reason, 'latest-backup-unencrypted');
 });
 
 test('checkSwmTtlZero passes only when shared-memory-ttl is permanently disabled (0)', async () => {

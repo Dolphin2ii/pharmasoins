@@ -1,0 +1,5 @@
+deploy/oracle-vps/*.service text eol=lf
+deploy/oracle-vps/*.timer text eol=lf
+deploy/oracle-vps/*.sh text eol=lf
+deploy/oracle-vps/*.conf text eol=lf
+deploy/oracle-vps/Caddyfile* text eol=lf

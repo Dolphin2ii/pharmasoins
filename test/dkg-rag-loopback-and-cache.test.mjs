@@ -35,7 +35,7 @@ test('isAllowedMcpEndpoint permits https and strict loopback http:<port>, blocks
   // Reject non-loopback HTTP, cloud metadata SSRF, credentials, invalid ports, missing ports
   assert.equal(isAllowedMcpEndpoint('http://example.com'), false);
   assert.equal(isAllowedMcpEndpoint('http://example.com:27133'), false);
-  assert.equal(isAllowedMcpEndpoint('http://168.138.65.44:27133'), false);
+  assert.equal(isAllowedMcpEndpoint('http://203.0.113.10:27133'), false);
   assert.equal(isAllowedMcpEndpoint('http://169.254.169.254:80'), false);
   assert.equal(isAllowedMcpEndpoint('http://10.0.0.1:27133'), false);
   assert.equal(isAllowedMcpEndpoint('http://127.0.0.1@evil.example:27133'), false);

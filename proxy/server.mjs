@@ -55,8 +55,30 @@ function plainObj(v) {
 
 function normalizeIp(raw) {
   const s = String(raw ?? '').trim().toLowerCase().replace(/^\[|\]$/g, '');
-  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(s);
-  return mapped ? mapped[1] : (s || 'unknown');
+  const zoneIdx = s.indexOf('%');
+  const clean = zoneIdx > 0 ? s.slice(0, zoneIdx) : s;
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(clean);
+  if (mapped) return mapped[1];
+  if (!clean) return 'unknown';
+  if (!clean.includes(':') || !/^[0-9a-f:]+$/i.test(clean)) return clean;
+  const halves = clean.split('::');
+  if (halves.length > 2) return clean;
+  const left = halves[0] ? halves[0].split(':').filter(Boolean) : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(':').filter(Boolean) : [];
+  const missing = halves.length === 2 ? 8 - (left.length + right.length) : 0;
+  if (missing < 0 || (halves.length === 1 && left.length !== 8)) return clean;
+  const groups = [...left, ...Array(missing).fill('0'), ...right];
+  if (groups.length !== 8 || groups.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return clean;
+  return `${groups.slice(0, 4).map((g) => g.padStart(4, '0')).join(':')}::/64`;
+}
+
+function isDirectLoopbackSocket(req) {
+  const raw = String(req.socket?.remoteAddress ?? '').trim().toLowerCase().replace(/^\[|\]$/g, '');
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(raw);
+  const ip = mapped ? mapped[1] : raw;
+  return (ip === '127.0.0.1' || ip === '::1')
+    && !req.headers['x-real-ip']
+    && !req.headers['x-forwarded-for'];
 }
 
 function parseAllowedOrigins(env) {
@@ -212,6 +234,7 @@ export class SpendBudgetTracker {
     this.dailyBudgetCad = Number(dailyBudgetCad) > 0 ? Number(dailyBudgetCad) : 5.0;
     this.monthlyBudgetCad = Number(monthlyBudgetCad) > 0 ? Number(monthlyBudgetCad) : 65.0;
     this.persist = persist;
+    this.pendingCad = 0;
     this.state = this._load();
   }
 
@@ -300,13 +323,26 @@ export class SpendBudgetTracker {
 
   checkBudget(now = new Date()) {
     this._rollover(now);
-    if (this.state.dayCad >= this.dailyBudgetCad) {
+    if (this.state.dayCad + this.pendingCad >= this.dailyBudgetCad) {
       return { allowed: false, scope: 'daily' };
     }
-    if (this.state.monthCad >= this.monthlyBudgetCad) {
+    if (this.state.monthCad + this.pendingCad >= this.monthlyBudgetCad) {
       return { allowed: false, scope: 'monthly' };
     }
     return { allowed: true, scope: null };
+  }
+
+  reserve(estimatedCad = 0.02, now = new Date()) {
+    const check = this.checkBudget(now);
+    if (!check.allowed) return { allowed: false, scope: check.scope, reservedCad: 0 };
+    const amount = Math.max(0, Number(estimatedCad) || 0);
+    this.pendingCad = Number((this.pendingCad + amount).toFixed(8));
+    return { allowed: true, scope: null, reservedCad: amount };
+  }
+
+  release(reservedCad = 0) {
+    const amount = Math.max(0, Number(reservedCad) || 0);
+    this.pendingCad = Math.max(0, Number((this.pendingCad - amount).toFixed(8)));
   }
 
   record(tokenUsage, now = new Date()) {
@@ -467,7 +503,10 @@ export function createProxyServer(env = process.env, {
     const method = String(req.method || 'GET').toUpperCase();
     const origin = String(req.headers.origin ?? '').trim();
     const baseHeaders = securityHeadersFor(origin, allowedOrigins, isDev);
-    const clientIp = String(req.headers['x-forwarded-for'] ?? req.socket?.remoteAddress ?? '').split(',')[0].trim();
+    const xRealIp = String(req.headers['x-real-ip'] ?? '').split(',')[0].trim();
+    const xffIp = String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim();
+    const clientIp = xRealIp || xffIp || String(req.socket?.remoteAddress ?? '').trim();
+    const directLoopback = isDirectLoopbackSocket(req);
 
     let loggedTask = null;
     let loggedModel = null;
@@ -541,8 +580,13 @@ export function createProxyServer(env = process.env, {
       finish(405, { ok: false, code: 'method-not-allowed' });
       return;
     }
-    if (!origin && !isDev) {
+    if (!origin && !isDev && !(pathname === '/api/ai/test' && directLoopback)) {
       finish(403, { ok: false, code: 'origin-required' });
+      return;
+    }
+    const secFetchSite = String(req.headers['sec-fetch-site'] ?? '').trim().toLowerCase();
+    if (!isDev && secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'same-site') {
+      finish(403, { ok: false, code: 'cross-site-refused' });
       return;
     }
 
@@ -571,7 +615,7 @@ export function createProxyServer(env = process.env, {
 
     if (pathname === '/api/ai/test') {
       loggedTask = 'probe';
-      const isLocalLoopback = !origin && (clientIp === '127.0.0.1' || clientIp === '::1' || clientIp === '::ffff:127.0.0.1');
+      const isLocalLoopback = !origin && directLoopback;
       if (!isLocalLoopback) {
         const status = getPublicAiStatus(env);
         finish(200, {
@@ -607,7 +651,10 @@ export function createProxyServer(env = process.env, {
       return;
     }
 
-    const budgetCheck = budget.checkBudget();
+    const reserveCad = Number(env?.AI_BUDGET_RESERVE_CAD ?? 0.02);
+    const budgetCheck = typeof budget.reserve === 'function'
+      ? budget.reserve(reserveCad)
+      : budget.checkBudget();
     if (!budgetCheck.allowed) {
       finish(503, {
         ok: false,
@@ -677,13 +724,18 @@ export function createProxyServer(env = process.env, {
         return;
       }
 
-      const respStatus = pathname === '/api/ai/translate'
-        && ['body-invalid', 'locale-invalid', 'payload-invalid'].includes(result?.code)
-        ? 400
-        : 200;
+      const isTranslateBadReq = pathname === '/api/ai/translate'
+        && ['body-invalid', 'locale-invalid', 'payload-invalid'].includes(result?.code);
+      const isAssistBadReq = pathname === '/api/ai/assist'
+        && ['mode-invalid', 'body-invalid', 'payload-invalid'].includes(result?.code);
+      const respStatus = (isTranslateBadReq || isAssistBadReq) ? 400 : 200;
       finish(respStatus, result);
     } catch {
       finish(500, { ok: false, code: 'proxy-internal-error' });
+    } finally {
+      if (typeof budget.release === 'function' && budgetCheck.reservedCad) {
+        budget.release(budgetCheck.reservedCad);
+      }
     }
   });
 

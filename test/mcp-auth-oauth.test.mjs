@@ -311,6 +311,7 @@ test('resolvePublicBaseUrl ignores non-loopback IP Host headers and preserves ca
     resolvePublicBaseUrl({ headers: { host: 'mcp.pharmasoins.ca' } }, opts),
     'https://mcp.pharmasoins.ca',
   );
+  // Untrusted x-pharmasoins-forwarded-origin must be ignored (prevents OAuth metadata poisoning)
   assert.equal(
     resolvePublicBaseUrl({
       headers: {
@@ -318,6 +319,28 @@ test('resolvePublicBaseUrl ignores non-loopback IP Host headers and preserves ca
         'x-pharmasoins-forwarded-origin': 'https://pharmasoins.ca',
       },
     }, opts),
+    'https://mcp.pharmasoins.ca',
+  );
+  // Trusted proxy secret honors x-pharmasoins-forwarded-origin when hostname is allowlisted
+  assert.equal(
+    resolvePublicBaseUrl({
+      headers: {
+        host: 'mcp.pharmasoins.ca',
+        'x-pharmasoins-forwarded-origin': 'https://pharmasoins.ca',
+        'x-pharmasoins-proxy-secret': 'edge-secret',
+      },
+    }, { ...opts, proxySecret: 'edge-secret' }),
+    'https://pharmasoins.ca',
+  );
+  // Trusted loopback proxy IP also honors x-pharmasoins-forwarded-origin
+  assert.equal(
+    resolvePublicBaseUrl({
+      socket: { remoteAddress: '127.0.0.1' },
+      headers: {
+        host: 'mcp.pharmasoins.ca',
+        'x-pharmasoins-forwarded-origin': 'https://pharmasoins.ca',
+      },
+    }, { ...opts, trustedProxies: new Set(['127.0.0.1']) }),
     'https://pharmasoins.ca',
   );
 });
@@ -429,6 +452,7 @@ test('resolvePublicBaseUrl ignores non-loopback IP Host headers and preserves ca
     resolvePublicBaseUrl({ headers: { host: 'mcp.pharmasoins.ca' } }, opts),
     'https://mcp.pharmasoins.ca',
   );
+  // Untrusted x-pharmasoins-forwarded-origin must be ignored (prevents OAuth metadata poisoning)
   assert.equal(
     resolvePublicBaseUrl({
       headers: {
@@ -436,6 +460,28 @@ test('resolvePublicBaseUrl ignores non-loopback IP Host headers and preserves ca
         'x-pharmasoins-forwarded-origin': 'https://pharmasoins.ca',
       },
     }, opts),
+    'https://mcp.pharmasoins.ca',
+  );
+  // Trusted proxy secret honors x-pharmasoins-forwarded-origin when hostname is allowlisted
+  assert.equal(
+    resolvePublicBaseUrl({
+      headers: {
+        host: 'mcp.pharmasoins.ca',
+        'x-pharmasoins-forwarded-origin': 'https://pharmasoins.ca',
+        'x-pharmasoins-proxy-secret': 'edge-secret',
+      },
+    }, { ...opts, proxySecret: 'edge-secret' }),
+    'https://pharmasoins.ca',
+  );
+  // Trusted loopback proxy IP also honors x-pharmasoins-forwarded-origin
+  assert.equal(
+    resolvePublicBaseUrl({
+      socket: { remoteAddress: '127.0.0.1' },
+      headers: {
+        host: 'mcp.pharmasoins.ca',
+        'x-pharmasoins-forwarded-origin': 'https://pharmasoins.ca',
+      },
+    }, { ...opts, trustedProxies: new Set(['127.0.0.1']) }),
     'https://pharmasoins.ca',
   );
 });
