@@ -66,6 +66,7 @@ let loadedSnapshotPath = null;
 let loadedSnapshotMtimeMs = 0;
 let loadedSnapshotExpiresAt = 0;
 let lastSnapshotStatCheck = 0;
+let isExportingSnapshot = false;
 let hybridReaderInstance = null;
 let hybridReaderPath = null;
 let localEmbedderPromise = null;
@@ -199,6 +200,7 @@ export function hydratePharmasoinsGraphFromSnapshot(snapshotOrPath, { ttlMs = SN
   for (const [name, mapRef] of Object.entries(SNAPSHOT_INDEX_CACHES)) {
     const entries = snapshot.indexCaches?.[name];
     if (!entries || typeof entries !== "object") continue;
+    mapRef.clear();
     for (const [k, data] of Object.entries(entries)) {
       mapRef.set(k, { expiresAt, data: structuredClone(data) });
       indexEntriesLoaded += 1;
@@ -206,6 +208,7 @@ export function hydratePharmasoinsGraphFromSnapshot(snapshotOrPath, { ttlMs = SN
   }
   let detailEntriesLoaded = 0;
   if (snapshot.detailCache && typeof snapshot.detailCache === "object") {
+    detailEntityCache.clear();
     for (const [k, data] of Object.entries(snapshot.detailCache)) {
       setCachedDetail(k, data);
       const hit = detailEntityCache.get(k);
@@ -230,7 +233,7 @@ export function hydratePharmasoinsGraphFromSnapshot(snapshotOrPath, { ttlMs = SN
 }
 
 function maybeSyncSwmSnapshot(request) {
-  if (request !== dkgRequest) return;
+  if (isExportingSnapshot || request !== dkgRequest) return;
   const configured = process.env.PHARMASOINS_SWM_SNAPSHOT_PATH;
   if (!configured) return;
   const now = Date.now();
@@ -264,28 +267,32 @@ export async function exportPharmasoinsGraphSnapshot({
   const targetGraph = graphId || pharmasoinsGraphId();
   const startedAt = Date.now();
   clearPharmasoinsGraphCache();
-
-  for (const lang of languages) {
-    await warmPharmasoinsGraphCache({ graphId: targetGraph, language: lang, includeGated: true, request });
-    await fetchRamqCodesIndex({ graphId: targetGraph, language: lang, request }).catch(() => []);
-    if (includeDetails) {
-      const protos = await fetchProtocolIndex({ graphId: targetGraph, language: lang, request }).catch(() => []);
-      for (let i = 0; i < protos.length; i += 8) {
+  isExportingSnapshot = true;
+  try {
+    for (const lang of languages) {
+      await warmPharmasoinsGraphCache({ graphId: targetGraph, language: lang, includeGated: true, request });
+      await fetchRamqCodesIndex({ graphId: targetGraph, language: lang, request }).catch(() => []);
+      if (includeDetails) {
+        const protos = await fetchProtocolIndex({ graphId: targetGraph, language: lang, request }).catch(() => []);
+        for (let i = 0; i < protos.length; i += 8) {
+          await Promise.allSettled(
+            protos.slice(i, i + 8).map((p) => getProtocol(p.id, { graphId: targetGraph, language: lang, request })),
+          );
+        }
+        const guidelines = await fetchGuidelineIndex({ graphId: targetGraph, language: lang, request }).catch(() => []);
+        for (let i = 0; i < guidelines.length; i += 8) {
+          await Promise.allSettled(
+            guidelines.slice(i, i + 8).map((g) => getGuideline(g.id, { graphId: targetGraph, language: lang, request })),
+          );
+        }
+        const trees = await fetchDecisionTreeIndex({ graphId: targetGraph, language: lang, request }).catch(() => []);
         await Promise.allSettled(
-          protos.slice(i, i + 8).map((p) => getProtocol(p.id, { graphId: targetGraph, language: lang, request })),
+          trees.map((t) => getDecisionTree(t.id, { graphId: targetGraph, language: lang, request })),
         );
       }
-      const guidelines = await fetchGuidelineIndex({ graphId: targetGraph, language: lang, request }).catch(() => []);
-      for (let i = 0; i < guidelines.length; i += 8) {
-        await Promise.allSettled(
-          guidelines.slice(i, i + 8).map((g) => getGuideline(g.id, { graphId: targetGraph, language: lang, request })),
-        );
-      }
-      const trees = await fetchDecisionTreeIndex({ graphId: targetGraph, language: lang, request }).catch(() => []);
-      await Promise.allSettled(
-        trees.map((t) => getDecisionTree(t.id, { graphId: targetGraph, language: lang, request })),
-      );
     }
+  } finally {
+    isExportingSnapshot = false;
   }
 
   const indexCaches = {};
@@ -335,6 +342,8 @@ export async function warmPharmasoinsGraphCache({
     ["decisionTrees", () => fetchDecisionTreeIndex({ graphId: targetGraph, language, request })],
     ["guidelines", () => fetchGuidelineIndex({ graphId: targetGraph, language, request })],
     ["billing", () => fetchBillingIndex({ graphId: targetGraph, language, request })],
+    ["billingItems", () => fetchAllBillingItems({ graphId: targetGraph, language, request })],
+    ["ramqCodes", () => fetchRamqCodesIndex({ graphId: targetGraph, language, request })],
     ["activities", () => fetchActivitiesIndex({ graphId: targetGraph, language, request })],
     ["practiceQuestions", () => fetchPracticeQuestionsIndex({ graphId: targetGraph, language, request })],
     ["clinicalEvidence", () => fetchClinicalEvidenceIndex({ graphId: targetGraph, language, request })],
@@ -893,6 +902,13 @@ export async function fetchEntitySubgraphTriples(baseUri, {
   graphId,
   request = dkgRequest,
 } = {}) {
+  const SAFE_IRI_RE = /^https?:\/\/[^\s<>"{}|\\^`\u0000-\u001f\u007f]+$/;
+  if (typeof baseUri !== "string" || !SAFE_IRI_RE.test(baseUri)) {
+    throw new Error("Invalid entity IRI for subgraph lookup");
+  }
+  if (typeof childPrefix !== "string" || !SAFE_IRI_RE.test(childPrefix)) {
+    throw new Error("Invalid child prefix IRI for subgraph lookup");
+  }
   const escapedBase = escapeSparqlString(baseUri);
   const escapedPrefix = escapeSparqlString(childPrefix);
   // Preserve legacy single-query STRSTARTS path for injected unit-test mocks that pattern-match SPARQL strings.
@@ -1056,6 +1072,7 @@ function scoreTextMatch(haystack, { baseTerms, expandedTerms, normalizedPhrase }
 }
 
 async function fetchProtocolIndex({ graphId, language = "fr", request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const targetGraph = graphId || pharmasoinsGraphId();
   const cacheKey = `${targetGraph}:${language}`;
   if (request === dkgRequest) {
@@ -1364,6 +1381,7 @@ export async function listPharmasoinsProtocols({ limit = 25, offset = 0, languag
 }
 
 export async function getProtocol(id, { language = "fr", graphId, request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const cleanId = assertNoPhi(id, "id").replace(/^https:\/\/pharmasoins\.ca\/ka\/protocol\//u, "");
   if (!SAFE_PROTOCOL_ID.test(cleanId)) {
     throw new Error("Invalid protocol id");
@@ -1473,6 +1491,7 @@ function assembleDecisionTree(triples, baseUri, idHint, language = "fr") {
 }
 
 async function fetchDecisionTreeIndex({ graphId, language = "fr", request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const targetGraph = graphId || pharmasoinsGraphId();
   const cacheKey = `${targetGraph}:${language}`;
   if (request === dkgRequest) {
@@ -1828,6 +1847,7 @@ function assembleGuideline(triples, baseUri, idHint, language = "fr", section = 
 }
 
 async function fetchGuidelineIndex({ graphId, language = "fr", request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const targetGraph = graphId || pharmasoinsGraphId();
   const cacheKey = `${targetGraph}:${language}`;
   if (request === dkgRequest) {
@@ -2018,6 +2038,7 @@ export async function listGuidelines({
 }
 
 export async function getGuideline(id, { section = "all", language = "fr", graphId, request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const cleanId = assertNoPhi(id, "id").replace(/^https:\/\/pharmasoins\.ca\/ka\/guideline\//u, "");
   if (!SAFE_PROTOCOL_ID.test(cleanId)) {
     throw new Error("Invalid guideline id");
@@ -2065,6 +2086,7 @@ function billingInstrumentId(value) {
 }
 
 async function fetchBillingIndex({ graphId, language = "fr", request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const targetGraph = graphId || pharmasoinsGraphId();
   const cacheKey = `${targetGraph}:${language}`;
   if (request === dkgRequest) {
@@ -2294,6 +2316,7 @@ export async function listBillingActs({
 }
 
 export async function getBillingAct(id, { language = "fr", graphId, request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const rawId = assertNoPhi(id, "id");
   const cleanId = rawId
     .replace(/^https:\/\/pharmasoins\.ca\/ka\/billing\/[^#]+#act\//u, "")
@@ -2505,6 +2528,7 @@ SELECT ?item ?pseudo ?label ?rule ?code ?type ?amount ?coverage WHERE {
 const ACTIVITY_LIST_PREDICATES = { condition: "conditions", exclusion: "exclusions", documentation: "documentation" };
 
 async function fetchActivitiesIndex({ graphId, language = "fr", request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const targetGraph = graphId || pharmasoinsGraphId();
   const cacheKey = `${targetGraph}:${language}`;
   if (request === dkgRequest) {
@@ -2616,6 +2640,7 @@ export async function listProfessionalActivities({
 }
 
 export async function getProfessionalActivity(id, { language = "fr", graphId, request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const rawId = assertNoPhi(id, "id");
   const cleanId = rawId
     .replace(/^https:\/\/pharmasoins\.ca\/ka\/activities\/[^#]+#activity\//u, "")
@@ -2742,6 +2767,7 @@ SELECT ?act WHERE {
 }
 
 async function fetchPracticeQuestionsIndex({ graphId, language = "fr", request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const targetGraph = graphId || pharmasoinsGraphId();
   const cacheKey = `questions:${targetGraph}:${language}`;
   if (request === dkgRequest) {
@@ -2858,6 +2884,7 @@ export async function listPracticeQuestions({
 }
 
 export async function getPracticeQuestion(id, { language = "fr", graphId, request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const rawId = assertNoPhi(id, "id");
   const cleanId = rawId
     .replace(/^https:\/\/pharmasoins\.ca\/ka\/activities\/[^#]+#question\//u, "")
@@ -2946,6 +2973,7 @@ SELECT ?q WHERE {
 }
 
 async function fetchAllBillingItems({ graphId, language = "fr", request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const targetGraph = graphId || pharmasoinsGraphId();
   const cacheKey = `items:${targetGraph}:${language}`;
   if (request === dkgRequest) {
@@ -3007,6 +3035,7 @@ SELECT ?item ?pseudo ?label ?rule ?code ?type ?amount ?coverage ?act WHERE {
 }
 
 async function fetchRamqCodesIndex({ graphId, language = "fr", request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const targetGraph = graphId || pharmasoinsGraphId();
   const cacheKey = `ramq-codes:${targetGraph}:${language}`;
   if (request === dkgRequest) {
@@ -3258,6 +3287,7 @@ function isEvidenceStale(retrievedAt, ttlDays) {
 }
 
 async function fetchClinicalEvidenceIndex({ graphId, language = "fr", request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const targetGraph = graphId || pharmasoinsGraphId();
   const cacheKey = `evidence:${targetGraph}:${language}`;
   if (request === dkgRequest) {
@@ -3429,6 +3459,7 @@ export async function listClinicalEvidence({
 }
 
 export async function getClinicalEvidence(id, { language = "fr", graphId, request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const rawId = assertNoPhi(id, "id");
   const cleanId = rawId
     .replace(/^https:\/\/pharmasoins\.ca\/ka\/evidence\/[^#]+#item\//u, "")
@@ -3565,6 +3596,7 @@ SELECT ?item WHERE {
 }
 
 async function fetchDrugReferenceIndex({ graphId, language = "fr", request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const targetGraph = graphId || pharmasoinsGraphId();
   const cacheKey = `drugref:${targetGraph}:${language}`;
   if (request === dkgRequest) {
@@ -3901,6 +3933,7 @@ export async function lookupDrugReference({
 }
 
 async function fetchTravelDestinationIndex({ graphId, language = "fr", request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const targetGraph = graphId || pharmasoinsGraphId();
   const cacheKey = `traveldest:${targetGraph}:${language}`;
   if (request === dkgRequest) {
@@ -4159,6 +4192,7 @@ export async function lookupTravelDestination({
 }
 
 async function fetchPiqVaccineIndex({ graphId, language = "fr", request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const targetGraph = graphId || pharmasoinsGraphId();
   const cacheKey = `piqvac:${targetGraph}:${language}`;
   if (request === dkgRequest) {
@@ -4545,6 +4579,7 @@ function parseFiniteBinding(raw) {
 }
 
 async function fetchLabIntervalIndex({ graphId, language = "fr", request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const targetGraph = graphId || pharmasoinsGraphId();
   const cacheKey = `labint:${targetGraph}:${language}`;
   if (request === dkgRequest) {
@@ -4897,6 +4932,7 @@ export async function lookupLabInterval({
 }
 
 async function fetchLabRequisitionIndex({ graphId, language = "fr", request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const targetGraph = graphId || pharmasoinsGraphId();
   const cacheKey = `labreq:${targetGraph}:${language}`;
   if (request === dkgRequest) {
@@ -5453,6 +5489,7 @@ function interactionTermMatches(needleNorm, aliases = [], displayLabel = "") {
 }
 
 async function fetchDrugInteractionIndex({ graphId, language = "fr", request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const targetGraph = graphId || pharmasoinsGraphId();
   const cacheKey = `drugint:${targetGraph}:${language}`;
   if (request === dkgRequest) {
@@ -5775,6 +5812,7 @@ function drugExactOrWordMatch(needleNorm, aliases = [], displayLabel = "", id = 
 }
 
 async function fetchLactationPregnancyIndex({ graphId, language = "fr", request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const targetGraph = graphId || pharmasoinsGraphId();
   const cacheKey = `lactpreg:${targetGraph}:${language}`;
   if (request === dkgRequest) {
@@ -6059,6 +6097,7 @@ export async function lookupLactationPregnancy({
 }
 
 async function fetchPediatricDosingIndex({ graphId, language = "fr", request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const targetGraph = graphId || pharmasoinsGraphId();
   const cacheKey = `peddose:${targetGraph}:${language}`;
   if (request === dkgRequest) {
@@ -6318,6 +6357,7 @@ export async function lookupPediatricDosing({
 }
 
 async function fetchRenalHepaticDosingIndex({ graphId, language = "fr", request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const targetGraph = graphId || pharmasoinsGraphId();
   const cacheKey = `renalhep:${targetGraph}:${language}`;
   if (request === dkgRequest) {
@@ -6661,6 +6701,7 @@ const COUNTER_MATRIX_CLASSES = Object.freeze([
 ]);
 
 async function fetchCounterMatricesIndex({ graphId, language = "fr", request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const targetGraph = graphId || pharmasoinsGraphId();
   const cacheKey = `countermatrix:${targetGraph}:${language}`;
   if (request === dkgRequest) {
@@ -6939,6 +6980,7 @@ function recallSeverityWeight(recallClass) {
 }
 
 async function fetchSafetyAlertIndex({ graphId, request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const targetGraph = graphId || pharmasoinsGraphId();
   const cacheKey = `safetyalert:${targetGraph}`;
   if (request === dkgRequest) {
@@ -7181,6 +7223,7 @@ async function fetchPracticeNotesIndex({
   language = "fr",
   request = dkgRequest,
 } = {}) {
+  maybeSyncSwmSnapshot(request);
   const targetGraph = graphId || pharmasoinsGraphId();
   const cacheKey = `${targetGraph}|${subGraphName}|${language}`;
   if (request === dkgRequest) {
@@ -7447,6 +7490,7 @@ export async function lookupPracticeNotes({
 }
 
 export async function getDecisionTree(id, { language = "fr", graphId, request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const cleanId = assertNoPhi(id, "id").replace(/^https:\/\/pharmasoins\.ca\/ka\/decision-tree\//u, "");
   if (!SAFE_PROTOCOL_ID.test(cleanId)) {
     throw new Error("Invalid decision tree id");
@@ -7536,6 +7580,7 @@ export async function searchProtocols({
 }
 
 async function fetchCatalogEntries({ graphId, language = "fr", request = dkgRequest } = {}) {
+  maybeSyncSwmSnapshot(request);
   const targetGraph = graphId || pharmasoinsGraphId();
   const cacheKey = `${targetGraph}:${language}`;
   if (request === dkgRequest) {

@@ -19,6 +19,7 @@ import { checkSwmTtlZero, evaluateBackupFreshness } from '../scripts/oracle-heal
 import { validateClinicalEvidencePack } from '../clinical/shared/clinical-evidence.mjs';
 import {
   clearPharmasoinsGraphCache,
+  fetchEntitySubgraphTriples,
   hydratePharmasoinsGraphFromSnapshot,
   SWM_SNAPSHOT_SCHEMA_VERSION,
 } from '../pharmasoins-graph.mjs';
@@ -88,13 +89,93 @@ test('HybridSearchReader: bilingual FTS5 + Quebec colloquialisms + vector RRF + 
   await assert.rejects(() => reader.search('NAM ABCD12345678'), /Patient-identifying/i);
 });
 
-test('collectHybridSearchDocuments indexes local protocols, guidelines, evidence, and drug refs cleanly', () => {
+test('collectHybridSearchDocuments indexes all domains with zero [object Object] or + corruptions', () => {
   const docs = collectHybridSearchDocuments(ROOT);
-  assert.ok(docs.length >= 900, `expected >= 900 indexed entities, got ${docs.length}`);
+  assert.ok(docs.length >= 1500, `expected >= 1500 indexed entities across all domains, got ${docs.length}`);
   const kinds = new Set(docs.map((d) => d.kind));
-  for (const expected of ['protocol', 'guideline', 'clinical-evidence', 'drug-reference', 'practice-note']) {
+  for (const expected of [
+    'protocol',
+    'guideline',
+    'clinical-evidence',
+    'drug-reference',
+    'drug-interaction',
+    'billing-act',
+    'decision-tree',
+    'piq-vaccine',
+    'travel-destination',
+    'practice-note',
+    'professional-activity',
+    'practice-question',
+    'lab-interval',
+    'lab-requisition',
+    'lactation-pregnancy',
+    'pediatric-dosing',
+    'renal-hepatic-dosing',
+    'counter-matrix',
+    'safety-alert',
+    'ramq-code',
+    'reference-catalog',
+  ]) {
     assert.ok(kinds.has(expected), `missing kind ${expected}`);
   }
+  for (const d of docs) {
+    assert.equal(d.titleFr.includes('[object Object]'), false, `${d.docId} has corrupted titleFr`);
+    assert.equal(d.titleEn.includes('[object Object]'), false, `${d.docId} has corrupted titleEn`);
+    assert.equal(d.body.includes('[object Object]'), false, `${d.docId} has corrupted body`);
+    assert.notEqual(d.titleFr.trim(), '+', `${d.docId} has literal "+" titleFr`);
+    assert.notEqual(d.titleEn.trim(), '+', `${d.docId} has literal "+" titleEn`);
+  }
+  const sampleInter = docs.find((d) => d.kind === 'drug-interaction');
+  assert.ok(sampleInter && sampleInter.titleFr.length > 5 && sampleInter.body.length > 20);
+  const sampleRef = docs.find((d) => d.kind === 'drug-reference');
+  assert.ok(sampleRef && sampleRef.titleFr.length > 3 && sampleRef.body.length > 20);
+  const samplePiq = docs.find((d) => d.kind === 'piq-vaccine');
+  assert.ok(samplePiq && samplePiq.body.length > 20);
+  const sampleTravel = docs.find((d) => d.kind === 'travel-destination');
+  assert.ok(sampleTravel && sampleTravel.body.length > 20);
+});
+
+test('HybridSearchReader filters kinds in SQL before LIMIT and fetchEntitySubgraphTriples rejects malformed IRIs', async (t) => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ps-hybrid-kinds-'));
+  const dbPath = path.join(tmpDir, 'hybrid.sqlite');
+  let reader = null;
+  t.after(() => {
+    if (reader) reader.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  const docs = [];
+  for (let i = 0; i < 40; i += 1) {
+    docs.push({
+      docId: `drug-ref:d${i}`,
+      kind: 'drug-reference',
+      entityId: `d${i}`,
+      titleFr: `Warfarine ref ${i}`,
+      titleEn: `Warfarin ref ${i}`,
+      body: 'warfarine anticoagulant',
+      keywords: 'warfarine warfarin',
+    });
+  }
+  docs.push({
+    docId: 'protocol:anticoag',
+    kind: 'protocol',
+    entityId: 'anticoag',
+    titleFr: 'Suivi warfarine',
+    titleEn: 'Warfarin monitoring',
+    body: 'suivi clinique',
+    keywords: 'anticoagulation',
+  });
+  writeHybridSearchIndex(dbPath, docs);
+  reader = new HybridSearchReader(dbPath);
+  const res = await reader.search('warfarine', { limit: 5, kinds: ['protocol'] });
+  assert.equal(res.ok, true);
+  assert.equal(res.hits.length, 1);
+  assert.equal(res.hits[0].entityId, 'anticoag');
+
+  await assert.rejects(
+    () => fetchEntitySubgraphTriples('https://pharmasoins.ca/ka/bad> } UNION { ?s ?p ?o #'),
+    /Invalid entity IRI/i,
+  );
 });
 
 test('FullDpdIndexReader + assembleMarketedHumanDpdProducts: OGL-Canada filtering, DIN/term lookup, PHI guard', (t) => {

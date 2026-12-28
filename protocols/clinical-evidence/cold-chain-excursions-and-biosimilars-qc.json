@@ -163,7 +163,7 @@
       "retrievedAt": "2026-12-25",
       "ttlDays": 365,
       "licence": "Clean-room clinical synthesis; original publisher terms apply",
-      "sourceQuote": "Health authorities stress the temperature sensitivity of human insulin, advising protection from heat and freezing",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "pm-insulin-37930742",
@@ -223,7 +223,7 @@
       "retrievedAt": "2026-12-25",
       "ttlDays": 365,
       "licence": "Clean-room clinical synthesis; original publisher terms apply",
-      "sourceQuote": "Temperature cycling stability studies can be appropriately designed and utilized to ensure that drug product quality, efficacy, and safety are not compromised",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "pm-mab-37774951",
@@ -691,7 +691,7 @@
       "retrievedAt": "2026-12-25",
       "ttlDays": 180,
       "licence": "Clean-room clinical synthesis; Health Canada Open Government DPD data",
-      "sourceQuote": "Denosumab discontinuation is characterized by an increase in bone turnover overriding pre-treatment status, a rapid bone loss in the majority and multiple vertebral fractures",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "dpd-denosumab",

@@ -554,7 +554,7 @@ test("searchPharmasoinsProducts and listPharmasoinsTopics enforce PHI guards and
   };
 
   const dpdResult = await searchPharmasoinsProducts({ term: "amoxicillin", request: fakeRequest });
-  assert.equal(dpdResult.contextGraphId, "0x6c6ad1453153ea0dc5e0c86524e1756aa279C1Ad/pharmasoins");
+  assert.equal(dpdResult.contextGraphId, "0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins");
   assert.equal(dpdResult.count, 1);
   assert.equal(dpdResult.items[0].din, "02240123");
   assert.deepEqual(dpdResult.items[0].matchedInns, ["amoxicilline"]);

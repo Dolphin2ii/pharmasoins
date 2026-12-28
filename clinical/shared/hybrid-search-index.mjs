@@ -149,6 +149,7 @@ export function writeHybridSearchIndex(dbPath, docs, {
   fs.mkdirSync(path.dirname(resolved), { recursive: true });
   const tmpPath = `${resolved}.tmp.${process.pid}.${Date.now()}`;
   const db = new DatabaseSync(tmpPath);
+  let vectorCount = 0;
   try {
     db.exec(`
       PRAGMA journal_mode = OFF;
@@ -190,7 +191,6 @@ export function writeHybridSearchIndex(dbPath, docs, {
     const insMeta = db.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)');
 
     db.exec('BEGIN');
-    let vectorCount = 0;
     const nowIso = new Date().toISOString();
     for (const doc of docs) {
       const docId = String(doc.docId || `${doc.kind}:${doc.entityId}`);
@@ -227,7 +227,7 @@ export function writeHybridSearchIndex(dbPath, docs, {
   return {
     dbPath: resolved,
     docCount: docs.length,
-    vectorCount: embeddings instanceof Map ? embeddings.size : (embeddings ? Object.keys(embeddings).length : 0),
+    vectorCount,
     embeddingModel: embeddingModel || null,
     embeddingDim: embeddingDim || 0,
   };
@@ -310,23 +310,26 @@ export class HybridSearchReader {
     const kindSet = Array.isArray(kinds) && kinds.length > 0 ? new Set(kinds) : null;
     const ftsQuery = buildSafeFtsMatchQuery(cleanQuery);
 
-    // 1. FTS5 BM25 ranking
+    // 1. FTS5 BM25 ranking (prepend 0.0, 0.0 for UNINDEXED doc_id & kind columns; filter kinds in SQL before LIMIT)
     const bm25Ranks = new Map();
     const docMeta = new Map();
     if (ftsQuery) {
+      const kindList = kindSet ? [...kindSet] : [];
+      const kindWhere = kindList.length > 0
+        ? ` AND d.kind IN (${kindList.map(() => '?').join(', ')})`
+        : '';
       const rows = this.db.prepare(`
         SELECT d.doc_id, d.kind, d.entity_id, d.title_fr, d.title_en,
-               bm25(docs_fts, 4.0, 4.0, 1.0, 3.0) AS rank_score
+               bm25(docs_fts, 0.0, 0.0, 4.0, 4.0, 1.0, 3.0) AS rank_score
         FROM docs_fts
         JOIN docs d ON d.doc_id = docs_fts.doc_id
-        WHERE docs_fts MATCH ?
+        WHERE docs_fts MATCH ?${kindWhere}
         ORDER BY rank_score ASC
         LIMIT ?
-      `).all(ftsQuery, safeLimit * 4);
+      `).all(ftsQuery, ...kindList, safeLimit * 4);
 
       let rank = 1;
       for (const r of rows) {
-        if (kindSet && !kindSet.has(r.kind)) continue;
         bm25Ranks.set(r.doc_id, { rank, bm25: Number(r.rank_score) });
         docMeta.set(r.doc_id, {
           docId: r.doc_id,

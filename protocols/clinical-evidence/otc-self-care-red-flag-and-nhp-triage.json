@@ -99,7 +99,7 @@
       "retrievedAt": "2026-12-25",
       "ttlDays": 365,
       "licence": "Clean-room clinical synthesis; original publisher/society terms apply",
-      "sourceQuote": "Don't give over-the-counter (OTC) cough and cold medicines (which don't need a doctor's prescription) to children younger than 6 years old unless your doctor prescribes them.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "cfk-colds",
@@ -176,7 +176,7 @@
       "retrievedAt": "2026-12-25",
       "ttlDays": 365,
       "licence": "Clean-room clinical synthesis; original publisher terms apply",
-      "sourceQuote": "American Geriatrics Society 2023 updated AGS Beers Criteria",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "pm-beers-37139824",
@@ -356,7 +356,7 @@
       "retrievedAt": "2026-12-25",
       "ttlDays": 365,
       "licence": "Clean-room clinical synthesis; original publisher terms apply",
-      "sourceQuote": "they are ineffective during the postoperative period.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "pm-docusate-33625162",
@@ -424,7 +424,7 @@
       "retrievedAt": "2026-12-25",
       "ttlDays": 365,
       "licence": "Clean-room clinical synthesis; original publisher terms apply",
-      "sourceQuote": "At therapeutic doses, loperamide exerts its effects mainly on the intestinal opioid receptors with minimal psychoactive effects",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "pm-loperamide-39130993",
@@ -488,7 +488,7 @@
       "retrievedAt": "2026-12-25",
       "ttlDays": 365,
       "licence": "Clean-room clinical synthesis; original society/publisher terms apply",
-      "sourceQuote": "Because this product is not ovicidal, a second application 1 week later is recommended.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "cps-head-lice",
@@ -581,7 +581,7 @@
       "retrievedAt": "2026-12-25",
       "ttlDays": 365,
       "licence": "Clean-room clinical synthesis; original publisher terms apply",
-      "sourceQuote": "Benzalkonium chloride (BKC) is a cationic surfactant used as a component in ophthalmic eye drops.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "pm-bak-33865089",
@@ -656,7 +656,7 @@
       "retrievedAt": "2026-12-25",
       "ttlDays": 365,
       "licence": "Clean-room clinical synthesis; original publisher/government terms apply",
-      "sourceQuote": "The degree of CYP3A4 induction correlates significantly with the hyperforin content in the preparation.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "pm-sjwort-31742659",
@@ -762,7 +762,7 @@
       "retrievedAt": "2026-12-25",
       "ttlDays": 365,
       "licence": "Clean-room clinical synthesis; original publisher terms apply",
-      "sourceQuote": "This effect should be taken into consideration when prescribing these drugs concomitantly with LT4.",
+      "sourceQuote": null,
       "citations": [
         {
           "id": "pm-levo-28153426",

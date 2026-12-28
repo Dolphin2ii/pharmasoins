@@ -188,12 +188,14 @@ function parseCliArgs(argv) {
     graph: process.env.PHARMASOINS_DKG_GRAPH_ID || DEFAULT_GRAPH,
     mcpHealthUrl: 'http://127.0.0.1:27133/health',
     proxyStatusUrl: 'http://127.0.0.1:8787/api/ai/status',
-    tlsHosts: ['api.pharmasoins.ca', 'pharmasoins.ca'],
+    webHealthUrl: 'http://127.0.0.1:8790/healthz',
+    tlsHosts: ['api.pharmasoins.ca', 'pharmasoins.ca', 'www.pharmasoins.ca', 'mcp.pharmasoins.ca'],
     backupDir: DEFAULT_BACKUP_DIR,
     statusFile: DEFAULT_STATUS_FILE,
     skipParity: false,
     skipTls: false,
     skipSwmTtl: false,
+    skipWeb: false,
     json: false,
     help: false,
   };
@@ -205,6 +207,7 @@ function parseCliArgs(argv) {
     else if (arg === '--skip-parity') out.skipParity = true;
     else if (arg === '--skip-tls') out.skipTls = true;
     else if (arg === '--skip-swm-ttl') out.skipSwmTtl = true;
+    else if (arg === '--skip-web') out.skipWeb = true;
     else if (arg === '--json') out.json = true;
     else if (arg === '--help' || arg === '-h') out.help = true;
   }
@@ -221,9 +224,10 @@ async function main() {
   const startedAt = new Date().toISOString();
   const startMs = Date.now();
 
-  const [mcpHealth, proxyHealth, swmTtl, tlsResults] = await Promise.all([
+  const [mcpHealth, proxyHealth, webHealth, swmTtl, tlsResults] = await Promise.all([
     checkHttpJson(opts.mcpHealthUrl),
     checkHttpJson(opts.proxyStatusUrl),
+    opts.skipWeb ? Promise.resolve({ ok: true, skipped: true }) : checkHttpJson(opts.webHealthUrl),
     opts.skipSwmTtl ? Promise.resolve({ ok: true, skipped: true }) : checkSwmTtlZero(),
     opts.skipTls ? Promise.resolve([]) : Promise.all(opts.tlsHosts.map((h) => checkTlsCertificateDays(h))),
   ]);
@@ -259,10 +263,14 @@ async function main() {
   const criticalChecks = [
     mcpHealth.ok,
     proxyHealth.ok,
+    webHealth.ok,
     swmTtl.ok,
     parity.ok,
     disk.ok,
     backup.ok,
+    indexes.swmSnapshot.ok,
+    indexes.hybridSearch.ok,
+    indexes.fullDpd.ok,
     ...tlsResults.map((t) => t.ok),
   ];
   const allOk = criticalChecks.every(Boolean);
@@ -274,6 +282,7 @@ async function main() {
     checks: {
       mcp: mcpHealth,
       proxy: proxyHealth,
+      web: webHealth,
       swmTtl,
       parity,
       tls: tlsResults,

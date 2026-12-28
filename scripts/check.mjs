@@ -273,7 +273,20 @@ const FILES = [
   'clinical/shared/lab-intervals.mjs',
   'clinical/shared/lab-requisitions.mjs',
   'clinical/shared/safety-alerts.mjs',
+  'clinical/shared/hybrid-search-index.mjs',
+  'clinical/shared/full-dpd-index.mjs',
   'scripts/build-health-canada-recalls.mjs',
+  'scripts/build-hybrid-search-index.mjs',
+  'scripts/build-full-dpd-index.mjs',
+  'scripts/build-swm-snapshot.mjs',
+  'scripts/oracle-auto-refresh.mjs',
+  'scripts/oracle-backup.mjs',
+  'scripts/oracle-healthcheck.mjs',
+  'scripts/oracle-weekly-qa-audit.mjs',
+  'scripts/prune-legacy-swm-duplicates.mjs',
+  'deploy/oracle-vps/web-server.mjs',
+  'deploy/oracle-vps/sqlite-d1-adapter.mjs',
+  'deploy/oracle-vps/ws-inbox-hub.mjs',
 ];
 
 import { checkAllReleases } from './sync-releases.mjs';

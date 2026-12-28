@@ -196,7 +196,7 @@ export class FullDpdIndexReader {
       if (tokens.length === 0) return { items: [], totalIndexed: Number(this.meta.productCount || 0) };
       const matchExpr = tokens.map((t) => (t.length >= 3 ? `"${t}"*` : `"${t}"`)).join(' AND ');
       rows = this.db.prepare(`
-        SELECT p.*, bm25(products_fts, 6.0, 5.0, 4.0, 1.0, 1.0, 1.0, 2.0) AS r
+        SELECT p.*, bm25(products_fts, 0.0, 6.0, 5.0, 4.0, 1.0, 1.0, 1.0, 2.0) AS r
         FROM products_fts
         JOIN products p ON p.drug_code = products_fts.drug_code
         WHERE products_fts MATCH ?
@@ -207,7 +207,7 @@ export class FullDpdIndexReader {
       if (rows.length === 0 && tokens.length > 1) {
         const orExpr = tokens.map((t) => (t.length >= 3 ? `"${t}"*` : `"${t}"`)).join(' OR ');
         rows = this.db.prepare(`
-          SELECT p.*, bm25(products_fts, 6.0, 5.0, 4.0, 1.0, 1.0, 1.0, 2.0) AS r
+          SELECT p.*, bm25(products_fts, 0.0, 6.0, 5.0, 4.0, 1.0, 1.0, 1.0, 2.0) AS r
           FROM products_fts
           JOIN products p ON p.drug_code = products_fts.drug_code
           WHERE products_fts MATCH ?

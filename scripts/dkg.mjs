@@ -6,7 +6,7 @@ if (process.env.AIPHARM_GRAPH_ID && process.env.AIPHARM_GRAPH_ID !== GRAPH_ID) {
 export const GRAPH_NAME = "AI PharmAgent";
 export const GRAPH_DESCRIPTION = "De-identified Quebec pharmacy knowledge: clinical acts, claim eligibility, guidelines, and follow-up. No patient data.";
 
-export const PHARMASOINS_GRAPH_ID_DEFAULT = "0x6c6ad1453153ea0dc5e0c86524e1756aa279C1Ad/pharmasoins";
+export const PHARMASOINS_GRAPH_ID_DEFAULT = "0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins";
 export const PRIMARY_GRAPH_SLUG = "pharmasoins";
 export const PRIMARY_GRAPH_ID = PHARMASOINS_GRAPH_ID_DEFAULT;
 export const PRIMARY_GRAPH_NAME = "Pharmasoins";

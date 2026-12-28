@@ -3,7 +3,7 @@
 // fallback on 404/405, or direct .../mcp JSON-RPC) or direct DKG v10 SWM (/api/query) over
 // the read-only `pharmasoins` clinical protocol context graph. Fail-open on timeouts/errors.
 
-export const DEFAULT_PHARMASOINS_DKG_GRAPH_ID = '0x6c6ad1453153ea0dc5e0c86524e1756aa279C1Ad/pharmasoins';
+export const DEFAULT_PHARMASOINS_DKG_GRAPH_ID = '0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins';
 
 const PS = 'https://pharmasoins.ca/ontology#';
 const RDFS_LABEL = 'http://www.w3.org/2000/01/rdf-schema#label';
