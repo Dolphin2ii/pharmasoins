@@ -120,7 +120,7 @@ test('_headers carries the strict policy, Permissions-Policy, no-store on clinic
   assert.match(CSP, /connect-src 'self' https:\/\/api\.pharmasoins\.ca;/);
   assert.doesNotMatch(CSP, /connect-src 'self' http:/);
   assert.doesNotMatch(TABLEAU_CSP, /connect-src 'self' http: https:/);
-  for (const page of ['/tableau', '/tableau.html']) {
+  for (const page of ['/tableau', '/tableau.html', '/professionnel', '/professionnel.html', '/en/pharmacist']) {
     const block = headers.slice(headers.indexOf(`\n${page}\n`)).split('\n\n')[0];
     const unsetIdx = block.indexOf('  ! Content-Security-Policy\n');
     const setIdx = block.indexOf(`Content-Security-Policy: ${TABLEAU_CSP}`);
@@ -130,7 +130,7 @@ test('_headers carries the strict policy, Permissions-Policy, no-store on clinic
   // Every other header block keeps the strict contract (the /* block at the top of the file).
   const topBlock = headers.split('\n\n')[0];
   assert.ok(topBlock.includes(`Content-Security-Policy: ${CSP}`), '/* keeps connect-src self');
-  for (const page of ['/', '/formulaire', '/connexion.html', '/professionnel.html']) {
+  for (const page of ['/', '/formulaire', '/connexion.html', '/patient']) {
     const block = headers.slice(headers.indexOf(`\n${page}\n`)).split('\n\n')[0];
     assert.equal(block.includes('Content-Security-Policy'), false, `${page} must inherit the strict CSP`);
   }

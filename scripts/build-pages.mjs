@@ -72,9 +72,18 @@ const STATIC_MODULE_PATHS = [
 // The generic QR landing must not be indexed; the header rides in its no-store block below.
 const REMISE_PATHS = new Set(['/remise', '/remise.html', '/suivi', '/suivi.html']);
 
-// The pharmacist workspace is the only page allowed to reach a self-hosted OpenAI-compatible
-// endpoint directly from the browser, so it carries the widened policy in its own block.
+// The pharmacist workspace (/tableau) and its seamless 1-click entry page (/professionnel,
+// which transitions into /tableau in-place via pharmacy-access.js to preserve File System Access
+// directory permission) carry the widened BYOK connect-src allowlist.
 const TABLEAU_PATHS = new Set(['/tableau', '/tableau.html']);
+const TABLEAU_ENTRY_PATHS = new Set(['/professionnel', '/professionnel.html', '/en/pharmacist', '/en/pharmacist/index.html']);
+
+function publicHeaderBlock(page) {
+  return [
+    '  Cache-Control: public, max-age=0, must-revalidate\n',
+    ...(TABLEAU_ENTRY_PATHS.has(page) ? ['  ! Content-Security-Policy\n', `  Content-Security-Policy: ${TABLEAU_CSP}\n`] : []),
+  ].join('');
+}
 
 // One header block per path; blocks are separated by exactly one blank line.
 function headerBlock(page) {
@@ -128,8 +137,8 @@ export function buildPages({ root = ROOT, outDir = path.join(ROOT, 'dist') } = {
   // and the complete multilingual sitemap.xml directly into dist/.
   generateSeoPages({ root, outDir });
 
-  const publicHeaderBlocks = PUBLIC_REVALIDATE_PATHS
-    .map((page) => `\n${page}\n  Cache-Control: public, max-age=0, must-revalidate\n`)
+  const publicHeaderBlocks = [...PUBLIC_REVALIDATE_PATHS, '/en/pharmacist', '/en/pharmacist/index.html']
+    .map((page) => `\n${page}\n${publicHeaderBlock(page)}`)
     .join('');
   const noStoreHeaderBlocks = NO_STORE_PATHS
     .map((page) => `\n${page}\n${headerBlock(page)}`)

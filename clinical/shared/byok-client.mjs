@@ -53,6 +53,10 @@ function str(v) {
   return typeof v === 'string' ? v.trim() : '';
 }
 
+function cleanSecret(v) {
+  return str(v).replace(/[\r\n\u200B-\u200D\uFEFF]/g, '');
+}
+
 function safeGet(store, key) {
   try {
     return store && typeof store.getItem === 'function' ? store.getItem(key) : null;
@@ -175,8 +179,8 @@ export function normalizeByokConfig(raw = {}) {
     ? rawSmsProvider
     : (src.telnyxEnabled === true ? 'telnyx' : 'none');
 
-  const rawSmsApiKey = str(src.smsApiKey);
-  const rawTelnyxApiKey = str(src.telnyxApiKey);
+  const rawSmsApiKey = cleanSecret(src.smsApiKey);
+  const rawTelnyxApiKey = cleanSecret(src.telnyxApiKey);
   const smsApiKey = rawSmsApiKey || (smsProvider === 'telnyx' ? rawTelnyxApiKey : '');
   const telnyxApiKey = rawTelnyxApiKey || (smsProvider === 'telnyx' ? rawSmsApiKey : '');
 
@@ -199,20 +203,20 @@ export function normalizeByokConfig(raw = {}) {
   return {
     cqlEnabled: src.cqlEnabled === true,
     cqlDpaSigned: src.cqlDpaSigned === true,
-    cqlApiKey: str(src.cqlApiKey),
+    cqlApiKey: cleanSecret(src.cqlApiKey),
     cqlCustomEndpointEnabled,
     cqlEndpoint,
     cqlClinicCacheSalt,
     localEnabled: src.localEnabled === true,
     localEndpoint: localEndpointRaw || LOCAL_BYOK_DEFAULT_ENDPOINT,
     localModel: str(src.localModel),
-    localApiKey: str(src.localApiKey),
+    localApiKey: cleanSecret(src.localApiKey),
     smsProvider,
     smsApiKey,
     smsUsername: str(src.smsUsername),
     smsFromNumber,
     smsWebhookUrl,
-    smsWebhookToken: str(src.smsWebhookToken),
+    smsWebhookToken: cleanSecret(src.smsWebhookToken),
     telnyxEnabled: smsProvider === 'telnyx',
     telnyxApiKey,
     telnyxFromNumber,
@@ -756,14 +760,17 @@ export async function callCqlByok({
   } catch (err) {
     const latencyMs = Math.max(1, Date.now() - startedAt);
     const aborted = err?.name === 'AbortError';
+    const invalidHeader = /ISO-8859-1|invalid.*header/i.test(String(err?.message ?? ''));
     return {
       ok: false,
       status: 0,
       latencyMs,
-      error: aborted ? 'ABORTED' : 'NETWORK_ERROR',
+      error: aborted ? 'ABORTED' : (invalidHeader ? 'INVALID_KEY_CHARS' : 'NETWORK_ERROR'),
       message: aborted
         ? 'Requête annulée ou délai dépassé.'
-        : 'Échec réseau vers direct.api.cql.ca (vérifiez la connexion ou les règles CORS du réseau de la pharmacie).',
+        : invalidHeader
+          ? 'Clé API CQL invalide (caractère non autorisé détecté). Copiez la clé de nouveau depuis app.cql.ca.'
+          : 'Échec réseau vers direct.api.cql.ca (vérifiez la connexion ou les règles CORS du réseau de la pharmacie).',
     };
   } finally {
     if (timer) clearTimeout(timer);
@@ -1343,13 +1350,16 @@ export async function sendByokSms({
     }
     return { ok: true, status, provider: 'telnyx', endpoint: relayCheck.url ? 'custom-relay' : 'telnyx-direct' };
   } catch (err) {
+    const invalidHeader = /ISO-8859-1|invalid.*header/i.test(String(err?.message ?? ''));
     return {
       ok: false,
       status: 0,
-      error: err?.name === 'AbortError' ? 'TIMEOUT' : 'CORS_OR_NETWORK_ERROR',
+      error: err?.name === 'AbortError' ? 'TIMEOUT' : (invalidHeader ? 'INVALID_KEY_CHARS' : 'CORS_OR_NETWORK_ERROR'),
       message: err?.name === 'AbortError'
         ? 'Délai dépassé lors de l’envoi SMS.'
-        : 'Envoi direct bloqué par le réseau ou CORS. Utilisez le bouton Copier pour votre logiciel de pharmacie ou un relais auto-hébergé.',
+        : invalidHeader
+          ? 'Clé API SMS invalide (caractère non autorisé détecté). Copiez la clé de nouveau.'
+          : 'Envoi direct bloqué par le réseau ou CORS. Utilisez le bouton Copier pour votre logiciel de pharmacie ou un relais auto-hébergé.',
     };
   } finally {
     if (timer) clearTimeout(timer);

@@ -865,4 +865,13 @@ test('PharmacyVault admin role, Users tab, Agenda delete confirmation, and Horai
   const tableauJs = await fs.readFile(path.resolve('site/tableau.js'), 'utf8');
   assert.match(tableauJs, /syncSettingsAdminGate/);
   assert.match(tableauJs, /slot-note-expand-btn/);
+  assert.doesNotMatch(tableauJs, /aucun courriel patient ne transite par pharmasoins\.ca/);
+  assert.doesNotMatch(tableauJs, /Message court copié/);
+  assert.doesNotMatch(tableauJs, /Courriel générique copié/);
+  assert.doesNotMatch(html, /id="direct-link-pms-chars"/);
+  assert.doesNotMatch(html, /id="direct-link-zero-setup-hint"/);
+  assert.match(html, /<h3 id="direct-link-zero-setup-title">Partage rapide<\/h3>/);
+
+  const caddyfile = await fs.readFile(path.resolve('deploy/oracle-vps/Caddyfile.full'), 'utf8');
+  assert.match(caddyfile, /@professionnel_entry[\s\S]*direct\.api\.cql\.ca[\s\S]*api\.telnyx\.com/);
 });

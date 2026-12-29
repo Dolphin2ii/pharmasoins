@@ -41,7 +41,7 @@ import {
   testLocalByokConnection,
   validateSmsRelayUrl,
   validateTelnyxRelayUrl,
-} from '/relay/v1/byok-client.js?v=20261228-w5';
+} from '/relay/v1/byok-client.js?v=20261228-w18';
 import {
   TORONTO,
   closed,
@@ -12966,13 +12966,6 @@ function updateDirectLinkUi() {
     signature: byok.emailSignature,
     locale,
   });
-  const charPill = $('direct-link-pms-chars');
-  if (charPill) {
-    charPill.textContent = pmsShare.singleSmsSegment
-      ? (en ? `${pmsShare.charCount} chars · 1 SMS` : `${pmsShare.charCount} car. · 1 SMS`)
-      : (en ? `${pmsShare.charCount} chars` : `${pmsShare.charCount} car.`);
-    charPill.classList?.toggle?.('is-long', !pmsShare.singleSmsSegment);
-  }
   if ($('direct-link-copy-short-url-btn')) {
     $('direct-link-copy-short-url-btn').hidden = pmsShare.singleSmsSegment;
   }
@@ -13019,8 +13012,8 @@ function updateDirectLinkUi() {
   if (senderNote) {
     if (senderEmail) {
       senderNote.textContent = en
-        ? `Configured sender: ${senderEmail} — zero patient email touches pharmasoins.ca.`
-        : `Messagerie configurée : ${senderEmail} — aucun courriel patient ne transite par pharmasoins.ca.`;
+        ? `Configured email: ${senderEmail}`
+        : `Messagerie configurée : ${senderEmail}`;
       senderNote.hidden = false;
     } else {
       senderNote.hidden = true;
@@ -15749,7 +15742,7 @@ function bindDashboardOnce() {
     const locale = $('direct-link-lang')?.value === 'en' ? 'en' : 'fr';
     const pharmacyName = currentPharmacy?.name || activeVault?.meta?.pharmacy?.name || '';
     const pmsShare = buildCompactPmsShare({ url: patientShortShareUrl({ locale }), pharmacyName, locale });
-    void copyText(pmsShare.text, 'direct-link-status', `Message court copié (${pmsShare.charCount} car.) — prêt à coller dans votre logiciel de pharmacie.`);
+    void copyText(pmsShare.text, 'direct-link-status', isDashEn() ? 'Message copied.' : 'Message copié.');
   });
   $('direct-link-copy-short-url-btn')?.addEventListener('click', () => {
     const locale = $('direct-link-lang')?.value === 'en' ? 'en' : 'fr';
@@ -15758,13 +15751,13 @@ function bindDashboardOnce() {
       ? `${origin}/p/${encodeURIComponent(currentPharmacy.id)}${locale === 'en' ? '?l=en' : ''}`
       : `${origin}/formulaire${locale === 'en' ? '?lang=en' : ''}`;
     const pmsShare = buildCompactPmsShare({ url: shortUrl, shortFallbackUrl: shortUrl, pharmacyName: currentPharmacy?.name || activeVault?.meta?.pharmacy?.name || '', locale });
-    void copyText(pmsShare.shortFallbackText, 'direct-link-status', `Lien ultra-court copié (${pmsShare.shortFallbackCharCount} car. · 1 SMS).`);
+    void copyText(pmsShare.shortFallbackText, 'direct-link-status', isDashEn() ? 'Short link copied.' : 'Lien court copié.');
   });
   $('direct-link-copy-sms-btn')?.addEventListener('click', () => {
     const locale = $('direct-link-lang')?.value === 'en' ? 'en' : 'fr';
     const pharmacyName = currentPharmacy?.name || activeVault?.meta?.pharmacy?.name || '';
     const smsMsg = buildZeroPhiSmsText({ url: patientShortShareUrl({ locale }), pharmacyName, locale });
-    void copyText(smsMsg, 'direct-link-status', 'Texte SMS générique copié (aucune donnée clinique).');
+    void copyText(smsMsg, 'direct-link-status', isDashEn() ? 'Message copied.' : 'Message copié.');
   });
   $('direct-link-open-email-btn')?.addEventListener('click', (event) => {
     const byok = getByokState();
@@ -15774,7 +15767,7 @@ function bindDashboardOnce() {
       const pharmacyName = currentPharmacy?.name || activeVault?.meta?.pharmacy?.name || '';
       const senderEmail = byok.pharmacySenderEmail || currentPharmacy?.email || activeVault?.meta?.pharmacy?.email || '';
       const draft = buildZeroPhiEmailDraft({ url: patientQrUrl(), pharmacyName, senderEmail, signature: byok.emailSignature, locale });
-      void copyText(draft.fullText, 'direct-link-status', 'Courriel générique copié (aucune donnée clinique).');
+      void copyText(draft.fullText, 'direct-link-status', isDashEn() ? 'Email copied.' : 'Courriel copié.');
     }
   });
   $('direct-link-copy-email-btn')?.addEventListener('click', () => {
@@ -15783,7 +15776,7 @@ function bindDashboardOnce() {
     const pharmacyName = currentPharmacy?.name || activeVault?.meta?.pharmacy?.name || '';
     const senderEmail = byok.pharmacySenderEmail || currentPharmacy?.email || activeVault?.meta?.pharmacy?.email || '';
     const draft = buildZeroPhiEmailDraft({ url: patientQrUrl(), pharmacyName, senderEmail, signature: byok.emailSignature, locale });
-    void copyText(draft.fullText, 'direct-link-status', 'Courriel générique copié (aucune donnée clinique).');
+    void copyText(draft.fullText, 'direct-link-status', isDashEn() ? 'Email copied.' : 'Courriel copié.');
   });
   $('direct-link-copy-url-btn')?.addEventListener('click', () => {
     void copyText(patientQrUrl(), 'direct-link-status', 'Lien direct copié.');

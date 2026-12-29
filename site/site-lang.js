@@ -1115,7 +1115,7 @@ function applyTableauPage(lang) {
     ['byok-clear-keys-btn', 'Clear all local keys'],
     ['byok-export-btn', 'Export your settings (.pharmasoins)'],
     ['byok-import-btn', 'Import settings (.pharmasoins)'],
-    ['direct-link-zero-setup-title', 'Quick sharing (no setup)'],
+    ['direct-link-zero-setup-title', 'Quick sharing'],
     ['direct-link-zero-setup-badge', 'Ready'],
     ['direct-link-copy-pms-btn', 'Copy SMS'],
     ['direct-link-copy-sms-btn', 'Copy SMS text'],
@@ -1887,7 +1887,6 @@ function applyTableauPage(lang) {
   setText(qrSteps[2], 'Fill in your details: your request is encrypted in your browser for this pharmacy and sent automatically to its dashboard, with a backup QR code for the counter if needed.', lang);
   setText(byId('patient-qr-compact-note'), 'Scan with your phone to open the patient form.', lang);
   setText(qs('#patient-qr-sheet .qr-sheet-emergency'), 'Emergency: 911 · Info-Santé: 811, option 1', lang);
-  setText(byId('direct-link-zero-setup-hint'), 'Paste directly into your pharmacy software or your email app. No patient data included.', lang);
   setText(byId('direct-link-tab-sms'), 'SMS', lang);
   setText(byId('direct-link-tab-email'), 'Email', lang);
   setText(byId('direct-link-fallback-text'), 'No automatic sending service is configured for your pharmacy yet. Use Quick sharing above or connect your SMS provider.', lang);

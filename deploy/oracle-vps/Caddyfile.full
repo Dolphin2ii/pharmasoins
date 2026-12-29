@@ -152,7 +152,9 @@ pharmasoins.ca {
     }
   }
 
-  # Pharmacist workspace widened connect-src (direct CQL, SMS BYOK, localhost Ollama/LM Studio)
+  # Pharmacist workspace & seamless 1-click entry pages (/professionnel -> /tableau SPA swap)
+  # share the widened BYOK connect-src allowlist so CQL, SMS BYOK, and localhost Ollama/LM Studio
+  # work immediately after reopening a local pharmacy folder without requiring a hard reload.
   @tableau {
     path /tableau /tableau.html
   }
@@ -172,6 +174,28 @@ pharmasoins.ca {
       -Server
     }
     try_files {path} {path}.html
+    file_server
+  }
+
+  @professionnel_entry {
+    path /professionnel /professionnel.html /en/pharmacist /en/pharmacist/ /en/pharmacist/index.html
+  }
+  handle @professionnel_entry {
+    root * /opt/pharmasoins/dist
+    encode zstd gzip
+    header {
+      Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.pharmasoins.ca https://direct.api.cql.ca https://api.ca.pingram.io https://rest.clicksend.com https://voip.ms https://api.telnyx.com http://localhost:* http://127.0.0.1:*; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'"
+      X-Frame-Options "DENY"
+      X-Content-Type-Options "nosniff"
+      Referrer-Policy "no-referrer"
+      Strict-Transport-Security "max-age=31536000; includeSubDomains"
+      Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=(), usb=()"
+      Cross-Origin-Opener-Policy "same-origin-allow-popups"
+      Cross-Origin-Resource-Policy "same-origin"
+      Cache-Control "public, max-age=300, must-revalidate"
+      -Server
+    }
+    try_files {path} {path}.html {path}/index.html
     file_server
   }
 
