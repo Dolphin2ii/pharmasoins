@@ -2888,7 +2888,7 @@ async function ensureClinicalDocsMounted() {
   if (!dialogEl || typeof globalThis.location?.protocol !== 'string' || !globalThis.location.protocol.startsWith('http')) {
     return null;
   }
-  if (!clinicalDocsModulePromise) clinicalDocsModulePromise = import('/clinical-docs-view.js?v=20261228-w5');
+  if (!clinicalDocsModulePromise) clinicalDocsModulePromise = import('/clinical-docs-view.js?v=20261228-w14');
   const mod = await clinicalDocsModulePromise;
   if (!clinicalDocsController && mod?.mountClinicalDocsModal) {
     clinicalDocsController = mod.mountClinicalDocsModal(dialogEl, {
@@ -7963,7 +7963,7 @@ function buildFollowUpErpNote(fu, outcomeKey, noteText, initials) {
   ].filter(Boolean).join('\n');
 }
 
-function scrubFollowUpTextForAi(value, bannedTokens = [], maxLen = 1800) {
+function scrubFollowUpTextForAi(value, bannedTokens = [], maxLen = 20_000) {
   const raw = String(value ?? '').trim();
   if (!raw) return '';
   let out = raw;
@@ -8212,9 +8212,9 @@ async function generateFollowUpSoapWithAi() {
     const actLabel = (en ? ACT_LABELS_EN[fu.actType] : ACT_LABELS[fu.actType]) ?? fu.actType ?? (en ? 'Clinical follow-up' : 'Suivi clinique');
     const outcomeLabel = (en ? FOLLOWUP_OUTCOME_LABELS_EN[actingFollowUpOutcome] : FOLLOWUP_OUTCOME_LABELS[actingFollowUpOutcome]) ?? actingFollowUpOutcome;
     const nextDueOn = $('followup-act-add-next')?.checked ? ($('followup-act-next-due')?.value ?? '').trim() : '';
-    const safeRawNotes = scrubFollowUpTextForAi(rawInput || existingSoap, bannedTokens, 2500);
-    const safeOrigNote = scrubFollowUpTextForAi(origNote, bannedTokens, 800);
-    const safeExistingSoap = rawInput && existingSoap ? scrubFollowUpTextForAi(existingSoap, bannedTokens, 2500) : '';
+    const safeRawNotes = scrubFollowUpTextForAi(rawInput || existingSoap, bannedTokens, 20_000);
+    const safeOrigNote = scrubFollowUpTextForAi(origNote, bannedTokens, 4000);
+    const safeExistingSoap = rawInput && existingSoap ? scrubFollowUpTextForAi(existingSoap, bannedTokens, 20_000) : '';
 
     const payload = {
       mode: 'followup-soap',
@@ -13558,7 +13558,7 @@ async function loadVaultModules() {
   if (!vaultModules) {
     const [adapters, engine, qr, crypto] = await Promise.all([
       import('/vault-adapters.js?v=20261225-oracle1'),
-      import('/pharmacy-vault.js?v=20261228-w7'),
+      import('/pharmacy-vault.js?v=20261228-w14'),
       import('/relay/v1/qr.js'),
       import('/relay/v1/vault-crypto.js'),
     ]);

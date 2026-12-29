@@ -441,7 +441,7 @@
                     <label for="quick-ai-note">Description libre du suivi (IA)</label>
                     <button type="button" id="quick-ai-fill-btn" class="secondary compact-btn quick-ai-btn">Générer et planifier (IA)</button>
                   </div>
-                  <textarea id="quick-ai-note" rows="2" maxlength="600" placeholder="ex. : suivi TA aux mois pour 2 reprises et prise de sang dans 8 semaines"></textarea>
+                  <textarea id="quick-ai-note" rows="2" placeholder="ex. : suivi TA aux mois pour 2 reprises et prise de sang dans 8 semaines"></textarea>
                   <ul id="quick-ai-items" class="ai-followup-items-preview" hidden></ul>
                 </div>
                 <div class="two-columns">
@@ -738,7 +738,7 @@
                     <ul id="case-notes-list" class="list"></ul>
                     <div class="field">
                       <label for="case-note-input">Résultats (DSQ, labos, vitaux) ou note clinique</label>
-                      <textarea id="case-note-input" rows="2" maxlength="4000" placeholder="ex. TA 138/86, Créatinine 84 µmol/L, HbA1c 7,1 %…"></textarea>
+                      <textarea id="case-note-input" rows="2" placeholder="ex. TA 138/86, Créatinine 84 µmol/L, HbA1c 7,1 %…"></textarea>
                     </div>
                     <div class="actions">
                       <button type="button" id="save-case-note" class="primary compact-btn">Ajouter</button>
@@ -834,7 +834,7 @@
                             <button type="button" id="pharmacist-reanalyze-btn" class="primary compact-btn" title="Met à jour la suggestion IA, la facturation, les références, la note clinique et le plan patient avec vos précisions">Actualiser IA</button>
                           </div>
                         </div>
-                        <textarea id="pharmacist-clarification" rows="6" maxlength="2000" placeholder="Conditions, médication DSQ, observations cliniques…"></textarea>
+                        <textarea id="pharmacist-clarification" rows="6" placeholder="Conditions, médication DSQ, observations cliniques…"></textarea>
                         <div id="public-pii-guard-box" class="public-pii-guard-box" role="alert" hidden>
                           <p id="public-pii-guard-text" class="small"></p>
                           <div class="actions">
@@ -885,7 +885,7 @@
                           <button type="button" id="eval-tpl-append" class="secondary compact-btn">Ajouter</button>
                           <button type="button" id="eval-tpl-cancel" class="ghost compact-btn">Annuler</button>
                         </div>
-                        <textarea id="eval-assessment" rows="10" maxlength="6000"></textarea>
+                        <textarea id="eval-assessment" rows="10"></textarea>
                       </div>
 
                       <p class="status" id="eval-message" role="status" aria-live="polite"></p>
@@ -906,7 +906,7 @@
                               <button type="button" id="intervention-ai-draft-btn" class="ghost compact-btn">Affiner (IA)</button>
                             </div>
                           </div>
-                          <textarea id="intervention-patient-summary" rows="4" maxlength="2000" placeholder="Plan simple et clair remis au patient (posologie, attentes, signaux d’alarme)…"></textarea>
+                          <textarea id="intervention-patient-summary" rows="4" placeholder="Plan simple et clair remis au patient (posologie, attentes, signaux d’alarme)…"></textarea>
                           <div class="actions patient-plan-actions">
                             <button type="button" id="case-patient-plan-btn" class="primary compact-btn">Plan patient PDF / Personnaliser</button>
                             <button type="button" id="copy-patient-summary-btn" class="secondary compact-btn">Copier texte simple</button>
@@ -1009,7 +1009,7 @@
                     <ul id="followup-ai-items" class="ai-followup-items-preview" hidden></ul>
                     <div id="followup-ai-edit-wrap" class="followup-ai-edit-wrap" hidden>
                       <label for="followup-ai-edit-input" class="small">Modifier les instructions de suivi</label>
-                      <textarea id="followup-ai-edit-input" rows="2" maxlength="600" placeholder="ex. : suivi TA aux mois (2x) et prise de sang dans 8 sem."></textarea>
+                      <textarea id="followup-ai-edit-input" rows="2" placeholder="ex. : suivi TA aux mois (2x) et prise de sang dans 8 sem."></textarea>
                     </div>
                     <div class="actions">
                       <button type="button" id="followup-ai-apply-btn" class="primary">Planifier suivi (IA)</button>
@@ -1223,7 +1223,7 @@
 
                 <div class="vacc-form-section">
                   <label>Statut<select id="vacc-status"></select></label>
-                  <label>Notes<textarea id="vacc-notes" rows="1" maxlength="2000" placeholder="Information utile pour l’équipe…"></textarea></label>
+                  <label>Notes<textarea id="vacc-notes" rows="1" placeholder="Information utile pour l’équipe…"></textarea></label>
                 </div>
 
                 <div id="vacc-formError" class="vacc-form-error hidden" role="alert"></div>
@@ -1435,7 +1435,7 @@
               <label id="vacc-interestShingrixDoseWrap" class="hidden">Dose Shingrix<select id="vacc-interestShingrixDose"><option value="">Choisir</option><option value="1">1e dose</option><option value="2">2e dose</option></select></label>
               <label id="vacc-interestOtherVaccineWrap" class="hidden">Précisez le vaccin<input id="vacc-interestOtherVaccine" maxlength="160"></label>
               <div data-vacc-triage-slot="interest"></div>
-              <label>Notes facultatives<textarea id="vacc-interestNotes" rows="2" maxlength="2000" placeholder="Disponibilités, meilleur moment pour rappeler…"></textarea></label>
+              <label>Notes facultatives<textarea id="vacc-interestNotes" rows="2" placeholder="Disponibilités, meilleur moment pour rappeler…"></textarea></label>
             </div>
             <div id="vacc-interestFormError" class="vacc-form-error hidden" role="alert"></div>
             <div class="vacc-form-actions">
@@ -1492,7 +1492,7 @@
                 <label>Décision<select id="vacc-clinicalDecision"><option value="consent">Consentement</option><option value="refusal">Refus</option><option value="not-applicable">Sans objet</option></select></label>
                 <label>Consentement donné par<select id="vacc-clinicalGivenBy"><option value="patient">Patient</option><option value="parent">Parent</option><option value="spouse">Conjoint</option><option value="mandatary">Mandataire</option><option value="interested-person">Personne démontrant un intérêt particulier</option><option value="relative">Proche parent</option><option value="guardian">Tuteur</option></select></label>
               </div>
-              <label>Précisions / identité et qualité du représentant<textarea id="vacc-clinicalConsentDetails" rows="2" maxlength="2000"></textarea></label>
+              <label>Précisions / identité et qualité du représentant<textarea id="vacc-clinicalConsentDetails" rows="2"></textarea></label>
               <label>Témoin<input id="vacc-clinicalWitness" maxlength="160"></label>
             </fieldset>
             <div class="vacc-form-actions">
@@ -3157,7 +3157,7 @@
 
         <div class="field">
           <label for="assisted-reason">Motif principal de la consultation *</label>
-          <textarea id="assisted-reason" rows="2" maxlength="1000" required placeholder="Symptôme, condition ou demande clinique…"></textarea>
+          <textarea id="assisted-reason" rows="2" required placeholder="Symptôme, condition ou demande clinique…"></textarea>
         </div>
 
         <div id="assisted-ai-wrap" class="assisted-ai-wrap" hidden>
@@ -3202,8 +3202,8 @@
             <div class="field"><label for="assisted-associated">Symptômes associés</label><input id="assisted-associated" maxlength="1000" placeholder="Fièvre, essoufflement, douleur…"></div>
             <div class="field"><label for="assisted-labs">Valeurs mesurées (TA, glycémie…)</label><input id="assisted-labs" maxlength="500" placeholder="Pression artérielle, glycémie…"></div>
           </div>
-          <div class="field"><label for="assisted-tried">Traitements déjà essayés (dose, durée, effet)</label><textarea id="assisted-tried" rows="2" maxlength="1000"></textarea></div>
-          <div class="field"><label for="assisted-other">Autres renseignements pour le pharmacien</label><textarea id="assisted-other" rows="2" maxlength="1000"></textarea></div>
+          <div class="field"><label for="assisted-tried">Traitements déjà essayés (dose, durée, effet)</label><textarea id="assisted-tried" rows="2"></textarea></div>
+          <div class="field"><label for="assisted-other">Autres renseignements pour le pharmacien</label><textarea id="assisted-other" rows="2"></textarea></div>
         </details>
       </div>
 
@@ -3273,7 +3273,7 @@
           <button type="button" id="assisted-urgent-toggle" class="urgent-toggle-btn" aria-pressed="false">Urgent</button>
           <input type="hidden" id="assisted-urgency" value="non-urgent">
         </div>
-        <div class="field"><label for="assisted-note">Note Tech / ATP</label><textarea id="assisted-note" rows="2" maxlength="1000"></textarea></div>
+        <div class="field"><label for="assisted-note">Note Tech / ATP</label><textarea id="assisted-note" rows="2"></textarea></div>
         <label class="check-inline consent"><input type="checkbox" id="assisted-consent"> <span>Le patient consent verbalement à la collecte et au dossier.</span></label>
         <div id="assisted-missing-alert" class="form-missing-alert" role="alert" hidden></div>
         <div class="actions">
@@ -3356,7 +3356,7 @@
       </div>
       <div class="field">
         <label for="followup-edit-note">Note</label>
-        <textarea id="followup-edit-note" rows="2" maxlength="1000"></textarea>
+        <textarea id="followup-edit-note" rows="2"></textarea>
       </div>
       <p id="followup-edit-series-row" class="kiosk-enable-row" hidden>
         <label class="inline-check">
@@ -3412,7 +3412,7 @@
             <label for="followup-act-raw-notes">Notes d’intervention (brouillon rapide)</label>
             <span id="followup-act-history-pill" class="followup-history-pill" hidden></span>
           </div>
-          <textarea id="followup-act-raw-notes" rows="9" maxlength="2500" placeholder="Tolérance, évolution, paramètres vérifiés (TA, labos, DSQ), décision clinique…"></textarea>
+          <textarea id="followup-act-raw-notes" rows="9" placeholder="Tolérance, évolution, paramètres vérifiés (TA, labos, DSQ), décision clinique…"></textarea>
           <div class="followup-ai-bar">
             <select id="followup-act-template" class="followup-template-select" aria-label="Style de note clinique">
               <option value="soap">SOAP</option>
@@ -3434,7 +3434,7 @@
               <button type="button" id="followup-act-copy-erp" class="secondary compact-btn">Copier note</button>
             </div>
           </div>
-          <textarea id="followup-act-note" rows="9" maxlength="4000" placeholder="La note SOAP générée apparaîtra ici — ou rédigez directement votre note finale…"></textarea>
+          <textarea id="followup-act-note" rows="9" placeholder="La note SOAP générée apparaîtra ici — ou rédigez directement votre note finale…"></textarea>
           <div id="followup-act-ai-refs" class="followup-ai-refs" hidden></div>
         </div>
       </div>
@@ -3981,7 +3981,7 @@
 
   <div id="info-tip-popover" class="info-tip-popover" role="tooltip" hidden></div>
 
-  <script type="module" src="/tableau.js?v=20261228-w13"></script>
+  <script type="module" src="/tableau.js?v=20261228-w14"></script>
   <script type="module" src="/site-lang.js?v=20261228-w8"></script>
 </body>
 </html>

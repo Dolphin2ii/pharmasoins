@@ -506,9 +506,9 @@ function buildWorkerCaseSearchText({ caseCode, creationHash, form, clinical, not
 function sanitizeEvaluation(input) {
   if (!isObject(input)) return null;
   const patch = {};
-  if (Object.hasOwn(input, 'conditions')) patch.conditions = cleanStr(input.conditions, 2000);
-  if (Object.hasOwn(input, 'meds')) patch.meds = cleanStr(input.meds, 2000);
-  if (Object.hasOwn(input, 'assessment')) patch.assessment = cleanStr(input.assessment, 4000);
+  if (Object.hasOwn(input, 'conditions')) patch.conditions = cleanStr(input.conditions, 10_000);
+  if (Object.hasOwn(input, 'meds')) patch.meds = cleanStr(input.meds, 10_000);
+  if (Object.hasOwn(input, 'assessment')) patch.assessment = cleanStr(input.assessment, 50_000);
   if (Object.hasOwn(input, 'template')) {
     const tpl = cleanStr(input.template ?? '', 40);
     if (EVAL_TEMPLATES.has(tpl)) patch.template = tpl || null;
@@ -538,8 +538,8 @@ function sanitizeIntervention(input) {
   if (!isObject(input)) return null;
   const patch = {};
   if (Object.hasOwn(input, 'actType')) patch.actType = cleanStr(input.actType, 120) || null;
-  if (Object.hasOwn(input, 'summary')) patch.summary = cleanStr(input.summary, 4000) || null;
-  if (Object.hasOwn(input, 'patientSummary')) patch.patientSummary = cleanStr(input.patientSummary, 2000) || null;
+  if (Object.hasOwn(input, 'summary')) patch.summary = cleanStr(input.summary, 50_000) || null;
+  if (Object.hasOwn(input, 'patientSummary')) patch.patientSummary = cleanStr(input.patientSummary, 20_000) || null;
   if (Object.hasOwn(input, 'aiDrafted')) patch.aiDrafted = input.aiDrafted === true;
   if (Object.hasOwn(input, 'executedAt')) {
     patch.executedAt = Number.isSafeInteger(input.executedAt) ? input.executedAt : (cleanStr(input.executedAt, 32) || null);
@@ -551,7 +551,7 @@ function sanitizeIntervention(input) {
 function sanitizeDocumentation(input) {
   if (!isObject(input)) return null;
   const patch = {};
-  if (Object.hasOwn(input, 'finalNote')) patch.finalNote = cleanStr(input.finalNote, 8000) || null;
+  if (Object.hasOwn(input, 'finalNote')) patch.finalNote = cleanStr(input.finalNote, 50_000) || null;
   if (Object.hasOwn(input, 'aiGenerated')) patch.aiGenerated = input.aiGenerated === true;
   if (Object.hasOwn(input, 'documentedAt')) {
     patch.documentedAt = Number.isSafeInteger(input.documentedAt) ? input.documentedAt : (cleanStr(input.documentedAt, 32) || null);

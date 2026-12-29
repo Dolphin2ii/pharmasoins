@@ -203,7 +203,6 @@ export function mountClinicalDocsModal(dialogEl, options = {}) {
     const docBody = el('textarea', '');
     docBody.id = 'cdoc-md-body';
     docBody.rows = 5;
-    docBody.maxLength = 3000;
     docBodyWrap.append(docBody);
     const docFu = mkInput('cdoc-md-followup', 'Suivi prévu', 'ex. Contrôle TA dans 14 j', 240, 'Planned follow-up');
 
@@ -318,7 +317,7 @@ export function mountClinicalDocsModal(dialogEl, options = {}) {
     panePat.id = 'cdoc-pane-patient';
     panePat.hidden = true;
 
-    const mkTa = (id, labelFr, rows = 3, max = 1200, labelEn = '') => {
+    const mkTa = (id, labelFr, rows = 3, _max = 0, labelEn = '') => {
       const wrap = el('label', 'field cdoc-compact-field');
       const lbl = el('span', '', labelFr);
       if (labelEn) { lbl.dataset.fr = labelFr; lbl.dataset.en = labelEn; }
@@ -326,7 +325,6 @@ export function mountClinicalDocsModal(dialogEl, options = {}) {
       const ta = el('textarea', '');
       ta.id = id;
       ta.rows = rows;
-      ta.maxLength = max;
       wrap.append(ta);
       return wrap;
     };

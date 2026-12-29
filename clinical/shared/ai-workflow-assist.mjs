@@ -98,7 +98,7 @@ function cleanLine(val, max = 300) {
   return String(val ?? '').normalize('NFC').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
-function cleanMultiline(val, max = 4500) {
+function cleanMultiline(val, max = 20_000) {
   return String(val ?? '')
     .normalize('NFC')
     .replace(/\r\n?/g, '\n')
@@ -116,7 +116,7 @@ function fold(str) {
 }
 
 // Scrub identifiers on each line while preserving the clinical note's line breaks.
-export function scrubMultilineText(value, max = 4500, bannedTokens = []) {
+export function scrubMultilineText(value, max = 20_000, bannedTokens = []) {
   return String(value ?? '')
     .normalize('NFC')
     .replace(/\r\n?/g, '\n')
@@ -2457,11 +2457,11 @@ export async function generateFollowUpSoapDraft(input = {}, { env = null, reason
   const rawHistory = isObj(input?.patientHistory) ? input.patientHistory : {};
   const rawIntervention = scrubMultilineText(
     input?.rawNotes ?? rawFollowUp.rawNotes ?? input?.interventionNotes ?? '',
-    2800,
+    20_000,
     bannedTokens,
   );
-  const origNote = scrubTextForAi(rawFollowUp.origNote ?? rawFollowUp.note ?? '', 900, bannedTokens);
-  const existingSoap = scrubMultilineText(input?.existingSoap ?? '', 3000, bannedTokens);
+  const origNote = scrubTextForAi(rawFollowUp.origNote ?? rawFollowUp.note ?? '', 4000, bannedTokens);
+  const existingSoap = scrubMultilineText(input?.existingSoap ?? '', 20_000, bannedTokens);
   const actLabel = cleanLine(rawFollowUp.actLabel ?? rawFollowUp.actType ?? (isEn ? 'Clinical follow-up' : 'Suivi clinique'), 100);
   const outcomeLabel = cleanLine(rawFollowUp.outcomeLabel ?? rawFollowUp.outcome ?? '', 100);
   const dueOn = /^\d{4}-\d{2}-\d{2}$/.test(String(rawFollowUp.dueOn ?? '')) ? String(rawFollowUp.dueOn) : '';
@@ -2624,7 +2624,7 @@ export async function generateFollowUpSoapDraft(input = {}, { env = null, reason
     }),
     userPreference: reasoningMode || userAi?.reasoningMode,
     fetchImpl,
-    maxTokens: 2400,
+    maxTokens: 3200,
     messages: [
       { role: 'system', content: systemPrompt },
       { role: 'user', content: JSON.stringify(userPayload) },
@@ -2645,7 +2645,7 @@ export async function generateFollowUpSoapDraft(input = {}, { env = null, reason
 
   const aiReply = aiRes?.data && isObj(aiRes.data) ? aiRes.data : null;
   const rawAiSoap = typeof aiReply?.soapNote === 'string' && aiReply.soapNote.trim()
-    ? cleanMultiline(scrubMultilineText(aiReply.soapNote, 4500, bannedTokens), 4500)
+    ? cleanMultiline(scrubMultilineText(aiReply.soapNote, 20_000, bannedTokens), 20_000)
     : '';
   const soapNote = rawAiSoap
     ? stripInternalRagMentions(formatStructuredClinicalNote(rawAiSoap, template), locale)

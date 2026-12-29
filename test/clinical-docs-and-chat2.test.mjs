@@ -765,4 +765,11 @@ test('assistConsultation mode followup-soap scrubs PII, includes de-identified p
   assert.match(html, /id="followup-act-history-pill"/);
   assert.match(html, /id="followup-act-ai-refs"/);
   assert.match(html, /id="followup-act-reopen"/);
+
+  // Clinical note textareas must not impose restrictive maxlength attributes.
+  for (const id of ['followup-act-raw-notes', 'followup-act-note', 'eval-assessment', 'pharmacist-clarification', 'case-note-input', 'intervention-patient-summary']) {
+    const tagMatch = html.match(new RegExp(`<textarea[^>]*id="${id}"[^>]*>`));
+    assert.ok(tagMatch, `missing textarea #${id}`);
+    assert.doesNotMatch(tagMatch[0], /\bmaxlength=/i, `#${id} must not have a restrictive maxlength attribute`);
+  }
 });

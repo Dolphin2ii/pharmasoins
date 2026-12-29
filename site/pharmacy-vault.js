@@ -5452,7 +5452,7 @@ export class PharmacyVault {
       const id = randomHex(32);
       const caseCode = deriveCaseCode(id);
       const patientLinkId = await this.derivePatientLink(form);
-      const noteText = cleanStr(body.note ?? sourceFu?.interventionNote ?? sourceFu?.note, 2000);
+      const noteText = cleanMultiline(body.note ?? sourceFu?.interventionNote ?? sourceFu?.note, 50_000);
       const newCase = {
         id,
         caseCode,
@@ -5566,7 +5566,7 @@ export class PharmacyVault {
     if (action === 'pharmacy-case-note') {
       const c = this.cases.get(body.id);
       if (!c) return { ok: false, code: 'request-unavailable' };
-      const note = cleanStr(body.note, 2000);
+      const note = cleanMultiline(body.note, 50_000);
       if (!note) return { ok: false, code: 'request-invalid' };
       await this.appendEvent('case.meta', c.id, {
         id: c.id,
@@ -5676,7 +5676,7 @@ export class PharmacyVault {
         }
       }
       if (Object.hasOwn(body, 'pharmacistClarification')) {
-        patch.pharmacistClarification = cleanStr(body.pharmacistClarification ?? '', 2000) || null;
+        patch.pharmacistClarification = cleanMultiline(body.pharmacistClarification ?? '', 50_000) || null;
       }
       if (Object.keys(wf).length) patch.workflowSteps = wf;
       await this.appendEvent('case.clinical', c.id, patch);
@@ -5851,7 +5851,7 @@ export class PharmacyVault {
         patch.outcome = FOLLOWUP_OUTCOMES.has(body.outcome) ? body.outcome : null;
       }
       if (Object.hasOwn(body, 'interventionNote')) {
-        patch.interventionNote = cleanMultiline(body.interventionNote, 2000) || null;
+        patch.interventionNote = cleanMultiline(body.interventionNote, 50_000) || null;
       }
       if (Object.hasOwn(body, 'caseId')) {
         if (body.caseId === null || body.caseId === '') {
@@ -5892,7 +5892,7 @@ export class PharmacyVault {
       if (Object.hasOwn(body, 'rxNumber')) patch.rxNumber = cleanStr(body.rxNumber, 64) || null;
       if (Object.hasOwn(body, 'rxRef')) patch.rxRef = cleanStr(body.rxRef, 64) || null;
       if (Object.hasOwn(body, 'initials')) patch.initials = cleanStr(body.initials, 16).toUpperCase() || null;
-      if (Object.hasOwn(body, 'note')) patch.note = cleanStr(body.note, 1000) || null;
+      if (Object.hasOwn(body, 'note')) patch.note = cleanMultiline(body.note, 20_000) || null;
 
       const nextFirst = Object.hasOwn(patch, 'patientFirstName') ? patch.patientFirstName : f.patientFirstName;
       const nextLast = Object.hasOwn(patch, 'patientLastName') ? patch.patientLastName : f.patientLastName;
