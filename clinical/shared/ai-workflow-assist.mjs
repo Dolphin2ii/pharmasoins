@@ -2442,6 +2442,240 @@ export async function generateClinicalDocDraft(input = {}, { env = null, reasoni
 }
 
 /**
+ * Zero-PII follow-up SOAP generator for /api/ai/assist (mode: 'followup-soap').
+ * Grounds the pharmacist's raw follow-up intervention notes + de-identified patient history
+ * against Pharmasoins MCP/DKG clinical protocols and Bill 67 / AQPP claimability trees.
+ */
+export async function generateFollowUpSoapDraft(input = {}, { env = null, reasoningMode = 'auto', userAi = null, fetchImpl = fetch } = {}) {
+  const locale = String(input?.locale ?? 'fr').trim().toLowerCase().startsWith('en') ? 'en' : 'fr';
+  const isEn = locale === 'en';
+  const rawTemplate = String(input?.template ?? '').trim();
+  const template = VALID_TEMPLATES.has(rawTemplate) ? rawTemplate : 'soap';
+  const bannedTokens = extractBannedTokens(input);
+
+  const rawFollowUp = isObj(input?.followUp) ? input.followUp : {};
+  const rawHistory = isObj(input?.patientHistory) ? input.patientHistory : {};
+  const rawIntervention = scrubMultilineText(
+    input?.rawNotes ?? rawFollowUp.rawNotes ?? input?.interventionNotes ?? '',
+    2800,
+    bannedTokens,
+  );
+  const origNote = scrubTextForAi(rawFollowUp.origNote ?? rawFollowUp.note ?? '', 900, bannedTokens);
+  const existingSoap = scrubMultilineText(input?.existingSoap ?? '', 3000, bannedTokens);
+  const actLabel = cleanLine(rawFollowUp.actLabel ?? rawFollowUp.actType ?? (isEn ? 'Clinical follow-up' : 'Suivi clinique'), 100);
+  const outcomeLabel = cleanLine(rawFollowUp.outcomeLabel ?? rawFollowUp.outcome ?? '', 100);
+  const dueOn = /^\d{4}-\d{2}-\d{2}$/.test(String(rawFollowUp.dueOn ?? '')) ? String(rawFollowUp.dueOn) : '';
+  const nextDueOn = /^\d{4}-\d{2}-\d{2}$/.test(String(rawFollowUp.nextDueOn ?? '')) ? String(rawFollowUp.nextDueOn) : '';
+
+  const rawBand = cleanLine(rawHistory.ageBand ?? '', 32);
+  const safeAgeBandVal = /^\d{1,2}\s*[-–]\s*\d{1,3}|\d{1,2}\+/.test(rawBand)
+    ? rawBand
+    : ageToFiveYearBand(rawHistory.ageBand ?? rawHistory.ageYears ?? rawHistory.age);
+  const safeHistory = {
+    ageBand: safeAgeBandVal,
+    sex: ['female', 'male', 'other'].includes(String(rawHistory.sex ?? '').toLowerCase()) ? String(rawHistory.sex).toLowerCase() : '',
+    allergies: scrubTextForAi(rawHistory.allergies ?? '', 400, bannedTokens),
+    intolerances: scrubTextForAi(rawHistory.intolerances ?? '', 300, bannedTokens),
+    conditions: Array.isArray(rawHistory.conditions)
+      ? rawHistory.conditions.slice(0, 10).map((c) => scrubTextForAi(c, 120, bannedTokens)).filter(Boolean)
+      : (typeof rawHistory.conditions === 'string' && rawHistory.conditions.trim()
+        ? [scrubTextForAi(rawHistory.conditions, 400, bannedTokens)].filter(Boolean)
+        : []),
+    medications: Array.isArray(rawHistory.medications)
+      ? rawHistory.medications.slice(0, 16).map((m) => scrubTextForAi(m, 140, bannedTokens)).filter(Boolean)
+      : (typeof rawHistory.medications === 'string' && rawHistory.medications.trim()
+        ? [scrubTextForAi(rawHistory.medications, 600, bannedTokens)].filter(Boolean)
+        : []),
+    labs: Array.isArray(rawHistory.labs)
+      ? rawHistory.labs.slice(0, 12).map((l) => scrubTextForAi(l, 120, bannedTokens)).filter(Boolean)
+      : [],
+    vitals: Array.isArray(rawHistory.vitals)
+      ? rawHistory.vitals.slice(0, 8).map((v) => scrubTextForAi(v, 120, bannedTokens)).filter(Boolean)
+      : [],
+    priorConsultations: Array.isArray(rawHistory.priorConsultations)
+      ? rawHistory.priorConsultations.slice(0, 5).map((item) => ({
+          date: /^\d{4}-\d{2}-\d{2}$/.test(String(item?.date ?? '')) ? String(item.date) : '',
+          reason: scrubTextForAi(item?.reason ?? '', 200, bannedTokens),
+          summary: scrubTextForAi(item?.summary ?? '', 450, bannedTokens),
+        })).filter((x) => x.reason || x.summary)
+      : [],
+    priorFollowUps: Array.isArray(rawHistory.priorFollowUps)
+      ? rawHistory.priorFollowUps.slice(0, 6).map((item) => ({
+          date: /^\d{4}-\d{2}-\d{2}$/.test(String(item?.date ?? '')) ? String(item.date) : '',
+          act: cleanLine(item?.act ?? '', 80),
+          outcome: cleanLine(item?.outcome ?? '', 80),
+          note: scrubTextForAi(item?.note ?? '', 360, bannedTokens),
+        })).filter((x) => x.note || x.outcome)
+      : [],
+  };
+
+  const combinedMotif = [
+    actLabel,
+    origNote,
+    rawIntervention.slice(0, 500),
+    safeHistory.priorConsultations[0]?.reason || '',
+  ].filter(Boolean).join(' · ').slice(0, 600);
+
+  const scrubbed = scrubClinicalPayloadForAi({
+    locale,
+    reason: combinedMotif,
+    allergies: safeHistory.allergies,
+    intolerances: safeHistory.intolerances,
+    medications: safeHistory.medications.join(', '),
+    conditions: safeHistory.conditions.join(', '),
+    pharmacistClarification: rawIntervention,
+    ageBand: safeHistory.ageBand,
+    sex: safeHistory.sex,
+  });
+  if (safeHistory.ageBand && !scrubbed.ageBand) scrubbed.ageBand = safeHistory.ageBand;
+
+  const topic = detectConsultationTopic(scrubbed.motif, scrubbed.category, locale);
+  const extra = sanitizeExtraContext({
+    template,
+    evalNotes: rawIntervention,
+    interventionNotes: rawIntervention,
+    conditions: safeHistory.conditions.join(', '),
+    meds: safeHistory.medications.join(', '),
+    notes: [
+      origNote,
+      ...safeHistory.priorConsultations.map((c) => `${c.date} ${c.reason} ${c.summary}`.trim()),
+      ...safeHistory.priorFollowUps.map((f) => `${f.date} ${f.act} ${f.note}`.trim()),
+    ].filter(Boolean),
+  }, scrubbed, bannedTokens);
+
+  const aqppMatches = matchAqppClaimabilityRules(scrubbed, topic);
+  const aqppTop = aqppMatches[0] ?? null;
+  const dkgContext = await fetchClinicalKnowledgeContext({
+    env,
+    scrubbed,
+    extra,
+    task: 'evaluation',
+    fetchImpl,
+  });
+  const catalogRefs = gatherCandidateCatalogReferences(scrubbed, topic).slice(0, 6);
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const headerMeta = [
+    '[Patient]',
+    safeHistory.ageBand || null,
+    safeHistory.sex === 'female' ? 'F' : (safeHistory.sex === 'male' ? 'H' : null),
+    actLabel,
+    dueOn || todayIso,
+  ].filter(Boolean).join(' · ');
+
+  const fallbackLines = [
+    isEn
+      ? `PHARMACY FOLLOW-UP NOTE — ${headerMeta}`
+      : `NOTE DE SUIVI PHARMACEUTIQUE — ${headerMeta}`,
+    isEn
+      ? `S — Subjective: ${rawIntervention || origNote || 'Follow-up contact with patient.'}`
+      : `S — Subjectif : ${rawIntervention || origNote || 'Suivi effectué auprès du patient.'}`,
+    isEn
+      ? `O — Objective: ${[safeHistory.allergies ? `Allergies: ${safeHistory.allergies}` : '', safeHistory.medications.length ? `Meds: ${safeHistory.medications.slice(0, 5).join(', ')}` : '', safeHistory.labs.slice(0, 3).join('; '), safeHistory.vitals.slice(0, 2).join('; ')].filter(Boolean).join(' · ') || 'Profile and DSQ verified.'}`
+      : `O — Objectif : ${[safeHistory.allergies ? `Allergies : ${safeHistory.allergies}` : '', safeHistory.medications.length ? `Médicaments : ${safeHistory.medications.slice(0, 5).join(', ')}` : '', safeHistory.labs.slice(0, 3).join('; '), safeHistory.vitals.slice(0, 2).join('; ')].filter(Boolean).join(' · ') || 'Profil pharmacologique et DSQ vérifiés.'}`,
+    isEn
+      ? `A — Assessment: ${outcomeLabel || 'Clinical follow-up assessment documented.'}${aqppTop ? ` (${aqppTop.rule} — criteria to confirm at counter)` : ''}`
+      : `A — Analyse : ${outcomeLabel || 'Évaluation du suivi clinique documentée.'}${aqppTop ? ` (${aqppTop.rule} — critères à valider au comptoir)` : ''}`,
+    isEn
+      ? `P — Plan: Counseling reinforced; monitor efficacy/tolerance; call 811 or 911 if symptoms worsen.${nextDueOn ? ` Next follow-up: ${nextDueOn}.` : ''}`
+      : `P — Plan : Conseils renforcés; surveillance efficacité/tolérance; aviser 811 ou 911 si aggravation.${nextDueOn ? ` Prochain suivi : ${nextDueOn}.` : ''}`,
+  ];
+  const fallbackSoap = formatStructuredClinicalNote(cleanMultiline(fallbackLines.join('\n'), 4000), template);
+
+  const templateGuidance = template === 'soapier'
+    ? 'Structure SOAPIER (S, O, A, P, I, E, R)'
+    : template === 'dap'
+      ? 'Structure DAP (D — Données, A — Analyse, P — Plan)'
+      : template === 'plan-de-soins'
+        ? 'Structure Plan de soins (Problème, Objectif thérapeutique, Intervention, Paramètres de suivi)'
+        : template === 'condition-mineure'
+          ? 'Structure Condition mineure Loi 67 (Évaluation clinique, Drapeaux rouges vérifiés, Décision/Thérapie, Conseils & Suivi)'
+          : template === 'ajustement'
+            ? 'Structure Ajustement thérapeutique Loi 67 (Motif & cible, Données/labos, Modification effectuée, Communication prescripteur & Suivi)'
+            : 'Structure SOAP (S — Subjectif, O — Objectif, A — Analyse, P — Plan)';
+
+  const systemPrompt = isEn
+    ? `You are a Quebec clinical pharmacist documentation assistant. Transform the pharmacist's raw follow-up notes and de-identified patient history into a concise, ready-to-paste clinical note (${templateGuidance}) in English. Strictly use "[Patient]" and NEVER include names, RAMQ, DOB, phone numbers, addresses, or Rx numbers. Never invent clinical measurements, lab values, or drug doses that are absent from the input. When \`dkgKnowledgeContext\` is provided, ground clinical targets, monitoring intervals, safety checks, and Bill 67 / RAMQ documentation criteria on those Quebec protocols without naming internal software tools. Reply in STRICT JSON ONLY: { "soapNote": string, "keyPoints": string[] }.`
+    : `Tu es un assistant de documentation clinique pour pharmacien au Québec. Transforme les notes brutes d’intervention de suivi et l’historique clinique dépersonnalisé du patient en une note clinique structurée, télégraphique et prête à copier-coller (${templateGuidance}) en français québécois. Utilise STRICTEMENT « [Patient] » et n’inclus JAMAIS de nom, NAM/RAMQ, DDN, téléphone, adresse ou numéro d’ordonnance. N’invente aucune mesure clinique, résultat de laboratoire ou posologie absente des données fournies. Lorsque \`dkgKnowledgeContext\` est fourni, appuie les cibles thérapeutiques, paramètres de surveillance, délais de suivi et critères de documentation Loi 67 / RAMQ sur ces protocoles cliniques du Québec sans mentionner d’outils internes. Réponds en JSON STRICT uniquement : { "soapNote": string, "keyPoints": string[] }.`;
+
+  const userPayload = {
+    template,
+    followUp: {
+      date: dueOn || todayIso,
+      act: actLabel,
+      outcome: outcomeLabel,
+      plannedGoal: origNote,
+      rawInterventionNotes: rawIntervention,
+      ...(existingSoap ? { existingDraft: existingSoap } : {}),
+      ...(nextDueOn ? { nextFollowUpDate: nextDueOn } : {}),
+    },
+    patientHistory: safeHistory,
+    ...(aqppTop ? { bill67Context: { rule: aqppTop.rule, title: aqppTop.title, defaultStatus: aqppTop.defaultStatus } } : {}),
+    ...(dkgContext?.promptBlock ? { dkgKnowledgeContext: dkgContext.promptBlock } : {}),
+  };
+
+  const aiRes = await invokeClinicalAi({
+    env,
+    task: 'followup-soap',
+    reasoningEffort: computeClinicalReasoningEffort({
+      scrubbed,
+      extra,
+      userPreference: reasoningMode || userAi?.reasoningMode,
+    }),
+    userPreference: reasoningMode || userAi?.reasoningMode,
+    fetchImpl,
+    maxTokens: 2400,
+    messages: [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: JSON.stringify(userPayload) },
+    ],
+  });
+
+  if (aiRes?.aiUnavailable) {
+    return {
+      ok: false,
+      ...aiUnavailableField(aiRes),
+      soapNote: fallbackSoap,
+      source: 'protocol-local',
+      model: 'protocol-qc-v1',
+      aiMeta: localAiMeta(null, aiRes?.aiMeta),
+      privacyNotice: AI_PRIVACY_NOTICE,
+    };
+  }
+
+  const aiReply = aiRes?.data && isObj(aiRes.data) ? aiRes.data : null;
+  const rawAiSoap = typeof aiReply?.soapNote === 'string' && aiReply.soapNote.trim()
+    ? cleanMultiline(scrubMultilineText(aiReply.soapNote, 4500, bannedTokens), 4500)
+    : '';
+  const soapNote = rawAiSoap
+    ? stripInternalRagMentions(formatStructuredClinicalNote(rawAiSoap, template), locale)
+    : fallbackSoap;
+
+  const dkgRefs = Array.isArray(dkgContext?.references) ? dkgContext.references : [];
+  const mergedRefs = [...dkgRefs, ...catalogRefs]
+    .filter((r) => r && (r.title || r.label))
+    .slice(0, 6)
+    .map((r) => ({
+      title: cleanLine(r.title || r.label, 120),
+      source: cleanLine(r.source || r.publisher || r.kind || '', 60),
+      url: typeof r.url === 'string' && /^https?:\/\//i.test(r.url) ? r.url : '',
+    }));
+
+  return {
+    ok: true,
+    documentationOnly: true,
+    source: rawAiSoap ? aiRes.source : 'protocol-local',
+    model: rawAiSoap ? aiRes.model : 'protocol-qc-v1',
+    aiMeta: rawAiSoap ? aiRes.aiMeta : localAiMeta(null, aiRes?.aiMeta),
+    privacyNotice: AI_PRIVACY_NOTICE,
+    template,
+    soapNote,
+    references: mergedRefs,
+    ...(dkgContext?.knowledgeMeta ? { knowledgeMeta: dkgContext.knowledgeMeta } : {}),
+  };
+}
+
+/**
  * Unified zero-PII clinical assist dispatcher for /api/ai/assist and pharmacy-ai-assist.
  */
 export async function assistConsultation(input = {}, opts = {}) {
@@ -2454,5 +2688,6 @@ export async function assistConsultation(input = {}, opts = {}) {
   if (mode === 'followup') return generateFollowUpSuggestion(input, opts);
   if (mode === 'translate-summary') return translateClinicalSummary(input, opts);
   if (mode === 'clinical-doc') return generateClinicalDocDraft(input, opts);
+  if (mode === 'followup-soap') return generateFollowUpSoapDraft(input, opts);
   return { ok: false, code: 'mode-invalid', message: 'Unsupported AI assist mode.' };
 }

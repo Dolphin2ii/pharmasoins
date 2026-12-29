@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/tokens.css?v=20261228-w5">
   <link rel="stylesheet" href="/intake.css?v=20261228-w6">
-  <link rel="stylesheet" href="/tableau.css?v=20261228-w12">
+  <link rel="stylesheet" href="/tableau.css?v=20261228-w13">
   <link rel="stylesheet" href="/vaccination.css?v=20261228-w12">
   <script src="/theme.js?v=20261225-audit1"></script>
 </head>
@@ -3406,15 +3406,37 @@
           <button type="button" class="chip" data-outcome="other" aria-pressed="false">Autre</button>
         </div>
       </div>
-      <div class="field">
-        <div class="eval-label-row">
-          <label for="followup-act-note">Note d’intervention (évolution, décision, conseils)</label>
-          <div class="actions">
-            <button type="button" id="followup-act-soap-tpl" class="ghost compact-btn">Gabarit SOAP</button>
-            <button type="button" id="followup-act-copy-erp" class="secondary compact-btn">Copier note</button>
+      <div class="followup-soap-split">
+        <div class="followup-soap-pane followup-soap-raw-pane">
+          <div class="eval-label-row">
+            <label for="followup-act-raw-notes">Notes d’intervention (brouillon rapide)</label>
+            <span id="followup-act-history-pill" class="followup-history-pill" hidden></span>
+          </div>
+          <textarea id="followup-act-raw-notes" rows="9" maxlength="2500" placeholder="Tolérance, évolution, paramètres vérifiés (TA, labos, DSQ), décision clinique…"></textarea>
+          <div class="followup-ai-bar">
+            <select id="followup-act-template" class="followup-template-select" aria-label="Style de note clinique">
+              <option value="soap">SOAP</option>
+              <option value="soapier">SOAPIER</option>
+              <option value="dap">DAP</option>
+              <option value="plan-de-soins">Plan de soins</option>
+              <option value="condition-mineure">Condition mineure</option>
+              <option value="ajustement">Ajustement</option>
+            </select>
+            <button type="button" id="followup-act-ai-soap-btn" class="primary compact-btn">Générer SOAP (IA)</button>
+            <span id="followup-act-ai-status" class="small muted followup-ai-status" role="status" aria-live="polite"></span>
           </div>
         </div>
-        <textarea id="followup-act-note" rows="4" maxlength="2000" placeholder="Tolérance, efficacité, paramètres vérifiés, conduite retenue…"></textarea>
+        <div class="followup-soap-pane followup-soap-output-pane">
+          <div class="eval-label-row">
+            <label for="followup-act-note">Note SOAP générée (modifiable et enregistrée)</label>
+            <div class="actions">
+              <button type="button" id="followup-act-soap-tpl" class="ghost compact-btn">Gabarit SOAP</button>
+              <button type="button" id="followup-act-copy-erp" class="secondary compact-btn">Copier note</button>
+            </div>
+          </div>
+          <textarea id="followup-act-note" rows="9" maxlength="4000" placeholder="La note SOAP générée apparaîtra ici — ou rédigez directement votre note finale…"></textarea>
+          <div id="followup-act-ai-refs" class="followup-ai-refs" hidden></div>
+        </div>
       </div>
       <div class="two-columns">
         <div class="field">
@@ -3480,6 +3502,7 @@
       <div class="actions">
         <button type="button" id="followup-act-complete" class="primary">Enregistrer et compléter</button>
         <button type="button" id="followup-act-save" class="secondary">Enregistrer</button>
+        <button type="button" id="followup-act-reopen" class="secondary" hidden>Rouvrir ce suivi</button>
         <button type="button" id="followup-act-postpone" class="secondary">Reporter +7 j</button>
         <button type="button" id="followup-act-cancel" class="danger-subtle">Annuler ce suivi</button>
         <button type="button" id="followup-act-close-btn" class="ghost">Fermer</button>
@@ -3958,7 +3981,7 @@
 
   <div id="info-tip-popover" class="info-tip-popover" role="tooltip" hidden></div>
 
-  <script type="module" src="/tableau.js?v=20261228-w12"></script>
+  <script type="module" src="/tableau.js?v=20261228-w13"></script>
   <script type="module" src="/site-lang.js?v=20261228-w8"></script>
 </body>
 </html>

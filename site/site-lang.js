@@ -1314,6 +1314,8 @@ function applyTableauPage(lang) {
     ['#case-filter-reset-btn', 'Reset'],
     ['#case-filter-done-btn', 'Close'],
     ['#followup-edit-reopen', 'Reopen follow-up'],
+    ['#followup-act-reopen', 'Reopen follow-up'],
+    ['#followup-act-ai-soap-btn', 'Generate SOAP (AI)'],
     ['#claim-dialog .dashboard-topbar h2', 'Add request'],
     ['#settings-qr-dialog .dashboard-topbar h2', 'Posters & QR code'],
   ]) {

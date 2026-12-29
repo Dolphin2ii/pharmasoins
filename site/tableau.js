@@ -7963,10 +7963,387 @@ function buildFollowUpErpNote(fu, outcomeKey, noteText, initials) {
   ].filter(Boolean).join('\n');
 }
 
+function scrubFollowUpTextForAi(value, bannedTokens = [], maxLen = 1800) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return '';
+  let out = raw;
+  for (const tok of bannedTokens) {
+    if (!tok || tok.length < 3) continue;
+    const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out.replace(new RegExp(escaped, 'gi'), '[Patient]');
+  }
+  out = scrubOutboundText(out, maxLen, bannedTokens);
+  out = redactPublicModePii(out);
+  return String(out ?? '').trim().slice(0, maxLen);
+}
+
+function collectDeidentifiedPatientHistoryForFollowUp(fu) {
+  const normRamq = (val) => String(val ?? '').replace(/\s+/g, '').toUpperCase();
+  const fuRamq = normRamq(fu?.patientRamq);
+  const fuRx = String(fu?.rxNumber ?? '').trim().toUpperCase();
+  const vaultCases = activeVault?.cases && typeof activeVault.cases.values === 'function'
+    ? [...activeVault.cases.values()]
+    : [];
+  const casePool = vaultCases.length ? vaultCases : (Array.isArray(allCases) ? allCases : []);
+  const linkedCase = fu?.caseId ? casePool.find((c) => c && c.id === fu.caseId) : null;
+  const linkId = linkedCase?.patientLinkId || '';
+
+  const matchedCases = casePool
+    .filter((c) => {
+      if (!c) return false;
+      if (fu?.caseId && c.id === fu.caseId) return true;
+      if (linkId && c.patientLinkId && c.patientLinkId === linkId) return true;
+      const cRamq = normRamq(c.form?.identity?.ramq ?? c.patientRamq);
+      if (fuRamq && cRamq && cRamq === fuRamq) return true;
+      const cRx = String(c.form?.identity?.rxNumber ?? c.rxNumber ?? '').trim().toUpperCase();
+      if (fuRx && cRx && cRx === fuRx) return true;
+      return false;
+    })
+    .sort((a, b) => (Number(b.updatedAt ?? b.createdAt ?? 0)) - (Number(a.updatedAt ?? a.createdAt ?? 0)))
+    .slice(0, 5);
+
+  const matchedFollowUps = (Array.isArray(allFollowUps) ? allFollowUps : [])
+    .filter((item) => {
+      if (!item || item.id === fu?.id) return false;
+      if (fu?.caseId && item.caseId && item.caseId === fu.caseId) return true;
+      const iRamq = normRamq(item.patientRamq);
+      if (fuRamq && iRamq && iRamq === fuRamq) return true;
+      const iRx = String(item.rxNumber ?? '').trim().toUpperCase();
+      if (fuRx && iRx && iRx === fuRx) return true;
+      return false;
+    })
+    .sort((a, b) => String(b.dueOn ?? '').localeCompare(String(a.dueOn ?? '')))
+    .slice(0, 6);
+
+  const bannedSet = new Set();
+  const addBanned = (val) => {
+    const s = String(val ?? '').trim();
+    if (s.length >= 3) bannedSet.add(s);
+    for (const part of s.split(/[\s,;/()-]+/)) {
+      if (part.length >= 3) bannedSet.add(part);
+    }
+  };
+  addBanned(fu?.patientFirstName);
+  addBanned(fu?.patientLastName);
+  addBanned(fu?.patientPhone);
+  addBanned(fu?.patientRamq);
+  addBanned(fu?.rxNumber);
+  addBanned(fu?.rxRef);
+  for (const c of matchedCases) {
+    const id = c.form?.identity ?? {};
+    addBanned(id.firstName);
+    addBanned(id.lastName);
+    addBanned(id.fullName);
+    addBanned(id.phone);
+    addBanned(id.ramq);
+    addBanned(id.dob);
+    addBanned(id.address);
+    addBanned(c.patientName);
+  }
+  const bannedTokens = [...bannedSet];
+
+  let ageBand = '';
+  let sex = '';
+  const allergiesSet = new Set();
+  const intolerancesSet = new Set();
+  const conditionsSet = new Set();
+  const medsSet = new Set();
+  const labsOut = [];
+  const vitalsOut = [];
+
+  for (const c of matchedCases) {
+    const id = c.form?.identity ?? {};
+    const ans = c.form?.answers ?? {};
+    const clin = c.clinical ?? {};
+    if (!ageBand && id.dob) {
+      const years = calculateAge(id.dob);
+      if (Number.isFinite(years)) ageBand = ageToFiveYearBand(years);
+    }
+    if (!sex && (id.sex || ans.sex)) {
+      const rawSex = String(id.sex || ans.sex).toLowerCase();
+      if (rawSex.startsWith('f')) sex = 'female';
+      else if (rawSex.startsWith('m') || rawSex.startsWith('h')) sex = 'male';
+    }
+    for (const a of [ans.allergies, clin.allergies].filter(Boolean)) {
+      const clean = scrubFollowUpTextForAi(a, bannedTokens, 200);
+      if (clean) allergiesSet.add(clean);
+    }
+    for (const i of [ans.intolerances, clin.intolerances].filter(Boolean)) {
+      const clean = scrubFollowUpTextForAi(i, bannedTokens, 200);
+      if (clean) intolerancesSet.add(clean);
+    }
+    for (const cond of [ans.conditions, clin.evaluation?.conditions, clin.conditions].filter(Boolean)) {
+      const list = Array.isArray(cond) ? cond : String(cond).split(/[,;\n]+/);
+      for (const item of list) {
+        const clean = scrubFollowUpTextForAi(item, bannedTokens, 100);
+        if (clean) conditionsSet.add(clean);
+      }
+    }
+    for (const med of [ans.currentMeds, ans.medications, ans.requestedMed, clin.evaluation?.meds].filter(Boolean)) {
+      const list = Array.isArray(med) ? med : String(med).split(/[,;\n]+/);
+      for (const item of list) {
+        const clean = scrubFollowUpTextForAi(item, bannedTokens, 120);
+        if (clean) medsSet.add(clean);
+      }
+    }
+    if (Array.isArray(clin.labs)) {
+      for (const lab of clin.labs.slice(-6)) {
+        const line = scrubFollowUpTextForAi(
+          `${lab.name || lab.key || ''} ${lab.value ?? ''} ${lab.unit || ''}${lab.date ? ` (${lab.date})` : ''}`.trim(),
+          bannedTokens,
+          100,
+        );
+        if (line && labsOut.length < 10) labsOut.push(line);
+      }
+    }
+    if (Array.isArray(clin.vitals)) {
+      for (const v of clin.vitals.slice(-4)) {
+        const parts = [
+          v.sbp ? `TA ${v.sbp}/${v.dbp ?? '?'}` : '',
+          v.pulse ? `FC ${v.pulse}` : '',
+          v.glucose ? `Glycémie ${v.glucose}` : '',
+          v.measuredOn ? `(${v.measuredOn})` : '',
+        ].filter(Boolean).join(' ');
+        const line = scrubFollowUpTextForAi(parts, bannedTokens, 100);
+        if (line && vitalsOut.length < 6) vitalsOut.push(line);
+      }
+    }
+  }
+
+  const priorConsultations = matchedCases.map((c) => {
+    const ans = c.form?.answers ?? {};
+    const clin = c.clinical ?? {};
+    const dateIso = c.createdAt ? dayKey(new Date(c.createdAt)) : '';
+    const reason = scrubFollowUpTextForAi(ans.reason ?? c.reason ?? '', bannedTokens, 180);
+    const summaryRaw = clin.evaluation?.assessment || clin.intervention?.summary || clin.documentation?.finalNote || '';
+    const summary = scrubFollowUpTextForAi(summaryRaw, bannedTokens, 420);
+    return { date: dateIso, reason, summary };
+  }).filter((x) => x.reason || x.summary);
+
+  const priorFollowUps = matchedFollowUps.map((item) => ({
+    date: item.dueOn || '',
+    act: ACT_LABELS[item.actType] ?? item.actType ?? '',
+    outcome: FOLLOWUP_OUTCOME_LABELS[item.outcome] ?? '',
+    note: scrubFollowUpTextForAi(item.interventionNote || item.note || '', bannedTokens, 320),
+  })).filter((x) => x.note || x.outcome);
+
+  return {
+    bannedTokens,
+    historyCount: priorConsultations.length + priorFollowUps.length,
+    patientHistory: {
+      ageBand,
+      sex,
+      allergies: [...allergiesSet].slice(0, 4).join('; '),
+      intolerances: [...intolerancesSet].slice(0, 3).join('; '),
+      conditions: [...conditionsSet].slice(0, 8),
+      medications: [...medsSet].slice(0, 12),
+      labs: labsOut,
+      vitals: vitalsOut,
+      priorConsultations,
+      priorFollowUps,
+    },
+  };
+}
+
+function renderFollowUpAiRefs(refs = []) {
+  const host = $('followup-act-ai-refs');
+  if (!host) return;
+  const list = Array.isArray(refs) ? refs.filter((r) => r && r.title) : [];
+  if (!list.length) {
+    host.hidden = true;
+    host.replaceChildren();
+    return;
+  }
+  const en = isDashEn();
+  const nodes = [el('span', 'small muted', en ? 'Clinical references:' : 'Références :')];
+  for (const ref of list.slice(0, 5)) {
+    const label = ref.source ? `${ref.title} · ${ref.source}` : ref.title;
+    if (ref.url && /^https?:\/\//i.test(ref.url)) {
+      const a = document.createElement('a');
+      a.className = 'followup-ai-ref-chip';
+      a.href = ref.url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.textContent = label;
+      nodes.push(a);
+    } else {
+      nodes.push(el('span', 'followup-ai-ref-chip', label));
+    }
+  }
+  host.replaceChildren(...nodes);
+  host.hidden = false;
+}
+
+async function generateFollowUpSoapWithAi() {
+  const fu = allFollowUps.find((item) => item.id === actingFollowUpId);
+  if (!fu) return;
+  const en = isDashEn();
+  const rawInput = ($('followup-act-raw-notes')?.value ?? '').trim();
+  const existingSoap = ($('followup-act-note')?.value ?? '').trim();
+  const origNote = String(fu.note ?? '').trim();
+  if (!rawInput && !existingSoap && !origNote) {
+    text('followup-act-ai-status', en
+      ? 'Write brief intervention notes on the left first.'
+      : 'Écrivez d’abord vos notes d’intervention à gauche.');
+    $('followup-act-raw-notes')?.focus?.();
+    return;
+  }
+  if (isAiDisabled()) {
+    text('followup-act-ai-status', en
+      ? 'AI is disabled in Settings.'
+      : 'L’IA est désactivée dans Paramètres.');
+    return;
+  }
+
+  const btn = $('followup-act-ai-soap-btn');
+  const prevLabel = btn?.textContent || '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = en ? 'Generating…' : 'Génération…';
+  }
+  text('followup-act-ai-status', en
+    ? 'Checking clinical protocols and generating SOAP…'
+    : 'Consultation des protocoles cliniques et génération SOAP…');
+  renderFollowUpAiRefs([]);
+
+  try {
+    const { bannedTokens, patientHistory } = collectDeidentifiedPatientHistoryForFollowUp(fu);
+    const template = $('followup-act-template')?.value || 'soap';
+    const actLabel = (en ? ACT_LABELS_EN[fu.actType] : ACT_LABELS[fu.actType]) ?? fu.actType ?? (en ? 'Clinical follow-up' : 'Suivi clinique');
+    const outcomeLabel = (en ? FOLLOWUP_OUTCOME_LABELS_EN[actingFollowUpOutcome] : FOLLOWUP_OUTCOME_LABELS[actingFollowUpOutcome]) ?? actingFollowUpOutcome;
+    const nextDueOn = $('followup-act-add-next')?.checked ? ($('followup-act-next-due')?.value ?? '').trim() : '';
+    const safeRawNotes = scrubFollowUpTextForAi(rawInput || existingSoap, bannedTokens, 2500);
+    const safeOrigNote = scrubFollowUpTextForAi(origNote, bannedTokens, 800);
+    const safeExistingSoap = rawInput && existingSoap ? scrubFollowUpTextForAi(existingSoap, bannedTokens, 2500) : '';
+
+    const payload = {
+      mode: 'followup-soap',
+      locale: en ? 'en' : 'fr',
+      template,
+      rawNotes: safeRawNotes,
+      existingSoap: safeExistingSoap,
+      followUp: {
+        actType: fu.actType || 'suivi-clinique',
+        actLabel,
+        outcome: actingFollowUpOutcome,
+        outcomeLabel,
+        dueOn: fu.dueOn || dayKey(new Date()),
+        origNote: safeOrigNote,
+        nextDueOn,
+      },
+      patientHistory,
+    };
+
+    const directSystemPrompt = en
+      ? `You are a Quebec clinical pharmacist documentation assistant. Convert the pharmacist's raw follow-up notes and de-identified patient history into a concise structured ${template.toUpperCase()} note in English. Use "[Patient]" strictly and never include identifiers. Reply in strict JSON: { "soapNote": string }.`
+      : `Tu es un assistant de documentation clinique pour pharmacien au Québec. Transforme les notes brutes de suivi et l’historique dépersonnalisé du patient en note clinique ${template.toUpperCase()} structurée et concise en français québécois. Utilise strictement « [Patient] » sans aucun identifiant. Réponds en JSON strict : { "soapNote": string }.`;
+
+    let soapNote = '';
+    let refs = [];
+    let modelBadge = '';
+
+    const selfCfg = getActiveSelfHostedConfig();
+    const localByok = !selfCfg ? getActiveLocalByokConfig() : null;
+    const cqlByok = (!selfCfg && !localByok) ? getActiveCqlByokConfig() : null;
+
+    if (selfCfg) {
+      const res = await callSelfHostedOpenAi({
+        config: selfCfg,
+        systemInstruction: directSystemPrompt,
+        promptText: JSON.stringify(payload),
+        temperature: 0.15,
+        maxTokens: 2048,
+      });
+      if (res?.ok) {
+        soapNote = String(res.data?.soapNote || res.text || '').trim();
+        modelBadge = `${selfCfg.model || 'Local'} · ${en ? 'Local server' : 'Serveur local'}`;
+      }
+    } else if (localByok) {
+      const res = await callLocalByok({
+        config: localByok,
+        systemInstruction: directSystemPrompt,
+        promptText: JSON.stringify(payload),
+        temperature: 0.15,
+        maxTokens: 2048,
+        jsonMode: true,
+      });
+      if (res?.ok) {
+        soapNote = String(res.data?.soapNote || res.text || '').trim();
+        modelBadge = `${localByok.localAiModel || 'Local'} · ${en ? 'Local AI' : 'IA locale'}`;
+      }
+    } else if (cqlByok) {
+      const reasoningPref = getAiReasoning();
+      const model = reasoningPref === 'high' ? CQL_BYOK_PINNED_MODELS[1] : CQL_BYOK_PINNED_MODELS[0];
+      const res = await callCqlByok({
+        config: cqlByok,
+        systemInstruction: directSystemPrompt,
+        promptText: JSON.stringify(payload),
+        model,
+        reasoningEffort: reasoningPref === 'low' ? 'off' : 'low',
+        temperature: 0.15,
+        maxTokens: 2048,
+        jsonMode: true,
+      });
+      if (res?.sovereignUnavailable) showCql503Banner(res.message);
+      else if (res?.ok) hideCql503Banner();
+      if (res?.ok) {
+        soapNote = String(res.data?.soapNote || res.text || '').trim();
+        modelBadge = `${model} · CQL Canada`;
+      }
+    } else {
+      const piiCheck = checkPublicModePiiGuard({ safeExtra: payload });
+      if (!piiCheck.allowed) {
+        text('followup-act-ai-status', piiCheck.message || (en ? 'Remove direct patient identifiers before using AI.' : 'Retirez les identifiants directs avant l’envoi à l’IA.'));
+        return;
+      }
+      const resp = await fetchAiWithTimeout('/api/ai/assist', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...getAiReasoningHeaders() },
+        cache: 'no-store',
+        body: JSON.stringify(payload),
+      }, { timeoutMs: AI_CLIENT_TIMEOUT_MS });
+      const reply = await resp.json().catch(() => null);
+      if (reply?.soapNote) {
+        soapNote = String(reply.soapNote).trim();
+        refs = Array.isArray(reply.references) ? reply.references : [];
+        const modelName = reply.model || 'Digby-Dart-1';
+        modelBadge = reply.source === 'protocol-local'
+          ? (en ? 'Offline local draft (AI unavailable)' : 'Ébauche locale (IA indisponible)')
+          : `${modelName} · CQL Canada`;
+      }
+    }
+
+    if (!soapNote) {
+      text('followup-act-ai-status', en
+        ? 'AI unavailable right now — you can edit your note directly on the right.'
+        : 'IA indisponible — vous pouvez rédiger directement à droite.');
+      return;
+    }
+
+    const outArea = $('followup-act-note');
+    if (outArea) {
+      outArea.value = soapNote;
+      outArea.focus?.({ preventScroll: true });
+    }
+    renderFollowUpAiRefs(refs);
+    text('followup-act-ai-status', modelBadge || (en ? 'SOAP generated' : 'SOAP généré'));
+  } catch {
+    text('followup-act-ai-status', en
+      ? 'AI request timed out — local notes preserved.'
+      : 'Délai dépassé — vos notes locales sont conservées.');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = prevLabel || (en ? 'Generate SOAP (AI)' : 'Générer SOAP (IA)');
+    }
+  }
+}
+
 function openFollowUpActionDialog(fu) {
   const dialog = $('followup-action-dialog');
   if (!dialog || !fu) return;
   actingFollowUpId = fu.id;
+  const en = isDashEn();
   const fullName = `${fu.patientFirstName ?? ''} ${fu.patientLastName ?? ''}`.trim();
   const titleLabel = fullName
     || (fu.patientRamq ? (typeof formatLiveRamq === 'function' ? formatLiveRamq(fu.patientRamq) : fu.patientRamq) : '')
@@ -7994,10 +8371,40 @@ function openFollowUpActionDialog(fu) {
   }
   const openCaseBtn = $('followup-act-open-case');
   if (openCaseBtn) {
-    openCaseBtn.textContent = fu.caseId ? 'Ouvrir le dossier lié' : 'Ouvrir en consultation';
+    openCaseBtn.textContent = fu.caseId
+      ? (en ? 'Open linked file' : 'Ouvrir le dossier lié')
+      : (en ? 'Open as consultation' : 'Ouvrir en consultation');
   }
   setFollowUpActionOutcome(fu.outcome || 'intervention');
+  if ($('followup-act-raw-notes')) $('followup-act-raw-notes').value = '';
   if ($('followup-act-note')) $('followup-act-note').value = fu.interventionNote ?? '';
+  const defaultTpl = $('ai-default-template-select')?.value || 'soap';
+  if ($('followup-act-template')) $('followup-act-template').value = defaultTpl;
+  text('followup-act-ai-status', '');
+  renderFollowUpAiRefs([]);
+  const histPill = $('followup-act-history-pill');
+  if (histPill) {
+    const { historyCount, patientHistory } = collectDeidentifiedPatientHistoryForFollowUp(fu);
+    if (historyCount > 0) {
+      histPill.hidden = false;
+      histPill.textContent = en
+        ? `History: ${historyCount} record${historyCount > 1 ? 's' : ''}`
+        : `Historique : ${historyCount} dossier${historyCount > 1 ? 's' : ''}`;
+      const tipParts = [
+        patientHistory.ageBand || null,
+        patientHistory.medications.length ? `${patientHistory.medications.length} méd.` : null,
+        patientHistory.labs.length ? `${patientHistory.labs.length} labo(s)` : null,
+        patientHistory.priorConsultations.length ? `${patientHistory.priorConsultations.length} consultation(s)` : null,
+        patientHistory.priorFollowUps.length ? `${patientHistory.priorFollowUps.length} suivi(s)` : null,
+      ].filter(Boolean);
+      histPill.title = en
+        ? `De-identified patient context sent to AI: ${tipParts.join(' · ')}`
+        : `Contexte clinique dépersonnalisé inclus pour l’IA : ${tipParts.join(' · ')}`;
+    } else {
+      histPill.hidden = true;
+      histPill.textContent = '';
+    }
+  }
   if ($('followup-act-initials')) $('followup-act-initials').value = fu.initials ?? '';
   if ($('followup-act-add-next')) $('followup-act-add-next').checked = false;
   if ($('followup-act-next-box')) $('followup-act-next-box').hidden = true;
@@ -8018,11 +8425,12 @@ function openFollowUpActionDialog(fu) {
   }
   if ($('followup-act-next-note')) $('followup-act-next-note').value = '';
   if ($('followup-act-complete')) $('followup-act-complete').hidden = fu.status === 'completed';
+  if ($('followup-act-reopen')) $('followup-act-reopen').hidden = fu.status === 'pending';
   if ($('followup-act-postpone')) $('followup-act-postpone').hidden = fu.status !== 'pending';
   if ($('followup-act-cancel')) $('followup-act-cancel').hidden = fu.status === 'cancelled';
   text('followup-act-message', '');
   showModal(dialog, true);
-  $('followup-act-note')?.focus?.({ preventScroll: true });
+  ($('followup-act-raw-notes') ?? $('followup-act-note'))?.focus?.({ preventScroll: true });
 }
 
 async function promoteFollowUpToConsultation(fu) {
@@ -16041,12 +16449,14 @@ function bindDashboardOnce() {
     noteArea.value = noteArea.value.trim() ? `${noteArea.value.trim()}\n\n${snippet}` : snippet;
     noteArea.focus?.();
   });
+  onClick('followup-act-ai-soap-btn', () => { void generateFollowUpSoapWithAi(); });
   onClick('followup-act-copy-erp', () => {
     const fu = allFollowUps.find((item) => item.id === actingFollowUpId);
+    const noteText = ($('followup-act-note')?.value ?? '').trim() || ($('followup-act-raw-notes')?.value ?? '').trim();
     const erp = buildFollowUpErpNote(
       fu,
       actingFollowUpOutcome,
-      ($('followup-act-note')?.value ?? '').trim(),
+      noteText,
       ($('followup-act-initials')?.value ?? '').trim().toUpperCase(),
     );
     void copyText(erp, 'followup-act-message', isDashEn() ? 'Note copied (no identifiers).' : 'Note copiée (sans identifiants).');
@@ -16082,7 +16492,7 @@ function bindDashboardOnce() {
   const submitFollowUpAction = async ({ nextStatus = null } = {}) => {
     const fu = allFollowUps.find((item) => item.id === actingFollowUpId);
     if (!fu) return;
-    const interventionNote = ($('followup-act-note')?.value ?? '').trim();
+    const interventionNote = ($('followup-act-note')?.value ?? '').trim() || ($('followup-act-raw-notes')?.value ?? '').trim();
     const initials = ($('followup-act-initials')?.value ?? '').trim().toUpperCase();
     const addNext = Boolean($('followup-act-add-next')?.checked);
     let nextDue = '';
@@ -16145,12 +16555,20 @@ function bindDashboardOnce() {
   };
   onClick('followup-act-save', () => submitFollowUpAction());
   onClick('followup-act-complete', () => submitFollowUpAction({ nextStatus: 'completed' }));
+  onClick('followup-act-reopen', async () => {
+    if (!actingFollowUpId) return;
+    const reply = await api('pharmacy-followup-update', { id: actingFollowUpId, status: 'pending' });
+    if (!reply?.ok) return text('followup-act-message', 'Action impossible.');
+    closeFollowUpActionDialog();
+    await refreshAll();
+    result(isDashEn() ? 'Follow-up reopened.' : 'Suivi rouvert (en attente).', true);
+  });
   onClick('followup-act-postpone', async () => {
     const fu = allFollowUps.find((item) => item.id === actingFollowUpId);
     if (!fu) return;
     const base = validIsoDate(fu.dueOn) ? fu.dueOn : dayKey(new Date());
     const nextDue = addIsoDays(base, 7);
-    const interventionNote = ($('followup-act-note')?.value ?? '').trim();
+    const interventionNote = ($('followup-act-note')?.value ?? '').trim() || ($('followup-act-raw-notes')?.value ?? '').trim();
     const reply = await api('pharmacy-followup-update', {
       id: fu.id,
       dueOn: nextDue,

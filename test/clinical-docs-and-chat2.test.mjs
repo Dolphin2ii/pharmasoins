@@ -694,3 +694,75 @@ test('Session-locked authorship: logged-in Pharmasoins user is authoritatively s
   assert.equal(stickyRes.sticky.authorName, 'Dre Sophie Gagnon');
   assert.equal(stickyRes.sticky.authorRole, 'pharmacist');
 });
+
+test('assistConsultation mode followup-soap scrubs PII, includes de-identified patient history, and Traiter le suivi exposes split-pane SOAP UI', async () => {
+  const outboundBodies = [];
+  const fakeFetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    outboundBodies.push(body);
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      json: async () => ({
+        model: 'Digby-Dart-1',
+        choices: [{
+          message: {
+            content: JSON.stringify({
+              soapNote: 'S — Subjectif : [Patient] (85-89 ans) rapporte résolution de la brûlure mictionnelle depuis suspension dapagliflozine.\nO — Objectif : DFGe 44 mL/min, TA 128/76.\nA — Analyse : Amélioration clinique compatible avec reprise sécuritaire selon les protocoles cliniques du Québec.\nP — Plan : Reprise dapagliflozine 10 mg die, hydratation, contrôle dans 7 j; aviser 811/911 si aggravation.',
+              keyPoints: ['Résolution brûlure mictionnelle', 'Contrôle dans 7 j'],
+            }),
+          },
+        }],
+        usage: { prompt_tokens: 120, completion_tokens: 90 },
+      }),
+    };
+  };
+
+  const res = await assistConsultation({
+    mode: 'followup-soap',
+    locale: 'fr',
+    template: 'soap',
+    rawNotes: 'Appel avec Jeanne Tremblay (514-555-0199, NAM TREJ36051201): brûlure mictionnelle résolue depuis arrêt dapagliflozine 5j, TA 128/76, reprise demain.',
+    followUp: {
+      actType: 'ajustement',
+      actLabel: 'Ajustement',
+      outcome: 'adjusted',
+      outcomeLabel: 'Ajustement / modification',
+      dueOn: '2026-12-28',
+      origNote: 'Suivi tolérance dapagliflozine DT2 + IRC',
+      nextDueOn: '2027-01-04',
+    },
+    patientHistory: {
+      ageBand: '85-89 ans',
+      sex: 'female',
+      allergies: 'Aucune',
+      conditions: ['DT2', 'IRC stade 3'],
+      medications: ['dapagliflozine 10 mg die', 'metformine 500 mg bid'],
+      labs: ['DFGe 44 mL/min (2026-12-10)'],
+      priorConsultations: [{ date: '2026-12-20', reason: 'Brûlure mictionnelle légère sous iSGLT2', summary: 'Suspension temporaire 5 jours.' }],
+      priorFollowUps: [{ date: '2026-12-23', act: 'Suivi clinique', outcome: 'En cours', note: 'Légère amélioration.' }],
+    },
+  }, { env: { CQL_API_KEY: 'cql-test-key' }, fetchImpl: fakeFetch });
+
+  assert.equal(res.ok, true);
+  assert.equal(res.source, 'cql');
+  assert.equal(res.model, 'Digby-Dart-1');
+  assert.match(res.soapNote, /Subjectif/);
+  assert.match(res.soapNote, /Objectif/);
+  assert.match(res.soapNote, /Analyse/);
+  assert.match(res.soapNote, /Plan/);
+  const serializedOutbound = JSON.stringify(outboundBodies);
+  assert.doesNotMatch(serializedOutbound, /514-555-0199|TREJ36051201/);
+  assert.match(serializedOutbound, /85-89 ans/);
+  assert.match(serializedOutbound, /DFGe 44/);
+
+  const html = await fs.readFile(path.resolve('site/tableau.html'), 'utf8');
+  assert.match(html, /class="followup-soap-split"/);
+  assert.match(html, /id="followup-act-raw-notes"/);
+  assert.match(html, /id="followup-act-ai-soap-btn"/);
+  assert.match(html, /id="followup-act-template"/);
+  assert.match(html, /id="followup-act-history-pill"/);
+  assert.match(html, /id="followup-act-ai-refs"/);
+  assert.match(html, /id="followup-act-reopen"/);
+});
