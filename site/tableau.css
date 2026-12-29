@@ -8018,6 +8018,58 @@ button.settings-tab:focus-visible {
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
+.slot-note-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  min-width: 0;
+  max-width: 100%;
+}
+.slot-note.is-clamped,
+.slot-intervention-note.is-clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 100%;
+}
+.slot-note.is-expanded,
+.slot-intervention-note.is-expanded {
+  display: block;
+  overflow: visible;
+  white-space: pre-wrap;
+  max-width: 100%;
+}
+.slot-note-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.1rem;
+  padding: 0.14rem 0.5rem;
+  min-height: 24px;
+  border-radius: 6px;
+  border: 1px solid var(--ps-control-border, #64748b);
+  background: var(--ps-surface);
+  color: var(--ps-blue-700);
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.slot-note-expand-btn:hover {
+  background: var(--ps-blue-050);
+  border-color: var(--ps-blue-600);
+}
+:root[data-theme="dark"] .slot-note-expand-btn {
+  background: #17253d;
+  color: #dbeafe;
+  border-color: #60a5fa;
+}
+:root[data-theme="dark"] .slot-note-expand-btn:hover {
+  background: #1e3354;
+}
 .followup-flag-pill {
   display: inline-flex;
   align-items: center;
@@ -8874,14 +8926,97 @@ body.consultation-dashboard .date-nav {
 }
 .staff-roster-row {
   display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--ps-line);
+  border-radius: 10px;
+  background: var(--ps-canvas);
+}
+.staff-roster-top {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 0.75rem;
-  padding: 0.65rem 0.85rem;
+}
+.staff-roster-name-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.staff-admin-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.48rem;
+  border-radius: 999px;
+  border: 1px solid var(--ps-blue-600);
+  background: var(--ps-blue-050);
+  color: var(--ps-blue-700);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+:root[data-theme="dark"] .staff-admin-badge {
+  background: #17253d;
+  color: #dbeafe;
+  border-color: #60a5fa;
+}
+.staff-add-card {
+  margin-top: 1rem;
+  padding: 0.9rem 1rem;
   border: 1px solid var(--ps-line);
   border-radius: 10px;
   background: var(--ps-canvas);
+}
+.staff-add-card > h4 {
+  margin: 0 0 0.65rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--ps-ink);
+}
+.staff-admin-check-field {
+  align-self: end;
+  min-height: 38px;
+}
+.staff-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding-top: 0.65rem;
+  border-top: 1px dashed var(--ps-line);
+}
+.settings-admin-gate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem 1rem;
+}
+.settings-admin-gate-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.65rem;
+  max-width: 460px;
+  padding: 1.75rem 1.5rem;
+  border: 1px solid var(--ps-line);
+  border-radius: 14px;
+  background: var(--ps-canvas);
+}
+.settings-admin-gate-card h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+.settings-admin-gate-card p {
+  margin: 0;
+}
+.settings-admin-gate-icon {
+  color: var(--ps-blue-700);
+}
+:root[data-theme="dark"] .settings-admin-gate-icon {
+  color: #93c5fd;
 }
 .staff-roster-info {
   display: flex;
@@ -13375,6 +13510,7 @@ a.toolbox-item-link:hover {
 .chat-cal-sign.is-comptoir { background: #d97706; }
 .chat-color-dot.is-urgent,
 .chat-cal-sign.is-urgent { background: #dc2626; }
+.chat-color-dot.is-done,
 .chat-cal-sign.is-done { background: #16a34a; }
 
 .chat-agenda-role-tag {
@@ -13793,6 +13929,102 @@ body.consultation-dashboard .chat-agenda-view-switch .chat-agenda-view-btn[aria-
   overflow-wrap: anywhere;
 }
 
+/* À faire / Complétées subsections + inline note editing */
+.chat-agenda-subsection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.chat-agenda-subsection + .chat-agenda-subsection {
+  margin-top: 0.9rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--ps-line);
+}
+.chat-agenda-subsection-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.chat-agenda-subsection-title {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--ps-ink);
+}
+.chat-agenda-subsection.is-done .chat-agenda-subsection-title {
+  color: var(--ps-muted);
+}
+.chat-agenda-subsection-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--ps-blue-050);
+  color: var(--ps-blue-700);
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.chat-agenda-subsection-count.is-done {
+  background: #dcfce7;
+  color: #166534;
+}
+.chat-agenda-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.25rem;
+  padding-top: 0.45rem;
+  border-top: 1px dashed var(--ps-line);
+}
+.chat-agenda-edit-input {
+  width: 100%;
+  min-height: 34px;
+  padding: 0.3rem 0.6rem;
+  font-size: 0.88rem;
+  border-radius: 8px;
+}
+.chat-agenda-del-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 0.75rem;
+  margin-top: 0.25rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid #dc2626;
+  background: #fef2f2;
+  color: #991b1b;
+}
+.chat-agenda-del-confirm-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.chat-agenda-del-yes {
+  background: #b91c1c;
+  color: #ffffff;
+  border: 1px solid #991b1b;
+}
+.chat-agenda-del-yes:hover {
+  background: #991b1b;
+}
+:root[data-theme="dark"] .chat-agenda-del-confirm {
+  background: #31171b;
+  border-color: #f87171;
+  color: #fecaca;
+}
+:root[data-theme="dark"] .chat-agenda-del-yes {
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #f87171;
+}
+
 /* Color-coded scannable agenda note cards */
 .chat-agenda-cards-stack {
   display: flex;
@@ -14185,6 +14417,14 @@ body.consultation-dashboard .chat-agenda-view-switch .chat-agenda-view-btn[aria-
 }
 :root[data-theme="dark"] .chat-agenda-done-meta {
   color: #86efac;
+}
+:root[data-theme="dark"] .chat-agenda-subsection-count {
+  background: #173057;
+  color: #dbeafe;
+}
+:root[data-theme="dark"] .chat-agenda-subsection-count.is-done {
+  background: #103821;
+  color: #bbf7d0;
 }
 :root[data-theme="dark"] .chat-agenda-month-pill {
   background: #422b08;

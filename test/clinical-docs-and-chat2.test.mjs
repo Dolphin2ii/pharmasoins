@@ -781,3 +781,88 @@ test('assistConsultation mode followup-soap scrubs PII, includes de-identified p
     assert.match(call, /\.scrubbedText\b/, `scrubOutboundText() call must unwrap .scrubbedText: ${call}`);
   }
 });
+
+test('PharmacyVault admin role, Users tab, Agenda delete confirmation, and Horaire long-note clamp', async () => {
+  const store = createSharedMemoryStore();
+  const adapter = new MemoryVaultAdapter(store, 'Poste Admin');
+  const modules = { crypto: vaultCrypto, metrics: clinicalMetrics, definitions: { fr: standaloneDefinition('fr') } };
+  const { vault } = await PharmacyVault.create({
+    adapter,
+    pharmacy: { name: 'Pharmacie Admin Test', phone: '514-555-0100' },
+    passphrase: 'TestPass1234!Admin',
+    iterations: 310_000,
+    modules,
+    deviceId: 'ws-admin-a',
+    idleTimeoutMs: 0,
+  });
+
+  // Before any user exists, settings remain accessible so the first admin can be created.
+  assert.equal(vault.isCurrentActorAdmin(), true);
+
+  // First user created automatically becomes Administrator even if role is pharmacist and isAdmin is omitted/false.
+  const first = await vault.upsertStaffMember({ name: 'Dre Sophie Roy', role: 'pharmacist', initials: 'SR', isAdmin: false });
+  assert.equal(first.isAdmin, true, 'first user created must automatically receive Admin privileges');
+
+  // Second user created is a standard non-admin by default.
+  const second = await vault.upsertStaffMember({ name: 'Marc Tech', role: 'atp', initials: 'MT' });
+  assert.equal(second.isAdmin, false, 'subsequent non-admin user must not be Admin by default');
+
+  // Active actor check enforces admin-only Settings.
+  await vault.selectStaffMember(second.id);
+  assert.equal(vault.isCurrentActorAdmin(), false);
+  await vault.selectStaffMember(first.id);
+  assert.equal(vault.isCurrentActorAdmin(), true);
+
+  // Cannot demote or deactivate the last active admin.
+  await assert.rejects(
+    () => vault.upsertStaffMember({ id: first.id, name: 'Dre Sophie Roy', role: 'pharmacist', isAdmin: false }),
+    /staff-last-admin/,
+  );
+  await assert.rejects(
+    () => vault.deactivateStaffMember(first.id),
+    /staff-last-admin/,
+  );
+
+  // Promoting second user to Admin works, allows editing profile info, and then permits demoting/removing the first.
+  const promoted = await vault.upsertStaffMember({
+    id: second.id,
+    name: 'Marc Tremblay',
+    role: 'pharmacist',
+    initials: 'MTR',
+    licenseNumber: '223456',
+    isAdmin: true,
+  });
+  assert.equal(promoted.name, 'Marc Tremblay');
+  assert.equal(promoted.role, 'pharmacist');
+  assert.equal(promoted.licenseNumber, '223456');
+  assert.equal(promoted.isAdmin, true);
+
+  const demotedFirst = await vault.upsertStaffMember({
+    id: first.id,
+    name: 'Dre Sophie Roy',
+    role: 'pharmacist',
+    isAdmin: false,
+  });
+  assert.equal(demotedFirst.isAdmin, false);
+  assert.equal(vault.isCurrentActorAdmin(), false, 'activeActor updates immediately when demoted');
+
+  // Static markup & script guards for Admin gate, Users tab, Agenda simplification + delete confirmation, and Horaire expander.
+  const html = await fs.readFile(path.resolve('site/tableau.html'), 'utf8');
+  assert.match(html, /id="settings-admin-gate"/);
+  assert.match(html, /id="settings-admin-content"/);
+  assert.match(html, /id="settings-admin-login-btn"/);
+  assert.match(html, /id="settings-tab-users"/);
+  assert.match(html, /id="settings-pane-users"/);
+  assert.match(html, /id="vault-staff-is-admin"/);
+
+  const chatViewJs = await fs.readFile(path.resolve('site/lab-chat-view.js'), 'utf8');
+  assert.doesNotMatch(chatViewJs, /\.innerHTML\s*=/, 'lab-chat-view.js must never assign innerHTML');
+  assert.doesNotMatch(chatViewJs, /chat-agenda-assignee/, 'Comptoir/Tech/Pharmacien picker removed from Agenda');
+  assert.match(chatViewJs, /chat-agenda-del-confirm/, 'Agenda delete requires confirmation');
+  assert.match(chatViewJs, /chat-agenda-edit-form/, 'Agenda supports inline note editing');
+  assert.match(chatViewJs, /data-agenda-section|agendaSection/, 'Agenda renders À faire / Complétées subsections');
+
+  const tableauJs = await fs.readFile(path.resolve('site/tableau.js'), 'utf8');
+  assert.match(tableauJs, /syncSettingsAdminGate/);
+  assert.match(tableauJs, /slot-note-expand-btn/);
+});

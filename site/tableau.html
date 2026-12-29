@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/tokens.css?v=20261228-w5">
   <link rel="stylesheet" href="/intake.css?v=20261228-w6">
-  <link rel="stylesheet" href="/tableau.css?v=20261228-w13">
+  <link rel="stylesheet" href="/tableau.css?v=20261228-w17">
   <link rel="stylesheet" href="/vaccination.css?v=20261228-w12">
   <script src="/theme.js?v=20261225-audit1"></script>
 </head>
@@ -1634,7 +1634,18 @@
       <section id="chat-panel" class="dashboard-card chat-workspace" aria-labelledby="chat-panel-title" hidden></section>
 
       <section id="settings-panel" class="dashboard-card settings-workspace" hidden>
-        <div class="settings-chrome">
+        <div id="settings-admin-gate" class="settings-admin-gate" hidden>
+          <div class="settings-admin-gate-card">
+            <svg class="settings-admin-gate-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <h2 id="settings-admin-gate-title">Accès réservé à l’administrateur</h2>
+            <p id="settings-admin-gate-text" class="muted">Les paramètres de la pharmacie (informations, clés IA, SMS, courriel, utilisateurs et sauvegardes) sont réservés aux comptes administrateurs.</p>
+            <p id="settings-admin-gate-who" class="small muted"></p>
+            <div class="actions">
+              <button type="button" id="settings-admin-login-btn" class="primary">Se connecter en tant qu’administrateur</button>
+            </div>
+          </div>
+        </div>
+        <div id="settings-admin-content" class="settings-chrome">
           <header class="settings-header">
             <div class="settings-header-main">
               <h2>Paramètres</h2>
@@ -1656,6 +1667,7 @@
             <button type="button" id="settings-tab-accueil" class="settings-tab" role="tab" data-settings-tab="accueil" aria-controls="settings-pane-accueil" aria-selected="false" tabindex="-1">Accueil &amp; Partage</button>
             <button type="button" id="settings-tab-ai" class="settings-tab" role="tab" data-settings-tab="ai" aria-controls="settings-pane-ai" aria-selected="false" tabindex="-1">IA clinique</button>
             <button type="button" id="settings-tab-storage" class="settings-tab" role="tab" data-settings-tab="storage" aria-controls="settings-pane-storage" aria-selected="false" tabindex="-1" hidden>Dossier &amp; sauvegardes</button>
+            <button type="button" id="settings-tab-users" class="settings-tab" role="tab" data-settings-tab="users" aria-controls="settings-pane-users" aria-selected="false" tabindex="-1" hidden>Utilisateurs</button>
             <button type="button" id="settings-tab-import" class="settings-tab" role="tab" data-settings-tab="import" aria-controls="settings-pane-import" aria-selected="false" tabindex="-1" hidden>Importation</button>
             <button type="button" id="settings-tab-stats" class="settings-tab" role="tab" data-settings-tab="stats" aria-controls="settings-pane-stats" aria-selected="false" tabindex="-1">Statistiques</button>
           </div>
@@ -2520,38 +2532,6 @@
                   </div>
                 </details>
 
-                <details id="vault-staff-roster-details" class="settings-accordion">
-                  <summary class="settings-accordion-summary">
-                    <span class="settings-accordion-title">Équipe et accès nominatifs (NIP local)</span>
-                    <span class="settings-accordion-hint">Identifier chaque pharmacien, ATP ou stagiaire dans le journal d’audit</span>
-                  </summary>
-                  <div class="settings-accordion-body">
-                    <p class="hint small">Chaque membre ajouté ici dispose d’un accès nominatif tracé dans le dossier chiffré. Définissez un NIP local (4 chiffres minimum) pour verrouiller le changement d’utilisateur au comptoir.</p>
-                    <div id="vault-staff-list" class="staff-roster-list"></div>
-                    <div class="two-columns">
-                      <label class="field"><span>Nom complet *</span><input id="vault-staff-name" type="text" maxlength="120" placeholder="Ex. Marie-Claude Tremblay"></label>
-                      <label class="field"><span>Rôle</span>
-                        <select id="vault-staff-role">
-                          <option value="pharmacist">Pharmacien(ne)</option>
-                          <option value="atp">ATP / Technicien(ne)</option>
-                          <option value="intern">Interne / Stagiaire</option>
-                          <option value="resident">Résident(e)</option>
-                          <option value="student">Étudiant(e)</option>
-                          <option value="admin">Administration</option>
-                        </select>
-                      </label>
-                      <label class="field"><span>Initiales</span><input id="vault-staff-initials" type="text" maxlength="12" placeholder="MCT"></label>
-                      <label class="field"><span>N° permis OPQ (facultatif)</span><input id="vault-staff-license" type="text" maxlength="40" placeholder="Ex. 214567"></label>
-                      <label class="field"><span>NIP local (4+ car., facultatif)</span><input id="vault-staff-pin" type="password" inputmode="numeric" maxlength="32" autocomplete="new-password" placeholder="Laisser vide si aucun NIP"></label>
-                    </div>
-                    <div class="actions">
-                      <button type="button" id="vault-staff-add-btn" class="primary compact-btn">Ajouter le membre</button>
-                      <button type="button" id="vault-staff-switch-btn" class="secondary compact-btn">Changer d’utilisateur actif</button>
-                    </div>
-                    <p id="vault-staff-status" class="status small" role="status" aria-live="polite"></p>
-                  </div>
-                </details>
-
                 <details id="vault-art77-mandate-details" class="settings-accordion">
                   <summary class="settings-accordion-summary">
                     <span class="settings-accordion-title">Guide de gouvernance (connexion directe et auto-hébergement)</span>
@@ -2713,6 +2693,45 @@
                 </details>
               </div>
               <p class="status" id="vault-settings-message" role="status" aria-live="polite"></p>
+            </section>
+          </div>
+
+          <div id="settings-pane-users" class="settings-tab-panel" role="tabpanel" data-settings-pane="users" aria-labelledby="settings-tab-users" hidden>
+            <section id="vault-users-section" class="form-section settings-card" aria-labelledby="vault-users-title">
+              <div class="settings-card-head">
+                <span class="settings-card-eyebrow">Équipe &amp; accès</span>
+                <h3 id="vault-users-title">Utilisateurs et rôles</h3>
+              </div>
+              <p id="vault-users-intro" class="hint small">Le premier compte créé reçoit automatiquement le rôle Administrateur. Seuls les administrateurs peuvent modifier les paramètres de la pharmacie et gérer les utilisateurs.</p>
+              <div id="vault-staff-list" class="staff-roster-list"></div>
+              <div class="staff-add-card">
+                <h4 id="vault-staff-add-title" class="small">Ajouter un utilisateur</h4>
+                <div class="two-columns">
+                  <label class="field"><span>Nom complet *</span><input id="vault-staff-name" type="text" maxlength="120" placeholder="Ex. Marie-Claude Tremblay"></label>
+                  <label class="field"><span>Rôle</span>
+                    <select id="vault-staff-role">
+                      <option value="pharmacist">Pharmacien(ne)</option>
+                      <option value="atp">ATP / Technicien(ne)</option>
+                      <option value="intern">Interne / Stagiaire</option>
+                      <option value="resident">Résident(e)</option>
+                      <option value="student">Étudiant(e)</option>
+                      <option value="admin">Administrateur</option>
+                    </select>
+                  </label>
+                  <label class="field"><span>Initiales</span><input id="vault-staff-initials" type="text" maxlength="12" placeholder="MCT"></label>
+                  <label class="field"><span>N° permis OPQ (facultatif)</span><input id="vault-staff-license" type="text" maxlength="40" placeholder="Ex. 214567"></label>
+                  <label class="field"><span>NIP local (4+ car., facultatif)</span><input id="vault-staff-pin" type="password" inputmode="numeric" maxlength="32" autocomplete="new-password" placeholder="Laisser vide si aucun NIP"></label>
+                  <label class="inline-check staff-admin-check-field">
+                    <input id="vault-staff-is-admin" type="checkbox">
+                    <span>Administrateur (accès aux Paramètres)</span>
+                  </label>
+                </div>
+                <div class="actions">
+                  <button type="button" id="vault-staff-add-btn" class="primary compact-btn">Ajouter l’utilisateur</button>
+                  <button type="button" id="vault-staff-switch-btn" class="secondary compact-btn">Changer d’utilisateur actif</button>
+                </div>
+                <p id="vault-staff-status" class="status small" role="status" aria-live="polite"></p>
+              </div>
             </section>
           </div>
 
@@ -3981,7 +4000,7 @@
 
   <div id="info-tip-popover" class="info-tip-popover" role="tooltip" hidden></div>
 
-  <script type="module" src="/tableau.js?v=20261228-w15"></script>
-  <script type="module" src="/site-lang.js?v=20261228-w8"></script>
+  <script type="module" src="/tableau.js?v=20261228-w17"></script>
+  <script type="module" src="/site-lang.js?v=20261228-w17"></script>
 </body>
 </html>

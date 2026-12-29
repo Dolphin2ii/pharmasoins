@@ -288,6 +288,7 @@ export const SITE_PAGE_EN = Object.freeze({
       accueil: 'Welcome & Sharing',
       ai: 'Clinical AI',
       storage: 'Folder & backups',
+      users: 'Users',
       import: 'Import',
       stats: 'Statistics',
     },
@@ -1754,12 +1755,17 @@ function applyTableauPage(lang) {
   setText(expPassSpans[1], 'Confirm password', lang);
   setText(qs('#byok-import-panel label.field > span'), 'File password', lang);
 
-  // Settings: Dossier & sauvegardes.
+  // Settings: Admin gate + Users tab + Dossier & sauvegardes.
+  setText(byId('settings-admin-gate-title'), 'Administrator access required', lang);
+  setText(byId('settings-admin-gate-text'), 'Pharmacy settings (pharmacy profile, AI keys, SMS, email, users, and backups) are reserved for administrator accounts.', lang);
+  setText(byId('settings-admin-login-btn'), 'Sign in as administrator', lang);
+  setText(byId('vault-users-title'), 'Users and roles', lang);
+  setText(byId('vault-users-intro'), 'The first account created automatically receives Administrator privileges. Only administrators can change pharmacy settings and manage users.', lang);
+  setText(byId('vault-staff-add-title'), 'Add a user', lang);
+  setText(qs('#vault-staff-is-admin')?.closest('label')?.querySelector('span'), 'Administrator (Settings access)', lang);
   setText(qs('#vault-remote-quick-card h4'), 'Remote access', lang);
   setText(byId('vault-remote-jump-btn'), 'Configure remote access', lang);
   setRichNodes(qs('#vault-cloud-folder-warning p'), () => makeStrongLead('Synced folder without password:', ' this folder appears synced to cloud storage (OneDrive / Google Drive / Dropbox / iCloud). Enable a team password below to protect the folder.'), lang);
-  setText(qs('#vault-staff-roster-details .settings-accordion-title'), 'Team & named access (local PIN)', lang);
-  setText(qs('#vault-staff-roster-details .settings-accordion-hint'), 'Identify each pharmacist, technician, or intern in the audit log', lang);
   setSelectOptions(byId('vault-backup-schedule'), {
     off: 'Disabled (manual only)',
     'on-change': 'On every change (30 s)',
@@ -1792,13 +1798,12 @@ function applyTableauPage(lang) {
     '14400000': '4 hours',
     '43200000': '12 hours (full shift)',
   }, lang);
-  setText(qs('#vault-staff-roster-details .settings-accordion-body > p.hint'), 'Every member added here gets named, auditable access in the encrypted folder. Set a local PIN (4+ digits) to lock user switching at the counter.', lang);
   setText(qs('#vault-staff-name')?.closest('label')?.querySelector('span'), 'Full name *', lang);
   setText(qs('#vault-staff-role')?.closest('label')?.querySelector('span'), 'Role', lang);
   setText(qs('#vault-staff-initials')?.closest('label')?.querySelector('span'), 'Initials', lang);
   setText(qs('#vault-staff-license')?.closest('label')?.querySelector('span'), 'OPQ license # (optional)', lang);
   setText(qs('#vault-staff-pin')?.closest('label')?.querySelector('span'), 'Local PIN (4+ digits, optional)', lang);
-  setText(byId('vault-staff-add-btn'), 'Add team member', lang);
+  setText(byId('vault-staff-add-btn'), 'Add user', lang);
   setText(byId('vault-staff-switch-btn'), 'Switch active user', lang);
   setText(byId('vault-export-audit-csv'), 'Export audit (CSV)', lang);
   setText(byId('vault-export-audit-json'), 'Export audit (JSON)', lang);

@@ -2649,8 +2649,7 @@ try {
 
   // 16. Mandatory staff selection modal is non-dismissible when a PIN staff roster exists.
   await reopenPage.locator('button[data-panel="settings"]').click();
-  await reopenPage.locator('button[data-settings-tab="storage"]').click();
-  await reopenPage.locator('#vault-staff-roster-details > summary').click();
+  await reopenPage.locator('button[data-settings-tab="users"]').click();
   await reopenPage.locator('#vault-staff-name').waitFor({ state: 'visible' });
   await reopenPage.locator('#vault-staff-name').fill('Dre Claire Gagnon');
   await reopenPage.locator('#vault-staff-role').selectOption('pharmacist');
@@ -2821,15 +2820,31 @@ try {
   assert.ok(chatMobileOverflow <= 1, `#chat-panel overflows at 390px by ${chatMobileOverflow}px`);
   await ws1.setViewportSize({ width: 1440, height: 900 });
 
-  // Switch to dedicated topbar Team Agenda tab ("Agenda d'équipe"): add a dated shift note, verify calendar signifiers,
+  // Switch to dedicated topbar Team Agenda tab ("Agenda d'équipe"): add a dated shift note, edit it inline, verify calendar signifiers,
   // Jour / Semaine / Mois / Liste views, instant search, header overflow arrows on compact screens, Light/Dark contrast & 390px overflow.
   await ws1.locator('button[data-panel="agenda"]').click();
   await ws1.locator('#chat-agenda-pane').waitFor({ state: 'visible' });
   await ws1.locator('#chat-agenda-shift').selectOption('am');
-  await ws1.locator('#chat-agenda-assignee').selectOption('pharmacist');
-  await ws1.locator('#chat-agenda-input').fill('Vérifier fax INR Mme Tremblay avant midi');
+  await ws1.locator('#chat-agenda-input').fill('Vérifier fax INR Mme Tremblay');
   await ws1.locator('#chat-agenda-submit').click();
+  await ws1.waitForFunction(() => /Vérifier fax INR Mme Tremblay/.test(document.getElementById('chat-agenda-list')?.textContent ?? ''));
+  // Edit the note inline after creation.
+  await ws1.locator('#chat-agenda-list .chat-agenda-edit-btn').first().click();
+  await ws1.locator('#chat-agenda-list .chat-agenda-edit-input').fill('Vérifier fax INR Mme Tremblay avant midi');
+  await ws1.locator('#chat-agenda-list .chat-agenda-edit-save').click();
   await ws1.waitForFunction(() => /Vérifier fax INR Mme Tremblay avant midi/.test(document.getElementById('chat-agenda-list')?.textContent ?? ''));
+  // Clicking × asks for confirmation before deleting (cancel preserves the note; confirm deletes throwaway note).
+  await ws1.locator('#chat-agenda-input').fill('Note temporaire à supprimer');
+  await ws1.locator('#chat-agenda-submit').click();
+  await ws1.waitForFunction(() => /Note temporaire à supprimer/.test(document.getElementById('chat-agenda-list')?.textContent ?? ''));
+  const tempCard = ws1.locator('#chat-agenda-list .chat-agenda-card', { hasText: 'Note temporaire à supprimer' });
+  await tempCard.locator('.chat-agenda-del-btn').click();
+  await tempCard.locator('.chat-agenda-del-confirm').waitFor({ state: 'visible' });
+  await tempCard.locator('.chat-agenda-del-confirm button', { hasText: 'Annuler' }).click();
+  assert.equal(await tempCard.count(), 1, 'canceling delete confirmation preserves the agenda note');
+  await tempCard.locator('.chat-agenda-del-btn').click();
+  await tempCard.locator('.chat-agenda-del-yes').click();
+  await ws1.waitForFunction(() => !/Note temporaire à supprimer/.test(document.getElementById('chat-agenda-list')?.textContent ?? ''));
   await ws1.waitForFunction(() => Number(document.getElementById('agenda-badge')?.textContent) >= 1);
   // Suivi-style calendar must display a visual color signifier on the selected day with notes.
   assert.ok(await ws1.locator('#chat-agenda-cal-grid .chat-agenda-cal-cell.is-has-open .chat-agenda-cal-dots').count() >= 1);
@@ -2901,7 +2916,8 @@ try {
   await ws2.waitForFunction(() => document.getElementById('chat-badge')?.hidden === true);
   assert.match(await ws2.locator('#chat-messages-list').innerText(), /À vérifier pour Camille ChatLink SVP/);
 
-  // Verify synced agenda task on Poste B via dedicated Agenda tab: switch session to Marie Tech, verify stamp, and mark done.
+  // Verify synced agenda task on Poste B via dedicated Agenda tab: switch session to Marie Tech, mark done,
+  // and verify note stays visible inside Complétées subsection stamped with Marie Tech.
   await ws2.locator('button[data-panel="agenda"]').click();
   await ws2.waitForFunction(() => /Vérifier fax INR Mme Tremblay avant midi/.test(document.getElementById('chat-agenda-list')?.textContent ?? ''));
   await ws2.locator('#chat-session-switch-btn').click();
@@ -2910,8 +2926,62 @@ try {
   await ws2.locator('#vault-staff-select-confirm').click();
   await ws2.locator('#vault-staff-dialog[open]').waitFor({ state: 'detached' });
   assert.match(await ws2.locator('#chat-session-author').innerText(), /Marie Tech/);
-  await ws2.locator('#chat-agenda-list .chat-task-done-btn').first().click();
+  await ws2.locator('#chat-agenda-list [data-agenda-section="todo"] .chat-task-done-btn').first().click();
   await ws2.waitForFunction(() => document.getElementById('agenda-badge')?.hidden === true);
+  await ws2.locator('#chat-agenda-list [data-agenda-section="done"]').waitFor({ state: 'visible' });
+  const doneSecText = await ws2.locator('#chat-agenda-list [data-agenda-section="done"]').innerText();
+  assert.match(doneSecText, /Vérifier fax INR Mme Tremblay avant midi/);
+  assert.match(doneSecText, /Marie Tech/);
+
+  // Admin-only Paramètres & Users CRUD: Marie Tech (non-admin) sees the lock screen;
+  // signing in as Alex Pharm (first user = auto-Admin) unlocks Paramètres and allows editing users.
+  await ws2.locator('button[data-panel="settings"]').click();
+  await ws2.locator('#settings-admin-gate').waitFor({ state: 'visible' });
+  assert.equal(await ws2.locator('#settings-admin-content').isVisible(), false, 'non-admin user cannot view Settings');
+  await ws2.locator('#settings-admin-login-btn').click();
+  await ws2.locator('#vault-staff-dialog[open]').waitFor({ state: 'visible' });
+  await ws2.locator('#vault-staff-select-list .staff-select-option', { hasText: 'Alex Pharm' }).click();
+  await ws2.locator('#vault-staff-select-confirm').click();
+  await ws2.locator('#vault-staff-dialog[open]').waitFor({ state: 'detached' });
+  await ws2.locator('#settings-admin-content').waitFor({ state: 'visible' });
+  assert.equal(await ws2.locator('#settings-admin-gate').isVisible(), false, 'admin unlocks Settings');
+  await ws2.locator('#settings-tab-users').click();
+  await ws2.locator('#vault-staff-list').waitFor({ state: 'visible' });
+  const alexRow = ws2.locator('#vault-staff-list .staff-roster-row', { hasText: 'Alex Pharm' });
+  assert.equal(await alexRow.locator('.staff-admin-badge').isVisible(), true, 'first user has Admin badge');
+  assert.equal(await alexRow.locator('.staff-remove-btn').isDisabled(), true, 'last active admin cannot be removed');
+  const marieRow = ws2.locator('#vault-staff-list .staff-roster-row', { hasText: 'Marie Tech' });
+  await marieRow.locator('.staff-edit-btn').click();
+  await marieRow.locator('.staff-edit-initials').fill('MT');
+  await marieRow.locator('.staff-edit-save').click();
+  await ws2.waitForFunction(() => /Marie Tech \(MT\)/.test(document.getElementById('vault-staff-list')?.textContent ?? ''));
+
+  // Horaire panel: long follow-up SOAP note is clamped by default and expands cleanly via Voir plus / Réduire.
+  await ws2.locator('button[data-panel="schedule"]').click();
+  const activeScheduleDay = await ws2.locator('#staff-date').inputValue();
+  await ws2.locator('#quick-patient-name').fill('Claire LongNote');
+  await ws2.locator('#quick-phone').fill('514-555-0197');
+  await ws2.locator('#quick-date').fill(activeScheduleDay);
+  await ws2.locator('#quick-notes').fill(
+    'S : Patiente de 90 ans suivie pour DT2 et IRC stade 3b, amélioration des brûlures mictionnelles. '
+    + 'O : Glycémies AM 3,5 mmol/L, SCr 111 umol/L, DFGe 41 mL/min, SMU négatif. '
+    + 'A : Hypoglycémie sous Basaglar 18 UI DIE; dose metformine à ajuster selon DFGe. '
+    + 'P : Réduire Basaglar à 17 UI DIE, maintenir metformine 500 mg BID, ajouter linagliptine 5 mg DIE et rappel dans 5 jours.',
+  );
+  await ws2.locator('#quick-save').click();
+  const longRow = ws2.locator('#schedule-list li', { hasText: 'Claire LongNote' });
+  await longRow.waitFor({ state: 'visible' });
+  const clampedNote = longRow.locator('.slot-note.is-clamped');
+  await clampedNote.waitFor({ state: 'visible' });
+  const collapsedHeight = (await clampedNote.boundingBox()).height;
+  const expandBtn = longRow.locator('.slot-note-expand-btn');
+  await expandBtn.click();
+  assert.equal(await expandBtn.getAttribute('aria-expanded'), 'true');
+  const expandedHeight = (await longRow.locator('.slot-note.is-expanded').boundingBox()).height;
+  assert.ok(expandedHeight > collapsedHeight + 12, `expanded SOAP note height (${expandedHeight}) should exceed clamped height (${collapsedHeight})`);
+  await expandBtn.click();
+  assert.equal(await expandBtn.getAttribute('aria-expanded'), 'false');
+
   await ws2.locator('button[data-panel="chat"]').click();
 
   // Click Consultation link -> opens #case-detail.

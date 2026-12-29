@@ -2616,7 +2616,7 @@ async function ensureLabChatMounted() {
     return null;
   }
   await loadVaultModules();
-  if (!labChatModulePromise) labChatModulePromise = import('/lab-chat-view.js?v=20261228-w9');
+  if (!labChatModulePromise) labChatModulePromise = import('/lab-chat-view.js?v=20261228-w17');
   const mod = await labChatModulePromise;
   if (!labChatController && mod?.mountLabChatView) {
     labChatController = mod.mountLabChatView(host, {
@@ -3073,6 +3073,7 @@ function panel(name, { sync = true } = {}) {
     populateSlotSelect('quick-time', $('quick-date')?.value || selectedDay, selectedSlotStartsAt);
   }
   if (name === 'settings') {
+    syncSettingsAdminGate();
     if (!$('opening-hours-grid')?.children?.length) renderOpeningHours();
     void renderSettingsQrStudio();
     renderSettingsStats();
@@ -5097,11 +5098,39 @@ function renderSchedule() {
         fu.initials ? `Init. ${fu.initials}` : null,
       ].filter(Boolean).join(' · ')));
       body.append(title, meta);
+      const appendExpandableScheduleNote = (className, noteText) => {
+        const clean = String(noteText ?? '').trim();
+        if (!clean) return;
+        const p = el('p', className, clean);
+        const lineCount = clean.split(/\r?\n/).length;
+        if (clean.length > 140 || lineCount > 2) {
+          p.classList.add('is-clamped');
+          const wrap = el('div', 'slot-note-wrap');
+          const toggleBtn = document.createElement('button');
+          toggleBtn.type = 'button';
+          toggleBtn.className = 'slot-note-expand-btn';
+          toggleBtn.setAttribute('aria-expanded', 'false');
+          toggleBtn.textContent = en ? 'Show more ▾' : 'Voir plus ▾';
+          toggleBtn.addEventListener('click', () => {
+            const expanded = !p.classList.contains('is-expanded');
+            p.classList.toggle('is-expanded', expanded);
+            p.classList.toggle('is-clamped', !expanded);
+            toggleBtn.setAttribute('aria-expanded', String(expanded));
+            toggleBtn.textContent = expanded
+              ? (en ? 'Show less ▴' : 'Réduire ▴')
+              : (en ? 'Show more ▾' : 'Voir plus ▾');
+          });
+          wrap.append(p, toggleBtn);
+          body.append(wrap);
+        } else {
+          body.append(p);
+        }
+      };
       if (fu.note) {
-        body.append(el('p', 'slot-note muted small', fu.note));
+        appendExpandableScheduleNote('slot-note muted small', fu.note);
       }
       if (fu.interventionNote) {
-        body.append(el('p', 'slot-intervention-note small', `${en ? 'Intervention:' : 'Intervention :'} ${fu.interventionNote}`));
+        appendExpandableScheduleNote('slot-intervention-note small', `${en ? 'Intervention:' : 'Intervention :'} ${fu.interventionNote}`);
       }
       const actions = document.createElement('div');
       actions.className = 'schedule-row-actions';
@@ -11287,6 +11316,7 @@ const STAFF_ROLE_LABELS = Object.freeze({
 });
 
 let pendingStaffDialogId = '';
+let editingStaffId = '';
 let pendingStaffDialogMode = 'select';
 
 function clearStaffDialogCreateInputs() {
@@ -11326,12 +11356,45 @@ function isStaffSelectionMandatory() {
   return Boolean(activeVault && !activeVault.locked && activeVault.requiresStaffSelection?.());
 }
 
+function isCurrentUserSettingsAdmin() {
+  if (!activeVault || activeVault.locked) return true;
+  if (typeof activeVault.isCurrentActorAdmin !== 'function') return true;
+  return activeVault.isCurrentActorAdmin();
+}
+
+function syncSettingsAdminGate() {
+  const gate = $('settings-admin-gate');
+  const content = $('settings-admin-content');
+  if (!gate || !content) return;
+  const isVault = Boolean(activeVault && !activeVault.locked);
+  const allowed = !isVault || isCurrentUserSettingsAdmin();
+  gate.hidden = allowed;
+  content.hidden = !allowed;
+  if ($('settings-save-footer')) {
+    $('settings-save-footer').hidden = isVault || !allowed;
+  }
+  const whoEl = $('settings-admin-gate-who');
+  if (whoEl && !allowed) {
+    const en = isDashEn();
+    const actor = activeVault?.currentActorMeta?.();
+    whoEl.textContent = actor?.name
+      ? (en ? `Signed in as: ${actor.name} (standard account)` : `Connecté en tant que : ${actor.name} (compte standard)`)
+      : (en ? 'No administrator account signed in.' : 'Aucun compte administrateur connecté.');
+  }
+}
+
 function syncActiveStaffTopbar() {
   const btn = $('vault-active-staff-btn');
-  if (!btn) return;
+  if (!btn) {
+    syncSettingsAdminGate();
+    return;
+  }
   const show = Boolean(activeVault && !activeVault.locked);
   btn.hidden = !show;
-  if (!show) return;
+  if (!show) {
+    syncSettingsAdminGate();
+    return;
+  }
   const en = isDashEn();
   const actor = activeVault.currentActorMeta?.();
   btn.classList?.add?.('staff-user-chip');
@@ -11367,6 +11430,7 @@ function syncActiveStaffTopbar() {
   }
   btn.append(avatar, label, caret);
   labChatController?.syncStaffActor?.(actor ?? null);
+  syncSettingsAdminGate();
 }
 
 function updateStaffDialogPinVisibility(members) {
@@ -11416,6 +11480,7 @@ function openStaffSelectorDialog(preselectId = '', { mode = '' } = {}) {
         const title = el('strong', '', member.initials ? `${member.name} (${member.initials})` : member.name);
         const roleLabel = en ? (roleEn[member.role] || member.role) : (STAFF_ROLE_LABELS[member.role] || member.role);
         const metaParts = [roleLabel];
+        if (member.isAdmin) metaParts.push('Admin');
         if (member.licenseNumber) metaParts.push(`OPQ ${member.licenseNumber}`);
         if (member.hasPin) metaParts.push(en ? 'PIN required' : 'NIP requis');
         const metaSpan = el('span', 'small muted', metaParts.join(' · '));
@@ -11536,28 +11601,57 @@ function renderVaultStaffAndAuditUi() {
 
   const staffHost = $('vault-staff-list');
   if (staffHost) {
+    const en = isDashEn();
+    const roleLabels = en
+      ? {
+          pharmacist: 'Pharmacist',
+          atp: 'Technician / ATP',
+          intern: 'Intern / Trainee',
+          resident: 'Resident',
+          student: 'Student',
+          admin: 'Administrator',
+        }
+      : STAFF_ROLE_LABELS;
     const members = activeVault.listStaffMembers?.() ?? [];
     const activeActor = activeVault.currentActorMeta?.();
+    const adminCount = members.filter((m) => m.isAdmin).length;
+    if (editingStaffId && !members.some((m) => m.id === editingStaffId)) {
+      editingStaffId = '';
+    }
+    const addAdminCheck = $('vault-staff-is-admin');
+    if (addAdminCheck && members.length === 0) {
+      addAdminCheck.checked = true;
+    }
     if (!members.length) {
-      staffHost.replaceChildren(el('p', 'small muted', 'Aucun membre configuré pour l’instant. Ajoutez ci-dessous chaque pharmacien, ATP ou stagiaire.'));
+      staffHost.replaceChildren(el('p', 'small muted', en
+        ? 'No user configured yet. The first account added below automatically receives Administrator privileges.'
+        : 'Aucun utilisateur configuré pour l’instant. Le premier compte ajouté ci-dessous reçoit automatiquement le rôle Administrateur.'));
     } else {
       const rows = members.map((member) => {
+        const isLastAdmin = Boolean(member.isAdmin && adminCount <= 1);
         const row = el('div', 'staff-roster-row');
+        row.dataset.staffId = member.id;
+        const topRow = el('div', 'staff-roster-top');
         const infoWrap = el('div', 'staff-roster-info');
+        const nameLine = el('div', 'staff-roster-name-line');
         const label = `${member.name}${member.initials ? ` (${member.initials})` : ''}`;
-        const metaParts = [STAFF_ROLE_LABELS[member.role] || member.role];
+        nameLine.append(el('strong', '', label));
+        if (member.isAdmin) {
+          nameLine.append(el('span', 'staff-admin-badge', 'Admin'));
+        }
+        const metaParts = [roleLabels[member.role] || member.role];
         if (member.licenseNumber) metaParts.push(`OPQ ${member.licenseNumber}`);
-        if (member.hasPin) metaParts.push('NIP local actif');
-        infoWrap.append(el('strong', '', label), el('span', 'small muted', metaParts.join(' · ')));
+        if (member.hasPin) metaParts.push(en ? 'Local PIN active' : 'NIP local actif');
+        infoWrap.append(nameLine, el('span', 'small muted', metaParts.join(' · ')));
 
         const actionsWrap = el('div', 'staff-roster-actions');
         if (activeActor?.id === member.id) {
-          actionsWrap.append(el('span', 'section-role-badge', 'Actif'));
+          actionsWrap.append(el('span', 'section-role-badge', en ? 'Active' : 'Actif'));
         } else {
           const actBtn = document.createElement('button');
           actBtn.type = 'button';
           actBtn.className = 'secondary compact-btn';
-          actBtn.textContent = 'Activer';
+          actBtn.textContent = en ? 'Activate' : 'Activer';
           actBtn.addEventListener('click', async () => {
             if (member.hasPin) {
               openStaffSelectorDialog(member.id);
@@ -11566,30 +11660,190 @@ function renderVaultStaffAndAuditUi() {
             try {
               await activeVault.selectStaffMember(member.id);
               renderVaultStaffAndAuditUi();
-              text('vault-staff-status', `Utilisateur actif : ${member.name}.`);
+              text('vault-staff-status', en ? `Active user: ${member.name}.` : `Utilisateur actif : ${member.name}.`);
             } catch {
-              text('vault-staff-status', 'Impossible de sélectionner cet utilisateur.');
+              text('vault-staff-status', en ? 'Unable to select this user.' : 'Impossible de sélectionner cet utilisateur.');
             }
           });
           actionsWrap.append(actBtn);
         }
 
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'ghost compact-btn staff-edit-btn';
+        editBtn.textContent = editingStaffId === member.id ? (en ? 'Close' : 'Fermer') : (en ? 'Edit' : 'Modifier');
+        editBtn.addEventListener('click', () => {
+          editingStaffId = editingStaffId === member.id ? '' : member.id;
+          renderVaultStaffAndAuditUi();
+        });
+        actionsWrap.append(editBtn);
+
         const removeBtn = document.createElement('button');
         removeBtn.type = 'button';
-        removeBtn.className = 'ghost compact-btn';
-        removeBtn.textContent = 'Retirer';
+        removeBtn.className = 'ghost compact-btn staff-remove-btn';
+        removeBtn.textContent = en ? 'Remove' : 'Retirer';
+        if (isLastAdmin) {
+          removeBtn.disabled = true;
+          removeBtn.title = en ? 'Cannot remove the last active administrator.' : 'Impossible de retirer le dernier administrateur actif.';
+        }
         removeBtn.addEventListener('click', async () => {
           try {
             await activeVault.deactivateStaffMember(member.id);
+            if (editingStaffId === member.id) editingStaffId = '';
             renderVaultStaffAndAuditUi();
-            text('vault-staff-status', `${member.name} retiré de la liste active.`);
+            text('vault-staff-status', en ? `${member.name} removed from active users.` : `${member.name} retiré(e) de la liste active.`);
             if (isStaffSelectionMandatory()) openStaffSelectorDialog();
-          } catch {
-            text('vault-staff-status', 'Impossible de retirer ce membre.');
+          } catch (err) {
+            text('vault-staff-status', err?.message === 'staff-last-admin'
+              ? (en ? 'Cannot remove the last active administrator.' : 'Impossible de retirer le dernier administrateur actif.')
+              : (en ? 'Unable to remove this user.' : 'Impossible de retirer ce membre.'));
           }
         });
         actionsWrap.append(removeBtn);
-        row.append(infoWrap, actionsWrap);
+        topRow.append(infoWrap, actionsWrap);
+        row.append(topRow);
+
+        if (editingStaffId === member.id) {
+          const form = el('div', 'staff-edit-form');
+          const grid = el('div', 'two-columns');
+
+          const mkField = (lblText, inputEl) => {
+            const lbl = document.createElement('label');
+            lbl.className = 'field';
+            lbl.append(el('span', '', lblText), inputEl);
+            return lbl;
+          };
+
+          const nameIn = document.createElement('input');
+          nameIn.type = 'text';
+          nameIn.className = 'staff-edit-name';
+          nameIn.maxLength = 120;
+          nameIn.value = member.name || '';
+
+          const roleSel = document.createElement('select');
+          roleSel.className = 'staff-edit-role';
+          for (const [val, lbl] of Object.entries(roleLabels)) {
+            const opt = document.createElement('option');
+            opt.value = val;
+            opt.textContent = lbl;
+            opt.selected = member.role === val;
+            roleSel.append(opt);
+          }
+
+          const initIn = document.createElement('input');
+          initIn.type = 'text';
+          initIn.className = 'staff-edit-initials';
+          initIn.maxLength = 12;
+          initIn.value = member.initials || '';
+
+          const licIn = document.createElement('input');
+          licIn.type = 'text';
+          licIn.className = 'staff-edit-license';
+          licIn.maxLength = 40;
+          licIn.value = member.licenseNumber || '';
+
+          const pinIn = document.createElement('input');
+          pinIn.type = 'password';
+          pinIn.className = 'staff-edit-pin';
+          pinIn.inputMode = 'numeric';
+          pinIn.maxLength = 32;
+          pinIn.autocomplete = 'new-password';
+          pinIn.placeholder = en ? 'Leave blank to keep current PIN' : 'Laisser vide pour conserver le NIP';
+
+          const adminWrap = document.createElement('label');
+          adminWrap.className = 'inline-check staff-admin-check-field';
+          const adminBox = document.createElement('input');
+          adminBox.type = 'checkbox';
+          adminBox.className = 'staff-edit-is-admin';
+          adminBox.checked = Boolean(member.isAdmin);
+          if (isLastAdmin) {
+            adminBox.disabled = true;
+            adminWrap.title = en ? 'At least one administrator is required.' : 'Au moins un administrateur actif est requis.';
+          }
+          adminWrap.append(adminBox, el('span', '', en ? 'Administrator (Settings access)' : 'Administrateur (accès aux Paramètres)'));
+
+          roleSel.addEventListener('change', () => {
+            if (roleSel.value === 'admin') adminBox.checked = true;
+          });
+
+          grid.append(
+            mkField(en ? 'Full name *' : 'Nom complet *', nameIn),
+            mkField(en ? 'Role' : 'Rôle', roleSel),
+            mkField(en ? 'Initials' : 'Initiales', initIn),
+            mkField(en ? 'OPQ license # (optional)' : 'N° permis OPQ (facultatif)', licIn),
+            mkField(en ? 'New PIN (4+ chars, optional)' : 'Nouveau NIP (4+ car., facultatif)', pinIn),
+            adminWrap,
+          );
+          form.append(grid);
+
+          let clearPinBox = null;
+          if (member.hasPin) {
+            const clearWrap = document.createElement('label');
+            clearWrap.className = 'inline-check small';
+            clearPinBox = document.createElement('input');
+            clearPinBox.type = 'checkbox';
+            clearPinBox.className = 'staff-edit-clear-pin';
+            clearWrap.append(clearPinBox, el('span', '', en ? 'Remove existing PIN' : 'Supprimer le NIP actuel'));
+            form.append(clearWrap);
+          }
+
+          const editActions = el('div', 'actions');
+          const saveBtn = document.createElement('button');
+          saveBtn.type = 'button';
+          saveBtn.className = 'primary compact-btn staff-edit-save';
+          saveBtn.textContent = en ? 'Save changes' : 'Enregistrer';
+          saveBtn.addEventListener('click', async () => {
+            const nextName = nameIn.value.trim();
+            if (!nextName) {
+              text('vault-staff-status', en ? 'Enter the user’s full name.' : 'Indiquez le nom complet de l’utilisateur.');
+              nameIn.focus();
+              return;
+            }
+            const nextPin = pinIn.value.trim();
+            if (nextPin && nextPin.length < 4) {
+              text('vault-staff-status', en ? 'Local PIN must be at least 4 characters.' : 'Le NIP local doit contenir au moins 4 caractères.');
+              pinIn.focus();
+              return;
+            }
+            try {
+              await activeVault.upsertStaffMember({
+                id: member.id,
+                name: nextName,
+                role: roleSel.value,
+                initials: initIn.value.trim(),
+                licenseNumber: licIn.value.trim(),
+                isAdmin: roleSel.value === 'admin' ? true : adminBox.checked,
+                pin: nextPin || null,
+                clearPin: Boolean(clearPinBox?.checked && !nextPin),
+              });
+              editingStaffId = '';
+              renderVaultStaffAndAuditUi();
+              void labChatController?.refresh?.({ markReadIfVisible: false });
+              text('vault-staff-status', en ? `Updated ${nextName}.` : `${nextName} mis(e) à jour.`);
+            } catch (err) {
+              if (err?.message === 'staff-last-admin') {
+                text('vault-staff-status', en ? 'At least one active administrator is required.' : 'Au moins un administrateur actif est requis.');
+              } else if (err?.message === 'staff-pin-too-short') {
+                text('vault-staff-status', en ? 'Local PIN must be at least 4 characters.' : 'Le NIP local doit contenir au moins 4 caractères.');
+              } else {
+                text('vault-staff-status', en ? 'Unable to update this user.' : 'Impossible de modifier cet utilisateur.');
+              }
+            }
+          });
+
+          const cancelBtn = document.createElement('button');
+          cancelBtn.type = 'button';
+          cancelBtn.className = 'ghost compact-btn staff-edit-cancel';
+          cancelBtn.textContent = en ? 'Cancel' : 'Annuler';
+          cancelBtn.addEventListener('click', () => {
+            editingStaffId = '';
+            renderVaultStaffAndAuditUi();
+          });
+          editActions.append(saveBtn, cancelBtn);
+          form.append(editActions);
+          row.append(form);
+        }
+
         return row;
       });
       staffHost.replaceChildren(...rows);
@@ -13567,7 +13821,7 @@ async function loadVaultModules() {
   if (!vaultModules) {
     const [adapters, engine, qr, crypto] = await Promise.all([
       import('/vault-adapters.js?v=20261225-oracle1'),
-      import('/pharmacy-vault.js?v=20261228-w14'),
+      import('/pharmacy-vault.js?v=20261228-w17'),
       import('/relay/v1/qr.js'),
       import('/relay/v1/vault-crypto.js'),
     ]);
@@ -17169,6 +17423,14 @@ function bindDashboardOnce() {
   onClick('vault-staff-switch-btn', () => {
     openStaffSelectorDialog();
   });
+  onClick('settings-admin-login-btn', () => {
+    openStaffSelectorDialog();
+  });
+  $('vault-staff-role')?.addEventListener('change', () => {
+    if ($('vault-staff-role')?.value === 'admin' && $('vault-staff-is-admin')) {
+      $('vault-staff-is-admin').checked = true;
+    }
+  });
   $('vault-staff-dialog')?.addEventListener('cancel', (ev) => {
     if (!isStaffSelectionMandatory()) return;
     ev.preventDefault();
@@ -17285,12 +17547,14 @@ function bindDashboardOnce() {
   });
   onClick('vault-staff-add-btn', async () => {
     if (!activeVault) return;
+    const en = isDashEn();
     const name = $('vault-staff-name')?.value?.trim() ?? '';
     const role = $('vault-staff-role')?.value ?? 'pharmacist';
     const initials = $('vault-staff-initials')?.value?.trim() ?? '';
     const licenseNumber = $('vault-staff-license')?.value?.trim() ?? '';
     const pin = $('vault-staff-pin')?.value ?? '';
-    if (!name) return text('vault-staff-status', 'Indiquez le nom complet du membre.');
+    const isAdmin = role === 'admin' ? true : Boolean($('vault-staff-is-admin')?.checked);
+    if (!name) return text('vault-staff-status', en ? 'Enter the user’s full name.' : 'Indiquez le nom complet du membre.');
     try {
       const member = await activeVault.upsertStaffMember({
         name,
@@ -17298,19 +17562,23 @@ function bindDashboardOnce() {
         initials,
         licenseNumber,
         pin: pin || null,
+        isAdmin,
       });
       if ($('vault-staff-name')) $('vault-staff-name').value = '';
       if ($('vault-staff-initials')) $('vault-staff-initials').value = '';
       if ($('vault-staff-license')) $('vault-staff-license').value = '';
       if ($('vault-staff-pin')) $('vault-staff-pin').value = '';
+      if ($('vault-staff-is-admin')) $('vault-staff-is-admin').checked = false;
       renderVaultStaffAndAuditUi();
       void labChatController?.refresh?.({ markReadIfVisible: false });
-      text('vault-staff-status', `${member.name} ajouté(e) au dossier.`);
+      text('vault-staff-status', en
+        ? `${member.name} added${member.isAdmin ? ' (Administrator)' : ''}.`
+        : `${member.name} ajouté(e) au dossier${member.isAdmin ? ' (Administrateur)' : ''}.`);
       if (isStaffSelectionMandatory()) openStaffSelectorDialog(member.id);
     } catch (err) {
       text('vault-staff-status', err?.message === 'staff-pin-too-short'
-        ? 'Le NIP local doit contenir au moins 4 caractères.'
-        : 'Impossible d’ajouter ce membre.');
+        ? (en ? 'Local PIN must be at least 4 characters.' : 'Le NIP local doit contenir au moins 4 caractères.')
+        : (en ? 'Unable to add this user.' : 'Impossible d’ajouter ce membre.'));
     }
   });
   onClick('vault-export-audit-csv', () => {
@@ -19467,11 +19735,13 @@ async function launchDashboard(pharmacy) {
   if ($('vault-test-mode-banner')) $('vault-test-mode-banner').hidden = activeVault?.adapter?.kind !== 'browser';
   syncPasswordlessReminder();
   if ($('settings-tab-storage')) $('settings-tab-storage').hidden = !isVault;
+  if ($('settings-tab-users')) $('settings-tab-users').hidden = !isVault;
   if ($('settings-tab-import')) $('settings-tab-import').hidden = !isVault;
   if ($('vault-storage-section')) $('vault-storage-section').hidden = !isVault;
   if ($('vault-import-section')) $('vault-import-section').hidden = !isVault;
   if ($('vault-kiosk-section')) $('vault-kiosk-section').hidden = !isVault;
   if ($('settings-save-footer')) $('settings-save-footer').hidden = isVault;
+  syncSettingsAdminGate();
   syncIncomingAlertsUi();
   if ($('signout')) $('signout').hidden = false;
   if ($('remote-switch-pharmacy')) $('remote-switch-pharmacy').hidden = !isRemoteVault;

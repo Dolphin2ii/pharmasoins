@@ -1580,6 +1580,7 @@ function normalizeStaffMember(raw) {
     : (pinHash && pinSalt ? STAFF_PIN_ITERATIONS : 0);
   const createdAt = Number(raw.createdAt) || Date.now();
   const updatedAt = Number(raw.updatedAt) || createdAt;
+  const isAdmin = raw.isAdmin === true || role === 'admin';
   return {
     id,
     name,
@@ -1589,6 +1590,7 @@ function normalizeStaffMember(raw) {
     pinHash: pinHash && pinSalt ? pinHash : '',
     pinSalt: pinHash && pinSalt ? pinSalt : '',
     pinIterations,
+    isAdmin,
     active: raw.active !== false,
     createdAt,
     updatedAt,
@@ -1603,6 +1605,7 @@ function toPublicStaffMember(member) {
     initials: member.initials,
     licenseNumber: member.licenseNumber,
     hasPin: Boolean(member.pinHash && member.pinSalt),
+    isAdmin: Boolean(member.isAdmin === true || member.role === 'admin'),
     active: member.active !== false,
     createdAt: member.createdAt,
     updatedAt: member.updatedAt,
@@ -4171,10 +4174,38 @@ export class PharmacyVault {
     };
   }
 
+  hasExplicitAdmin() {
+    return this.staffRoster.some((m) => m.active !== false && (m.isAdmin === true || m.role === 'admin'));
+  }
+
+  isMemberAdmin(member) {
+    if (!member || member.active === false) return false;
+    if (member.isAdmin === true || member.role === 'admin') return true;
+    // Legacy vault migration safety: if no member has isAdmin yet, treat the earliest active member as admin.
+    if (!this.hasExplicitAdmin()) {
+      const active = this.staffRoster
+        .filter((m) => m.active !== false)
+        .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      return active[0]?.id === member.id;
+    }
+    return false;
+  }
+
+  isCurrentActorAdmin() {
+    const activeMembers = this.staffRoster.filter((m) => m.active !== false);
+    if (!activeMembers.length) return true;
+    if (!this.activeActor?.id) return false;
+    const matched = activeMembers.find((m) => m.id === this.activeActor.id);
+    return this.isMemberAdmin(matched);
+  }
+
   listStaffMembers({ includeInactive = false } = {}) {
     return this.staffRoster
       .filter((member) => includeInactive || member.active !== false)
-      .map(toPublicStaffMember);
+      .map((member) => ({
+        ...toPublicStaffMember(member),
+        isAdmin: this.isMemberAdmin(member),
+      }));
   }
 
   requiresStaffSelection() {
@@ -4189,6 +4220,7 @@ export class PharmacyVault {
     licenseNumber = '',
     pin = null,
     clearPin = false,
+    isAdmin = undefined,
     active = true,
   } = {}) {
     if (this.locked) throw new Error('vault-locked');
@@ -4196,7 +4228,27 @@ export class PharmacyVault {
     if (!cleanName) throw new Error('staff-name-required');
     const targetId = cleanStr(id, 48) || randomHex(8);
     const existing = this.staffRoster.find((item) => item.id === targetId) ?? null;
+    const activeMembers = this.staffRoster.filter((item) => item.active !== false);
+    const activeAdmins = activeMembers.filter((item) => this.isMemberAdmin(item));
     const now = Date.now();
+
+    let resolvedIsAdmin;
+    if (role === 'admin' || (!existing && (activeMembers.length === 0 || activeAdmins.length === 0))) {
+      // First user created in a pharmacy (or when no admin exists yet) automatically gets Admin privileges.
+      resolvedIsAdmin = true;
+    } else if (typeof isAdmin === 'boolean') {
+      resolvedIsAdmin = isAdmin;
+    } else if (existing) {
+      resolvedIsAdmin = this.isMemberAdmin(existing);
+    } else {
+      resolvedIsAdmin = false;
+    }
+
+    // Never allow demoting or deactivating the last active admin of the pharmacy.
+    if (existing && this.isMemberAdmin(existing) && (!resolvedIsAdmin || active === false)) {
+      const otherAdmins = activeAdmins.filter((item) => item.id !== existing.id);
+      if (otherAdmins.length === 0) throw new Error('staff-last-admin');
+    }
 
     let pinFields = existing && !clearPin
       ? {
@@ -4219,13 +4271,27 @@ export class PharmacyVault {
       initials,
       licenseNumber,
       ...pinFields,
+      isAdmin: resolvedIsAdmin,
       active,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     });
     if (!member) throw new Error('staff-invalid');
     await this.appendEvent('staff.upsert', member.id, { member });
-    return toPublicStaffMember(member);
+    if (this.activeActor?.id === member.id) {
+      this.activeActor = {
+        ...this.activeActor,
+        name: member.name,
+        role: member.role,
+        initials: member.initials,
+        licenseNumber: member.licenseNumber,
+        isAdmin: this.isMemberAdmin(member),
+      };
+    }
+    return {
+      ...toPublicStaffMember(member),
+      isAdmin: this.isMemberAdmin(member),
+    };
   }
 
   async deactivateStaffMember(id) {
@@ -4233,7 +4299,14 @@ export class PharmacyVault {
     const targetId = cleanStr(id, 48);
     const existing = this.staffRoster.find((item) => item.id === targetId);
     if (!existing) throw new Error('staff-not-found');
+    const activeAdmins = this.staffRoster.filter((item) => item.active !== false && this.isMemberAdmin(item));
+    if (this.isMemberAdmin(existing) && activeAdmins.filter((item) => item.id !== existing.id).length === 0) {
+      throw new Error('staff-last-admin');
+    }
     await this.appendEvent('staff.deactivate', targetId, { id: targetId });
+    if (this.activeActor?.id === targetId) {
+      this.activeActor = null;
+    }
     return true;
   }
 
@@ -4256,6 +4329,7 @@ export class PharmacyVault {
       role: member.role,
       initials: member.initials,
       licenseNumber: member.licenseNumber,
+      isAdmin: this.isMemberAdmin(member),
       selectedAt: Date.now(),
     };
     await this.appendEvent('audit.access', member.id, {
