@@ -214,7 +214,13 @@ async function submitRemoteSignin(error) {
     });
     const paramsData = await paramsRes.json().catch(() => null);
     if (!paramsRes.ok || !paramsData?.authSalt) {
-      error.textContent = isEn ? 'Remote sign-in service is unavailable.' : 'Service de connexion à distance indisponible.';
+      if (paramsRes.status === 429 || paramsData?.code === 'rate-limited') {
+        error.textContent = isEn
+          ? 'Too many requests — wait a few seconds and try again.'
+          : 'Trop de requêtes — patientez quelques secondes avant de réessayer.';
+      } else {
+        error.textContent = isEn ? 'Remote sign-in service is unavailable.' : 'Service de connexion à distance indisponible.';
+      }
       error.hidden = false;
       return;
     }

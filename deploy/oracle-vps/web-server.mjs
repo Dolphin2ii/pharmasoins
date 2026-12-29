@@ -95,16 +95,20 @@ function resolveTrustedClientIp(req, trustLoopbackProxy = true) {
  * locally on the Oracle VPS without touching disk.
  */
 class FastBurstGuard {
-  constructor({ readPerMin = 300, writePerMin = 90, maxBuckets = 10_000 } = {}) {
+  constructor({ readPerMin = 300, writePerMin = 120, vaultSyncPerMin = 600, maxBuckets = 10_000 } = {}) {
     this.readPerMin = readPerMin;
     this.writePerMin = writePerMin;
+    this.vaultSyncPerMin = vaultSyncPerMin;
     this.maxBuckets = maxBuckets;
     this._map = new Map();
   }
 
-  check(ip, isWrite, now = Date.now()) {
-    const key = `${isWrite ? 'w' : 'r'}:${normalizeRateKey(ip)}`;
-    const limit = isWrite ? this.writePerMin : this.readPerMin;
+  check(ip, bucketKind, now = Date.now()) {
+    const kind = typeof bucketKind === 'boolean' ? (bucketKind ? 'w' : 'r') : bucketKind;
+    const key = `${kind}:${normalizeRateKey(ip)}`;
+    const limit = kind === 'vs'
+      ? this.vaultSyncPerMin
+      : (kind === 'w' ? this.writePerMin : this.readPerMin);
     const winMs = 60_000;
     const cutoff = now - winMs;
     if (this._map.size > this.maxBuckets) {
@@ -124,6 +128,21 @@ class FastBurstGuard {
     this._map.set(key, fresh);
     return { allowed: true };
   }
+}
+
+function burstBucketForRequest(method, pathname) {
+  if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return 'r';
+  // Initial remote-vault enrollment uploads one encrypted .evt.enc PUT per historical event;
+  // isolate encrypted blob sync uploads into their own generous bucket so they never starve
+  // /api/remote-vault/auth-params or /login right after enrollment.
+  if (method === 'PUT' && (
+    pathname.startsWith('/api/remote-vault/events/')
+    || pathname === '/api/remote-vault/snapshot'
+    || pathname === '/api/remote-vault/meta'
+  )) {
+    return 'vs';
+  }
+  return 'w';
 }
 
 function bodyLimitForPath(pathname) {
@@ -315,7 +334,8 @@ export function createPharmasoinsWebServer({
   });
   const burstGuard = new FastBurstGuard({
     readPerMin: Math.max(30, Number(env.WEB_BURST_READ_PER_MIN || 300)),
-    writePerMin: Math.max(15, Number(env.WEB_BURST_WRITE_PER_MIN || 90)),
+    writePerMin: Math.max(15, Number(env.WEB_BURST_WRITE_PER_MIN || 120)),
+    vaultSyncPerMin: Math.max(120, Number(env.WEB_BURST_VAULT_SYNC_PER_MIN || 600)),
   });
 
   const runtimeEnv = {
@@ -493,9 +513,9 @@ export function createPharmasoinsWebServer({
     }
 
     const clientIp = resolveTrustedClientIp(req, true);
-    const isWrite = req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS';
+    const burstBucket = burstBucketForRequest(req.method, pathname);
     if (pathname !== '/healthz') {
-      const guard = burstGuard.check(clientIp, isWrite);
+      const guard = burstGuard.check(clientIp, burstBucket);
       if (!guard.allowed) {
         res.writeHead(429, {
           ...API_SECURITY_HEADERS,
@@ -503,6 +523,13 @@ export function createPharmasoinsWebServer({
           'retry-after': String(guard.retryAfterSec),
         });
         res.end(JSON.stringify({ ok: false, code: 'rate-limited', retryAfterSec: guard.retryAfterSec }));
+        logMeta({
+          ts: new Date().toISOString(),
+          method: req.method,
+          route: sanitizePathGroup(pathname),
+          status: 429,
+          ms: Date.now() - t0,
+        });
         return;
       }
     }

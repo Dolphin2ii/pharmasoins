@@ -380,3 +380,52 @@ test('createPharmasoinsWebServer closeAll drains idle HTTP keep-alive sockets pr
   const elapsedMs = Date.now() - startedAt;
   assert.ok(elapsedMs < 2000, `expected closeAll() to drain idle keep-alive socket quickly, took ${elapsedMs}ms`);
 });
+
+test('createPharmasoinsWebServer isolates remote-vault event upload bursts from /auth-params sign-in requests', async (t) => {
+  const dir = tmpDir('ps-oracle-burst-');
+  const distDir = path.join(dir, 'dist');
+  fs.mkdirSync(distDir, { recursive: true });
+  fs.writeFileSync(path.join(distDir, 'index.html'), '<!doctype html><title>ok</title>');
+  const instance = createPharmasoinsWebServer({
+    dbPath: path.join(dir, 'vault.sqlite'),
+    blobDir: path.join(dir, 'blobs'),
+    distDir,
+    pruneIntervalMs: 0,
+    env: {
+      NODE_ENV: 'test',
+      QUIET_LOGS: 'true',
+      REMOTE_VAULT_PEPPER: 'test-pepper-0123456789abcdef0123456789abcdef',
+      WEB_BURST_WRITE_PER_MIN: '20',
+      WEB_BURST_VAULT_SYNC_PER_MIN: '200',
+    },
+  });
+  t.after(async () => {
+    await instance.closeAll();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  await new Promise((resolve) => instance.server.listen(0, '127.0.0.1', resolve));
+  const { port } = instance.server.address();
+  const origin = `http://127.0.0.1:${port}`;
+
+  // Simulate initial enrollment uploading 30 encrypted event blobs (> writePerMin=20).
+  for (let i = 0; i < 30; i += 1) {
+    const r = await fetch(`${origin}/api/remote-vault/events/2026-12/evt-${i}.enc`, {
+      method: 'PUT',
+      headers: { origin, 'content-type': 'application/json' },
+      body: '{}',
+    });
+    assert.notEqual(r.status, 429, `event sync upload #${i} must not hit 429`);
+  }
+
+  // Immediately calling /auth-params on /connexion must still succeed with 200 + authSalt (never 429).
+  const authRes = await fetch(`${origin}/api/remote-vault/auth-params`, {
+    method: 'POST',
+    headers: { origin, 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'test.pharmacy@example.ca' }),
+  });
+  assert.equal(authRes.status, 200);
+  const authJson = await authRes.json();
+  assert.equal(authJson.ok, true);
+  assert.ok(typeof authJson.authSalt === 'string' && authJson.authSalt.length > 10);
+});
