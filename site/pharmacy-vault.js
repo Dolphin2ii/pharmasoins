@@ -78,19 +78,28 @@ const ASSISTED_ANSWER_TEXT = {
 const EMAIL_BASIC = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const TERMS_VERSION = '2026-12-04-v1';
 const TERMS_HASH = 'vault-terms-2026-12-04-v1';
-export const ART77_MANDATE_VERSION = '2026-12-24-v2';
+export const PHARMASOINS_COUNTERSIGNER = Object.freeze({
+  party: 'Pharmasoins (pharmasoins.ca)',
+  roleFr: 'Responsable de la protection des renseignements personnels (RPRP) — Pharmacien',
+  roleEn: 'Privacy Officer (RPRP) — Pharmacist',
+  contact: 'confidentialite@pharmasoins.ca',
+  jurisdiction: 'Québec (Montréal · ca-montreal-1)',
+  legalBasisFr: 'Signature électronique bilatérale conforme à la LCCJTI (RLRQ, c. C-1.1, art. 39–40) et au C.c.Q. (art. 2827)',
+  legalBasisEn: 'Bilateral electronic signature under Quebec LCCJTI (CQLR c. C-1.1, ss. 39–40) and C.C.Q. (art. 2827)',
+});
+export const ART77_MANDATE_VERSION = '2026-12-29-v3';
 export const ART77_MANDATE_CANONICAL_TEXT = [
-  'PHARMASOINS — GUIDE RPRP ET ATTESTATION DE GOUVERNANCE SANS INTERMÉDIAIRE (BYOK & AUTO-HÉBERGEMENT)',
-  'Version : 2026-12-24-v2 | Portée : logiciel libre GNU GPLv3 fourni « tel quel » (AS-IS, SANS GARANTIE) sur pharmasoins.ca — aucun mandat art. 77 LRSSS signé avec le mainteneur.',
-  '1. Absence d’intermédiaire : le mainteneur de pharmasoins.ca n’héberge, ne conserve et ne fait transiter aucun renseignement de santé personnel (RSSS / RPS) de pharmacies partenaires, et ne signe pas de mandat de fournisseur au sens de l’art. 77 LRSSS ou de l’art. 18.3 Loi 25.',
-  '2. Mode Référence publique (pharmasoins.ca) : strictement réservé aux requêtes cliniques dénominalisées et aux essais synthétiques (pare-feu client bloquant les identifiants directs). Les SMS hébergés partagés (Telnyx) sont désactivés par défaut sur l’instance publique.',
-  '3. Mode Pharmacie directe (BYOK) : pour les dossiers réels, la pharmacie contracte directement avec ses propres fournisseurs — ex. Canada Quant Labs Inc. (direct.api.cql.ca/v1, Colombie-Britannique, ZDR) pour l’IA souveraine et Telnyx LLC (optionnel, zéro PHI par SMS) — et saisit ses clés localement dans le navigateur.',
-  '4. Auto-hébergement complet : une pharmacie qui déploie le code source ouvert (GNU GPLv3) sur sa propre infrastructure contrôle ses clés, son relais SMS local et son serveur IA local ou souverain sans dépendre de pharmasoins.ca.',
-  '5. Responsabilité EFVP et registres : en mode BYOK ou auto-hébergé, la pharmacie conclut directement les ententes DPA (art. 77 / 18.3) avec ses fournisseurs, documente ses propres EFVP (art. 106 et 78 LRSSS / art. 17 Loi 25) et tient son registre des incidents et communications externes (art. 265 LRSSS).',
-  '6. Stockage local chiffré : les dossiers, suivis et clés BYOK enregistrées dans PharmacyVault demeurent chiffrés côté client (AES-256-GCM, PBKDF2 600 000 itérations) et ne sont jamais transmis aux serveurs de pharmasoins.ca.',
-  '7. Avertissements : Pharmasoins n’est pas certifié PST/TGV par Santé Québec (realPatientReady: false). L’IA fournit une aide purement documentaire ; le pharmacien conserve l’entière responsabilité clinique (Urgence : 911 | Info-Santé : 811).',
+  'PHARMASOINS — ENTENTE BILATÉRALE DE CONFORMITÉ ET DE GOUVERNANCE (LOI 25 / LRSSS ART. 77 / LCCJTI)',
+  'Version : 2026-12-29-v3 | Parties : (1) La pharmacie signataire (propriétaire / RPRP) et (2) Pharmasoins (pharmasoins.ca, RPRP : confidentialite@pharmasoins.ca, hébergement Québec ca-montreal-1). Logiciel libre GNU GPLv3 fourni « tel quel » (AS-IS, SANS GARANTIE).',
+  '1. Acceptation préalable obligatoire : les services faisant transiter des enveloppes chiffrées via pharmasoins.ca (relais QR en ligne <= 24 h et accès à distance chiffré) ainsi que les connexions directes externes (IA CQL Canada, SMS externe) demeurent verrouillés tant que le pharmacien propriétaire ou RPRP n’a pas signé électroniquement la présente entente. Le mode local strict (dossier local chiffré + code QR hors ligne PSV1: + IA locale) demeure utilisable en tout temps sans transit serveur.',
+  '2. Services zéro-connaissance hébergés au Québec (pharmasoins.ca · ca-montreal-1) : lorsqu’activés par la pharmacie après signature, le relais QR en ligne (public-inbox, supprimé à la réception ou au plus tard après 24 h) et le miroir d’accès à distance chiffrent les données sur l’appareil avant transmission (ECDH P-256 / AES-256-GCM / PBKDF2 600 000 itérations). Pharmasoins s’engage à maintenir l’hébergement au Québec (ca-montreal-1), à ne conserver aucune clé de déchiffrement, à ne journaliser aucun renseignement de santé personnel et à notifier sans délai tout incident de confidentialité via confidentialite@pharmasoins.ca (Loi 25 art. 3.5–3.8 / art. 18.3, LRSSS art. 77).',
+  '3. Fournisseurs directs externes (BYOK — contrats à 2 parties) : pour l’IA souveraine (Canada Quant Labs Inc., direct.api.cql.ca/v1, Colombie-Britannique, ZDR 0 jour) ou les SMS génériques sans donnée patient (Pingram, ClickSend, VoIP.ms, Telnyx), la pharmacie contracte directement avec chaque fournisseur choisi, active les garanties de résidence canadienne et n’y transmet aucun identifiant direct patient.',
+  '4. Mode Référence publique et auto-hébergement : le mode démo sur pharmasoins.ca est réservé aux requêtes dénominalisées (pare-feu client actif). La pharmacie peut aussi auto-héberger le code GNU GPLv3 sur sa propre infrastructure sans dépendre de pharmasoins.ca.',
+  '5. Obligations du propriétaire / RPRP de la pharmacie : la pharmacie demeure responsable de ses dossiers locaux, de son EFVP (art. 106 et 78 LRSSS / art. 17 Loi 25, incluant tout transfert hors Québec), de son registre PST (art. 107 LRSSS), de son registre des communications externes (art. 265 LRSSS) et de son registre des incidents.',
+  '6. Avertissements cliniques et droit impératif : Pharmasoins n’est pas certifié PST/TGV par Santé Québec (realPatientReady: false), ne pose aucun diagnostic et ne remplace ni le jugement du pharmacien ni le 911 / Info-Santé 811. Les règles d’ordre public du Code civil du Québec (art. 1437, 1474–1476) demeurent pleinement applicables.',
+  '7. Contresignature électronique bilatérale (LCCJTI art. 39–40 / C.c.Q. art. 2827) : la signature du pharmacien propriétaire / RPRP (nom, titre, cases explicites non précochées, horodatage et empreinte SHA-256) et la contresignature électronique permanente de Pharmasoins (pharmasoins.ca — RPRP · confidentialite@pharmasoins.ca, accompagnée d’un reçu serveur horodaté et scellé par HMAC-SHA256 à l’activation) lient les deux parties pour la version exacte présentée et sont conservées au journal d’audit (révocables en tout temps).',
 ].join('\n');
-export const ART77_MANDATE_SHA256 = '5f9e5926c6b59b58b11f71ca5d4356daacbf9d338384221c4d5c56af80411d6d';
+export const ART77_MANDATE_SHA256 = 'ecfe9710d85c7c10624bd7c13542f519bdae31312de444e4ad9d7740df51d11a';
 export const PATIENT_PORTABILITY_SCHEMA = 'pharmasoins.patient-portability.v1';
 export const DESTRUCTION_CERTIFICATE_SCHEMA = 'pharmasoins.destruction-certificate.v1';
 export const DEFAULT_CLOSED_CASE_RETENTION_DAYS = 730;
@@ -1742,6 +1751,23 @@ function normalizeVaultByokConfig(raw) {
   };
 }
 
+function normalizeCounterSignature(raw) {
+  if (!isObj(raw)) return null;
+  const receiptId = cleanStr(raw.receiptId, 64);
+  const countersignedAt = cleanStr(raw.countersignedAt, 40);
+  if (!receiptId && !countersignedAt) return null;
+  return {
+    receiptId: receiptId || null,
+    countersignedAt: countersignedAt || null,
+    countersignedBy: cleanStr(raw.countersignedBy, 160) || PHARMASOINS_COUNTERSIGNER.party,
+    countersignerRole: cleanStr(raw.countersignerRole, 160) || PHARMASOINS_COUNTERSIGNER.roleFr,
+    countersignerContact: cleanStr(raw.countersignerContact, 160) || PHARMASOINS_COUNTERSIGNER.contact,
+    jurisdiction: cleanStr(raw.jurisdiction, 120) || PHARMASOINS_COUNTERSIGNER.jurisdiction,
+    legalBasis: cleanStr(raw.legalBasis, 200) || PHARMASOINS_COUNTERSIGNER.legalBasisFr,
+    serverSignature: cleanStr(raw.serverSignature, 128) || null,
+  };
+}
+
 function normalizeArt77Mandate(raw) {
   if (!isObj(raw)) return null;
   const status = raw.status === 'accepted' || raw.status === 'revoked' ? raw.status : '';
@@ -1760,6 +1786,7 @@ function normalizeArt77Mandate(raw) {
   return {
     version: cleanStr(raw.version, 40) || ART77_MANDATE_VERSION,
     sha256: cleanStr(raw.sha256, 80) || ART77_MANDATE_SHA256,
+    termsVersion: cleanStr(raw.termsVersion, 40) || TERMS_VERSION,
     status,
     pharmacyName: cleanStr(raw.pharmacyName, 160),
     rprpName,
@@ -1767,9 +1794,11 @@ function normalizeArt77Mandate(raw) {
     rprpEmail: rawEmail && EMAIL_BASIC.test(rawEmail) ? rawEmail : '',
     neq: /^\d{10}$/.test(rawNeq) ? rawNeq : cleanStr(raw.neq, 20),
     scopes,
+    declaredAuthority: raw.declaredAuthority !== false,
     acceptedAt: cleanStr(raw.acceptedAt, 40) || null,
     revokedAt: status === 'revoked' ? (cleanStr(raw.revokedAt, 40) || null) : null,
     revokeReason: status === 'revoked' ? cleanStr(raw.revokeReason, 240) : '',
+    counterSignature: normalizeCounterSignature(raw.counterSignature),
     actorId: raw.actorId ? cleanStr(raw.actorId, 48) : null,
     actorName: raw.actorName ? cleanStr(raw.actorName, 120) : null,
     actorRole: raw.actorRole ? cleanStr(raw.actorRole, 32) : null,
@@ -3090,6 +3119,10 @@ export class PharmacyVault {
       publicJwk: this.meta.inboxIdentity?.publicJwk,
       privateJwk: this.inboxPrivateJwk,
       crypto: this.crypto,
+      complianceAttestation: this.buildComplianceAttestationPayload(),
+      onComplianceReceipt: (receipt) => {
+        void this.attachArt77CounterSignature(receipt).catch(() => null);
+      },
     };
   }
 
@@ -3154,7 +3187,7 @@ export class PharmacyVault {
     const c = caseRecord ?? null;
     if (!c?.publicStatus?.key || !c.submissionId || !this.publicInboxClient) return false;
     if (this.deletedCaseIds?.has(c.id)) return false;
-    if (this.kiosk?.offlineOnly) return false;
+    if (!this.isOnlineRelayAllowed()) return false;
     if (typeof this.crypto.sealPublicStatus !== 'function') return false;
     const now = Date.now();
     this._statusPublishAt = this._statusPublishAt instanceof Map ? this._statusPublishAt : new Map();
@@ -3229,7 +3262,7 @@ export class PharmacyVault {
         await this.adapter.deleteInboxFile(name);
       }
     }
-    if (pollPublicInbox && this.publicInboxClient && !this.kiosk?.offlineOnly) {
+    if (pollPublicInbox && this.publicInboxClient && this.isOnlineRelayAllowed()) {
       const baseAuthOpts = this.publicInboxAuthOpts();
       const authOpts = forcePublicInbox ? { ...baseAuthOpts, bypassUnavailable: true } : baseAuthOpts;
       try {
@@ -3431,7 +3464,7 @@ export class PharmacyVault {
           const shouldPollPublicInbox = Boolean(
             allowCloud
             && this.publicInboxClient
-            && !this.kiosk?.offlineOnly
+            && this.isOnlineRelayAllowed()
             && (forceCloud || initial || forceFullMirror || Date.now() - this._lastPublicInboxPollAt >= effectiveInboxIntervalMs),
           );
           if (shouldPollPublicInbox) {
@@ -3544,7 +3577,7 @@ export class PharmacyVault {
     if (this.locked || !this._syncLoopActive || this._inboxSocket || this._inboxSocketConnecting) return;
     if (!this._isCloudLeader()) return;
     if (!this.publicInboxClient || typeof this.publicInboxClient.connect !== 'function') return;
-    if (this.kiosk?.offlineOnly) return;
+    if (!this.isOnlineRelayAllowed()) return;
     this._inboxSocketConnecting = true;
     void this.publicInboxClient.connect(this.publicInboxAuthOpts(), {
       WebSocketImpl,
@@ -4120,7 +4153,7 @@ export class PharmacyVault {
     const rawName = String(this.meta.pharmacy.name ?? '').trim();
     const pn = compact ? (rawName.slice(0, 24).trim() || 'Pharmacie') : rawName;
     params.set('pn', pn);
-    if (this.kiosk?.offlineOnly) params.set('offline', '1');
+    if (!this.isOnlineRelayAllowed()) params.set('offline', '1');
     return `${base}/formulaire#${params.toString()}`;
   }
 
@@ -4591,8 +4624,43 @@ export class PharmacyVault {
     return {
       currentVersion: ART77_MANDATE_VERSION,
       currentSha256: ART77_MANDATE_SHA256,
+      termsVersion: TERMS_VERSION,
+      counterSigner: PHARMASOINS_COUNTERSIGNER,
       record,
       acceptedCurrent,
+      counterSignedByServer: Boolean(acceptedCurrent && record?.counterSignature?.receiptId),
+    };
+  }
+
+  hasComplianceConsent(scope = 'any') {
+    const state = this.getArt77Mandate();
+    if (!state.acceptedCurrent || !state.record) return false;
+    if (!scope || scope === 'any') return true;
+    return Boolean(state.record.scopes?.[scope]);
+  }
+
+  isOnlineRelayAllowed() {
+    return Boolean(!this.kiosk?.offlineOnly && this.hasComplianceConsent('zeroKnowledgeRelay'));
+  }
+
+  buildComplianceAttestationPayload() {
+    const state = this.getArt77Mandate();
+    if (!state.acceptedCurrent || !state.record) return null;
+    const r = state.record;
+    return {
+      vaultId: this.meta?.vaultId ?? '',
+      version: r.version,
+      sha256: r.sha256,
+      termsVersion: r.termsVersion || TERMS_VERSION,
+      accepted: true,
+      declaredAuthority: r.declaredAuthority !== false,
+      pharmacyName: r.pharmacyName || this.profile?.name || this.meta?.pharmacy?.name || '',
+      rprpName: r.rprpName,
+      rprpTitle: r.rprpTitle || 'Pharmacien propriétaire / RPRP',
+      rprpEmail: r.rprpEmail || '',
+      neq: r.neq || '',
+      scopes: clone(r.scopes),
+      acceptedAt: r.acceptedAt || new Date().toISOString(),
     };
   }
 
@@ -4603,6 +4671,7 @@ export class PharmacyVault {
     rprpEmail = '',
     neq = '',
     scopes,
+    counterSignature = null,
   } = {}) {
     if (this.locked) throw new Error('vault-locked');
     const cleanRprp = cleanStr(rprpName, 160);
@@ -4625,6 +4694,7 @@ export class PharmacyVault {
     const mandate = normalizeArt77Mandate({
       version: ART77_MANDATE_VERSION,
       sha256: ART77_MANDATE_SHA256,
+      termsVersion: TERMS_VERSION,
       status: 'accepted',
       pharmacyName: cleanStr(pharmacyName, 160) || this.profile?.name || this.meta?.pharmacy?.name || '',
       rprpName: cleanRprp,
@@ -4632,14 +4702,41 @@ export class PharmacyVault {
       rprpEmail: cleanEmail,
       neq: rawNeq,
       scopes: cleanScopes,
+      declaredAuthority: true,
       acceptedAt: new Date().toISOString(),
       revokedAt: null,
       revokeReason: '',
+      counterSignature: normalizeCounterSignature(counterSignature),
       actorId: actor?.id ?? null,
       actorName: actor?.name ?? null,
       actorRole: actor?.role ?? null,
       actorLicense: actor?.licenseNumber ?? null,
       deviceId: this.deviceId,
+    });
+    await this.appendEvent('mandate.art77', mandate.version, { mandate });
+    if (this.isOnlineRelayAllowed() && this._syncLoopActive) {
+      this.connectInboxSocketIfAvailable();
+    } else if (!this.isOnlineRelayAllowed()) {
+      this._closeInboxSocket();
+      if (this.publicInboxClient) this.publicInboxClient.session = null;
+    }
+    return this.getArt77Mandate();
+  }
+
+  async attachArt77CounterSignature(receipt) {
+    if (this.locked) return this.getArt77Mandate();
+    const normalized = normalizeCounterSignature(receipt);
+    if (!normalized?.receiptId) return this.getArt77Mandate();
+    const prev = this.settings?.art77Mandate;
+    if (!prev || prev.status !== 'accepted' || prev.version !== ART77_MANDATE_VERSION) {
+      return this.getArt77Mandate();
+    }
+    if (prev.counterSignature?.receiptId === normalized.receiptId) {
+      return this.getArt77Mandate();
+    }
+    const mandate = normalizeArt77Mandate({
+      ...prev,
+      counterSignature: normalized,
     });
     await this.appendEvent('mandate.art77', mandate.version, { mandate });
     return this.getArt77Mandate();
@@ -4662,17 +4759,23 @@ export class PharmacyVault {
       deviceId: this.deviceId,
     });
     await this.appendEvent('mandate.art77', mandate.version, { mandate });
+    this._closeInboxSocket();
+    if (this.publicInboxClient) this.publicInboxClient.session = null;
     return this.getArt77Mandate();
   }
 
   exportArt77MandateJson() {
     const state = this.getArt77Mandate();
     return JSON.stringify({
-      document: 'Guide RPRP et attestation de gouvernance sans intermédiaire (BYOK & auto-hébergement)',
+      document: 'Entente bilatérale de conformité et de gouvernance (Loi 25 / LRSSS art. 77 / LCCJTI)',
       contractUrl: 'https://pharmasoins.ca/contrat-art77',
+      termsUrl: 'https://pharmasoins.ca/conditions',
       currentVersion: state.currentVersion,
       currentSha256: state.currentSha256,
+      termsVersion: state.termsVersion,
       acceptedCurrent: state.acceptedCurrent,
+      counterSignedByServer: state.counterSignedByServer,
+      counterSigner: PHARMASOINS_COUNTERSIGNER,
       pharmacy: {
         id: this.meta?.vaultId ?? null,
         name: this.profile?.name || this.meta?.pharmacy?.name || '',
@@ -5421,7 +5524,7 @@ export class PharmacyVault {
         dkgJsonLd: b.dkgJsonLd,
         localCopy: b.localCopy,
         hasPatientEmail: Boolean(c.form?.identity?.email),
-        hasPublicStatus: Boolean(c.publicStatus?.key && c.submissionId && !this.kiosk?.offlineOnly),
+        hasPublicStatus: Boolean(c.publicStatus?.key && c.submissionId && this.isOnlineRelayAllowed()),
       };
     }
 

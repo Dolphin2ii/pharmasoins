@@ -63,6 +63,11 @@ import {
 import { onRequest as onDirectLink } from '../functions/api/direct-link.js';
 import { onRequest as onFaxWebhook, telnyxWebhookConfigured } from '../functions/api/telnyx/fax-webhook.js';
 import {
+  ART77_MANDATE_CANONICAL_TEXT as GOV_ART77_TEXT,
+  ART77_MANDATE_SHA256 as GOV_ART77_SHA256,
+  ART77_MANDATE_VERSION as GOV_ART77_VERSION,
+} from '../clinical/shared/privacy-governance.mjs';
+import {
   ART77_MANDATE_CANONICAL_TEXT,
   ART77_MANDATE_SHA256,
   ART77_MANDATE_VERSION,
@@ -365,8 +370,11 @@ test('public hosted Telnyx SMS and fax webhook stay disabled unless SELF_HOSTED_
 
 test('PharmacyVault stores BYOK keys encrypted in settings, omits them from meta/audit, and wipes cleanly', async () => {
   const actualHash = crypto.createHash('sha256').update(ART77_MANDATE_CANONICAL_TEXT, 'utf8').digest('hex');
-  assert.equal(ART77_MANDATE_VERSION, '2026-12-24-v2');
+  assert.equal(ART77_MANDATE_VERSION, '2026-12-29-v3');
   assert.equal(ART77_MANDATE_SHA256, actualHash);
+  assert.equal(GOV_ART77_VERSION, ART77_MANDATE_VERSION);
+  assert.equal(GOV_ART77_SHA256, ART77_MANDATE_SHA256);
+  assert.equal(GOV_ART77_TEXT, ART77_MANDATE_CANONICAL_TEXT);
 
   const store = createSharedMemoryStore();
   const modules = {

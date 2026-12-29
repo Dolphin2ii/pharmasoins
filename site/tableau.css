@@ -15747,3 +15747,158 @@ body.consultation-dashboard #history-panel .history-search-field input[type="sea
     color: #fde68a;
   }
 }
+
+.compliance-gate-banner {
+  margin: 10px 0 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #d97706;
+  background: #fffbeb;
+  color: #78350f;
+}
+.compliance-gate-banner p {
+  margin: 0 0 8px;
+  color: inherit;
+}
+.compliance-gate-banner code {
+  color: inherit;
+  background: rgba(120, 53, 15, 0.08);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+.compliance-gate-banner .actions {
+  margin-top: 6px;
+}
+.compliance-countersign-box {
+  margin: 10px 0 14px;
+  padding: 11px 13px;
+  border-radius: 9px;
+  border: 1px solid #0d9488;
+  background: #f0fdfa;
+  color: #115e59;
+}
+.compliance-countersign-box p {
+  margin: 4px 0 0;
+  color: #115e59;
+}
+.compliance-sign-modal {
+  max-width: min(860px, 95vw);
+  width: 100%;
+}
+.compliance-sign-body {
+  display: grid;
+  gap: 12px;
+}
+.compliance-bilateral-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 14px;
+}
+.compliance-party-card {
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border, #d8e1eb);
+  background: var(--surface, #ffffff);
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.compliance-party-card h3 {
+  margin: 0 0 4px;
+  font-size: 0.96rem;
+}
+.compliance-party-card.is-countersign {
+  border-color: #0d9488;
+  background: #f0fdfa;
+  color: #115e59;
+}
+.compliance-party-card.is-countersign p,
+.compliance-party-card.is-countersign .hint {
+  margin: 0;
+  color: #115e59;
+}
+.compliance-ack-stack {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border, #d8e1eb);
+  background: var(--surface-alt, #f8fafc);
+}
+.byok-dpa-check-row {
+  margin: 8px 0 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border, #d8e1eb);
+  background: var(--surface-alt, #f8fafc);
+}
+.byok-dpa-check-row.is-attention {
+  border-color: #dc2626;
+  background: #fef2f2;
+}
+.art77-receipt-signatures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 14px;
+}
+.art77-receipt-sig-card {
+  padding: 10px 12px;
+  border: 1px solid #94a3b8;
+  border-radius: 8px;
+}
+.art77-receipt-sig-card h3 {
+  margin: 0 0 6px;
+  font-size: 0.92rem;
+}
+.art77-receipt-sig-card p {
+  margin: 2px 0;
+  font-size: 0.84rem;
+}
+@media (max-width: 760px) {
+  .compliance-bilateral-grid,
+  .art77-receipt-signatures {
+    grid-template-columns: 1fr;
+  }
+}
+:root[data-theme="dark"] .compliance-gate-banner {
+  background: #2b2111;
+  border-color: #f59e0b;
+  color: #fde68a;
+}
+:root[data-theme="dark"] .compliance-gate-banner code {
+  background: rgba(253, 230, 138, 0.14);
+}
+:root[data-theme="dark"] .compliance-countersign-box,
+:root[data-theme="dark"] .compliance-party-card.is-countersign {
+  background: #0d2a28;
+  border-color: #14b8a6;
+  color: #ccfbf1;
+}
+:root[data-theme="dark"] .compliance-countersign-box p,
+:root[data-theme="dark"] .compliance-party-card.is-countersign p,
+:root[data-theme="dark"] .compliance-party-card.is-countersign .hint {
+  color: #ccfbf1;
+}
+:root[data-theme="dark"] .byok-dpa-check-row.is-attention {
+  border-color: #f87171;
+  background: #331619;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .compliance-gate-banner {
+    background: #2b2111;
+    border-color: #f59e0b;
+    color: #fde68a;
+  }
+  :root[data-theme="system"] .compliance-countersign-box,
+  :root[data-theme="system"] .compliance-party-card.is-countersign {
+    background: #0d2a28;
+    border-color: #14b8a6;
+    color: #ccfbf1;
+  }
+  :root[data-theme="system"] .compliance-countersign-box p,
+  :root[data-theme="system"] .compliance-party-card.is-countersign p,
+  :root[data-theme="system"] .compliance-party-card.is-countersign .hint {
+    color: #ccfbf1;
+  }
+}

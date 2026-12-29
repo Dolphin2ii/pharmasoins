@@ -1931,6 +1931,7 @@ test('PharmacyVault stores the patient status capability and publishes an encryp
     iterations: 310_000,
     modules,
     publicInboxClient: fakeClient,
+    art77Mandate: { rprpName: 'Dre Test RPRP', scopes: { hostedAi: true, smsLink: true, zeroKnowledgeRelay: true } },
     idleTimeoutMs: 0,
   });
 
@@ -2011,6 +2012,7 @@ test('PharmacyVault polls PublicInboxClient, deletes server ciphertext, deduplic
     iterations: 310_000,
     modules,
     publicInboxClient,
+    art77Mandate: { rprpName: 'Dre Test RPRP', scopes: { hostedAi: true, smsLink: true, zeroKnowledgeRelay: true } },
     idleTimeoutMs: 0,
   });
 
@@ -2387,6 +2389,7 @@ test('syncNow({ background: true }) tags onStatus, respects publicInboxMs cooldo
     iterations: 310_000,
     modules,
     publicInboxClient: fakeInboxClient,
+    art77Mandate: { rprpName: 'Dre Test RPRP', scopes: { hostedAi: true, smsLink: true, zeroKnowledgeRelay: true } },
     onStatus: (s) => statusEvents.push(s),
     idleTimeoutMs: 0,
   });
@@ -2489,6 +2492,7 @@ test('PublicInboxClient.connect exchanges a 60s ticket (never raw session token)
     iterations: 310_000,
     modules,
     publicInboxClient,
+    art77Mandate: { rprpName: 'Dre Test RPRP', scopes: { hostedAi: true, smsLink: true, zeroKnowledgeRelay: true } },
     idleTimeoutMs: 0,
   });
 
@@ -2861,6 +2865,7 @@ test('PharmacyVault trailing-edge status coalesce publishes latest interventionS
     iterations: 310_000,
     modules: { crypto: vaultCrypto, metrics: clinicalMetrics, definitions: { fr: standaloneDefinition('fr') }, vaccDomain },
     publicInboxClient: fakeClient,
+    art77Mandate: { rprpName: 'Dre Test RPRP', scopes: { hostedAi: true, smsLink: true, zeroKnowledgeRelay: true } },
     idleTimeoutMs: 0,
   });
 
@@ -3093,6 +3098,7 @@ test('PharmacyVault appendEvent publishes immediately across all 6 workflow mile
     iterations: 310_000,
     modules,
     publicInboxClient: fakeClient,
+    art77Mandate: { rprpName: 'Dre Test RPRP', scopes: { hostedAi: true, smsLink: true, zeroKnowledgeRelay: true } },
     idleTimeoutMs: 0,
   });
 
@@ -3577,6 +3583,7 @@ test('hidden-tab VaultTabLeader keeps WebSocket connected when hidden, yields to
       iterations: 310_000,
       modules,
       publicInboxClient: inboxClient,
+      art77Mandate: { rprpName: 'Dre Test RPRP', scopes: { hostedAi: true, smsLink: true, zeroKnowledgeRelay: true } },
       idleTimeoutMs: 0,
     }));
 
@@ -3734,6 +3741,7 @@ test('HybridMirrorAdapter syncNow honors manifest cache on forceCloud and skips 
     iterations: 310_000,
     modules,
     publicInboxClient: fakeInbox,
+    art77Mandate: { rprpName: 'Dre Test RPRP', scopes: { hostedAi: true, smsLink: true, zeroKnowledgeRelay: true } },
     idleTimeoutMs: 0,
   });
 
@@ -4004,9 +4012,13 @@ test('4A: PharmacyVault staff roster (PBKDF2 PIN), read access attribution, art.
   const reSelected = await unlocked.selectStaffMember(ph.id, { pin: '4829' });
   assert.equal(reSelected.id, ph.id);
 
+  // Sole remaining admin cannot be deactivated until another admin exists.
+  await assert.rejects(unlocked.deactivateStaffMember(ph.id), /staff-last-admin/);
+  const ph2 = await unlocked.upsertStaffMember({ name: 'Dr Paul Admin', role: 'pharmacist', isAdmin: true });
   await unlocked.deactivateStaffMember(ph.id);
   assert.equal(unlocked.activeActor, null);
-  assert.equal(unlocked.listStaffMembers().length, 0);
+  assert.equal(unlocked.listStaffMembers().length, 1);
+  assert.equal(unlocked.listStaffMembers()[0].id, ph2.id);
   unlocked.lock('done');
 });
 
@@ -4117,25 +4129,35 @@ test('4A: PharmacyVault preserves uncapped >1200 auditLog entries across snapsho
 test('Art. 77 clickwrap supplier mandate validates inputs, logs audit trail, persists across unlock/backup, and supports revocation', async () => {
   const actualHash = crypto.createHash('sha256').update(ART77_MANDATE_CANONICAL_TEXT, 'utf8').digest('hex');
   assert.equal(ART77_MANDATE_SHA256, actualHash);
-  assert.equal(ART77_MANDATE_VERSION, '2026-12-24-v2');
+  assert.equal(ART77_MANDATE_VERSION, '2026-12-29-v3');
 
   const store = createSharedMemoryStore();
   const adapter = new MemoryVaultAdapter(store, 'Art77Test');
   const modules = { crypto: vaultCrypto, metrics: clinicalMetrics, definitions: { fr: standaloneDefinition('fr') } };
   const pass = 'passphrase-art77-2026';
 
+  let unsignedPollCalls = 0;
+  const probeInboxClient = {
+    async listMessages() { unsignedPollCalls += 1; return []; },
+  };
   const { vault } = await PharmacyVault.create({
     adapter,
     pharmacy: { name: 'Pharmacie Mandat Test', phone: '5145550111', address: '400 Rue Principale, Montréal, QC H2X 1Y4' },
     passphrase: pass,
     iterations: 310_000,
     modules,
+    publicInboxClient: probeInboxClient,
     idleTimeoutMs: 0,
   });
 
   const initial = vault.getArt77Mandate();
   assert.equal(initial.acceptedCurrent, false);
   assert.equal(initial.record, null);
+  assert.equal(vault.hasComplianceConsent('zeroKnowledgeRelay'), false);
+  assert.equal(vault.isOnlineRelayAllowed(), false);
+  assert.match(vault.buildWaitingRoomUrl({ origin: 'https://pharmasoins.ca' }), /offline=1/, 'unsigned vault must force offline=1 QR');
+  await vault.syncNow({ forceCloud: true });
+  assert.equal(unsignedPollCalls, 0, 'unsigned vault must never poll publicInboxClient');
 
   await assert.rejects(vault.acceptArt77Mandate({ rprpName: '' }), /mandate-rprp-required/);
   await assert.rejects(vault.acceptArt77Mandate({ rprpName: 'Jean RPRP', rprpEmail: 'bad-email' }), /mandate-email-invalid/);
@@ -4165,14 +4187,38 @@ test('Art. 77 clickwrap supplier mandate validates inputs, logs audit trail, per
   assert.equal(proof.acceptedCurrent, true);
   assert.equal(proof.contractUrl, 'https://pharmasoins.ca/contrat-art77');
   assert.equal(proof.record.neq, '1234567890');
+  assert.equal(vault.hasComplianceConsent('hostedAi'), true);
+  assert.equal(vault.hasComplianceConsent('zeroKnowledgeRelay'), false);
+  assert.equal(vault.isOnlineRelayAllowed(), false, 'relay stays locked until zeroKnowledgeRelay scope is signed');
+
+  await vault.acceptArt77Mandate({
+    rprpName: 'Dre Marie RPRP',
+    rprpTitle: 'Pharmacienne propriétaire',
+    rprpEmail: 'rprp@pharmacie.example',
+    neq: '1234 567 890',
+    scopes: { hostedAi: true, smsLink: true, zeroKnowledgeRelay: true },
+    counterSignature: {
+      receiptId: 'ps-art77-0123456789abcdef',
+      countersignedAt: '2026-12-29T14:00:00.000Z',
+      serverSignature: 'a'.repeat(64),
+    },
+  });
+  assert.equal(vault.isOnlineRelayAllowed(), true);
+  assert.doesNotMatch(vault.buildWaitingRoomUrl({ origin: 'https://pharmasoins.ca' }), /offline=1/);
+  assert.equal(vault.getArt77Mandate().counterSignedByServer, true);
+  assert.equal(vault.getArt77Mandate().record.counterSignature.receiptId, 'ps-art77-0123456789abcdef');
 
   vault.lock('done');
   const reopened = await PharmacyVault.unlock({ adapter, secret: pass, modules, idleTimeoutMs: 0 });
   assert.equal(reopened.getArt77Mandate().acceptedCurrent, true);
   assert.equal(reopened.getArt77Mandate().record.rprpName, 'Dre Marie RPRP');
+  assert.equal(reopened.getArt77Mandate().record.counterSignature.receiptId, 'ps-art77-0123456789abcdef');
+  assert.equal(reopened.isOnlineRelayAllowed(), true);
 
   const revoked = await reopened.revokeArt77Mandate({ reason: 'Passage auto-hébergé' });
   assert.equal(revoked.acceptedCurrent, false);
+  assert.equal(reopened.isOnlineRelayAllowed(), false, 'revoking immediately re-locks online relay');
+  assert.match(reopened.buildWaitingRoomUrl({ origin: 'https://pharmasoins.ca' }), /offline=1/);
   assert.equal(revoked.record.status, 'revoked');
   assert.equal(revoked.record.revokeReason, 'Passage auto-hébergé');
   assert.ok(revoked.record.acceptedAt);
@@ -4692,6 +4738,7 @@ test('Remote mode Actualiser awaits queued forced sync, bypasses unavailableUnti
     iterations: 310_000,
     modules,
     publicInboxClient: inboxClient,
+    art77Mandate: { rprpName: 'Dre Test RPRP', scopes: { hostedAi: true, smsLink: true, zeroKnowledgeRelay: true } },
     idleTimeoutMs: 0,
   });
 

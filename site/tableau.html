@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/tokens.css?v=20261228-w5">
   <link rel="stylesheet" href="/intake.css?v=20261228-w20">
-  <link rel="stylesheet" href="/tableau.css?v=20261228-w17">
+  <link rel="stylesheet" href="/tableau.css?v=20261229-w21">
   <link rel="stylesheet" href="/vaccination.css?v=20261228-w12">
   <script src="/theme.js?v=20261225-audit1"></script>
 </head>
@@ -165,9 +165,9 @@
             <strong>Avant d’utiliser avec de vrais patients (Loi 25 / LRSSS) :</strong> consultez le <a href="/conformite" target="_blank" rel="noopener noreferrer">Centre de conformité</a>, les <a href="/conditions" target="_blank" rel="noopener noreferrer">Conditions de participation</a>, la <a href="/documents#confidentialite" target="_blank" rel="noopener noreferrer">Politique de confidentialité</a>, le <a href="/contrat-art77" target="_blank" rel="noopener noreferrer">Guide RPRP sans intermédiaire (connexion directe et auto-hébergement)</a>, la fiche <a href="/conformite-loi25" target="_blank" rel="noopener noreferrer">À remplir avant d’utiliser Pharmasoins</a>, l’<a href="/conformite-efvp" target="_blank" rel="noopener noreferrer">EFVP et liste des fournisseurs</a> et le <a href="/conformite-incidents" target="_blank" rel="noopener noreferrer">guide des incidents</a>.
           </div>
           <div class="vault-create-art77-opt">
-            <label class="inline-check small"><input type="checkbox" id="vault-create-art77-accept"> <span id="vault-create-art77-label">Consigner maintenant la prise de connaissance du <a href="/contrat-art77" target="_blank" rel="noopener noreferrer">Guide RPRP sans intermédiaire (v. 2026-12-24-v2)</a> — aucun mandat art. 77 signé avec pharmasoins.ca ; vos contrats DPA se signent directement avec vos fournisseurs (CQL / Telnyx). Facultatif — vous pourrez aussi le consigner ou l’imprimer plus tard dans Paramètres.</span></label>
+            <label class="inline-check small"><input type="checkbox" id="vault-create-art77-accept"> <span id="vault-create-art77-label">Signer maintenant l’<a href="/contrat-art77" target="_blank" rel="noopener noreferrer">Entente bilatérale de conformité (Loi 25 / art. 77 LRSSS, v. 2026-12-29-v3)</a> et les <a href="/conditions" target="_blank" rel="noopener noreferrer">Conditions de participation</a> (Pharmacie + Pharmasoins) pour activer immédiatement le code QR en ligne, l’accès à distance et les comptes IA / SMS externes. Facultatif — sans signature, la pharmacie démarre en mode local hors ligne strict (zéro transit serveur) et pourra signer plus tard dans Paramètres.</span></label>
             <div id="vault-create-art77-rprp-wrap" class="field" hidden>
-              <label for="vault-create-rprp-name">Nom et titre du RPRP / pharmacien signataire *</label>
+              <label for="vault-create-rprp-name">Nom et titre du pharmacien propriétaire / RPRP signataire *</label>
               <input id="vault-create-rprp-name" type="text" maxlength="160" placeholder="ex. Dre Marie Tremblay, pharmacienne propriétaire (RPRP)">
             </div>
           </div>
@@ -1808,6 +1808,12 @@
                   <h3 id="settings-posters-title">Affiches &amp; code QR</h3>
                 </div>
                 <p class="muted small">Les patients scannent ce code QR : leurs formulaires sont chiffrés dans leur navigateur avec la clé de votre pharmacie et arrivent automatiquement sur votre tableau. Un code QR de secours est disponible si le patient est hors ligne.</p>
+                <div id="posters-compliance-gate" class="compliance-gate-banner" role="status" hidden>
+                  <p id="posters-compliance-gate-text" class="small"><strong>Mode hors ligne strict actif (zéro transit serveur) :</strong> pour activer la réception automatique par code QR en ligne via <code>pharmasoins.ca</code> (Montréal, chiffrement zéro-connaissance ≤ 24 h), le pharmacien propriétaire / RPRP doit d’abord signer l’entente bilatérale de conformité (Loi 25 / art. 77).</p>
+                  <div class="actions">
+                    <button type="button" id="posters-sign-compliance-btn" class="primary compact-btn">Signer l’entente (activer le QR en ligne)</button>
+                  </div>
+                </div>
               </div>
               <div class="settings-posters-actions">
                 <button type="button" id="settings-qr-open" class="primary">Affiches pour la pharmacie</button>
@@ -1873,6 +1879,13 @@
                       <label id="byok-sms-webhook-token-wrap" class="field" hidden><span>Mot de passe ou jeton (optionnel)</span><input id="byok-sms-webhook-token" type="password" autocomplete="off" spellcheck="false" placeholder="Optionnel"></label>
                     </div>
                     <p id="byok-sms-csp-hint" class="hint small" hidden>Pour votre sécurité, seuls les services locaux sur cet ordinateur sont autorisés depuis pharmasoins.ca. Un serveur externe personnalisé nécessite d’héberger vous-même le site.</p>
+                    <div id="byok-sms-compliance-gate" class="compliance-gate-banner" role="status" hidden>
+                      <p class="small"><strong>Signature RPRP requise avant d’activer un fournisseur SMS externe :</strong> l’entente de conformité de la pharmacie (Loi 25 / art. 77) doit être signée avec la portée SMS activée.</p>
+                      <div class="actions">
+                        <button type="button" id="byok-sms-sign-compliance-btn" class="primary compact-btn">Signer l’entente de conformité</button>
+                      </div>
+                    </div>
+                    <p id="byok-sms-dpa-wrap" class="byok-dpa-check-row"><label class="inline-check small"><input type="checkbox" id="byok-sms-dpa-ack"> <span>Je confirme que notre pharmacie a accepté l’entente de confidentialité directe avec ce fournisseur SMS, configuré la résidence canadienne le cas échéant, et n’enverra jamais de renseignement clinique ou identifiant patient par SMS.</span></label></p>
                     <div class="byok-test-sms-row">
                       <label class="field"><span>Téléphone de test de la pharmacie (aucune donnée patient)</span><input id="byok-sms-test-dest" type="tel" autocomplete="off" placeholder="+15145550100"></label>
                       <button type="button" id="byok-sms-test-btn" class="secondary compact-btn">Envoyer un SMS test</button>
@@ -1895,6 +1908,13 @@
                       <li>Collez la clé et le numéro ci-dessous, puis envoyez un SMS test à la pharmacie.</li>
                     </ol>
                     <label class="inline-check small"><input type="checkbox" id="byok-telnyx-enabled"> <span>Activer l’envoi direct de SMS avec notre compte Telnyx</span></label>
+                    <div id="byok-telnyx-compliance-gate" class="compliance-gate-banner" role="status" hidden>
+                      <p class="small"><strong>Signature RPRP requise avant d’activer Telnyx :</strong> l’entente de conformité de la pharmacie (Loi 25 / art. 77) doit être signée avec la portée SMS activée.</p>
+                      <div class="actions">
+                        <button type="button" id="byok-telnyx-sign-compliance-btn" class="primary compact-btn">Signer l’entente de conformité</button>
+                      </div>
+                    </div>
+                    <p id="byok-telnyx-dpa-wrap" class="byok-dpa-check-row"><label class="inline-check small"><input type="checkbox" id="byok-telnyx-dpa-ack"> <span>Je confirme que notre pharmacie a accepté l’entente de confidentialité (DPA) de Telnyx, choisi l’emplacement des données Canada et n’enverra jamais de renseignement clinique ou identifiant patient par SMS.</span></label></p>
                     <div class="two-columns">
                       <label class="field"><span>Clé d’accès Telnyx</span><input id="byok-telnyx-key" type="password" autocomplete="off" spellcheck="false" placeholder="KEY..."></label>
                       <label class="field"><span>Numéro d’expédition canadien (ex. +1 514-555-0199)</span><input id="byok-telnyx-from" type="tel" autocomplete="off" spellcheck="false" placeholder="+15145550199"></label>
@@ -2471,6 +2491,12 @@
                       <p id="vault-remote-status" class="muted small"></p>
                       <p id="vault-remote-crypto-hint" class="hint small">Chiffrement côté navigateur : vos consultations restent chiffrées avec la clé de votre pharmacie avant tout envoi, et votre mot de passe n’est jamais transmis en clair au serveur.</p>
                       <div id="vault-remote-enroll-panel" hidden>
+                        <div id="vault-remote-compliance-gate" class="compliance-gate-banner" role="status" hidden>
+                          <p id="vault-remote-compliance-gate-text" class="small"><strong>Signature bilatérale obligatoire avant d’activer l’accès à distance (Loi 25 / LRSSS art. 77) :</strong> l’accès à distance synchronise des enveloppes chiffrées sur le serveur québécois de <code>pharmasoins.ca</code> (Montréal, Québec). Le pharmacien propriétaire / RPRP doit lire et signer électroniquement l’entente bilatérale avec Pharmasoins avant l’activation.</p>
+                          <div class="actions">
+                            <button type="button" id="vault-remote-sign-compliance-btn" class="primary compact-btn">Lire et signer l’entente de conformité</button>
+                          </div>
+                        </div>
                         <div class="vault-remote-alternatives note small">
                           <strong>Options simples pour travailler sur plusieurs appareils :</strong>
                           <ul>
@@ -2534,12 +2560,16 @@
 
                 <details id="vault-art77-mandate-details" class="settings-accordion">
                   <summary class="settings-accordion-summary">
-                    <span class="settings-accordion-title">Guide de gouvernance (connexion directe et auto-hébergement)</span>
-                    <span class="settings-accordion-hint">Consignation interne et attestation imprimable — aucun mandat art. 77 signé avec pharmasoins.ca</span>
+                    <span class="settings-accordion-title">Entente bilatérale de conformité (Loi 25 / art. 77 LRSSS / LCCJTI)</span>
+                    <span class="settings-accordion-hint">Signature électronique Pharmacie + Pharmasoins requise avant d’activer le QR en ligne, l’accès à distance ou les comptes externes</span>
                   </summary>
                   <div class="settings-accordion-body">
-                    <p id="vault-art77-status-summary" class="small muted">Statut : Non consigné dans ce dossier. Pharmasoins n’agit pas comme intermédiaire art. 77 ; les ententes DPA se signent directement avec vos fournisseurs (CQL / Telnyx).</p>
-                    <p class="small art77-fingerprint">Documents applicables : <a href="/conditions" target="_blank" rel="noopener noreferrer">Conditions de participation (v. <span class="terms-version">2026-12-04-v1</span>)</a> · <a href="/documents#confidentialite" target="_blank" rel="noopener noreferrer">Politique de confidentialité</a> · <a href="/contrat-art77" target="_blank" rel="noopener noreferrer">Guide RPRP — v. <code>2026-12-24-v2</code></a> · Empreinte SHA-256 : <code>5f9e5926c6b59b58b11f71ca5d4356daacbf9d338384221c4d5c56af80411d6d</code></p>
+                    <p id="vault-art77-status-summary" class="small muted">Statut : Non signée. Le mode local hors ligne strict demeure utilisable sans transit serveur ; la signature bilatérale débloque le relais QR en ligne, l’accès à distance et les comptes IA / SMS externes.</p>
+                    <p class="small art77-fingerprint">Documents applicables : <a href="/conditions" target="_blank" rel="noopener noreferrer">Conditions de participation (v. <span class="terms-version">2026-12-04-v1</span>)</a> · <a href="/documents#confidentialite" target="_blank" rel="noopener noreferrer">Politique de confidentialité</a> · <a href="/contrat-art77" target="_blank" rel="noopener noreferrer">Entente de conformité art. 77 — v. <code>2026-12-29-v3</code></a> · Empreinte SHA-256 : <code>ecfe9710d85c7c10624bd7c13542f519bdae31312de444e4ad9d7740df51d11a</code></p>
+                    <div id="vault-art77-countersign-box" class="compliance-countersign-box small">
+                      <strong>Contresignature électronique Pharmasoins (Partie 2) :</strong>
+                      <p id="vault-art77-countersign-text" class="small muted">Pharmasoins (pharmasoins.ca) — Responsable de la protection des renseignements personnels (RPRP) · <code>confidentialite@pharmasoins.ca</code> · Hébergement au Québec (Montréal). Un reçu serveur horodaté et scellé cryptographiquement est émis à la signature (LCCJTI art. 39–40 / C.c.Q. art. 2827).</p>
+                    </div>
                     <div class="two-columns">
                       <label class="field"><span>Nom du RPRP / pharmacien signataire *</span><input id="vault-art77-rprp-name" type="text" maxlength="160" placeholder="ex. Dre Marie Tremblay"></label>
                       <label class="field"><span>Titre / fonction</span><input id="vault-art77-rprp-title" type="text" maxlength="120" value="Pharmacien propriétaire / RPRP"></label>
@@ -2547,17 +2577,18 @@
                       <label class="field"><span>NEQ de la pharmacie (10 chiffres, optionnel)</span><input id="vault-art77-neq" type="text" inputmode="numeric" maxlength="14" placeholder="ex. 1234567890"></label>
                     </div>
                     <fieldset class="field art77-scope-row">
-                      <legend>Architecture de conformité consignée par la pharmacie</legend>
+                      <legend>Services autorisés par cette signature</legend>
+                      <label class="inline-check small"><input type="checkbox" id="vault-art77-scope-relay" checked> <span>Relais QR en ligne chiffré sans accès au contenu (≤ 24 h) et accès à distance chiffré sur <code>pharmasoins.ca</code> (Montréal, Québec)</span></label>
                       <label class="inline-check small"><input type="checkbox" id="vault-art77-scope-ai" checked> <span>IA souveraine CQL directe (<code>direct.api.cql.ca</code>, Colombie-Britannique, sans conservation) ou serveur auto-hébergé</span></label>
                       <label class="inline-check small"><input type="checkbox" id="vault-art77-scope-sms" checked> <span>Envoi SMS direct sans renseignement médical ni personnel (ou copie / code QR local)</span></label>
-                      <label class="inline-check small"><input type="checkbox" id="vault-art77-scope-relay" checked> <span>Relais éphémère sans accès au contenu ≤ 24 h / miroir chiffré facultatif</span></label>
                     </fieldset>
-                    <p><label class="inline-check small"><input type="checkbox" id="vault-art77-ack"> <span>Au nom de la pharmacie, je confirme avoir pris connaissance du <a href="/contrat-art77" target="_blank" rel="noopener noreferrer">Guide RPRP sans intermédiaire (v. 2026-12-24-v2)</a> et comprendre que la pharmacie contracte directement avec ses fournisseurs (CQL / Telnyx) et assume son EFVP (art. 106/78) et ses registres (art. 107/265).</span></label></p>
+                    <p><label class="inline-check small"><input type="checkbox" id="vault-art77-ack"> <span>Au nom de la pharmacie, je confirme être autorisé(e) à signer (pharmacien propriétaire / RPRP), accepter les <a href="/conditions" target="_blank" rel="noopener noreferrer">Conditions de participation</a> et l’<a href="/contrat-art77" target="_blank" rel="noopener noreferrer">Entente bilatérale de conformité (v. 2026-12-29-v3)</a> (Pharmacie + Pharmasoins), et comprendre que la pharmacie assume son EFVP (art. 106/78 LRSSS, art. 17 Loi 25), ses ententes directes (CQL / SMS) et ses registres internes (art. 107/265).</span></label></p>
                     <div class="actions">
-                      <button type="button" id="vault-art77-accept-btn" class="primary compact-btn">Consigner l’attestation interne</button>
-                      <button type="button" id="vault-art77-print-btn" class="secondary compact-btn" hidden>Imprimer l’attestation (PDF)</button>
+                      <button type="button" id="vault-art77-accept-btn" class="primary compact-btn">Signer électroniquement (Pharmacie + Pharmasoins)</button>
+                      <button type="button" id="vault-art77-open-modal-btn" class="secondary compact-btn">Ouvrir la fenêtre de signature complète</button>
+                      <button type="button" id="vault-art77-print-btn" class="secondary compact-btn" hidden>Imprimer l’entente signée (PDF)</button>
                       <button type="button" id="vault-art77-export-json" class="secondary compact-btn" hidden>Exporter preuve (JSON)</button>
-                      <button type="button" id="vault-art77-revoke-btn" class="ghost compact-btn" hidden>Révoquer l’attestation</button>
+                      <button type="button" id="vault-art77-revoke-btn" class="ghost compact-btn" hidden>Révoquer l’entente</button>
                     </div>
                     <p id="vault-art77-message" class="status small" role="status" aria-live="polite"></p>
                     <div id="vault-adoption-checklist-box" class="vault-checklist-box">
@@ -2857,6 +2888,12 @@
     <section id="settings-qr-studio" class="form-section" aria-labelledby="settings-qr-studio-title">
       <h3 id="settings-qr-studio-title">Code QR à imprimer pour la salle d’attente</h3>
       <p class="muted small">Choisissez un format, vérifiez l’aperçu, puis imprimez ou téléchargez l’affiche.</p>
+      <div id="settings-qr-compliance-gate" class="compliance-gate-banner" role="status" hidden>
+        <p id="settings-qr-compliance-gate-text" class="small"><strong>Code QR en mode hors ligne strict (aucun transit serveur) :</strong> ce code QR génère une fiche hors ligne (<code>PSV1:</code>) à scanner au comptoir. Signez l’entente bilatérale (Loi 25 / art. 77) pour activer l’envoi en ligne chiffré vers votre tableau.</p>
+        <div class="actions">
+          <button type="button" id="settings-qr-sign-compliance-btn" class="primary compact-btn">Signer l’entente (activer le QR en ligne)</button>
+        </div>
+      </div>
       <div id="settings-qr-templates" class="settings-qr-templates" role="radiogroup" aria-label="Modèle d’affiche QR">
         <button type="button" class="qr-format-btn" data-settings-qr-template="poster-full" data-qr-template="poster-full" role="radio" aria-checked="true">
           <strong>Affiche complète</strong>
@@ -2922,6 +2959,56 @@
         <button type="button" id="settings-qr-copy" class="secondary">Copier le lien</button>
       </div>
       <p id="settings-qr-message" class="status" role="status" aria-live="polite"></p>
+    </section>
+  </dialog>
+
+  <dialog id="compliance-sign-dialog" class="staff-modal compliance-sign-modal" aria-labelledby="compliance-sign-title">
+    <div class="dashboard-topbar">
+      <h2 id="compliance-sign-title">Signature bilatérale de conformité (Loi 25 / LRSSS art. 77)</h2>
+      <button type="button" class="secondary" id="compliance-sign-close" aria-label="Fermer">×</button>
+    </div>
+    <section class="form-section compliance-sign-body">
+      <p id="compliance-sign-reason" class="small muted">Avant d’activer un service qui fait transiter des enveloppes chiffrées via <code>pharmasoins.ca</code> (relais QR en ligne ≤ 24 h ou accès à distance) ou un compte fournisseur externe (IA CQL / SMS), le pharmacien propriétaire / RPRP et Pharmasoins doivent signer électroniquement cette entente (LCCJTI art. 39–40 · C.c.Q. art. 2827).</p>
+      <p class="small art77-fingerprint">Textes complets : <a href="/contrat-art77" target="_blank" rel="noopener noreferrer">Entente de conformité art. 77 (v. 2026-12-29-v3)</a> · <a href="/conditions" target="_blank" rel="noopener noreferrer">Conditions de participation (v. 2026-12-04-v1)</a> · <a href="/documents#confidentialite" target="_blank" rel="noopener noreferrer">Politique de confidentialité</a></p>
+
+      <div class="compliance-bilateral-grid">
+        <div class="compliance-party-card">
+          <h3>Partie 1 — Pharmacie (Propriétaire / RPRP)</h3>
+          <div class="two-columns">
+            <label class="field"><span>Nom légal de la pharmacie</span><input id="compliance-sign-pharmacy" type="text" maxlength="160" placeholder="Nom de la pharmacie"></label>
+            <label class="field"><span>Nom complet du signataire (RPRP) *</span><input id="compliance-sign-rprp-name" type="text" maxlength="160" placeholder="ex. Dre Marie Tremblay"></label>
+            <label class="field"><span>Titre / fonction</span><input id="compliance-sign-rprp-title" type="text" maxlength="120" value="Pharmacien propriétaire / RPRP"></label>
+            <label class="field"><span>Courriel du RPRP</span><input id="compliance-sign-rprp-email" type="email" maxlength="254" placeholder="rprp@pharmacie.ca"></label>
+            <label class="field"><span>NEQ de la pharmacie (10 chiffres, optionnel)</span><input id="compliance-sign-neq" type="text" inputmode="numeric" maxlength="14" placeholder="ex. 1234567890"></label>
+          </div>
+          <fieldset class="field art77-scope-row">
+            <legend>Services autorisés</legend>
+            <label class="inline-check small"><input type="checkbox" id="compliance-sign-scope-relay" checked> <span>Relais QR en ligne chiffré sans accès au contenu (≤ 24 h) et accès à distance chiffré sur <code>pharmasoins.ca</code> (Montréal, Québec)</span></label>
+            <label class="inline-check small"><input type="checkbox" id="compliance-sign-scope-ai" checked> <span>IA souveraine CQL Canada directe (<code>direct.api.cql.ca</code>, Colombie-Britannique, sans conservation)</span></label>
+            <label class="inline-check small"><input type="checkbox" id="compliance-sign-scope-sms" checked> <span>Envoi SMS externe strictement sans donnée patient (Pingram / ClickSend / VoIP.ms / Telnyx)</span></label>
+          </fieldset>
+        </div>
+
+        <div class="compliance-party-card is-countersign">
+          <h3>Partie 2 — Pharmasoins (Contresignature électronique)</h3>
+          <p class="small"><strong>Opérateur :</strong> Pharmasoins (<code>pharmasoins.ca</code>)</p>
+          <p class="small"><strong>Signataire désigné :</strong> Responsable de la protection des renseignements personnels (RPRP) — Pharmacien (<code>confidentialite@pharmasoins.ca</code>)</p>
+          <p class="small"><strong>Hébergement des relais :</strong> Montréal, Québec · chiffrement sur votre appareil avant transmission · purge ≤ 24 h sur le relais QR · aucune donnée patient dans les journaux.</p>
+          <p class="small art77-fingerprint"><strong>Empreinte SHA-256 :</strong> <code>ecfe9710d85c7c10624bd7c13542f519bdae31312de444e4ad9d7740df51d11a</code></p>
+          <p class="hint small">Lors de votre signature, le serveur québécois de Pharmasoins émet et conserve un reçu bilatéral horodaté et scellé par HMAC-SHA256, imprimable en PDF pour votre cartable RPRP.</p>
+        </div>
+      </div>
+
+      <div class="compliance-ack-stack">
+        <label class="inline-check small"><input type="checkbox" id="compliance-sign-ack-terms"> <span>Je confirme être le pharmacien propriétaire ou le représentant autorisé (RPRP) de cette pharmacie et j’accepte électroniquement les <a href="/conditions" target="_blank" rel="noopener noreferrer">Conditions de participation (v. 2026-12-04-v1)</a>, la <a href="/documents#confidentialite" target="_blank" rel="noopener noreferrer">Politique de confidentialité</a> et l’<a href="/contrat-art77" target="_blank" rel="noopener noreferrer">Entente bilatérale de conformité (v. 2026-12-29-v3)</a>.</span></label>
+        <label class="inline-check small"><input type="checkbox" id="compliance-sign-ack-rprp"> <span>Je comprends que Pharmasoins n’est pas certifié PST/TGV par Santé Québec, ne remplace pas le <strong>911</strong> ni <strong>Info-Santé 811</strong>, et que la pharmacie assume son EFVP (art. 106/78 LRSSS, art. 17 Loi 25), ses ententes directes (CQL / SMS) et ses registres internes.</span></label>
+      </div>
+
+      <div class="actions">
+        <button type="button" id="compliance-sign-submit" class="primary">Signer électroniquement (Pharmacie + Pharmasoins)</button>
+        <button type="button" id="compliance-sign-cancel" class="secondary">Annuler</button>
+      </div>
+      <p id="compliance-sign-status" class="status small" role="status" aria-live="polite"></p>
     </section>
   </dialog>
 
@@ -3998,7 +4085,7 @@
 
   <div id="info-tip-popover" class="info-tip-popover" role="tooltip" hidden></div>
 
-  <script type="module" src="/tableau.js?v=20261228-w18"></script>
+  <script type="module" src="/tableau.js?v=20261229-w21"></script>
   <script type="module" src="/site-lang.js?v=20261228-w17"></script>
 </body>
 </html>

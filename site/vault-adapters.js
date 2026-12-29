@@ -1097,18 +1097,40 @@ export class RemoteCloudAdapter {
     this.fetchImpl = fetchImpl;
   }
 
-  static async status(baseUrl = '', fetchImpl = globalThis.fetch) {
+  static async status(baseUrl = '', fetchImpl = null) {
     const base = String(baseUrl || '').replace(/\/+$/, '');
     try {
-      const res = await fetchImpl(`${base}/api/remote-vault/status`, {
-        cache: 'no-store',
-        credentials: 'same-origin',
-      });
+      const res = fetchImpl
+        ? await fetchImpl(`${base}/api/remote-vault/status`, { cache: 'no-store', credentials: 'same-origin' })
+        : await globalThis.fetch(`${base}/api/remote-vault/status`, { cache: 'no-store', credentials: 'same-origin' });
       if (!res.ok) return { ok: false, configured: false, authenticated: false };
       const data = await res.json().catch(() => null);
       return data && typeof data === 'object' ? data : { ok: false, configured: false, authenticated: false };
     } catch {
       return { ok: false, configured: false, authenticated: false };
+    }
+  }
+
+  static async signCompliance(payload, { baseUrl = '', fetchImpl = null } = {}) {
+    const base = String(baseUrl || '').replace(/\/+$/, '');
+    try {
+      const init = {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'same-origin',
+        cache: 'no-store',
+        body: JSON.stringify(payload ?? {}),
+      };
+      const res = fetchImpl
+        ? await fetchImpl(`${base}/api/remote-vault/compliance/sign`, init)
+        : await globalThis.fetch(`${base}/api/remote-vault/compliance/sign`, init);
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok || !data?.receipt) {
+        return { ok: false, status: res.status, code: data?.code || 'compliance-sign-failed', data };
+      }
+      return { ok: true, status: res.status, receipt: data.receipt };
+    } catch {
+      return { ok: false, status: 0, code: 'network-error', data: null };
     }
   }
 
@@ -1608,7 +1630,16 @@ export class PublicInboxClient {
     });
   }
 
-  async ensureSession({ vaultId, publicJwk, privateJwk, crypto, force = false, bypassUnavailable = false } = {}) {
+  async ensureSession({
+    vaultId,
+    publicJwk,
+    privateJwk,
+    crypto,
+    complianceAttestation = null,
+    onComplianceReceipt = null,
+    force = false,
+    bypassUnavailable = false,
+  } = {}) {
     const now = Date.now();
     if (!force && !bypassUnavailable && this.unavailableUntil > now) return null;
     if (!vaultId || !publicJwk || !privateJwk
@@ -1647,10 +1678,20 @@ export class PublicInboxClient {
       const sessRes = await this._fetch('/public-inbox/session', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ vaultId, pk: compactPk, challengeId: chal.challengeId, proof }),
+        body: JSON.stringify({
+          vaultId,
+          pk: compactPk,
+          challengeId: chal.challengeId,
+          proof,
+          ...(complianceAttestation ? { complianceAttestation } : {}),
+        }),
       });
       if (sessRes.status === 503 || sessRes.status === 404) {
         this.unavailableUntil = now + 5 * 60_000;
+        this.session = null;
+        return null;
+      }
+      if (sessRes.status === 403) {
         this.session = null;
         return null;
       }
@@ -1663,6 +1704,9 @@ export class PublicInboxClient {
         expiresAt: Number(sess.expiresAt ?? (now + 12 * 60 * 60_000)),
         mailboxKey,
       };
+      if (sess.complianceReceipt && typeof onComplianceReceipt === 'function') {
+        try { onComplianceReceipt(sess.complianceReceipt); } catch { /* ignore */ }
+      }
       return this.session.token;
     } catch {
       return null;

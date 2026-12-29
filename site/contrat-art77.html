@@ -34,12 +34,12 @@
     </nav>
 
     <header class="compliance-hero">
-      <h1 id="art77-title" tabindex="-1">Guide RPRP — Modèle sans intermédiaire (connexion directe et auto-hébergement)</h1>
-      <p class="compliance-lede">Pourquoi Pharmasoins ne signe aucun mandat de prestataire (art. 77 LRSSS / art. 18.3 Loi 25) et comment votre pharmacie conclut directement ses propres ententes de traitement des données avec ses fournisseurs choisis.</p>
+      <h1 id="art77-title" tabindex="-1">Entente bilatérale de conformité (art. 77 LRSSS / Loi 25 / LCCJTI)</h1>
+      <p class="compliance-lede">Signature électronique bilatérale requise entre le pharmacien propriétaire / RPRP et Pharmasoins avant d’activer les services hébergés zéro-connaissance sur <code>pharmasoins.ca</code> (Montréal · <code>ca-montreal-1</code>) ou les connexions directes externes (CQL Canada / SMS), avec mode local hors ligne strict disponible sans transit serveur.</p>
       <div class="compliance-meta">
-        <span class="compliance-meta-item">Version canonique : <code id="art77-version">2026-12-24-v2</code></span>
-        <span class="compliance-meta-item">Statut : Aucun mandat art. 77 signé avec pharmasoins.ca</span>
-        <span class="compliance-meta-item">SHA-256 : <code id="art77-sha256">5f9e5926c6b59b58b11f71ca5d4356daacbf9d338384221c4d5c56af80411d6d</code></span>
+        <span class="compliance-meta-item">Version canonique : <code id="art77-version">2026-12-29-v3</code></span>
+        <span class="compliance-meta-item">Statut : Signature bilatérale obligatoire avant activation (LCCJTI art. 39–40)</span>
+        <span class="compliance-meta-item">SHA-256 : <code id="art77-sha256">ecfe9710d85c7c10624bd7c13542f519bdae31312de444e4ad9d7740df51d11a</code></span>
       </div>
       <div class="compliance-actions no-print">
         <button type="button" class="button" data-print-page="1" data-i18n="compPrintBtn">Imprimer / Enregistrer en PDF</button>
@@ -63,13 +63,14 @@
 
       <div class="compliance-article">
         <section id="art77-scope" class="compliance-section" aria-labelledby="art77-scope-heading">
-          <h2 id="art77-scope-heading">1. Absence d’intermédiaire et logiciel libre « tel quel »</h2>
-          <p><strong>Pharmasoins est un logiciel libre (open-source, GNU GPLv3) fourni « tel quel » (<em>AS-IS</em>) sans garantie.</strong> Contact site public : <!--email_off--><a href="mailto:confidentialite@pharmasoins.ca">confidentialite@pharmasoins.ca</a><!--/email_off-->.</p>
-          <p>Le mainteneur bénévole de <code>pharmasoins.ca</code> n’héberge, ne conserve ni ne fait transiter aucun renseignement de santé personnel (RSSS / RPS) de pharmacies partenaires, et <strong>ne signe pas de mandat écrit de prestataire de services au sens de l’article 77 de la LRSSS ou de l’article 18.3 de la Loi 25</strong>.</p>
+          <h2 id="art77-scope-heading">1. Acceptation préalable obligatoire et services zéro-connaissance au Québec</h2>
+          <p><strong>Pharmasoins est un logiciel libre (open-source, GNU GPLv3) fourni « tel quel » (<em>AS-IS</em>) sans garantie.</strong> Contact RPRP : <!--email_off--><a href="mailto:confidentialite@pharmasoins.ca">confidentialite@pharmasoins.ca</a><!--/email_off-->.</p>
+          <p>Afin de respecter le cadre québécois (<strong>Loi 25 art. 18.3</strong>, <strong>LRSSS art. 77</strong>, <strong>LCCJTI art. 39–40</strong> et <strong>C.c.Q. art. 2827</strong>), <strong>tous les services faisant transiter des enveloppes chiffrées par <code>pharmasoins.ca</code> ainsi que les comptes fournisseurs externes demeurent verrouillés</strong> tant que le pharmacien propriétaire / RPRP et Pharmasoins n’ont pas signé électroniquement la présente entente dans <em>Paramètres</em> :</p>
           <ul>
-            <li><strong>Mode 1 — Référence publique (par défaut sur <code>pharmasoins.ca</code>) :</strong> strictement réservé aux requêtes cliniques dénominalisées et aux essais synthétiques. Un pare-feu côté client bloque les identifiants directs (NAM/RAMQ, téléphone, courriel, code postal, nom, date complète). L’envoi SMS hébergé partagé (Telnyx) est désactivé sur l’instance publique.</li>
-            <li><strong>Mode 2 — Connexion directe de la pharmacie :</strong> pour les dossiers patients réels, la pharmacie contracte directement avec ses propres fournisseurs et saisit ses clés localement dans le navigateur (chiffrées côté client dans son <code>PharmacyVault</code>). Les requêtes partent directement du navigateur vers le fournisseur — jamais par <code>api.pharmasoins.ca</code>.</li>
-            <li><strong>Mode 3 — Auto-hébergement complet :</strong> la pharmacie déploie le code source ouvert sur sa propre infrastructure (serveur LAN, Docker ou VPS privé), y compris son propre relais SMS Telnyx (<code>SELF_HOSTED_MODE=true</code>) et son serveur IA local (Ollama, vLLM, llama.cpp) ou souverain.</li>
+            <li><strong>Mode local hors ligne strict (toujours disponible sans signature) :</strong> dossier local chiffré de la pharmacie, code QR hors ligne (<code>PSV1:</code> scanné au comptoir, zéro transit serveur), protocoles locaux, suivi clinique, IA locale (Ollama / LM Studio) et partage par copier-coller ou messagerie de l’ordinateur.</li>
+            <li><strong>Services zéro-connaissance hébergés au Québec (<code>pharmasoins.ca</code> · Montréal <code>ca-montreal-1</code> — débloqués après signature bilatérale) :</strong> relais QR en ligne éphémère (<code>public-inbox</code>, chiffré côté client par ECDH P-256 / AES-256-GCM, supprimé à la réception ou au plus tard après 24 h) et accès à distance chiffré facultatif (<code>Connexion à distance</code>). Pharmasoins s’engage à maintenir l’hébergement au Québec, à ne détenir aucune clé de déchiffrement, à ne journaliser aucun renseignement de santé personnel et à notifier sans délai tout incident de confidentialité via <code>confidentialite@pharmasoins.ca</code>. À la signature, le serveur de Montréal émet et archive un <strong>reçu de contresignature bilatéral horodaté et scellé par HMAC-SHA256</strong>.</li>
+            <li><strong>Mode Référence publique (démo dénominalisée) :</strong> réservé aux essais synthétiques sans identifiant direct (pare-feu client bloquant NAM/RAMQ, téléphone, courriel, code postal, nom, date de naissance).</li>
+            <li><strong>Mode Connexion directe (BYOK) &amp; Auto-hébergement complet :</strong> pour l’IA souveraine (CQL Canada) ou les SMS externes (sans PHI), la pharmacie contracte directement avec ses propres fournisseurs après signature, ou déploie le code source GNU GPLv3 sur sa propre infrastructure.</li>
           </ul>
         </section>
 

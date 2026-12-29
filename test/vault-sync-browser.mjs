@@ -1449,7 +1449,20 @@ try {
   await ws1.locator('#ai-reset-btn').click();
   await ws1.waitForFunction(() => /CQL|Mode démo gratuit \(Canada\)/i.test(document.getElementById('ai-active-engine-summary')?.textContent ?? ''));
 
-  // Clickwrap art. 77 mandate: navigate from AI status card -> Storage panel, accept, verify persistence & revoke/re-accept.
+  // Bilateral Law 25 / art. 77 compliance gate: before signing, online QR & remote access are locked.
+  await ws1.locator('button[data-settings-tab="accueil"]').click();
+  await ws1.locator('#posters-compliance-gate').waitFor({ state: 'visible' });
+  await ws1.locator('button[data-settings-tab="storage"]').click();
+  await ws1.locator('#vault-remote-jump-btn').click();
+  await ws1.locator('#vault-remote-compliance-gate').waitFor({ state: 'visible' });
+  assert.equal(await ws1.locator('#vault-remote-start').isDisabled(), true, 'remote enroll must be locked before bilateral compliance signature');
+  await ws1.locator('#vault-remote-sign-compliance-btn').click();
+  await ws1.locator('#compliance-sign-dialog[open]').waitFor({ state: 'visible' });
+  await ws1.locator('#compliance-sign-cancel').click();
+  await ws1.locator('#compliance-sign-dialog[open]').waitFor({ state: 'detached' });
+
+  // Clickwrap art. 77 bilateral mandate: navigate from AI status card -> Storage panel, sign, verify server countersignature & unlock.
+  await ws1.locator('button[data-settings-tab="ai"]').click();
   await ws1.locator('#ai-art77-status-box').waitFor({ state: 'visible' });
   await ws1.locator('#ai-art77-manage-btn').click();
   await ws1.locator('#vault-art77-mandate-details[open]').waitFor({ state: 'visible' });
@@ -1460,10 +1473,13 @@ try {
   await ws1.waitForFunction(() => /Cochez/i.test(document.getElementById('vault-art77-message')?.textContent ?? ''));
   await ws1.locator('#vault-art77-ack').check();
   await ws1.locator('#vault-art77-accept-btn').click();
-  await ws1.waitForFunction(() => /consigné|accepté/i.test(document.getElementById('vault-art77-message')?.textContent ?? ''));
+  await ws1.waitForFunction(() => /consigné|accepté|signée/i.test(document.getElementById('vault-art77-message')?.textContent ?? ''));
+  await ws1.waitForFunction(() => /ps-art77-[a-f0-9]{16}/.test(document.getElementById('vault-art77-countersign-text')?.textContent ?? ''));
   await ws1.locator('#vault-art77-print-btn').waitFor({ state: 'visible' });
   await ws1.locator('#vault-art77-export-json').waitFor({ state: 'visible' });
   await ws1.locator('#vault-art77-revoke-btn').waitFor({ state: 'visible' });
+  assert.equal(await ws1.locator('#vault-remote-compliance-gate').isVisible(), false, 'remote compliance gate hides after signing');
+  assert.equal(await ws1.locator('#vault-remote-start').isDisabled(), false, 'remote enroll unlocks after bilateral signature');
   await ws1.locator('button[data-settings-tab="ai"]').click();
   await ws1.waitForFunction(() => /Dre Jeanne Bélanger/.test(document.getElementById('ai-art77-status-text')?.textContent ?? ''));
   await ws1.locator('#ai-art77-print-shortcut').waitFor({ state: 'visible' });
@@ -2373,7 +2389,7 @@ try {
       followups: [
         { idx: 1, dueDate: '2026-01-05', done: true, doneAt: '2026-01-05' },
         { idx: 2, dueDate: '2026-01-10', done: false, doneAt: null },
-        { idx: 3, dueDate: '2026-12-28', done: false, doneAt: null },
+        { idx: 3, dueDate: new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10), done: false, doneAt: null },
       ],
     },
     {
@@ -2386,7 +2402,7 @@ try {
       plannedCount: 1,
       notes: 'Dosage à ajuster',
       followups: [
-        { idx: 1, dueDate: '2026-12-28', done: false, doneAt: null },
+        { idx: 1, dueDate: new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10), done: false, doneAt: null },
       ],
     },
   ]);

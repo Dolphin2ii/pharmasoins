@@ -383,6 +383,11 @@ function renderSmsProviderGuide(providerRaw) {
   if ($('byok-sms-from-label') && (guide.fromLabelFr || guide.fromLabelEn)) {
     $('byok-sms-from-label').textContent = en ? (guide.fromLabelEn || guide.fromLabelFr) : guide.fromLabelFr;
   }
+  const externalSms = provider !== 'none' && provider !== 'webhook';
+  if ($('byok-sms-dpa-wrap')) $('byok-sms-dpa-wrap').hidden = !externalSms;
+  const smsSigned = !activeVault || activeVault.locked || activeVault.hasComplianceConsent?.('smsLink');
+  if ($('byok-sms-compliance-gate')) $('byok-sms-compliance-gate').hidden = !externalSms || Boolean(smsSigned);
+  if ($('byok-telnyx-compliance-gate')) $('byok-telnyx-compliance-gate').hidden = provider !== 'telnyx' || Boolean(smsSigned);
   if ($('byok-sms-webhook-url-wrap')) $('byok-sms-webhook-url-wrap').hidden = !guide.webhook;
   if ($('byok-sms-webhook-token-wrap')) $('byok-sms-webhook-token-wrap').hidden = !guide.webhook;
   if ($('byok-sms-csp-hint')) $('byok-sms-csp-hint').hidden = !guide.webhook;
@@ -1051,7 +1056,7 @@ function printProductionComplianceSheet() {
   const smsLabel = activeSms
     ? (SMS_PROVIDER_LABELS[activeSms.smsProvider || 'telnyx']?.[en ? 'en' : 'fr'] || activeSms.smsProvider)
     : (en ? 'Copy & paste (no account)' : 'Copier-coller (sans compte)');
-  const offlineOnly = Boolean(activeVault?.kiosk?.offlineOnly);
+  const offlineOnly = activeVault ? !activeVault.isOnlineRelayAllowed?.() : false;
 
   const sheet = el('article', 'patient-qr-sheet-card art77-receipt-sheet');
   sheet.append(
@@ -1420,6 +1425,12 @@ function syncByokSettingsUi({ syncEmailInputs = true, syncSmsInputs = true } = {
   prefillCqlHelperFieldsFromProfile();
 
   if ($('byok-telnyx-enabled')) $('byok-telnyx-enabled').checked = byok.telnyxEnabled;
+  if ($('byok-telnyx-dpa-ack') && document.activeElement !== $('byok-telnyx-dpa-ack')) {
+    $('byok-telnyx-dpa-ack').checked = byok.smsDpaSigned === true;
+  }
+  if ($('byok-sms-dpa-ack') && document.activeElement !== $('byok-sms-dpa-ack')) {
+    $('byok-sms-dpa-ack').checked = byok.smsDpaSigned === true;
+  }
   if ($('byok-telnyx-key') && document.activeElement !== $('byok-telnyx-key')) $('byok-telnyx-key').value = byok.telnyxApiKey;
   if ($('byok-telnyx-from') && document.activeElement !== $('byok-telnyx-from')) $('byok-telnyx-from').value = byok.telnyxFromNumber;
   if ($('byok-telnyx-profile-id') && document.activeElement !== $('byok-telnyx-profile-id')) $('byok-telnyx-profile-id').value = byok.telnyxMessagingProfileId;
@@ -11526,6 +11537,18 @@ function renderArt77MandateUi() {
   const en = isDashEn();
   const state = activeVault.getArt77Mandate();
   const record = state.record;
+  const hasRelay = Boolean(activeVault.hasComplianceConsent?.('zeroKnowledgeRelay'));
+  const hasSms = Boolean(activeVault.hasComplianceConsent?.('smsLink'));
+  if ($('posters-compliance-gate')) $('posters-compliance-gate').hidden = hasRelay;
+  if ($('settings-qr-compliance-gate')) $('settings-qr-compliance-gate').hidden = hasRelay;
+  if ($('vault-remote-compliance-gate')) $('vault-remote-compliance-gate').hidden = hasRelay;
+  const curSmsDraft = selectedSmsProviderDraft || getByokState().smsProvider || 'none';
+  if ($('byok-sms-compliance-gate')) {
+    $('byok-sms-compliance-gate').hidden = hasSms || curSmsDraft === 'none' || curSmsDraft === 'webhook' || curSmsDraft === 'telnyx';
+  }
+  if ($('byok-telnyx-compliance-gate')) {
+    $('byok-telnyx-compliance-gate').hidden = hasSms || curSmsDraft !== 'telnyx';
+  }
   if (statusBox) {
     statusBox.hidden = false;
     statusBox.classList?.toggle?.('is-accepted', state.acceptedCurrent);
@@ -11533,18 +11556,19 @@ function renderArt77MandateUi() {
   if ($('ai-art77-status-text')) {
     if (state.acceptedCurrent && record) {
       const dateStr = String(record.acceptedAt || '').slice(0, 10);
+      const receiptPart = record.counterSignature?.receiptId ? ` · Reçu ${record.counterSignature.receiptId}` : '';
       text('ai-art77-status-text', en
-        ? `Privacy attestation (v. ${record.version}) recorded by ${record.rprpName} on ${dateStr}.`
-        : `Attestation RPRP (v. ${record.version}) consignée par ${record.rprpName} le ${dateStr}.`);
+        ? `Bilateral compliance agreement (v. ${record.version}) signed by ${record.rprpName} on ${dateStr}${receiptPart}.`
+        : `Entente bilatérale de conformité (v. ${record.version}) signée par ${record.rprpName} le ${dateStr}${receiptPart}.`);
     } else if (record?.status === 'revoked') {
       const revDate = String(record.revokedAt || '').slice(0, 10);
       text('ai-art77-status-text', en
-        ? `Compliance attestation revoked on ${revDate} (direct account / self-hosted).`
-        : `Attestation de conformité retirée le ${revDate} (connexion directe / auto-hébergé).`);
+        ? `Compliance agreement revoked on ${revDate} — online QR relay, remote access and external providers are locked until re-signed.`
+        : `Entente de conformité révoquée le ${revDate} — le relais QR en ligne, l’accès à distance et les comptes externes sont verrouillés.`);
     } else {
       text('ai-art77-status-text', en
-        ? 'Pharmacy compliance attestation: not yet recorded in this workspace.'
-        : 'Attestation de conformité de la pharmacie : non encore consignée dans cet espace.');
+        ? 'Bilateral compliance agreement: not yet signed. Local/offline mode remains active; sign before enabling online QR relay, remote access, or external AI/SMS.'
+        : 'Entente bilatérale de conformité : non encore signée. Le mode local hors ligne demeure actif ; signez avant d’activer le QR en ligne, l’accès à distance ou l’IA / SMS externes.');
     }
   }
   if ($('ai-art77-print-shortcut')) $('ai-art77-print-shortcut').hidden = !state.acceptedCurrent;
@@ -11553,19 +11577,36 @@ function renderArt77MandateUi() {
     if (state.acceptedCurrent && record) {
       const dateStr = String(record.acceptedAt || '').slice(0, 10);
       const neqPart = record.neq ? ` · NEQ ${record.neq}` : '';
+      const csPart = record.counterSignature?.receiptId
+        ? (en ? ` · Pharmasoins countersigned (${record.counterSignature.receiptId})` : ` · Contresignée par Pharmasoins (${record.counterSignature.receiptId})`)
+        : '';
       text('vault-art77-status-summary', en
-        ? `Recorded (v. ${record.version}) on ${dateStr} by ${record.rprpName}${record.rprpTitle ? ` (${record.rprpTitle})` : ''}${neqPart}.`
-        : `Accepté (v. ${record.version}) le ${dateStr} par ${record.rprpName}${record.rprpTitle ? ` (${record.rprpTitle})` : ''}${neqPart}.`);
+        ? `Signed (v. ${record.version}) on ${dateStr} by ${record.rprpName}${record.rprpTitle ? ` (${record.rprpTitle})` : ''}${neqPart}${csPart}.`
+        : `Signée (v. ${record.version}) le ${dateStr} par ${record.rprpName}${record.rprpTitle ? ` (${record.rprpTitle})` : ''}${neqPart}${csPart}.`);
     } else if (record?.status === 'revoked') {
       const revDate = String(record.revokedAt || '').slice(0, 10);
       const accDate = String(record.acceptedAt || '').slice(0, 10);
       text('vault-art77-status-summary', en
         ? `Revoked on ${revDate} (${record.revokeReason || 'manual revocation'}). Initial record from ${accDate} kept in the audit log.`
-        : `Révoqué le ${revDate} (${record.revokeReason || 'révocation manuelle'}). Acceptation initiale du ${accDate} conservée au journal d’audit.`);
+        : `Révoquée le ${revDate} (${record.revokeReason || 'révocation manuelle'}). Signature initiale du ${accDate} conservée au journal d’audit.`);
     } else {
       text('vault-art77-status-summary', en
-        ? 'Status: Not recorded in this folder. Pharmasoins does not act as an s. 77 intermediary; privacy agreements are signed directly with your providers (CQL Canada or your chosen SMS service).'
-        : 'Statut : Non consigné dans ce dossier. Pharmasoins n’agit pas comme intermédiaire art. 77 ; les ententes de confidentialité se signent directement avec vos fournisseurs (CQL Canada ou service SMS choisi).');
+        ? 'Status: Unsigned. Strict local/offline mode stays available; bilateral signature (Pharmacy Owner + Pharmasoins) is required before enabling online QR relay, remote access, or external AI/SMS.'
+        : 'Statut : Non signée. Le mode local hors ligne strict demeure utilisable sans transit serveur ; la signature bilatérale (Propriétaire / RPRP + Pharmasoins) est requise avant d’activer le QR en ligne, l’accès à distance ou les comptes IA / SMS externes.');
+    }
+  }
+
+  if ($('vault-art77-countersign-text')) {
+    const cs = record?.counterSignature;
+    if (state.acceptedCurrent && cs?.receiptId) {
+      const csDate = String(cs.countersignedAt || '').slice(0, 19).replace('T', ' ');
+      text('vault-art77-countersign-text', en
+        ? `Countersigned by ${cs.countersignedBy} (${cs.countersignerContact}) on ${csDate} UTC · Receipt ${cs.receiptId} · ${cs.jurisdiction}.`
+        : `Contresignée par ${cs.countersignedBy} (${cs.countersignerContact}) le ${csDate} UTC · Reçu serveur ${cs.receiptId} · ${cs.jurisdiction}.`);
+    } else {
+      text('vault-art77-countersign-text', en
+        ? 'Pharmasoins (pharmasoins.ca) — Privacy Officer (RPRP) · confidentialite@pharmasoins.ca · Quebec hosting (Montréal · ca-montreal-1). A timestamped HMAC-SHA256 server receipt is issued upon signing (Quebec LCCJTI ss. 39–40 / C.C.Q. art. 2827).'
+        : 'Pharmasoins (pharmasoins.ca) — Responsable de la protection des renseignements personnels (RPRP) · confidentialite@pharmasoins.ca · Hébergement Québec (Montréal · ca-montreal-1). Un reçu serveur horodaté et scellé par HMAC-SHA256 est émis à la signature (LCCJTI art. 39–40 / C.c.Q. art. 2827).');
     }
   }
 
@@ -11585,9 +11626,125 @@ function renderArt77MandateUi() {
   if ($('vault-art77-revoke-btn')) $('vault-art77-revoke-btn').hidden = record?.status !== 'accepted';
   if ($('vault-art77-accept-btn')) {
     $('vault-art77-accept-btn').textContent = state.acceptedCurrent
-      ? (en ? 'Update attestation' : 'Mettre à jour l’attestation')
-      : (en ? 'Record internal attestation' : 'Consigner l’attestation interne');
+      ? (en ? 'Update bilateral signature' : 'Mettre à jour la signature bilatérale')
+      : (en ? 'Sign electronically (Pharmacy + Pharmasoins)' : 'Signer électroniquement (Pharmacie + Pharmasoins)');
   }
+}
+
+let pendingComplianceSignCallback = null;
+
+function openComplianceSignDialog({ requiredScope = 'zeroKnowledgeRelay', reason = '', onSigned = null } = {}) {
+  if (!activeVault || activeVault.locked) return false;
+  const en = isDashEn();
+  if (!isCurrentUserSettingsAdmin()) {
+    openStaffSelectorDialog();
+    text('vault-staff-dialog-status', en
+      ? 'Administrator account required to sign the pharmacy compliance agreement.'
+      : 'Un compte administrateur (pharmacien propriétaire / RPRP) est requis pour signer l’entente de conformité.');
+    return false;
+  }
+  pendingComplianceSignCallback = typeof onSigned === 'function' ? onSigned : null;
+  const state = activeVault.getArt77Mandate?.();
+  const record = state?.record ?? null;
+  const actor = activeVault.currentActorMeta?.();
+  if ($('compliance-sign-pharmacy')) {
+    $('compliance-sign-pharmacy').value = record?.pharmacyName || activeVault.profile?.name || activeVault.meta?.pharmacy?.name || '';
+  }
+  if ($('compliance-sign-rprp-name')) {
+    $('compliance-sign-rprp-name').value = record?.rprpName || actor?.name || '';
+  }
+  if ($('compliance-sign-rprp-title')) {
+    $('compliance-sign-rprp-title').value = record?.rprpTitle || 'Pharmacien propriétaire / RPRP';
+  }
+  if ($('compliance-sign-rprp-email')) {
+    $('compliance-sign-rprp-email').value = record?.rprpEmail || activeVault.profile?.email || activeVault.meta?.pharmacy?.email || '';
+  }
+  if ($('compliance-sign-neq')) {
+    $('compliance-sign-neq').value = record?.neq || '';
+  }
+  if ($('compliance-sign-scope-relay')) {
+    $('compliance-sign-scope-relay').checked = record ? (Boolean(record.scopes?.zeroKnowledgeRelay) || requiredScope === 'zeroKnowledgeRelay') : true;
+  }
+  if ($('compliance-sign-scope-ai')) {
+    $('compliance-sign-scope-ai').checked = record ? (Boolean(record.scopes?.hostedAi) || requiredScope === 'hostedAi') : true;
+  }
+  if ($('compliance-sign-scope-sms')) {
+    $('compliance-sign-scope-sms').checked = record ? (Boolean(record.scopes?.smsLink) || requiredScope === 'smsLink') : true;
+  }
+  if ($('compliance-sign-ack-terms')) $('compliance-sign-ack-terms').checked = false;
+  if ($('compliance-sign-ack-rprp')) $('compliance-sign-ack-rprp').checked = false;
+  if (reason && $('compliance-sign-reason')) {
+    $('compliance-sign-reason').textContent = reason;
+  }
+  text('compliance-sign-status', '');
+  showModal($('compliance-sign-dialog'), true);
+  $('compliance-sign-rprp-name')?.focus?.();
+  return true;
+}
+
+async function signComplianceBilateral({
+  pharmacyName = '',
+  rprpName = '',
+  rprpTitle = '',
+  rprpEmail = '',
+  neq = '',
+  scopes = { hostedAi: true, smsLink: true, zeroKnowledgeRelay: true },
+} = {}) {
+  if (!activeVault || activeVault.locked) throw new Error('vault-locked');
+  if (!isCurrentUserSettingsAdmin()) throw new Error('admin-required');
+  const cleanPharmacy = String(pharmacyName ?? '').trim() || activeVault.profile?.name || activeVault.meta?.pharmacy?.name || '';
+  const cleanRprp = String(rprpName ?? '').trim();
+  const cleanTitle = String(rprpTitle ?? '').trim() || 'Pharmacien propriétaire / RPRP';
+  const cleanEmail = String(rprpEmail ?? '').trim();
+  const cleanNeq = String(neq ?? '').trim();
+  const cleanScopes = {
+    hostedAi: Boolean(scopes?.hostedAi),
+    smsLink: Boolean(scopes?.smsLink),
+    zeroKnowledgeRelay: Boolean(scopes?.zeroKnowledgeRelay),
+  };
+  let counterSignature = null;
+  if (typeof vaultModules?.RemoteCloudAdapter?.signCompliance === 'function'
+      && typeof globalThis.location?.protocol === 'string'
+      && globalThis.location.protocol.startsWith('http')) {
+    const state = activeVault.getArt77Mandate();
+    const res = await vaultModules.RemoteCloudAdapter.signCompliance({
+      vaultId: activeVault.meta?.vaultId ?? '',
+      version: state.currentVersion,
+      sha256: state.currentSha256,
+      termsVersion: state.termsVersion,
+      accepted: true,
+      declaredAuthority: true,
+      pharmacyName: cleanPharmacy,
+      rprpName: cleanRprp,
+      rprpTitle: cleanTitle,
+      rprpEmail: cleanEmail,
+      neq: cleanNeq,
+      scopes: cleanScopes,
+      acceptedAt: new Date().toISOString(),
+    }).catch(() => null);
+    if (res?.ok && res.receipt) {
+      counterSignature = res.receipt;
+    }
+  }
+  const updated = await activeVault.acceptArt77Mandate({
+    pharmacyName: cleanPharmacy,
+    rprpName: cleanRprp,
+    rprpTitle: cleanTitle,
+    rprpEmail: cleanEmail,
+    neq: cleanNeq,
+    scopes: cleanScopes,
+    counterSignature,
+  });
+  renderVaultStaffAndAuditUi();
+  void renderRemoteVaultUi();
+  void renderSettingsQrStudio();
+  void renderKioskSettings();
+  syncByokSettingsUi();
+  syncWorkspaceModeBadge();
+  if (activeVault.isOnlineRelayAllowed?.()) {
+    void activeVault.syncNow({ forceCloud: true, publicInboxOnly: true }).catch(() => null);
+  }
+  return updated;
 }
 
 function renderVaultStaffAndAuditUi() {
@@ -13088,12 +13245,17 @@ function setDirectLinkChannel(channel, { clearInput = false } = {}) {
 
 async function directLinkAuthHeaders({ force = false } = {}) {
   if (!activeVault?.publicInboxClient || typeof activeVault.publicInboxClient.ensureSession !== 'function') return {};
+  if (typeof activeVault.isOnlineRelayAllowed === 'function' && !activeVault.isOnlineRelayAllowed()) return {};
   try {
     const token = await activeVault.publicInboxClient.ensureSession({
-      vaultId: activeVault.meta?.vaultId,
-      publicJwk: activeVault.meta?.inboxIdentity?.publicJwk,
-      privateJwk: activeVault.inboxPrivateJwk,
-      crypto: activeVault.crypto,
+      ...(typeof activeVault.publicInboxAuthOpts === 'function'
+        ? activeVault.publicInboxAuthOpts()
+        : {
+            vaultId: activeVault.meta?.vaultId,
+            publicJwk: activeVault.meta?.inboxIdentity?.publicJwk,
+            privateJwk: activeVault.inboxPrivateJwk,
+            crypto: activeVault.crypto,
+          }),
       force,
     });
     return token ? { 'x-ps-inbox-token': token } : {};
@@ -13432,6 +13594,9 @@ async function renderSettingsQrStudio() {
   const studio = $('settings-qr-studio');
   if (!studio) return;
   const en = dashLang() === 'en';
+  if ($('settings-qr-compliance-gate')) {
+    $('settings-qr-compliance-gate').hidden = !activeVault || Boolean(activeVault.hasComplianceConsent?.('zeroKnowledgeRelay'));
+  }
   const qrMsgId = $('settings-qr-message') ? 'settings-qr-message' : 'settings-qr-studio-message';
   let canvas = $('settings-qr-canvas') || $('settings-qr-preview');
   if (!canvas) {
@@ -13772,7 +13937,21 @@ async function renderKioskSettings() {
 async function saveKioskConfig(rotateToken = false) {
   if (!activeVault) return;
   const enabled = Boolean($('kiosk-enabled')?.checked);
-  const offlineOnly = Boolean($('kiosk-offline-only')?.checked);
+  const prevOffline = Boolean(activeVault.kiosk?.offlineOnly);
+  let offlineOnly = Boolean($('kiosk-offline-only')?.checked);
+  if (prevOffline && !offlineOnly && activeVault.hasComplianceConsent && !activeVault.hasComplianceConsent('zeroKnowledgeRelay')) {
+    offlineOnly = true;
+    if ($('kiosk-offline-only')) $('kiosk-offline-only').checked = true;
+    openComplianceSignDialog({
+      requiredScope: 'zeroKnowledgeRelay',
+      reason: isDashEn()
+        ? 'Sign the bilateral Law 25 / LRSSS art. 77 agreement before switching from strict offline QR to the online encrypted relay.'
+        : 'Signez l’entente bilatérale de conformité (Loi 25 / art. 77) avant de désactiver le mode hors ligne strict et d’activer le relais QR en ligne.',
+    });
+    return text('kiosk-message', isDashEn()
+      ? 'Bilateral compliance agreement required before enabling the online QR relay.'
+      : 'Signature bilatérale de conformité requise avant d’activer le relais QR en ligne.');
+  }
   const mode = $('kiosk-transport')?.value || 'lan';
   const lanUrl = $('kiosk-lan-url')?.value.trim() || (mode === 'lan' && activeVault.adapter?.kind === 'lan' ? location.origin : '');
   if (mode === 'lan' && lanUrl && !/^https?:\/\//i.test(lanUrl)) {
@@ -13813,8 +13992,8 @@ function createPublicInboxClient(mods) {
 async function loadVaultModules() {
   if (!vaultModules) {
     const [adapters, engine, qr, crypto] = await Promise.all([
-      import('/vault-adapters.js?v=20261225-oracle1'),
-      import('/pharmacy-vault.js?v=20261228-w17'),
+      import('/vault-adapters.js?v=20261229-w21'),
+      import('/pharmacy-vault.js?v=20261229-w21'),
       import('/relay/v1/qr.js'),
       import('/relay/v1/vault-crypto.js'),
     ]);
@@ -13918,34 +14097,57 @@ function printArt77MandateReceipt(vault) {
     return;
   }
   const sheet = el('article', 'patient-qr-sheet-card art77-receipt-sheet');
-  const brand = el('p', 'patient-qr-sheet-brand', 'Pharmasoins — Attestation interne RPRP (connexion directe / auto-hébergement)');
+  const brand = el('p', 'patient-qr-sheet-brand', 'Pharmasoins — Entente bilatérale de conformité (Loi 25 / LRSSS art. 77 / LCCJTI)');
   const title = el('h1', 'patient-qr-sheet-title', record.pharmacyName || vault?.meta?.pharmacy?.name || 'Pharmacie');
+  const cs = record.counterSignature || null;
   const statusLine = record.status === 'revoked'
-    ? `Statut : RÉVOQUÉ le ${record.revokedAt || '—'} (consignation initiale : ${record.acceptedAt || '—'})`
-    : `Statut : CONSIGNÉ électroniquement le ${record.acceptedAt || '—'} (aucun mandat art. 77 signé avec pharmasoins.ca)`;
+    ? `Statut : RÉVOQUÉE le ${record.revokedAt || '—'} (signature initiale : ${record.acceptedAt || '—'})`
+    : cs?.receiptId
+      ? `Statut : SIGNÉE BILATÉRALEMENT le ${record.acceptedAt || '—'} · Reçu serveur Pharmasoins : ${cs.receiptId} (${cs.countersignedAt || '—'})`
+      : `Statut : SIGNÉE ÉLECTRONIQUEMENT le ${record.acceptedAt || '—'} (contresignature électronique permanente Pharmasoins)`;
   const scopeLabels = [
+    record.scopes?.zeroKnowledgeRelay ? 'Relais QR en ligne zéro-connaissance (≤ 24 h) et accès à distance chiffré sur pharmasoins.ca (Montréal · ca-montreal-1)' : '',
     record.scopes?.hostedAi ? 'IA souveraine CQL Canada directe (direct.api.cql.ca, Colombie-Britannique, sans conservation) ou serveur auto-hébergé' : '',
-    record.scopes?.smsLink ? 'SMS direct strictement sans donnée patient (ou copie / code QR local)' : '',
-    record.scopes?.zeroKnowledgeRelay ? 'Relais zéro-connaissance <= 24 h / miroir chiffré facultatif' : '',
+    record.scopes?.smsLink ? 'SMS externe strictement sans donnée patient (ou copie / code QR local)' : '',
   ].filter(Boolean);
   const metaBox = el('div', 'art77-receipt-meta');
   metaBox.append(
     el('p', '', statusLine),
-    el('p', '', `Version canonique : ${record.version} · URL : https://pharmasoins.ca/contrat-art77`),
+    el('p', '', `Version canonique : ${record.version} · Conditions : ${record.termsVersion || '2026-12-04-v1'} · URL : https://pharmasoins.ca/contrat-art77`),
     el('p', 'art77-fingerprint', `Empreinte SHA-256 : ${record.sha256}`),
-    el('p', '', `Signataire (RPRP / pharmacien) : ${record.rprpName}${record.rprpTitle ? ` — ${record.rprpTitle}` : ''}${record.rprpEmail ? ` (${record.rprpEmail})` : ''}`),
-    el('p', '', `NEQ : ${record.neq || 'Non précisé'} · Adresse : ${vault?.profile?.address || vault?.meta?.pharmacy?.address || '—'}`),
-    el('p', '', 'Fournisseur (services hébergés pharmasoins.ca) : Mainteneur du projet libre Pharmasoins · confidentialite@pharmasoins.ca'),
-    el('p', '', `Services hébergés couverts : ${scopeLabels.length ? scopeLabels.join(' ; ') : 'Aucun'}`),
-    el('p', '', `Traçabilité poste / intervenant : ${record.actorName ? `${record.actorName} (${record.actorRole || ''}${record.actorLicense ? ` · OPQ ${record.actorLicense}` : ''})` : 'Création initiale'} · appareil ${record.deviceId || vault?.deviceId || '—'}`),
+    el('p', '', `Services autorisés : ${scopeLabels.length ? scopeLabels.join(' ; ') : 'Aucun'}`),
+    el('p', '', 'Base légale : Signature électronique bilatérale conforme à la LCCJTI (RLRQ, c. C-1.1, art. 39–40) et au C.c.Q. (art. 2827).'),
   );
-  const clausesHeading = el('h2', '', 'Clauses résumées applicables (v. ' + record.version + ')');
+  const sigGrid = el('div', 'art77-receipt-signatures');
+  const party1 = el('div', 'art77-receipt-sig-card');
+  party1.append(
+    el('h3', '', 'Partie 1 — Pharmacie (Propriétaire / RPRP)'),
+    el('p', '', `Pharmacie : ${record.pharmacyName || vault?.meta?.pharmacy?.name || '—'}`),
+    el('p', '', `Signataire : ${record.rprpName}${record.rprpTitle ? ` — ${record.rprpTitle}` : ''}`),
+    el('p', '', `Courriel : ${record.rprpEmail || '—'} · NEQ : ${record.neq || 'Non précisé'}`),
+    el('p', '', `Adresse : ${vault?.profile?.address || vault?.meta?.pharmacy?.address || '—'}`),
+    el('p', '', `Horodatage : ${record.acceptedAt || '—'}`),
+    el('p', '', `Traçabilité : ${record.actorName ? `${record.actorName} (${record.actorRole || ''}${record.actorLicense ? ` · OPQ ${record.actorLicense}` : ''})` : 'Création initiale'} · appareil ${record.deviceId || vault?.deviceId || '—'}`),
+  );
+  const party2 = el('div', 'art77-receipt-sig-card');
+  party2.append(
+    el('h3', '', 'Partie 2 — Pharmasoins (Contresignature)'),
+    el('p', '', `Opérateur : ${cs?.countersignedBy || 'Pharmasoins (pharmasoins.ca)'}`),
+    el('p', '', `Rôle : ${cs?.countersignerRole || 'Responsable de la protection des renseignements personnels (RPRP) — Pharmacien'}`),
+    el('p', '', `Contact : ${cs?.countersignerContact || 'confidentialite@pharmasoins.ca'}`),
+    el('p', '', `Juridiction : ${cs?.jurisdiction || 'Québec (Montréal · ca-montreal-1)'}`),
+    el('p', '', `Reçu serveur : ${cs?.receiptId || 'Contresignature permanente canonique (mode hors ligne)'}`),
+    el('p', '', `Contresigné le : ${cs?.countersignedAt || record.acceptedAt || '—'}`),
+    ...(cs?.serverSignature ? [el('p', 'art77-fingerprint', `Sceau HMAC-SHA256 : ${cs.serverSignature.slice(0, 32)}…`)] : []),
+  );
+  sigGrid.append(party1, party2);
+  const clausesHeading = el('h2', '', 'Clauses applicables (v. ' + record.version + ')');
   const clausesList = el('ol', 'art77-receipt-clauses');
   const canonicalLines = String(vaultModules?.ART77_MANDATE_CANONICAL_TEXT || '').split('\n').slice(2);
   for (const line of canonicalLines) {
     clausesList.append(el('li', '', line.replace(/^\d+\.\s*/, '')));
   }
-  sheet.append(brand, title, metaBox, clausesHeading, clausesList);
+  sheet.append(brand, title, metaBox, sigGrid, clausesHeading, clausesList);
   host.dataset.qrPrintFormat = 'letter';
   if (document.body?.dataset) document.body.dataset.qrPrintFormat = 'letter';
   host.replaceChildren(sheet);
@@ -14148,6 +14350,9 @@ async function renderRemoteVaultUi({ forceSessions = false } = {}) {
   }
   if (activePanel) activePanel.hidden = true;
   if (enrollPanel) enrollPanel.hidden = false;
+  const hasRelayConsent = Boolean(activeVault.hasComplianceConsent?.('zeroKnowledgeRelay'));
+  if ($('vault-remote-compliance-gate')) $('vault-remote-compliance-gate').hidden = hasRelayConsent;
+  if ($('vault-remote-start')) $('vault-remote-start').disabled = !hasRelayConsent;
   if ($('vault-remote-email') && !$('vault-remote-email').value && activeVault.meta?.pharmacy?.email) {
     $('vault-remote-email').value = activeVault.meta.pharmacy.email;
   }
@@ -14995,6 +15200,14 @@ async function initVaultGate() {
           onMutation: () => handleVaultMutation(),
         });
         await persistFolderMetaFromVault(vault);
+        if (acceptArt77 && typeof mods?.RemoteCloudAdapter?.signCompliance === 'function') {
+          const att = vault.buildComplianceAttestationPayload?.();
+          if (att) {
+            void mods.RemoteCloudAdapter.signCompliance(att)
+              .then((res) => (res?.ok && res.receipt ? vault.attachArt77CounterSignature(res.receipt) : null))
+              .catch(() => null);
+          }
+        }
         activeVault = vault;
         recordVaultUsageMilestone(isActiveVaultTestMode() ? 'test_mode_started' : 'vault_created');
         mods.setActiveVaultSession?.({
@@ -17635,6 +17848,89 @@ function bindDashboardOnce() {
   onClick('ai-art77-print-shortcut', () => {
     if (activeVault) printArt77MandateReceipt(activeVault);
   });
+  onClick('vault-art77-open-modal-btn', () => {
+    openComplianceSignDialog({ requiredScope: 'zeroKnowledgeRelay' });
+  });
+  onClick('posters-sign-compliance-btn', () => {
+    openComplianceSignDialog({ requiredScope: 'zeroKnowledgeRelay' });
+  });
+  onClick('settings-qr-sign-compliance-btn', () => {
+    openComplianceSignDialog({
+      requiredScope: 'zeroKnowledgeRelay',
+      onSigned: () => { void renderSettingsQrStudio(); },
+    });
+  });
+  onClick('vault-remote-sign-compliance-btn', () => {
+    openComplianceSignDialog({
+      requiredScope: 'zeroKnowledgeRelay',
+      onSigned: () => { void renderRemoteVaultUi(); },
+    });
+  });
+  onClick('byok-sms-sign-compliance-btn', () => {
+    openComplianceSignDialog({
+      requiredScope: 'smsLink',
+      onSigned: () => { renderSmsProviderGuide(selectedSmsProviderDraft || getByokState().smsProvider || 'none'); },
+    });
+  });
+  onClick('byok-telnyx-sign-compliance-btn', () => {
+    openComplianceSignDialog({
+      requiredScope: 'smsLink',
+      onSigned: () => { renderSmsProviderGuide('telnyx'); },
+    });
+  });
+  onClick('compliance-sign-close', () => {
+    pendingComplianceSignCallback = null;
+    showModal($('compliance-sign-dialog'), false);
+  });
+  onClick('compliance-sign-cancel', () => {
+    pendingComplianceSignCallback = null;
+    showModal($('compliance-sign-dialog'), false);
+  });
+  onClick('compliance-sign-submit', async () => {
+    if (!activeVault) return;
+    const en = isDashEn();
+    const pharmacyName = $('compliance-sign-pharmacy')?.value?.trim() ?? '';
+    const rprpName = $('compliance-sign-rprp-name')?.value?.trim() ?? '';
+    const rprpTitle = $('compliance-sign-rprp-title')?.value?.trim() ?? '';
+    const rprpEmail = $('compliance-sign-rprp-email')?.value?.trim() ?? '';
+    const neq = $('compliance-sign-neq')?.value?.trim() ?? '';
+    const scopes = {
+      zeroKnowledgeRelay: Boolean($('compliance-sign-scope-relay')?.checked),
+      hostedAi: Boolean($('compliance-sign-scope-ai')?.checked),
+      smsLink: Boolean($('compliance-sign-scope-sms')?.checked),
+    };
+    if (!$('compliance-sign-ack-terms')?.checked || !$('compliance-sign-ack-rprp')?.checked) {
+      return text('compliance-sign-status', en
+        ? 'Check both compliance confirmations before signing.'
+        : 'Cochez les deux confirmations de conformité avant de signer électroniquement.');
+    }
+    if ($('compliance-sign-submit')) $('compliance-sign-submit').disabled = true;
+    text('compliance-sign-status', en ? 'Recording bilateral signature…' : 'Enregistrement de la signature bilatérale…');
+    try {
+      const updated = await signComplianceBilateral({ pharmacyName, rprpName, rprpTitle, rprpEmail, neq, scopes });
+      const receiptPart = updated.record?.counterSignature?.receiptId
+        ? ` (reçu ${updated.record.counterSignature.receiptId})`
+        : '';
+      text('vault-art77-message', en
+        ? `Bilateral agreement (v. ${updated.currentVersion}) signed and logged${receiptPart}.`
+        : `Entente bilatérale (v. ${updated.currentVersion}) signée et consignée au journal d’audit${receiptPart}.`);
+      showModal($('compliance-sign-dialog'), false);
+      const cb = pendingComplianceSignCallback;
+      pendingComplianceSignCallback = null;
+      if (typeof cb === 'function') cb(updated);
+    } catch (err) {
+      const msgMap = {
+        'admin-required': 'Seul un administrateur (pharmacien propriétaire / RPRP) peut signer cette entente.',
+        'mandate-rprp-required': 'Indiquez le nom complet du pharmacien propriétaire / RPRP signataire.',
+        'mandate-email-invalid': 'Le courriel du RPRP saisi est invalide.',
+        'mandate-neq-invalid': 'Le NEQ doit contenir exactement 10 chiffres.',
+        'mandate-scope-required': 'Sélectionnez au moins un service couvert.',
+      };
+      text('compliance-sign-status', msgMap[err?.message] || 'Impossible d’enregistrer la signature bilatérale.');
+    } finally {
+      if ($('compliance-sign-submit')) $('compliance-sign-submit').disabled = false;
+    }
+  });
   onClick('vault-art77-accept-btn', async () => {
     if (!activeVault) return;
     const rprpName = $('vault-art77-rprp-name')?.value?.trim() ?? '';
@@ -17647,21 +17943,27 @@ function bindDashboardOnce() {
       zeroKnowledgeRelay: Boolean($('vault-art77-scope-relay')?.checked),
     };
     if (!$('vault-art77-ack')?.checked) {
-      return text('vault-art77-message', 'Cochez la confirmation d’autorité et de lecture du mandat avant de signer.');
+      return text('vault-art77-message', 'Cochez la confirmation d’autorité et de lecture de l’entente avant de signer.');
     }
+    if ($('vault-art77-accept-btn')) $('vault-art77-accept-btn').disabled = true;
     try {
-      const updated = await activeVault.acceptArt77Mandate({ rprpName, rprpTitle, rprpEmail, neq, scopes });
+      const updated = await signComplianceBilateral({ rprpName, rprpTitle, rprpEmail, neq, scopes });
       if ($('vault-art77-ack')) $('vault-art77-ack').checked = false;
-      renderVaultStaffAndAuditUi();
-      text('vault-art77-message', `Attestation RPRP (v. ${updated.currentVersion}) consignée au journal d’audit.`);
+      const receiptPart = updated.record?.counterSignature?.receiptId
+        ? ` · Reçu serveur ${updated.record.counterSignature.receiptId}`
+        : '';
+      text('vault-art77-message', `Entente bilatérale (v. ${updated.currentVersion}) signée et consignée au journal d’audit${receiptPart}.`);
     } catch (err) {
       const msgMap = {
+        'admin-required': 'Seul un administrateur (pharmacien propriétaire / RPRP) peut signer cette entente.',
         'mandate-rprp-required': 'Indiquez le nom du RPRP / pharmacien signataire.',
         'mandate-email-invalid': 'Le courriel du RPRP saisi est invalide.',
         'mandate-neq-invalid': 'Le NEQ doit contenir exactement 10 chiffres.',
-        'mandate-scope-required': 'Sélectionnez au moins un service hébergé couvert.',
+        'mandate-scope-required': 'Sélectionnez au moins un service couvert.',
       };
-      text('vault-art77-message', msgMap[err?.message] || 'Impossible d’enregistrer l’acceptation du mandat.');
+      text('vault-art77-message', msgMap[err?.message] || 'Impossible d’enregistrer l’acceptation de l’entente.');
+    } finally {
+      if ($('vault-art77-accept-btn')) $('vault-art77-accept-btn').disabled = false;
     }
   });
   onClick('vault-art77-print-btn', () => {
@@ -17679,9 +17981,12 @@ function bindDashboardOnce() {
       await activeVault.revokeArt77Mandate({ reason: 'Révocation depuis Paramètres' });
       if ($('vault-art77-ack')) $('vault-art77-ack').checked = false;
       renderVaultStaffAndAuditUi();
-      text('vault-art77-message', 'Attestation révoquée — les archives antérieures demeurent au journal d’audit.');
+      void renderRemoteVaultUi();
+      void renderSettingsQrStudio();
+      syncByokSettingsUi();
+      text('vault-art77-message', 'Entente révoquée — le relais QR en ligne, l’accès à distance et les comptes externes sont verrouillés ; les archives antérieures demeurent au journal d’audit.');
     } catch {
-      text('vault-art77-message', 'Impossible de révoquer ce mandat.');
+      text('vault-art77-message', 'Impossible de révoquer cette entente.');
     }
   });
   for (const [elId, field] of [
@@ -17937,6 +18242,13 @@ function bindDashboardOnce() {
 
   onClick('vault-remote-start', async () => {
     if (!activeVault) return;
+    if (!activeVault.hasComplianceConsent?.('zeroKnowledgeRelay')) {
+      openComplianceSignDialog({
+        requiredScope: 'zeroKnowledgeRelay',
+        onSigned: () => { void renderRemoteVaultUi(); },
+      });
+      return text('vault-settings-message', 'Signez d’abord l’entente bilatérale de conformité (Loi 25 / art. 77) avant d’activer l’accès à distance.');
+    }
     let cleanEmail = '';
     try {
       cleanEmail = activeVault.crypto.normalizeRemoteEmail($('vault-remote-email')?.value ?? '');
@@ -18014,6 +18326,11 @@ function bindDashboardOnce() {
       }
       const authSalt = activeVault.crypto.generateRemoteAuthSalt();
       const clientAuthKey = await activeVault.crypto.deriveRemoteAuthKey({ email, passphrase: password, authSalt });
+      const complianceAttestation = activeVault.buildComplianceAttestationPayload?.();
+      if (!complianceAttestation || !activeVault.hasComplianceConsent?.('zeroKnowledgeRelay')) {
+        openComplianceSignDialog({ requiredScope: 'zeroKnowledgeRelay' });
+        return text('vault-settings-message', 'Signez d’abord l’entente bilatérale de conformité (Loi 25 / art. 77).');
+      }
       const res = await remoteJsonFetch('/enroll/complete', {
         email,
         code,
@@ -18021,11 +18338,17 @@ function bindDashboardOnce() {
         authSalt,
         clientAuthKey,
         meta: activeVault.meta,
+        complianceAttestation,
       }, { syncToken: await Promise.resolve(activeVault.getRemoteSyncToken?.()).catch(() => '') });
       if (!res.ok || !res.data?.syncToken) {
         return text('vault-settings-message', res.data?.code === 'code-invalid'
           ? 'Code de vérification invalide ou expiré.'
-          : 'Impossible d’activer l’accès à distance.');
+          : res.data?.code === 'compliance-agreement-required'
+            ? 'Signature bilatérale de conformité requise par le serveur avant l’activation.'
+            : 'Impossible d’activer l’accès à distance.');
+      }
+      if (res.data?.complianceReceipt) {
+        await activeVault.attachArt77CounterSignature(res.data.complianceReceipt).catch(() => null);
       }
       await activeVault.configureRemoteSync({ enabled: true, email, syncToken: res.data.syncToken });
       await maybeAttachHybridMirror(activeVault);
@@ -19300,6 +19623,13 @@ function bindDashboardOnce() {
         ? 'Endpoint refused: use the default CQL endpoint or enable “Use another address”.'
         : 'Adresse refusée : utilisez l’adresse CQL par défaut ou activez « Utiliser une autre adresse ».');
     }
+    if (enabled && activeVault && !activeVault.locked && activeVault.hasComplianceConsent && !activeVault.hasComplianceConsent('hostedAi')) {
+      setStatusTone('byok-cql-status', 'error');
+      openComplianceSignDialog({ requiredScope: 'hostedAi' });
+      return text('byok-cql-status', isDashEn()
+        ? 'Sign the pharmacy bilateral compliance agreement (Law 25 / art. 77) before enabling direct CQL Canada AI.'
+        : 'Signez d’abord l’entente bilatérale de conformité de la pharmacie (Loi 25 / art. 77) avant d’activer l’IA directe CQL Canada.');
+    }
     if (enabled && !dpaSigned) {
       $('byok-cql-dpa-wrap')?.classList?.add?.('is-attention');
       $('byok-cql-dpa-signed')?.focus?.();
@@ -19474,8 +19804,21 @@ function bindDashboardOnce() {
         return text('byok-sms-status', 'Adresse du service local invalide.');
       }
     }
+    if (provider !== 'none' && provider !== 'webhook') {
+      if (activeVault && !activeVault.locked && activeVault.hasComplianceConsent && !activeVault.hasComplianceConsent('smsLink')) {
+        openComplianceSignDialog({ requiredScope: 'smsLink' });
+        return text('byok-sms-status', 'Signez d’abord l’entente bilatérale de conformité (Loi 25 / art. 77) avec la portée SMS.');
+      }
+      if (!$('byok-sms-dpa-ack')?.checked) {
+        $('byok-sms-dpa-wrap')?.classList?.add?.('is-attention');
+        $('byok-sms-dpa-ack')?.focus?.();
+        return text('byok-sms-status', 'Cochez la confirmation d’entente de confidentialité et d’envoi SMS sans donnée patient avant d’enregistrer.');
+      }
+      $('byok-sms-dpa-wrap')?.classList?.remove?.('is-attention');
+    }
     await persistByokPatch({
       smsProvider: provider,
+      smsDpaSigned: provider !== 'none' && provider !== 'webhook' ? Boolean($('byok-sms-dpa-ack')?.checked) : false,
       telnyxEnabled: false,
       smsUsername,
       smsApiKey,
@@ -19520,11 +19863,22 @@ function bindDashboardOnce() {
     const enabled = Boolean($('byok-telnyx-enabled')?.checked);
     const key = String($('byok-telnyx-key')?.value ?? '').trim();
     const from = String($('byok-telnyx-from')?.value ?? '').trim();
+    if (enabled && activeVault && !activeVault.locked && activeVault.hasComplianceConsent && !activeVault.hasComplianceConsent('smsLink')) {
+      openComplianceSignDialog({ requiredScope: 'smsLink' });
+      return text('byok-telnyx-status', 'Signez d’abord l’entente bilatérale de conformité (Loi 25 / art. 77) avec la portée SMS.');
+    }
+    if (enabled && !$('byok-telnyx-dpa-ack')?.checked) {
+      $('byok-telnyx-dpa-wrap')?.classList?.add?.('is-attention');
+      $('byok-telnyx-dpa-ack')?.focus?.();
+      return text('byok-telnyx-status', 'Cochez la confirmation DPA Telnyx / résidence Canada / zéro donnée patient avant d’activer.');
+    }
+    $('byok-telnyx-dpa-wrap')?.classList?.remove?.('is-attention');
     if (enabled && (!key || !from)) {
       return text('byok-telnyx-status', 'Clé d’accès Telnyx et numéro canadien requis.');
     }
     await persistByokPatch({
       smsProvider: enabled ? 'telnyx' : 'none',
+      smsDpaSigned: enabled ? Boolean($('byok-telnyx-dpa-ack')?.checked) : false,
       telnyxEnabled: enabled,
       telnyxApiKey: key,
       telnyxFromNumber: from,

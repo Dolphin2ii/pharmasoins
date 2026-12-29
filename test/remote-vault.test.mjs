@@ -21,6 +21,26 @@ import {
   VAULT_ACTIVE_SESSION_KEY,
 } from '../site/vault-adapters.js';
 import { PharmacyVault } from '../site/pharmacy-vault.js';
+import { ART77_MANDATE_SHA256, ART77_MANDATE_VERSION } from '../clinical/shared/privacy-governance.mjs';
+
+function signedComplianceAttestation(vaultId, overrides = {}) {
+  return {
+    vaultId,
+    version: ART77_MANDATE_VERSION,
+    sha256: ART77_MANDATE_SHA256,
+    termsVersion: '2026-12-04-v1',
+    accepted: true,
+    declaredAuthority: true,
+    pharmacyName: 'Pharmacie Test Conformité',
+    rprpName: 'Dre Jeanne RPRP',
+    rprpTitle: 'Pharmacienne propriétaire / RPRP',
+    rprpEmail: 'rprp@pharmacie.example',
+    neq: '1234567890',
+    scopes: { hostedAi: true, smsLink: true, zeroKnowledgeRelay: true },
+    acceptedAt: new Date().toISOString(),
+    ...overrides,
+  };
+}
 import {
   createMemoryRemoteVaultStore,
   createFsRemoteVaultStore,
@@ -303,6 +323,7 @@ test('remote-vault-core enforces zero-knowledge, security guards, lockout, and F
           authSalt,
           clientAuthKey,
           meta: vault.meta,
+          complianceAttestation: signedComplianceAttestation(vault.meta.vaultId),
         }),
       });
       const completeJson = await completeRes.json();
@@ -588,6 +609,7 @@ test('remote-vault never leaks dev codes off-loopback, does not enumerate emails
       authSalt,
       clientAuthKey,
       meta: created.meta,
+      complianceAttestation: signedComplianceAttestation(vaultId),
     }),
   });
   assert.equal(complete.status, 200);
@@ -820,7 +842,13 @@ test('public-inbox enforces zero-knowledge PoP auth, origin/rate guards, validat
     const regSessRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/session`, {
       method: 'POST',
       headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.12' },
-      body: JSON.stringify({ vaultId, pk, challengeId: regChal.challengeId, proof: regProof }),
+      body: JSON.stringify({
+        vaultId,
+        pk,
+        challengeId: regChal.challengeId,
+        proof: regProof,
+        complianceAttestation: signedComplianceAttestation(vaultId),
+      }),
     }), envWithDb, { store: fsStore });
     assert.equal(regSessRes.status, 200);
 
@@ -1030,7 +1058,13 @@ test('public-inbox status channel stores an opaque patient status and authorizes
   const regSess = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/session`, {
     method: 'POST',
     headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.19' },
-    body: JSON.stringify({ vaultId, pk, challengeId: regChal.challengeId, proof: regProof }),
+    body: JSON.stringify({
+      vaultId,
+      pk,
+      challengeId: regChal.challengeId,
+      proof: regProof,
+      complianceAttestation: signedComplianceAttestation(vaultId),
+    }),
   }), env, { store });
   assert.equal(regSess.status, 200);
 
@@ -1081,7 +1115,13 @@ test('public-inbox status channel stores an opaque patient status and authorizes
   const sessRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/session`, {
     method: 'POST',
     headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.22' },
-    body: JSON.stringify({ vaultId, pk, challengeId: chal.challengeId, proof }),
+    body: JSON.stringify({
+      vaultId,
+      pk,
+      challengeId: chal.challengeId,
+      proof,
+      complianceAttestation: signedComplianceAttestation(vaultId),
+    }),
   }), env, { store });
   assert.equal(sessRes.status, 200);
   const { token } = await sessRes.json();
@@ -1163,7 +1203,13 @@ test('public-inbox accepts a photo-sized envelope above the old 64 KB body cap',
   assert.equal((await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/session`, {
     method: 'POST',
     headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.29' },
-    body: JSON.stringify({ vaultId, pk, challengeId: regChal.challengeId, proof: regProof }),
+    body: JSON.stringify({
+      vaultId,
+      pk,
+      challengeId: regChal.challengeId,
+      proof: regProof,
+      complianceAttestation: signedComplianceAttestation(vaultId),
+    }),
   }), env, { store })).status, 200);
   const photoDataUrl = `data:image/jpeg;base64,${'A'.repeat(180_000)}`;
   const envelope = await vaultCrypto.sealInboxSubmission(pubJwk, vaultId, {
@@ -1682,7 +1728,13 @@ test('public-inbox/socket-ticket requires session auth, advertises socket honest
   const { token } = await (await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/session`, {
     method: 'POST',
     headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.50' },
-    body: JSON.stringify({ vaultId, pk, challengeId: chal.challengeId, proof }),
+    body: JSON.stringify({
+      vaultId,
+      pk,
+      challengeId: chal.challengeId,
+      proof,
+      complianceAttestation: signedComplianceAttestation(vaultId),
+    }),
   }), env, { store })).json();
 
   const ticketRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/socket-ticket`, {
@@ -1747,7 +1799,13 @@ test('public-inbox status relay streams encrypted 6-step progression and interve
   const { token } = await (await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/session`, {
     method: 'POST',
     headers: { origin: publicOrigin, 'content-type': 'application/json' },
-    body: JSON.stringify({ vaultId, pk, challengeId: chal.challengeId, proof }),
+    body: JSON.stringify({
+      vaultId,
+      pk,
+      challengeId: chal.challengeId,
+      proof,
+      complianceAttestation: signedComplianceAttestation(vaultId),
+    }),
   }), env, { store })).json();
 
   const envelope = await vaultCrypto.sealInboxSubmission(pubJwk, vaultId, {
@@ -2079,6 +2137,7 @@ test('D1 remote vault optimizes /manifest aggregate SQL, /events LIKE prefix, 12
       pk,
       challengeId: chal.challengeId,
       proof: await vaultCrypto.computePublicInboxProof(privJwk, vaultId, pk, chal.challengeId, chal.serverEpk),
+      complianceAttestation: signedComplianceAttestation(vaultId),
     }),
   }), envWithD1Rl, { store: memStore });
   const sessJson = await sessRes.json();
@@ -2206,7 +2265,15 @@ test('0004_remote_access_hardening D1 store revokes all remote sessions & truste
   const complete = await (await jar(`${publicOrigin}/api/remote-vault/enroll/complete`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email, code: enrollCode, vaultId, authSalt: authSalt1, clientAuthKey: authKey1, meta: created.meta }),
+    body: JSON.stringify({
+      email,
+      code: enrollCode,
+      vaultId,
+      authSalt: authSalt1,
+      clientAuthKey: authKey1,
+      meta: created.meta,
+      complianceAttestation: signedComplianceAttestation(vaultId),
+    }),
   })).json();
   const syncToken1 = complete.syncToken;
 
@@ -2302,4 +2369,131 @@ test('0004_remote_access_hardening D1 store revokes all remote sessions & truste
   assert.equal(rotRes.status, 200);
   assert.equal((await remoteBrowser(`${publicOrigin}/api/remote-vault/meta`)).status, 401);
   assert.equal((await store.countTrustedDevicesForVault(vaultId)), 0);
+});
+
+test('bilateral compliance agreement (/compliance/sign, /compliance/status) gates /enroll/complete and /public-inbox/session', async () => {
+  resetPagesRateLimits();
+  const store = createMemoryRemoteVaultStore();
+  const publicOrigin = 'https://pharmasoins.ca';
+  const env = {
+    PUBLIC_ORIGIN: publicOrigin,
+    REMOTE_VAULT_PEPPER: 'b'.repeat(64),
+    CONSULTATION_PHARMACY_MODE: 'isolated-fixtures',
+    REMOTE_VAULT_ALLOW_DEV_CODE: 'true',
+    NODE_ENV: 'development',
+  };
+
+  const created = await vaultCrypto.createVaultMeta({
+    pharmacy: { name: 'Pharmacie Conformité Gate' },
+    passphrase: 'StrongPassphrase2026!',
+    iterations: 310_000,
+  });
+  const vaultId = created.meta.vaultId;
+  const pk = vaultCrypto.encodePublicKeyCompact(created.meta.inboxIdentity.publicJwk);
+  const privJwk = created.inboxPrivateJwk;
+
+  const statusBefore = await (await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/compliance/status?vaultId=${vaultId}`), env, { store })).json();
+  assert.equal(statusBefore.ok, true);
+  assert.equal(statusBefore.signed, false);
+  assert.equal(statusBefore.currentVersion, ART77_MANDATE_VERSION);
+
+  const chal1 = await (await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/challenge`, {
+    method: 'POST',
+    headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.90' },
+    body: JSON.stringify({ vaultId, pk }),
+  }), env, { store })).json();
+  const proof1 = await vaultCrypto.computePublicInboxProof(privJwk, vaultId, pk, chal1.challengeId, chal1.serverEpk);
+  const blockedSess = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/session`, {
+    method: 'POST',
+    headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.90' },
+    body: JSON.stringify({ vaultId, pk, challengeId: chal1.challengeId, proof: proof1 }),
+  }), env, { store });
+  assert.equal(blockedSess.status, 403);
+  assert.equal((await blockedSess.json()).code, 'compliance-agreement-required');
+
+  const staleRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/compliance/sign`, {
+    method: 'POST',
+    headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.90' },
+    body: JSON.stringify(signedComplianceAttestation(vaultId, { version: '2026-12-24-v2' })),
+  }), env, { store });
+  assert.equal(staleRes.status, 400);
+  assert.equal((await staleRes.json()).code, 'compliance-version-stale');
+
+  const unacceptedRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/compliance/sign`, {
+    method: 'POST',
+    headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.90' },
+    body: JSON.stringify(signedComplianceAttestation(vaultId, { accepted: false })),
+  }), env, { store });
+  assert.equal(unacceptedRes.status, 400);
+  assert.equal((await unacceptedRes.json()).code, 'compliance-acceptance-required');
+
+  const signRes = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/compliance/sign`, {
+    method: 'POST',
+    headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.90' },
+    body: JSON.stringify(signedComplianceAttestation(vaultId)),
+  }), env, { store });
+  assert.equal(signRes.status, 200);
+  const signJson = await signRes.json();
+  assert.equal(signJson.ok, true);
+  assert.match(signJson.receipt.receiptId, /^ps-art77-[a-f0-9]{16}$/);
+  assert.match(signJson.receipt.serverSignature, /^[a-f0-9]{64}$/);
+  assert.equal(signJson.receipt.countersignedBy, 'Pharmasoins (pharmasoins.ca)');
+
+  const statusAfter = await (await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/compliance/status?vaultId=${vaultId}`), env, { store })).json();
+  assert.equal(statusAfter.signed, true);
+  assert.equal(statusAfter.receiptId, signJson.receipt.receiptId);
+  assert.equal('rprpEmail' in statusAfter, false);
+  assert.equal('rprpName' in statusAfter, false);
+
+  const chal2 = await (await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/challenge`, {
+    method: 'POST',
+    headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.90' },
+    body: JSON.stringify({ vaultId, pk }),
+  }), env, { store })).json();
+  const proof2 = await vaultCrypto.computePublicInboxProof(privJwk, vaultId, pk, chal2.challengeId, chal2.serverEpk);
+  const allowedSess = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/session`, {
+    method: 'POST',
+    headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.90' },
+    body: JSON.stringify({ vaultId, pk, challengeId: chal2.challengeId, proof: proof2 }),
+  }), env, { store });
+  assert.equal(allowedSess.status, 200);
+  const allowedJson = await allowedSess.json();
+  assert.equal(allowedJson.ok, true);
+  assert.equal(allowedJson.complianceReceipt.receiptId, signJson.receipt.receiptId);
+
+  const created2 = await vaultCrypto.createVaultMeta({
+    pharmacy: { name: 'Pharmacie Non Signée' },
+    passphrase: 'StrongPassphrase2026!',
+    iterations: 310_000,
+  });
+  const unsignedVaultId = created2.meta.vaultId;
+  const loopback = 'http://127.0.0.1:8796';
+  const start2 = await handleRemoteVaultRequest(new Request(`${loopback}/api/remote-vault/enroll/start`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'unsigned@pharmacie.example', vaultId: unsignedVaultId }),
+  }), env, { store });
+  assert.equal(start2.status, 200);
+  const { devCode } = await start2.json();
+  const authSalt2 = vaultCrypto.generateRemoteAuthSalt();
+  const authKey2b = await vaultCrypto.deriveRemoteAuthKey({
+    email: 'unsigned@pharmacie.example',
+    passphrase: 'StrongPassphrase2026!',
+    authSalt: authSalt2,
+    iterations: 310_000,
+  });
+  const blockedEnroll = await handleRemoteVaultRequest(new Request(`${loopback}/api/remote-vault/enroll/complete`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      email: 'unsigned@pharmacie.example',
+      code: devCode,
+      vaultId: unsignedVaultId,
+      authSalt: authSalt2,
+      clientAuthKey: authKey2b,
+      meta: created2.meta,
+    }),
+  }), env, { store });
+  assert.equal(blockedEnroll.status, 403);
+  assert.equal((await blockedEnroll.json()).code, 'compliance-agreement-required');
 });

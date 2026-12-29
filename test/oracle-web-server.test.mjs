@@ -8,6 +8,7 @@ import path from 'node:path';
 
 import { createSqliteD1Adapter, createLocalBlobBucket } from '../deploy/oracle-vps/sqlite-d1-adapter.mjs';
 import { createPharmasoinsWebServer } from '../deploy/oracle-vps/web-server.mjs';
+import { ART77_MANDATE_SHA256, ART77_MANDATE_VERSION } from '../clinical/shared/privacy-governance.mjs';
 import { takeDurableRateLimits } from '../cloudflare/worker/pages-guard.mjs';
 import * as vaultCrypto from '../clinical/shared/vault-crypto.mjs';
 import { PharmacyVault } from '../site/pharmacy-vault.js';
@@ -230,6 +231,33 @@ test('Oracle VPS web server handles remote-vault + instant in-process WS push, l
     });
     const vaultId = created.meta.vaultId;
     const compactPk = vaultCrypto.encodePublicKeyCompact(created.meta.inboxIdentity.publicJwk);
+
+    // 5a. Bilateral compliance sign gate: /compliance/sign returns HMAC-countersigned receipt
+    const signRes = await fetch(`${base}/api/remote-vault/compliance/sign`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'https://pharmasoins.ca',
+        'x-forwarded-host': 'pharmasoins.ca',
+        'x-forwarded-proto': 'https',
+      },
+      body: JSON.stringify({
+        vaultId,
+        version: ART77_MANDATE_VERSION,
+        sha256: ART77_MANDATE_SHA256,
+        accepted: true,
+        declaredAuthority: true,
+        pharmacyName: 'Pharmacie Souveraine',
+        rprpName: 'Dre Claire Souveraine',
+        rprpTitle: 'Pharmacienne propriétaire / RPRP',
+        scopes: { hostedAi: true, smsLink: true, zeroKnowledgeRelay: true },
+      }),
+    });
+    assert.equal(signRes.status, 200);
+    const signJson = await signRes.json();
+    assert.equal(signJson.ok, true);
+    assert.match(signJson.receipt?.receiptId ?? '', /^ps-art77-[a-f0-9]{16}$/);
+    assert.match(signJson.receipt?.serverSignature ?? '', /^[a-f0-9]{64}$/);
 
     const chal = await (await fetch(`${base}/api/remote-vault/public-inbox/challenge`, {
       method: 'POST',

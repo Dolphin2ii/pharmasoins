@@ -23,10 +23,17 @@ import {
   takeRateLimit,
 } from './pages-guard.mjs';
 import { USAGE_METRICS, recordUsageActor, recordUsageCount } from './usage-metrics.mjs';
+import {
+  ART77_MANDATE_SHA256,
+  ART77_MANDATE_VERSION,
+  COMPLIANCE_TERMS_VERSION,
+  PHARMASOINS_COUNTERSIGNER,
+} from '../../clinical/shared/privacy-governance.mjs';
 
 const VAULT_ID_RE = /^[a-f0-9]{32}$/;
 const PUBLIC_MAILBOX_RE = /^pub-[a-f0-9]{32}$/;
 const PUBLIC_CHAL_RE = /^[a-f0-9]{16,64}$/;
+const COMPLIANCE_RECEIPT_ID_RE = /^ps-art77-[a-f0-9]{16}$/;
 const MONTH_DIR_RE = /^\d{4}-\d{2}$/;
 const SAFE_FILE_RE = /^[A-Za-z0-9._-]+\.(?:enc|json)$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -199,6 +206,136 @@ function normalizeEmail(raw) {
   const clean = String(raw ?? '').trim().toLowerCase();
   if (!clean || clean.length > 254 || !EMAIL_RE.test(clean)) return '';
   return clean;
+}
+
+function cleanComplianceStr(raw, max = 160) {
+  return String(raw ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+function parseStoredComplianceReceipt(row) {
+  if (!row?.payload) return null;
+  try {
+    const parsed = JSON.parse(row.payload);
+    if (!isPlainObject(parsed)) return null;
+    if (parsed.version !== ART77_MANDATE_VERSION || parsed.sha256 !== ART77_MANDATE_SHA256) return null;
+    if (!COMPLIANCE_RECEIPT_ID_RE.test(String(parsed.receiptId ?? ''))) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+async function validateAndBuildComplianceReceipt(input, { vaultId, pepper, now, requireRelayScope = false }) {
+  if (!isPlainObject(input)) return { ok: false, code: 'compliance-agreement-required' };
+  const version = cleanComplianceStr(input.version, 40);
+  const sha256 = cleanComplianceStr(input.sha256, 80);
+  if (version !== ART77_MANDATE_VERSION || sha256 !== ART77_MANDATE_SHA256) {
+    return { ok: false, code: 'compliance-version-stale' };
+  }
+  if (input.accepted !== true || input.declaredAuthority !== true) {
+    return { ok: false, code: 'compliance-acceptance-required' };
+  }
+  const rprpName = cleanComplianceStr(input.rprpName, 160);
+  if (!rprpName) return { ok: false, code: 'compliance-rprp-required' };
+  const rprpTitle = cleanComplianceStr(input.rprpTitle, 120) || 'Pharmacien propriétaire / RPRP';
+  const rawEmail = cleanComplianceStr(input.rprpEmail, 254);
+  const rprpEmail = rawEmail ? normalizeEmail(rawEmail) : '';
+  if (rawEmail && !rprpEmail) return { ok: false, code: 'compliance-email-invalid' };
+  const rawNeq = cleanComplianceStr(input.neq, 20).replace(/\s+/g, '');
+  if (rawNeq && !/^\d{10}$/.test(rawNeq)) return { ok: false, code: 'compliance-neq-invalid' };
+  const pharmacyName = cleanComplianceStr(input.pharmacyName, 160);
+  const rawScopes = isPlainObject(input.scopes) ? input.scopes : {};
+  const scopes = {
+    hostedAi: Boolean(rawScopes.hostedAi),
+    smsLink: Boolean(rawScopes.smsLink),
+    zeroKnowledgeRelay: Boolean(rawScopes.zeroKnowledgeRelay),
+  };
+  if (!scopes.hostedAi && !scopes.smsLink && !scopes.zeroKnowledgeRelay) {
+    return { ok: false, code: 'compliance-scope-required' };
+  }
+  if (requireRelayScope && !scopes.zeroKnowledgeRelay) {
+    return { ok: false, code: 'compliance-relay-scope-required' };
+  }
+  const termsVer = cleanComplianceStr(input.termsVersion, 40) || COMPLIANCE_TERMS_VERSION;
+  const acceptedAt = cleanComplianceStr(input.acceptedAt, 40) || new Date(now).toISOString();
+  const countersignedAt = new Date(now).toISOString();
+  const receiptId = `ps-art77-${hex(randomBytes(8))}`;
+  const sigPayload = [
+    receiptId,
+    vaultId,
+    version,
+    sha256,
+    termsVer,
+    rprpName,
+    acceptedAt,
+    countersignedAt,
+    JSON.stringify(scopes),
+  ].join('|');
+  const serverSignature = pepper
+    ? await hmacSha256Hex(pepper, `compliance-receipt|${sigPayload}`)
+    : await sha256Hex(`compliance-receipt|${sigPayload}`);
+  return {
+    ok: true,
+    receipt: {
+      receiptId,
+      vaultId,
+      version,
+      sha256,
+      termsVersion: termsVer,
+      pharmacyName,
+      rprpName,
+      rprpTitle,
+      rprpEmail,
+      neq: rawNeq,
+      scopes,
+      acceptedAt,
+      countersignedAt,
+      countersignedBy: PHARMASOINS_COUNTERSIGNER.party,
+      countersignerRole: PHARMASOINS_COUNTERSIGNER.roleFr,
+      countersignerContact: PHARMASOINS_COUNTERSIGNER.contact,
+      jurisdiction: PHARMASOINS_COUNTERSIGNER.jurisdiction,
+      legalBasis: PHARMASOINS_COUNTERSIGNER.legalBasisFr,
+      serverSignature,
+    },
+  };
+}
+
+async function persistComplianceReceipt(store, vaultId, receipt, now) {
+  const payloadText = JSON.stringify(receipt);
+  await store.putBlob({
+    vaultId,
+    blobKey: 'compliance:current',
+    kind: 'compliance_receipt',
+    payloadText,
+    updatedAt: now,
+  });
+  await store.putBlob({
+    vaultId,
+    blobKey: `compliance:hist:${receipt.receiptId}`,
+    kind: 'compliance_history',
+    payloadText,
+    updatedAt: now,
+  });
+}
+
+async function ensureRelayCompliance(store, { vaultId, attestation, pepper, now }) {
+  const existingRow = await store.getBlob({ vaultId, blobKey: 'compliance:current' });
+  const existing = parseStoredComplianceReceipt(existingRow);
+  if (existing && existing.scopes?.zeroKnowledgeRelay) {
+    return { ok: true, receipt: existing, created: false };
+  }
+  if (!attestation) {
+    return { ok: false, code: 'compliance-agreement-required' };
+  }
+  const built = await validateAndBuildComplianceReceipt(attestation, {
+    vaultId,
+    pepper,
+    now,
+    requireRelayScope: true,
+  });
+  if (!built.ok) return built;
+  await persistComplianceReceipt(store, vaultId, built.receipt, now);
+  return { ok: true, receipt: built.receipt, created: true };
 }
 
 function isPlainObject(value) {
@@ -734,6 +871,14 @@ export function createFsRemoteVaultStore(dir, deps = {}) {
     }
     if (blobKey === 'pubreg') {
       return path.join(vaultDir, 'pubreg.json');
+    }
+    if (blobKey === 'compliance:current') {
+      return path.join(vaultDir, 'compliance-current.json');
+    }
+    if (blobKey.startsWith('compliance:hist:')) {
+      const id = blobKey.slice('compliance:hist:'.length);
+      if (!COMPLIANCE_RECEIPT_ID_RE.test(id)) throw new Error('blob-key-invalid');
+      return path.join(vaultDir, 'compliance-history', `${id}.json`);
     }
     throw new Error('blob-key-invalid');
   };
@@ -1463,6 +1608,48 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
   const ip = clientIpFromRequest(request);
   const now = Date.now();
 
+  if (sub === '/compliance/status' && method === 'GET') {
+    const vaultId = String(url.searchParams.get('vaultId') ?? '').trim();
+    if (!VAULT_ID_RE.test(vaultId)) return jsonError(400, 'vault-id-invalid');
+    const row = await store.getBlob({ vaultId, blobKey: 'compliance:current' });
+    const receipt = parseStoredComplianceReceipt(row);
+    return apiJson(200, {
+      ok: true,
+      signed: Boolean(receipt),
+      currentVersion: ART77_MANDATE_VERSION,
+      currentSha256: ART77_MANDATE_SHA256,
+      ...(receipt ? {
+        receiptId: receipt.receiptId,
+        countersignedAt: receipt.countersignedAt,
+        countersignedBy: receipt.countersignedBy,
+        scopes: receipt.scopes,
+      } : {}),
+    });
+  }
+
+  if (sub === '/compliance/sign' && method === 'POST') {
+    if (!loopback && reqOrigin !== allowedOrigin) {
+      return jsonError(403, 'origin-refused');
+    }
+    const ipLimit = await takeDurableRateLimit(env, 'remote-vault-compliance-sign-ip', ip, { limit: 30, windowMs: 15 * 60_000, now });
+    if (!ipLimit.allowed) return jsonError(429, 'rate-limited', { retryAfterSec: ipLimit.retryAfterSec });
+    let body;
+    try { ({ data: body } = await readBoundedJsonWithSize(request, MAX_SMALL_BODY)); } catch (err) {
+      return jsonError(err?.message === 'body-too-large' ? 413 : 400, err?.message || 'body-invalid');
+    }
+    const vaultId = String(body?.vaultId ?? '').trim();
+    if (!VAULT_ID_RE.test(vaultId)) return jsonError(400, 'vault-id-invalid');
+    const built = await validateAndBuildComplianceReceipt(body, { vaultId, pepper, now });
+    if (!built.ok) {
+      return jsonError(400, built.code, {
+        requiredVersion: ART77_MANDATE_VERSION,
+        requiredSha256: ART77_MANDATE_SHA256,
+      });
+    }
+    await persistComplianceReceipt(store, vaultId, built.receipt, now);
+    return apiJson(200, { ok: true, receipt: built.receipt });
+  }
+
   if (sub === '/public-inbox' || sub.startsWith('/public-inbox/')) {
     if ((method === 'POST' || method === 'DELETE') && !loopback && reqOrigin !== allowedOrigin) {
       return jsonError(403, 'origin-refused');
@@ -1714,11 +1901,25 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
       const row = await store.getBlob({ vaultId: pkInfo.mailboxId, blobKey: chalKey });
       await store.deleteBlob({ vaultId: pkInfo.mailboxId, blobKey: chalKey });
       if (!row?.payload) return jsonError(401, 'proof-invalid');
-      let stored = null;
-      try { stored = JSON.parse(row.payload); } catch { stored = null; }
+      const stored = (() => {
+        try { return JSON.parse(row.payload); } catch { return null; }
+      })();
       if (!stored || Number(stored.expiresAt ?? 0) <= now
           || !constantTimeEqual(proof, String(stored.expectedProof ?? ''))) {
         return jsonError(401, 'proof-invalid');
+      }
+
+      const compliance = await ensureRelayCompliance(store, {
+        vaultId,
+        attestation: body?.complianceAttestation,
+        pepper,
+        now,
+      });
+      if (!compliance.ok) {
+        return jsonError(403, compliance.code, {
+          requiredVersion: ART77_MANDATE_VERSION,
+          requiredSha256: ART77_MANDATE_SHA256,
+        });
       }
 
       const token = hex(randomBytes(32));
@@ -1738,12 +1939,13 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
           keyId: pkInfo.keyId,
           lastAuthAt: now,
           expiresAt: now + PUBLIC_MAILBOX_ACTIVE_TTL_MS,
+          complianceReceiptId: compliance.receipt.receiptId,
         }),
         updatedAt: now,
       });
       await recordUsageActor(env, USAGE_METRICS.PHARMACY_ACTIVE, pkInfo.mailboxId, { now, waitUntil });
       maybeScheduleStorePrune(store, now, waitUntil);
-      return apiJson(200, { ok: true, token, expiresAt });
+      return apiJson(200, { ok: true, token, expiresAt, complianceReceipt: compliance.receipt });
     }
 
     if (sub === '/public-inbox/socket-ticket' && method === 'POST') {
@@ -2015,6 +2217,19 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
     const metaErr = validateRemoteMeta(body?.meta, vaultId);
     if (metaErr) return jsonError(400, metaErr);
 
+    const compliance = await ensureRelayCompliance(store, {
+      vaultId,
+      attestation: body?.complianceAttestation,
+      pepper,
+      now,
+    });
+    if (!compliance.ok) {
+      return jsonError(403, compliance.code, {
+        requiredVersion: ART77_MANDATE_VERSION,
+        requiredSha256: ART77_MANDATE_SHA256,
+      });
+    }
+
     const emailHash = await hashEmail(pepper, email);
     const existing = await store.getAccountByEmailHash(emailHash);
     if (existing && existing.vaultId !== vaultId) return jsonError(400, 'code-invalid');
@@ -2070,7 +2285,7 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
       else await notice;
     }
 
-    return apiJson(200, { ok: true, vaultId, syncToken }, {
+    return apiJson(200, { ok: true, vaultId, syncToken, complianceReceipt: compliance.receipt }, {
       'set-cookie': formatSessionCookie(url, sessionToken, Math.floor(SESSION_TTL_MS / 1000)),
     });
   }
