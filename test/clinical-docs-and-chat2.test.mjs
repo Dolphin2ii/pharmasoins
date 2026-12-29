@@ -772,4 +772,12 @@ test('assistConsultation mode followup-soap scrubs PII, includes de-identified p
     assert.ok(tagMatch, `missing textarea #${id}`);
     assert.doesNotMatch(tagMatch[0], /\bmaxlength=/i, `#${id} must not have a restrictive maxlength attribute`);
   }
+
+  // Static guard: tableau.js must always unpack .scrubbedText from scrubOutboundText() (never pass object to redactPublicModePii).
+  const tableauJs = await fs.readFile(path.resolve('site/tableau.js'), 'utf8');
+  const scrubCalls = [...tableauJs.matchAll(/scrubOutboundText\([^;\n]+/g)].map((m) => m[0]);
+  assert.ok(scrubCalls.length >= 2, 'expected scrubOutboundText calls in tableau.js');
+  for (const call of scrubCalls) {
+    assert.match(call, /\.scrubbedText\b/, `scrubOutboundText() call must unwrap .scrubbedText: ${call}`);
+  }
 });

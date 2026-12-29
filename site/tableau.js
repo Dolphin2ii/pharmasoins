@@ -7966,15 +7966,9 @@ function buildFollowUpErpNote(fu, outcomeKey, noteText, initials) {
 function scrubFollowUpTextForAi(value, bannedTokens = [], maxLen = 20_000) {
   const raw = String(value ?? '').trim();
   if (!raw) return '';
-  let out = raw;
-  for (const tok of bannedTokens) {
-    if (!tok || tok.length < 3) continue;
-    const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    out = out.replace(new RegExp(escaped, 'gi'), '[Patient]');
-  }
-  out = scrubOutboundText(out, maxLen, bannedTokens);
-  out = redactPublicModePii(out);
-  return String(out ?? '').trim().slice(0, maxLen);
+  const firstPass = scrubOutboundText(raw, bannedTokens)?.scrubbedText ?? '';
+  const secondPass = firstPass ? redactPublicModePii(firstPass) : '';
+  return String(secondPass || firstPass).trim().slice(0, maxLen);
 }
 
 function collectDeidentifiedPatientHistoryForFollowUp(fu) {
@@ -8291,7 +8285,22 @@ async function generateFollowUpSoapWithAi() {
         modelBadge = `${model} · CQL Canada`;
       }
     } else {
-      const piiCheck = checkPublicModePiiGuard({ safeExtra: payload });
+      // Scan only clinical free-text fields (exclude ISO schedule metadata dueOn/nextDueOn/date).
+      const piiCheck = checkPublicModePiiGuard({
+        rawNotes: safeRawNotes,
+        existingSoap: safeExistingSoap,
+        origNote: safeOrigNote,
+        allergies: patientHistory.allergies,
+        intolerances: patientHistory.intolerances,
+        conditions: patientHistory.conditions,
+        medications: patientHistory.medications,
+        labs: patientHistory.labs,
+        vitals: patientHistory.vitals,
+        priorNotes: [
+          ...patientHistory.priorConsultations.map((c) => `${c.reason} ${c.summary}`.trim()),
+          ...patientHistory.priorFollowUps.map((f) => f.note),
+        ],
+      });
       if (!piiCheck.allowed) {
         text('followup-act-ai-status', piiCheck.message || (en ? 'Remove direct patient identifiers before using AI.' : 'Retirez les identifiants directs avant l’envoi à l’IA.'));
         return;
