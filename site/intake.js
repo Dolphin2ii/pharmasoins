@@ -2642,30 +2642,19 @@ function detectFreeTextEmergencyKind(text) {
   return null;
 }
 
-function buildEmergencyAlertNodes(message, { crisis = false } = {}) {
+function buildCrisisResourceNodes(message) {
   const frag = document.createDocumentFragment();
   const p = document.createElement('p');
   p.textContent = message;
   const actions = document.createElement('div');
   actions.className = 'emergency-alert-actions';
-  const call911 = document.createElement('a');
-  call911.href = 'tel:911';
-  call911.className = 'emergency-call-pill is-urgent';
-  call911.textContent = state.locale === 'en' ? 'Call 911' : 'Appeler le 911';
-  const call811 = document.createElement('a');
-  call811.href = 'tel:811';
-  call811.className = 'emergency-call-pill';
-  call811.textContent = 'Info-Santé 811';
-  actions.append(call911, call811);
-  if (crisis) {
-    const call988 = document.createElement('a');
-    call988.href = 'tel:988';
-    call988.className = 'emergency-call-pill is-urgent';
-    call988.textContent = state.locale === 'en'
-      ? '9-8-8 Suicide Crisis Helpline'
-      : '9-8-8 / 1 866 APPELLE';
-    actions.append(call988);
-  }
+  const call988 = document.createElement('a');
+  call988.href = 'tel:988';
+  call988.className = 'emergency-call-pill';
+  call988.textContent = state.locale === 'en'
+    ? '9-8-8 Suicide Crisis Helpline'
+    : '9-8-8 / 1 866 APPELLE';
+  actions.append(call988);
   frag.append(p, actions);
   return frag;
 }
@@ -2673,31 +2662,21 @@ function buildEmergencyAlertNodes(message, { crisis = false } = {}) {
 function updateRedFlagAlert() {
   const alertBox = $('intake-redflag-alert');
   if (!alertBox) return;
-  const triggered = (state.aiQuestions ?? []).some((q) => {
-    if (!q.redFlagIf) return false;
-    const val = state.aiQuestionsAnswers[q.id];
-    const normalized = String(val ?? '').trim().toLowerCase();
-    return normalized === String(q.redFlagIf).trim().toLowerCase() || isAffirmativeAnswer(normalized);
-  });
+  // During patient data collection, do not perform automated clinical triage or redirect the
+  // patient with a red 911 banner when answering "Oui" to warning-sign questions. All answers
+  // are collected and handed to the pharmacist for clinical decision-making; the static 911 /
+  // Info-Santé 811 notice in the page header remains visible at all times.
   const freeTextKind = detectFreeTextEmergencyKind(state.answers?.reason);
-  if (!triggered && !freeTextKind) {
+  if (freeTextKind !== 'crisis') {
     alertBox.hidden = true;
     alertBox.replaceChildren();
     return;
   }
-  const msg = freeTextKind === 'crisis'
-    ? (state.locale === 'en'
-      ? 'If you are in distress or having thoughts of suicide, help is available right now: call or text 9-8-8, or call 911 in an immediate emergency. This form is not monitored live.'
-      : 'Si vous êtes en détresse ou avez des pensées suicidaires, de l’aide est disponible maintenant : appelez ou textez le 9-8-8 (ou 1 866 APPELLE), ou appelez le 911 en cas d’urgence immédiate. Ce formulaire n’est pas surveillé en direct.')
-    : staticText('redFlagBanner');
-  alertBox.replaceChildren(buildEmergencyAlertNodes(msg, { crisis: freeTextKind === 'crisis' }));
+  const msg = state.locale === 'en'
+    ? 'If you are in distress or having thoughts of suicide, help is available right now: call or text 9-8-8, or call 911 in an immediate emergency. This form is not monitored live.'
+    : 'Si vous êtes en détresse ou avez des pensées suicidaires, de l’aide est disponible maintenant : appelez ou textez le 9-8-8 (ou 1 866 APPELLE), ou appelez le 911 en cas d’urgence immédiate. Ce formulaire n’est pas surveillé en direct.';
+  alertBox.replaceChildren(buildCrisisResourceNodes(msg));
   alertBox.hidden = false;
-  try {
-    const rect = alertBox.getBoundingClientRect();
-    if (rect.top < 0 || rect.bottom > (globalThis.innerHeight || 900)) {
-      alertBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
-  } catch { /* ignore */ }
 }
 
 const QA_GROUP_LABELS = {

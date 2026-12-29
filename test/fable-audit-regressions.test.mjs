@@ -37,6 +37,8 @@ test('P0-3: intake validates poster pk at load and omits redundant form badge wi
   assert.doesNotMatch(intake, /'Formulaire sécurisé'/);
   assert.doesNotMatch(intake, /'Code QR hors ligne'/);
   assert.match(intake, /if \(kioskConfig\.patientPoster\)/);
+  assert.doesNotMatch(intake, /emergency-call-pill is-urgent/, 'intake must not inject a red 911 redirect button mid-collection');
+  assert.match(intake, /if \(freeTextKind !== 'crisis'\)/, 'warning-sign question answers stay in data collection for pharmacist review');
 });
 
 test('P1-1 & P1-2: chest-pain red-flag case emits documentationOnly=true, warning-sign header first, and zero fabricated safe-care or benign follow-up sentences', async () => {
