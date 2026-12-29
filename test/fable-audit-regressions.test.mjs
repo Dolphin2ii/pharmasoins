@@ -35,7 +35,8 @@ test('P0-3: intake validates poster pk at load and omits redundant form badge wi
   assert.match(intake, /\^\[A-Za-z0-9_-\]\{40,46\}\\\.\[A-Za-z0-9_-\]\{40,46\}\$/);
   assert.doesNotMatch(intake, /\? 'Code QR hors ligne' : 'Envoi chiffré direct'/);
   assert.doesNotMatch(intake, /'Formulaire sécurisé'/);
-  assert.match(intake, /if \(kioskConfig\.patientPoster && !kioskConfig\.offlineOnly\)/);
+  assert.doesNotMatch(intake, /'Code QR hors ligne'/);
+  assert.match(intake, /if \(kioskConfig\.patientPoster\)/);
 });
 
 test('P1-1 & P1-2: chest-pain red-flag case emits documentationOnly=true, warning-sign header first, and zero fabricated safe-care or benign follow-up sentences', async () => {

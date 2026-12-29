@@ -144,8 +144,8 @@ try {
   const patientCtx = await openContext({ width: 390, height: 844 }, { pair: false });
   const patient = await patientCtx.newPage();
   await patient.goto(waitingRoomUrl);
-  await patient.locator('#kiosk-status-badge').waitFor({ state: 'visible' });
-  assert.match(await patient.locator('#kiosk-status-badge').innerText(), /Envoi encrypté direct/i);
+  await patient.locator('#kiosk-pharmacy-name').waitFor({ state: 'visible' });
+  assert.equal(await patient.locator('#kiosk-status-badge').isVisible(), false, 'patient poster header omits redundant status badge');
 
   await fillAndSubmitPatientForm(patient, {
     firstName: 'Nadia',
@@ -271,8 +271,8 @@ try {
   const offlinePatientCtx = await openContext({ width: 390, height: 844 }, { pair: false });
   const offlinePatient = await offlinePatientCtx.newPage();
   await offlinePatient.goto(offlineWaitingUrl);
-  await offlinePatient.locator('#kiosk-status-badge').waitFor({ state: 'visible' });
-  assert.match(await offlinePatient.locator('#kiosk-status-badge').innerText(), /Code QR hors ligne/i);
+  await offlinePatient.locator('#kiosk-pharmacy-name').waitFor({ state: 'visible' });
+  assert.equal(await offlinePatient.locator('#kiosk-status-badge').isVisible(), false, 'offline patient poster header omits Code QR hors ligne badge');
 
   await fillAndSubmitPatientForm(offlinePatient, {
     firstName: 'Luc',

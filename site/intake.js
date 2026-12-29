@@ -4332,18 +4332,16 @@ async function startKioskMode(kioskConfig) {
   if ($('kiosk-pharmacy-name')) $('kiosk-pharmacy-name').textContent = kioskConfig.pharmacyName;
   if ($('kiosk-status-badge')) {
     const isEn = state.locale === 'en';
-    if (kioskConfig.patientPoster && !kioskConfig.offlineOnly) {
+    if (kioskConfig.patientPoster) {
       $('kiosk-status-badge').textContent = '';
       $('kiosk-status-badge').hidden = true;
     } else {
       $('kiosk-status-badge').hidden = false;
-      $('kiosk-status-badge').textContent = kioskConfig.patientPoster
-        ? (isEn ? 'Offline QR' : 'Code QR hors ligne')
-        : kioskConfig.mode === 'lan'
-          ? (isEn ? 'Local pharmacy network (LAN)' : 'Réseau local de la pharmacie (LAN)')
-          : kioskConfig.mode === 'folder'
-            ? (isEn ? 'Shared folder to connect' : 'Dossier partagé à connecter')
-            : (isEn ? 'QR kiosk mode' : 'Mode kiosque QR');
+      $('kiosk-status-badge').textContent = kioskConfig.mode === 'lan'
+        ? (isEn ? 'Local pharmacy network (LAN)' : 'Réseau local de la pharmacie (LAN)')
+        : kioskConfig.mode === 'folder'
+          ? (isEn ? 'Shared folder to connect' : 'Dossier partagé à connecter')
+          : (isEn ? 'QR kiosk mode' : 'Mode kiosque QR');
     }
   }
   const lanInsecure = kioskConfig.mode === 'lan' && !globalThis.crypto?.subtle;
