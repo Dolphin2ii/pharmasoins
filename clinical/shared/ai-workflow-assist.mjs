@@ -1895,7 +1895,7 @@ export async function translateClinicalSummary(input = {}, { env = null, reasoni
       bannedTokens,
     });
     const targetLanguage = targetLocale === 'en' ? 'English' : 'French (Quebec)';
-    const sameLocalePrompt = `You are a clinical pharmacist in Quebec. Synthesize a crisp 2 to 4 sentence SOAP-Subjective clinical narrative ("subjectiveSummary") in ${targetLanguage} from the de-identified intake facts. Include primary reason, onset/character/intensity if given, pertinent positive answers, associated/tried remedies and allergies; summarize negative screenings concisely in one sentence instead of repeating "Non" or "No" for every item. Never invent clinical facts, never include patient identifiers, and never mention "Pharmasoins MCP" or "DKG clinique". Respond with STRICT JSON only: {"subjectiveSummary": string}.`;
+    const sameLocalePrompt = `You are a clinical pharmacist in Quebec. Synthesize a crisp 2 to 4 sentence SOAP-Subjective clinical narrative ("subjectiveSummary") in ${targetLanguage} from the de-identified intake facts. Include primary reason, onset/character/intensity if given, pertinent positive answers, associated/tried remedies and allergies; preserve non-identifying clinical and travel details verbatim (e.g. departure/return dates, destinations, lab dates, symptom onset, vaccine history); summarize negative screenings concisely in one sentence instead of repeating "Non" or "No" for every item. Never invent clinical facts, never include patient identifiers, and never mention "Pharmasoins MCP" or "DKG clinique". Respond with STRICT JSON only: {"subjectiveSummary": string}.`;
     let aiRes = null;
     try {
       aiRes = await invokeClinicalAi({

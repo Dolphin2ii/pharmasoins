@@ -94,6 +94,30 @@ const CLINICAL_NON_NAME_WORDS = new Set([
   'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september',
   'october', 'november', 'december',
   'bonjour', 'merci', 'salut', 'oui', 'non', 'demain', 'hier', 'matin', 'soir', 'nuit',
+  // Travel destinations, countries, regions, resorts & generic clinic words (non-person proper nouns)
+  'mexique', 'mexico', 'cuba', 'jamaique', 'jamaica', 'republique', 'dominicaine', 'dominican',
+  'republic', 'costa', 'rica', 'panama', 'colombie', 'colombia', 'perou', 'peru', 'bresil',
+  'brazil', 'argentine', 'argentina', 'chili', 'chile', 'equateur', 'ecuador', 'bolivie',
+  'bolivia', 'guatemala', 'belize', 'honduras', 'nicaragua', 'salvador', 'thailande', 'thailand',
+  'vietnam', 'cambodge', 'cambodia', 'laos', 'indonesie', 'indonesia', 'bali', 'philippines',
+  'malaisie', 'malaysia', 'singapour', 'singapore', 'inde', 'india', 'nepal', 'japon', 'japan',
+  'coree', 'korea', 'chine', 'china', 'taiwan', 'maroc', 'morocco', 'tunisie', 'tunisia',
+  'egypte', 'egypt', 'senegal', 'kenya', 'tanzanie', 'tanzania', 'afrique', 'africa', 'madagascar',
+  'maurice', 'mauritius', 'guadeloupe', 'martinique', 'haiti', 'bahamas', 'barbade', 'barbados',
+  'aruba', 'curacao', 'bermudes', 'bermuda', 'turques', 'caiques', 'italie', 'italy', 'espagne',
+  'spain', 'portugal', 'grece', 'greece', 'allemagne', 'germany', 'suisse', 'switzerland',
+  'belgique', 'belgium', 'irlande', 'ireland', 'ecosse', 'angleterre', 'royaume', 'europe',
+  'asie', 'asia', 'amerique', 'america', 'caraibes', 'caribbean', 'antilles', 'oceanie',
+  'australie', 'australia', 'zelande', 'zealand', 'floride', 'florida', 'californie', 'california',
+  'hawai', 'hawaii', 'alaska', 'cayo', 'punta', 'cana', 'cancun', 'riviera', 'maya', 'varadero',
+  'holguin', 'havane', 'havana', 'vallarta', 'tulum', 'playa', 'carmen', 'cozumel', 'puerto',
+  'cabo', 'paris', 'rome', 'londres', 'london', 'madrid', 'barcelone', 'barcelona', 'lisbonne',
+  'lisbon', 'athenes', 'athens', 'bangkok', 'hanoi', 'tokyo', 'seoul', 'marrakech', 'nairobi',
+  'lima', 'cusco', 'bogota', 'cartagena', 'miami', 'orlando', 'york', 'boston', 'vancouver',
+  'sud', 'nord', 'est', 'ouest', 'central', 'centrale', 'metropolitaine', 'tropical', 'tropicale',
+  'rural', 'rurale', 'urbain', 'urbaine', 'hotel', 'resort', 'croisiere', 'plage', 'safari',
+  'jungle', 'montagne', 'altitude', 'voyage', 'sejour', 'depart', 'retour', 'destination',
+  'medical', 'medicale', 'familiale', 'gmf',
 ]);
 
 // High-frequency Quebec/Canadian given names used only to gate Pass 3 (Given + Surname pairs).
@@ -160,8 +184,9 @@ const QUOTE_VARIANTS = "'’‘`";
 // Hard identifier patterns, applied in this exact order after the known-identifier pass. Each match
 // increments redactionCount so callers can audit how much was removed.
 const PATTERN_RULES = [
-  // Quebec NAM (RAMQ): accepts spaces, dots, hyphens, slashes, or 2-digit splits (TREJ.5803.1412, TREJ 58 03 14 12).
-  [/(?<![A-Z0-9])[A-Z]{4}(?:[\s.\-\u2010-\u2015/]?\d{2}){4}(?!\d)/gi, '[REDACTED_NAM]'],
+  // Quebec NAM (RAMQ): accepts compact (TREM85541201), 4+4 (TREM 8554 1201, TREJ.5803.1412),
+  // or 2+2+2+2 (TREJ 58 03 14 12), while never misreading 4-letter words + dates (e.g. "départ 2027-02-15", "labo 2026-12-23").
+  [/(?<![\p{L}\p{N}])[A-Z]{4}[\s.\-\u2010-\u2015/]?(?:\d{8}|\d{4}[\s.\-\u2010-\u2015/]\d{4}|\d{2}(?:[\s.\-\u2010-\u2015/]\d{2}){3})(?!\d)/giu, '[REDACTED_NAM]'],
   // Canadian SIN / NAS (labeled)
   [/\b(?:nas|sin|ass\.?\s*soc\.?)\s*[:=#-]?\s*\d{3}[\s.\-\u2010-\u2015/]?\d{3}[\s.\-\u2010-\u2015/]?\d{3}\b/gi, '[REDACTED_SIN]'],
   // Email (including accented Quebec letters & obfuscated "(at)" / "[at]")
@@ -173,18 +198,18 @@ const PATTERN_RULES = [
   [/(\b(?:t[eé]l(?:[eé]phone)?|cell(?:ulaire)?|mobile|appeler|rappeler|joindre|phone|call)\b[^.\n]{0,16}?)\b\d{3}[\s.\-\u2010-\u2015/]\d{4}\b/giu, '$1[REDACTED_PHONE]'],
   // Canadian postal code (space, hyphen, dot)
   [/\b[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z][\s.\-\u2010-\u2015]?\d[ABCEGHJ-NPRSTV-Z]\d\b/gi, '[REDACTED_POSTAL]'],
-  // Numeric dates (YYYY-MM-DD, DD/MM/YYYY, DD.MM.YYYY)
-  [/\b(?:19|20)\d{2}[-/.\u2010-\u2015](?:0?[1-9]|1[0-2])[-/.\u2010-\u2015](?:0?[1-9]|[12]\d|3[01])\b/g, '[REDACTED_DATE]'],
-  [/\b(?:0?[1-9]|[12]\d|3[01])[-/.\u2010-\u2015](?:0?[1-9]|1[0-2])[-/.\u2010-\u2015](?:19|20)\d{2}\b/g, '[REDACTED_DATE]'],
-  // Labeled DOB with 2-digit or 4-digit year (DDN 14-03-58, DOB: 03/14/58)
-  [/\b(?:ddn|dob|date\s+de\s+naissance|n[eé]e?\s+le|born(?:\s+on)?)\b(?:\s*[:=])?\s*\d{1,2}[-/.\u2010-\u2015]\d{1,2}[-/.\u2010-\u2015](?:(?:19|20)?\d{2})\b/giu, '[REDACTED_DATE]'],
+  // Labeled DOB with 2-digit or 4-digit year (YYYY-MM-DD, DD-MM-YYYY, DD-MM-YY — e.g. DDN 14-03-58, né le 1985/04/12, DDN 2026-02-14)
+  [
+    /\b(?:ddn|dob|date\s+de\s+naissance|date\s+of\s+birth|naissance|n[eé]e?(?:\s+le)?|born(?:\s+on)?|birthday|anniversaire)\b(?:\s*[:=])?\s*(?:(?:19|20)\d{2}[-/.\u2010-\u2015]\d{1,2}[-/.\u2010-\u2015]\d{1,2}|\d{1,2}[-/.\u2010-\u2015]\d{1,2}[-/.\u2010-\u2015](?:(?:19|20)?\d{2}))\b/giu,
+    '[REDACTED_DATE]',
+  ],
   // Textual French/English DOBs (incl. "1er mars 2019", "date de naissance : 14 mars 1958", "born March 14, 1958")
   [
-    /\b(?:n[eé]e?|ddn|dob|born|date\s+de\s+naissance)\b(?:\s*(?::|le|on))?\s+\d{1,2}(?:er|e|st|nd|rd|th)?\s+(?:janv?\.?|janvier|f[eé]vr?\.?|f[eé]vrier|mars|avr\.?|avril|mai|juin|juil\.?|juillet|ao[uû]t|sept\.?|septembre|oct\.?|octobre|nov\.?|novembre|d[eé]c\.?|d[eé]cembre|jan\.?|january|feb\.?|february|mar\.?|march|apr\.?|april|may|jun\.?|june|jul\.?|july|aug\.?|august|sep\.?|september|oct\.?|october|nov\.?|november|dec\.?|december)\s+(?:19|20)?\d{2}\b/giu,
+    /\b(?:n[eé]e?|ddn|dob|born|date\s+de\s+naissance|date\s+of\s+birth|naissance|birthday|anniversaire)\b(?:\s*(?::|le|on))?\s+\d{1,2}(?:er|e|st|nd|rd|th)?\s+(?:janv?\.?|janvier|f[eé]vr?\.?|f[eé]vrier|mars|avr\.?|avril|mai|juin|juil\.?|juillet|ao[uû]t|sept\.?|septembre|oct\.?|octobre|nov\.?|novembre|d[eé]c\.?|d[eé]cembre|jan\.?|january|feb\.?|february|mar\.?|march|apr\.?|april|may|jun\.?|june|jul\.?|july|aug\.?|august|sep\.?|september|oct\.?|october|nov\.?|november|dec\.?|december)\s+(?:19|20)?\d{2}\b/giu,
     '[REDACTED_DATE]',
   ],
   [
-    /\b(?:n[eé]e?|ddn|dob|born|date\s+de\s+naissance)\b(?:\s*(?::|le|on))?\s+(?:janv?\.?|janvier|f[eé]vr?\.?|f[eé]vrier|mars|avr\.?|avril|mai|juin|juil\.?|juillet|ao[uû]t|sept\.?|septembre|oct\.?|octobre|nov\.?|novembre|d[eé]c\.?|d[eé]cembre|jan\.?|january|feb\.?|february|mar\.?|march|apr\.?|april|may|jun\.?|june|jul\.?|july|aug\.?|august|sep\.?|september|oct\.?|october|nov\.?|november|dec\.?|december)\s+\d{1,2}(?:er|st|nd|rd|th)?,?\s+(?:19|20)?\d{2}\b/giu,
+    /\b(?:n[eé]e?|ddn|dob|born|date\s+de\s+naissance|date\s+of\s+birth|naissance|birthday|anniversaire)\b(?:\s*(?::|le|on))?\s+(?:janv?\.?|janvier|f[eé]vr?\.?|f[eé]vrier|mars|avr\.?|avril|mai|juin|juil\.?|juillet|ao[uû]t|sept\.?|septembre|oct\.?|octobre|nov\.?|novembre|d[eé]c\.?|d[eé]cembre|jan\.?|january|feb\.?|february|mar\.?|march|apr\.?|april|may|jun\.?|june|jul\.?|july|aug\.?|august|sep\.?|september|oct\.?|october|nov\.?|november|dec\.?|december)\s+\d{1,2}(?:er|st|nd|rd|th)?,?\s+(?:19|20)?\d{2}\b/giu,
     '[REDACTED_DATE]',
   ],
   // French street address (incl. OQLF comma "123, rue des Érables")
@@ -276,7 +301,7 @@ function twoCharVariantsPattern(twoChar) {
 const TITLE_PREFIX_PART = '(?:Dre?\\.?|Docteure?|Monsieur|Madame|M\\.|Mme\\.?|Mlle\\.?|Mr\\.?|Mrs\\.?|Ms\\.?)';
 const STRONG_INTRO_RE = /(?<![\p{L}\p{N}])(?:[Jj]e\s+m['’]appelle|[Ss]['’]appelle|[Mm]on\s+nom\s+est|[Mm]y\s+name\s+is|[Aa]u\s+nom\s+de|[Nn]om\s+complet\s*:|[Nn]om\s+du\s+patient\s*:|[Nn]om\s+de\s+la\s+patiente\s*:|[Pp]rescripteur\s*:|[Mm][eé]decin\s+(?:de\s+famille|traitant)\s*:|[Pp]rescrit\s+par|[Rr][eé]f[eé]r[eé]\s+par|[Ss]uivi\s+par)\s+/gu;
 const REL_OR_LABEL_RE = /(?<![\p{L}\p{N}])(?:[Mm]on\s+fils|[Mm]a\s+fille|[Mm]on\s+conjoint|[Mm]a\s+conjointe|[Mm]on\s+mari|[Mm]a\s+femme|[Mm]a\s+m[eè]re|[Mm]on\s+p[eè]re|[Mm]on\s+[eé]poux|[Mm]on\s+[eé]pouse|[Pp]atiente?\s*:)\s+/gu;
-const PLACE_PREFIX_BEFORE_RE = /(?:saint|sainte|st|ste|rue|avenue|boulevard|chemin|hopital|chsld|clsc)\s*$/i;
+const PLACE_PREFIX_BEFORE_RE = /(?:saint|sainte|st|ste|san|santa|sao|santo|puerto|punta|playa|cayo|costa|cabo|isla|ile|iles|mont|lac|cap|port|fort|rio|villa|ciudad|bahia|rue|avenue|boulevard|chemin|hopital|chsld|clsc)\s*$/i;
 const TITLE_NAME_RE = /(?<![\p{L}\p{N}])(Dre?\.?|Docteure?|Monsieur|Madame|M\.|Mme\.?|Mlle\.?|Mr\.?|Mrs\.?|Ms\.?)(\s+)(?=[A-ZÀ-ÖØ-Þ])/gu;
 const SINGLE_TITLE_TOKEN_RE = /^(?:[A-ZÀ-ÖØ-Þ]['’][A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ'’]+|Mc[A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ'’]+|[A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ'’]+)$/;
 const ALL_CAPS_NAME_TOKEN_RE = /^[A-ZÀ-ÖØ-Þ]{3,}$/;
@@ -486,6 +511,68 @@ export function ageToFiveYearBand(dobOrAge) {
   return `${low}-${low + 4} ans`;
 }
 
+// Context cues immediately preceding a non-identifying clinical or travel date (e.g. travel
+// departure/return, vaccine history, lab collection, symptom onset, surgery, LMP, COU).
+const CLINICAL_OR_TRAVEL_DATE_CUE_RE = /(?:depart|retour|voyage|sejour|vol|destination|arrivee|vaccin(?:ation|e|ee)?|dose|rappel|tetanos|hepatite|fievre\s+jaune|typhoide|covid|grippe|influenza|zona|shingrix|vph|bilan|labo(?:ratoire)?|analyse|prise\s+de\s+sang|prelevement|collecte|resultat|scr|creatinine|dfge|egfr|clcr|crcl|hba1c|a1c|smu|curi|rin|inr|tsh|ldl|hdl|potassium|glycemie|tension|pression|symptome|debut|depuis|suivi|consultation|rendez-vous|rdv|echeance|prescription|ordonnance|renouvellement|arret|pause|cessation|chirurgie|operation|hospitalisation|urgence|diagnostic|diagnostique|regles|menstruations|ddr|dpa|lmp|edd|relation|rapport|non\s+protege|allergie|reaction|derniere?|precedent|prochain|prevu|departure|return|travel|trip|flight|stay|vaccine|vaccination|booster|lab|blood\s+test|collected|onset|since|started|follow-?up|appointment|due|surgery|hospital|diagnosed|unprotected|intercourse|last|next|scheduled)\b[^.\n]{0,40}$/i;
+
+const UNLABELED_NUMERIC_DATE_RE = /\b(?:((?:19|20)\d{2})[-/.\u2010-\u2015](?:0?[1-9]|1[0-2])[-/.\u2010-\u2015](?:0?[1-9]|[12]\d|3[01])|(?:0?[1-9]|[12]\d|3[01])[-/.\u2010-\u2015](?:0?[1-9]|1[0-2])[-/.\u2010-\u2015]((?:19|20)\d{2}))\b/g;
+
+// Expands a known patient DOB (e.g. "1985-04-12" or "2026-03-01") into all common numeric
+// separator/order formats so the patient's own DOB is always redacted even for newborns/infants.
+function expandDobVariants(raw) {
+  const s = String(raw ?? '').trim();
+  if (!s) return [];
+  let y = '';
+  let m = '';
+  let d = '';
+  const iso = /^((?:19|20)\d{2})[-/.\u2010-\u2015](\d{1,2})[-/.\u2010-\u2015](\d{1,2})$/.exec(s);
+  const dmy = /^(\d{1,2})[-/.\u2010-\u2015](\d{1,2})[-/.\u2010-\u2015]((?:19|20)\d{2})$/.exec(s);
+  if (iso) {
+    [, y, m, d] = iso;
+  } else if (dmy) {
+    [, d, m, y] = dmy;
+  } else {
+    return [];
+  }
+  const mm = m.padStart(2, '0');
+  const dd = d.padStart(2, '0');
+  const mNum = String(Number(m));
+  const dNum = String(Number(d));
+  const out = new Set([
+    `${y}-${mm}-${dd}`, `${y}/${mm}/${dd}`, `${y}.${mm}.${dd}`,
+    `${dd}/${mm}/${y}`, `${dd}-${mm}-${y}`, `${dd}.${mm}.${y}`,
+    `${mm}/${dd}/${y}`, `${mm}-${dd}-${y}`, `${mm}.${dd}.${y}`,
+  ]);
+  if (mNum !== mm || dNum !== dd) {
+    out.add(`${y}-${mNum}-${dNum}`);
+    out.add(`${y}/${mNum}/${dNum}`);
+    out.add(`${dNum}/${mNum}/${y}`);
+    out.add(`${dNum}-${mNum}-${y}`);
+    out.add(`${mNum}/${dNum}/${y}`);
+    out.add(`${mNum}-${dNum}-${y}`);
+  }
+  return [...out];
+}
+
+// Redacts unlabeled historical dates likely to be a DOB (older than 2 years without a clinical
+// or travel event cue) while preserving future dates (travel departure/return, follow-ups),
+// recent clinical/lab/symptom dates (current or prior year), and clinical-cue historical dates.
+function scrubUnlabeledDobDates(text) {
+  if (!text || typeof text !== 'string') return { scrubbedText: '', count: 0 };
+  const cutoffYear = new Date().getUTCFullYear() - 2;
+  let count = 0;
+  const scrubbedText = text.replace(UNLABELED_NUMERIC_DATE_RE, (full, yFirst, yLast, offset) => {
+    const year = Number(yFirst || yLast);
+    if (!Number.isFinite(year) || year > cutoffYear) return full;
+    const lineStart = text.lastIndexOf('\n', Math.max(0, offset - 1)) + 1;
+    const before = text.slice(Math.max(lineStart, offset - 60), offset);
+    if (CLINICAL_OR_TRAVEL_DATE_CUE_RE.test(foldLoose(before))) return full;
+    count += 1;
+    return '[REDACTED_DATE]';
+  });
+  return { scrubbedText, count };
+}
+
 /**
  * Removes direct identifiers from text destined for an inference provider.
  * @returns {{ scrubbedText: string, redactionCount: number }}
@@ -507,14 +594,20 @@ export function scrubOutboundText(text, knownIdentifiers = []) {
 
   const seen = new Set();
   const literals = [];
-  for (const candidate of candidates) {
-    if (typeof candidate !== 'string') continue;
+  const registerLiteral = (candidate) => {
+    if (typeof candidate !== 'string') return;
     const trimmed = candidate.trim();
-    if (trimmed.length < 2) continue;
+    if (trimmed.length < 2) return;
     const folded = foldLoose(trimmed);
-    if (STOP_WORDS.has(folded) || seen.has(folded)) continue;
+    if (STOP_WORDS.has(folded) || seen.has(folded)) return;
     seen.add(folded);
     literals.push(trimmed);
+  };
+  for (const candidate of candidates) {
+    registerLiteral(candidate);
+    if (typeof candidate === 'string') {
+      for (const variant of expandDobVariants(candidate)) registerLiteral(variant);
+    }
   }
   // Longest first so "Marie-Claire Tremblay" / "Li Ma" are removed before "Marie" / "Li".
   literals.sort((left, right) => right.length - left.length);
@@ -548,6 +641,10 @@ export function scrubOutboundText(text, knownIdentifiers = []) {
     scrubbedText = replaced.scrubbedText;
     redactionCount += replaced.count;
   }
+
+  const unlabeledDates = scrubUnlabeledDobDates(scrubbedText);
+  scrubbedText = unlabeledDates.scrubbedText;
+  redactionCount += unlabeledDates.count;
 
   const freeText = scrubFreeTextNames(scrubbedText);
   scrubbedText = freeText.scrubbedText;
@@ -601,11 +698,15 @@ function buildKnownIdentifiers(localIdentifiers) {
     add(`${ln}, ${fn}`);
   }
   // Only names are split into tokens; splitting phone/RAMQ/postal values would redact digits that
-  // legitimately appear in clinical values.
+  // legitimately appear in clinical values. Skip generic clinical/place words when tokenizing clinicName
+  // so e.g. "Clinique Santé Voyage" does not redact "clinique", "santé" or "voyage" everywhere.
   for (const field of NAME_TOKEN_FIELDS) {
     const value = localIdentifiers[field];
     if (!value) continue;
-    for (const token of String(value).split(/[\s-]+/)) add(token);
+    for (const token of String(value).split(/[\s-]+/)) {
+      if (field === 'clinicName' && CLINICAL_NON_NAME_WORDS.has(foldLoose(token))) continue;
+      add(token);
+    }
   }
   return knownIdentifiers;
 }

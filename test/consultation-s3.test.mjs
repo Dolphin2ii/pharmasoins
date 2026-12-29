@@ -350,6 +350,37 @@ test('negative intolerance tokens classify as ok and translated overlays keep th
     assert.equal(details.children[0].textContent, 'Original text');
     const originalText = walk(details).map((n) => n.textContent).join('|');
     assert.match(originalText, /Motif original en français/);
+
+    // Same-language AI summary must NOT overwrite local verbatim Q&A answers (e.g. travel departure date).
+    const sameLangHost = makeNode('div');
+    renderPharmacistSummary(sameLangHost, {
+      identity: { allergies: 'Aucune' },
+      answers: {
+        category: 'voyage',
+        reason: 'Santé voyage Costa Rica',
+        dynamicQa: [
+          { id: 'voy_departure', question: 'Date de départ :', answer: '2027-02-15, 2 semaines' },
+        ],
+      },
+    }, definition, {
+      caseCode: 'PS-0001-0004',
+      age: 35,
+      locale: 'fr',
+      translated: {
+        sourceLocale: 'fr',
+        targetLocale: 'fr',
+        motif: 'Santé voyage [REDACTED_NAME]',
+        subjectiveSummary: 'Voyage prévu au Costa Rica avec départ le 2027-02-15 pour 2 semaines.',
+        dynamicQa: [
+          { id: 'voy_departure', question: 'Date de départ :', answer: '[REDACTED_DATE], 2 semaines' },
+        ],
+      },
+    });
+    const sameText = walk(sameLangHost).map((n) => n.textContent).join('|');
+    assert.match(sameText, /2027-02-15, 2 semaines/);
+    assert.doesNotMatch(sameText, /\[REDACTED_DATE\]/);
+    assert.doesNotMatch(sameText, /\[REDACTED_NAME\]/);
+    assert.match(sameText, /Voyage prévu au Costa Rica avec départ le 2027-02-15/);
   } finally {
     globalThis.document = previous;
   }

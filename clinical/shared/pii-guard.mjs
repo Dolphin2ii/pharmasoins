@@ -9,7 +9,7 @@ export const PII_GUARD_PATTERNS = Object.freeze([
     labelFr: 'NAM / RAMQ',
     labelEn: 'RAMQ / Health number',
     placeholder: '[NAM]',
-    regex: /(?<![A-Z0-9])[A-Z]{4}(?:[\s.\-\u2010-\u2015/]?\d{2}){4}(?!\d)/gi,
+    regex: /(?<![\p{L}\p{N}])[A-Z]{4}[\s.\-\u2010-\u2015/]?(?:\d{8}|\d{4}[\s.\-\u2010-\u2015/]\d{4}|\d{2}(?:[\s.\-\u2010-\u2015/]\d{2}){3})(?!\d)/giu,
   }),
   Object.freeze({
     kind: 'sin',
@@ -55,12 +55,61 @@ export const PII_GUARD_PATTERNS = Object.freeze([
   }),
   Object.freeze({
     kind: 'dob',
-    labelFr: 'Date complète (indiquez l’âge en ans seulement, ex. 72 ans)',
-    labelEn: 'Full date (enter age in years only, e.g., 72 years)',
-    placeholder: '[DATE — indiquer l’âge en ans]',
-    regex: /\b(?:(?:19\d{2}|20[0-2]\d)[-/.\u2010-\u2015](?:0?[1-9]|1[0-2])[-/.\u2010-\u2015](?:0?[1-9]|[12]\d|3[01])|(?:0?[1-9]|[12]\d|3[01])[-/.\u2010-\u2015](?:0?[1-9]|1[0-2])[-/.\u2010-\u2015](?:19\d{2}|20[0-2]\d))\b|\b(?:ddn|dob|date\s+de\s+naissance|n[eé]e?\s+le|born(?:\s+on)?)\b(?:\s*[:=])?\s*(?:\d{1,2}[-/.\u2010-\u2015]\d{1,2}[-/.\u2010-\u2015](?:(?:19|20)?\d{2})|\d{1,2}(?:er|e|st|nd|rd|th)?\s+[A-Za-zÀ-ÖØ-öø-ÿ.]+\s+(?:19|20)?\d{2}|[A-Za-zÀ-ÖØ-öø-ÿ.]+\s+\d{1,2}(?:er|st|nd|rd|th)?,?\s+(?:19|20)?\d{2})\b/giu,
+    labelFr: 'Date de naissance (indiquez l’âge en ans seulement, ex. 72 ans)',
+    labelEn: 'Date of birth (enter age in years only, e.g., 72 years)',
+    placeholder: '[DDN — indiquer l’âge en ans]',
+    // Explicit DOB labels (any year, numeric or written FR/EN month); unlabeled historical dates
+    // are checked contextually in countLikelyDobs / redactLikelyDobs so travel departure/return,
+    // lab, symptom-onset, and clinical event dates are preserved.
+    regex: /\b(?:ddn|dob|date\s+de\s+naissance|date\s+of\s+birth|naissance|n[eé]e?(?:\s+le)?|born(?:\s+on)?|birthday|anniversaire)\b(?:\s*[:=])?\s*(?:(?:19|20)\d{2}[-/.\u2010-\u2015]\d{1,2}[-/.\u2010-\u2015]\d{1,2}|\d{1,2}[-/.\u2010-\u2015]\d{1,2}[-/.\u2010-\u2015](?:(?:19|20)?\d{2})|\d{1,2}(?:er|e|st|nd|rd|th)?\s+[A-Za-zÀ-ÖØ-öø-ÿ.]+\s+(?:19|20)?\d{2}|[A-Za-zÀ-ÖØ-öø-ÿ.]+\s+\d{1,2}(?:er|st|nd|rd|th)?,?\s+(?:19|20)?\d{2})\b/giu,
   }),
 ]);
+
+const UNLABELED_DATE_RE = /\b(?:((?:19|20)\d{2})[-/.\u2010-\u2015](?:0?[1-9]|1[0-2])[-/.\u2010-\u2015](?:0?[1-9]|[12]\d|3[01])|(?:0?[1-9]|[12]\d|3[01])[-/.\u2010-\u2015](?:0?[1-9]|1[0-2])[-/.\u2010-\u2015]((?:19|20)\d{2}))\b/g;
+
+const NON_DOB_DATE_CUE_RE = /(?:depart|retour|voyage|sejour|vol|destination|arrivee|vaccin(?:ation|e|ee)?|dose|rappel|tetanos|hepatite|fievre\s+jaune|typhoide|covid|grippe|influenza|zona|shingrix|vph|bilan|labo(?:ratoire)?|analyse|prise\s+de\s+sang|prelevement|collecte|resultat|scr|creatinine|dfge|egfr|clcr|crcl|hba1c|a1c|smu|curi|rin|inr|tsh|ldl|hdl|potassium|glycemie|tension|pression|symptome|debut|depuis|suivi|consultation|rendez-vous|rdv|echeance|prescription|ordonnance|renouvellement|arret|pause|cessation|chirurgie|operation|hospitalisation|urgence|diagnostic|diagnostique|regles|menstruations|ddr|dpa|lmp|edd|relation|rapport|non\s+protege|allergie|reaction|derniere?|precedent|prochain|prevu|departure|return|travel|trip|flight|stay|vaccine|vaccination|booster|lab|blood\s+test|collected|onset|since|started|follow-?up|appointment|due|surgery|hospital|diagnosed|unprotected|intercourse|last|next|scheduled)\b[^.\n]{0,40}$/i;
+
+function foldDateContext(value) {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+function isLikelyUnlabeledDob(text, offset, year) {
+  const cutoffYear = new Date().getUTCFullYear() - 2;
+  if (!Number.isFinite(year) || year > cutoffYear) return false;
+  const lineStart = text.lastIndexOf('\n', Math.max(0, offset - 1)) + 1;
+  const before = text.slice(Math.max(lineStart, offset - 60), offset);
+  return !NON_DOB_DATE_CUE_RE.test(foldDateContext(before));
+}
+
+function countLikelyDobs(text, labeledRe) {
+  labeledRe.lastIndex = 0;
+  let labeledCount = 0;
+  const stripped = text.replace(labeledRe, () => {
+    labeledCount += 1;
+    return ' ';
+  });
+  let unlabeledCount = 0;
+  UNLABELED_DATE_RE.lastIndex = 0;
+  let m;
+  while ((m = UNLABELED_DATE_RE.exec(stripped)) !== null) {
+    const year = Number(m[1] || m[2]);
+    if (isLikelyUnlabeledDob(stripped, m.index, year)) unlabeledCount += 1;
+  }
+  return labeledCount + unlabeledCount;
+}
+
+function redactLikelyDobs(text, labeledRe, placeholder) {
+  labeledRe.lastIndex = 0;
+  const afterLabeled = text.replace(labeledRe, placeholder);
+  UNLABELED_DATE_RE.lastIndex = 0;
+  return afterLabeled.replace(UNLABELED_DATE_RE, (full, yFirst, yLast, offset) => {
+    const year = Number(yFirst || yLast);
+    return isLikelyUnlabeledDob(afterLabeled, offset, year) ? placeholder : full;
+  });
+}
 
 // Case-insensitive variant for labeled patient names like "patient: jean tremblay".
 const LABELED_NAME_RE = /\b(?:patient|patiente|nom|prénom|prenom)\s*[:=]\s*[A-ZÀ-Öa-zà-öø-ÿ'-]{2,}(?:\s+[A-ZÀ-Öa-zà-öø-ÿ'-]{2,})?/gi;
@@ -129,6 +178,13 @@ export function scanPublicModePii(input) {
         }
         continue;
       }
+      if (rule.kind === 'dob') {
+        const dobHits = countLikelyDobs(text, rule.regex);
+        if (dobHits > 0) {
+          counts.set(rule.kind, (counts.get(rule.kind) || 0) + dobHits);
+        }
+        continue;
+      }
       rule.regex.lastIndex = 0;
       const matches = text.match(rule.regex);
       if (matches && matches.length > 0) {
@@ -180,6 +236,10 @@ export function redactPublicModePii(text) {
         if (full.includes(rule.placeholder)) return full;
         return rule.placeholder;
       });
+      continue;
+    }
+    if (rule.kind === 'dob') {
+      out = redactLikelyDobs(out, rule.regex, rule.placeholder);
       continue;
     }
     rule.regex.lastIndex = 0;

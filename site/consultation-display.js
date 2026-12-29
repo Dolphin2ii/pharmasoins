@@ -517,8 +517,12 @@ export function renderPharmacistSummary(host, form = {}, definition = {}, extra 
       if (id !== undefined && id !== null) translatedDynamic.set(String(id), qa);
     }
   }
+  const sourceBaseLocale = String(translation?.sourceLocale ?? '').trim().toLowerCase().split('-')[0];
+  const isSameLanguage = Boolean(sourceBaseLocale && sourceBaseLocale === locale);
   const pickTranslated = (value, original) => {
-    if (!isFilled(value)) return '';
+    // Same-language AI summary calls must never overwrite the patient's local verbatim answers
+    // (only `translation.subjectiveSummary` is used for same-language synthesis).
+    if (isSameLanguage || !isFilled(value)) return '';
     const text = String(value);
     return text.trim() === String(original ?? '').trim() ? '' : text;
   };
@@ -529,8 +533,6 @@ export function renderPharmacistSummary(host, form = {}, definition = {}, extra 
   const displayedAllergies = translatedAllergies || identity.allergies;
   const displayedIntolerances = translatedIntolerances || identity.intolerances;
   const dynamicQa = Array.isArray(answers.dynamicQa) ? answers.dynamicQa : [];
-  const sourceBaseLocale = String(translation?.sourceLocale ?? '').trim().toLowerCase().split('-')[0];
-  const isSameLanguage = Boolean(sourceBaseLocale && sourceBaseLocale === locale);
   const translationInUse = !isSameLanguage && Boolean(translatedMotif || translatedAllergies || translatedIntolerances
     || TRANSLATED_CLINICAL_KEYS
       .filter((key) => key !== 'allergies' && key !== 'intolerances')

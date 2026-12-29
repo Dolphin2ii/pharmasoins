@@ -365,3 +365,40 @@ test('11. saveSelfHostedConfig defaults to cql, migrates legacy vertex-montreal/
   assert.equal(disabled.mode, 'disabled');
   assert.equal(readSelfHostedConfig(localStore, sessionStore).mode, 'disabled');
 });
+
+test('12. scrubOutboundText preserves non-identifying travel/clinical dates and destinations while still redacting DOBs (incl. newborn DOBs)', () => {
+  const travelText =
+    'Voyage à San José Costa Rica et Santa Maria Cuba : départ 2027-02-15, retour 28/02/2027, '
+    + 'date 2027-03-01 pour 28/02/2027. Aussi escale à Punta Cana et Florence Italie. '
+    + 'Dernier vaccin tétanos : 2019-06-15. Labo 2026-12-23 : SCr 111 umol/L, DFGe 41. '
+    + 'Relation non protégée le 2026-12-27.';
+  const cleanTravel = scrubOutboundText(travelText);
+  assert.equal(cleanTravel.scrubbedText, travelText.normalize('NFKC'));
+  assert.equal(cleanTravel.redactionCount, 0);
+
+  // Known patient DOB (even a recent/newborn DOB) must still be redacted in every numeric format,
+  // while the patient's travel departure date stays intact.
+  const newbornPayload = stripIdentifiersForInference({
+    identity: {
+      firstName: 'Léo',
+      lastName: 'Gagnon',
+      dob: '2026-03-01',
+      clinicName: 'Clinique Santé Voyage Montréal',
+    },
+    motif: 'Voyage famille au Mexique départ 2027-02-15. Bébé 01/03/2026 (ou 1/3/2026).',
+    notes: 'Visite en clinique pour conseils de voyage.',
+  });
+  assert.ok(newbornPayload.sanitizedPayload.motif.includes('2027-02-15'), 'travel departure date must remain visible');
+  assert.ok(newbornPayload.sanitizedPayload.motif.includes('Mexique'), 'travel destination must remain visible');
+  assert.equal(newbornPayload.sanitizedPayload.motif.includes('01/03/2026'), false, 'known newborn DOB DD/MM/YYYY must be redacted');
+  assert.equal(newbornPayload.sanitizedPayload.motif.includes('1/3/2026'), false, 'known newborn DOB D/M/YYYY must be redacted');
+  assert.ok(newbornPayload.sanitizedPayload.notes.includes('clinique'), 'generic clinic word must not be over-redacted');
+  assert.ok(newbornPayload.sanitizedPayload.notes.includes('voyage'), 'generic travel word must not be over-redacted');
+
+  // Unlabeled historical DOB without clinical/travel cue + labeled recent DOB remain redacted.
+  const dobCheck = scrubOutboundText('Date 1954-08-12 et 12/08/1985 et DDN 2026-03-01.');
+  assert.equal(dobCheck.scrubbedText.includes('1954-08-12'), false);
+  assert.equal(dobCheck.scrubbedText.includes('12/08/1985'), false);
+  assert.equal(dobCheck.scrubbedText.includes('2026-03-01'), false);
+  assert.equal(dobCheck.redactionCount, 3);
+});

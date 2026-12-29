@@ -105,10 +105,18 @@ test('pii-guard blocks RAMQ, phone, email, postal code, names/salutations, and f
     assert.equal(scanPublicModePii(redacted).blocked, false, `redacted text should pass guard: ${redacted}`);
   }
 
-  // Safe clinical queries must pass cleanly.
-  const safe = scanPublicModePii('Femme de 72 ans, CrCl 38 mL/min, zona thoracique, DIN 02242919');
+  // Safe clinical & travel queries (including departure/return, lab, onset, and clinical-cue dates) must pass cleanly.
+  const safe = scanPublicModePii(
+    'Femme de 72 ans, CrCl 38 mL/min, zona thoracique, DIN 02242919. '
+    + 'Voyage Costa Rica départ 2027-02-15 retour 28/02/2027, bilan 2026-12-23, dernier vaccin tétanos 2019-06-15.',
+  );
   assert.equal(safe.blocked, false);
   assert.deepEqual(safe.findings, []);
+  const redactedSafe = redactPublicModePii('Départ 2027-02-15, labo 2026-12-23, DDN 2026-03-01, 1954-08-12');
+  assert.ok(redactedSafe.includes('2027-02-15'));
+  assert.ok(redactedSafe.includes('2026-12-23'));
+  assert.equal(redactedSafe.includes('2026-03-01'), false);
+  assert.equal(redactedSafe.includes('1954-08-12'), false);
 });
 
 test('byok-client encrypts secrets with AES-256-GCM + PBKDF2 600k, generates random salts, and locks CQL endpoint', async () => {
