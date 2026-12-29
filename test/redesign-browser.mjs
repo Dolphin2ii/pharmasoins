@@ -223,27 +223,20 @@ try {
     assert.equal(await page.locator('#intake-category-cards .category-card').count(), 4);
     assert.deepEqual(await page.locator('#intake-category-cards .category-card-title').allInnerTexts(),
       ['Consultation', 'Nouveau dossier', 'Santé voyage', 'Contraception orale d’urgence']);
-    // The four categories stack cleanly on narrow phones (<=480px) to avoid breaking French words,
-    // and render as a balanced 2x2 grid on wider screens, with no horizontal scroll at either width.
+    // The four categories render as a balanced 2x2 grid on both phones (390px) and desktop,
+    // with no horizontal scroll at either width.
     const categoryBoxes = await page.locator('#intake-category-cards .category-card').evaluateAll((nodes) =>
       nodes.map((node) => {
         const rect = node.getBoundingClientRect();
         return { x: rect.x, y: rect.y, width: rect.width, right: rect.right };
       }));
     assert.equal(categoryBoxes.length, 4);
-    if (width <= 480) {
-      for (let i = 1; i < categoryBoxes.length; i += 1) {
-        assert.ok(categoryBoxes[i].y > categoryBoxes[i - 1].y, `card ${i + 1} stacks below card ${i} at ${width}px`);
-        assert.ok(Math.abs(categoryBoxes[i].x - categoryBoxes[0].x) <= 1, `card ${i + 1} aligns in 1-col stack at ${width}px`);
-      }
-    } else {
-      assert.ok(Math.abs(categoryBoxes[0].y - categoryBoxes[1].y) <= 1, `cards 1-2 share a row at ${width}px`);
-      assert.ok(Math.abs(categoryBoxes[2].y - categoryBoxes[3].y) <= 1, `cards 3-4 share a row at ${width}px`);
-      assert.ok(categoryBoxes[2].y > categoryBoxes[0].y && categoryBoxes[3].y > categoryBoxes[1].y,
-        `cards 3-4 sit on the second row at ${width}px`);
-      assert.ok(Math.abs(categoryBoxes[0].x - categoryBoxes[2].x) <= 1, `cards 1-3 share a column at ${width}px`);
-      assert.ok(Math.abs(categoryBoxes[1].x - categoryBoxes[3].x) <= 1, `cards 2-4 share a column at ${width}px`);
-    }
+    assert.ok(Math.abs(categoryBoxes[0].y - categoryBoxes[1].y) <= 1, `cards 1-2 share a row at ${width}px`);
+    assert.ok(Math.abs(categoryBoxes[2].y - categoryBoxes[3].y) <= 1, `cards 3-4 share a row at ${width}px`);
+    assert.ok(categoryBoxes[2].y > categoryBoxes[0].y && categoryBoxes[3].y > categoryBoxes[1].y,
+      `cards 3-4 sit on the second row at ${width}px`);
+    assert.ok(Math.abs(categoryBoxes[0].x - categoryBoxes[2].x) <= 1, `cards 1-3 share a column at ${width}px`);
+    assert.ok(Math.abs(categoryBoxes[1].x - categoryBoxes[3].x) <= 1, `cards 2-4 share a column at ${width}px`);
     assert.ok(categoryBoxes.every((box) => box.width > 0 && box.right <= width),
       `all category cards fit ${width}px without horizontal overflow`);
     const categoryOverflow = await page.locator('#intake-category-cards')

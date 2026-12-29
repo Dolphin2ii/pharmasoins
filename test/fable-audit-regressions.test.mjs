@@ -30,11 +30,12 @@ test('P0-1 & P0-2: intake blocks /api/ai/questions in strict offline mode, scrub
   }
 });
 
-test('P0-3: intake validates poster pk at load and uses concise calm form badge without unqualified direct-encryption claim', async () => {
+test('P0-3: intake validates poster pk at load and omits redundant form badge without unqualified direct-encryption claim', async () => {
   const intake = await readText('site/intake.js');
   assert.match(intake, /\^\[A-Za-z0-9_-\]\{40,46\}\\\.\[A-Za-z0-9_-\]\{40,46\}\$/);
   assert.doesNotMatch(intake, /\? 'Code QR hors ligne' : 'Envoi chiffré direct'/);
-  assert.match(intake, /'Formulaire sécurisé'/);
+  assert.doesNotMatch(intake, /'Formulaire sécurisé'/);
+  assert.match(intake, /if \(kioskConfig\.patientPoster && !kioskConfig\.offlineOnly\)/);
 });
 
 test('P1-1 & P1-2: chest-pain red-flag case emits documentationOnly=true, warning-sign header first, and zero fabricated safe-care or benign follow-up sentences', async () => {

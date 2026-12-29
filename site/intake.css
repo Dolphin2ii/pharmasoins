@@ -3479,17 +3479,37 @@ body.patient-intake :is(h1, h2, h3)[tabindex="-1"]:focus-visible,
   box-shadow: none;
 }
 
-/* Fix mobile (390px) category cards breaking French words mid-word (Consultati / on) */
+/* Keep 2x2 category grid on phones (360-480px) with clean sizing and zero mid-word breaks */
 @media (max-width: 480px) {
   .category-cards,
   body.patient-intake .category-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .category-card,
+  body.patient-intake .category-card {
+    min-height: 76px;
+    padding: 11px 10px;
+    gap: 4px;
+  }
+  .category-cards .category-card-title {
+    font-size: 0.94rem;
+    line-height: 1.25;
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+  .category-cards .category-card-desc {
+    font-size: 0.84rem;
+    line-height: 1.32;
+  }
+  :root[data-text-scale="large"] body.patient-intake .category-cards {
     grid-template-columns: 1fr;
   }
-  .category-cards .category-card-title,
-  :root[data-text-scale="large"] body.patient-intake .category-cards .category-card-title {
-    overflow-wrap: normal;
-    word-break: normal;
-    hyphens: none;
+}
+@media (max-width: 300px) {
+  .category-cards,
+  body.patient-intake .category-cards {
+    grid-template-columns: 1fr;
   }
 }
 
