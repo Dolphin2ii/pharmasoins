@@ -840,7 +840,10 @@ function syncProductionSetupUi() {
   const vaultOk = hasProductionPharmacyIdentity();
   const inTestMode = isActiveVaultTestMode();
   const aiOk = hasProductionSafeAi();
-  const lawOk = byok.productionLawAck === true;
+  const lawAckChecked = byok.productionLawAck === true;
+  const bilateralState = activeVault && !activeVault.locked ? activeVault.getArt77Mandate?.() : null;
+  const bilateralSigned = !activeVault || activeVault.locked || Boolean(bilateralState?.acceptedCurrent);
+  const lawOk = lawAckChecked && bilateralSigned;
   const readyCount = [vaultOk, aiOk, lawOk].filter(Boolean).length;
   const prodActive = Boolean(byok.productionModeEnabled && vaultOk && aiOk);
   lastProductionModeActive = prodActive;
@@ -1007,7 +1010,31 @@ function syncProductionSetupUi() {
     renderWizardSmsCreds($('wiz-sms-provider').value);
   }
 
-  // Step 4 heading & activation controls.
+  // Step 4 bilateral signature status & activation controls.
+  const wizSignBox = $('wiz-bilateral-sign-box');
+  if (wizSignBox) {
+    wizSignBox.classList?.toggle?.('is-signed', bilateralSigned);
+    const rec = bilateralState?.record;
+    if ($('wiz-bilateral-status')) {
+      if (bilateralSigned && rec) {
+        const dStr = String(rec.acceptedAt || '').slice(0, 10);
+        const csId = rec.counterSignature?.receiptId ? ` · Reçu Pharmasoins ${rec.counterSignature.receiptId}` : '';
+        text('wiz-bilateral-status', en
+          ? `Bilateral agreement signed by ${rec.rprpName} on ${dStr}${csId}.`
+          : `Entente bilatérale signée par ${rec.rprpName} le ${dStr}${csId}.`);
+      } else {
+        text('wiz-bilateral-status', en
+          ? 'Bilateral agreement (Pharmacy Owner + Pharmasoins): not yet signed. Demo mode with fictional patients needs no signature, but signing is required before going live with real patients.'
+          : 'Entente bilatérale (Pharmacie + Pharmasoins) : non encore signée. Le mode démo avec patients fictifs ne requiert pas de signature, mais le pharmacien propriétaire / RPRP et Pharmasoins doivent signer avant de passer aux vrais patients.');
+      }
+    }
+    if ($('wiz-sign-compliance-btn')) {
+      $('wiz-sign-compliance-btn').textContent = bilateralSigned
+        ? (en ? 'Review or update signature' : 'Revoir ou mettre à jour la signature')
+        : (en ? 'Sign bilateral agreement (Pharmacy + Pharmasoins)' : 'Signer l’entente bilatérale (Pharmacie + Pharmasoins)');
+      $('wiz-sign-compliance-btn').className = bilateralSigned ? 'secondary compact-btn' : 'primary compact-btn';
+    }
+  }
   if ($('wizard-step4-title')) {
     $('wizard-step4-title').textContent = prodActive
       ? (en ? 'Pharmacy mode active' : 'Mode pharmacie actif')
@@ -11537,10 +11564,11 @@ function renderArt77MandateUi() {
   const en = isDashEn();
   const state = activeVault.getArt77Mandate();
   const record = state.record;
+  const isLive = Boolean(activeVault.isLivePatientMode?.());
   const hasRelay = Boolean(activeVault.hasComplianceConsent?.('zeroKnowledgeRelay'));
   const hasSms = Boolean(activeVault.hasComplianceConsent?.('smsLink'));
-  if ($('posters-compliance-gate')) $('posters-compliance-gate').hidden = hasRelay;
-  if ($('settings-qr-compliance-gate')) $('settings-qr-compliance-gate').hidden = hasRelay;
+  if ($('posters-compliance-gate')) $('posters-compliance-gate').hidden = !isLive || hasRelay;
+  if ($('settings-qr-compliance-gate')) $('settings-qr-compliance-gate').hidden = !isLive || hasRelay;
   if ($('vault-remote-compliance-gate')) $('vault-remote-compliance-gate').hidden = hasRelay;
   const curSmsDraft = selectedSmsProviderDraft || getByokState().smsProvider || 'none';
   if ($('byok-sms-compliance-gate')) {
@@ -11567,8 +11595,8 @@ function renderArt77MandateUi() {
         : `Entente de conformité révoquée le ${revDate} — le relais QR en ligne, l’accès à distance et les comptes externes sont verrouillés.`);
     } else {
       text('ai-art77-status-text', en
-        ? 'Bilateral compliance agreement: not yet signed. Local/offline mode remains active; sign before enabling online QR relay, remote access, or external AI/SMS.'
-        : 'Entente bilatérale de conformité : non encore signée. Le mode local hors ligne demeure actif ; signez avant d’activer le QR en ligne, l’accès à distance ou l’IA / SMS externes.');
+        ? 'Bilateral compliance agreement: not yet signed. Demo mode (fictional patients) stays open to try; sign before going live with real patients, enabling remote access, or connecting external AI/SMS.'
+        : 'Entente bilatérale de conformité : non encore signée. Le mode démo (patients fictifs) reste libre d’essai ; signez avant de passer aux vrais patients, d’activer l’accès à distance ou de connecter l’IA / SMS externes.');
     }
   }
   if ($('ai-art77-print-shortcut')) $('ai-art77-print-shortcut').hidden = !state.acceptedCurrent;
@@ -11591,8 +11619,8 @@ function renderArt77MandateUi() {
         : `Révoquée le ${revDate} (${record.revokeReason || 'révocation manuelle'}). Signature initiale du ${accDate} conservée au journal d’audit.`);
     } else {
       text('vault-art77-status-summary', en
-        ? 'Status: Unsigned. Strict local/offline mode stays available; bilateral signature (Pharmacy Owner + Pharmasoins) is required before enabling online QR relay, remote access, or external AI/SMS.'
-        : 'Statut : Non signée. Le mode local hors ligne strict demeure utilisable sans transit serveur ; la signature bilatérale (Propriétaire / RPRP + Pharmasoins) est requise avant d’activer le QR en ligne, l’accès à distance ou les comptes IA / SMS externes.');
+        ? 'Status: Unsigned. Demo mode (fictional patients) and strict local/offline mode remain freely usable; bilateral signature (Pharmacy Owner + Pharmasoins) is required when going live with real patients, enabling remote access, or connecting external AI/SMS.'
+        : 'Statut : Non signée. Le mode démo (patients fictifs) et le mode local hors ligne demeurent libres d’essai ; la signature bilatérale (Propriétaire / RPRP + Pharmasoins) est requise pour passer aux vrais patients, activer l’accès à distance ou connecter l’IA / SMS externes.');
     }
   }
 
@@ -11740,6 +11768,7 @@ async function signComplianceBilateral({
   void renderSettingsQrStudio();
   void renderKioskSettings();
   syncByokSettingsUi();
+  syncProductionSetupUi();
   syncWorkspaceModeBadge();
   if (activeVault.isOnlineRelayAllowed?.()) {
     void activeVault.syncNow({ forceCloud: true, publicInboxOnly: true }).catch(() => null);
@@ -13595,7 +13624,12 @@ async function renderSettingsQrStudio() {
   if (!studio) return;
   const en = dashLang() === 'en';
   if ($('settings-qr-compliance-gate')) {
-    $('settings-qr-compliance-gate').hidden = !activeVault || Boolean(activeVault.hasComplianceConsent?.('zeroKnowledgeRelay'));
+    const showLiveGate = Boolean(
+      activeVault
+      && activeVault.isLivePatientMode?.()
+      && !activeVault.hasComplianceConsent?.('zeroKnowledgeRelay'),
+    );
+    $('settings-qr-compliance-gate').hidden = !showLiveGate;
   }
   const qrMsgId = $('settings-qr-message') ? 'settings-qr-message' : 'settings-qr-studio-message';
   let canvas = $('settings-qr-canvas') || $('settings-qr-preview');
@@ -13939,7 +13973,7 @@ async function saveKioskConfig(rotateToken = false) {
   const enabled = Boolean($('kiosk-enabled')?.checked);
   const prevOffline = Boolean(activeVault.kiosk?.offlineOnly);
   let offlineOnly = Boolean($('kiosk-offline-only')?.checked);
-  if (prevOffline && !offlineOnly && activeVault.hasComplianceConsent && !activeVault.hasComplianceConsent('zeroKnowledgeRelay')) {
+  if (prevOffline && !offlineOnly && activeVault.isLivePatientMode?.() && activeVault.hasComplianceConsent && !activeVault.hasComplianceConsent('zeroKnowledgeRelay')) {
     offlineOnly = true;
     if ($('kiosk-offline-only')) $('kiosk-offline-only').checked = true;
     openComplianceSignDialog({
@@ -17848,6 +17882,14 @@ function bindDashboardOnce() {
   onClick('ai-art77-print-shortcut', () => {
     if (activeVault) printArt77MandateReceipt(activeVault);
   });
+  onClick('wiz-sign-compliance-btn', () => {
+    openComplianceSignDialog({
+      requiredScope: 'zeroKnowledgeRelay',
+      onSigned: () => {
+        syncProductionSetupUi();
+      },
+    });
+  });
   onClick('vault-art77-open-modal-btn', () => {
     openComplianceSignDialog({ requiredScope: 'zeroKnowledgeRelay' });
   });
@@ -17984,7 +18026,8 @@ function bindDashboardOnce() {
       void renderRemoteVaultUi();
       void renderSettingsQrStudio();
       syncByokSettingsUi();
-      text('vault-art77-message', 'Entente révoquée — le relais QR en ligne, l’accès à distance et les comptes externes sont verrouillés ; les archives antérieures demeurent au journal d’audit.');
+      syncProductionSetupUi();
+      text('vault-art77-message', 'Entente révoquée — le relais QR en ligne en mode réel, l’accès à distance et les comptes externes sont verrouillés ; les archives antérieures demeurent au journal d’audit.');
     } catch {
       text('vault-art77-message', 'Impossible de révoquer cette entente.');
     }
@@ -19242,6 +19285,13 @@ function bindDashboardOnce() {
   });
   $('wiz-cql-save-btn')?.addEventListener('click', async () => {
     const en = isDashEn();
+    if (activeVault && !activeVault.locked && activeVault.hasComplianceConsent && !activeVault.hasComplianceConsent('hostedAi')) {
+      setStatusTone('production-setup-status', 'error');
+      openComplianceSignDialog({ requiredScope: 'hostedAi', onSigned: () => syncProductionSetupUi() });
+      return text('production-setup-status', en
+        ? 'Sign the bilateral pharmacy compliance agreement before activating direct CQL Canada AI.'
+        : 'Signez d’abord l’entente bilatérale de conformité avant d’activer votre compte CQL Canada.');
+    }
     const dpaSigned = Boolean($('wiz-cql-dpa-signed')?.checked);
     const key = String($('wiz-cql-key')?.value ?? '').trim();
     if (!dpaSigned) {
@@ -19346,6 +19396,13 @@ function bindDashboardOnce() {
       setStatusTone('production-setup-status', 'error');
       return text('production-setup-status', en ? 'Invalid Canadian phone number (e.g. +15145550199).' : 'Numéro canadien invalide (ex. +15145550199).');
     }
+    if (provider !== 'none' && activeVault && !activeVault.locked && activeVault.hasComplianceConsent && !activeVault.hasComplianceConsent('smsLink')) {
+      setStatusTone('production-setup-status', 'error');
+      openComplianceSignDialog({ requiredScope: 'smsLink', onSigned: () => syncProductionSetupUi() });
+      return text('production-setup-status', en
+        ? 'Sign the bilateral compliance agreement (with SMS scope) before enabling an external SMS provider.'
+        : 'Signez d’abord l’entente bilatérale de conformité (avec la portée SMS) avant d’activer un fournisseur SMS externe.');
+    }
     selectedSmsProviderDraft = provider;
     await persistByokPatch({
       smsProvider: provider,
@@ -19386,6 +19443,12 @@ function bindDashboardOnce() {
   });
   $('production-activate-btn')?.addEventListener('click', async () => {
     const en = isDashEn();
+    if (activeVault && !activeVault.locked && activeVault.hasComplianceConsent && !activeVault.hasComplianceConsent('any')) {
+      openComplianceSignDialog({ requiredScope: 'zeroKnowledgeRelay', onSigned: () => syncProductionSetupUi() });
+      return text('production-setup-status', en
+        ? 'Sign the bilateral compliance agreement (Pharmacy Owner + Pharmasoins) before activating pharmacy mode for real patients.'
+        : 'Signez l’entente bilatérale de conformité (Pharmacie + Pharmasoins) avant d’activer le mode pharmacie pour de vrais patients.');
+    }
     if (!hasProductionPharmacyIdentity() || !hasProductionSafeAi() || !getByokState().productionLawAck) {
       return text('production-setup-status', en
         ? 'Complete the 3 required steps above before activating pharmacy mode.'
@@ -19396,6 +19459,8 @@ function bindDashboardOnce() {
       productionModeActivatedAt: new Date().toISOString(),
       productionLawAck: true,
     });
+    renderArt77MandateUi();
+    void renderSettingsQrStudio();
     hideDemoReminder();
     closeProductionWizard();
     text('production-setup-status', en
@@ -19404,6 +19469,8 @@ function bindDashboardOnce() {
   });
   $('production-deactivate-btn')?.addEventListener('click', async () => {
     await persistByokPatch({ productionModeEnabled: false });
+    renderArt77MandateUi();
+    void renderSettingsQrStudio();
     text('production-setup-status', isDashEn()
       ? 'Returned to demo mode (de-identified queries only).'
       : 'Retour en mode démo (requêtes sans noms seulement).');

@@ -3119,6 +3119,7 @@ export class PharmacyVault {
       publicJwk: this.meta.inboxIdentity?.publicJwk,
       privateJwk: this.inboxPrivateJwk,
       crypto: this.crypto,
+      mode: this.isLivePatientMode() ? 'live' : 'demo',
       complianceAttestation: this.buildComplianceAttestationPayload(),
       onComplianceReceipt: (receipt) => {
         void this.attachArt77CounterSignature(receipt).catch(() => null);
@@ -4639,8 +4640,18 @@ export class PharmacyVault {
     return Boolean(state.record.scopes?.[scope]);
   }
 
+  isLivePatientMode() {
+    const localKind = this.adapter?.kind === 'hybrid'
+      ? this.adapter?.localAdapter?.kind
+      : this.adapter?.kind;
+    if (localKind === 'browser') return false;
+    return Boolean(this.settings?.byok?.productionModeEnabled);
+  }
+
   isOnlineRelayAllowed() {
-    return Boolean(!this.kiosk?.offlineOnly && this.hasComplianceConsent('zeroKnowledgeRelay'));
+    if (this.kiosk?.offlineOnly) return false;
+    if (!this.isLivePatientMode()) return true;
+    return this.hasComplianceConsent('zeroKnowledgeRelay');
   }
 
   buildComplianceAttestationPayload() {

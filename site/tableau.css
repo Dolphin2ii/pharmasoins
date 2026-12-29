@@ -15769,6 +15769,11 @@ body.consultation-dashboard #history-panel .history-search-field input[type="sea
 .compliance-gate-banner .actions {
   margin-top: 6px;
 }
+.compliance-gate-banner.is-signed {
+  border-color: #0d9488;
+  background: #f0fdfa;
+  color: #115e59;
+}
 .compliance-countersign-box {
   margin: 10px 0 14px;
   padding: 11px 13px;
@@ -15868,6 +15873,11 @@ body.consultation-dashboard #history-panel .history-search-field input[type="sea
 }
 :root[data-theme="dark"] .compliance-gate-banner code {
   background: rgba(253, 230, 138, 0.14);
+}
+:root[data-theme="dark"] .compliance-gate-banner.is-signed {
+  background: #0d2a28;
+  border-color: #14b8a6;
+  color: #ccfbf1;
 }
 :root[data-theme="dark"] .compliance-countersign-box,
 :root[data-theme="dark"] .compliance-party-card.is-countersign {

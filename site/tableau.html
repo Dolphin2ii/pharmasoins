@@ -165,7 +165,7 @@
             <strong>Avant d’utiliser avec de vrais patients (Loi 25 / LRSSS) :</strong> consultez le <a href="/conformite" target="_blank" rel="noopener noreferrer">Centre de conformité</a>, les <a href="/conditions" target="_blank" rel="noopener noreferrer">Conditions de participation</a>, la <a href="/documents#confidentialite" target="_blank" rel="noopener noreferrer">Politique de confidentialité</a>, le <a href="/contrat-art77" target="_blank" rel="noopener noreferrer">Guide RPRP sans intermédiaire (connexion directe et auto-hébergement)</a>, la fiche <a href="/conformite-loi25" target="_blank" rel="noopener noreferrer">À remplir avant d’utiliser Pharmasoins</a>, l’<a href="/conformite-efvp" target="_blank" rel="noopener noreferrer">EFVP et liste des fournisseurs</a> et le <a href="/conformite-incidents" target="_blank" rel="noopener noreferrer">guide des incidents</a>.
           </div>
           <div class="vault-create-art77-opt">
-            <label class="inline-check small"><input type="checkbox" id="vault-create-art77-accept"> <span id="vault-create-art77-label">Signer maintenant l’<a href="/contrat-art77" target="_blank" rel="noopener noreferrer">Entente bilatérale de conformité (Loi 25 / art. 77 LRSSS, v. 2026-12-29-v3)</a> et les <a href="/conditions" target="_blank" rel="noopener noreferrer">Conditions de participation</a> (Pharmacie + Pharmasoins) pour activer immédiatement le code QR en ligne, l’accès à distance et les comptes IA / SMS externes. Facultatif — sans signature, la pharmacie démarre en mode local hors ligne strict (zéro transit serveur) et pourra signer plus tard dans Paramètres.</span></label>
+            <label class="inline-check small"><input type="checkbox" id="vault-create-art77-accept"> <span id="vault-create-art77-label">Signer maintenant l’<a href="/contrat-art77" target="_blank" rel="noopener noreferrer">Entente bilatérale de conformité (Loi 25 / art. 77 LRSSS, v. 2026-12-29-v3)</a> et les <a href="/conditions" target="_blank" rel="noopener noreferrer">Conditions de participation</a> (Pharmacie + Pharmasoins). Facultatif — le mode démo avec patients fictifs reste utilisable sans signature ; la signature sera demandée avant de passer en mode pharmacie (patients réels), d’activer l’accès à distance ou de connecter l’IA / SMS externes.</span></label>
             <div id="vault-create-art77-rprp-wrap" class="field" hidden>
               <label for="vault-create-rprp-name">Nom et titre du pharmacien propriétaire / RPRP signataire *</label>
               <input id="vault-create-rprp-name" type="text" maxlength="160" placeholder="ex. Dre Marie Tremblay, pharmacienne propriétaire (RPRP)">
@@ -4039,8 +4039,14 @@
         </ul>
         <div id="prod-step-law" class="production-step">
           <div class="production-step-head">
-            <strong id="prod-step-law-title">Confirmation (Loi 25 / LRSSS)</strong>
+            <strong id="prod-step-law-title">Confirmation et signature bilatérale (Loi 25 / LRSSS)</strong>
             <span id="prod-step-law-badge" class="production-step-pill is-pending">Requis</span>
+          </div>
+          <div id="wiz-bilateral-sign-box" class="compliance-gate-banner">
+            <p id="wiz-bilateral-status" class="small"><strong>Entente bilatérale (Pharmacie + Pharmasoins) :</strong> non encore signée. Le mode démo avec patients fictifs ne requiert pas de signature, mais le pharmacien propriétaire / RPRP et Pharmasoins doivent signer avant de passer aux vrais patients.</p>
+            <div class="actions">
+              <button type="button" id="wiz-sign-compliance-btn" class="primary compact-btn">Signer l’entente bilatérale (Pharmacie + Pharmasoins)</button>
+            </div>
           </div>
           <label class="inline-check small"><input type="checkbox" id="prod-law-ack-check"> <span id="prod-law-ack-text">Je comprends que Pharmasoins est un logiciel libre gratuit fourni sans garantie, non certifié par Santé Québec, et que la pharmacie garde ses dossiers localement et signe ses ententes directement avec ses fournisseurs externes.</span></label>
           <p id="prod-law-links" class="small byok-links"><a id="prod-guide-link" href="/contrat-art77" target="_blank" rel="noopener noreferrer">Guide de conformité</a> · <a id="prod-privacy-link" href="/documents#confidentialite" target="_blank" rel="noopener noreferrer">Politique de confidentialité</a></p>

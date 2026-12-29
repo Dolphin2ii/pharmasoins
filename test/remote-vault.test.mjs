@@ -2397,6 +2397,21 @@ test('bilateral compliance agreement (/compliance/sign, /compliance/status) gate
   assert.equal(statusBefore.signed, false);
   assert.equal(statusBefore.currentVersion, ART77_MANDATE_VERSION);
 
+  // Demo-mode public-inbox session stays open for trying out fictional demo patients before go-live.
+  const demoChal = await (await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/challenge`, {
+    method: 'POST',
+    headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.90' },
+    body: JSON.stringify({ vaultId, pk }),
+  }), env, { store })).json();
+  const demoProof = await vaultCrypto.computePublicInboxProof(privJwk, vaultId, pk, demoChal.challengeId, demoChal.serverEpk);
+  const demoSess = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/session`, {
+    method: 'POST',
+    headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.90' },
+    body: JSON.stringify({ vaultId, pk, challengeId: demoChal.challengeId, proof: demoProof, mode: 'demo' }),
+  }), env, { store });
+  assert.equal(demoSess.status, 200, 'demo mode QR trial must work without pre-signing');
+
+  // Live-mode public-inbox session is rejected with 403 until bilateral agreement is signed.
   const chal1 = await (await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/challenge`, {
     method: 'POST',
     headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.90' },
@@ -2406,7 +2421,7 @@ test('bilateral compliance agreement (/compliance/sign, /compliance/status) gate
   const blockedSess = await handleRemoteVaultRequest(new Request(`${publicOrigin}/api/remote-vault/public-inbox/session`, {
     method: 'POST',
     headers: { origin: publicOrigin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.90' },
-    body: JSON.stringify({ vaultId, pk, challengeId: chal1.challengeId, proof: proof1 }),
+    body: JSON.stringify({ vaultId, pk, challengeId: chal1.challengeId, proof: proof1, mode: 'live' }),
   }), env, { store });
   assert.equal(blockedSess.status, 403);
   assert.equal((await blockedSess.json()).code, 'compliance-agreement-required');

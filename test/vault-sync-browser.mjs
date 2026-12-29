@@ -1449,9 +1449,19 @@ try {
   await ws1.locator('#ai-reset-btn').click();
   await ws1.waitForFunction(() => /CQL|Mode démo gratuit \(Canada\)/i.test(document.getElementById('ai-active-engine-summary')?.textContent ?? ''));
 
-  // Bilateral Law 25 / art. 77 compliance gate: before signing, online QR & remote access are locked.
+  // Bilateral Law 25 / art. 77 compliance gate:
+  // - Demo mode (before going live) keeps Posters/QR open to try with demo patients.
+  // - Going live (Remote Access + Go-Live Wizard Step 4) is locked until bilateral signature is completed.
   await ws1.locator('button[data-settings-tab="accueil"]').click();
-  await ws1.locator('#posters-compliance-gate').waitFor({ state: 'visible' });
+  assert.equal(await ws1.locator('#posters-compliance-gate').isVisible(), false, 'demo mode keeps waiting-room QR open without blocking trial');
+  await ws1.locator('#production-wizard-open-btn').click();
+  await ws1.locator('#production-wizard-dialog[open]').waitFor({ state: 'visible' });
+  await ws1.locator('#production-wizard-dialog [data-wizard-go="4"]').click();
+  await ws1.locator('#wiz-bilateral-sign-box').waitFor({ state: 'visible' });
+  assert.equal(await ws1.locator('#production-activate-btn').isDisabled(), true, 'go-live activation must stay locked until bilateral signature');
+  await ws1.locator('#production-wizard-close').click();
+  await ws1.locator('#production-wizard-dialog[open]').waitFor({ state: 'detached' });
+
   await ws1.locator('button[data-settings-tab="storage"]').click();
   await ws1.locator('#vault-remote-jump-btn').click();
   await ws1.locator('#vault-remote-compliance-gate').waitFor({ state: 'visible' });

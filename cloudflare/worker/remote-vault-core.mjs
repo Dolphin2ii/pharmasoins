@@ -1909,17 +1909,32 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
         return jsonError(401, 'proof-invalid');
       }
 
-      const compliance = await ensureRelayCompliance(store, {
-        vaultId,
-        attestation: body?.complianceAttestation,
-        pepper,
-        now,
-      });
-      if (!compliance.ok) {
-        return jsonError(403, compliance.code, {
-          requiredVersion: ART77_MANDATE_VERSION,
-          requiredSha256: ART77_MANDATE_SHA256,
+      const isDemoSession = body?.mode === 'demo';
+      let complianceReceipt = null;
+      if (isDemoSession) {
+        if (body?.complianceAttestation) {
+          const opt = await ensureRelayCompliance(store, {
+            vaultId,
+            attestation: body.complianceAttestation,
+            pepper,
+            now,
+          });
+          if (opt.ok) complianceReceipt = opt.receipt;
+        }
+      } else {
+        const compliance = await ensureRelayCompliance(store, {
+          vaultId,
+          attestation: body?.complianceAttestation,
+          pepper,
+          now,
         });
+        if (!compliance.ok) {
+          return jsonError(403, compliance.code, {
+            requiredVersion: ART77_MANDATE_VERSION,
+            requiredSha256: ART77_MANDATE_SHA256,
+          });
+        }
+        complianceReceipt = compliance.receipt;
       }
 
       const token = hex(randomBytes(32));
@@ -1939,13 +1954,19 @@ export async function handleRemoteVaultRequest(request, env = {}, { store = null
           keyId: pkInfo.keyId,
           lastAuthAt: now,
           expiresAt: now + PUBLIC_MAILBOX_ACTIVE_TTL_MS,
-          complianceReceiptId: compliance.receipt.receiptId,
+          mode: isDemoSession ? 'demo' : 'live',
+          ...(complianceReceipt ? { complianceReceiptId: complianceReceipt.receiptId } : {}),
         }),
         updatedAt: now,
       });
       await recordUsageActor(env, USAGE_METRICS.PHARMACY_ACTIVE, pkInfo.mailboxId, { now, waitUntil });
       maybeScheduleStorePrune(store, now, waitUntil);
-      return apiJson(200, { ok: true, token, expiresAt, complianceReceipt: compliance.receipt });
+      return apiJson(200, {
+        ok: true,
+        token,
+        expiresAt,
+        ...(complianceReceipt ? { complianceReceipt } : {}),
+      });
     }
 
     if (sub === '/public-inbox/socket-ticket' && method === 'POST') {

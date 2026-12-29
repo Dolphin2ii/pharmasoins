@@ -4154,10 +4154,18 @@ test('Art. 77 clickwrap supplier mandate validates inputs, logs audit trail, per
   assert.equal(initial.acceptedCurrent, false);
   assert.equal(initial.record, null);
   assert.equal(vault.hasComplianceConsent('zeroKnowledgeRelay'), false);
-  assert.equal(vault.isOnlineRelayAllowed(), false);
-  assert.match(vault.buildWaitingRoomUrl({ origin: 'https://pharmasoins.ca' }), /offline=1/, 'unsigned vault must force offline=1 QR');
+  // Demo mode (before going live with real patients) stays freely usable to try out online QR.
+  assert.equal(vault.isLivePatientMode(), false);
+  assert.equal(vault.isOnlineRelayAllowed(), true, 'demo mode allows trying online QR before go-live');
+  assert.doesNotMatch(vault.buildWaitingRoomUrl({ origin: 'https://pharmasoins.ca' }), /offline=1/);
+
+  // Switching to live-patient mode without signing immediately locks online relay to strict offline QR.
+  await vault.setByokConfig({ productionModeEnabled: true, productionLawAck: true });
+  assert.equal(vault.isLivePatientMode(), true);
+  assert.equal(vault.isOnlineRelayAllowed(), false, 'live mode locks online relay until bilateral agreement is signed');
+  assert.match(vault.buildWaitingRoomUrl({ origin: 'https://pharmasoins.ca' }), /offline=1/, 'unsigned live vault must force offline=1 QR');
   await vault.syncNow({ forceCloud: true });
-  assert.equal(unsignedPollCalls, 0, 'unsigned vault must never poll publicInboxClient');
+  assert.equal(unsignedPollCalls, 0, 'unsigned live vault must never poll publicInboxClient');
 
   await assert.rejects(vault.acceptArt77Mandate({ rprpName: '' }), /mandate-rprp-required/);
   await assert.rejects(vault.acceptArt77Mandate({ rprpName: 'Jean RPRP', rprpEmail: 'bad-email' }), /mandate-email-invalid/);

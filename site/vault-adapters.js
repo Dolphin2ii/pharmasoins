@@ -1635,6 +1635,7 @@ export class PublicInboxClient {
     publicJwk,
     privateJwk,
     crypto,
+    mode = 'live',
     complianceAttestation = null,
     onComplianceReceipt = null,
     force = false,
@@ -1648,7 +1649,7 @@ export class PublicInboxClient {
       return null;
     }
     const compactPk = crypto.encodePublicKeyCompact(publicJwk);
-    const mailboxKey = `${vaultId}:${compactPk}`;
+    const mailboxKey = `${vaultId}:${compactPk}:${mode === 'demo' ? 'demo' : 'live'}`;
     if (!force && this.session && this.session.mailboxKey === mailboxKey
         && this.session.expiresAt > now + 5 * 60_000) {
       return this.session.token;
@@ -1683,6 +1684,7 @@ export class PublicInboxClient {
           pk: compactPk,
           challengeId: chal.challengeId,
           proof,
+          mode: mode === 'demo' ? 'demo' : 'live',
           ...(complianceAttestation ? { complianceAttestation } : {}),
         }),
       });
