@@ -1,11 +1,16 @@
-// Unit tests for Digby-Dart-1 + Pharmasoins MCP RAG optimization (Phases 2–4):
+// Unit tests for Digby-Dart-1 + Pharmasoins MCP RAG optimization (Phases 2–4 + Follow-up hardening):
 // - Locked top-level reasoning_effort helper + per-task model/effort env overrides + xhigh multi-factor routing
-// - Local deterministic allergy & cross-reactivity screening (fixing silent MCP allergiesScreeningPerformed:false)
-// - Safety-first promptBlock ordering, quarantined anecdotalPracticeNotes, and structured clinical trigger hints
+// - DeepSeek-V4.1-Flash-1214 120s timeout default + CQL-internal timeout fallback to Digby-Dart-1 xhigh
+// - INESSS 2025 R1 side-chain beta-lactam allergy logic (shared R1 vs dissimilar R1 vs SCAR)
+// - Safety-first promptBlock ordering, deduplicated compaction, quarantined anecdotalPracticeNotes, and structured triggers
 // - Post-LLM deterministic identifier validator (URL/PMID/DIN/labCode/CAD fee) + 911/811/CAPQ invariants
+// - Unverified trace marker pharmacist review banners & export gate blocking silent leaks
 // - Byte-identical static system prompt across follow-up templates for CQL KV prefix caching
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import {
   buildCqlReasoningPayload,
@@ -13,6 +18,9 @@ import {
   invokeClinicalAi,
   readCqlEnv,
 } from '../clinical/shared/ai-provider.mjs';
+import {
+  CQL_DEFAULT_DEEP_TIMEOUT_MS,
+} from '../clinical/shared/cql-provider.mjs';
 import {
   clearDkgRagCache,
   fetchClinicalKnowledgeContext,
@@ -25,10 +33,13 @@ import {
 } from '../clinical/shared/clinical-output-validator.mjs';
 import { generateFollowUpSoapDraft } from '../clinical/shared/ai-workflow-assist.mjs';
 
-test('buildCqlReasoningPayload locks top-level reasoning_effort and readCqlEnv supports per-task overrides', () => {
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+test('buildCqlReasoningPayload locks top-level reasoning_effort and readCqlEnv supports per-task overrides & deep timeout', () => {
   assert.deepEqual(buildCqlReasoningPayload('xhigh'), { reasoning_effort: 'xhigh' });
   assert.deepEqual(buildCqlReasoningPayload('OFF'), { reasoning_effort: 'off' });
   assert.deepEqual(buildCqlReasoningPayload('invalid-value', 'low'), { reasoning_effort: 'low' });
+  assert.equal(CQL_DEFAULT_DEEP_TIMEOUT_MS, 120_000);
 
   const cfg = readCqlEnv({
     CQL_API_KEY: 'test-key',
@@ -36,11 +47,13 @@ test('buildCqlReasoningPayload locks top-level reasoning_effort and readCqlEnv s
     CQL_EFFORT_FOLLOWUP_SOAP: 'high',
     CQL_XHIGH_REASONING_EFFORT: 'xhigh',
     CQL_CACHE_SCOPE_SALT: 'clinic_mtl_01',
+    CQL_DEEP_TIMEOUT_MS: '135000',
   });
   assert.equal(cfg.taskModels.analyze, 'DeepSeek-V4.1-Flash-1214');
   assert.equal(cfg.taskEfforts['followup-soap'], 'high');
   assert.equal(cfg.xhighEffort, 'xhigh');
   assert.equal(cfg.cacheScopeSalt, 'clinic_mtl_01');
+  assert.equal(cfg.deepTimeoutMs, 135_000);
 });
 
 test('computeClinicalReasoningEffort escalates multi-factor severe cases to xhigh while keeping light tasks at off/0.0', async () => {
@@ -98,24 +111,91 @@ test('computeClinicalReasoningEffort escalates multi-factor severe cases to xhig
   assert.equal(sentBodies[1].temperature, 0);
 });
 
-test('screenAllergiesLocally fixes silent allergy gap and detects direct & cross-reactivity collisions', () => {
+test('invokeClinicalAi falls back strictly inside CQL from DeepSeek-V4.1-Flash-1214 timeout to Digby-Dart-1 xhigh', async () => {
+  const calls = [];
+  const mockFetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    calls.push({ model: body.model, effort: body.reasoning_effort });
+    if (body.model === 'DeepSeek-V4.1-Flash-1214') {
+      const err = new Error('The operation was aborted.');
+      err.name = 'AbortError';
+      throw err;
+    }
+    return new Response(JSON.stringify({
+      model: 'Digby-Dart-1',
+      choices: [{ message: { content: JSON.stringify({ soapDraft: 'Fallback ok 811/911' }) }, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 180, completion_tokens: 30, prompt_tokens_details: { cached_tokens: 120 } },
+    }), {
+      status: 200,
+      headers: {
+        'content-type': 'application/json',
+        'x-cql-serving-region': 'CA-BC',
+        'x-cql-capacity-class': 'cql-hardware',
+      },
+    });
+  };
+
+  const res = await invokeClinicalAi({
+    env: { CQL_API_KEY: 'test-key' },
+    task: 'analyze',
+    userPreference: 'high',
+    reasoningEffort: 'high',
+    messages: [{ role: 'system', content: 'Static sys' }, { role: 'user', content: 'Complex polypharmacy case' }],
+    fetchImpl: mockFetch,
+  });
+
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].model, 'DeepSeek-V4.1-Flash-1214');
+  assert.equal(calls[1].model, 'Digby-Dart-1');
+  assert.equal(calls[1].effort, 'xhigh');
+  assert.equal(res.source, 'cql');
+  assert.equal(res.aiMeta.fallbackUsed, true);
+  assert.equal(res.aiMeta.fallbackReason, 'deep-model-timeout-to-digby-xhigh');
+  assert.equal(res.aiMeta.model, 'Digby-Dart-1');
+});
+
+test('screenAllergiesLocally implements INESSS 2025 R1 side-chain & SCAR beta-lactam logic without false-flagging dissimilar R1 cephalosporins', () => {
   const missing = screenAllergiesLocally({ allergies: [], medications: ['amoxicilline'], language: 'fr' });
   assert.equal(missing.status, 'missing-patient-allergies');
   assert.equal(missing.allergiesScreeningPerformed, true);
   assert.equal(missing.alerts.length, 0);
 
+  // Direct penicillin class match
   const direct = screenAllergiesLocally({ allergies: ['Pénicilline'], medications: ['Amoxicilline 500 mg'], language: 'fr' });
   assert.equal(direct.status, 'checked-locally');
   assert.equal(direct.alerts.length, 1);
   assert.equal(direct.alerts[0].kind, 'direct-class-match');
+  assert.equal(direct.alerts[0].severity, 'high');
 
-  const cross = screenAllergiesLocally({ allergies: ['Penicillin'], medications: ['Cephalexin 500 mg'], language: 'en' });
-  assert.equal(cross.status, 'checked-locally');
-  assert.equal(cross.alerts.length, 1);
-  assert.equal(cross.alerts[0].kind, 'cross-reactivity-check');
+  // Shared R1 aminopenicillin <-> cephalexin / cefadroxil / cefprozil (flagged high)
+  for (const med of ['Cephalexin 500 mg', 'Cefadroxil 500 mg', 'Cefprozil 250 mg']) {
+    const shared = screenAllergiesLocally({ allergies: ['Penicillin (hives)'], medications: [med], language: 'en' });
+    assert.equal(shared.alerts.length, 1, `shared R1 must alert for ${med}`);
+    assert.equal(shared.alerts[0].kind, 'shared-r1-cross-reactivity');
+    assert.equal(shared.alerts[0].severity, 'high');
+  }
+
+  // Dissimilar R1 cefuroxime / cefixime / ceftriaxone / cefazolin (NO high-risk IgE alert; recorded as info note)
+  for (const med of ['Céfuroxime 500 mg', 'Céfixime 400 mg', 'Ceftriaxone 1 g', 'Céfazoline 1 g']) {
+    const dissimilar = screenAllergiesLocally({ allergies: ['Pénicilline (urticaire)'], medications: [med], language: 'fr' });
+    assert.equal(dissimilar.alerts.length, 0, `dissimilar R1 must NOT false-flag ${med}`);
+    assert.equal(dissimilar.lowRiskNotes.length, 1);
+    assert.equal(dissimilar.lowRiskNotes[0].kind, 'dissimilar-r1-low-risk');
+    assert.equal(dissimilar.lowRiskNotes[0].severity, 'info');
+  }
+
+  // SCAR history (SJS/TEN/DRESS/AGEP) -> ABSOLUTE avoidance of ALL beta-lactams including dissimilar R1 ceftriaxone
+  const scar = screenAllergiesLocally({
+    allergies: ['Amoxicilline (syndrome Stevens-Johnson / DRESS)'],
+    medications: ['Ceftriaxone 1 g'],
+    language: 'fr',
+  });
+  assert.equal(scar.alerts.length, 1);
+  assert.equal(scar.alerts[0].kind, 'scar-avoid-all');
+  assert.equal(scar.alerts[0].severity, 'high');
 });
 
-test('fetchClinicalKnowledgeContext puts safetyPriority first, quarantines practiceNotes, enriches structured triggers, and builds mcpTrace', async () => {
+test('fetchClinicalKnowledgeContext puts safetyPriority first, deduplicates matchedProtocols, quarantines practiceNotes, and builds mcpTrace', async () => {
   clearDkgRagCache();
   const capturedPayloads = [];
   const mockFetch = async (_url, init) => {
@@ -126,6 +206,7 @@ test('fetchClinicalKnowledgeContext puts safetyPriority first, quarantines pract
       matchedProtocols: [{
         id: 'proto-hta',
         title: 'Hypertension artérielle',
+        description: 'Description redondante',
         redFlags: [{ severity: 'urgent-911', label: 'TA >= 180/120 avec symptômes neurologiques' }],
         regulatoryEligibility: { legalExclusions: ['Instabilité hémodynamique'] },
         citations: [{ authority: 'INESSS', title: 'HTA', url: 'https://www.inesss.qc.ca/hta' }],
@@ -171,11 +252,13 @@ test('fetchClinicalKnowledgeContext puts safetyPriority first, quarantines pract
   assert.match(capturedPayloads[0].query, /grossesse pregnancy/);
   assert.match(capturedPayloads[0].query, /renal dfge clcr sadmans/);
 
-  // safetyPriority appears BEFORE matchedProtocols; practiceNotes quarantined with notice
+  // safetyPriority appears BEFORE matchedProtocols; duplicated redFlags/legalExclusions trimmed from matchedProtocols
   const keys = Object.keys(res.promptBlock);
   assert.ok(keys.indexOf('safetyPriority') < keys.indexOf('matchedProtocols'), 'safetyPriority must precede matchedProtocols');
   assert.equal(res.promptBlock.safetyPriority.allergyScreening.status, 'checked-locally');
   assert.equal(res.promptBlock.safetyPriority.allergyScreening.alerts.length, 1);
+  assert.equal(res.promptBlock.matchedProtocols[0].redFlags, undefined, 'redFlags should not be duplicated after lifting to safetyPriority');
+  assert.equal(res.promptBlock.matchedProtocols[0].legalExclusions, undefined, 'legalExclusions should not be duplicated after lifting to safetyPriority');
   assert.match(res.promptBlock.anecdotalPracticeNotesQuarantine, /ANECDOTAL PEER NOTES ONLY/i);
 
   // mcpTrace captures exact verbatim identifiers
@@ -214,6 +297,25 @@ test('validateGroundedClinicalOutput flags hallucinated identifiers and enforces
   assert.ok(validated.text.includes(CAPQ_NUMBER), 'must inject CAPQ number on poisoning context');
   assert.ok(validated.injectedSafetyNotices.includes('urgent-911'));
   assert.ok(validated.injectedSafetyNotices.includes('capq'));
+});
+
+test('export UX surfaces unverified trace banners and blocks silent leaks into printable/MD/patient exports', () => {
+  const cdocSrc = fs.readFileSync(path.join(REPO_ROOT, 'site/clinical-docs-view.js'), 'utf8');
+  const tableauJs = fs.readFileSync(path.join(REPO_ROOT, 'site/tableau.js'), 'utf8');
+  const tableauHtml = fs.readFileSync(path.join(REPO_ROOT, 'site/tableau.html'), 'utf8');
+
+  // Pharmacist review UI banners present
+  assert.match(tableauHtml, /id="eval-unverified-banner"/);
+  assert.match(tableauHtml, /id="followup-unverified-banner"/);
+  assert.match(tableauJs, /function syncUnverifiedReviewBanner\(/);
+  assert.match(tableauJs, /copy-patient-summary-btn[\s\S]{0,600}UNVERIFIED_TRACE_MARKER_RE/);
+
+  // Clinical document modal gate present and enforced on all 6 export buttons (MD fax, Lab req, Patient plan — print & copy)
+  assert.match(cdocSrc, /['"]cdoc-unverified-gate['"]/);
+  assert.match(cdocSrc, /['"]cdoc-unverified-ack['"]/);
+  assert.match(cdocSrc, /['"]cdoc-unverified-clean['"]/);
+  const gateCalls = cdocSrc.match(/if\s*\(!requireUnverifiedExportApproval\(/g) || [];
+  assert.equal(gateCalls.length, 6, 'all 6 clinical document print/copy export handlers must enforce unverified acknowledgment');
 });
 
 test('generateFollowUpSoapDraft keeps system prompt 100% static across templates for identical prompt_cache_key', async () => {

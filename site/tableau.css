@@ -16004,3 +16004,32 @@ body.consultation-dashboard #history-panel .history-search-field input[type="sea
   background: #331619;
   color: #fecaca;
 }
+.unverified-trace-banner,
+.cdoc-unverified-gate {
+  margin: 0.45rem 0;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid #d97706;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+.cdoc-unverified-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+.cdoc-unverified-msg {
+  margin: 0;
+  font-weight: 600;
+}
+:root[data-theme="dark"] .unverified-trace-banner,
+:root[data-theme="dark"] .cdoc-unverified-gate {
+  border-color: #f59e0b;
+  background: #2b2111;
+  color: #fde68a;
+}

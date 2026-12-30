@@ -75,6 +75,24 @@ async function copyText(str) {
   }
 }
 
+const UNVERIFIED_TRACE_MARKER_RE = /\[(?:NON VÉRIFIÉ — HORS TRACE|UNVERIFIED — NOT IN MCP TRACE)\]/gi;
+
+function countUnverifiedTraceMarkers(texts) {
+  let count = 0;
+  for (const t of texts) {
+    const matches = String(t ?? '').match(UNVERIFIED_TRACE_MARKER_RE);
+    if (matches) count += matches.length;
+  }
+  return count;
+}
+
+function stripUnverifiedTraceMarkers(text) {
+  return String(text ?? '')
+    .replace(/\s*\[(?:NON VÉRIFIÉ — HORS TRACE|UNVERIFIED — NOT IN MCP TRACE)\]/gi, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}
+
 export function mountClinicalDocsModal(dialogEl, options = {}) {
   if (!dialogEl) return null;
 
@@ -367,12 +385,32 @@ export function mountClinicalDocsModal(dialogEl, options = {}) {
 
     panePat.append(patTitleIn, patSummaryTa, patHowTa, patExpectTa, patRedTa, patNextIn, patActions);
 
+    const unverifiedGate = el('div', 'cdoc-unverified-gate');
+    unverifiedGate.id = 'cdoc-unverified-gate';
+    unverifiedGate.setAttribute('role', 'alert');
+    unverifiedGate.hidden = true;
+    const unverifiedMsg = el('p', 'small cdoc-unverified-msg', '');
+    unverifiedMsg.id = 'cdoc-unverified-msg';
+    const unverifiedRow = el('div', 'cdoc-unverified-controls');
+    const unverifiedAckLbl = el('label', 'inline-check small');
+    const unverifiedAck = el('input', '');
+    unverifiedAck.type = 'checkbox';
+    unverifiedAck.id = 'cdoc-unverified-ack';
+    const unverifiedAckSpan = el('span', '', 'J’ai vérifié manuellement chaque référence non confirmée et j’approuve l’exportation.');
+    unverifiedAckSpan.id = 'cdoc-unverified-ack-label';
+    unverifiedAckLbl.append(unverifiedAck, unverifiedAckSpan);
+    const unverifiedCleanBtn = el('button', 'secondary compact-btn', 'Retirer les marqueurs');
+    unverifiedCleanBtn.type = 'button';
+    unverifiedCleanBtn.id = 'cdoc-unverified-clean';
+    unverifiedRow.append(unverifiedAckLbl, unverifiedCleanBtn);
+    unverifiedGate.append(unverifiedMsg, unverifiedRow);
+
     const statusBar = el('p', 'small status cdoc-status', '');
     statusBar.id = 'cdoc-status';
     statusBar.setAttribute('role', 'status');
     statusBar.setAttribute('aria-live', 'polite');
 
-    dialogEl.append(head, tabsRow, idDetails, paneDoc, paneLab, panePat, statusBar);
+    dialogEl.append(head, tabsRow, idDetails, paneDoc, paneLab, panePat, unverifiedGate, statusBar);
     bindEvents();
   }
 
@@ -431,6 +469,52 @@ export function mountClinicalDocsModal(dialogEl, options = {}) {
     mapText('cdoc-plan-ai', 'Simplifier (IA)', 'Simplify (AI)');
     mapText('cdoc-plan-agenda', '+ Agenda', '+ Agenda');
     mapText('cdoc-plan-chat', 'Clavardage', 'Team chat');
+    mapText(
+      'cdoc-unverified-ack-label',
+      'J’ai vérifié manuellement chaque référence non confirmée et j’approuve l’exportation.',
+      'I manually verified every unconfirmed reference and approve exporting this document.',
+    );
+    mapText('cdoc-unverified-clean', 'Retirer les marqueurs', 'Remove markers');
+  }
+
+  function activeTabTextFieldIds() {
+    if (activeTab === 'lab') return ['cdoc-lab-indication', 'cdoc-lab-other'];
+    if (activeTab === 'patient') return ['cdoc-plan-title', 'cdoc-plan-summary', 'cdoc-plan-how', 'cdoc-plan-expect', 'cdoc-plan-redflags', 'cdoc-plan-next'];
+    return ['cdoc-md-subject', 'cdoc-md-body', 'cdoc-md-followup'];
+  }
+
+  function syncUnverifiedGateUi() {
+    const gate = q('cdoc-unverified-gate');
+    if (!gate) return 0;
+    const ids = activeTabTextFieldIds();
+    const count = countUnverifiedTraceMarkers(ids.map((id) => q(id)?.value ?? ''));
+    const en = isEn();
+    if (count === 0) {
+      gate.hidden = true;
+      if (q('cdoc-unverified-ack')) q('cdoc-unverified-ack').checked = false;
+      return 0;
+    }
+    gate.hidden = false;
+    const msg = q('cdoc-unverified-msg');
+    if (msg) {
+      msg.textContent = en
+        ? `⚠️ ${count} unverified code/reference marker(s) ([UNVERIFIED — NOT IN MCP TRACE]) found. Verify manually and check the box below (or remove markers after verification) before printing/copying.`
+        : `⚠️ ${count} mention(s) non confirmée(s) ([NON VÉRIFIÉ — HORS TRACE]) détectée(s). Vérifiez manuellement et cochez la case ci-dessous (ou retirez les marqueurs après vérification) avant d’imprimer / télécopier / copier.`;
+    }
+    return count;
+  }
+
+  function requireUnverifiedExportApproval() {
+    const count = syncUnverifiedGateUi();
+    if (count === 0) return true;
+    const ack = Boolean(q('cdoc-unverified-ack')?.checked);
+    if (ack) return true;
+    const en = isEn();
+    setStatus(en
+      ? 'Export blocked: manually verify and acknowledge the unverified markers above first.'
+      : 'Exportation bloquée : vérifiez manuellement et confirmez les mentions non vérifiées ci-dessus.');
+    q('cdoc-unverified-ack')?.focus?.();
+    return false;
   }
 
   function setActiveTab(tab) {
@@ -444,6 +528,7 @@ export function mountClinicalDocsModal(dialogEl, options = {}) {
     q('cdoc-pane-lab').hidden = activeTab !== 'lab';
     q('cdoc-pane-patient').hidden = activeTab !== 'patient';
     syncModalTitle();
+    syncUnverifiedGateUi();
     setStatus('');
   }
 
@@ -906,7 +991,22 @@ export function mountClinicalDocsModal(dialogEl, options = {}) {
       if (q('cdoc-lab-other')) q('cdoc-lab-other').value = '';
     });
 
+    q('cdoc-unverified-clean')?.addEventListener('click', () => {
+      for (const id of activeTabTextFieldIds()) {
+        const elField = q(id);
+        if (elField && typeof elField.value === 'string') {
+          elField.value = stripUnverifiedTraceMarkers(elField.value);
+        }
+      }
+      syncUnverifiedGateUi();
+      setStatus(isEn() ? 'Unverified markers cleared after review.' : 'Marqueurs non vérifiés retirés après révision.');
+    });
+    for (const id of ['cdoc-md-subject', 'cdoc-md-body', 'cdoc-md-followup', 'cdoc-lab-indication', 'cdoc-lab-other', 'cdoc-plan-title', 'cdoc-plan-summary', 'cdoc-plan-how', 'cdoc-plan-expect', 'cdoc-plan-redflags', 'cdoc-plan-next']) {
+      q(id)?.addEventListener('input', () => { syncUnverifiedGateUi(); });
+    }
+
     q('cdoc-md-print')?.addEventListener('click', () => {
+      if (!requireUnverifiedExportApproval()) return;
       const doc = readDoctorFromInputs();
       const meta = readMetaFromInputs();
       void maybeLogArt265(doc, meta).catch(() => null);
@@ -914,6 +1014,7 @@ export function mountClinicalDocsModal(dialogEl, options = {}) {
       setStatus(isEn() ? 'Print / Save PDF dialog opened.' : 'Fenêtre d’impression / PDF ouverte.');
     });
     q('cdoc-md-copy')?.addEventListener('click', async () => {
+      if (!requireUnverifiedExportApproval()) return;
       const doc = readDoctorFromInputs();
       const meta = readMetaFromInputs();
       const ok = await copyText(formatDoctorPlainText(doc, meta, isEn() ? 'en' : 'fr'));
@@ -923,6 +1024,7 @@ export function mountClinicalDocsModal(dialogEl, options = {}) {
     q('cdoc-md-ai')?.addEventListener('click', () => { void runAiAssist('doctor'); });
 
     q('cdoc-lab-print')?.addEventListener('click', () => {
+      if (!requireUnverifiedExportApproval()) return;
       const selected = syncLabCount();
       const other = q('cdoc-lab-other')?.value?.trim() || '';
       if (selected.length === 0 && !other) {
@@ -934,6 +1036,7 @@ export function mountClinicalDocsModal(dialogEl, options = {}) {
       setStatus(isEn() ? 'Lab requisition PDF ready.' : 'Requête d’analyses prête à imprimer / enregistrer en PDF.');
     });
     q('cdoc-lab-copy')?.addEventListener('click', async () => {
+      if (!requireUnverifiedExportApproval()) return;
       const en = isEn();
       const selected = syncLabCount();
       const other = q('cdoc-lab-other')?.value?.trim() || '';
@@ -960,16 +1063,18 @@ export function mountClinicalDocsModal(dialogEl, options = {}) {
     q('cdoc-lab-ai')?.addEventListener('click', () => { void runAiAssist('lab'); });
 
     q('cdoc-plan-print')?.addEventListener('click', () => {
+      if (!requireUnverifiedExportApproval()) return;
       const plan = readPlanFromInputs();
       const meta = readMetaFromInputs();
       openClinicalPrintHost('clinical-doc-plan', buildPatientPlanPrintNodes(plan, meta));
       setStatus(isEn() ? 'Patient Action Plan PDF ready.' : 'Plan d’action patient prêt à imprimer / PDF.');
     });
     q('cdoc-plan-copy')?.addEventListener('click', async () => {
+      if (!requireUnverifiedExportApproval()) return;
       const plan = readPlanFromInputs();
       const meta = readMetaFromInputs();
       const ok = await copyText(formatPatientActionPlainText(plan, meta, isEn() ? 'en' : 'fr'));
-      setStatus(ok ? (isEn() ? 'Plain-language plan copied.' : 'Plan patient copié.') : (isEn() ? 'Copy failed.' : 'Copie impossible.'));
+      setStatus(ok ? (en ? 'Plain-language plan copied.' : 'Plan patient copié.') : (isEn() ? 'Copy failed.' : 'Copie impossible.'));
     });
     const shareDocToTeam = (docTab, target) => {
       if (typeof options.onShareToTeam !== 'function') return;

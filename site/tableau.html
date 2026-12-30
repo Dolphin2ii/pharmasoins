@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/tokens.css?v=20261228-w5">
   <link rel="stylesheet" href="/intake.css?v=20261228-w20">
-  <link rel="stylesheet" href="/tableau.css?v=20261230-w24">
+  <link rel="stylesheet" href="/tableau.css?v=20261230-w25">
   <link rel="stylesheet" href="/vaccination.css?v=20261228-w12">
   <script src="/theme.js?v=20261225-audit1"></script>
 </head>
@@ -886,6 +886,7 @@
                           <button type="button" id="eval-tpl-append" class="secondary compact-btn">Ajouter</button>
                           <button type="button" id="eval-tpl-cancel" class="ghost compact-btn">Annuler</button>
                         </div>
+                        <div id="eval-unverified-banner" class="unverified-trace-banner" role="alert" hidden></div>
                         <textarea id="eval-assessment" rows="10"></textarea>
                       </div>
 
@@ -3540,6 +3541,7 @@
               <button type="button" id="followup-act-copy-erp" class="secondary compact-btn">Copier note</button>
             </div>
           </div>
+          <div id="followup-unverified-banner" class="unverified-trace-banner" role="alert" hidden></div>
           <textarea id="followup-act-note" rows="9" placeholder="La note SOAP générée apparaîtra ici — ou rédigez directement votre note finale…"></textarea>
           <div id="followup-act-ai-refs" class="followup-ai-refs" hidden></div>
         </div>
@@ -4093,7 +4095,7 @@
 
   <div id="info-tip-popover" class="info-tip-popover" role="tooltip" hidden></div>
 
-  <script type="module" src="/tableau.js?v=20261230-w24"></script>
+  <script type="module" src="/tableau.js?v=20261230-w25"></script>
   <script type="module" src="/site-lang.js?v=20261228-w17"></script>
 </body>
 </html>

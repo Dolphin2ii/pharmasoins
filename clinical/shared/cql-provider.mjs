@@ -15,6 +15,7 @@ export const CQL_DEFAULT_COMPLEX_EFFORT = 'low';
 export const CQL_DEFAULT_XHIGH_EFFORT = 'xhigh';
 export const CQL_DEFAULT_LIGHT_EFFORT = 'off';
 export const CQL_DEFAULT_TIMEOUT_MS = 90_000;
+export const CQL_DEFAULT_DEEP_TIMEOUT_MS = 120_000;
 export const CQL_DEFAULT_MAX_TOKENS_COMPLEX = 8192;
 export const CQL_DEFAULT_MAX_TOKENS_LIGHT = 1024;
 export const CQL_DEFAULT_DAILY_BUDGET_CAD = 5.0;
@@ -127,6 +128,7 @@ export function readCqlEnv(env = null) {
   const cacheScopeSalt = CACHE_SCOPE_SALT_RE.test(rawCacheSalt) ? rawCacheSalt : '';
 
   const requestTimeoutMs = posInt(src.CQL_REQUEST_TIMEOUT_MS, CQL_DEFAULT_TIMEOUT_MS, 50, 300_000);
+  const deepTimeoutMs = posInt(src.CQL_DEEP_TIMEOUT_MS, CQL_DEFAULT_DEEP_TIMEOUT_MS, 50, 300_000);
   const maxTokensComplex = posInt(src.CQL_MAX_TOKENS_COMPLEX, CQL_DEFAULT_MAX_TOKENS_COMPLEX, 256, 16_384);
   const maxTokensLight = posInt(src.CQL_MAX_TOKENS_LIGHT, CQL_DEFAULT_MAX_TOKENS_LIGHT, 128, 8192);
   const dailyBudgetCad = posFloat(src.AI_DAILY_BUDGET_CAD, CQL_DEFAULT_DAILY_BUDGET_CAD);
@@ -147,6 +149,7 @@ export function readCqlEnv(env = null) {
     cacheScopeSalt,
     allowNonDirect,
     requestTimeoutMs,
+    deepTimeoutMs,
     maxTokensComplex,
     maxTokensLight,
     dailyBudgetCad,
