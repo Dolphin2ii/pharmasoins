@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/tokens.css?v=20261228-w5">
   <link rel="stylesheet" href="/intake.css?v=20261228-w20">
-  <link rel="stylesheet" href="/tableau.css?v=20261230-w25">
+  <link rel="stylesheet" href="/tableau.css?v=20261230-nav1">
   <link rel="stylesheet" href="/vaccination.css?v=20261228-w12">
   <script src="/theme.js?v=20261225-audit1"></script>
 </head>
@@ -39,6 +39,7 @@
       <button type="button" id="workspace-mode-badge" class="workspace-mode-badge is-public" aria-live="polite" title="Ouvrir l’assistant de mise en service" hidden>Démo</button>
       <span id="vault-sync-pill" class="sync-pill is-synced" role="status" aria-live="polite" hidden><span class="sync-dot" aria-hidden="true"></span><span id="vault-sync-text">Synchronisé</span></span>
       <button type="button" id="vault-sync-refresh" class="ghost small-button" title="Actualiser les demandes maintenant" hidden>Actualiser</button>
+      <button id="signout" type="button" class="ghost small-button" hidden>Se déconnecter</button>
     </div>
     <p id="closed" hidden>Connectez-vous pour accéder au tableau.</p>
     <p id="signin-link" hidden><a href="/connexion">Se connecter</a></p>
@@ -237,8 +238,6 @@
           <button id="toolbox-open" type="button" class="secondary compact-btn">Boîte à outils</button>
           <button id="vault-active-staff-btn" type="button" class="secondary compact-btn staff-user-chip" hidden>Choisir un utilisateur</button>
           <button id="vault-lock" type="button" class="secondary compact-btn" hidden>Verrouiller</button>
-          <button id="signout" type="button" class="secondary compact-btn">Se déconnecter</button>
-          <button id="remote-switch-pharmacy" type="button" class="ghost compact-btn" hidden>Changer de pharmacie</button>
         </div>
       </div>
 
@@ -4095,7 +4094,7 @@
 
   <div id="info-tip-popover" class="info-tip-popover" role="tooltip" hidden></div>
 
-  <script type="module" src="/tableau.js?v=20261230-w25"></script>
+  <script type="module" src="/tableau.js?v=20261230-nav1"></script>
   <script type="module" src="/site-lang.js?v=20261228-w17"></script>
 </body>
 </html>

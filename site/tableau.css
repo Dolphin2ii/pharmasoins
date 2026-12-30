@@ -14964,15 +14964,18 @@ body.consultation-dashboard .sync-pill {
   background: var(--ps-surface);
   color: var(--ps-muted);
 }
-body.consultation-dashboard #vault-sync-refresh {
+body.consultation-dashboard #vault-sync-refresh,
+body.consultation-dashboard .dashboard-title-row #signout {
   font-size: 12px;
   padding: 2px 8px;
   min-height: 26px;
   border-radius: 6px;
   text-decoration: none;
   color: var(--ps-muted);
+  white-space: nowrap;
 }
-body.consultation-dashboard #vault-sync-refresh:hover {
+body.consultation-dashboard #vault-sync-refresh:hover,
+body.consultation-dashboard .dashboard-title-row #signout:hover {
   color: var(--ps-ink);
   background: var(--ps-surface-2);
 }

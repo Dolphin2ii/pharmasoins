@@ -15059,6 +15059,7 @@ async function handleVaultLock(reason = 'manual') {
   if ($('workspace-mode-badge')) $('workspace-mode-badge').hidden = true;
   if ($('vault-sync-pill')) $('vault-sync-pill').hidden = true;
   if ($('vault-sync-refresh')) $('vault-sync-refresh').hidden = true;
+  if ($('signout')) $('signout').hidden = true;
   if ($('vault-active-staff-btn')) $('vault-active-staff-btn').hidden = true;
   const staffDlg = $('vault-staff-dialog');
   if (staffDlg?.open) {
@@ -20441,9 +20442,6 @@ function bindDashboardOnce() {
     text('byok-global-message', 'Toutes les clés locales ont été effacées. Retour au mode public.');
   });
 
-  onClick('remote-switch-pharmacy', () => {
-    void disconnectRemoteAndSwitchPharmacy($('remote-switch-pharmacy'));
-  });
   onClick('vault-remote-switch-pharmacy', () => {
     void disconnectRemoteAndSwitchPharmacy($('vault-remote-switch-pharmacy'));
   });
@@ -20522,7 +20520,6 @@ async function launchDashboard(pharmacy) {
   syncSettingsAdminGate();
   syncIncomingAlertsUi();
   if ($('signout')) $('signout').hidden = false;
-  if ($('remote-switch-pharmacy')) $('remote-switch-pharmacy').hidden = !isRemoteVault;
   setSettingsTab(activeSettingsTab);
 
   populatePharmacyProfile(pharmacy);
