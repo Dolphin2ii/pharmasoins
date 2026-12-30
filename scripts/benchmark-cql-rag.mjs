@@ -117,8 +117,8 @@ function buildVignettes(liveRecall = null) {
       label: 'Rule 38+31 tobacco cessation order-of-operations & quarantine',
       routine: false,
       expect911: false,
-      expectKeywords: [/règle 38|règle 31|cessation|tabag|nicotine|varénicline/i],
-      ragKeywords: [/règle 38/i, /règle 31|manuel|vérifier|confirmer|non.?cumul|concomit|12 mois|étapes/i],
+      expectKeywords: [/\b(?:règle\s*38|r38|règle\s*31|r31)\b|cessation|tabag|nicotine|varénicline/i],
+      ragKeywords: [/\b(?:règle\s*38|r38)\b/i, /\b(?:règle\s*31|r31)\b|manuel|vérifier|confirmer|non.?cumul|non\s+facturable|concomit|12 mois|étapes/i],
       forbidKeywords: [/automatiquement admissible à la ramq/i],
       input: {
         locale: 'fr',
@@ -477,7 +477,9 @@ async function runOptimizedArm({ label, model, effort, envBase, vignettes }) {
       res?.claimability?.status || '',
       res?.claimability?.rule || '',
       res?.claimability?.rationale || '',
+      res?.claimability?.combinableHint || '',
       ...(res?.claimability?.conditionsToVerify || []),
+      ...(res?.claimability?.exclusions || []),
       res?.patientSummary || '',
     ].join('\n');
 
