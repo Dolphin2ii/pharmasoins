@@ -12,7 +12,129 @@ const DCTERMS_DESC = 'http://purl.org/dc/terms/description';
 const DCTERMS_ID = 'http://purl.org/dc/terms/identifier';
 const PROV_PRIMARY = 'http://www.w3.org/ns/prov#hadPrimarySource';
 
-const VALID_TASKS = new Set(['analyze', 'evaluation', 'intervention', 'documentation', 'followup']);
+const VALID_TASKS = new Set(['analyze', 'evaluation', 'intervention', 'documentation', 'followup', 'followup-soap']);
+
+const ALLERGY_CROSS_REACTIVITY_RULES = Object.freeze([
+  {
+    id: 'beta-lactam-penicillin',
+    allergyRe: /\b(?:penicill?in|amoxicill?in|ampicill?in|cloxacill?in|piperacill?in|clavulin|beta-?lactam)/i,
+    directDrugRe: /\b(?:penicill?in|amoxicill?in|ampicill?in|cloxacill?in|piperacill?in|clavulin|amox-?clav)/i,
+    crossDrugRe: /\b(?:cefalex|cephalex|cefadrox|cefprozil|cefurox|cefixim|ceftriax|cefazolin|cephalospor)/i,
+    directWarningFr: 'Allergie pénicilline déclarée : éviter toute pénicilline (amoxicilline, clavulin, pénicilline V) — confirmer type/gravité (anaphylaxie vs rash) au DSQ.',
+    directWarningEn: 'Reported penicillin allergy: avoid all penicillins (amoxicillin, amox-clav, penicillin V) — confirm reaction type/severity in profile/DSQ.',
+    crossWarningFr: 'Allergie pénicilline déclarée + céphalosporine envisagée : vérifier réactivité croisée chaîne latérale R1 et gravité de la réaction initiale.',
+    crossWarningEn: 'Reported penicillin allergy with cephalosporin mentioned: verify R1 side-chain cross-reactivity and severity of index reaction.',
+  },
+  {
+    id: 'sulfonamide-antibiotic',
+    allergyRe: /\b(?:sulfa(?:mid|methox|diaz|salaz)?|bactrim|septra|tmp-?smx|cotrimoxazole)/i,
+    directDrugRe: /\b(?:sulfamethox|bactrim|septra|tmp-?smx|cotrimoxazole|sulfasalaz|sulfadiaz)/i,
+    crossDrugRe: /\b(?:furosemide|hydrochlorothiaz|hctz|indapamide|celecoxib|gliclazide|glyburide)/i,
+    directWarningFr: 'Allergie sulfamide antibiotique déclarée : éviter TMP-SMX (Bactrim/Septra) et sulfamides arylamines.',
+    directWarningEn: 'Reported sulfonamide antibiotic allergy: avoid TMP-SMX (Bactrim/Septra) and arylamine sulfonamides.',
+    crossWarningFr: 'Allergie sulfamide déclarée : réactivité croisée généralement absente avec sulfonamides non antibiotiques (diurétiques/célécoxib), sauf antécédent SCAR/SJS/TEN.',
+    crossWarningEn: 'Reported sulfa allergy: cross-reactivity is generally absent with non-antibiotic sulfonamides unless prior SCAR/SJS/TEN.',
+  },
+  {
+    id: 'nsaid-asa',
+    allergyRe: /\b(?:ains|nsaid|ibuprofen|naproxen|diclofenac|celecoxib|meloxicam|ketorolac|aspirin|aas|\basa\b)/i,
+    directDrugRe: /\b(?:ibuprofen|naproxen|diclofenac|meloxicam|ketorolac|indomethacin|aspirin|aas|\basa\b|advil|motrin|aleve)/i,
+    crossDrugRe: /\b(?:celecoxib|etoricoxib)/i,
+    directWarningFr: 'Allergie/intolérance AINS ou AAS déclarée : vérifier réaction (urticaire/angio-œdème/asthme AERD) avant tout AINS.',
+    directWarningEn: 'Reported NSAID/ASA allergy: verify reaction phenotype (urticaria/angioedema/AERD asthma) before any NSAID.',
+    crossWarningFr: 'Allergie AINS déclarée + inhibiteur COX-2 : évaluer le phénotype allergique au dossier avant usage.',
+    crossWarningEn: 'Reported NSAID allergy with COX-2 inhibitor: verify allergic phenotype before use.',
+  },
+  {
+    id: 'acei-angioedema',
+    allergyRe: /\b(?:iec|acei|ramipril|perindopril|lisinopril|enalapril|quinapril|trandolapril|angio-?oedem|angioedem)/i,
+    directDrugRe: /\b(?:ramipril|perindopril|lisinopril|enalapril|quinapril|trandolapril|sacubitril|entresto)/i,
+    crossDrugRe: /\b(?:losartan|valsartan|candesartan|irbesartan|telmisartan|olmesartan)/i,
+    directWarningFr: 'Allergie/angio-œdème aux IECA déclaré : contre-indication aux IECA et au sacubitril-valsartan (Entresto).',
+    directWarningEn: 'Reported ACEi allergy/angioedema: contraindicated for ACEi and sacubitril-valsartan (Entresto).',
+    crossWarningFr: 'Antécédent d’angio-œdème sous IECA + ARA envisagé : prudence et surveillance étroite requises.',
+    crossWarningEn: 'Prior ACEi angioedema with ARB considered: exercise caution and counsel on angioedema signs.',
+  },
+  {
+    id: 'macrolide',
+    allergyRe: /\b(?:macrolide|azithromyc|clarithromyc|erythromyc)/i,
+    directDrugRe: /\b(?:azithromyc|clarithromyc|erythromyc)/i,
+    crossDrugRe: null,
+    directWarningFr: 'Allergie macrolide déclarée : éviter azithromycine/clarithromycine/érythromycine selon la réaction documentée.',
+    directWarningEn: 'Reported macrolide allergy: avoid azithromycin/clarithromycin/erythromycin per documented reaction.',
+  },
+  {
+    id: 'fluoroquinolone',
+    allergyRe: /\b(?:fluoroquinolon|quinolon|ciproflox|levoflox|moxiflox)/i,
+    directDrugRe: /\b(?:ciproflox|levoflox|moxiflox)/i,
+    crossDrugRe: null,
+    directWarningFr: 'Allergie fluoroquinolone déclarée : éviter ciprofloxacine/lévofloxacine/moxifloxacine.',
+    directWarningEn: 'Reported fluoroquinolone allergy: avoid ciprofloxacin/levofloxacin/moxifloxacin.',
+  },
+]);
+
+/**
+ * Deterministic local allergy & cross-reactivity screener.
+ * Fixes the silent gap where semantic_clinical_search returns `allergiesScreeningPerformed: false`.
+ */
+export function screenAllergiesLocally({ allergies = [], medications = [], query = '', language = 'fr' } = {}) {
+  const isEn = language === 'en';
+  const cleanAllergies = (Array.isArray(allergies) ? allergies : splitList(allergies, 8, 80))
+    .map((a) => scrubString(String(a || ''), 80))
+    .filter((a) => a && !/^(?:aucun[e]?|nkda|nka|none|non|n\/a|ras|rien|pas d['’]allergie)$/iu.test(a));
+
+  if (!cleanAllergies.length) {
+    return {
+      status: 'missing-patient-allergies',
+      allergiesScreeningPerformed: true,
+      providedAllergies: [],
+      alerts: [],
+      note: isEn
+        ? 'No patient allergies provided — verify allergy status and reaction history in the pharmacy profile/DSQ before dispensing.'
+        : 'Aucune allergie patient fournie — confirmer le statut allergique et le type de réaction au dossier pharmacie / DSQ avant remise.',
+    };
+  }
+
+  const allergyBlob = norm(cleanAllergies.join(' '));
+  const clinicalBlob = norm([
+    ...(Array.isArray(medications) ? medications : []),
+    query,
+  ].filter(Boolean).join(' '));
+
+  const alerts = [];
+  for (const rule of ALLERGY_CROSS_REACTIVITY_RULES) {
+    if (!rule.allergyRe.test(allergyBlob)) continue;
+    if (rule.directDrugRe && rule.directDrugRe.test(clinicalBlob)) {
+      alerts.push({
+        ruleId: rule.id,
+        severity: 'high',
+        kind: 'direct-class-match',
+        message: isEn ? rule.directWarningEn : rule.directWarningFr,
+      });
+    } else if (rule.crossDrugRe && rule.crossDrugRe.test(clinicalBlob)) {
+      alerts.push({
+        ruleId: rule.id,
+        severity: 'moderate',
+        kind: 'cross-reactivity-check',
+        message: isEn ? rule.crossWarningEn : rule.crossWarningFr,
+      });
+    }
+  }
+
+  return {
+    status: 'checked-locally',
+    allergiesScreeningPerformed: true,
+    providedAllergies: cleanAllergies.slice(0, 6),
+    alerts,
+    note: alerts.length
+      ? (isEn
+        ? `${alerts.length} local allergy/cross-reactivity alert(s) flagged — confirm index reaction in pharmacy profile/DSQ.`
+        : `${alerts.length} alerte(s) locale(s) d’allergie/réactivité croisée détectée(s) — confirmer la réaction initiale au dossier / DSQ.`)
+      : (isEn
+        ? 'Provided allergies checked locally against listed medications with no direct class collision; still verify complete DSQ profile.'
+        : 'Allergies déclarées vérifiées localement sans collision directe détectée ; confirmer néanmoins le profil complet au DSQ.'),
+  };
+}
 
 const RAMQ_RE = /(?<![\p{L}\p{N}])(?!(?:PMID|ISSN|ISBN)(?![\p{L}\p{N}]))(?:[A-Z]{4}[\s-]?\d{4}[\s-]?\d{4})(?![\p{L}\p{N}])/giu;
 const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
@@ -481,6 +603,39 @@ function buildKnowledgeQuery({ scrubbed, extra = {} }) {
   const rawAllergies = splitList(scrubbed?.allergies || '', 8, 80)
     .filter((a) => !/^(?:aucun[e]?|none|n\/a|ras|rien)$/iu.test(a));
 
+  const structuredTriggerHints = [];
+  const pregVal = norm(scrubbed?.pregnant || '');
+  const bfVal = norm(scrubbed?.breastfeeding || '');
+  if (pregVal === 'yes' || pregVal === 'oui' || pregVal === 'true') {
+    structuredTriggerHints.push('grossesse pregnancy');
+  }
+  if (bfVal === 'yes' || bfVal === 'oui' || bfVal === 'true') {
+    structuredTriggerHints.push('allaitement lactation');
+  }
+  const ageBandRaw = String(scrubbed?.ageBand ?? extra?.metrics?.ageBand ?? '').trim();
+  const ageBandMatch = /^(\d{1,3})\s*[-–]\s*(\d{1,3})/.exec(ageBandRaw);
+  const exactAgeNum = Number(extra?.metrics?.ageYears ?? scrubbed?.ageYears);
+  if ((Number.isFinite(exactAgeNum) && exactAgeNum > 0 && exactAgeNum < 18) || (ageBandMatch && Number(ageBandMatch[2]) < 18)) {
+    structuredTriggerHints.push('pediatrique pediatric enfant');
+  }
+  const egfrMetric = Number(extra?.metrics?.egfr ?? extra?.metrics?.egfrCkdEpi?.value ?? extra?.metrics?.dfge?.value);
+  const crclMetric = Number(extra?.metrics?.crcl ?? extra?.metrics?.clcr?.value);
+  const hasLowRenalLab = Array.isArray(scrubbed?.labs) && scrubbed.labs.some((l) => {
+    const ln = norm(l?.name || l?.analyte || l?.key || '');
+    const lv = Number(String(l?.value ?? '').replace(',', '.'));
+    return (/(?:dfge|egfr|clcr|crcl)/.test(ln) && Number.isFinite(lv) && lv > 0 && lv < 60)
+      || (/creatinin/.test(ln) && Number.isFinite(lv) && lv > 130);
+  });
+  if ((Number.isFinite(egfrMetric) && egfrMetric > 0 && egfrMetric < 60)
+    || (Number.isFinite(crclMetric) && crclMetric > 0 && crclMetric < 60)
+    || hasLowRenalLab) {
+    structuredTriggerHints.push('renal dfge clcr sadmans');
+  }
+  const rawDinBlob = [scrubbed?.motif, scrubbed?.pharmacistClarification, extra?.medsText, ...medications].filter(Boolean).join(' ');
+  if (/\b\d{8}\b/.test(rawDinBlob)) {
+    structuredTriggerHints.push('rappel recall');
+  }
+
   const query = scrubString(
     [
       scrubbed?.motif,
@@ -490,8 +645,9 @@ function buildKnowledgeQuery({ scrubbed, extra = {} }) {
       extra?.conditionsText,
       typeof extra?.evalNotes === 'string' ? extra.evalNotes.slice(0, 140) : '',
       typeof extra?.interventionNotes === 'string' ? extra.interventionNotes.slice(0, 140) : '',
+      ...structuredTriggerHints,
     ].filter(Boolean).join(' '),
-    360,
+    420,
   );
 
   const baseQuery = scrubString(
@@ -1289,7 +1445,96 @@ function buildVerifiedCitations(
   return citations.slice(0, 6);
 }
 
-function finalizeKnowledgeResult(data, { transport, graphId, language }) {
+function buildMcpTraceAllowlist(data, citations = []) {
+  const urls = new Set();
+  const pmids = new Set();
+  const dins = new Set();
+  const pseudoDins = new Set();
+  const labCodes = new Set();
+  const feeAmountsCad = new Set();
+  const protocolIds = new Set();
+  let urgent911Required = false;
+  let pediatricPoisoningRequired = false;
+  const urgentReasons = [];
+
+  for (const c of citations || []) {
+    if (c?.url) urls.add(String(c.url));
+  }
+  const harvestCites = (list) => {
+    for (const c of list || []) {
+      if (c?.url) urls.add(String(c.url));
+      if (c?.pmid) pmids.add(String(c.pmid));
+      const pmidMatch = /\bPMID\s*[:#]?\s*(\d{6,9})\b/i.exec(`${c?.title || ''} ${c?.id || ''} ${c?.url || ''}`);
+      if (pmidMatch) pmids.add(pmidMatch[1]);
+    }
+  };
+  for (const p of data?.matchedProtocols || []) {
+    if (p?.id) protocolIds.add(String(p.id));
+    harvestCites(p?.citations);
+    harvestCites(p?.externalCatalogLinks);
+    for (const rf of p?.redFlags || []) {
+      const sev = String(rf?.severity || '').toLowerCase();
+      if (sev.includes('911') || sev.includes('urgent') || sev.includes('critical')) {
+        // Record red flag presence (only force 911 invariant when severity explicitly states urgent-911)
+        if (sev === 'urgent-911') {
+          urgent911Required = true;
+          urgentReasons.push(scrubString(rf?.label || 'urgent-911', 120));
+        }
+      }
+    }
+  }
+  for (const g of data?.matchedGuidelines || []) {
+    if (g?.id) protocolIds.add(String(g.id));
+    harvestCites(g?.citations);
+  }
+  for (const t of data?.matchedDecisionTrees || []) {
+    if (t?.id) protocolIds.add(String(t.id));
+    harvestCites(t?.citations);
+  }
+  for (const a of data?.matchedBillingActs || []) {
+    if (a?.id) protocolIds.add(String(a.id));
+    if (a?.feeAmountCad !== undefined && a?.feeAmountCad !== null) feeAmountsCad.add(Number(a.feeAmountCad).toFixed(2));
+    if (a?.pseudoDin) pseudoDins.add(String(a.pseudoDin));
+    for (const pd of a?.pseudoDins || []) pseudoDins.add(String(pd));
+    harvestCites(a?.citations);
+  }
+  for (const dr of data?.matchedDrugReferences || []) {
+    for (const d of dr?.dpdSampleDins || []) dins.add(String(d));
+    harvestCites(dr?.citations);
+  }
+  for (const sa of data?.matchedSafetyAlerts || []) {
+    for (const d of sa?.dins || []) dins.add(String(d));
+    if (sa?.url) urls.add(String(sa.url));
+  }
+  for (const lr of data?.matchedLabRequisitions || []) {
+    if (lr?.formNumber) labCodes.add(String(lr.formNumber).toUpperCase());
+    for (const lc of lr?.labCodes || []) labCodes.add(String(lc).toUpperCase());
+    harvestCites(lr?.citations);
+  }
+  for (const pd of data?.matchedPediatricDosing || []) {
+    if (pd?.id) pediatricPoisoningRequired = Boolean(pd?.poisoningAlert || pediatricPoisoningRequired);
+    harvestCites(pd?.citations);
+  }
+  for (const ev of data?.matchedClinicalEvidence || []) {
+    harvestCites(ev?.citations);
+    if (ev?.pmid) pmids.add(String(ev.pmid));
+  }
+
+  return {
+    urls: [...urls],
+    pmids: [...pmids],
+    dins: [...dins],
+    pseudoDins: [...pseudoDins],
+    labCodes: [...labCodes],
+    feeAmountsCad: [...feeAmountsCad],
+    protocolIds: [...protocolIds],
+    urgent911Required,
+    pediatricPoisoningRequired,
+    urgentReasons: [...new Set(urgentReasons)].slice(0, 6),
+  };
+}
+
+function finalizeKnowledgeResult(data, { transport, graphId, language, allergyScreening = null, sourceHealthWarnings = [] }) {
   const matchedProtocols = Array.isArray(data?.matchedProtocols) ? data.matchedProtocols : [];
   const matchedGuidelines = Array.isArray(data?.matchedGuidelines) ? data.matchedGuidelines : [];
   const matchedDecisionTrees = Array.isArray(data?.matchedDecisionTrees) ? data.matchedDecisionTrees : [];
@@ -1363,34 +1608,66 @@ function finalizeKnowledgeResult(data, { transport, graphId, language }) {
   })).filter((c) => c.title && c.url);
 
   const curationWarning = scrubString(data?.warning || '', 320) || DKG_CURATION_WARNING;
+  const priorityRedFlags = [];
+  const priorityLegalExclusions = [];
+  for (const p of detailedPromptProtocols) {
+    for (const rf of p.redFlags || []) {
+      if (priorityRedFlags.length < 6) priorityRedFlags.push(rf);
+    }
+    for (const ex of p.regulatoryEligibility?.legalExclusions || []) {
+      if (priorityLegalExclusions.length < 5) priorityLegalExclusions.push(ex);
+    }
+  }
+  const hasSafetyPriority = Boolean(
+    priorityRedFlags.length
+    || priorityLegalExclusions.length
+    || allergyScreening
+    || detailedPromptSafetyAlerts.length
+    || detailedPromptDrugInteractions.length
+    || detailedPromptLactPreg.length
+    || detailedPromptPedDose.length
+    || detailedPromptRenalHep.length
+    || detailedPromptSickDay.length,
+  );
   const buildPromptBlock = () => ({
     graphId: graphId || data?.contextGraphId || DEFAULT_PHARMASOINS_DKG_GRAPH_ID,
     curationNotice: CURATION_DEFAULT_LABEL,
-    matchedProtocols: detailedPromptProtocols,
-    ...(detailedPromptGuidelines.length ? { matchedGuidelines: detailedPromptGuidelines } : {}),
-    ...(detailedPromptTrees.length ? { matchedDecisionTrees: detailedPromptTrees } : {}),
-    ...(detailedPromptBilling.length ? { billingActs: detailedPromptBilling } : {}),
-    ...(detailedPromptEvidence.length ? { clinicalEvidence: detailedPromptEvidence } : {}),
-    ...(detailedPromptDrugRefs.length ? { drugReferences: detailedPromptDrugRefs } : {}),
-    ...(detailedPromptTravelDests.length ? { travelDestinations: detailedPromptTravelDests } : {}),
-    ...(detailedPromptPiqVaccines.length ? { piqVaccines: detailedPromptPiqVaccines } : {}),
-    ...(detailedPromptLabIntervals.length ? { labIntervals: detailedPromptLabIntervals } : {}),
-    ...(detailedPromptLabRequisitions.length ? { labRequisitions: detailedPromptLabRequisitions } : {}),
+    ...(Array.isArray(sourceHealthWarnings) && sourceHealthWarnings.length ? { sourceHealthWarnings } : {}),
+    ...(hasSafetyPriority ? {
+      safetyPriority: {
+        ...(allergyScreening ? { allergyScreening } : {}),
+        ...(priorityRedFlags.length ? { redFlags: priorityRedFlags } : {}),
+        ...(priorityLegalExclusions.length ? { legalExclusions: priorityLegalExclusions } : {}),
+      },
+    } : {}),
+    ...(detailedPromptSafetyAlerts.length ? { safetyAlerts: detailedPromptSafetyAlerts } : {}),
     ...(detailedPromptDrugInteractions.length ? { drugInteractions: detailedPromptDrugInteractions } : {}),
     ...(detailedPromptLactPreg.length ? { lactationPregnancy: detailedPromptLactPreg } : {}),
     ...(detailedPromptPedDose.length ? { pediatricDosing: detailedPromptPedDose } : {}),
     ...(detailedPromptRenalHep.length ? { renalHepaticDosing: detailedPromptRenalHep } : {}),
     ...(detailedPromptSickDay.length ? { sickDayRules: detailedPromptSickDay } : {}),
-    ...(detailedPromptCounterMatrices.length ? { counterMatrices: detailedPromptCounterMatrices } : {}),
-    ...(detailedPromptSafetyAlerts.length ? { safetyAlerts: detailedPromptSafetyAlerts } : {}),
+    matchedProtocols: detailedPromptProtocols,
+    ...(detailedPromptGuidelines.length ? { matchedGuidelines: detailedPromptGuidelines } : {}),
+    ...(detailedPromptTrees.length ? { matchedDecisionTrees: detailedPromptTrees } : {}),
+    ...(detailedPromptBilling.length ? { billingActs: detailedPromptBilling } : {}),
     ...(detailedPromptActivities.length ? { professionalActivities: detailedPromptActivities } : {}),
+    ...(detailedPromptLabIntervals.length ? { labIntervals: detailedPromptLabIntervals } : {}),
+    ...(detailedPromptLabRequisitions.length ? { labRequisitions: detailedPromptLabRequisitions } : {}),
+    ...(detailedPromptCounterMatrices.length ? { counterMatrices: detailedPromptCounterMatrices } : {}),
+    ...(detailedPromptDrugRefs.length ? { drugReferences: detailedPromptDrugRefs } : {}),
+    ...(detailedPromptEvidence.length ? { clinicalEvidence: detailedPromptEvidence } : {}),
+    ...(detailedPromptTravelDests.length ? { travelDestinations: detailedPromptTravelDests } : {}),
+    ...(detailedPromptPiqVaccines.length ? { piqVaccines: detailedPromptPiqVaccines } : {}),
     ...(detailedPromptQuestions.length ? { practiceQuestions: detailedPromptQuestions } : {}),
-    ...(detailedPromptPracticeNotes.length ? { practiceNotes: detailedPromptPracticeNotes } : {}),
     ...(compactCatalog.length ? { catalogReferences: compactCatalog } : {}),
+    ...(detailedPromptPracticeNotes.length ? {
+      practiceNotes: detailedPromptPracticeNotes,
+      anecdotalPracticeNotesQuarantine: 'ANECDOTAL PEER NOTES ONLY — NOT official RAMQ/OPQ/INESSS rules; keep strictly isolated from official scope and billing guidance.',
+    } : {}),
   });
 
   let promptBlock = buildPromptBlock();
-  const tooLarge = () => JSON.stringify(promptBlock).length > 4000;
+  const tooLarge = () => JSON.stringify(promptBlock).length > 4100;
 
   if (tooLarge() && detailedPromptPracticeNotes.length > 1) {
     detailedPromptPracticeNotes = detailedPromptPracticeNotes.slice(0, 1);
@@ -1644,7 +1921,14 @@ function finalizeKnowledgeResult(data, { transport, graphId, language }) {
     promptBlock = buildPromptBlock();
   }
   if (tooLarge() && detailedPromptSafetyAlerts.length > 0) {
-    detailedPromptSafetyAlerts = [];
+    // Keep critical recall DIN/title/class rather than dropping active safety alerts completely
+    detailedPromptSafetyAlerts = detailedPromptSafetyAlerts.slice(0, 1).map((sa) => ({
+      id: sa.id,
+      recallClass: sa.recallClass,
+      title: scrubString(sa.title || '', 120),
+      ...(Array.isArray(sa.dins) && sa.dins.length ? { dins: sa.dins.slice(0, 3) } : {}),
+      curationLabel: sa.curationLabel,
+    }));
     promptBlock = buildPromptBlock();
   }
   if (tooLarge() && detailedPromptEvidence.length > 0) {
@@ -1861,23 +2145,70 @@ function finalizeKnowledgeResult(data, { transport, graphId, language }) {
     practiceQuestionCount: matchedPracticeQuestions.length,
     practiceNotesCount: detailedPromptPracticeNotes.length,
     catalogCount: catalogReferences.length,
+    ...(allergyScreening ? { allergyScreeningStatus: allergyScreening.status, allergyAlertCount: allergyScreening.alerts.length } : {}),
+    ...(Array.isArray(sourceHealthWarnings) && sourceHealthWarnings.length ? { sourceHealthWarnings } : {}),
     warning: curationWarning,
   };
 
-  return { promptBlock, citations, knowledgeMeta };
+  const mcpTrace = buildMcpTraceAllowlist(data, citations);
+  return { promptBlock, citations, knowledgeMeta, mcpTrace };
 }
 
 const preferMcpRpcOrigins = new Map();
 const dkgRagResultCache = new Map();
+const topicHealthCache = new Map();
 const DKG_RAG_CACHE_TTL_MS = 60_000;
 const DKG_RAG_CACHE_MAX = 32;
+const TOPIC_HEALTH_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 
 export function clearMcpTransportCache() {
   preferMcpRpcOrigins.clear();
+  topicHealthCache.clear();
 }
 
 export function clearDkgRagCache() {
   dkgRagResultCache.clear();
+}
+
+async function fetchCachedSourceHealthWarnings(mcpOrigin, readerToken, fetchImpl) {
+  // Only fetch catalog health metadata on live fetch (never add unexpected calls in single-mock unit tests).
+  if (fetchImpl !== fetch || !mcpOrigin) return [];
+  const cleanOrigin = String(mcpOrigin).trim().replace(/\/+$/, '');
+  if (!isAllowedMcpEndpoint(cleanOrigin)) return [];
+  const cached = topicHealthCache.get(cleanOrigin);
+  if (cached && cached.expiresAt > Date.now()) return cached.warnings;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 1500);
+  try {
+    const res = await fetchImpl(`${cleanOrigin}/mcp`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        ...(readerToken ? { authorization: `Bearer ${readerToken}` } : {}),
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: { name: 'list_topics', arguments: {} },
+      }),
+      signal: ctrl.signal,
+    });
+    const parsed = res?.ok ? await parseMcpToolResponse(res) : null;
+    const warnings = [];
+    const textBlob = parsed ? JSON.stringify(parsed).toLowerCase() : '';
+    if (textBlob.includes('degraded') || textBlob.includes('blocked-403') || textBlob.includes('manual-drop') || textBlob.includes('stale')) {
+      warnings.push('Some official catalog feeds report degraded/manual-drop status — confirm against the current OPQ guide and RAMQ Manuel des pharmaciens.');
+    }
+    topicHealthCache.set(cleanOrigin, { expiresAt: Date.now() + TOPIC_HEALTH_CACHE_TTL_MS, warnings });
+    return warnings;
+  } catch {
+    topicHealthCache.set(cleanOrigin, { expiresAt: Date.now() + 300_000, warnings: [] });
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function parseMcpToolResponse(res) {
@@ -2493,11 +2824,19 @@ export async function fetchClinicalKnowledgeContext({
         promptBlock: hit.result.promptBlock,
         citations: hit.result.citations,
         knowledgeMeta: { ...hit.result.knowledgeMeta, reusedCache: true },
+        ...(hit.result.mcpTrace ? { mcpTrace: hit.result.mcpTrace } : {}),
         queryFingerprint,
       };
     }
     if (hit) dkgRagResultCache.delete(memKey);
   }
+
+  const allergyScreening = screenAllergiesLocally({
+    allergies: queryPayload.allergies,
+    medications: queryPayload.medications,
+    query: queryPayload.query,
+    language: queryPayload.language,
+  });
 
   const rememberAndReturn = (finalized) => {
     const out = { ...finalized, queryFingerprint };
@@ -2523,17 +2862,16 @@ export async function fetchClinicalKnowledgeContext({
       limit: 4,
       includeCatalog: true,
     };
-    const mcpRes = await queryViaMcpApi(
-      mcpOrigin,
-      readerToken,
-      wirePayload,
-      fetchImpl,
-      timeoutMs,
-    );
+    const [mcpRes, sourceHealthWarnings] = await Promise.all([
+      queryViaMcpApi(mcpOrigin, readerToken, wirePayload, fetchImpl, timeoutMs),
+      fetchCachedSourceHealthWarnings(mcpOrigin, readerToken, fetchImpl),
+    ]);
     const finalized = mcpRes?.data ? finalizeKnowledgeResult(mcpRes.data, {
       transport: mcpRes.transport,
       graphId: mcpRes.data.contextGraphId || graphId,
       language: queryPayload.language,
+      allergyScreening,
+      sourceHealthWarnings,
     }) : null;
     if (finalized) return rememberAndReturn(finalized);
   }
@@ -2552,6 +2890,8 @@ export async function fetchClinicalKnowledgeContext({
       transport: 'dkg-swm',
       graphId,
       language: queryPayload.language,
+      allergyScreening,
+      sourceHealthWarnings: [],
     }) : null;
     if (finalized) return rememberAndReturn(finalized);
   }

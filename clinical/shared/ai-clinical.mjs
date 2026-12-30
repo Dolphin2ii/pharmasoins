@@ -36,6 +36,7 @@ import {
   matchAqppClaimabilityRules,
 } from './aqpp-claimability-data.mjs';
 import { fetchClinicalKnowledgeContext, isSafePublicHttpsUrl } from './dkg-rag.mjs';
+import { buildGroundingTraceAllowlist, validateGroundedClinicalOutput } from './clinical-output-validator.mjs';
 import {
   SUPPORTED_LOCALES,
   LOCALE_LANGUAGE_NAMES,
@@ -2100,7 +2101,7 @@ export async function analyzeConsultation(
   const aiRes = await invokeClinicalAi({
     env,
     task: 'analyze',
-    reasoningEffort: effortRes.effort,
+    reasoningEffort: effortRes,
     userPreference: reasoningMode || userAi?.reasoningMode,
     reasoningReasons: effortRes.reasons,
     fetchImpl,
@@ -2185,6 +2186,19 @@ export async function analyzeConsultation(
         }
       : normalizedDrafts;
 
+    const analyzeAllowlist = buildGroundingTraceAllowlist({
+      mcpTrace: dkgContext?.mcpTrace ?? null,
+      dkgPromptBlock: dkgContext?.promptBlock ?? null,
+      catalogCandidates: candidateRefs,
+      aqppCandidates,
+      scrubbed,
+      extra: draftExtra,
+    });
+    const validatedSoap = validateGroundedClinicalOutput(unifiedDrafts.soapDraft, analyzeAllowlist, {
+      locale: scrubbed.locale,
+      enforceEmergencyNotice: !routineNewFile,
+    });
+
     return {
       ok: true,
       documentationOnly: true,
@@ -2196,7 +2210,12 @@ export async function analyzeConsultation(
         ? (cleanUiText(String(aiReply.patientSummary || fallback.patientSummary), 1200) || fallback.patientSummary)
         : unifiedDrafts.patientSummary,
       patientSummaryRequiresPharmacistReview: true,
-      soapDraft: unifiedDrafts.soapDraft,
+      soapDraft: validatedSoap.text,
+      groundingValidation: {
+        unverifiedCount: validatedSoap.unverifiedItems.length,
+        unverifiedItems: validatedSoap.unverifiedItems,
+        injectedSafetyNotices: validatedSoap.injectedSafetyNotices,
+      },
       template: unifiedDrafts.template,
       actType: unifiedDrafts.actType,
       actLabel: unifiedDrafts.actLabel,

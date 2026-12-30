@@ -27,6 +27,7 @@ import {
 import { SUPPORTED_LOCALES, translateProtocolQaItem } from './cou-questions-i18n.mjs';
 import { fetchClinicalKnowledgeContext } from './dkg-rag.mjs';
 import { buildClinicalDocAiInstruction } from './clinical-docs.mjs';
+import { buildGroundingTraceAllowlist, validateGroundedClinicalOutput } from './clinical-output-validator.mjs';
 
 export { parseClinicalTextOffline, sanitizeImages };
 
@@ -873,7 +874,7 @@ export async function generateEvaluationDraft(input = {}, { env = null, reasonin
   const aiRes = await invokeClinicalAi({
     env,
     task: 'evaluation',
-    reasoningEffort: effortRes.effort,
+    reasoningEffort: effortRes,
     userPreference: reasoningMode || userAi?.reasoningMode,
     reasoningReasons: effortRes.reasons,
     fetchImpl,
@@ -901,6 +902,14 @@ export async function generateEvaluationDraft(input = {}, { env = null, reasonin
   });
   const aiReply = aiRes?.data ?? null;
 
+  const evalAllowlist = buildGroundingTraceAllowlist({
+    mcpTrace: dkgContext?.mcpTrace ?? null,
+    dkgPromptBlock: dkgContext?.promptBlock ?? null,
+    aqppCandidates: aqppMatches,
+    scrubbed,
+    extra,
+  });
+
   if (aiReply && typeof aiReply.text === 'string' && aiReply.text.trim()) {
     const resolvedTemplate = VALID_TEMPLATES.has(String(aiReply.template ?? '')) ? String(aiReply.template) : extra.template;
     const scrubbedText = cleanMultiline(scrubMultilineText(aiReply.text, 4000, bannedTokens), 4000);
@@ -912,6 +921,11 @@ export async function generateEvaluationDraft(input = {}, { env = null, reasonin
     const rawPatient = typeof aiReply.patientSummary === 'string' && aiReply.patientSummary.trim()
       ? simplifyPatientLanguage(scrubTextForAi(aiReply.patientSummary, 1600, bannedTokens))
       : patientFallback;
+    const naturalEvalText = replaceBracketedPatientTokens(
+      stripInternalRagMentions(formatted || fallbackText, scrubbed.locale),
+      { sex: scrubbed.sex, ageBand: safeAgeBand(extra.metrics, scrubbed), locale: scrubbed.locale },
+    );
+    const validatedEval = validateGroundedClinicalOutput(naturalEvalText, evalAllowlist, { locale: scrubbed.locale });
     return {
       ok: true,
       documentationOnly: true,
@@ -923,10 +937,7 @@ export async function generateEvaluationDraft(input = {}, { env = null, reasonin
       template: resolvedTemplate,
       actType,
       actLabel: ACT_LABELS[actType],
-      text: replaceBracketedPatientTokens(
-        stripInternalRagMentions(formatted || fallbackText, scrubbed.locale),
-        { sex: scrubbed.sex, ageBand: safeAgeBand(extra.metrics, scrubbed), locale: scrubbed.locale },
-      ),
+      text: validatedEval.text,
       patientSummary: replaceBracketedPatientTokens(
         stripInternalRagMentions(rawPatient || patientFallback, scrubbed.locale),
         { sex: scrubbed.sex, ageBand: safeAgeBand(extra.metrics, scrubbed), locale: scrubbed.locale },
@@ -935,6 +946,11 @@ export async function generateEvaluationDraft(input = {}, { env = null, reasonin
         normalizeMergedFollowUpSuggestion(aiReply.followUpSuggestion, followUpFallback, bannedTokens),
         scrubbed.locale,
       ),
+      groundingValidation: {
+        unverifiedCount: validatedEval.unverifiedItems.length,
+        unverifiedItems: validatedEval.unverifiedItems,
+        injectedSafetyNotices: validatedEval.injectedSafetyNotices,
+      },
       ...(dkgContext?.knowledgeMeta ? { knowledgeMeta: dkgContext.knowledgeMeta } : {}),
     };
   }
@@ -1060,7 +1076,7 @@ export async function generateInterventionDraft(input = {}, { env = null, reason
   const aiRes = await invokeClinicalAi({
     env,
     task: 'intervention',
-    reasoningEffort: effortRes.effort,
+    reasoningEffort: effortRes,
     userPreference: reasoningMode || userAi?.reasoningMode,
     reasoningReasons: effortRes.reasons,
     fetchImpl,
@@ -1087,6 +1103,13 @@ export async function generateInterventionDraft(input = {}, { env = null, reason
   const hasAiReply = Boolean(aiReply) && ['patientSummary', 'finalizedNote', 'internalNotes']
     .some((key) => typeof aiReply[key] === 'string' && aiReply[key].trim());
   const patientTokenCtx = { sex: scrubbed.sex, ageBand: safeAgeBand(extra.metrics, scrubbed), locale: scrubbed.locale };
+  const interventionAllowlist = buildGroundingTraceAllowlist({
+    mcpTrace: dkgContext?.mcpTrace ?? null,
+    dkgPromptBlock: dkgContext?.promptBlock ?? null,
+    aqppCandidates: aqppMatches,
+    scrubbed,
+    extra,
+  });
   if (hasAiReply) {
     const actType = VALID_ACT_TYPES.has(String(aiReply.actType ?? '').trim()) ? String(aiReply.actType).trim() : inferredAct;
     let finalizedNote = formatStructuredClinicalNote(
@@ -1096,6 +1119,11 @@ export async function generateInterventionDraft(input = {}, { env = null, reason
     if ((extra.template === 'soap' || extra.template === 'soapier') && countSoapSections(finalizedNote, extra.template) < 2) {
       finalizedNote = formatStructuredClinicalNote(finalizedFallback, extra.template);
     }
+    const naturalFinalNote = replaceBracketedPatientTokens(
+      stripInternalRagMentions(finalizedNote || finalizedFallback, scrubbed.locale),
+      patientTokenCtx,
+    );
+    const validatedInt = validateGroundedClinicalOutput(naturalFinalNote, interventionAllowlist, { locale: scrubbed.locale });
     return {
       ok: true,
       documentationOnly: true,
@@ -1106,13 +1134,18 @@ export async function generateInterventionDraft(input = {}, { env = null, reason
       ...aiUnavailableField(aiRes),
       actType,
       actLabel: ACT_LABELS[actType],
-      finalizedNote: replaceBracketedPatientTokens(stripInternalRagMentions(finalizedNote || finalizedFallback, scrubbed.locale), patientTokenCtx),
+      finalizedNote: validatedInt.text,
       internalNotes: replaceBracketedPatientTokens(stripInternalRagMentions(cleanMultiline(scrubTextForAi(aiReply.internalNotes || internalFallback, 2500, bannedTokens), 2500) || internalFallback, scrubbed.locale), patientTokenCtx),
       patientSummary: replaceBracketedPatientTokens(stripInternalRagMentions(simplifyPatientLanguage(scrubTextForAi(aiReply.patientSummary || patientFallback, 1600, bannedTokens)) || patientFallback, scrubbed.locale), patientTokenCtx),
       followUpSuggestion: sanitizeFollowUpRagMentions(
         normalizeMergedFollowUpSuggestion(aiReply.followUpSuggestion, followUpFallback, bannedTokens),
         scrubbed.locale,
       ),
+      groundingValidation: {
+        unverifiedCount: validatedInt.unverifiedItems.length,
+        unverifiedItems: validatedInt.unverifiedItems,
+        injectedSafetyNotices: validatedInt.injectedSafetyNotices,
+      },
       ...(dkgContext?.knowledgeMeta ? { knowledgeMeta: dkgContext.knowledgeMeta } : {}),
     };
   }
@@ -2720,12 +2753,15 @@ export async function generateFollowUpSoapDraft(input = {}, { env = null, reason
             ? 'Structure Ajustement thérapeutique Loi 67 (Motif & cible, Données/labos, Modification effectuée, Communication prescripteur & Suivi)'
             : 'Structure SOAP (S — Subjectif, O — Objectif, A — Analyse, P — Plan)';
 
+  // Static byte-identical system prompt per locale for 95-98% CQL KV prefix cache reuse
+  // (templateGuidance, patientRef, and volatile RAG payload ride strictly in the user message).
   const systemPrompt = isEn
-    ? `You are a Quebec clinical pharmacist documentation assistant (documentationOnly=true). Transform the pharmacist's raw follow-up notes and de-identified patient history into a concise, actionable, ready-to-paste clinical note (${templateGuidance}) in English. Use natural \`patientRef\` wording (e.g., "Female patient (55–59 yrs)" or "Patient", NEVER bracketed "[Patient]") and NEVER include names, RAMQ, exact DOB, phone numbers, addresses, or Rx numbers. Never invent clinical measurements or lab values absent from the input. When \`dkgKnowledgeContext\` is provided, actively build a CONCRETE, PRECISE draft clinical assessment and treatment/titration/monitoring plan grounded in those Quebec protocols (exact medication options/doses, renal/hepatic thresholds, therapeutic targets, specific lab/follow-up intervals, interactions, red flags, and Bill 67 / RAMQ criteria) for pharmacist validation, without naming internal software tools. Reply in STRICT JSON ONLY: { "soapNote": string, "keyPoints": string[] }.`
-    : `Tu es un assistant de documentation clinique pour pharmacien au Québec (documentationOnly=true). Transforme les notes brutes d’intervention de suivi et l’historique clinique dépersonnalisé en une note clinique structurée, concrète, télégraphique et prête à copier-coller (${templateGuidance}) en français québécois. Utilise la formulation naturelle \`patientRef\` (ex. « Patiente (55–59 ans) » ou « Patient », JAMAIS « [Patient] » entre crochets) et n’inclus JAMAIS de nom, NAM/RAMQ, DDN exacte, téléphone, adresse ou numéro d’ordonnance. N’invente aucune mesure clinique ni résultat de laboratoire absent des données fournies. Lorsque \`dkgKnowledgeContext\` est fourni, élabore dans l’analyse et le plan une proposition CONCRÈTE ET PRÉCISE de conduite thérapeutique, d’ajustement posologique (incluant paliers rénaux/hépatiques), de cibles thérapeutiques, de paramètres/délais de surveillance (labos, suivi) et de critères Loi 67 / RAMQ appuyée sur ces protocoles cliniques du Québec (ébauche à valider par le pharmacien), sans mentionner d’outils internes. Réponds en JSON STRICT uniquement : { "soapNote": string, "keyPoints": string[] }.`;
+    ? 'You are a Quebec clinical pharmacist documentation assistant (documentationOnly=true). Read `template` and `templateGuidance` from the user JSON and transform the pharmacist\'s raw follow-up notes and de-identified patient history into a concise, actionable, ready-to-paste clinical note in English. Use natural `patientRef` wording (e.g., "Female patient (55–59 yrs)" or "Patient", NEVER bracketed "[Patient]") and NEVER include names, RAMQ, exact DOB, phone numbers, addresses, or Rx numbers. Never invent clinical measurements, lab values, URLs, PMIDs, DINs, lab codes, or CAD fees absent from the input or `dkgKnowledgeContext`. Prioritize `safetyPriority` (red flags, local allergy screening alerts, recalls, drug interactions, pregnancy/lactation, pediatric/renal/SADMANS rules) first. When `dkgKnowledgeContext` is provided, actively build a CONCRETE, PRECISE draft clinical assessment and treatment/titration/monitoring plan grounded in those Quebec protocols (exact medication options/doses, renal/hepatic CrCl vs eGFR thresholds, therapeutic targets, specific lab/follow-up intervals, interactions, red flags, and Bill 67 / RAMQ criteria — keeping regulatory scope strictly separate from RAMQ billing) for pharmacist validation, without naming internal software tools. Keep `practiceNotes` strictly quarantined as anecdotal peer notes (never merge into official RAMQ/OPQ advice). Always include 911 for critical red flags/thresholds and Info-Santé 811 for non-urgent monitoring (plus CAPQ 1-800-463-5060 if pediatric/poisoning). Reply in STRICT JSON ONLY: { "soapNote": string, "keyPoints": string[] }.'
+    : 'Tu es un assistant de documentation clinique pour pharmacien au Québec (documentationOnly=true). Lis `template` et `templateGuidance` dans le JSON utilisateur et transforme les notes brutes d’intervention de suivi et l’historique clinique dépersonnalisé en une note clinique structurée, concrète, télégraphique et prête à copier-coller en français québécois. Utilise la formulation naturelle `patientRef` (ex. « Patiente (55–59 ans) » ou « Patient », JAMAIS « [Patient] » entre crochets) et n’inclus JAMAIS de nom, NAM/RAMQ, DDN exacte, téléphone, adresse ou numéro d’ordonnance. N’invente aucune mesure clinique, résultat de laboratoire, URL, PMID, DIN, code de labo ni tarif RAMQ ($) absent des données fournies ou de `dkgKnowledgeContext`. Priorise `safetyPriority` (drapeaux rouges, dépistage local des allergies, rappels, interactions, grossesse/allaitement, pédiatrie, paliers rénaux ClCr vs DFGe et règles SADMANS) en premier. Lorsque `dkgKnowledgeContext` est fourni, élabore dans l’analyse et le plan une proposition CONCRÈTE ET PRÉCISE de conduite thérapeutique, d’ajustement posologique, de cibles thérapeutiques, de paramètres/délais de surveillance et de critères Loi 67 / RAMQ (en gardant distincts l’autorisation réglementaire et la facturation RAMQ) à valider par le pharmacien, sans mentionner d’outils internes. Garde `practiceNotes` strictement isolées comme notes anecdotiques entre pairs (ne jamais les fusionner aux règles officielles RAMQ/OPQ). Inclus toujours le 911 pour tout drapeau rouge/seuil critique et Info-Santé 811 pour la surveillance non urgente (plus CAPQ 1-800-463-5060 si intoxication/pédiatrie). Réponds en JSON STRICT uniquement : { "soapNote": string, "keyPoints": string[] }.';
 
   const userPayload = {
     template,
+    templateGuidance,
     patientRef,
     followUp: {
       date: dueOn || todayIso,
@@ -2741,15 +2777,19 @@ export async function generateFollowUpSoapDraft(input = {}, { env = null, reason
     ...(dkgContext?.promptBlock ? { dkgKnowledgeContext: dkgContext.promptBlock } : {}),
   };
 
+  const fuEffortRes = computeClinicalReasoningEffort({
+    task: 'followup-soap',
+    scrubbed,
+    extra,
+    aqppCandidates: aqppMatches,
+    userPreference: reasoningMode || userAi?.reasoningMode,
+  });
   const aiRes = await invokeClinicalAi({
     env,
     task: 'followup-soap',
-    reasoningEffort: computeClinicalReasoningEffort({
-      scrubbed,
-      extra,
-      userPreference: reasoningMode || userAi?.reasoningMode,
-    }),
+    reasoningEffort: fuEffortRes,
     userPreference: reasoningMode || userAi?.reasoningMode,
+    reasoningReasons: fuEffortRes.reasons,
     fetchImpl,
     maxTokens: 3200,
     messages: [
@@ -2774,12 +2814,22 @@ export async function generateFollowUpSoapDraft(input = {}, { env = null, reason
   const rawAiSoap = typeof aiReply?.soapNote === 'string' && aiReply.soapNote.trim()
     ? cleanMultiline(scrubMultilineText(aiReply.soapNote, 20_000, bannedTokens), 20_000)
     : '';
-  const soapNote = replaceBracketedPatientTokens(
+  const naturalFuSoap = replaceBracketedPatientTokens(
     rawAiSoap
       ? stripInternalRagMentions(formatStructuredClinicalNote(rawAiSoap, template), locale)
       : fallbackSoap,
     { sex: safeHistory.sex, ageBand: safeHistory.ageBand, locale },
   );
+  const fuAllowlist = buildGroundingTraceAllowlist({
+    mcpTrace: dkgContext?.mcpTrace ?? null,
+    dkgPromptBlock: dkgContext?.promptBlock ?? null,
+    catalogCandidates: catalogRefs,
+    aqppCandidates: aqppMatches,
+    scrubbed,
+    extra,
+  });
+  const validatedFu = validateGroundedClinicalOutput(naturalFuSoap, fuAllowlist, { locale });
+  const soapNote = validatedFu.text;
 
   const dkgRefs = Array.isArray(dkgContext?.references) ? dkgContext.references : [];
   const mergedRefs = [...dkgRefs, ...catalogRefs]
@@ -2801,6 +2851,11 @@ export async function generateFollowUpSoapDraft(input = {}, { env = null, reason
     template,
     soapNote,
     references: mergedRefs,
+    groundingValidation: {
+      unverifiedCount: validatedFu.unverifiedItems.length,
+      unverifiedItems: validatedFu.unverifiedItems,
+      injectedSafetyNotices: validatedFu.injectedSafetyNotices,
+    },
     ...(dkgContext?.knowledgeMeta ? { knowledgeMeta: dkgContext.knowledgeMeta } : {}),
   };
 }

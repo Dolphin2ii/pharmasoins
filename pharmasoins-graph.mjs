@@ -8244,7 +8244,9 @@ export async function searchClinicalKnowledge({
             const matches = medTerms.map((t) => drugExactOrWordMatch(t, p.aliases, p.drugName, p.id)).filter((m) => m.matched);
             if (!matches.length) return { ...p, score: 0, exact: false };
             const exact = matches.some((m) => m.exact);
-            return { ...p, score: (exact ? 40 : 18) + (p.teratogenicityFlag ? 4 : 0), exact };
+            const pregCat = String(p.pregnancyRiskCategory || "").toLowerCase();
+            const isContraindicated = pregCat.includes("contraindicat") || pregCat.includes("avoid") || Boolean(p.teratogenicityFlag);
+            return { ...p, score: (exact ? 40 : 18) + (isContraindicated ? 6 : 0), exact };
           })
           .filter((p) => p.score > 0);
         if (rankedLp.some((p) => p.exact)) rankedLp = rankedLp.filter((p) => p.exact);
@@ -8306,11 +8308,12 @@ export async function searchClinicalKnowledge({
           : [];
         let matchedSickDayRules = [];
         const wantSadmans = terms.baseTerms.some((t) => t === "sadmans" || t === "deshydratation" || t === "dehydration" || t === "euglycemique" || t === "euglycemic" || t === "dka" || t === "acd");
-        if (wantSadmans) {
+        const sdHitAuto = rhIndex.sickDayRules.filter((s) => medTerms.some((t) => drugExactOrWordMatch(t, s.aliases, s.exemplarDrugs.join(" "), s.id).matched));
+        if (wantSadmans || sdHitAuto.length > 0) {
           const sdHit = rhIndex.sickDayRules.filter((s) =>
             !medTerms.length || medTerms.some((t) => drugExactOrWordMatch(t, s.aliases, s.exemplarDrugs.join(" "), s.id).matched)
           );
-          matchedSickDayRules = sdHit.slice(0, 2);
+          matchedSickDayRules = (sdHitAuto.length ? sdHitAuto : sdHit).slice(0, wantSadmans ? 3 : 2);
         }
         return { matchedRenalHepaticDosing, matchedSickDayRules };
       } catch {

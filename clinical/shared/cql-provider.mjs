@@ -12,6 +12,7 @@ export const CQL_DEFAULT_COMPLEX_MODEL = 'Digby-Dart-1';
 export const CQL_DEFAULT_LIGHT_MODEL = 'Digby-Dart-1';
 export const CQL_DEFAULT_DEEP_MODEL = 'DeepSeek-V4.1-Flash-1214';
 export const CQL_DEFAULT_COMPLEX_EFFORT = 'low';
+export const CQL_DEFAULT_XHIGH_EFFORT = 'xhigh';
 export const CQL_DEFAULT_LIGHT_EFFORT = 'off';
 export const CQL_DEFAULT_TIMEOUT_MS = 90_000;
 export const CQL_DEFAULT_MAX_TOKENS_COMPLEX = 8192;
@@ -24,6 +25,20 @@ export const ALLOWED_CQL_REASONING_EFFORTS = Object.freeze(['off', 'low', 'high'
 export const ALLOWED_CQL_MODELS = Object.freeze([
   'Digby-Dart-1',
   'DeepSeek-V4.1-Flash-1214',
+]);
+
+export const CONFIGURABLE_CQL_TASKS = Object.freeze([
+  'analyze',
+  'evaluation',
+  'intervention',
+  'followup-soap',
+  'documentation',
+  'followup',
+  'questions',
+  'translate',
+  'tech-guidance',
+  'ingest-data',
+  'clinical-doc',
 ]);
 
 export const FORBIDDEN_TOOL_NAMES = Object.freeze(['web_search', 'web_fetch', 'web_research']);
@@ -39,6 +54,21 @@ export const CQL_EXPECTED_CAPACITY_CLASS = 'cql-hardware';
 const CACHE_KEY_HEX_RE = /^[a-f0-9]{16,64}$/i;
 
 const EFFORT_SET = new Set(ALLOWED_CQL_REASONING_EFFORTS);
+const CACHE_SCOPE_SALT_RE = /^[a-z0-9_-]{8,64}$/i;
+
+/**
+ * Empirically verified on live direct.api.cql.ca/v1 (Digby-Dart-1 & DeepSeek-V4.1-Flash-1214):
+ * top-level `reasoning_effort` and `chat_template_kwargs.reasoning_effort` produce identical
+ * completion token counts and `reasoning_content` lengths. Lock top-level `reasoning_effort`
+ * in one shared helper across all callers.
+ */
+export function buildCqlReasoningPayload(effort, fallbackEffort = CQL_DEFAULT_COMPLEX_EFFORT) {
+  const normalized = str(effort).toLowerCase();
+  const resolved = EFFORT_SET.has(normalized)
+    ? normalized
+    : (EFFORT_SET.has(str(fallbackEffort).toLowerCase()) ? str(fallbackEffort).toLowerCase() : CQL_DEFAULT_COMPLEX_EFFORT);
+  return { reasoning_effort: resolved };
+}
 
 function str(v) {
   return typeof v === 'string' ? v.trim() : '';
@@ -74,8 +104,27 @@ export function readCqlEnv(env = null) {
   const lightModel = str(src.CQL_LIGHT_MODEL) || CQL_DEFAULT_LIGHT_MODEL;
   const deepModel = str(src.CQL_DEEP_MODEL) || CQL_DEFAULT_DEEP_MODEL;
   const complexEffort = (str(src.CQL_COMPLEX_REASONING_EFFORT) || CQL_DEFAULT_COMPLEX_EFFORT).toLowerCase();
+  const xhighEffort = (str(src.CQL_XHIGH_REASONING_EFFORT) || CQL_DEFAULT_XHIGH_EFFORT).toLowerCase();
   const lightEffort = (str(src.CQL_LIGHT_REASONING_EFFORT) || CQL_DEFAULT_LIGHT_EFFORT).toLowerCase();
   const allowNonDirect = str(src.ALLOW_NON_DIRECT_CQL).toLowerCase() === 'true';
+
+  // Optional per-task model & reasoning_effort overrides via CQL_MODEL_<TASK> / CQL_EFFORT_<TASK>
+  // (e.g. CQL_MODEL_ANALYZE=DeepSeek-V4.1-Flash-1214, CQL_EFFORT_FOLLOWUP_SOAP=high).
+  const taskModels = {};
+  const taskEfforts = {};
+  for (const taskName of CONFIGURABLE_CQL_TASKS) {
+    const envSuffix = taskName.toUpperCase().replace(/[^A-Z0-9]+/g, '_');
+    const overrideModel = str(src[`CQL_MODEL_${envSuffix}`]);
+    if (overrideModel && ALLOWED_CQL_MODELS.includes(overrideModel)) {
+      taskModels[taskName] = overrideModel;
+    }
+    const overrideEffort = str(src[`CQL_EFFORT_${envSuffix}`]).toLowerCase();
+    if (overrideEffort && EFFORT_SET.has(overrideEffort)) {
+      taskEfforts[taskName] = overrideEffort;
+    }
+  }
+  const rawCacheSalt = str(src.CQL_CACHE_SCOPE_SALT);
+  const cacheScopeSalt = CACHE_SCOPE_SALT_RE.test(rawCacheSalt) ? rawCacheSalt : '';
 
   const requestTimeoutMs = posInt(src.CQL_REQUEST_TIMEOUT_MS, CQL_DEFAULT_TIMEOUT_MS, 50, 300_000);
   const maxTokensComplex = posInt(src.CQL_MAX_TOKENS_COMPLEX, CQL_DEFAULT_MAX_TOKENS_COMPLEX, 256, 16_384);
@@ -91,7 +140,11 @@ export function readCqlEnv(env = null) {
     lightModel,
     deepModel,
     complexEffort,
+    xhighEffort,
     lightEffort,
+    taskModels,
+    taskEfforts,
+    cacheScopeSalt,
     allowNonDirect,
     requestTimeoutMs,
     maxTokensComplex,
@@ -130,6 +183,9 @@ export function validateCqlStartupConfig(env = null, { requireApiKey = false } =
 
   if (!EFFORT_SET.has(cfg.complexEffort)) {
     errors.push(`CQL_COMPLEX_REASONING_EFFORT must be one of: ${ALLOWED_CQL_REASONING_EFFORTS.join(', ')}`);
+  }
+  if (!EFFORT_SET.has(cfg.xhighEffort)) {
+    errors.push(`CQL_XHIGH_REASONING_EFFORT must be one of: ${ALLOWED_CQL_REASONING_EFFORTS.join(', ')}`);
   }
   if (!EFFORT_SET.has(cfg.lightEffort)) {
     errors.push(`CQL_LIGHT_REASONING_EFFORT must be one of: ${ALLOWED_CQL_REASONING_EFFORTS.join(', ')}`);
@@ -327,19 +383,18 @@ export async function invokeCqlChatCompletion({
   const targetBaseUrl = cfg.baseUrl;
   const targetApiKey = cfg.apiKey;
   const targetModel = str(model) || cfg.complexModel;
-  const resolvedEffort = EFFORT_SET.has(str(reasoningEffort).toLowerCase())
-    ? str(reasoningEffort).toLowerCase()
-    : cfg.complexEffort;
   const resolvedTimeoutMs = posInt(timeoutMs, cfg.requestTimeoutMs, 50, 300_000);
   const resolvedMaxTokens = posInt(maxTokens, CQL_DEFAULT_MAX_TOKENS_COMPLEX, 64, 16_384);
 
   const cleanCacheKey = str(promptCacheKey);
+  const reasoningBody = buildCqlReasoningPayload(reasoningEffort, cfg.complexEffort);
+  const resolvedEffort = reasoningBody.reasoning_effort;
   const payload = {
     model: targetModel,
     messages: Array.isArray(messages) ? messages : [],
     temperature: Number.isFinite(Number(temperature)) ? Number(temperature) : 0.1,
     max_tokens: resolvedMaxTokens,
-    reasoning_effort: resolvedEffort,
+    ...reasoningBody,
     ...(CACHE_KEY_HEX_RE.test(cleanCacheKey) ? { prompt_cache_key: cleanCacheKey.toLowerCase() } : {}),
     ...(jsonMode ? { response_format: { type: 'json_object' } } : {}),
   };

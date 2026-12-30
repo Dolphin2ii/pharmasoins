@@ -11,14 +11,17 @@ import {
   CQL_DEFAULT_DEEP_MODEL,
   CQL_DEFAULT_LIGHT_MODEL,
   CQL_DEFAULT_COMPLEX_EFFORT,
+  CQL_DEFAULT_XHIGH_EFFORT,
   CQL_DEFAULT_LIGHT_EFFORT,
   CQL_DEFAULT_TIMEOUT_MS,
   CQL_DEFAULT_MAX_TOKENS_COMPLEX,
   CQL_DEFAULT_MAX_TOKENS_LIGHT,
   ALLOWED_CQL_MODELS,
   ALLOWED_CQL_REASONING_EFFORTS,
+  CONFIGURABLE_CQL_TASKS,
   FORBIDDEN_TOOL_NAMES,
   MODEL_PRICING_CAD_PER_1M,
+  buildCqlReasoningPayload,
   readCqlEnv,
   validateCqlStartupConfig,
   assertValidCqlConfig,
@@ -38,14 +41,17 @@ export {
   CQL_DEFAULT_DEEP_MODEL,
   CQL_DEFAULT_LIGHT_MODEL,
   CQL_DEFAULT_COMPLEX_EFFORT,
+  CQL_DEFAULT_XHIGH_EFFORT,
   CQL_DEFAULT_LIGHT_EFFORT,
   CQL_DEFAULT_TIMEOUT_MS,
   CQL_DEFAULT_MAX_TOKENS_COMPLEX,
   CQL_DEFAULT_MAX_TOKENS_LIGHT,
   ALLOWED_CQL_MODELS,
   ALLOWED_CQL_REASONING_EFFORTS,
+  CONFIGURABLE_CQL_TASKS,
   FORBIDDEN_TOOL_NAMES,
   MODEL_PRICING_CAD_PER_1M,
+  buildCqlReasoningPayload,
   readCqlEnv,
   validateCqlStartupConfig,
   assertValidCqlConfig,
@@ -106,7 +112,8 @@ export const AI_PROVIDERS = Object.freeze({
 
 const USER_REASONING_MODES = new Set(['auto', 'low', 'high']);
 export const LIGHT_TASKS = new Set(['questions', 'translate', 'tech-guidance', 'ingest-data', 'followup', 'documentation', 'summary', 'summaries']);
-export const COMPLEX_TASKS = new Set(['analyze', 'evaluation', 'intervention']);
+const ZERO_TEMP_TASKS = new Set(['ingest-data', 'translate', 'followup', 'summary', 'summaries']);
+export const COMPLEX_TASKS = new Set(['analyze', 'evaluation', 'intervention', 'followup-soap']);
 
 const LOCAL_SOURCE = 'protocol-local';
 const LOCAL_MODEL = 'protocol-qc-v1';
@@ -197,13 +204,13 @@ export function computeClinicalReasoningEffort({
     : 'auto';
 
   if (LIGHT_TASKS.has(safeTask) || !COMPLEX_TASKS.has(safeTask)) {
-    return { effort: 'low', reasons: [] };
+    return { effort: 'low', cqlEffort: 'off', reasons: [] };
   }
   if (pref === 'low') {
-    return { effort: 'low', reasons: ['Préférence pharmacien : rapide'] };
+    return { effort: 'low', cqlEffort: 'off', reasons: ['Préférence pharmacien : rapide'] };
   }
   if (pref === 'high') {
-    return { effort: 'high', reasons: ['Préférence pharmacien : approfondi'] };
+    return { effort: 'high', cqlEffort: 'high', reasons: ['Préférence pharmacien : approfondi'] };
   }
 
   const reasons = [];
@@ -361,8 +368,14 @@ export function computeClinicalReasoningEffort({
     pushReason('Allergie médicamenteuse majeure en contexte infectieux/analgésique');
   }
 
+  const severeRiskTriggers = reasons.filter((r) => (
+    /Polymédication|marge thérapeutique étroite|Grossesse|Allaitement|Fonction rénale|DFGe|Créatinine|Dyskalémie|RIN|Transaminases|Atteinte d’organe|Multiples cadres cliniques|Signaux d’alarme/i.test(r)
+  ));
+  const multiFactorSevere = severeRiskTriggers.length >= 2;
   return {
     effort: reasons.length > 0 ? 'high' : 'low',
+    cqlEffort: multiFactorSevere ? 'xhigh' : (reasons.length > 0 ? 'low' : 'off'),
+    multiFactorSevere,
     reasons,
   };
 }
@@ -403,7 +416,11 @@ function buildProviderAiMeta({
   reasoningReasons,
   latencyMs = null,
   task = null,
+  tokenUsage = null,
 }) {
+  const promptTok = Number(tokenUsage?.promptTokens) || 0;
+  const cachedTok = Number(tokenUsage?.cachedTokens) || 0;
+  const cacheHitRate = promptTok > 0 ? Number((cachedTok / promptTok).toFixed(4)) : 0;
   return {
     provider,
     providerLabel: CQL_PROVIDER_LABEL,
@@ -427,6 +444,14 @@ function buildProviderAiMeta({
     privacySummaryFr: CQL_PRIVACY_SUMMARY_FR,
     ...(latencyMs !== null ? { latencyMs } : {}),
     ...(task ? { task } : {}),
+    ...(tokenUsage ? {
+      tokenCounts: {
+        promptTokens: promptTok,
+        cachedTokens: cachedTok,
+        completionTokens: Number(tokenUsage.completionTokens) || 0,
+        cacheHitRate,
+      },
+    } : {}),
   };
 }
 
@@ -488,36 +513,49 @@ function outageFailureOutcome({
   };
 }
 
-function resolveTaskRouting(safeTask, cfg, { effort, maxTokens, cqlReasoningEffort, userPreference = 'auto' }) {
+function resolveTaskRouting(safeTask, cfg, { effort, maxTokens, cqlReasoningEffort, userPreference = 'auto', multiFactorSevere = false }) {
   const isComplex = COMPLEX_TASKS.has(safeTask) || !LIGHT_TASKS.has(safeTask);
   const requested = Number.isFinite(Number(maxTokens)) && Number(maxTokens) > 0 ? Math.round(Number(maxTokens)) : 0;
   const pref = USER_REASONING_MODES.has(String(userPreference ?? '').trim().toLowerCase())
     ? String(userPreference).trim().toLowerCase()
     : 'auto';
+  const taskModelOverride = cfg.taskModels?.[safeTask] || '';
+  const taskEffortOverride = cfg.taskEfforts?.[safeTask] || '';
 
   if (!isComplex) {
     return {
       isComplex: false,
-      model: cfg.lightModel,
+      model: taskModelOverride || cfg.lightModel,
       maxTokens: Math.min(2048, Math.max(cfg.maxTokensLight, requested || cfg.maxTokensLight)),
       reasoningEffort: cqlReasoningEffort && CQL_EFFORT_SET.has(String(cqlReasoningEffort).trim().toLowerCase())
         ? String(cqlReasoningEffort).trim().toLowerCase()
-        : cfg.lightEffort,
-      temperature: 0.1,
+        : (taskEffortOverride || cfg.lightEffort),
+      temperature: ZERO_TEMP_TASKS.has(safeTask) ? 0.0 : 0.1,
     };
   }
 
-  // Smart routing for complex tasks:
-  // - Routine/incremental/drafting (effort !== 'high'): Digby-Dart-1 with reasoning_effort='off' (2.6–4.5 s).
-  // - Auto-detected complexity (effort === 'high'): Digby-Dart-1 with reasoning_effort='low' & 8192 max_tokens (~8.7–9.0 s).
-  // - Explicit pharmacist "Approfondi" (userPreference === 'high'): escalate to deepModel (DeepSeek-V4.1-Flash-1214) with 8192 max_tokens.
+  // Smart 4-tier routing for complex tasks:
+  // - Routine/incremental/drafting (effort !== 'high'): Digby-Dart-1 with reasoning_effort='off'.
+  // - Single complexity trigger (effort === 'high'): Digby-Dart-1 with cfg.complexEffort ('low' default).
+  // - Multi-factor severe clinical complexity (>=2 risk triggers): Digby-Dart-1 with cfg.xhighEffort ('xhigh').
+  // - Explicit pharmacist "Approfondi" (userPreference === 'high'): escalate to deepModel (DeepSeek-V4.1-Flash-1214).
   const isExplicitDeep = effort === 'high' && pref === 'high';
-  const model = isExplicitDeep ? (cfg.deepModel || cfg.complexModel) : cfg.complexModel;
+  const model = isExplicitDeep
+    ? (cfg.deepModel || taskModelOverride || cfg.complexModel)
+    : (taskModelOverride || cfg.complexModel);
   let resolvedEffort;
   if (cqlReasoningEffort && CQL_EFFORT_SET.has(String(cqlReasoningEffort).trim().toLowerCase())) {
     resolvedEffort = String(cqlReasoningEffort).trim().toLowerCase();
+  } else if (taskEffortOverride && !isExplicitDeep) {
+    resolvedEffort = taskEffortOverride;
   } else if (effort === 'high') {
-    resolvedEffort = isExplicitDeep && cfg.complexEffort === 'high' ? 'high' : cfg.complexEffort;
+    if (isExplicitDeep) {
+      resolvedEffort = cfg.complexEffort === 'high' ? 'high' : cfg.complexEffort;
+    } else if (multiFactorSevere) {
+      resolvedEffort = cfg.xhighEffort || CQL_DEFAULT_XHIGH_EFFORT;
+    } else {
+      resolvedEffort = cfg.complexEffort;
+    }
   } else {
     resolvedEffort = 'off';
   }
@@ -530,11 +568,11 @@ function resolveTaskRouting(safeTask, cfg, { effort, maxTokens, cqlReasoningEffo
     model,
     maxTokens: resolvedMaxTokens,
     reasoningEffort: resolvedEffort,
-    temperature: 0.15,
+    temperature: 0.1,
   };
 }
 
-async function deriveZeroPhiPromptCacheKey(task, model, messages) {
+async function deriveZeroPhiPromptCacheKey(task, model, messages, cacheScopeSalt = '') {
   try {
     const subtle = globalThis?.crypto?.subtle;
     if (!subtle || typeof TextEncoder !== 'function') return null;
@@ -544,7 +582,8 @@ async function deriveZeroPhiPromptCacheKey(task, model, messages) {
       .filter(Boolean)
       .join('\n');
     if (!systemText) return null;
-    const seed = `ps-v1|${String(task || 'analyze')}|${String(model || '')}|${systemText.slice(0, 4096)}`;
+    const scopePrefix = cacheScopeSalt ? `|${cacheScopeSalt}` : '';
+    const seed = `ps-v1${scopePrefix}|${String(task || 'analyze')}|${String(model || '')}|${systemText.slice(0, 4096)}`;
     const digest = await subtle.digest('SHA-256', new TextEncoder().encode(seed));
     return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
   } catch {
@@ -614,7 +653,9 @@ export async function invokeClinicalAi({
   }
 
   const safeTask = String(task ?? 'analyze').trim().toLowerCase();
-  const effort = reasoningEffort === 'high' ? 'high' : 'low';
+  const effortObj = isObj(reasoningEffort) ? reasoningEffort : null;
+  const effort = (effortObj ? effortObj.effort : reasoningEffort) === 'high' ? 'high' : 'low';
+  const multiFactorSevere = Boolean(effortObj?.multiFactorSevere);
   // Map legacy thinkingLevel hints cleanly when caller did not pass explicit cqlReasoningEffort.
   // Note: legacy thinkingLevel='HIGH' no longer forces routine tasks off 'off' — smart routing handles effort.
   let mappedEffort = cqlReasoningEffort;
@@ -626,9 +667,15 @@ export async function invokeClinicalAi({
     else if (upper === 'LOW') mappedEffort = LIGHT_TASKS.has(safeTask) ? cfg.lightEffort : 'low';
   }
 
-  const routing = resolveTaskRouting(safeTask, cfg, { effort, maxTokens, cqlReasoningEffort: mappedEffort, userPreference });
+  const routing = resolveTaskRouting(safeTask, cfg, {
+    effort,
+    maxTokens,
+    cqlReasoningEffort: mappedEffort,
+    userPreference,
+    multiFactorSevere,
+  });
   const budgetMs = Math.max(50, Number(timeoutMs) || cfg.requestTimeoutMs);
-  const promptCacheKey = await deriveZeroPhiPromptCacheKey(safeTask, routing.model, messages);
+  const promptCacheKey = await deriveZeroPhiPromptCacheKey(safeTask, routing.model, messages, cfg.cacheScopeSalt);
 
   const callAttempt = async ({ msgs, maxTok }) => {
     try {
@@ -735,6 +782,7 @@ export async function invokeClinicalAi({
         reasoningReasons,
         latencyMs: totalLatencyMs,
         task: safeTask,
+        tokenUsage,
       }),
     };
   }

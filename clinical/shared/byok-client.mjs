@@ -747,6 +747,11 @@ export async function callCqlByok({
       }
     }
 
+    const usage = envelope?.usage && typeof envelope.usage === 'object' ? envelope.usage : null;
+    const promptTokens = Number(usage?.prompt_tokens) || 0;
+    const cachedTokens = Number(usage?.prompt_tokens_details?.cached_tokens ?? usage?.cached_tokens ?? 0) || 0;
+    const completionTokens = Number(usage?.completion_tokens) || 0;
+
     return {
       ok: true,
       status: 200,
@@ -755,7 +760,13 @@ export async function callCqlByok({
       model: str(envelope?.model) || targetModel,
       text,
       data: jsonMode ? parsed : null,
-      usage: envelope?.usage ?? null,
+      usage,
+      tokenCounts: usage ? {
+        promptTokens,
+        cachedTokens,
+        completionTokens,
+        cacheHitRate: promptTokens > 0 ? Number((cachedTokens / promptTokens).toFixed(4)) : 0,
+      } : null,
       provenance,
       cacheIsolated: true,
       browserDirect: true,
