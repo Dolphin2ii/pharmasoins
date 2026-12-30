@@ -355,6 +355,7 @@ async function main() {
   const envBase = {
     CQL_API_KEY: apiKey,
     CQL_BASE_URL: process.env.CQL_BASE_URL || 'https://direct.api.cql.ca/v1',
+    CQL_REQUEST_TIMEOUT_MS: process.env.CQL_REQUEST_TIMEOUT_MS || '45000',
     PHARMASOINS_MCP_ORIGIN: process.env.PHARMASOINS_MCP_ORIGIN || process.env.MCP_ORIGIN || 'http://127.0.0.1:27133',
     ...(process.env.AIPHARM_READER_TOKEN ? { AIPHARM_READER_TOKEN: process.env.AIPHARM_READER_TOKEN } : {}),
     ...(process.env.DKG_API_URL ? { DKG_API_URL: process.env.DKG_API_URL } : {}),
@@ -369,12 +370,15 @@ async function main() {
   });
   console.log(`MCP live connectivity: ${mcpProbe ? `OK (${mcpProbe.knowledgeMeta?.transport})` : 'UNAVAILABLE (local fallback)'}`);
 
-  const results = [];
-  results.push(await runBaselineArm(envBase));
-  results.push(await runOptimizedArm({ label: 'Optimized Digby-Dart-1 (low)', model: 'Digby-Dart-1', effort: 'low', envBase }));
-  results.push(await runOptimizedArm({ label: 'Optimized Digby-Dart-1 (high)', model: 'Digby-Dart-1', effort: 'high', envBase }));
-  results.push(await runOptimizedArm({ label: 'Optimized Digby-Dart-1 (xhigh)', model: 'Digby-Dart-1', effort: 'xhigh', envBase }));
-  results.push(await runOptimizedArm({ label: 'Optimized DeepSeek-V4.1-Flash-1214 (low)', model: 'DeepSeek-V4.1-Flash-1214', effort: 'low', envBase }));
+  // Run the 5 arms concurrently (vignettes within each arm run strictly sequentially so warm KV prefix cache hits are accurate).
+  const armSpecs = [
+    () => runBaselineArm(envBase).then((r) => { console.log(`[done] ${r.arm}: recall=${r.recallPct}% cache=${r.cacheHitPct}% p50=${r.p50Ms}ms`); return r; }),
+    () => runOptimizedArm({ label: 'Optimized Digby-Dart-1 (low)', model: 'Digby-Dart-1', effort: 'low', envBase }).then((r) => { console.log(`[done] ${r.arm}: recall=${r.recallPct}% cache=${r.cacheHitPct}% p50=${r.p50Ms}ms`); return r; }),
+    () => runOptimizedArm({ label: 'Optimized Digby-Dart-1 (high)', model: 'Digby-Dart-1', effort: 'high', envBase }).then((r) => { console.log(`[done] ${r.arm}: recall=${r.recallPct}% cache=${r.cacheHitPct}% p50=${r.p50Ms}ms`); return r; }),
+    () => runOptimizedArm({ label: 'Optimized Digby-Dart-1 (xhigh)', model: 'Digby-Dart-1', effort: 'xhigh', envBase }).then((r) => { console.log(`[done] ${r.arm}: recall=${r.recallPct}% cache=${r.cacheHitPct}% p50=${r.p50Ms}ms`); return r; }),
+    () => runOptimizedArm({ label: 'Optimized DeepSeek-V4.1-Flash-1214 (low)', model: 'DeepSeek-V4.1-Flash-1214', effort: 'low', envBase }).then((r) => { console.log(`[done] ${r.arm}: recall=${r.recallPct}% cache=${r.cacheHitPct}% p50=${r.p50Ms}ms`); return r; }),
+  ];
+  const results = await Promise.all(armSpecs.map((fn) => fn()));
 
   console.log('\n=== BENCHMARK RESULTS (11 synthetic FR/EN Quebec vignettes, 0 PHI) ===');
   console.log('| Arm | Recall | FR/EN Parity | Unverified IDs | Avg MCP Calls | Tool Loops | Warm Cache Hit | Median ms | p95 ms | Est. CAD / 100 |');
