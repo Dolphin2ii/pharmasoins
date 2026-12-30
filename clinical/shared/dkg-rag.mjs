@@ -1558,6 +1558,7 @@ function buildMcpTraceAllowlist(data, citations = []) {
   }
   for (const lr of data?.matchedLabRequisitions || []) {
     if (lr?.formNumber) labCodes.add(String(lr.formNumber).toUpperCase());
+    for (const fn of lr?.formNumbers || []) labCodes.add(String(fn).toUpperCase());
     for (const lc of lr?.labCodes || []) labCodes.add(String(lc).toUpperCase());
     harvestCites(lr?.citations);
   }
@@ -1585,7 +1586,16 @@ function buildMcpTraceAllowlist(data, citations = []) {
 }
 
 function finalizeKnowledgeResult(data, { transport, graphId, language, allergyScreening = null, sourceHealthWarnings = [] }) {
-  const matchedProtocols = Array.isArray(data?.matchedProtocols) ? data.matchedProtocols : [];
+  const rawMatchedProtocols = Array.isArray(data?.matchedProtocols) ? data.matchedProtocols : [];
+  const rawMatchedSafetyAlerts = Array.isArray(data?.matchedSafetyAlerts) ? data.matchedSafetyAlerts : [];
+  const hasLexicalProtocol = rawMatchedProtocols.some((p) => !Array.isArray(p?.matchedTerms) || p.matchedTerms.length > 0);
+  const hasDirectSafetyHit = rawMatchedSafetyAlerts.length > 0;
+  // Defense-in-depth: drop zero-term vector-only protocol noise when a direct safety alert or lexical protocol matched.
+  const matchedProtocols = rawMatchedProtocols.filter((p) => {
+    if (!Array.isArray(p?.matchedTerms) || p.matchedTerms.length > 0) return true;
+    const score = Number(p?.score || 0);
+    return score >= (hasDirectSafetyHit || hasLexicalProtocol ? 52 : 35);
+  });
   const matchedGuidelines = Array.isArray(data?.matchedGuidelines) ? data.matchedGuidelines : [];
   const matchedDecisionTrees = Array.isArray(data?.matchedDecisionTrees) ? data.matchedDecisionTrees : [];
   const matchedBillingActs = Array.isArray(data?.matchedBillingActs) ? data.matchedBillingActs : [];
@@ -1958,11 +1968,12 @@ function finalizeKnowledgeResult(data, { transport, graphId, language, allergySc
     promptBlock = buildPromptBlock();
   }
   if (tooLarge() && detailedPromptLabRequisitions.length > 0) {
-    // Keep compact OPTiLAB form/code identifiers rather than dropping lab requisitions completely on polypharmacy cases.
+    // Keep compact OPTiLAB form/code identifiers (both singular formNumber on tests and plural formNumbers on panels).
     detailedPromptLabRequisitions = detailedPromptLabRequisitions.slice(0, 2).map((lr) => ({
       id: lr.id,
       ...(lr.formNumber ? { formNumber: lr.formNumber } : {}),
-      ...(lr.title ? { title: scrubString(lr.title, 70) } : {}),
+      ...(Array.isArray(lr.formNumbers) && lr.formNumbers.length ? { formNumbers: lr.formNumbers.slice(0, 2) } : {}),
+      ...(lr.name ? { name: scrubString(lr.name, 70) } : {}),
       ...(Array.isArray(lr.labCodes) && lr.labCodes.length ? { labCodes: lr.labCodes.slice(0, 4) } : {}),
     }));
     promptBlock = buildPromptBlock();
@@ -2129,6 +2140,7 @@ function finalizeKnowledgeResult(data, { transport, graphId, language, allergySc
         entryType: lr.entryType || 'requisition-test',
         name: lr.title || lr.name || lr.id,
         ...(lr.formNumber ? { formNumber: lr.formNumber } : {}),
+        ...(Array.isArray(lr.formNumbers) && lr.formNumbers.length ? { formNumbers: lr.formNumbers.slice(0, 2) } : {}),
         ...(Array.isArray(lr.labCodes) && lr.labCodes.length ? { labCodes: lr.labCodes.slice(0, 6) } : {}),
       })),
     } : {}),

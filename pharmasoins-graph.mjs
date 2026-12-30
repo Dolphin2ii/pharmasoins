@@ -8427,8 +8427,27 @@ export async function searchClinicalKnowledge({
       : Promise.resolve([]),
   ]);
 
-  const { rankedProtocols, detailedProtocols } = protocolResult;
+  const { rankedProtocols: rawRankedProtocols, detailedProtocols: rawDetailedProtocols } = protocolResult;
   const { matchedRenalHepaticDosing, matchedSickDayRules } = rhResult;
+
+  // Tighten vector-only fallback floor when matchedTerms.length === 0 (especially when a direct DIN/recall
+  // or lexical protocol already matched) so unrelated cosine neighbors (e.g., score 22-23) do not pollute results.
+  const hasLexicalProtocol = rawRankedProtocols.some((p) => Array.isArray(p?.matchedTerms) && p.matchedTerms.length > 0);
+  const hasDirectSafetyOrDinHit = matchedSafetyAlerts.some((a) => Number(a?.score || 0) >= 15)
+    || (/\b\d{8}\b/.test(combinedSearchText) && (matchedSafetyAlerts.length > 0 || drugReferences.length > 0));
+  const vectorOnlyProtocolFloor = hasDirectSafetyOrDinHit || hasLexicalProtocol ? 52 : 35;
+  const keepProtocol = (p) => {
+    if (!hasExpanded) return true;
+    if (!Array.isArray(p?.matchedTerms) || p.matchedTerms.length > 0) return true;
+    return Number(p?.score || 0) >= vectorOnlyProtocolFloor;
+  };
+  const rankedProtocols = rawRankedProtocols.filter(keepProtocol);
+  const detailedProtocols = rawDetailedProtocols.filter(keepProtocol);
+  const filteredGuidelines = detailedGuidelines.filter((g) => {
+    if (!hasExpanded) return true;
+    if (!Array.isArray(g?.matchedTerms) || g.matchedTerms.length > 0) return true;
+    return Number(g?.score || 0) >= vectorOnlyProtocolFloor;
+  });
 
   let matchedLabRequisitions = [];
   if (hasBase && lrIndex) {
@@ -8544,7 +8563,7 @@ export async function searchClinicalKnowledge({
     allergiesProvidedNotChecked: cleanAllergies.slice(0, 12),
     allergiesScreeningPerformed: false,
     matchedProtocols: detailedProtocols.length ? detailedProtocols : rankedProtocols.slice(0, safeDetailLimit),
-    matchedGuidelines: detailedGuidelines,
+    matchedGuidelines: filteredGuidelines,
     matchedDecisionTrees: detailedDecisionTrees,
     matchedBillingActs: billingActs,
     matchedClinicalEvidence: clinicalEvidenceItems,

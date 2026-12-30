@@ -342,3 +342,45 @@ test('generateFollowUpSoapDraft keeps system prompt 100% static across templates
   assert.equal(captured[0].messages[0].content, captured[1].messages[0].content, 'system prompt must be byte-identical across templates');
   assert.equal(captured[0].prompt_cache_key, captured[1].prompt_cache_key, 'prompt_cache_key must match across templates');
 });
+
+test('vector-only zero-term protocol noise is dropped on direct recall match and panel formNumbers survive RAG compaction', async () => {
+  clearDkgRagCache();
+  const mockFetch = async () => new Response(JSON.stringify({
+    contextGraphId: '0xE1c9E8C85fBA8FE36cb448dD94662e338D4E7155/pharmasoins-curated',
+    matchedSafetyAlerts: [{
+      id: 'hc-83135',
+      score: 56,
+      recallClass: 'Type II',
+      title: 'Rappel TheraTears gouttes ophtalmiques',
+      dins: ['02248854'],
+    }],
+    matchedProtocols: [
+      { id: 'chronic-asthme', title: 'Asthme', score: 23, matchedTerms: [] },
+      { id: 'chronic-depression-majeure', title: 'Dépression majeure', score: 22, matchedTerms: [] },
+    ],
+    matchedLabRequisitions: [{
+      id: 'panel-renal-sadmans',
+      entryType: 'requisition-panel',
+      title: 'Suivi rénal SADMANS et électrolytes',
+      formNumbers: ['CHUM-106620'],
+      recommendedTestIds: ['creatinine', 'electrolytes'],
+    }],
+    matchedRenalHepaticDosing: [
+      { id: 'rh-1', drugName: 'Metformine', renalMetric: 'eGFR', guidance: 'A'.repeat(2500), sadmansLetter: 'M' },
+      { id: 'rh-2', drugName: 'Ramipril', renalMetric: 'eGFR', guidance: 'B'.repeat(1800), sadmansLetter: 'A' },
+    ],
+  }), { status: 200, headers: { 'content-type': 'application/json' } });
+
+  const res = await fetchClinicalKnowledgeContext({
+    env: { PHARMASOINS_MCP_ORIGIN: 'http://127.0.0.1:27133' },
+    scrubbed: { locale: 'fr', category: 'consultation', motif: 'TheraTears 02248854 rappel et suivi rénal' },
+    task: 'analyze',
+    fetchImpl: mockFetch,
+  });
+
+  // Unrelated zero-term vector protocols dropped when direct safety alert matched
+  assert.equal(res.promptBlock.matchedProtocols.length, 0);
+  // Panel formNumbers ('CHUM-106620') survive both promptBlock compaction and mcpTrace allowlist
+  assert.ok(res.mcpTrace.labCodes.includes('CHUM-106620'));
+  assert.deepEqual(res.promptBlock.labRequisitions[0].formNumbers, ['CHUM-106620']);
+});

@@ -21,8 +21,9 @@ const BENCHMARK_PRICING_CAD_PER_1M = {
 };
 
 function buildVignettes(liveRecall = null) {
-  const recallDrug = liveRecall?.drugLabel || 'valsartan 160 mg die';
+  const recallDrug = liveRecall?.drugLabel || 'TheraTears gouttes ophtalmiques';
   const recallDin = liveRecall?.din || '';
+  const recallTitle = liveRecall?.title || recallDrug;
   return [
     {
       id: 'a-htn-critical-k',
@@ -160,7 +161,7 @@ function buildVignettes(liveRecall = null) {
       input: {
         locale: 'fr',
         category: 'consultation',
-        motif: `Patient inquiet d’un rappel Santé Canada actif concernant son produit (${recallDrug}) — vérifier si un DIN est visé et conduite à tenir`,
+        motif: `Patient inquiet d’un rappel Santé Canada actif concernant son produit ${recallDrug} (${recallTitle.slice(0, 70)}) — vérifier si un DIN est visé et conduite à tenir`,
         medications: [recallDrug],
         ageBand: '65-69 ans',
         sex: 'male',
@@ -295,34 +296,37 @@ function createCqlInspectingFetch(onCqlPayload) {
 }
 
 async function discoverLiveRecall(envBase) {
+  const mcpOrigin = String(envBase?.PHARMASOINS_MCP_ORIGIN || '').replace(/\/+$/, '');
+  const readerToken = String(envBase?.AIPHARM_READER_TOKEN || '').trim();
+  if (!mcpOrigin) return null;
   try {
-    const probe = await fetchClinicalKnowledgeContext({
-      env: envBase,
-      scrubbed: {
-        locale: 'fr',
-        category: 'consultation',
-        motif: 'rappel sante canada recall din alerte produit pharmacie',
+    const res = await fetch(`${mcpOrigin}/api/safety-alerts?activeOnly=true&limit=25&language=fr`, {
+      headers: {
+        Accept: 'application/json',
+        ...(readerToken ? { Authorization: `Bearer ${readerToken}` } : {}),
       },
-      task: 'analyze',
     });
-    const alerts = Array.isArray(probe?.promptBlock?.matchedSafetyAlerts)
-      ? probe.promptBlock.matchedSafetyAlerts
-      : [];
-    for (const a of alerts) {
-      const din = Array.isArray(a?.dins) && a.dins.find((d) => /^\d{8}$/.test(String(d || '').trim()));
-      if (din) {
-        const rawTitle = String(a.title || a.product || '').replace(/rappel.*?:?\s*/i, '').trim();
-        const drugLabel = rawTitle ? rawTitle.slice(0, 60) : 'produit pharmaceutique';
-        return { din: String(din).trim(), drugLabel };
-      }
-    }
-    // Also inspect mcpTrace dins
-    const traceDin = Array.isArray(probe?.mcpTrace?.dins) && probe.mcpTrace.dins.find((d) => /^\d{8}$/.test(d));
-    if (traceDin) return { din: traceDin, drugLabel: 'produit pharmaceutique rappelé' };
+    if (!res.ok) return null;
+    const data = await res.json();
+    const items = Array.isArray(data?.items) ? data.items : [];
+    const withDin = items.filter((item) => Array.isArray(item?.dins) && item.dins.some((d) => /^\d{8}$/.test(String(d || '').trim())));
+    if (!withDin.length) return null;
+    // Prefer hc-83135 / 02248854 when active in feed, otherwise pick the first active recall with an 8-digit DIN.
+    const chosen = withDin.find((i) => i.id === 'hc-83135' || (i.dins || []).includes('02248854')) || withDin[0];
+    const din = (chosen.dins || []).find((d) => /^\d{8}$/.test(String(d || '').trim()));
+    const product = (Array.isArray(chosen.affectedProducts) && chosen.affectedProducts.find((p) => String(p || '').trim()))
+      || (Array.isArray(chosen.activeIngredients) && chosen.activeIngredients.find((p) => String(p || '').trim()))
+      || String(chosen.title || '').replace(/^rappel[^:]*:\s*/i, '').trim();
+    const drugLabel = String(product || chosen.title || 'produit rappelé').replace(/\b\d{8}\b/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    return {
+      id: chosen.id || '',
+      din: String(din).trim(),
+      drugLabel: drugLabel || 'TheraTears',
+      title: String(chosen.title || drugLabel).replace(/\b\d{8}\b/g, '').replace(/\s+/g, ' ').trim(),
+    };
   } catch {
-    // fallback to default
+    return null;
   }
-  return null;
 }
 
 async function runBaselineArm(vignettes, envBase) {
