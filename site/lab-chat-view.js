@@ -1562,8 +1562,8 @@ export function mountLabChatView(container, options = {}) {
       gifLoading = false;
       if (data && data.configured === false) {
         gifState = 'unconfigured';
-        gifItems = [];
-        gifProvider = '';
+        gifItems = Array.isArray(data.items) ? data.items : [];
+        gifProvider = data.provider || 'builtin';
       } else if (res.ok && data?.ok) {
         gifState = 'ready';
         gifItems = Array.isArray(data.items) ? data.items : [];
@@ -1596,7 +1596,9 @@ export function mountLabChatView(container, options = {}) {
 
     if (subbar) {
       if (gifState === 'unconfigured') {
-        subbar.textContent = en ? 'GIF search not configured' : 'Recherche GIF non configurée';
+        subbar.textContent = gifSearch.trim()
+          ? (en ? 'Built-in GIFs · Results' : 'GIFs intégrés · Résultats')
+          : (en ? 'Built-in animated GIFs' : 'GIFs animés intégrés');
       } else if (gifSearch.trim()) {
         const prov = gifProvider ? ` · ${gifProvider.toUpperCase()}` : '';
         subbar.textContent = `${en ? 'Results' : 'Résultats'}${prov}`;
@@ -1617,18 +1619,6 @@ export function mountLabChatView(container, options = {}) {
       return;
     }
 
-    if (gifState === 'unconfigured') {
-      const box = el('div', 'chat-gif-fallback');
-      box.append(
-        el('strong', '', en ? 'GIF search is not configured yet' : 'La recherche de GIF n’est pas encore configurée'),
-        el('p', 'small muted', en
-          ? 'Add a GIPHY_API_KEY or TENOR_API_KEY environment variable on the server to enable privacy-proxied GIF search. You can still use emojis and formatted notes right away.'
-          : 'Ajoutez une variable d’environnement GIPHY_API_KEY ou TENOR_API_KEY côté serveur pour activer la recherche de GIF par relais privé. Vous pouvez continuer à utiliser les émojis et la mise en forme dès maintenant.'),
-      );
-      body.replaceChildren(box);
-      return;
-    }
-
     if (gifState === 'error') {
       const box = el('div', 'chat-gif-fallback');
       box.append(
@@ -1642,45 +1632,69 @@ export function mountLabChatView(container, options = {}) {
       return;
     }
 
+    const buildGrid = () => {
+      const grid = el('div', 'chat-gif-grid');
+      grid.setAttribute('role', 'listbox');
+      grid.setAttribute('aria-label', en ? 'GIF results' : 'Résultats GIF');
+      const tiles = gifItems.map((item, idx) => {
+        const btn = el('button', 'chat-gif-tile');
+        btn.type = 'button';
+        btn.dataset.gifIndex = String(idx);
+        btn.title = item.title || 'GIF';
+        btn.setAttribute('aria-label', item.title || 'GIF');
+        const img = el('img', 'chat-gif-tile-img');
+        img.src = item.previewUrl || item.url;
+        img.alt = item.title || 'GIF';
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        btn.append(img);
+        btn.addEventListener('click', () => {
+          pendingGif = {
+            id: item.id || '',
+            title: item.title || 'GIF',
+            url: item.url,
+            previewUrl: item.previewUrl || item.url,
+            width: item.width || 0,
+            height: item.height || 0,
+            provider: item.provider || gifProvider || 'builtin',
+          };
+          gifPopoverOpen = false;
+          renderGifPopover();
+          renderPendingGif();
+          q('chat-composer-input')?.focus?.();
+        });
+        return btn;
+      });
+      grid.replaceChildren(...tiles);
+      return grid;
+    };
+
+    if (gifState === 'unconfigured') {
+      const nodes = [];
+      if (gifItems.length > 0) {
+        nodes.push(buildGrid());
+      } else {
+        nodes.push(el('p', 'small muted chat-popover-empty', en
+          ? 'No built-in GIF matches this search.'
+          : 'Aucun GIF intégré ne correspond à cette recherche.'));
+      }
+      const hint = el('div', 'chat-gif-fallback is-compact');
+      hint.append(
+        el('p', 'small muted', en
+          ? 'Optional: set GIPHY_API_KEY or KLIPY_API_KEY on the server to unlock full internet GIF search.'
+          : 'Optionnel : ajoutez GIPHY_API_KEY ou KLIPY_API_KEY côté serveur pour activer la recherche complète GIPHY / KLIPY.'),
+      );
+      nodes.push(hint);
+      body.replaceChildren(...nodes);
+      return;
+    }
+
     if (!gifItems.length) {
       body.replaceChildren(el('p', 'small muted chat-popover-empty', en ? 'No GIFs found for this search.' : 'Aucun GIF trouvé pour cette recherche.'));
       return;
     }
 
-    const grid = el('div', 'chat-gif-grid');
-    grid.setAttribute('role', 'listbox');
-    grid.setAttribute('aria-label', en ? 'GIF results' : 'Résultats GIF');
-    const tiles = gifItems.map((item, idx) => {
-      const btn = el('button', 'chat-gif-tile');
-      btn.type = 'button';
-      btn.dataset.gifIndex = String(idx);
-      btn.title = item.title || 'GIF';
-      btn.setAttribute('aria-label', item.title || 'GIF');
-      const img = el('img', 'chat-gif-tile-img');
-      img.src = item.previewUrl || item.url;
-      img.alt = item.title || 'GIF';
-      img.loading = 'lazy';
-      img.decoding = 'async';
-      btn.append(img);
-      btn.addEventListener('click', () => {
-        pendingGif = {
-          id: item.id || '',
-          title: item.title || 'GIF',
-          url: item.url,
-          previewUrl: item.previewUrl || item.url,
-          width: item.width || 0,
-          height: item.height || 0,
-          provider: item.provider || gifProvider || 'giphy',
-        };
-        gifPopoverOpen = false;
-        renderGifPopover();
-        renderPendingGif();
-        q('chat-composer-input')?.focus?.();
-      });
-      return btn;
-    });
-    grid.replaceChildren(...tiles);
-    body.replaceChildren(grid);
+    body.replaceChildren(buildGrid());
   }
 
   function applyFormattingShortcut(textarea, ev) {

@@ -3120,12 +3120,27 @@ try {
   await reactPill.click();
   await reactPill.waitFor({ state: 'detached' });
 
-  // GIF picker opens cleanly, shows graceful fallback when no API key is configured, and closes on Escape.
+  // GIF picker loads built-in animated GIFs out of the box (with optional GIPHY/KLIPY hint),
+  // supports Esc close, search, selection, and renders the animated GIF inside a chat bubble.
   await ws2.locator('#chat-gif-toggle').click();
   await ws2.locator('#chat-gif-popover').waitFor({ state: 'visible' });
+  await ws2.locator('#chat-gif-body .chat-gif-tile').first().waitFor({ state: 'visible' });
   await ws2.locator('#chat-gif-body .chat-gif-fallback').waitFor({ state: 'visible' });
   await ws2.locator('#chat-gif-search').press('Escape');
   await ws2.locator('#chat-gif-popover').waitFor({ state: 'hidden' });
+
+  await ws2.locator('#chat-gif-toggle').click();
+  await ws2.locator('#chat-gif-popover').waitFor({ state: 'visible' });
+  await ws2.locator('#chat-gif-search').fill('bravo');
+  const bravoTile = ws2.locator('#chat-gif-body .chat-gif-tile').first();
+  await bravoTile.waitFor({ state: 'visible' });
+  await bravoTile.click();
+  await ws2.locator('#chat-pending-gif').waitFor({ state: 'visible' });
+  await ws2.locator('#chat-pending-gif-send').click();
+  const gifBubbleImg = ws2.locator('#chat-messages-list .chat-message-gif-img').last();
+  await gifBubbleImg.waitFor({ state: 'visible' });
+  const gifLoaded = await gifBubbleImg.evaluate((img) => img.complete && img.naturalWidth > 0);
+  assert.equal(gifLoaded, true, 'sent chat GIF must load cleanly under strict CSP');
 
   await remoteCtx.close();
   await ws1Ctx.close();

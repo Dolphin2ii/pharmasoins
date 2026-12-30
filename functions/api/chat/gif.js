@@ -15,9 +15,125 @@ const ALLOWED_MEDIA_HOSTS = new Set([
   'media3.giphy.com',
   'media4.giphy.com',
   'i.giphy.com',
+  'static.klipy.com',
+  'media.klipy.com',
   'media.tenor.com',
   'c.tenor.com',
 ]);
+
+export const BUILTIN_CHAT_GIFS = Object.freeze([
+  {
+    id: 'builtin-bravo',
+    slug: 'bravo',
+    fr: 'Bravo !',
+    en: 'Bravo!',
+    keywords: 'bravo fete celebration felicitation congrats star etoile win awesome',
+  },
+  {
+    id: 'builtin-thumbs-up',
+    slug: 'thumbs-up',
+    fr: 'Super !',
+    en: 'Thumbs up!',
+    keywords: 'super ok parfait pouce thumbs up yes oui good bien recu cool',
+  },
+  {
+    id: 'builtin-done',
+    slug: 'done',
+    fr: 'Fait ✓',
+    en: 'Done ✓',
+    keywords: 'fait done termine complete check coche mission accomplie pret ready',
+  },
+  {
+    id: 'builtin-coffee',
+    slug: 'coffee',
+    fr: 'Pause café',
+    en: 'Coffee break',
+    keywords: 'cafe coffee pause break matin morning fatigue tired energie',
+  },
+  {
+    id: 'builtin-urgent',
+    slug: 'urgent',
+    fr: 'Urgent',
+    en: 'Urgent',
+    keywords: 'urgent prioritaire alerte attention alert asap vite stat',
+  },
+  {
+    id: 'builtin-merci',
+    slug: 'merci',
+    fr: 'Merci !',
+    en: 'Thank you!',
+    keywords: 'merci thanks thank you coeur heart appreciate reconnaissant',
+  },
+  {
+    id: 'builtin-rx-ok',
+    slug: 'rx-ok',
+    fr: 'Vérifié Rx',
+    en: 'Rx verified',
+    keywords: 'rx verifie pharmacie pharmacy verified ordonnance prescription valide',
+  },
+  {
+    id: 'builtin-thinking',
+    slug: 'thinking',
+    fr: 'En réflexion…',
+    en: 'Thinking…',
+    keywords: 'hmm reflexion thinking attendre wait verifier checking question',
+  },
+  {
+    id: 'builtin-on-it',
+    slug: 'on-it',
+    fr: 'En route !',
+    en: 'On it!',
+    keywords: 'en route on it go parti en cours omw working fast rapide',
+  },
+  {
+    id: 'builtin-hello',
+    slug: 'hello',
+    fr: 'Bonjour !',
+    en: 'Hello team!',
+    keywords: 'bonjour salut hello hi hey bienvenue welcome matin equipe wave',
+  },
+  {
+    id: 'builtin-team',
+    slug: 'team',
+    fr: 'Équipe au top',
+    en: 'Great team',
+    keywords: 'equipe team top ensemble together labo comptoir solidarite',
+  },
+  {
+    id: 'builtin-break',
+    slug: 'break',
+    fr: 'Bonne soirée !',
+    en: 'Good evening!',
+    keywords: 'soiree fin quart bye au revoir evening night bonne nuit shift done',
+  },
+]);
+
+function stripFold(str) {
+  return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+export function filterBuiltinGifs(query = '', lang = 'fr', limit = 24) {
+  const q = stripFold(query).trim();
+  const terms = q ? q.split(/\s+/).filter(Boolean) : [];
+  const matched = terms.length === 0
+    ? BUILTIN_CHAT_GIFS
+    : BUILTIN_CHAT_GIFS.filter((item) => {
+      const hay = stripFold(`${item.fr} ${item.en} ${item.keywords}`);
+      return terms.every((t) => hay.includes(t));
+    });
+  return matched.slice(0, limit).map((item) => {
+    const url = `/chat-gifs/${item.slug}.svg`;
+    return {
+      id: item.id,
+      title: lang === 'en' ? item.en : item.fr,
+      url,
+      previewUrl: url,
+      width: 240,
+      height: 180,
+      provider: 'builtin',
+    };
+  });
+}
 
 const MAX_MEDIA_BYTES = 8 * 1024 * 1024;
 const ALLOWED_IMAGE_CT = /^image\/(gif|webp|png)(?:;|$)/i;
@@ -30,6 +146,13 @@ function resolveProvider(env = {}) {
     || '',
   ).trim();
   if (giphyKey) return { provider: 'giphy', key: giphyKey };
+  const klipyKey = String(
+    env.KLIPY_API_KEY
+    || env.VITE_KLIPY_API_KEY
+    || env.NEXT_PUBLIC_KLIPY_API_KEY
+    || '',
+  ).trim();
+  if (klipyKey) return { provider: 'klipy', key: klipyKey };
   const tenorKey = String(
     env.TENOR_API_KEY
     || env.VITE_TENOR_API_KEY
@@ -82,17 +205,24 @@ function normalizeGiphyItems(payload) {
   return out;
 }
 
-function normalizeTenorItems(payload) {
-  const rows = Array.isArray(payload?.results) ? payload.results : [];
+function normalizeTenorLikeItems(payload, provider = 'tenor') {
+  const rows = Array.isArray(payload?.results)
+    ? payload.results
+    : (Array.isArray(payload?.data?.data) ? payload.data.data : []);
   const out = [];
   for (const row of rows) {
     const fmts = row?.media_formats || {};
-    const full = fmts.tinygif || fmts.mediumgif || fmts.gif || {};
-    const preview = fmts.nanogif || fmts.tinygif || full;
+    const klipyFile = row?.file || {};
+    const full = fmts.tinygif || fmts.mediumgif || fmts.gif
+      || klipyFile.sm?.gif || klipyFile.md?.gif || klipyFile.hd?.gif || {};
+    const preview = fmts.nanogif || fmts.tinygif
+      || klipyFile.xs?.gif || klipyFile.sm?.gif || full;
     const url = toProxyUrl(full.url);
     const previewUrl = toProxyUrl(preview.url) || url;
     if (!url) continue;
-    const dims = Array.isArray(full.dims) ? full.dims : (Array.isArray(preview.dims) ? preview.dims : [200, 150]);
+    const dims = Array.isArray(full.dims)
+      ? full.dims
+      : (Array.isArray(preview.dims) ? preview.dims : [full.width || preview.width || 200, full.height || preview.height || 150]);
     out.push({
       id: String(row.id || '').slice(0, 80),
       title: String(row.content_description || row.title || 'GIF').slice(0, 140),
@@ -100,7 +230,7 @@ function normalizeTenorItems(payload) {
       previewUrl,
       width: Number(dims[0]) || 200,
       height: Number(dims[1]) || 150,
-      provider: 'tenor',
+      provider,
     });
   }
   return out;
@@ -179,20 +309,21 @@ export const onRequest = async ({ request, env = {}, fetchImpl = fetch }) => {
     return apiJson(429, { ok: false, code: 'rate-limited' }, { 'retry-after': String(rl.retryAfterSec) });
   }
 
-  const active = resolveProvider(env);
-  if (!active) {
-    return apiJson(200, {
-      ok: false,
-      configured: false,
-      code: 'gif-not-configured',
-      items: [],
-    });
-  }
-
   const q = String(url.searchParams.get('q') || '').trim().slice(0, 80);
   const lang = String(url.searchParams.get('lang') || 'fr').toLowerCase() === 'en' ? 'en' : 'fr';
   const rawLimit = Number(url.searchParams.get('limit') || 24);
   const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(30, Math.round(rawLimit))) : 24;
+
+  const active = resolveProvider(env);
+  if (!active) {
+    return apiJson(200, {
+      ok: true,
+      configured: false,
+      provider: 'builtin',
+      code: 'gif-not-configured',
+      items: filterBuiltinGifs(q, lang, limit),
+    });
+  }
 
   let endpoint;
   if (active.provider === 'giphy') {
@@ -202,6 +333,18 @@ export const onRequest = async ({ request, env = {}, fetchImpl = fetch }) => {
       limit: String(limit),
       rating: 'g',
       lang,
+    });
+    if (q) params.set('q', q);
+    endpoint = `${base}?${params.toString()}`;
+  } else if (active.provider === 'klipy') {
+    const base = q ? 'https://api.klipy.com/v2/search' : 'https://api.klipy.com/v2/featured';
+    const params = new URLSearchParams({
+      key: active.key,
+      client_key: 'pharmasoins_chat',
+      limit: String(limit),
+      contentfilter: 'high',
+      locale: lang === 'en' ? 'en_CA' : 'fr_CA',
+      media_filter: 'tinygif,nanogif,gif',
     });
     if (q) params.set('q', q);
     endpoint = `${base}?${params.toString()}`;
@@ -240,7 +383,7 @@ export const onRequest = async ({ request, env = {}, fetchImpl = fetch }) => {
 
   const items = active.provider === 'giphy'
     ? normalizeGiphyItems(payload)
-    : normalizeTenorItems(payload);
+    : normalizeTenorLikeItems(payload, active.provider);
 
   return apiJson(200, {
     ok: true,

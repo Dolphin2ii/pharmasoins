@@ -1170,18 +1170,38 @@ test('lab-chat-rich pure-DOM formatter sanitizes XSS payloads, supports rich mar
   assert.equal(/style\s*=/.test(richSrc), false);
 });
 
-test('Same-origin GIF search & media proxy enforces allowlist, rate limits, and graceful unconfigured fallback', async () => {
-  const { onRequest, validateGifMediaUrl } = await import('../functions/api/chat/gif.js');
+test('Same-origin GIF search & media proxy enforces allowlist, rate limits, KLIPY/GIPHY, and built-in zero-config GIFs', async () => {
+  const { onRequest, validateGifMediaUrl, BUILTIN_CHAT_GIFS } = await import('../functions/api/chat/gif.js');
 
-  // 1. Unconfigured returns graceful fallback.
-  const unconf = await onRequest({
-    request: new Request('https://pharmasoins.ca/api/chat/gif?q=merci'),
+  // 1. Unconfigured returns built-in searchable animated reactions alongside graceful configured:false flag.
+  const unconfAll = await onRequest({
+    request: new Request('https://pharmasoins.ca/api/chat/gif?lang=fr'),
     env: {},
   });
-  assert.equal(unconf.status, 200);
-  const unconfJson = await unconf.json();
-  assert.equal(unconfJson.configured, false);
-  assert.equal(unconfJson.code, 'gif-not-configured');
+  assert.equal(unconfAll.status, 200);
+  const unconfAllJson = await unconfAll.json();
+  assert.equal(unconfAllJson.ok, true);
+  assert.equal(unconfAllJson.configured, false);
+  assert.equal(unconfAllJson.provider, 'builtin');
+  assert.equal(unconfAllJson.code, 'gif-not-configured');
+  assert.equal(unconfAllJson.items.length, BUILTIN_CHAT_GIFS.length);
+  assert.ok(unconfAllJson.items.length >= 12);
+  for (const item of unconfAllJson.items) {
+    assert.match(item.url, /^\/chat-gifs\/[a-z0-9-]+\.svg$/);
+    const onDisk = path.resolve('site', item.url.slice(1));
+    const svg = await fs.readFile(onDisk, 'utf8');
+    assert.match(svg, /<svg\b/);
+    assert.doesNotMatch(svg, /<script/i, `${item.url} must never contain scripts`);
+  }
+
+  const unconfSearch = await onRequest({
+    request: new Request('https://pharmasoins.ca/api/chat/gif?q=merci&lang=fr'),
+    env: {},
+  });
+  const unconfSearchJson = await unconfSearch.json();
+  assert.equal(unconfSearchJson.configured, false);
+  assert.equal(unconfSearchJson.items.length, 1);
+  assert.equal(unconfSearchJson.items[0].url, '/chat-gifs/merci.svg');
 
   // 2. Mocked GIPHY search normalizes results to same-origin proxy URLs.
   const giphyRes = await onRequest({
@@ -1208,12 +1228,81 @@ test('Same-origin GIF search & media proxy enforces allowlist, rate limits, and 
   assert.equal(giphyJson.items.length, 1);
   assert.match(giphyJson.items[0].url, /^\/api\/chat\/gif\?media=/);
 
-  // 3. Media proxy allows verified GIPHY/Tenor host and blocks SSRF/untrusted hosts.
+  // 2b. Mocked KLIPY search normalizes static.klipy.com URLs to same-origin proxy URLs.
+  const klipyRes = await onRequest({
+    request: new Request('https://pharmasoins.ca/api/chat/gif?q=cafe&lang=fr'),
+    env: { KLIPY_API_KEY: 'test-klipy-key' },
+    fetchImpl: async (url) => {
+      assert.match(String(url), /^https:\/\/api\.klipy\.com\/v2\/search\?/);
+      return new Response(JSON.stringify({
+        results: [{
+          id: 'k1',
+          title: 'Coffee cheers',
+          media_formats: {
+            tinygif: { url: 'https://static.klipy.com/ii/abc/tiny.gif', dims: [220, 140] },
+            nanogif: { url: 'https://static.klipy.com/ii/abc/nano.gif', dims: [110, 70] },
+          },
+        }],
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    },
+  });
+  assert.equal(klipyRes.status, 200);
+  const klipyJson = await klipyRes.json();
+  assert.equal(klipyJson.ok, true);
+  assert.equal(klipyJson.provider, 'klipy');
+  assert.equal(klipyJson.items.length, 1);
+  assert.match(klipyJson.items[0].url, /^\/api\/chat\/gif\?media=https%3A%2F%2Fstatic\.klipy\.com/);
+
+  // 3. Media proxy allows verified GIPHY/KLIPY/Tenor hosts and blocks SSRF/untrusted hosts.
   assert.ok(validateGifMediaUrl('https://media.giphy.com/media/g1/200w.gif'));
+  assert.ok(validateGifMediaUrl('https://static.klipy.com/ii/abc/tiny.gif'));
   assert.ok(validateGifMediaUrl('https://media.tenor.com/abc/tenor.gif'));
   assert.equal(validateGifMediaUrl('http://media.giphy.com/media/g1/200w.gif'), null);
   assert.equal(validateGifMediaUrl('https://169.254.169.254/latest/meta-data/'), null);
   assert.equal(validateGifMediaUrl('https://evil.example/a.gif'), null);
+
+  // 3b. Vault persists built-in /chat-gifs/*.svg and KLIPY GIFs cleanly while rejecting untrusted paths.
+  const store = createSharedMemoryStore();
+  const adapter = new MemoryVaultAdapter(store, 'Poste GIF');
+  const modules = { crypto: vaultCrypto, qr: { encodeQrPayload: () => '' } };
+  const { vault } = await PharmacyVault.create({
+    adapter,
+    pharmacy: { name: 'Pharmacie GIF' },
+    passphrase: 'TestPass1234!GifPack',
+    iterations: 310_000,
+    modules,
+    deviceId: 'ws-gif-a',
+    idleTimeoutMs: 0,
+  });
+  const builtInSent = await vault.dispatch('pharmacy-chat-message-add', {
+    tabId: 'lab-general',
+    senderName: 'Marie',
+    text: '',
+    gif: { id: 'builtin-bravo', title: 'Bravo !', url: '/chat-gifs/bravo.svg', provider: 'builtin', width: 240, height: 180 },
+  });
+  assert.equal(builtInSent.ok, true);
+  assert.equal(builtInSent.message.gif?.url, '/chat-gifs/bravo.svg');
+  assert.equal(builtInSent.message.gif?.provider, 'builtin');
+  const klipySent = await vault.dispatch('pharmacy-chat-message-add', {
+    tabId: 'lab-general',
+    senderName: 'Marie',
+    text: 'Pause',
+    gif: { id: 'k1', title: 'Coffee', url: klipyJson.items[0].url, provider: 'klipy' },
+  });
+  assert.equal(klipySent.ok, true);
+  assert.equal(klipySent.message.gif?.provider, 'klipy');
+  const badPathSent = await vault.dispatch('pharmacy-chat-message-add', {
+    tabId: 'lab-general',
+    senderName: 'Marie',
+    text: 'Test',
+    gif: { id: 'bad', title: 'Bad', url: '/chat-gifs/../secret.svg', provider: 'builtin' },
+  });
+  assert.equal(badPathSent.ok, true);
+  assert.equal(badPathSent.message.gif ?? null, null);
+
+  // 3c. Sovereign Oracle VPS web-server mounts /api/chat/gif.
+  const webServerSrc = await fs.readFile(path.resolve('deploy/oracle-vps/web-server.mjs'), 'utf8');
+  assert.match(webServerSrc, /pathname === '\/api\/chat\/gif'/);
 
   const ssrfRes = await onRequest({
     request: new Request('https://pharmasoins.ca/api/chat/gif?media=https%3A%2F%2Fevil.example%2Fa.gif'),

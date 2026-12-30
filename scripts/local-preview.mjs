@@ -464,6 +464,13 @@ async function serve({ replace = false } = {}) {
     console.log('AI: local deterministic protocols (set CQL_API_KEY for direct CQL Canada ZDR)');
   }
   console.log(
+    (process.env.GIPHY_API_KEY || process.env.VITE_GIPHY_API_KEY || process.env.NEXT_PUBLIC_GIPHY_API_KEY || '').trim()
+      ? 'GIFs: live (GIPHY key loaded)'
+      : (process.env.KLIPY_API_KEY || process.env.VITE_KLIPY_API_KEY || process.env.NEXT_PUBLIC_KLIPY_API_KEY || '').trim()
+        ? 'GIFs: live (KLIPY key loaded)'
+        : 'GIFs: built-in animated reactions (set GIPHY_API_KEY or KLIPY_API_KEY for full search)',
+  );
+  console.log(
     donateEnv.STRIPE_SECRET_KEY.trim().length >= 10
       ? 'Stripe: checkout API (secret key loaded)'
       : (donateEnv.STRIPE_DONATE_ONE_TIME_LINK || donateEnv.STRIPE_DONATE_MONTHLY_5 || donateEnv.STRIPE_DONATE_MONTHLY_10 || donateEnv.STRIPE_DONATE_MONTHLY_25 || donateEnv.STRIPE_DONATE_MONTHLY_50)
@@ -668,6 +675,9 @@ async function serve({ replace = false } = {}) {
           GIPHY_API_KEY: process.env.GIPHY_API_KEY || '',
           VITE_GIPHY_API_KEY: process.env.VITE_GIPHY_API_KEY || '',
           NEXT_PUBLIC_GIPHY_API_KEY: process.env.NEXT_PUBLIC_GIPHY_API_KEY || '',
+          KLIPY_API_KEY: process.env.KLIPY_API_KEY || '',
+          VITE_KLIPY_API_KEY: process.env.VITE_KLIPY_API_KEY || '',
+          NEXT_PUBLIC_KLIPY_API_KEY: process.env.NEXT_PUBLIC_KLIPY_API_KEY || '',
           TENOR_API_KEY: process.env.TENOR_API_KEY || '',
           VITE_TENOR_API_KEY: process.env.VITE_TENOR_API_KEY || '',
           NEXT_PUBLIC_TENOR_API_KEY: process.env.NEXT_PUBLIC_TENOR_API_KEY || '',

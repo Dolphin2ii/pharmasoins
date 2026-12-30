@@ -597,10 +597,11 @@ const CHAT_STICKY_COLORS = new Set(['amber', 'blue', 'teal', 'rose']);
 const CHAT_FONT_SIZES = new Set(['sm', 'md', 'lg']);
 const CHAT_FONT_FAMILIES = new Set(['sans', 'serif', 'mono']);
 const CHAT_TEXT_TONES = new Set(['', 'blue', 'amber', 'emerald', 'rose', 'highlight-amber', 'highlight-blue']);
-const CHAT_GIF_PROVIDERS = new Set(['giphy', 'tenor']);
+const CHAT_GIF_PROVIDERS = new Set(['giphy', 'klipy', 'tenor', 'builtin']);
+const CHAT_GIF_BUILTIN_PATH_RE = /^\/chat-gifs\/[a-z0-9-]{2,40}\.svg$/;
 const CHAT_GIF_ALLOWED_HOSTS = new Set([
   'media.giphy.com', 'media0.giphy.com', 'media1.giphy.com', 'media2.giphy.com', 'media3.giphy.com', 'media4.giphy.com',
-  'i.giphy.com', 'media.tenor.com', 'c.tenor.com',
+  'i.giphy.com', 'static.klipy.com', 'media.klipy.com', 'media.tenor.com', 'c.tenor.com',
 ]);
 const MAX_CHAT_REACTIONS_PER_MSG = 12;
 const MAX_CHAT_REACTION_USERS = 50;
@@ -621,6 +622,7 @@ function normalizeChatFormat(raw) {
 function normalizeChatGifUrl(raw) {
   const val = cleanStr(raw, 600);
   if (!val) return '';
+  if (CHAT_GIF_BUILTIN_PATH_RE.test(val)) return val;
   let candidate = val;
   if (val.startsWith('/api/chat/gif?')) {
     try {

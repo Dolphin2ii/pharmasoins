@@ -16512,6 +16512,10 @@ body.consultation-dashboard main:has(#chat-panel[data-workspace-mode="chat"]:not
   border: 1px dashed var(--ps-control-border, #64748b);
   background: var(--ps-canvas);
 }
+.chat-gif-fallback.is-compact {
+  margin-top: 0.5rem;
+  padding: 0.45rem 0.6rem;
+}
 .chat-gif-fallback p {
   margin: 0;
   line-height: 1.45;
