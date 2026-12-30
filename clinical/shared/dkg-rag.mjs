@@ -1958,7 +1958,13 @@ function finalizeKnowledgeResult(data, { transport, graphId, language, allergySc
     promptBlock = buildPromptBlock();
   }
   if (tooLarge() && detailedPromptLabRequisitions.length > 0) {
-    detailedPromptLabRequisitions = [];
+    // Keep compact OPTiLAB form/code identifiers rather than dropping lab requisitions completely on polypharmacy cases.
+    detailedPromptLabRequisitions = detailedPromptLabRequisitions.slice(0, 2).map((lr) => ({
+      id: lr.id,
+      ...(lr.formNumber ? { formNumber: lr.formNumber } : {}),
+      ...(lr.title ? { title: scrubString(lr.title, 70) } : {}),
+      ...(Array.isArray(lr.labCodes) && lr.labCodes.length ? { labCodes: lr.labCodes.slice(0, 4) } : {}),
+    }));
     promptBlock = buildPromptBlock();
   }
   if (tooLarge() && detailedPromptDrugInteractions.length > 0) {
