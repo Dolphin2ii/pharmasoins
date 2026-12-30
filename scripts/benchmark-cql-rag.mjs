@@ -376,6 +376,14 @@ async function main() {
   });
   console.log(`MCP live connectivity: ${mcpProbe ? `OK (${mcpProbe.knowledgeMeta?.transport})` : 'UNAVAILABLE (local fallback)'}`);
 
+  const casesArg = process.argv.find((a) => a.startsWith('--cases='));
+  const wantedCases = casesArg ? new Set(casesArg.slice(8).split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)) : null;
+  const activeVignettes = wantedCases ? VIGNETTES.filter((v) => wantedCases.has(v.id.toLowerCase())) : VIGNETTES;
+  const origVignettes = VIGNETTES.slice();
+  if (wantedCases && activeVignettes.length) {
+    VIGNETTES.length = 0;
+    VIGNETTES.push(...activeVignettes);
+  }
   const armsArg = process.argv.find((a) => a.startsWith('--arms='));
   const wanted = armsArg ? new Set(armsArg.slice(7).split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)) : null;
 
