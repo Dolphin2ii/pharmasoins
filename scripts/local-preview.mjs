@@ -19,6 +19,7 @@ import { onRequest as pagesDonateCheckout } from '../functions/api/donate/checko
 import { onRequest as pagesEmailReceipt } from '../functions/api/email-receipt.js';
 import { onRequest as pagesFeedback } from '../functions/api/feedback.js';
 import { onRequest as pagesDirectLink } from '../functions/api/direct-link.js';
+import { onRequest as pagesChatGif } from '../functions/api/chat/gif.js';
 import { onRequest as pagesAiQuestions } from '../functions/api/ai/questions.js';
 import { onRequest as pagesAiAnalyze } from '../functions/api/ai/analyze.js';
 import { onRequest as pagesAiAssist } from '../functions/api/ai/assist.js';
@@ -651,6 +652,27 @@ async function serve({ replace = false } = {}) {
                   ? pagesAiTest
                   : pagesAiAnalyze;
         return await send(response, await aiHandler({ request: aiRequest, env: aiEnv }), request.method);
+      }
+      if (pathname === '/api/chat/gif') {
+        const gifHeaders = new Headers();
+        for (const [name, value] of Object.entries(request.headers)) {
+          if (value !== undefined && name !== 'host') {
+            gifHeaders.set(name, Array.isArray(value) ? value.join(', ') : value);
+          }
+        }
+        const gifRequest = new Request(ORIGIN + url.pathname + url.search, {
+          method: request.method,
+          headers: gifHeaders,
+        });
+        const gifEnv = {
+          GIPHY_API_KEY: process.env.GIPHY_API_KEY || '',
+          VITE_GIPHY_API_KEY: process.env.VITE_GIPHY_API_KEY || '',
+          NEXT_PUBLIC_GIPHY_API_KEY: process.env.NEXT_PUBLIC_GIPHY_API_KEY || '',
+          TENOR_API_KEY: process.env.TENOR_API_KEY || '',
+          VITE_TENOR_API_KEY: process.env.VITE_TENOR_API_KEY || '',
+          NEXT_PUBLIC_TENOR_API_KEY: process.env.NEXT_PUBLIC_TENOR_API_KEY || '',
+        };
+        return await send(response, await pagesChatGif({ request: gifRequest, env: gifEnv }), request.method);
       }
       if (pathname === '/api/places/search' || pathname === '/api/places/detail') {
         const placesHeaders = new Headers();

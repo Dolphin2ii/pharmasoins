@@ -3081,6 +3081,52 @@ try {
   await ws2.locator('#vaccination-panel').waitFor({ state: 'visible' });
   await ws2.waitForFunction(() => document.getElementById('vacc-patientName')?.value === 'Noemie VaccChat');
 
+  // Modernized Clavardage E2E: viewport-fill height, rich formatting, emoji picker & reactions, GIF fallback.
+  await ws2.locator('button[data-panel="chat"]').click();
+  await ws2.locator('#chat-panel[data-workspace-mode="chat"]').waitFor({ state: 'visible' });
+  const chatBox = await ws2.locator('#chat-panel').boundingBox();
+  const vpSize = ws2.viewportSize();
+  assert.ok(chatBox && vpSize && chatBox.height >= Math.min(520, vpSize.height - 200),
+    `expected viewport-filled Clavardage panel height >= 520px, got ${chatBox?.height}`);
+
+  // Rich formatting toolbar + font size/family/highlight + Emoji picker insertion.
+  await ws2.locator('#chat-fmt-size').selectOption('lg');
+  await ws2.locator('#chat-fmt-family').selectOption('serif');
+  await ws2.locator('#chat-fmt-tone').selectOption('highlight-amber');
+  await ws2.locator('#chat-composer-input').fill('**Note** *clinique* __importante__ ~~barré~~\n- Étape 1\n- Étape 2');
+  await ws2.locator('#chat-emoji-toggle').click();
+  await ws2.locator('#chat-emoji-popover').waitFor({ state: 'visible' });
+  await ws2.locator('#chat-emoji-search').fill('pilule');
+  await ws2.locator('#chat-emoji-grid .chat-emoji-btn[data-emoji="💊"]').click();
+  await ws2.locator('#chat-emoji-popover').waitFor({ state: 'hidden' });
+  await ws2.locator('#chat-send-btn').click();
+
+  const richMsg = ws2.locator('#chat-messages-list .chat-message', { hasText: 'Note' }).last();
+  await richMsg.waitFor({ state: 'visible' });
+  assert.equal(await richMsg.locator('.chat-message-text.chat-fmt-size-lg.chat-fmt-font-serif.chat-fmt-tone-highlight-amber').count(), 1);
+  assert.equal(await richMsg.locator('.chat-message-text strong').count(), 1);
+  assert.equal(await richMsg.locator('.chat-message-text em').count(), 1);
+  assert.equal(await richMsg.locator('.chat-message-text u').count(), 1);
+  assert.equal(await richMsg.locator('.chat-message-text s').count(), 1);
+  assert.equal(await richMsg.locator('.chat-message-text ul li').count(), 2);
+  assert.match(await richMsg.locator('.chat-message-text').innerText(), /💊/);
+
+  // Quick hover reaction -> adds 👍 pill -> click pill toggles it off.
+  await richMsg.hover();
+  await richMsg.locator('.chat-quick-react-btn[data-quick-emoji="👍"]').click();
+  const reactPill = richMsg.locator('.chat-reaction-pill[data-reaction-emoji="👍"]');
+  await reactPill.waitFor({ state: 'visible' });
+  assert.equal(await reactPill.locator('.chat-reaction-count').innerText(), '1');
+  await reactPill.click();
+  await reactPill.waitFor({ state: 'detached' });
+
+  // GIF picker opens cleanly, shows graceful fallback when no API key is configured, and closes on Escape.
+  await ws2.locator('#chat-gif-toggle').click();
+  await ws2.locator('#chat-gif-popover').waitFor({ state: 'visible' });
+  await ws2.locator('#chat-gif-body .chat-gif-fallback').waitFor({ state: 'visible' });
+  await ws2.locator('#chat-gif-search').press('Escape');
+  await ws2.locator('#chat-gif-popover').waitFor({ state: 'hidden' });
+
   await remoteCtx.close();
   await ws1Ctx.close();
   await ws2Ctx.close();

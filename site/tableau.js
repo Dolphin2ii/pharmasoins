@@ -2780,7 +2780,7 @@ async function ensureLabChatMounted() {
     return null;
   }
   await loadVaultModules();
-  if (!labChatModulePromise) labChatModulePromise = import('/lab-chat-view.js?v=20261230-w24');
+  if (!labChatModulePromise) labChatModulePromise = import('/lab-chat-view.js?v=20261230-w25');
   const mod = await labChatModulePromise;
   if (!labChatController && mod?.mountLabChatView) {
     labChatController = mod.mountLabChatView(host, {

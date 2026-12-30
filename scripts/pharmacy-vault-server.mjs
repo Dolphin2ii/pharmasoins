@@ -23,6 +23,7 @@ import {
 } from '../clinical/shared/ai-clinical.mjs';
 import { placesEnabled, placesSearch, placesDetail } from '../cloudflare/worker/consultation-places.mjs';
 import { onRequest as pagesDirectLink } from '../functions/api/direct-link.js';
+import { onRequest as pagesChatGif } from '../functions/api/chat/gif.js';
 import { onRequest as pagesAiTranslate } from '../functions/api/ai/translate.js';
 import { createFsRemoteVaultStore, handleRemoteVaultRequest } from '../cloudflare/worker/remote-vault-core.mjs';
 
@@ -667,6 +668,30 @@ export async function startVaultServer(rawOptions = {}) {
         : await placesSearch(placesEnv, body, fetch, { mode: body?.mode === 'address' ? 'address' : 'pharmacy' });
       const data = await upstream.json().catch(() => ({ ok: false, code: 'places-unavailable' }));
       return sendJson(res, upstream.status, data);
+    }
+
+    if (pathname === '/api/chat/gif') {
+      const gifHeaders = buildCleanProxyHeaders(req);
+      const gifRequest = new Request(`${scheme}://${rawHost}${reqUrl.pathname}${reqUrl.search}`, {
+        method: req.method,
+        headers: gifHeaders,
+      });
+      const gifEnv = {
+        GIPHY_API_KEY: process.env.GIPHY_API_KEY || '',
+        VITE_GIPHY_API_KEY: process.env.VITE_GIPHY_API_KEY || '',
+        NEXT_PUBLIC_GIPHY_API_KEY: process.env.NEXT_PUBLIC_GIPHY_API_KEY || '',
+        TENOR_API_KEY: process.env.TENOR_API_KEY || '',
+        VITE_TENOR_API_KEY: process.env.VITE_TENOR_API_KEY || '',
+        NEXT_PUBLIC_TENOR_API_KEY: process.env.NEXT_PUBLIC_TENOR_API_KEY || '',
+      };
+      const webRes = await pagesChatGif({ request: gifRequest, env: gifEnv });
+      const outHeaders = Object.fromEntries(webRes.headers);
+      delete outHeaders['content-length'];
+      delete outHeaders['strict-transport-security'];
+      setSecurityHeaders(res, outHeaders);
+      res.writeHead(webRes.status);
+      res.end(req.method === 'HEAD' ? undefined : Buffer.from(await webRes.arrayBuffer()));
+      return;
     }
 
     if (pathname === '/api/direct-link') {
