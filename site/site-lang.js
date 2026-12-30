@@ -281,6 +281,7 @@ export const SITE_PAGE_EN = Object.freeze({
       settings: 'Settings',
       chat: 'Chat',
       agenda: 'Team agenda',
+      assistant: 'AI Assistant',
     },
     settingsTabs: {
       pharmacy: 'Pharmacy',
@@ -1036,7 +1037,6 @@ function applyTableauPage(lang) {
     ['profile-email-sharing-hint', 'Also used as your sender reference in Welcome & Sharing (never sent to Pharmasoins servers).'],
     ['public-mode-pii-banner-text', 'Demo mode: do not enter any name, RAMQ number, date of birth, or phone number.'],
     ['public-mode-setup-btn', 'Enable for real patients'],
-    ['remote-switch-pharmacy', 'Switch pharmacy'],
     ['vault-remote-gate-switch', 'Switch pharmacy (forget this device)'],
     ['vault-remote-locked-switch', 'Switch pharmacy (forget this device)'],
     ['vault-remote-switch-pharmacy', 'Disconnect this device (switch pharmacy)'],

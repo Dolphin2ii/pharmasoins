@@ -267,35 +267,42 @@
       "sourceType": "guideline-summary",
       "clinicalScope": "chronic-condition",
       "title": {
-        "fr": "Obésité de l’adulte : ligne directrice canadienne",
-        "en": "Obesity in adults: a Canadian clinical practice guideline"
+        "fr": "Obésité de l’adulte : ligne directrice canadienne (CMAJ 2020 + mise à jour pharmacothérapie Obésité Canada août 2025)",
+        "en": "Obesity in adults: Canadian CPG (CMAJ 2020 + Obesity Canada Pharmacotherapy Update Aug 2025)"
       },
       "summary": {
-        "fr": "Ligne directrice canadienne qui définit l’obésité comme une maladie chronique et propose des objectifs axés sur la santé plutôt que sur le seul poids. Elle situe les changements de comportement, la pharmacothérapie et la chirurgie bariatrique dans un continuum individualisé, en insistant sur la collaboration et l’absence de stigmatisation.",
-        "en": "Canadian guideline that frames obesity as a chronic disease and sets health-focused rather than weight-only goals. It places behaviour change, pharmacotherapy and bariatric surgery along an individualised continuum, stressing collaboration and the avoidance of stigma."
+        "fr": "La ligne directrice canadienne (CMAJ 2020) et la mise à jour du chapitre pharmacothérapie d’Obésité Canada (août 2025) définissent l’obésité comme une maladie chronique nécessitant des objectifs axés sur la santé et l’évaluation de l’adiposité centrale en plus de l’IMC. La mise à jour 2025 intègre le tirzépatide et précise les bénéfices cliniques du sémaglutide 2,4 mg (MACE, ICFEp, arthrose du genou, AOS, prédiabète/DT2), tout en émettant une recommandation de consensus explicite CONTRE les médicaments amaigrissants préparés en magistrale (compounded).",
+        "en": "The Canadian Adult Obesity CPG (CMAJ 2020) and Obesity Canada Pharmacotherapy Chapter Update (Aug 2025) frame obesity as a chronic disease requiring health-focused goals and central adiposity measures alongside BMI. The 2025 update adds tirzepatide and defines semaglutide 2.4 mg outcomes (MACE, HFpEF, knee OA, OSA, prediabetes/T2D), while issuing an explicit consensus recommendation AGAINST compounded weight-loss medications."
       },
       "clinicalTakeaways": [
         {
-          "fr": "Une perte pondérale de 5 à 10 % suffit souvent à améliorer la pression artérielle, la glycémie et les lipides.",
-          "en": "A 5% to 10% weight loss often improves blood pressure, glycaemia and lipids."
+          "fr": "Évaluer l’adiposité centrale (tour de taille, rapport taille/hauteur) en complément de l’IMC, avec objectifs axés sur la santé et approche sans stigmatisation.",
+          "en": "Assess central adiposity measures (waist circumference, waist-to-height ratio) alongside BMI with health-focused, non-stigmatizing goals."
         },
         {
-          "fr": "Les objectifs irréalistes et la culpabilisation du patient sont déconseillés au profit de cibles durables et mesurables.",
-          "en": "Highly restrictive approaches and patient blaming are discouraged in favour of sustainable goals."
+          "fr": "Mise à jour août 2025 : inclut le tirzépatide et les bénéfices démontrés du sémaglutide 2,4 mg sur les MACE, l’ICFEp, l’arthrose du genou, l’apnée obstructive du sommeil et le prédiabète/DT2.",
+          "en": "Aug 2025 update: incorporates tirzepatide and semaglutide 2.4 mg clinical outcomes for MACE, HFpEF, knee OA, OSA, and prediabetes/T2D."
         },
         {
-          "fr": "La pharmacothérapie et la chirurgie s’ajoutent à un plan global selon le risque, les comorbidités et les préférences.",
-          "en": "Pharmacotherapy and surgery are added to an overall plan according to risk, comorbidities and preferences."
+          "fr": "Recommandation consensuelle explicite CONTRE les médicaments amaigrissants préparés en magistrale (compounded) en raison des risques de qualité, de dosage et d’innocuité.",
+          "en": "Explicit consensus recommendation AGAINST compounded weight-loss medications due to quality, dosing, and safety risks."
+        },
+        {
+          "fr": "Au Québec (OPQ — obesite-prescription-autonome), l’obésité ne relève pas de la prescription autonome initiale sans diagnostic médical; avec diagnostic, prise en charge concertée dans le cadre chronique.",
+          "en": "In Québec (OPQ — obesite-prescription-autonome), obesity is outside autonomous initial prescribing without a medical diagnosis; with a diagnosis, manage collaboratively under the chronic framework."
         }
       ],
       "conditions": [
         "Obésité de l’adulte",
-        "Surpoids avec comorbidité"
+        "Surpoids avec comorbidité",
+        "adiposité centrale"
       ],
       "medications": [
-        "orlistat",
-        "analogues du GLP-1",
-        "analogues de l’amyline"
+        "semaglutide",
+        "tirzepatide",
+        "liraglutide",
+        "naltrexone-bupropion",
+        "orlistat"
       ],
       "relatedBillingActIds": [
         "probleme-sante-courant-evaluation",
@@ -303,11 +310,20 @@
         "prise-en-charge-chronique-initiale",
         "prise-en-charge-chronique-suivi"
       ],
-      "publishedDate": "2020-08-01",
-      "retrievedAt": "2026-12-09",
+      "publishedDate": "2025-08-11",
+      "retrievedAt": "2026-12-30",
+      "verifiedCurrentAt": "2026-12-30",
+      "officialUpdateStatus": "active-latest-edition",
       "ttlDays": 730,
-      "licence": "Article en libre accès sur PMC",
+      "licence": "Article en libre accès sur PMC + Obesity Canada CPG",
       "citations": [
+        {
+          "id": "obesity-canada-pharm-2025",
+          "authority": "Obesity Canada",
+          "title": "Canadian Adult Obesity Clinical Practice Guidelines: Pharmacotherapy for Obesity Management (August 2025 Update)",
+          "url": "https://obesitycanada.ca/wp-content/uploads/2025/08/11-Canadian-Adult-Obesity-CPG-Pharmacotherapy-2025-update.pdf",
+          "publishedDate": "2025-08-11"
+        },
         {
           "id": "pmid-32753461",
           "authority": "CMAJ",

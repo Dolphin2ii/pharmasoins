@@ -1255,12 +1255,15 @@ test('remote switch-pharmacy controls, compact month pills, and scoped schedule 
   for (const id of [
     'vault-remote-gate-switch',
     'vault-remote-locked-switch',
-    'remote-switch-pharmacy',
     'vault-remote-switch-pharmacy',
   ]) {
     assert.ok(tableauHtml.includes(`id="${id}"`), `tableau.html missing #${id}`);
     assert.ok(tableauJs.includes(id), `tableau.js missing ${id}`);
   }
+  assert.equal(tableauHtml.includes('id="remote-switch-pharmacy"'), false, 'redundant topbar #remote-switch-pharmacy button stays removed');
+  const titleRow = tableauHtml.match(/<div class="dashboard-title-row">[\s\S]*?<\/div>/)?.[0] ?? '';
+  assert.match(titleRow, /id="vault-sync-refresh"[\s\S]*id="signout"[^>]*\bhidden\b/, '#signout lives in .dashboard-title-row beside #vault-sync-refresh and starts hidden');
+  assert.match(tableauJs, /\$\('signout'\)\)\s*\$\('signout'\)\.hidden\s*=\s*true;/, 'tableau.js hides #signout when the vault locks');
   assert.ok(connexionHtml.includes('id="connexion-forget-device-btn"'));
   assert.match(intakeCss, /button\.cal-event-pill\s*\{[^}]*min-height:\s*22px/);
   assert.match(tableauJs, /const pendingCount = allFollowUps\.filter\(\(fu\) => fu\.status === 'pending' && inActiveDateScope\(fuCountDay\(fu\)\)\)/);

@@ -79,6 +79,7 @@ const POPULATIONS = new Set([
   'all',
 ]);
 const CURATION_MODES = new Set(['automatically curated; not human verified', 'pharmacist-verified']);
+const OFFICIAL_UPDATE_STATUSES = new Set(['active-latest-edition', 'superseded-pending-update', 'historical-reference']);
 
 function isObj(v) {
   return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -158,6 +159,9 @@ function validateCitations(list, path, errors, requireIds = false) {
     if (typeof c.authority !== 'string' || c.authority.trim().length < 2) errors.push(`${p}.authority: required`);
     if (typeof c.title !== 'string' || c.title.trim().length < 3) errors.push(`${p}.title: required`);
     if (typeof c.url !== 'string' || !HTTPS_URL_RE.test(c.url)) errors.push(`${p}.url: must be a valid https:// URL`);
+    if (c.urlEn !== undefined && (typeof c.urlEn !== 'string' || !HTTPS_URL_RE.test(c.urlEn) || isForbiddenCitationUrl(c.urlEn))) {
+      errors.push(`${p}.urlEn: must be a valid non-forbidden https:// URL`);
+    }
     if (typeof c.publishedDate !== 'string' || !DATE_RE.test(c.publishedDate)) {
       errors.push(`${p}.publishedDate: must match YYYY-MM-DD`);
     }
@@ -287,6 +291,18 @@ function validateV2Extensions(protocol, qIds, citationIds, errors) {
     if (typeof prov.lastReviewedAt !== 'string' || !DATE_RE.test(prov.lastReviewedAt)) {
       errors.push('provenance.lastReviewedAt: must match YYYY-MM-DD');
     }
+    if (prov.verifiedCurrentAt !== undefined && !isValidIsoDate(prov.verifiedCurrentAt)) {
+      errors.push('provenance.verifiedCurrentAt: must match YYYY-MM-DD');
+    }
+    if (prov.officialUpdateStatus !== undefined && !OFFICIAL_UPDATE_STATUSES.has(prov.officialUpdateStatus)) {
+      errors.push('provenance.officialUpdateStatus: invalid value');
+    }
+  }
+  if (protocol.verifiedCurrentAt !== undefined && !isValidIsoDate(protocol.verifiedCurrentAt)) {
+    errors.push('verifiedCurrentAt: must match YYYY-MM-DD');
+  }
+  if (protocol.officialUpdateStatus !== undefined && !OFFICIAL_UPDATE_STATUSES.has(protocol.officialUpdateStatus)) {
+    errors.push('officialUpdateStatus: invalid value');
   }
 
   const reg = protocol.regulatoryEligibility;
@@ -856,4 +872,108 @@ export function evaluateProtocolDecisionTree(protocol, answers = {}) {
     matchedDecisions,
     primaryDecision: matchedDecisions[0] ?? null,
   };
+}
+
+/**
+ * Deterministic remote vs. in-person pharyngitis triage gate (INESSS PMN #888054, June 2025).
+ * Never defaults unexamined physical findings (tonsillar exudate/swelling, anterior cervical nodes,
+ * scarlet fever signs) to 0 during remote intake.
+ */
+export function evaluatePharyngitisTriage(input = {}) {
+  const ageYears = Number(input.ageYears);
+  const symptomDays = Number(input.symptomDays);
+  const feverOver38C = Boolean(input.feverOver38C);
+  const coughAbsent = Boolean(input.coughAbsent);
+  const tonsillarExudateOrSwelling = input.tonsillarExudateOrSwelling ?? 'not_examined';
+  const anteriorCervicalNodes = input.anteriorCervicalNodes ?? 'not_examined';
+  const scarletFeverSigns = input.scarletFeverSigns ?? 'not_examined';
+  const confirmedGasContact14d = Boolean(input.confirmedGasContact14d);
+  const pregnant = Boolean(input.pregnant);
+  const airwayOrDeepNeckRedFlag = Boolean(input.airwayOrDeepNeckRedFlag);
+  const priorGasRxLast4wOr3In12m = Boolean(input.priorGasRxLast4wOr3In12m);
+  const swabContraindicationEnt = Boolean(input.swabContraindicationEnt);
+
+  // 1. Emergency 911 — never swab
+  if (airwayOrDeepNeckRedFlag) {
+    return { outcome: 'urgent-911', allowSwab: false, physicalExamRequired: false };
+  }
+
+  // 2. Hard exclusions / mandatory same-day MD referral (PMN #888054)
+  if (
+    (Number.isFinite(ageYears) && ageYears < 3) ||
+    (Number.isFinite(symptomDays) && symptomDays >= 9) ||
+    swabContraindicationEnt ||
+    priorGasRxLast4wOr3In12m
+  ) {
+    return { outcome: 'refer-md-same-day', allowSwab: false, physicalExamRequired: false };
+  }
+
+  // 3. Scarlet fever signs override Centor score (PMN #888054 §1.1-2)
+  if (scarletFeverSigns === 'present') {
+    return {
+      outcome: 'in-person-exam-and-swab',
+      reason: 'Scarlet fever signs mandate throat swab regardless of Centor score (PMN #888054).',
+      physicalExamRequired: true,
+    };
+  }
+
+  // 4. Compute history-only subtotal (Age + Fever + No Cough)
+  const agePts = Number.isFinite(ageYears)
+    ? (ageYears <= 14 ? 1 : ageYears >= 45 ? -1 : 0)
+    : 0;
+  const historySubtotal = agePts + (feverOver38C ? 1 : 0) + (coughAbsent ? 1 : 0);
+
+  const examIncomplete =
+    tonsillarExudateOrSwelling === 'not_examined' ||
+    anteriorCervicalNodes === 'not_examined' ||
+    scarletFeverSigns === 'not_examined';
+
+  // 5. Remote pre-triage shortcut ONLY when max possible score cannot reach >= 3
+  // Pregnant patients with Centor <= 2 still require MD consultation per PMN #888054 §5.
+  if (examIncomplete) {
+    if (historySubtotal <= 0 && !confirmedGasContact14d) {
+      if (pregnant) {
+        return {
+          outcome: 'refer-md-72h',
+          reason: 'PMN #888054 §5 requires medical consultation for pregnant patients with Centor <= 2.',
+          physicalExamRequired: false,
+        };
+      }
+      return {
+        outcome: 'observation-supportive',
+        reason: 'History subtotal <= 0 caps Modified Centor at <= 2 (max +2 from exam); low GAS probability assuming no scarlet fever signs or red flags.',
+        maxPossibleCentor: historySubtotal + 2,
+        physicalExamRequired: false,
+      };
+    }
+
+    // Cannot rule out Centor >= 3 remotely (includes ALL children 3-14 y, since agePts = +1 -> max >= 3)
+    return {
+      outcome: 'in-person-physical-exam-required',
+      reason: 'History subtotal >= 1 (or GAS contact): in-person tonsillar inspection, anterior cervical node palpation, and scarlet fever check required before deciding on swab. Do NOT default unexamined findings to 0 or rely on video/photos.',
+      minPossibleCentor: historySubtotal,
+      maxPossibleCentor: historySubtotal + 2,
+      physicalExamRequired: true,
+    };
+  }
+
+  // 6. Complete in-person Modified Centor score
+  const score =
+    historySubtotal +
+    (tonsillarExudateOrSwelling === 'present' ? 1 : 0) +
+    (anteriorCervicalNodes === 'present' ? 1 : 0);
+
+  if (score >= 3 || confirmedGasContact14d) {
+    return { outcome: 'test-then-treat', centorScore: score, allowSwab: true, physicalExamRequired: true };
+  }
+
+  if (pregnant) {
+    return {
+      outcome: 'refer-md-72h',
+      centorScore: score,
+      reason: 'Pregnant patient with Modified Centor <= 2 requires medical consultation (PMN #888054 §5).',
+    };
+  }
+
+  return { outcome: 'observation-supportive', centorScore: score, allowSwab: false };
 }

@@ -163,6 +163,7 @@ async function publishCatalogItems({
   documentTypeLabel,
   itemsState,
   dryRun,
+  stateOnly = false,
   dkgReq,
   nowIso,
 }) {
@@ -201,6 +202,10 @@ async function publishCatalogItems({
       needsHumanReview: true,
       humanVerification: 'not-human-verified',
     });
+    if (stateOnly) {
+      skipped++;
+      continue;
+    }
     if (!dryRun) {
       const assetName = `${sourceKey}-${idPrefix}-${urlHash}-${contentHash}`;
       await publishSwmAsset({ assetName, entities: [entity], request: dkgReq });
@@ -214,6 +219,7 @@ async function publishCatalogItems({
 export async function scrapeTopics({
   only = null,
   dryRun = false,
+  stateOnly = false,
   delayMs = DEFAULT_DELAY_MS,
   statePath = DEFAULT_STATE,
   itemsStatePath = DEFAULT_ITEMS,
@@ -316,18 +322,25 @@ export async function scrapeTopics({
         try {
           const seeds = [
             { url: 'https://www.opq.org/documentation/', rx: /^\/wp-content\/uploads\/[^?#]+\.pdf$/i },
-            { url: 'https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/', rx: /^\/(?:wp-content\/uploads\/[^?#]+\.pdf|materiel-documentation\/[^?#]+\/)$/i },
+            { url: 'https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/', rx: /^\/(?:wp-content\/uploads\/[^?#]+\.pdf|materiel-documentation\/[^?#]+\/)$/i },
             { url: 'https://www.opq.org/presse/', rx: /^\/presse\/[^/?#]+\/$/i },
           ];
           const found = [];
           const seen = new Set();
+          let okSeeds = 0;
           for (const seed of seeds) {
             await pace(seed.url);
-            const html = await fetchBounded(seed.url, { fetchImpl, robotsImpl, headers: botHeaders });
-            for (const link of extractSameHostLinks(html, seed.url, { pathRegex: seed.rx, limit: 10 })) {
-              if (!seen.has(link.url)) { seen.add(link.url); found.push(link); }
+            try {
+              const html = await fetchBounded(seed.url, { fetchImpl, robotsImpl, headers: botHeaders });
+              okSeeds++;
+              for (const link of extractSameHostLinks(html, seed.url, { pathRegex: seed.rx, limit: 10 })) {
+                if (!seen.has(link.url)) { seen.add(link.url); found.push(link); }
+              }
+            } catch {
+              // Tolerate single-seed failure when other OPQ catalog seeds succeed
             }
           }
+          if (okSeeds === 0) throw new Error('All OPQ catalog seeds failed');
           const stats = await publishCatalogItems({
             items: found.slice(0, 25),
             sourceKey: 'opq',
@@ -337,6 +350,7 @@ export async function scrapeTopics({
             documentTypeLabel: 'Document OPQ',
             itemsState,
             dryRun,
+            stateOnly,
             dkgReq,
             nowIso,
           });
@@ -590,12 +604,14 @@ export async function scrapeTopics({
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   let only = null;
   let dryRun = false;
+  let stateOnly = false;
   for (const arg of process.argv.slice(2)) {
     if (arg === '--dry-run') dryRun = true;
+    else if (arg === '--state-only') stateOnly = true;
     else if (arg.startsWith('--only=')) only = arg.slice(7);
-    else throw new Error('Usage: scrape-topics.mjs [--only=TOPIC] [--dry-run]');
+    else throw new Error('Usage: scrape-topics.mjs [--only=TOPIC] [--dry-run] [--state-only]');
   }
-  scrapeTopics({ only, dryRun }).then((res) => {
+  scrapeTopics({ only, dryRun, stateOnly }).then((res) => {
     console.log(JSON.stringify(res, null, 2));
     if (!res.ok) process.exitCode = 1;
   }).catch((err) => {

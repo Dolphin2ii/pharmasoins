@@ -23,7 +23,9 @@ import {
 } from '../clinical/shared/ai-clinical.mjs';
 import { placesEnabled, placesSearch, placesDetail } from '../cloudflare/worker/consultation-places.mjs';
 import { onRequest as pagesDirectLink } from '../functions/api/direct-link.js';
+import { onRequest as pagesChatGif } from '../functions/api/chat/gif.js';
 import { onRequest as pagesAiTranslate } from '../functions/api/ai/translate.js';
+import { onRequest as pagesAiChat } from '../functions/api/ai/chat.js';
 import { createFsRemoteVaultStore, handleRemoteVaultRequest } from '../cloudflare/worker/remote-vault-core.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -605,6 +607,38 @@ export async function startVaultServer(rawOptions = {}) {
       return;
     }
 
+    if (pathname === '/api/ai/chat') {
+      const chatHeaders = buildCleanProxyHeaders(req);
+      const hasBody = !['GET', 'HEAD'].includes(req.method || 'GET');
+      if (hasBody && !isValidSameOrigin(req, scheme, rawHost)) {
+        return sendJson(res, 403, { ok: false, code: 'origin-refused' });
+      }
+      let rawBody;
+      if (hasBody) {
+        try {
+          rawBody = await readRawBody(req, 256 * 1024);
+        } catch (err) {
+          return sendJson(res, err?.message === 'payload-too-large' ? 413 : 400, {
+            ok: false,
+            code: err?.message === 'payload-too-large' ? 'body-too-large' : 'request-invalid',
+          });
+        }
+      }
+      const chatReq = new Request(`${scheme}://${rawHost}${reqUrl.pathname}${reqUrl.search}`, {
+        method: req.method,
+        headers: chatHeaders,
+        body: hasBody ? rawBody : undefined,
+      });
+      const webRes = await pagesAiChat({ request: chatReq, env: aiEnv });
+      const outHeaders = Object.fromEntries(webRes.headers);
+      delete outHeaders['content-length'];
+      delete outHeaders['strict-transport-security'];
+      setSecurityHeaders(res, outHeaders);
+      res.writeHead(webRes.status);
+      res.end(req.method === 'HEAD' ? undefined : Buffer.from(await webRes.arrayBuffer()));
+      return;
+    }
+
     if (pathname === '/api/ai/questions' || pathname === '/api/ai/analyze' || pathname === '/api/ai/assist'
       || pathname === '/api/ai/test') {
       if (req.method !== 'POST') return sendJson(res, 405, { ok: false, code: 'method-not-allowed' });
@@ -667,6 +701,33 @@ export async function startVaultServer(rawOptions = {}) {
         : await placesSearch(placesEnv, body, fetch, { mode: body?.mode === 'address' ? 'address' : 'pharmacy' });
       const data = await upstream.json().catch(() => ({ ok: false, code: 'places-unavailable' }));
       return sendJson(res, upstream.status, data);
+    }
+
+    if (pathname === '/api/chat/gif') {
+      const gifHeaders = buildCleanProxyHeaders(req);
+      const gifRequest = new Request(`${scheme}://${rawHost}${reqUrl.pathname}${reqUrl.search}`, {
+        method: req.method,
+        headers: gifHeaders,
+      });
+      const gifEnv = {
+        GIPHY_API_KEY: process.env.GIPHY_API_KEY || '',
+        VITE_GIPHY_API_KEY: process.env.VITE_GIPHY_API_KEY || '',
+        NEXT_PUBLIC_GIPHY_API_KEY: process.env.NEXT_PUBLIC_GIPHY_API_KEY || '',
+        KLIPY_API_KEY: process.env.KLIPY_API_KEY || '',
+        VITE_KLIPY_API_KEY: process.env.VITE_KLIPY_API_KEY || '',
+        NEXT_PUBLIC_KLIPY_API_KEY: process.env.NEXT_PUBLIC_KLIPY_API_KEY || '',
+        TENOR_API_KEY: process.env.TENOR_API_KEY || '',
+        VITE_TENOR_API_KEY: process.env.VITE_TENOR_API_KEY || '',
+        NEXT_PUBLIC_TENOR_API_KEY: process.env.NEXT_PUBLIC_TENOR_API_KEY || '',
+      };
+      const webRes = await pagesChatGif({ request: gifRequest, env: gifEnv });
+      const outHeaders = Object.fromEntries(webRes.headers);
+      delete outHeaders['content-length'];
+      delete outHeaders['strict-transport-security'];
+      setSecurityHeaders(res, outHeaders);
+      res.writeHead(webRes.status);
+      res.end(req.method === 'HEAD' ? undefined : Buffer.from(await webRes.arrayBuffer()));
+      return;
     }
 
     if (pathname === '/api/direct-link') {

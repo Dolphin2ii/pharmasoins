@@ -20,7 +20,9 @@
   ],
   "framework": "chronic-guideline",
   "verificationStatus": "community-proposed",
-  "effectiveDate": "2026-12-23",
+  "effectiveDate": "2026-12-30",
+  "verifiedCurrentAt": "2026-12-30",
+  "officialUpdateStatus": "active-latest-edition",
   "summary": {
     "fr": "Synthèse bilingue originale : règle début-lent (demi-dose TDM 1–2 sem), GAD-7, TOC (hautes doses ISRS, essai 8–12 sem, clomipramine 2e ligne), TSPT (prazosine 1 mg HS, syncope 1re dose, ÉVITER BZRA !), intendance stricte BZRA (<= 2–4 sem, déprescription), buspirone 2–4 sem (non PRN) et pointeur Règle 32 (KL).",
     "en": "Original bilingual synthesis: start-low-go-slow (half MDD dose 1–2 wk), GAD-7, OCD (high SSRI doses, 8–12 wk trial, clomipramine 2nd-line), PTSD (prazosin 1 mg HS, first-dose syncope, AVOID BZRAs!), strict BZRA stewardship (<= 2–4 wk, deprescribing), buspirone 2–4 wk onset (NOT PRN), and Rule 32 (KL) pointer."
@@ -60,12 +62,33 @@
   },
   "provenance": {
     "curationMode": "automatically curated; not human verified",
-    "cleanRoomBasis": "Clean-room original bilingual synthesis from Canadian anxiety/OCD/PTSD clinical frameworks (cite-only CANMAT/CAMH), Choosing Wisely Canada BZRA guidance, Health Canada DPD, and US-Gov-Public-Domain NIH/NIMH anxiety overview. Zero cite-only verbatim quotes, zero RAMQ adjudication claims.",
+    "cleanRoomBasis": "Clean-room original bilingual synthesis from Canadian anxiety/OCD/PTSD clinical frameworks (CANMAT 2014 GAD baseline verified current, CANMAT 2024 Perinatal Mood/Anxiety Can J Psychiatry 2025, 2025 CANMAT/ICOCS OCD Feb 2025), Choosing Wisely Canada BZRA guidance, Health Canada DPD, and US-Gov-Public-Domain NIH/NIMH anxiety overview. Zero cite-only verbatim quotes, zero RAMQ adjudication claims.",
     "humanVerification": "unverified",
-    "lastReviewedAt": "2026-12-23",
+    "lastReviewedAt": "2026-12-30",
     "reconstructedFromPrimarySources": true
   },
   "citations": [
+    {
+      "id": "canmat-perinatal-2024",
+      "authority": "CANMAT / Can J Psychiatry",
+      "title": "CANMAT 2024 Guidelines for Perinatal Mood, Anxiety, and Related Disorders (Can J Psychiatry 2025)",
+      "url": "https://www.canmat.org/",
+      "publishedDate": "2025-01-01"
+    },
+    {
+      "id": "canmat-icocs-ocd-2025",
+      "authority": "CANMAT / ICOCS",
+      "title": "2025 CANMAT/ICOCS Clinical Practice Guidelines for Obsessive-Compulsive Disorder (Feb 2025)",
+      "url": "https://www.canmat.org/",
+      "publishedDate": "2025-02-01"
+    },
+    {
+      "id": "canmat-anxiety-2014",
+      "authority": "CANMAT",
+      "title": "CANMAT 2014 Canadian Clinical Practice Guidelines for the Management of Anxiety, PTSD and OCD (still-active adult GAD baseline; verifiedCurrentAt 2026-12-30)",
+      "url": "https://www.canmat.org/",
+      "publishedDate": "2014-07-02"
+    },
     {
       "id": "nimh-anx",
       "authority": "NIH / NIMH",

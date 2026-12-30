@@ -149,6 +149,10 @@ export function compileProtocolToTriples(protocol, { catalogMap = new Map() } = 
     triples.push(triple(root, `${PS}cleanRoomBasis`, lit(protocol.provenance.cleanRoomBasis)));
     triples.push(triple(root, `${PS}lastReviewedAt`, lit(protocol.provenance.lastReviewedAt)));
   }
+  const protoVerifiedAt = protocol.verifiedCurrentAt || protocol.provenance?.verifiedCurrentAt;
+  const protoUpdateStatus = protocol.officialUpdateStatus || protocol.provenance?.officialUpdateStatus;
+  if (protoVerifiedAt) triples.push(triple(root, `${PS}verifiedCurrentAt`, lit(protoVerifiedAt)));
+  if (protoUpdateStatus) triples.push(triple(root, `${PS}officialUpdateStatus`, lit(protoUpdateStatus)));
 
   const citMap = new Map();
   (protocol.citations ?? []).forEach((c, idx) => {
@@ -159,6 +163,7 @@ export function compileProtocolToTriples(protocol, { catalogMap = new Map() } = 
     triples.push(triple(cIri, `${PS}authority`, lit(c.authority)));
     triples.push(triple(cIri, DCTERMS_TITLE, lit(c.title)));
     triples.push(triple(cIri, `${PS}sourceDocument`, iri(c.url)));
+    if (c.urlEn) triples.push(triple(cIri, `${PS}sourceDocumentEn`, iri(c.urlEn)));
     triples.push(triple(cIri, PROV_PRIMARY, iri(c.url)));
     triples.push(triple(cIri, `${PS}publishedDate`, lit(c.publishedDate)));
   });
@@ -376,6 +381,10 @@ export function compileGuidelineToTriples(guideline, { catalogMap = new Map() } 
   triples.push(triple(root, `${PS}licenceTag`, lit('Clean-Room-Primary-Facts-Attribution')));
   triples.push(triple(root, `${PS}licenceName`, lit('Pharmasoins Clean-Room Clinical Guideline — Primary Source Attribution')));
   triples.push(triple(root, `${PS}reconstructedFromPrimarySources`, typedLit(guideline.provenance.reconstructedFromPrimarySources, XSD_BOOLEAN)));
+  const guideVerifiedAt = guideline.verifiedCurrentAt || guideline.provenance?.verifiedCurrentAt;
+  const guideUpdateStatus = guideline.officialUpdateStatus || guideline.provenance?.officialUpdateStatus;
+  if (guideVerifiedAt) triples.push(triple(root, `${PS}verifiedCurrentAt`, lit(guideVerifiedAt)));
+  if (guideUpdateStatus) triples.push(triple(root, `${PS}officialUpdateStatus`, lit(guideUpdateStatus)));
 
   const citMap = new Map();
   (guideline.citations ?? []).forEach((c, idx) => {
@@ -386,6 +395,7 @@ export function compileGuidelineToTriples(guideline, { catalogMap = new Map() } 
     triples.push(triple(cIri, `${PS}authority`, lit(c.authority)));
     triples.push(triple(cIri, DCTERMS_TITLE, lit(c.title)));
     triples.push(triple(cIri, `${PS}sourceDocument`, iri(c.url)));
+    if (c.urlEn) triples.push(triple(cIri, `${PS}sourceDocumentEn`, iri(c.urlEn)));
     triples.push(triple(cIri, PROV_PRIMARY, iri(c.url)));
     triples.push(triple(cIri, `${PS}publishedDate`, lit(c.publishedDate)));
   });
@@ -1325,6 +1335,8 @@ export function compileClinicalEvidenceToTriples(pack, { billingScheduleId = 'qu
     }
     triples.push(triple(iIri, `${PS}publishedDate`, lit(item.publishedDate)));
     triples.push(triple(iIri, `${PS}retrievedAt`, lit(item.retrievedAt)));
+    if (item.verifiedCurrentAt) triples.push(triple(iIri, `${PS}verifiedCurrentAt`, lit(item.verifiedCurrentAt)));
+    if (item.officialUpdateStatus) triples.push(triple(iIri, `${PS}officialUpdateStatus`, lit(item.officialUpdateStatus)));
     triples.push(triple(iIri, `${PS}ttlDays`, typedLit(item.ttlDays, XSD_INTEGER)));
     triples.push(triple(iIri, `${PS}licence`, lit(item.licence)));
     if (item.sourceQuote) triples.push(triple(iIri, `${PS}sourceQuote`, lit(item.sourceQuote)));
@@ -1336,6 +1348,7 @@ export function compileClinicalEvidenceToTriples(pack, { billingScheduleId = 'qu
       triples.push(triple(cIri, `${PS}authority`, lit(c.authority)));
       triples.push(triple(cIri, DCTERMS_TITLE, lit(c.title)));
       triples.push(triple(cIri, `${PS}sourceDocument`, iri(c.url)));
+      if (c.urlEn) triples.push(triple(cIri, `${PS}sourceDocumentEn`, iri(c.urlEn)));
       triples.push(triple(cIri, PROV_PRIMARY, iri(c.url)));
       triples.push(triple(cIri, `${PS}publishedDate`, lit(c.publishedDate)));
       if (c.pmid) triples.push(triple(cIri, `${PS}pmid`, lit(c.pmid)));

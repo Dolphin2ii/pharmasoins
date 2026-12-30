@@ -984,3 +984,355 @@ test('Natural Patient/Patiente + approx. age, MCP mode knowledge for BYOK SOAPs,
   assert.match(docsJs, /cdoc-lab-agenda/);
   assert.match(docsJs, /cdoc-plan-agenda/);
 });
+
+test('Clavardage rich formatting, reactions, standalone GIF messages, and vault event replay', async () => {
+  const store = createSharedMemoryStore();
+  const adapter = new MemoryVaultAdapter(store, 'Poste RichChat');
+  const modules = { crypto: vaultCrypto, metrics: clinicalMetrics, definitions: { fr: standaloneDefinition('fr') } };
+  const { vault } = await PharmacyVault.create({
+    adapter,
+    pharmacy: { name: 'Pharmacie RichChat', phone: '514-555-0144' },
+    passphrase: 'TestPass1234!RichChat',
+    iterations: 310_000,
+    modules,
+    deviceId: 'ws-rich-1',
+    idleTimeoutMs: 0,
+  });
+  const pharm = await vault.upsertStaffMember({ name: 'Marie-Claude Lavoie', role: 'pharmacist', initials: 'ML' });
+  const atp = await vault.upsertStaffMember({ name: 'Sophie Tremblay', role: 'atp', initials: 'ST' });
+  await vault.selectStaffMember(pharm.id);
+
+  // 1. Formatted message with fontSize, fontFamily, tone, and inline/list markdown.
+  const fmtRes = await vault.dispatch('pharmacy-chat-message-add', {
+    tabId: 'lab-general',
+    text: '**Vérifier** *DFGe* et __RNI__ ~~ancien~~\n- Point 1\n- Point 2',
+    format: { fontSize: 'lg', fontFamily: 'mono', tone: 'highlight-amber' },
+    senderSessionId: 'sess-mc',
+  });
+  assert.equal(fmtRes.ok, true);
+  assert.deepEqual(fmtRes.message.format, { fontSize: 'lg', fontFamily: 'mono', tone: 'highlight-amber' });
+  assert.deepEqual(fmtRes.message.reactions, []);
+
+  // 2. Standalone GIF message (no text required), remote GIPHY URL normalized to same-origin proxy.
+  const gifRes = await vault.dispatch('pharmacy-chat-message-add', {
+    tabId: 'lab-general',
+    text: '',
+    gif: {
+      id: 'abc123',
+      title: 'Thumbs up',
+      url: 'https://media.giphy.com/media/abc123/giphy.gif',
+      previewUrl: 'https://media0.giphy.com/media/abc123/200w.gif',
+      width: 200,
+      height: 150,
+      provider: 'giphy',
+    },
+    senderSessionId: 'sess-mc',
+  });
+  assert.equal(gifRes.ok, true);
+  assert.equal(gifRes.message.text, '');
+  assert.equal(
+    gifRes.message.gif.url,
+    '/api/chat/gif?media=https%3A%2F%2Fmedia.giphy.com%2Fmedia%2Fabc123%2Fgiphy.gif',
+  );
+
+  // 3. SSRF / untrusted host GIF URL is rejected and empty message fails closed.
+  const badGifRes = await vault.dispatch('pharmacy-chat-message-add', {
+    tabId: 'lab-general',
+    text: '',
+    gif: {
+      id: 'evil',
+      title: 'Evil',
+      url: 'https://evil.example/tracker.gif',
+    },
+    senderSessionId: 'sess-mc',
+  });
+  assert.equal(badGifRes.ok, false);
+  assert.equal(badGifRes.code, 'chat-message-empty');
+
+  // 4. Emoji reactions: add from pharm, add from atp, toggle off pharm, verify persistence on reopen.
+  const r1 = await vault.dispatch('pharmacy-chat-message-react', { id: fmtRes.message.id, emoji: '👍' });
+  assert.equal(r1.ok, true);
+  assert.equal(r1.message.reactions.length, 1);
+  assert.equal(r1.message.reactions[0].emoji, '👍');
+  assert.equal(r1.message.reactions[0].users.length, 1);
+
+  await vault.selectStaffMember(atp.id);
+  const r2 = await vault.dispatch('pharmacy-chat-message-react', { id: fmtRes.message.id, emoji: '👍' });
+  assert.equal(r2.ok, true);
+  assert.equal(r2.message.reactions[0].users.length, 2);
+
+  await vault.selectStaffMember(pharm.id);
+  const r3 = await vault.dispatch('pharmacy-chat-message-react', { id: fmtRes.message.id, emoji: '👍' });
+  assert.equal(r3.ok, true);
+  assert.equal(r3.message.reactions[0].users.length, 1);
+  assert.equal(r3.message.reactions[0].users[0].name, 'Sophie Tremblay');
+
+  // Reopen vault from encrypted event log and verify format, gif, and reactions replay cleanly.
+  const adapter2 = new MemoryVaultAdapter(store, 'Poste RichChat 2');
+  const reopened = await PharmacyVault.unlock({
+    adapter: adapter2,
+    secret: 'TestPass1234!RichChat',
+    modules,
+    deviceId: 'ws-rich-2',
+    idleTimeoutMs: 0,
+  });
+  const reFmt = reopened.chat.messages.find((m) => m.id === fmtRes.message.id);
+  const reGif = reopened.chat.messages.find((m) => m.id === gifRes.message.id);
+  assert.deepEqual(reFmt?.format, { fontSize: 'lg', fontFamily: 'mono', tone: 'highlight-amber' });
+  assert.equal(reFmt?.reactions?.[0]?.emoji, '👍');
+  assert.equal(reFmt?.reactions?.[0]?.users?.length, 1);
+  assert.equal(reGif?.gif?.id, 'abc123');
+});
+
+test('lab-chat-rich pure-DOM formatter sanitizes XSS payloads, supports rich markup, and searches bilingual emojis', async () => {
+  const {
+    buildFormattedMessageNode,
+    applyInlineWrap,
+    applyListFormat,
+    insertAtCursor,
+    searchEmojis,
+  } = await import('../site/lab-chat-rich.js');
+
+  // Minimal pure-DOM stub to verify zero innerHTML and exact tree structure in Node.
+  function makeStubDoc() {
+    class NodeStub {
+      constructor(tag, text = '') {
+        this.tagName = tag;
+        this.className = '';
+        this.children = [];
+        this.textContent = text;
+      }
+      append(...nodes) {
+        for (const n of nodes) this.children.push(n);
+      }
+    }
+    return {
+      createElement: (tag) => new NodeStub(tag.toUpperCase()),
+      createTextNode: (text) => new NodeStub('#TEXT', String(text)),
+    };
+  }
+  function collectText(node) {
+    if (node.tagName === '#TEXT') return node.textContent;
+    if (node.children.length === 0) return node.textContent;
+    return node.children.map(collectText).join('');
+  }
+  function findTags(node, tag, acc = []) {
+    if (node.tagName === tag) acc.push(node);
+    for (const c of node.children) findTags(c, tag, acc);
+    return acc;
+  }
+
+  const doc = makeStubDoc();
+  const xssAndRich = '**Gras** *Ital* __Soul__ ~~Barré~~ `<script>alert(1)</script>` <img src=x onerror=alert(1)>\n- Item A\n- Item B\n1. Un\n2. Deux';
+  const root = buildFormattedMessageNode(doc, xssAndRich, { fontSize: 'lg', fontFamily: 'serif', tone: 'blue' });
+  assert.match(root.className, /chat-message-text/);
+  assert.match(root.className, /chat-fmt-size-lg/);
+  assert.match(root.className, /chat-fmt-font-serif/);
+  assert.match(root.className, /chat-fmt-tone-blue/);
+  assert.equal(findTags(root, 'STRONG').length, 1);
+  assert.equal(findTags(root, 'EM').length, 1);
+  assert.equal(findTags(root, 'U').length, 1);
+  assert.equal(findTags(root, 'S').length, 1);
+  assert.equal(findTags(root, 'CODE').length, 1);
+  assert.equal(findTags(root, 'UL').length, 1);
+  assert.equal(findTags(root, 'OL').length, 1);
+  assert.equal(findTags(root, 'SCRIPT').length, 0, 'must never create script elements');
+  assert.equal(findTags(root, 'IMG').length, 0, 'must never create img elements from text');
+  assert.match(collectText(root), /<script>alert\(1\)<\/script>/);
+
+  // Textarea helpers: wrap/unwrap, list toggle, cursor insert.
+  const ta = {
+    value: 'Bonjour équipe',
+    selectionStart: 0,
+    selectionEnd: 7,
+    setSelectionRange(a, b) { this.selectionStart = a; this.selectionEnd = b; },
+  };
+  applyInlineWrap(ta, '**');
+  assert.equal(ta.value, '**Bonjour** équipe');
+  applyInlineWrap(ta, '**');
+  assert.equal(ta.value, 'Bonjour équipe');
+  applyListFormat(ta, 'bullet');
+  assert.equal(ta.value, '- Bonjour équipe');
+  applyListFormat(ta, 'bullet');
+  assert.equal(ta.value, 'Bonjour équipe');
+  ta.selectionStart = 7;
+  ta.selectionEnd = 7;
+  insertAtCursor(ta, ' 💊');
+  assert.equal(ta.value, 'Bonjour 💊 équipe');
+
+  // Bilingual FR & EN emoji search.
+  assert.ok(searchEmojis('pilule').some((e) => e.emoji === '💊'));
+  assert.ok(searchEmojis('vaccine').some((e) => e.emoji === '💉'));
+
+  // Zero innerHTML / inline styles in lab-chat-rich.js as well.
+  const richSrc = await fs.readFile(path.resolve('site/lab-chat-rich.js'), 'utf8');
+  assert.equal(/\.(innerHTML|outerHTML|insertAdjacentHTML)\b/.test(richSrc), false);
+  assert.equal(/style\s*=/.test(richSrc), false);
+});
+
+test('Same-origin GIF search & media proxy enforces allowlist, rate limits, KLIPY/GIPHY, and built-in zero-config GIFs', async () => {
+  const { onRequest, validateGifMediaUrl, BUILTIN_CHAT_GIFS } = await import('../functions/api/chat/gif.js');
+
+  // 1. Unconfigured returns built-in searchable animated reactions alongside graceful configured:false flag.
+  const unconfAll = await onRequest({
+    request: new Request('https://pharmasoins.ca/api/chat/gif?lang=fr'),
+    env: {},
+  });
+  assert.equal(unconfAll.status, 200);
+  const unconfAllJson = await unconfAll.json();
+  assert.equal(unconfAllJson.ok, true);
+  assert.equal(unconfAllJson.configured, false);
+  assert.equal(unconfAllJson.provider, 'builtin');
+  assert.equal(unconfAllJson.code, 'gif-not-configured');
+  assert.equal(unconfAllJson.items.length, BUILTIN_CHAT_GIFS.length);
+  assert.ok(unconfAllJson.items.length >= 12);
+  for (const item of unconfAllJson.items) {
+    assert.match(item.url, /^\/chat-gifs\/[a-z0-9-]+\.svg$/);
+    const onDisk = path.resolve('site', item.url.slice(1));
+    const svg = await fs.readFile(onDisk, 'utf8');
+    assert.match(svg, /<svg\b/);
+    assert.doesNotMatch(svg, /<script/i, `${item.url} must never contain scripts`);
+  }
+
+  const unconfSearch = await onRequest({
+    request: new Request('https://pharmasoins.ca/api/chat/gif?q=merci&lang=fr'),
+    env: {},
+  });
+  const unconfSearchJson = await unconfSearch.json();
+  assert.equal(unconfSearchJson.configured, false);
+  assert.equal(unconfSearchJson.items.length, 1);
+  assert.equal(unconfSearchJson.items[0].url, '/chat-gifs/merci.svg');
+
+  // 2. Mocked GIPHY search normalizes results to same-origin proxy URLs.
+  const giphyRes = await onRequest({
+    request: new Request('https://pharmasoins.ca/api/chat/gif?q=bravo&lang=fr'),
+    env: { GIPHY_API_KEY: 'test-giphy-key' },
+    fetchImpl: async (url) => {
+      assert.match(String(url), /^https:\/\/api\.giphy\.com\/v1\/gifs\/search\?/);
+      return new Response(JSON.stringify({
+        data: [{
+          id: 'g1',
+          title: 'Bravo team',
+          images: {
+            fixed_width: { url: 'https://media.giphy.com/media/g1/200w.gif', width: '200', height: '140' },
+            fixed_width_small: { url: 'https://media1.giphy.com/media/g1/100w.gif', width: '100', height: '70' },
+          },
+        }],
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    },
+  });
+  assert.equal(giphyRes.status, 200);
+  const giphyJson = await giphyRes.json();
+  assert.equal(giphyJson.ok, true);
+  assert.equal(giphyJson.provider, 'giphy');
+  assert.equal(giphyJson.items.length, 1);
+  assert.match(giphyJson.items[0].url, /^\/api\/chat\/gif\?media=/);
+
+  // 2b. Mocked KLIPY search normalizes static.klipy.com URLs to same-origin proxy URLs.
+  const klipyRes = await onRequest({
+    request: new Request('https://pharmasoins.ca/api/chat/gif?q=cafe&lang=fr'),
+    env: { KLIPY_API_KEY: 'test-klipy-key' },
+    fetchImpl: async (url) => {
+      assert.match(String(url), /^https:\/\/api\.klipy\.com\/v2\/search\?/);
+      return new Response(JSON.stringify({
+        results: [{
+          id: 'k1',
+          title: 'Coffee cheers',
+          media_formats: {
+            tinygif: { url: 'https://static.klipy.com/ii/abc/tiny.gif', dims: [220, 140] },
+            nanogif: { url: 'https://static.klipy.com/ii/abc/nano.gif', dims: [110, 70] },
+          },
+        }],
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    },
+  });
+  assert.equal(klipyRes.status, 200);
+  const klipyJson = await klipyRes.json();
+  assert.equal(klipyJson.ok, true);
+  assert.equal(klipyJson.provider, 'klipy');
+  assert.equal(klipyJson.items.length, 1);
+  assert.match(klipyJson.items[0].url, /^\/api\/chat\/gif\?media=https%3A%2F%2Fstatic\.klipy\.com/);
+
+  // 3. Media proxy allows verified GIPHY/KLIPY/Tenor hosts and blocks SSRF/untrusted hosts.
+  assert.ok(validateGifMediaUrl('https://media.giphy.com/media/g1/200w.gif'));
+  assert.ok(validateGifMediaUrl('https://static.klipy.com/ii/abc/tiny.gif'));
+  assert.ok(validateGifMediaUrl('https://media.tenor.com/abc/tenor.gif'));
+  assert.equal(validateGifMediaUrl('http://media.giphy.com/media/g1/200w.gif'), null);
+  assert.equal(validateGifMediaUrl('https://169.254.169.254/latest/meta-data/'), null);
+  assert.equal(validateGifMediaUrl('https://evil.example/a.gif'), null);
+
+  // 3b. Vault persists built-in /chat-gifs/*.svg and KLIPY GIFs cleanly while rejecting untrusted paths.
+  const store = createSharedMemoryStore();
+  const adapter = new MemoryVaultAdapter(store, 'Poste GIF');
+  const modules = { crypto: vaultCrypto, qr: { encodeQrPayload: () => '' } };
+  const { vault } = await PharmacyVault.create({
+    adapter,
+    pharmacy: { name: 'Pharmacie GIF' },
+    passphrase: 'TestPass1234!GifPack',
+    iterations: 310_000,
+    modules,
+    deviceId: 'ws-gif-a',
+    idleTimeoutMs: 0,
+  });
+  const builtInSent = await vault.dispatch('pharmacy-chat-message-add', {
+    tabId: 'lab-general',
+    senderName: 'Marie',
+    text: '',
+    gif: { id: 'builtin-bravo', title: 'Bravo !', url: '/chat-gifs/bravo.svg', provider: 'builtin', width: 240, height: 180 },
+  });
+  assert.equal(builtInSent.ok, true);
+  assert.equal(builtInSent.message.gif?.url, '/chat-gifs/bravo.svg');
+  assert.equal(builtInSent.message.gif?.provider, 'builtin');
+  const klipySent = await vault.dispatch('pharmacy-chat-message-add', {
+    tabId: 'lab-general',
+    senderName: 'Marie',
+    text: 'Pause',
+    gif: { id: 'k1', title: 'Coffee', url: klipyJson.items[0].url, provider: 'klipy' },
+  });
+  assert.equal(klipySent.ok, true);
+  assert.equal(klipySent.message.gif?.provider, 'klipy');
+  const badPathSent = await vault.dispatch('pharmacy-chat-message-add', {
+    tabId: 'lab-general',
+    senderName: 'Marie',
+    text: 'Test',
+    gif: { id: 'bad', title: 'Bad', url: '/chat-gifs/../secret.svg', provider: 'builtin' },
+  });
+  assert.equal(badPathSent.ok, true);
+  assert.equal(badPathSent.message.gif ?? null, null);
+
+  // 3c. Sovereign Oracle VPS web-server mounts /api/chat/gif.
+  const webServerSrc = await fs.readFile(path.resolve('deploy/oracle-vps/web-server.mjs'), 'utf8');
+  assert.match(webServerSrc, /pathname === '\/api\/chat\/gif'/);
+
+  const ssrfRes = await onRequest({
+    request: new Request('https://pharmasoins.ca/api/chat/gif?media=https%3A%2F%2Fevil.example%2Fa.gif'),
+    env: {},
+  });
+  assert.equal(ssrfRes.status, 400);
+
+  const mediaOk = await onRequest({
+    request: new Request('https://pharmasoins.ca/api/chat/gif?media=https%3A%2F%2Fmedia.giphy.com%2Fmedia%2Fg1%2F200w.gif'),
+    env: {},
+    fetchImpl: async () => new Response(new Uint8Array([71, 73, 70, 56, 57, 97]), {
+      status: 200,
+      headers: { 'content-type': 'image/gif', 'content-length': '6' },
+    }),
+  });
+  assert.equal(mediaOk.status, 200);
+  assert.equal(mediaOk.headers.get('content-type'), 'image/gif');
+  assert.equal(mediaOk.headers.get('cross-origin-resource-policy'), 'same-origin');
+
+  // 4. Rejects cross-origin header and non-GET method.
+  const crossOrigin = await onRequest({
+    request: new Request('https://pharmasoins.ca/api/chat/gif?q=ok', {
+      headers: { origin: 'https://evil.example' },
+    }),
+    env: {},
+  });
+  assert.equal(crossOrigin.status, 403);
+  const badMethod = await onRequest({
+    request: new Request('https://pharmasoins.ca/api/chat/gif', { method: 'POST' }),
+    env: {},
+  });
+  assert.equal(badMethod.status, 405);
+});

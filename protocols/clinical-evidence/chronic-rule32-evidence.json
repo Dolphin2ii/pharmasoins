@@ -24,6 +24,7 @@
     "sourceAuthority": "Europe PMC / PubMed (NLM) open-access guideline and trial records",
     "sourceUrls": [
       "https://pubmed.ncbi.nlm.nih.gov/38711351/",
+      "https://doi.org/10.1016/j.cjca.2025.07.027",
       "https://pubmed.ncbi.nlm.nih.gov/33827756/",
       "https://pubmed.ncbi.nlm.nih.gov/38104631/",
       "https://pubmed.ncbi.nlm.nih.gov/38490803/",
@@ -684,21 +685,25 @@
       "sourceType": "guideline-summary",
       "clinicalScope": "chronic-condition",
       "title": {
-        "fr": "Insuffisance cardiaque à fraction d’éjection préservée ou modérément réduite — Cibler la congestion et les comorbidités",
-        "en": "Heart Failure With Preserved or Mildly Reduced Ejection Fraction — Targeting Congestion and Comorbidities"
+        "fr": "Insuffisance cardiaque à FEVG non réduite (ICFEnr > 40 % : ICFEp / ICFEfm) — iSGLT2, ARM et congestion (CCS/CHFS 2025)",
+        "en": "Heart Failure With Nonreduced Ejection Fraction (HFnrEF > 40%: HFpEF / HFmrEF) — SGLT2i, MRAs, and Congestion (CCS/CHFS 2025)"
       },
       "summary": {
-        "fr": "Dans l’insuffisance cardiaque à fraction d’éjection préservée ou modérément réduite, aucun médicament n’a démontré la même ampleur de bénéfice que dans la forme à fraction réduite, mais un inhibiteur de SGLT2 réduit les hospitalisations et la décongestion reste la priorité symptomatique. Le diurétique de l’anse se titre à la dose minimale efficace selon les symptômes, le poids et la pression artérielle. Le contrôle de l’hypertension, de la fibrillation auriculaire, de la maladie rénale, de l’obésité et de l’apnée du sommeil fait partie intégrante de la prise en charge.",
-        "en": "In heart failure with preserved or mildly reduced ejection fraction, no drug has shown the same magnitude of benefit as in the reduced form, but an SGLT2 inhibitor reduces hospitalizations and decongestion remains the symptomatic priority. Loop diuretic dosing is titrated to the lowest effective dose based on symptoms, weight, and blood pressure. Managing hypertension, atrial fibrillation, kidney disease, obesity, and sleep apnea is integral to care."
+        "fr": "La mise à jour CCS/CHFS 2025 sur l’insuffisance cardiaque à fraction d’éjection non réduite (ICFEnr, FEVG > 40 %, incluant ICFEfm et ICFEp) émet des recommandations fortes (données de haute qualité) pour les inhibiteurs de SGLT2 ET les antagonistes des récepteurs minéralocorticoïdes (ARM stéroïdiens ou finérénone non stéroïdien) afin de réduire les hospitalisations pour IC, en complément des diurétiques de l’anse pour la décongestion. Contrôler la créatinine sérique et le potassium dans la semaine suivant l’amorce ou tout changement de dose d’ARM (puis aux 3 mois / individualisé). La prise en charge des comorbidités (HTA, FA, MRC, obésité, apnée du sommeil) demeure essentielle.",
+        "en": "The CCS/CHFS 2025 Guideline Update for Heart Failure With Nonreduced Ejection Fraction (HFnrEF, LVEF > 40%, encompassing HFmrEF and HFpEF) issues Strong Recommendations (High-Quality Evidence) for BOTH SGLT2 inhibitors AND mineralocorticoid receptor antagonists (steroidal MRAs or non-steroidal finerenone) to reduce HF hospitalization, alongside loop diuretics for congestion. Check serum creatinine and potassium within 1 week of MRA initiation or dose change (then every 3 months or individualized once stable). Comorbidity control (hypertension, AF, CKD, obesity, sleep apnea) remains integral."
       },
       "clinicalTakeaways": [
         {
-          "fr": "Un inhibiteur de SGLT2 est l’ajout médicamenteux le mieux appuyé dans cette population, indépendamment du diabète.",
-          "en": "An SGLT2 inhibitor is the best-supported medication addition in this population, independent of diabetes."
+          "fr": "CCS/CHFS 2025 (FEVG > 40 %) : recommandations fortes (haute qualité) pour un iSGLT2 ET un ARM (spironolactone/éplérénone ou finérénone non stéroïdien) afin de réduire les hospitalisations IC.",
+          "en": "CCS/CHFS 2025 (LVEF > 40%): Strong Recommendations (High-Quality Evidence) for both an SGLT2i AND an MRA (steroidal or non-steroidal finerenone) to reduce HF hospitalization."
         },
         {
-          "fr": "Ajuster le diurétique selon les symptômes et le poids, en surveillant créatinine, sodium et potassium.",
-          "en": "Adjust the diuretic to symptoms and weight while monitoring creatinine, sodium, and potassium."
+          "fr": "Surveillance ARM : contrôler créatinine sérique et potassium dans la semaine (<= 1 semaine) après l’amorce ou un changement de dose, puis aux 3 mois / individualisé une fois stable.",
+          "en": "MRA monitoring: check serum creatinine and potassium within 1 week of initiation or dose change, then every 3 months / individualized once stable."
+        },
+        {
+          "fr": "Ajuster le diurétique de l’anse à la dose minimale efficace selon les symptômes et le poids sec, en surveillant créatinine, sodium et potassium.",
+          "en": "Titrate loop diuretics to the lowest effective dose by symptoms and dry weight while monitoring creatinine, sodium, and potassium."
         },
         {
           "fr": "Une dyspnée de repos, une orthopnée marquée ou une désaturation impose une évaluation urgente (911 si détresse).",
@@ -707,15 +712,22 @@
       ],
       "conditions": [
         "heart-failure",
-        "preserved-ejection-fraction"
+        "preserved-ejection-fraction",
+        "hfnref",
+        "hfpef",
+        "hfmref",
+        "icfep"
       ],
       "medications": [
         "dapagliflozin",
         "empagliflozin",
         "furosemide",
-        "spironolactone"
+        "spironolactone",
+        "eplerenone",
+        "finerenone"
       ],
       "relatedProtocolIds": [
+        "chronic-insuffisance-cardiaque",
         "chronic-hypertension-arterielle",
         "chronic-diabete-type-2"
       ],
@@ -724,11 +736,21 @@
         "ajustement-therapie",
         "laboratoire-prescription-analyse"
       ],
-      "publishedDate": "2023-05-09",
-      "retrievedAt": "2026-12-09",
+      "publishedDate": "2025-10-01",
+      "retrievedAt": "2026-12-30",
+      "verifiedCurrentAt": "2026-12-30",
+      "officialUpdateStatus": "active-latest-edition",
       "ttlDays": 365,
       "licence": "Bibliographic citation only; publisher terms apply",
       "citations": [
+        {
+          "id": "ccs-chfs-2025-hfnref",
+          "authority": "Canadian Cardiovascular Society / Canadian Heart Failure Society",
+          "title": "CCS/CHFS 2025 Guideline Update for Pharmacologic Management of Heart Failure With Nonreduced Ejection Fraction (LVEF > 40%) (Can J Cardiol 2025;41:1857–1874).",
+          "url": "https://doi.org/10.1016/j.cjca.2025.07.027",
+          "publishedDate": "2025-10-01",
+          "doi": "10.1016/j.cjca.2025.07.027"
+        },
         {
           "id": "ccs-chfs-2023",
           "authority": "Canadian Cardiovascular Society / Canadian Heart Failure Society",

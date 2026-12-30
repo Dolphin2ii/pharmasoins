@@ -9,7 +9,9 @@
   "category": "minor-ailment-pl67",
   "clinicalDomains": ["infectiologie", "orl", "pediatrie"],
   "verificationStatus": "community-proposed",
-  "effectiveDate": "2026-12-07",
+  "effectiveDate": "2026-12-30",
+  "verifiedCurrentAt": "2026-12-30",
+  "officialUpdateStatus": "active-latest-edition",
   "summary": {
     "fr": "Démarche clinique structurée pour trier les maux de gorge aigus, calculer le score de Centor modifié, décider de l’indication d’un test de détection rapide du streptocoque du groupe A (SGA) et encadrer l’antibiothérapie ou les soins de soutien selon le cadre québécois du projet de loi 67.",
     "en": "Structured clinical pathway for triaging acute sore throat, scoring modified Centor probability, determining Group A Streptococcus (GAS) rapid antigen testing, and guiding targeted antibiotic or supportive care under Québec Bill 67."
@@ -28,9 +30,9 @@
   },
   "provenance": {
     "curationMode": "automatically curated; not human verified",
-    "cleanRoomBasis": "Authored clean-room from INESSS PHAR-amygdalite GUO, INESSS 2025 penicillin allergy tool, CPS GAS pharyngitis guidance, Québec daycare infection guide, and OPQ PL 67 framework.",
+    "cleanRoomBasis": "Authored clean-room from INESSS Pharyngite-amygdalite GUO, INESSS PMN #888054 (June 2025), INESSS 2025 penicillin allergy tool, CPS GAS pharyngitis guidance, Québec daycare infection guide, and OPQ PL 67 framework.",
     "humanVerification": "unverified",
-    "lastReviewedAt": "2026-12-07"
+    "lastReviewedAt": "2026-12-30"
   },
   "regulatoryEligibility": {
     "framework": "PL67",
@@ -62,6 +64,14 @@
           "en": "Absence of anatomic or recent ENT surgical contraindication to pharyngeal swabbing."
         },
         "citationRef": "opq-pl67"
+      },
+      {
+        "id": "in-person-physical-exam-if-history-ge-1",
+        "label": {
+          "fr": "Examen physique en personne requis (inspection des amygdales, palpation des ganglions cervicaux antérieurs et recherche de signes de scarlatine) dès que le sous-total à l'anamnèse (âge + fièvre > 38,0 °C + absence de toux) est >= 1 — ne jamais mettre par défaut à 0 des critères non examinés ni se fier uniquement à une téléconsultation vidéo/photo.",
+          "en": "In-person physical exam required (tonsillar inspection, anterior cervical node palpation, and scarlet fever screening) whenever the history-only subtotal (age + fever > 38.0 °C + absence of cough) is >= 1 — never default unexamined items to 0 or rely solely on video/photo telemedicine."
+        },
+        "citationRef": "inesss-pmn-888054-pharyngite-2025"
       }
     ],
     "legalExclusions": [
@@ -102,8 +112,8 @@
     ],
     "physicianCommunicationRequired": true,
     "regulatoryNotes": {
-      "fr": "Les activités élargies des décrets 1340-2026 et 1341-2026 entrent en vigueur le 2026-12-09; la couverture des tests rapides et la facturation suivent les modalités RAMQ/AQPP en vigueur.",
-      "en": "Expanded activities under Decrees 1340-2026 and 1341-2026 take effect 2026-12-09; rapid test coverage and billing follow active RAMQ/AQPP rules."
+      "fr": "Les activités élargies des décrets 1340-2026 et 1341-2026 entrent en vigueur le 2026-12-09. PMN INESSS n° 888054 (juin 2025) : en communauté autochtone sans accès au test de détection, un traitement empirique peut être envisagé si Centor >= 3 selon le protocole applicable; la pénicilline V demeure le 1er choix (amoxicilline en suspension si l'enfant ne peut avaler les comprimés).",
+      "en": "Expanded activities under Decrees 1340-2026 and 1341-2026 take effect 2026-12-09. INESSS PMN #888054 (June 2025): in an Indigenous community without access to diagnostic testing, empiric therapy may be considered if Modified Centor >= 3 per protocol; penicillin V remains first-line (amoxicillin suspension if a child cannot swallow tablets)."
     }
   },
   "citations": [
@@ -115,11 +125,19 @@
       "publishedDate": "2016-03-01"
     },
     {
+      "id": "inesss-pmn-888054-pharyngite-2025",
+      "authority": "INESSS",
+      "title": "Protocole médical national n° 888054 — Initier une mesure diagnostique et thérapeutique chez une personne qui présente des signes et symptômes d'une pharyngite-amygdalite bactérienne (juin 2025)",
+      "url": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Ordonnances_collectives/Pharyngite-amygdalite/Symptomes_pharyngite_amygdalite_PMN_INESSS.pdf",
+      "urlEn": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Ordonnances_collectives/Pharyngite-amygdalite/Symptomes_pharyngite_amygdalite_PMN_eng_INESSS.pdf",
+      "publishedDate": "2025-06-01"
+    },
+    {
       "id": "inesss-pen-allergy",
       "authority": "INESSS",
       "title": "Allergie présumée aux pénicillines — Évaluer les risques et optimiser l’usage des bêta-lactamines",
       "url": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Rapports/Medicaments/Outil_allergies_penicillines_vfinale.pdf",
-      "publishedDate": "2025-11-01"
+      "publishedDate": "2025-10-02"
     },
     {
       "id": "cps-gas-2021",
@@ -219,6 +237,30 @@
       "label": { "fr": "Contact étroit au cours des 14 derniers jours avec un cas confirmé de pharyngite SGA ?", "en": "Close contact within past 14 days with confirmed GAS pharyngitis?" }
     },
     {
+      "id": "exam_incomplete_remote",
+      "type": "boolean",
+      "label": {
+        "fr": "Évaluation à distance sans examen physique en personne (amygdales, ganglions cervicaux antérieurs ou scarlatine non examinés) ?",
+        "en": "Remote evaluation without in-person physical exam (tonsils, anterior cervical nodes, or scarlet fever signs not examined)?"
+      }
+    },
+    {
+      "id": "scarlet_fever_signs",
+      "type": "boolean",
+      "label": {
+        "fr": "Signes évocateurs de scarlatine (éruption granulaire papier sablé au tronc, signe de Pastia, langue framboisée) ?",
+        "en": "Signs suggestive of scarlet fever (sandpaper trunk rash, Pastia's sign, strawberry/raspberry tongue)?"
+      }
+    },
+    {
+      "id": "pregnant_or_post_test_high_risk",
+      "type": "boolean",
+      "label": {
+        "fr": "Grossesse en cours (ou test négatif chez femme enceinte, personne greffée/immunodéprimée ou scarlatine) ?",
+        "en": "Currently pregnant (or negative GAS test in a pregnant, transplant/immunosuppressed, or scarlet-fever patient)?"
+      }
+    },
+    {
       "id": "rapid_strep_result",
       "type": "single-select",
       "label": { "fr": "Résultat du test de détection rapide SGA", "en": "Rapid GAS antigen test result" },
@@ -299,6 +341,26 @@
       },
       "when": { "questionId": "high_arf_risk_or_immune", "equals": true },
       "citationRef": "inesss-pharyngite"
+    },
+    {
+      "code": "scarlet-fever-swab-override",
+      "severity": "pharmacist-caution",
+      "label": {
+        "fr": "Signes évocateurs de scarlatine (éruption granulaire papier sablé au tronc, signe de Pastia, langue framboisée) — prélèvement de gorge requis quel que soit le score de Centor; si test négatif, consultation médicale obligatoire (PMN 888054).",
+        "en": "Signs suggestive of scarlet fever (sandpaper-like granular trunk rash, Pastia's sign, strawberry/raspberry tongue) — throat swab required regardless of Centor score; if test is negative, mandatory medical consultation (PMN 888054)."
+      },
+      "when": { "questionId": "scarlet_fever_signs", "equals": true },
+      "citationRef": "inesss-pmn-888054-pharyngite-2025"
+    },
+    {
+      "code": "pregnancy-or-immunosuppressed-mandatory-md",
+      "severity": "refer-md-72h",
+      "label": {
+        "fr": "Grossesse avec Centor <= 2, OU test négatif chez une femme enceinte, une personne greffée/immunodéprimée ou présentant des signes de scarlatine — consultation médicale obligatoire (INESSS PMN 888054 §5).",
+        "en": "Pregnancy with Centor <= 2, OR negative GAS test in a pregnant, transplant/immunosuppressed, or scarlet-fever patient — mandatory medical consultation (INESSS PMN 888054 §5)."
+      },
+      "when": { "questionId": "pregnant_or_post_test_high_risk", "equals": true },
+      "citationRef": "inesss-pmn-888054-pharyngite-2025"
     }
   ],
   "clinicalCalculators": [
@@ -309,8 +371,8 @@
         "en": "Modified Centor (McIsaac) Score"
       },
       "description": {
-        "fr": "Estime la probabilité clinique d’infection à streptocoque du groupe A pour guider l’indication du test rapide.",
-        "en": "Estimates clinical likelihood of Group A Streptococcal pharyngitis to guide rapid antigen testing."
+        "fr": "Estime la probabilité clinique d’infection à streptocoque du groupe A pour guider l’indication du test rapide. En téléconsultation, ne jamais mettre par défaut à 0 des critères d’examen physique non évalués (amygdales, ganglions) lorsque le sous-total anamnestique est >= 1 (PMN 888054).",
+        "en": "Estimates clinical likelihood of Group A Streptococcal pharyngitis to guide rapid antigen testing. During remote intake, never default unexamined physical criteria (tonsils, anterior cervical nodes) to 0 when the history subtotal is >= 1 (PMN 888054)."
       },
       "citationRef": "inesss-pharyngite",
       "items": [
@@ -425,6 +487,23 @@
       "citationRef": "inesss-pharyngite"
     },
     {
+      "id": "scarlet-fever-swab-override",
+      "priority": 38,
+      "outcome": "test-then-treat",
+      "label": { "fr": "Signes de scarlatine — examen en personne et prélèvement SGA requis quel que soit le score de Centor", "en": "Scarlet fever signs — in-person exam and throat swab required regardless of Centor score" },
+      "rationale": {
+        "fr": "Selon le PMN INESSS n° 888054 (§1.1-2), les signes évocateurs de scarlatine imposent un prélèvement pharyngé indépendamment du score de Centor; si négatif, consultation médicale obligatoire.",
+        "en": "Per INESSS PMN #888054 (§1.1-2), scarlet fever signs mandate throat swabbing regardless of Centor score; a negative test requires mandatory medical consultation."
+      },
+      "when": {
+        "all": [
+          { "questionId": "scarlet_fever_signs", "equals": true },
+          { "questionId": "rapid_strep_result", "equals": "not-done" }
+        ]
+      },
+      "citationRef": "inesss-pmn-888054-pharyngite-2025"
+    },
+    {
       "id": "pediatric-negative-culture",
       "priority": 40,
       "outcome": "refer-md-72h",
@@ -441,6 +520,48 @@
         ]
       },
       "citationRef": "cps-gas-2021"
+    },
+    {
+      "id": "pregnant-or-scarlet-negative-md",
+      "priority": 45,
+      "outcome": "refer-md-72h",
+      "label": { "fr": "Consultation médicale obligatoire — grossesse (Centor <= 2) ou test négatif à haut risque (PMN 888054 §5)", "en": "Mandatory medical consultation — pregnancy (Centor <= 2) or high-risk negative test (PMN 888054 §5)" },
+      "rationale": {
+        "fr": "Le PMN INESSS n° 888054 (§5) exige une consultation médicale pour toute femme enceinte avec Centor <= 2 ou en cas de test négatif chez une patiente enceinte, greffée/immunodéprimée ou avec scarlatine.",
+        "en": "INESSS PMN #888054 (§5) requires medical consultation for pregnant patients with Modified Centor <= 2 or following a negative test in pregnant, transplant/immunosuppressed, or scarlet-fever patients."
+      },
+      "when": {
+        "all": [{ "questionId": "pregnant_or_post_test_high_risk", "equals": true }],
+        "any": [
+          { "calculatorId": "modified-centor-mcisaac", "lte": 2 },
+          { "questionId": "rapid_strep_result", "equals": "negative" }
+        ]
+      },
+      "citationRef": "inesss-pmn-888054-pharyngite-2025"
+    },
+    {
+      "id": "in-person-physical-exam-required",
+      "priority": 48,
+      "outcome": "test-then-treat",
+      "label": {
+        "fr": "Examen physique en personne requis avant d'écarter un score de Centor >= 3",
+        "en": "In-person physical exam required before ruling out Modified Centor >= 3"
+      },
+      "rationale": {
+        "fr": "Sous-total anamnestique >= 1 (incluant tout enfant de 3 à 14 ans) ou contact SGA : les deux critères d'examen physique ajoutent jusqu'à +2 points et ne peuvent être évalués de façon fiable à distance.",
+        "en": "History subtotal >= 1 (including all children 3–14 y) or GAS contact: physical exam items add up to +2 points and cannot be reliably assessed remotely."
+      },
+      "when": {
+        "all": [
+          { "questionId": "exam_incomplete_remote", "equals": true },
+          { "questionId": "rapid_strep_result", "equals": "not-done" }
+        ],
+        "any": [
+          { "calculatorId": "modified-centor-mcisaac", "gte": 1 },
+          { "questionId": "close_gas_contact_14d", "equals": true }
+        ]
+      },
+      "citationRef": "inesss-pmn-888054-pharyngite-2025"
     },
     {
       "id": "perform-rapid-test",

@@ -14,17 +14,15 @@ const PROV_PRIMARY = 'http://www.w3.org/ns/prov#hadPrimarySource';
 
 const VALID_TASKS = new Set(['analyze', 'evaluation', 'intervention', 'documentation', 'followup', 'followup-soap']);
 
+const SCAR_HISTORY_RE = /\b(?:sjs|ten|dress|agep|peag|stevens?-?johnson|necrolyse|epidermolyse|scar|desquamation|syndrome\s+de\s+lyell)\b/i;
+const BETA_LACTAM_ALLERGY_RE = /\b(?:penicill?in|amoxicill?in|ampicill?in|cloxacill?in|piperacill?in|clavulin|beta-?lactam|cephalospor|cefalex|cephalex|cefadrox|cefprozil|cefaclor|cefurox|cefixim|ceftriax|cefazolin)/i;
+const PENICILLIN_ALLERGY_RE = /\b(?:penicill?in|amoxicill?in|ampicill?in|cloxacill?in|piperacill?in|clavulin)/i;
+const PENICILLIN_DRUG_RE = /\b(?:penicill?in|amoxicill?in|ampicill?in|cloxacill?in|piperacill?in|clavulin|amox-?clav)/i;
+const SHARED_R1_CEPH_RE = /\b(?:cefalex|cephalex|cefadrox|cefprozil|cefaclor)/i;
+const DISSIMILAR_R1_CEPH_RE = /\b(?:cefurox|cefixim|ceftriax|cefazolin)/i;
+const ANY_BETA_LACTAM_DRUG_RE = /\b(?:penicill?in|amoxicill?in|ampicill?in|cloxacill?in|piperacill?in|clavulin|amox-?clav|cefalex|cephalex|cefadrox|cefprozil|cefaclor|cefurox|cefixim|ceftriax|cefazolin|cephalospor|meropenem|ertapenem|imipenem)/i;
+
 const ALLERGY_CROSS_REACTIVITY_RULES = Object.freeze([
-  {
-    id: 'beta-lactam-penicillin',
-    allergyRe: /\b(?:penicill?in|amoxicill?in|ampicill?in|cloxacill?in|piperacill?in|clavulin|beta-?lactam)/i,
-    directDrugRe: /\b(?:penicill?in|amoxicill?in|ampicill?in|cloxacill?in|piperacill?in|clavulin|amox-?clav)/i,
-    crossDrugRe: /\b(?:cefalex|cephalex|cefadrox|cefprozil|cefurox|cefixim|ceftriax|cefazolin|cephalospor)/i,
-    directWarningFr: 'Allergie pénicilline déclarée : éviter toute pénicilline (amoxicilline, clavulin, pénicilline V) — confirmer type/gravité (anaphylaxie vs rash) au DSQ.',
-    directWarningEn: 'Reported penicillin allergy: avoid all penicillins (amoxicillin, amox-clav, penicillin V) — confirm reaction type/severity in profile/DSQ.',
-    crossWarningFr: 'Allergie pénicilline déclarée + céphalosporine envisagée : vérifier réactivité croisée chaîne latérale R1 et gravité de la réaction initiale.',
-    crossWarningEn: 'Reported penicillin allergy with cephalosporin mentioned: verify R1 side-chain cross-reactivity and severity of index reaction.',
-  },
   {
     id: 'sulfonamide-antibiotic',
     allergyRe: /\b(?:sulfa(?:mid|methox|diaz|salaz)?|bactrim|septra|tmp-?smx|cotrimoxazole)/i,
@@ -74,7 +72,7 @@ const ALLERGY_CROSS_REACTIVITY_RULES = Object.freeze([
 ]);
 
 /**
- * Deterministic local allergy & cross-reactivity screener.
+ * Deterministic local allergy & cross-reactivity screener (INESSS 2025 R1 side-chain beta-lactam logic).
  * Fixes the silent gap where semantic_clinical_search returns `allergiesScreeningPerformed: false`.
  */
 export function screenAllergiesLocally({ allergies = [], medications = [], query = '', language = 'fr' } = {}) {
@@ -89,6 +87,7 @@ export function screenAllergiesLocally({ allergies = [], medications = [], query
       allergiesScreeningPerformed: true,
       providedAllergies: [],
       alerts: [],
+      lowRiskNotes: [],
       note: isEn
         ? 'No patient allergies provided — verify allergy status and reaction history in the pharmacy profile/DSQ before dispensing.'
         : 'Aucune allergie patient fournie — confirmer le statut allergique et le type de réaction au dossier pharmacie / DSQ avant remise.',
@@ -102,6 +101,54 @@ export function screenAllergiesLocally({ allergies = [], medications = [], query
   ].filter(Boolean).join(' '));
 
   const alerts = [];
+  const lowRiskNotes = [];
+
+  // INESSS 2025 Beta-Lactam R1 Side-Chain & SCAR Logic
+  if (BETA_LACTAM_ALLERGY_RE.test(allergyBlob) && ANY_BETA_LACTAM_DRUG_RE.test(clinicalBlob)) {
+    const hasScar = SCAR_HISTORY_RE.test(allergyBlob);
+    if (hasScar) {
+      alerts.push({
+        ruleId: 'beta-lactam-scar',
+        severity: 'high',
+        kind: 'scar-avoid-all',
+        message: isEn
+          ? 'Severe cutaneous adverse reaction (SCAR: SJS/TEN/DRESS/AGEP) to beta-lactam reported — ABSOLUTE avoidance of ALL beta-lactams (INESSS 2025).'
+          : 'Réaction cutanée grave (SCAR : SJS/TEN/DRESS/PEAG) aux bêta-lactamines déclarée — évitement ABSOLU de TOUTES les bêta-lactamines (INESSS 2025).',
+      });
+    } else if (PENICILLIN_ALLERGY_RE.test(allergyBlob)) {
+      if (PENICILLIN_DRUG_RE.test(clinicalBlob)) {
+        alerts.push({
+          ruleId: 'beta-lactam-penicillin',
+          severity: 'high',
+          kind: 'direct-class-match',
+          message: isEn
+            ? 'Reported penicillin allergy: avoid penicillins (amoxicillin, amox-clav, penicillin V) until reaction phenotype/severity is verified (INESSS 2025).'
+            : 'Allergie pénicilline déclarée : éviter les pénicillines (amoxicilline, clavulin, pénicilline V) jusqu’à vérification du phénotype/gravité (INESSS 2025).',
+        });
+      }
+      if (SHARED_R1_CEPH_RE.test(clinicalBlob)) {
+        alerts.push({
+          ruleId: 'beta-lactam-shared-r1',
+          severity: 'high',
+          kind: 'shared-r1-cross-reactivity',
+          message: isEn
+            ? 'Shared R1 side-chain cross-reactivity (INESSS 2025): aminopenicillin/penicillin allergy with cephalexin/cefadroxil/cefprozil/cefaclor — avoid if severe/immediate IgE reaction; verify index reaction.'
+            : 'Réactivité croisée chaîne latérale R1 similaire (INESSS 2025) : allergie pénicilline/aminopénicilline avec céfalexine/céfadroxil/céfprozil/céfaclor — éviter si réaction IgE immédiate/sévère ; confirmer au DSQ.',
+        });
+      }
+      if (DISSIMILAR_R1_CEPH_RE.test(clinicalBlob) && !PENICILLIN_DRUG_RE.test(clinicalBlob) && !SHARED_R1_CEPH_RE.test(clinicalBlob)) {
+        lowRiskNotes.push({
+          ruleId: 'beta-lactam-dissimilar-r1',
+          severity: 'info',
+          kind: 'dissimilar-r1-low-risk',
+          message: isEn
+            ? 'INESSS 2025 R1 side-chain note: cefuroxime/cefixime/ceftriaxone/cefazolin have dissimilar R1 side chains from penicillins (negligible IgE cross-reactivity); confirm absence of SCAR (SJS/TEN/DRESS/AGEP).'
+            : 'Note INESSS 2025 chaîne latérale R1 : céfuroxime/céfixime/ceftriaxone/céfazoline ont une chaîne R1 différente des pénicillines (réactivité croisée IgE négligeable) ; confirmer l’absence de SCAR (SJS/TEN/DRESS/PEAG).',
+        });
+      }
+    }
+  }
+
   for (const rule of ALLERGY_CROSS_REACTIVITY_RULES) {
     if (!rule.allergyRe.test(allergyBlob)) continue;
     if (rule.directDrugRe && rule.directDrugRe.test(clinicalBlob)) {
@@ -126,13 +173,16 @@ export function screenAllergiesLocally({ allergies = [], medications = [], query
     allergiesScreeningPerformed: true,
     providedAllergies: cleanAllergies.slice(0, 6),
     alerts,
+    lowRiskNotes,
     note: alerts.length
       ? (isEn
         ? `${alerts.length} local allergy/cross-reactivity alert(s) flagged — confirm index reaction in pharmacy profile/DSQ.`
         : `${alerts.length} alerte(s) locale(s) d’allergie/réactivité croisée détectée(s) — confirmer la réaction initiale au dossier / DSQ.`)
-      : (isEn
-        ? 'Provided allergies checked locally against listed medications with no direct class collision; still verify complete DSQ profile.'
-        : 'Allergies déclarées vérifiées localement sans collision directe détectée ; confirmer néanmoins le profil complet au DSQ.'),
+      : (lowRiskNotes.length
+        ? lowRiskNotes[0].message
+        : (isEn
+          ? 'Provided allergies checked locally against listed medications with no high-risk collision; still verify complete DSQ profile.'
+          : 'Allergies déclarées vérifiées localement sans collision à haut risque détectée ; confirmer néanmoins le profil complet au DSQ.')),
   };
 }
 
@@ -1508,6 +1558,7 @@ function buildMcpTraceAllowlist(data, citations = []) {
   }
   for (const lr of data?.matchedLabRequisitions || []) {
     if (lr?.formNumber) labCodes.add(String(lr.formNumber).toUpperCase());
+    for (const fn of lr?.formNumbers || []) labCodes.add(String(fn).toUpperCase());
     for (const lc of lr?.labCodes || []) labCodes.add(String(lc).toUpperCase());
     harvestCites(lr?.citations);
   }
@@ -1535,7 +1586,16 @@ function buildMcpTraceAllowlist(data, citations = []) {
 }
 
 function finalizeKnowledgeResult(data, { transport, graphId, language, allergyScreening = null, sourceHealthWarnings = [] }) {
-  const matchedProtocols = Array.isArray(data?.matchedProtocols) ? data.matchedProtocols : [];
+  const rawMatchedProtocols = Array.isArray(data?.matchedProtocols) ? data.matchedProtocols : [];
+  const rawMatchedSafetyAlerts = Array.isArray(data?.matchedSafetyAlerts) ? data.matchedSafetyAlerts : [];
+  const hasLexicalProtocol = rawMatchedProtocols.some((p) => !Array.isArray(p?.matchedTerms) || p.matchedTerms.length > 0);
+  const hasDirectSafetyHit = rawMatchedSafetyAlerts.length > 0;
+  // Defense-in-depth: drop zero-term vector-only protocol noise when a direct safety alert or lexical protocol matched.
+  const matchedProtocols = rawMatchedProtocols.filter((p) => {
+    if (!Array.isArray(p?.matchedTerms) || p.matchedTerms.length > 0) return true;
+    const score = Number(p?.score || 0);
+    return score >= (hasDirectSafetyHit || hasLexicalProtocol ? 52 : 35);
+  });
   const matchedGuidelines = Array.isArray(data?.matchedGuidelines) ? data.matchedGuidelines : [];
   const matchedDecisionTrees = Array.isArray(data?.matchedDecisionTrees) ? data.matchedDecisionTrees : [];
   const matchedBillingActs = Array.isArray(data?.matchedBillingActs) ? data.matchedBillingActs : [];
@@ -1610,13 +1670,38 @@ function finalizeKnowledgeResult(data, { transport, graphId, language, allergySc
   const curationWarning = scrubString(data?.warning || '', 320) || DKG_CURATION_WARNING;
   const priorityRedFlags = [];
   const priorityLegalExclusions = [];
+  const seenRf = new Set();
+  const seenEx = new Set();
   for (const p of detailedPromptProtocols) {
     for (const rf of p.redFlags || []) {
-      if (priorityRedFlags.length < 6) priorityRedFlags.push(rf);
+      const k = `${rf.severity || ''}|${rf.label || ''}`.toLowerCase();
+      if (rf.label && !seenRf.has(k) && priorityRedFlags.length < 6) {
+        seenRf.add(k);
+        priorityRedFlags.push(rf);
+      }
     }
     for (const ex of p.regulatoryEligibility?.legalExclusions || []) {
-      if (priorityLegalExclusions.length < 5) priorityLegalExclusions.push(ex);
+      const k = String(ex).toLowerCase();
+      if (ex && !seenEx.has(k) && priorityLegalExclusions.length < 5) {
+        seenEx.add(k);
+        priorityLegalExclusions.push(ex);
+      }
     }
+  }
+  // Deduplicate: strip repeated redFlags/legalExclusions & verbose description from protocol objects once lifted to safetyPriority
+  if (priorityRedFlags.length || priorityLegalExclusions.length) {
+    detailedPromptProtocols = detailedPromptProtocols.map((p) => {
+      const next = { ...p };
+      if (priorityRedFlags.length && next.redFlags) delete next.redFlags;
+      if (priorityLegalExclusions.length && next.regulatoryEligibility?.legalExclusions) {
+        const { legalExclusions: _dropEx, ...restElig } = next.regulatoryEligibility;
+        next.regulatoryEligibility = restElig;
+      }
+      if (next.description && (next.therapeuticOptions?.length || next.decisionTree?.length)) {
+        delete next.description;
+      }
+      return next;
+    });
   }
   const hasSafetyPriority = Boolean(
     priorityRedFlags.length
@@ -1667,7 +1752,12 @@ function finalizeKnowledgeResult(data, { transport, graphId, language, allergySc
   });
 
   let promptBlock = buildPromptBlock();
-  const tooLarge = () => JSON.stringify(promptBlock).length > 4100;
+  // Trim redundant catalogReferences early when clinical protocols/guidelines already match (citations stay on result.citations).
+  if (compactCatalog.length > 0 && (detailedPromptProtocols.length > 0 || detailedPromptGuidelines.length > 0) && JSON.stringify(promptBlock).length > 2600) {
+    compactCatalog = [];
+    promptBlock = buildPromptBlock();
+  }
+  const tooLarge = () => JSON.stringify(promptBlock).length > 3600;
 
   if (tooLarge() && detailedPromptPracticeNotes.length > 1) {
     detailedPromptPracticeNotes = detailedPromptPracticeNotes.slice(0, 1);
@@ -1878,7 +1968,14 @@ function finalizeKnowledgeResult(data, { transport, graphId, language, allergySc
     promptBlock = buildPromptBlock();
   }
   if (tooLarge() && detailedPromptLabRequisitions.length > 0) {
-    detailedPromptLabRequisitions = [];
+    // Keep compact OPTiLAB form/code identifiers (both singular formNumber on tests and plural formNumbers on panels).
+    detailedPromptLabRequisitions = detailedPromptLabRequisitions.slice(0, 2).map((lr) => ({
+      id: lr.id,
+      ...(lr.formNumber ? { formNumber: lr.formNumber } : {}),
+      ...(Array.isArray(lr.formNumbers) && lr.formNumbers.length ? { formNumbers: lr.formNumbers.slice(0, 2) } : {}),
+      ...(lr.name ? { name: scrubString(lr.name, 70) } : {}),
+      ...(Array.isArray(lr.labCodes) && lr.labCodes.length ? { labCodes: lr.labCodes.slice(0, 4) } : {}),
+    }));
     promptBlock = buildPromptBlock();
   }
   if (tooLarge() && detailedPromptDrugInteractions.length > 0) {
@@ -2043,6 +2140,7 @@ function finalizeKnowledgeResult(data, { transport, graphId, language, allergySc
         entryType: lr.entryType || 'requisition-test',
         name: lr.title || lr.name || lr.id,
         ...(lr.formNumber ? { formNumber: lr.formNumber } : {}),
+        ...(Array.isArray(lr.formNumbers) && lr.formNumbers.length ? { formNumbers: lr.formNumbers.slice(0, 2) } : {}),
         ...(Array.isArray(lr.labCodes) && lr.labCodes.length ? { labCodes: lr.labCodes.slice(0, 6) } : {}),
       })),
     } : {}),

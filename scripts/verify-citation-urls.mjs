@@ -54,6 +54,7 @@ export function collectCitationUrls({ root = ROOT, includeCatalog = true } = {})
       for (const cit of proto.citations ?? []) {
         const citId = typeof cit?.id === 'string' && cit.id.trim() ? cit.id.trim() : 'citation';
         addCitationSource(byUrl, cit?.url, `protocol:${protoId}#${citId}`);
+        if (cit?.urlEn) addCitationSource(byUrl, cit.urlEn, `protocol:${protoId}#${citId}-en`);
       }
     }
   }
@@ -86,6 +87,7 @@ export function collectCitationUrls({ root = ROOT, includeCatalog = true } = {})
         for (const cit of item.citations ?? []) {
           const citId = typeof cit?.id === 'string' && cit.id.trim() ? cit.id.trim() : 'citation';
           addCitationSource(byUrl, cit?.url, `evidence:${packId}/${itemId}#${citId}`);
+          if (cit?.urlEn) addCitationSource(byUrl, cit.urlEn, `evidence:${packId}/${itemId}#${citId}-en`);
         }
       }
     }

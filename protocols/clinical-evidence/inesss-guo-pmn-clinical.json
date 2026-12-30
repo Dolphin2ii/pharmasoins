@@ -14,19 +14,20 @@
     "fr": "Outil de soutien documentaire assemblé automatiquement à partir de publications publiques de l'INESSS. Il ne constitue pas une validation clinique et doit être vérifié par un pharmacien avant toute utilisation. En cas d'urgence vitale, composez le 911. Pour un avis infirmier, composez le 811 (Info-Santé).",
     "en": "Documentary support assembled automatically from public INESSS publications. It is not a clinical validation and a pharmacist must verify it before any use. In a life-threatening emergency, call 911. For nurse advice, call 811 (Info-Santé)."
   },
-  "effectiveDate": "2026-12-09",
+  "effectiveDate": "2026-12-30",
   "verificationStatus": "community-proposed",
   "provenance": {
     "curationMode": "automatically curated; not human verified",
     "humanVerification": "unverified",
-    "cleanRoomBasis": "Facts distilled from public INESSS PDFs downloaded on 2026-12-09; French and English prose is original paraphrase, not copied text. Publication dates follow the day printed on each document, or the first day of the printed month when only a month appears; the Lyme protocol date comes from the PDF file metadata because the document shows no printed date.",
-    "lastReviewedAt": "2026-12-09",
+    "cleanRoomBasis": "Facts distilled from public INESSS PDFs verified through 2026-12-30 (including INESSS PMN #888054 June 2025 for pharyngitis); French and English prose is original paraphrase, not copied text. Publication dates follow the day printed on each document, or the first day of the printed month when only a month appears; verifiedCurrentAt marks editions confirmed still active on inesss.qc.ca.",
+    "lastReviewedAt": "2026-12-30",
     "sourceAuthority": "Institut national d’excellence en santé et en services sociaux (INESSS), Québec",
     "sourceUrls": [
       "https://www.inesss.qc.ca/fileadmin/doc/CDM/UsageOptimal/Guides-serieI/Guide-Otite-Enfant.pdf",
       "https://www.inesss.qc.ca/fileadmin/doc/CDM/UsageOptimal/Guides-serieI/Guide-Rhinosinusite-Adulte.pdf",
       "https://www.inesss.qc.ca/fileadmin/doc/CDM/UsageOptimal/Guides-serieI/Guide-Rhinosinusite-Enfant.pdf",
       "https://www.inesss.qc.ca/fileadmin/doc/CDM/UsageOptimal/Guides-serieI/Guide-PharyngiteAmygdalite.pdf",
+      "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Ordonnances_collectives/Pharyngite-amygdalite/Symptomes_pharyngite_amygdalite_PMN_INESSS.pdf",
       "https://www.inesss.qc.ca/fileadmin/doc/CDM/UsageOptimal/Guides-serieI/Guide_InfectionUrinaire.pdf",
       "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Outils/Guides_ITSS/Guide_ITSS-Chlamydia_gonorrhoeae.pdf",
       "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Outils/Guides_ITSS/Guide_ITSS-Syndromes.pdf",
@@ -81,6 +82,10 @@
         {
           "fr": "Référer sans délai un nourrisson de moins de 3 mois fébrile, une suspicion de mastoïdite ou de méningite, ou une altération de l'état général.",
           "en": "Refer promptly a febrile infant under 3 months, suspected mastoiditis or meningitis, or a child with systemic toxicity."
+        },
+        {
+          "fr": "Note d'inscription RAMQ (sept. 2026) : l'INESSS a recommandé l'inscription de suspensions otiques génériques ciprofloxacine/dexaméthasone (tube tympanostomie/otite externe); vérifier le statut actif à la Liste des médicaments RAMQ.",
+          "en": "RAMQ listing note (Sept 2026): INESSS recommended listing generic ciprofloxacin/dexamethasone otic suspension (tympanostomy tube/otitis externa); verify active status on the official RAMQ Liste des médicaments."
         }
       ],
       "conditions": [
@@ -101,6 +106,8 @@
         "probleme-sante-courant-evaluation"
       ],
       "publishedDate": "2017-09-01",
+      "verifiedCurrentAt": "2026-12-30",
+      "officialUpdateStatus": "active-latest-edition",
       "sourceQuote": null,
       "citations": [
         {
@@ -111,7 +118,7 @@
           "publishedDate": "2017-09-01"
         }
       ],
-      "retrievedAt": "2026-12-09",
+      "retrievedAt": "2026-12-30",
       "ttlDays": 365,
       "licence": "INESSS public document; non-commercial reproduction with source attribution"
     },
@@ -170,6 +177,8 @@
         "probleme-sante-courant-evaluation"
       ],
       "publishedDate": "2017-09-01",
+      "verifiedCurrentAt": "2026-12-30",
+      "officialUpdateStatus": "active-latest-edition",
       "sourceQuote": null,
       "citations": [
         {
@@ -180,7 +189,7 @@
           "publishedDate": "2017-09-01"
         }
       ],
-      "retrievedAt": "2026-12-09",
+      "retrievedAt": "2026-12-30",
       "ttlDays": 365,
       "licence": "INESSS public document; non-commercial reproduction with source attribution"
     },
@@ -235,6 +244,8 @@
         "probleme-sante-courant-evaluation"
       ],
       "publishedDate": "2017-09-01",
+      "verifiedCurrentAt": "2026-12-30",
+      "officialUpdateStatus": "active-latest-edition",
       "sourceQuote": null,
       "citations": [
         {
@@ -245,7 +256,7 @@
           "publishedDate": "2017-09-01"
         }
       ],
-      "retrievedAt": "2026-12-09",
+      "retrievedAt": "2026-12-30",
       "ttlDays": 365,
       "licence": "INESSS public document; non-commercial reproduction with source attribution"
     },
@@ -259,36 +270,37 @@
         "en": "Group A streptococcal pharyngitis: rapid testing and treatment"
       },
       "summary": {
-        "fr": "La majorité des pharyngites-amygdalites sont virales. Le streptocoque du groupe A explique 5 à 15 % des cas chez l'adulte et 20 à 30 % chez l'enfant; le score de Centor modifié aide à cibler le test rapide. Un score élevé ne confirme pas l'infection, la probabilité atteignant environ 50 % au mieux. Lorsque le test est positif, l'amoxicilline ou la pénicilline V sont privilégiées et l'antibiotique raccourcit les symptômes d'environ une journée.",
-        "en": "Most pharyngitis cases are viral. Group A streptococcus accounts for 5 to 15 % of adult cases and 20 to 30 % of paediatric cases; the modified Centor score helps target rapid testing. A high score does not confirm infection, with probability reaching about 50 % at best. When the test is positive, amoxicillin or penicillin V are preferred and antibiotics shorten symptoms by roughly one day."
+        "fr": "La majorité des pharyngites-amygdalites sont virales; le SGA explique 5 à 15 % des cas adultes et 20 à 30 % chez l'enfant. Le PMN INESSS n° 888054 (juin 2025) et le GUO encadrent le score de Centor modifié : un examen physique en personne (amygdales, ganglions cervicaux antérieurs, scarlatine) est requis dès que le sous-total anamnestique est >= 1 — ne jamais mettre à 0 des critères non examinés à distance. Des signes de scarlatine imposent un prélèvement quel que soit le Centor, et une consultation médicale est obligatoire en grossesse avec Centor <= 2 ou en cas de test négatif chez patiente enceinte, greffée/immunodéprimée ou avec scarlatine. La pénicilline V demeure le 1er choix (amoxicilline en suspension si l'enfant ne peut avaler les comprimés).",
+        "en": "Most pharyngitis cases are viral; GAS accounts for 5–15% of adult and 20–30% of pediatric cases. INESSS PMN #888054 (June 2025) and the GUO govern Modified Centor triage: an in-person physical exam (tonsils, anterior cervical nodes, scarlet fever check) is required whenever the history-only subtotal is >= 1 — never default unexamined items to 0 remotely. Scarlet fever signs mandate throat swabbing regardless of Centor score, and medical consultation is mandatory for pregnancy with Centor <= 2 or a negative test in pregnant, transplant/immunosuppressed, or scarlet-fever patients. Penicillin V remains first-line (amoxicillin suspension if a child cannot swallow tablets)."
       },
       "clinicalTakeaways": [
         {
-          "fr": "Score de Centor modifié de 0 à 2: ni test ni antibiotique, traitement symptomatique.",
-          "en": "Modified Centor score of 0 to 2: no test and no antibiotic, symptomatic care only."
+          "fr": "Examen physique en personne obligatoire dès sous-total anamnestique (âge + fièvre > 38 °C + absence de toux) >= 1 (incluant tout enfant de 3 à 14 ans) ou contact SGA : ne jamais mettre par défaut à 0 des signes non examinés ni trancher par vidéo/photo seule.",
+          "en": "In-person physical exam required whenever history subtotal (age + fever > 38 °C + no cough) is >= 1 (including all children 3–14 y) or with GAS contact: never default unexamined findings to 0 or decide by video/photo alone."
         },
         {
-          "fr": "Score de 3 à 5: test rapide de détection des antigènes du streptocoque du groupe A.",
-          "en": "Score of 3 to 5: rapid group A streptococcal antigen test."
+          "fr": "Score de Centor modifié <= 2 (après examen complet, ou sous-total anamnestique <= 0 sans scarlatine ni contact SGA) : ni test ni antibiotique, soins de soutien — sauf grossesse qui exige une consultation médicale (PMN 888054 §5).",
+          "en": "Modified Centor <= 2 (complete exam, or history subtotal <= 0 without scarlet fever/GAS contact): no test or antibiotic, supportive care — except pregnancy, which mandates medical consultation (PMN 888054 §5)."
         },
         {
-          "fr": "En cas de pharyngite virale, aucun antibiotique: la guérison est spontanée dans la grande majorité des cas.",
-          "en": "Viral pharyngitis needs no antibiotic: the great majority resolve spontaneously."
+          "fr": "Signes de scarlatine (éruption papier sablé au tronc, signe de Pastia, langue framboisée) : prélèvement de gorge requis quel que soit le Centor; si négatif (ou test négatif en grossesse ou greffe/immunosuppression), consultation médicale obligatoire.",
+          "en": "Scarlet fever signs (sandpaper trunk rash, Pastia's sign, strawberry tongue): throat swab mandatory regardless of Centor score; if negative (or negative test in pregnancy or transplant/immunosuppression), mandatory medical consultation."
         },
         {
-          "fr": "Amoxicilline ou pénicilline V en première intention; clarithromycine ou azithromycine seulement si une bêta-lactamine ne peut être utilisée.",
-          "en": "Amoxicillin or penicillin V first-line; clarithromycin or azithromycin only when a beta-lactam cannot be used."
+          "fr": "Score >= 3 (ou contact SGA confirmé) : test rapide SGA ou culture avant antibiothérapie; en communauté autochtone sans accès au test, traitement empirique envisageable selon le PMN #888054.",
+          "en": "Score >= 3 (or confirmed GAS contact): rapid GAS test or culture prior to antibiotics; in Indigenous communities without test access, empiric therapy may be considered per PMN #888054."
         },
         {
-          "fr": "Évaluer le type et la sévérité de la réaction avant de conclure à une allergie aux pénicillines.",
-          "en": "Assess reaction type and severity before concluding that a penicillin allergy exists."
+          "fr": "Pénicilline V en 1er choix (amoxicilline en suspension si l'enfant ne peut avaler les comprimés); stratifier toute allergie présumée aux pénicillines selon l'outil INESSS 2025 avant d'utiliser une alternative.",
+          "en": "Penicillin V first-line (amoxicillin suspension if child cannot swallow tablets); stratify any reported penicillin allergy with the 2025 INESSS tool before choosing an alternative."
         }
       ],
       "conditions": [
         "pharyngite aiguë",
         "amygdalite",
         "streptocoque du groupe A",
-        "streptococcal pharyngitis"
+        "streptococcal pharyngitis",
+        "scarlatine"
       ],
       "medications": [
         "Amoxicilline",
@@ -305,9 +317,19 @@
         "probleme-sante-courant-evaluation",
         "laboratoire-realisation-test-puc"
       ],
-      "publishedDate": "2017-09-01",
+      "publishedDate": "2025-06-01",
+      "verifiedCurrentAt": "2026-12-30",
+      "officialUpdateStatus": "active-latest-edition",
       "sourceQuote": null,
       "citations": [
+        {
+          "id": "inesss-pmn-888054-pharyngite-2025",
+          "authority": "Institut national d’excellence en santé et en services sociaux (INESSS)",
+          "title": "Protocole médical national n° 888054 — Initier une mesure diagnostique et thérapeutique chez une personne qui présente des signes et symptômes d'une pharyngite-amygdalite bactérienne (juin 2025)",
+          "url": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Ordonnances_collectives/Pharyngite-amygdalite/Symptomes_pharyngite_amygdalite_PMN_INESSS.pdf",
+          "urlEn": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Ordonnances_collectives/Pharyngite-amygdalite/Symptomes_pharyngite_amygdalite_PMN_eng_INESSS.pdf",
+          "publishedDate": "2025-06-01"
+        },
         {
           "id": "inesss-guo-pharyngite-amygdalite",
           "authority": "Institut national d’excellence en santé et en services sociaux (INESSS)",
@@ -316,7 +338,7 @@
           "publishedDate": "2017-09-01"
         }
       ],
-      "retrievedAt": "2026-12-09",
+      "retrievedAt": "2026-12-30",
       "ttlDays": 365,
       "licence": "INESSS public document; non-commercial reproduction with source attribution"
     },
@@ -376,17 +398,19 @@
         "laboratoire-prescription-analyse"
       ],
       "publishedDate": "2023-12-01",
+      "verifiedCurrentAt": "2026-12-30",
+      "officialUpdateStatus": "active-latest-edition",
       "sourceQuote": null,
       "citations": [
         {
           "id": "inesss-guo-infection-urinaire",
           "authority": "Institut national d’excellence en santé et en services sociaux (INESSS)",
-          "title": "Guide d'usage optimal — Infection urinaire chez les personnes de 14 ans et plus (décembre 2023)",
+          "title": "Guide d'usage optimal — Infection urinaire chez les personnes de 14 ans et plus (décembre 2023; fiche patient avril 2024)",
           "url": "https://www.inesss.qc.ca/fileadmin/doc/CDM/UsageOptimal/Guides-serieI/Guide_InfectionUrinaire.pdf",
           "publishedDate": "2023-12-01"
         }
       ],
-      "retrievedAt": "2026-12-09",
+      "retrievedAt": "2026-12-30",
       "ttlDays": 365,
       "licence": "INESSS public document; non-commercial reproduction with source attribution"
     },
@@ -720,6 +744,8 @@
         "probleme-sante-courant-evaluation"
       ],
       "publishedDate": "2020-02-01",
+      "verifiedCurrentAt": "2026-12-30",
+      "officialUpdateStatus": "active-latest-edition",
       "sourceQuote": null,
       "citations": [
         {
@@ -730,7 +756,7 @@
           "publishedDate": "2020-02-01"
         }
       ],
-      "retrievedAt": "2026-12-09",
+      "retrievedAt": "2026-12-30",
       "ttlDays": 365,
       "licence": "INESSS public document; non-commercial reproduction with source attribution"
     },
@@ -854,6 +880,8 @@
         "probleme-sante-courant-evaluation-majoree"
       ],
       "publishedDate": "2018-06-01",
+      "verifiedCurrentAt": "2026-12-30",
+      "officialUpdateStatus": "active-latest-edition",
       "sourceQuote": null,
       "citations": [
         {
@@ -864,7 +892,7 @@
           "publishedDate": "2018-06-01"
         }
       ],
-      "retrievedAt": "2026-12-09",
+      "retrievedAt": "2026-12-30",
       "ttlDays": 365,
       "licence": "INESSS public document; non-commercial reproduction with source attribution"
     },
@@ -982,17 +1010,26 @@
         "probleme-sante-courant-evaluation"
       ],
       "publishedDate": "2019-05-28",
+      "verifiedCurrentAt": "2026-12-30",
+      "officialUpdateStatus": "active-latest-edition",
       "sourceQuote": null,
       "citations": [
         {
           "id": "inesss-pmn-maladie-lyme-ppe",
           "authority": "Institut national d’excellence en santé et en services sociaux (INESSS)",
-          "title": "Protocole médical national — Initiation de la doxycycline en dose unique après une piqûre de tique (2019)",
+          "title": "Protocole médical national — Prophylaxie post-exposition (PPE) de la maladie de Lyme par doxycycline (PMN actif 2019; cartes d'endémicité MSSS/INSPQ annuelles et mise à jour sérologie diagnostique INESSS/LSPQ 2025-05-27)",
           "url": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Ordonnances_collectives/Maladie_Lyme/INESSS_PMN_Lyme.pdf",
           "publishedDate": "2019-05-28"
+        },
+        {
+          "id": "inspq-lyme-maps",
+          "authority": "INSPQ",
+          "title": "Maladie de Lyme — Cartographie annuelle des municipalités à risque et surveillance (INESSS/LSPQ sérologie en deux volets mise à jour 2025-05-27)",
+          "url": "https://www.inspq.qc.ca/zoonoses/maladie-de-lyme",
+          "publishedDate": "2025-05-27"
         }
       ],
-      "retrievedAt": "2026-12-09",
+      "retrievedAt": "2026-12-30",
       "ttlDays": 365,
       "licence": "INESSS public document; non-commercial reproduction with source attribution"
     },
@@ -1112,6 +1149,8 @@
         "probleme-sante-courant-evaluation"
       ],
       "publishedDate": "2017-11-01",
+      "verifiedCurrentAt": "2026-12-30",
+      "officialUpdateStatus": "active-latest-edition",
       "sourceQuote": null,
       "citations": [
         {
@@ -1122,7 +1161,7 @@
           "publishedDate": "2017-11-01"
         }
       ],
-      "retrievedAt": "2026-12-09",
+      "retrievedAt": "2026-12-30",
       "ttlDays": 365,
       "licence": "INESSS public document; non-commercial reproduction with source attribution"
     },
@@ -1395,6 +1434,8 @@
         "ajustement-therapie"
       ],
       "publishedDate": "2019-07-01",
+      "verifiedCurrentAt": "2026-12-30",
+      "officialUpdateStatus": "active-latest-edition",
       "citations": [
         {
           "id": "inesss-pmn-warfarine",
@@ -1404,7 +1445,7 @@
           "publishedDate": "2019-07-01"
         }
       ],
-      "retrievedAt": "2026-12-09",
+      "retrievedAt": "2026-12-30",
       "ttlDays": 365,
       "licence": "INESSS public document; non-commercial reproduction with source attribution"
     },

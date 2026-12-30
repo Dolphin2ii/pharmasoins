@@ -2485,6 +2485,8 @@ let extraToolsModulePromise = null;
 let extraToolsController = null;
 let labChatModulePromise = null;
 let labChatController = null;
+let aiAssistantModulePromise = null;
+let aiAssistantController = null;
 let clinicalDocsModulePromise = null;
 let clinicalDocsController = null;
 let lastKnownUrgentChatCount = null;
@@ -2780,7 +2782,7 @@ async function ensureLabChatMounted() {
     return null;
   }
   await loadVaultModules();
-  if (!labChatModulePromise) labChatModulePromise = import('/lab-chat-view.js?v=20261230-w24');
+  if (!labChatModulePromise) labChatModulePromise = import('/lab-chat-view.js?v=20261230-gif1');
   const mod = await labChatModulePromise;
   if (!labChatController && mod?.mountLabChatView) {
     labChatController = mod.mountLabChatView(host, {
@@ -2807,6 +2809,74 @@ async function ensureLabChatMounted() {
     });
   }
   return labChatController;
+}
+
+async function ensureAiAssistantMounted() {
+  if (aiAssistantController) return aiAssistantController;
+  const host = $('assistant-panel');
+  if (!host || typeof globalThis.location?.protocol !== 'string' || !globalThis.location.protocol.startsWith('http')) {
+    return null;
+  }
+  if (!aiAssistantModulePromise) aiAssistantModulePromise = import('/ai-assistant-view.js?v=20261230-ai1');
+  const mod = await aiAssistantModulePromise;
+  if (!aiAssistantController && mod?.mountAiAssistantView) {
+    aiAssistantController = mod.mountAiAssistantView(host, {
+      api,
+      getByokConfig: () => getByokState(),
+      callCqlByok,
+      callLocalByok,
+      fetchAiWithTimeout,
+      getActiveStaffActor: () => activeVault?.getActiveStaffActor?.() ?? null,
+      onRequireStaffActor: async () => {
+        if (activeVault?.getActiveStaffActor?.()?.name) return true;
+        openStaffSelectorDialog();
+        return false;
+      },
+      getVaultSnapshot: async () => {
+        if (!activeVault || activeVault.locked) {
+          return { cases: [], followUps: [], vaccinations: null, chat: null };
+        }
+        const fullCases = activeVault?.cases instanceof Map
+          ? [...activeVault.cases.values()]
+          : [];
+        const [casesRes, fuRes, chatRes, vaxRes] = await Promise.all([
+          fullCases.length ? Promise.resolve({ cases: fullCases }) : api('pharmacy-cases', {}).catch(() => null),
+          api('pharmacy-followups', {}).catch(() => null),
+          api('pharmacy-chat-get', {}).catch(() => null),
+          api('pharmacy-vaccination-bootstrap', {}).catch(() => null),
+        ]);
+        return {
+          cases: fullCases.length ? fullCases : (Array.isArray(casesRes?.cases) ? casesRes.cases : (Array.isArray(allCases) ? allCases : [])),
+          followUps: Array.isArray(fuRes?.followUps) ? fuRes.followUps : (Array.isArray(allFollowUps) ? allFollowUps : []),
+          chat: chatRes?.chat ?? null,
+          vaccinations: vaxRes?.vaccination ?? vaxRes?.state ?? null,
+        };
+      },
+      onVaultMutated: async (touchedPanels = []) => {
+        if (touchedPanels.includes('schedule')) {
+          await loadFollowUps();
+          renderMonth();
+          renderSchedule();
+        }
+        if (touchedPanels.includes('cases')) {
+          await loadCases();
+          renderPatientsPanel();
+        }
+        if (touchedPanels.includes('chat')) {
+          await labChatController?.refresh?.({ markReadIfVisible: false });
+        }
+        if (touchedPanels.includes('vaccination')) {
+          await vaccController?.refresh?.();
+        }
+      },
+      onOpenLinkedRecord: openLinkedRecordFromChat,
+      onOpenAiSettings: () => {
+        activeSettingsTab = 'ai';
+        panel('settings');
+      },
+    });
+  }
+  return aiAssistantController;
 }
 
 function sendDesktopUrgentChatNotification() {
@@ -3052,7 +3122,7 @@ async function ensureClinicalDocsMounted() {
   if (!dialogEl || typeof globalThis.location?.protocol !== 'string' || !globalThis.location.protocol.startsWith('http')) {
     return null;
   }
-  if (!clinicalDocsModulePromise) clinicalDocsModulePromise = import('/clinical-docs-view.js?v=20261230-w24');
+  if (!clinicalDocsModulePromise) clinicalDocsModulePromise = import('/clinical-docs-view.js?v=20261230-w25');
   const mod = await clinicalDocsModulePromise;
   if (!clinicalDocsController && mod?.mountClinicalDocsModal) {
     clinicalDocsController = mod.mountClinicalDocsModal(dialogEl, {
@@ -3254,7 +3324,7 @@ async function openLinkedRecordFromChat(link) {
 
 function panel(name, { sync = true } = {}) {
   const domPanel = name === 'agenda' ? 'chat' : name;
-  for (const id of ['schedule', 'cases', 'vaccination', 'history', 'tools', 'settings', 'patients', 'chat']) {
+  for (const id of ['schedule', 'cases', 'vaccination', 'history', 'tools', 'settings', 'patients', 'chat', 'assistant']) {
     const node = $(`${id}-panel`);
     if (node) node.hidden = id !== domPanel;
   }
@@ -3309,6 +3379,11 @@ function panel(name, { sync = true } = {}) {
     const targetMode = name === 'agenda' ? 'agenda' : 'chat';
     void ensureLabChatMounted().then((ctrl) => {
       if ($('chat-panel') && !$('chat-panel').hidden) void ctrl?.activate?.(targetMode);
+    });
+  }
+  if (name === 'assistant') {
+    void ensureAiAssistantMounted().then((ctrl) => {
+      if ($('assistant-panel') && !$('assistant-panel').hidden) void ctrl?.activate?.();
     });
   }
   if (name === 'vaccination') {
@@ -8443,6 +8518,27 @@ function collectDeidentifiedPatientHistoryForFollowUp(fu) {
   };
 }
 
+const UNVERIFIED_TRACE_MARKER_RE = /\[(?:NON VÉRIFIÉ — HORS TRACE|UNVERIFIED — NOT IN MCP TRACE)\]/gi;
+
+function syncUnverifiedReviewBanner(bannerId, noteText, groundingValidation = null) {
+  const banner = $(bannerId);
+  if (!banner) return 0;
+  const textMatches = String(noteText ?? '').match(UNVERIFIED_TRACE_MARKER_RE) || [];
+  const metaCount = Number(groundingValidation?.unverifiedCount) || 0;
+  const count = Math.max(textMatches.length, metaCount);
+  if (count === 0) {
+    banner.hidden = true;
+    banner.textContent = '';
+    return 0;
+  }
+  const en = isDashEn();
+  banner.textContent = en
+    ? `⚠️ ${count} unverified code/reference marker(s) ([UNVERIFIED — NOT IN MCP TRACE]) detected — manually verify against official OPQ/INESSS/RAMQ sources before sharing or exporting.`
+    : `⚠️ ${count} code(s) ou référence(s) marqué(s) [NON VÉRIFIÉ — HORS TRACE] — vérifiez manuellement aux sources officielles (OPQ / INESSS / RAMQ) avant de remettre ou exporter.`;
+  banner.hidden = false;
+  return count;
+}
+
 function renderFollowUpAiRefs(refs = []) {
   const host = $('followup-act-ai-refs');
   if (!host) return;
@@ -8546,6 +8642,7 @@ async function generateFollowUpSoapWithAi() {
     let soapNote = '';
     let refs = [];
     let modelBadge = '';
+    let groundingValidation = null;
 
     const selfCfg = getActiveSelfHostedConfig();
     const localByok = !selfCfg ? getActiveLocalByokConfig() : null;
@@ -8648,6 +8745,7 @@ async function generateFollowUpSoapWithAi() {
       if (reply?.soapNote) {
         soapNote = String(reply.soapNote).trim();
         refs = Array.isArray(reply.references) ? reply.references : [];
+        groundingValidation = reply.groundingValidation ?? null;
         const modelName = reply.model || 'Digby-Dart-1';
         modelBadge = reply.source === 'protocol-local'
           ? (en ? 'Offline local draft (AI unavailable)' : 'Ébauche locale (IA indisponible)')
@@ -8672,6 +8770,7 @@ async function generateFollowUpSoapWithAi() {
       outArea.value = soapNote;
       outArea.focus?.({ preventScroll: true });
     }
+    syncUnverifiedReviewBanner('followup-unverified-banner', soapNote, groundingValidation);
     renderFollowUpAiRefs(refs);
     text('followup-act-ai-status', modelBadge || (en ? 'SOAP generated' : 'SOAP généré'));
   } catch {
@@ -8735,6 +8834,7 @@ function openFollowUpActionDialog(fu, { focusAddNext = false } = {}) {
   setFollowUpActionOutcome(fu.outcome || 'intervention');
   if ($('followup-act-raw-notes')) $('followup-act-raw-notes').value = '';
   if ($('followup-act-note')) $('followup-act-note').value = fu.interventionNote ?? '';
+  syncUnverifiedReviewBanner('followup-unverified-banner', fu.interventionNote ?? '');
   const defaultTpl = $('ai-default-template-select')?.value || 'soap';
   if ($('followup-act-template')) $('followup-act-template').value = defaultTpl;
   text('followup-act-ai-status', '');
@@ -10564,6 +10664,7 @@ function applyAnalysisClinicalDrafts(analysis, caseId = selected, { isReanalyze 
   if (isReanalyze) {
     if (soapEl && soapText) {
       soapEl.value = soapText;
+      syncUnverifiedReviewBanner('eval-unverified-banner', soapText, analysis.groundingValidation);
       if (tpl) {
         activeEvalTemplate = tpl;
         updateEvalTemplateButtons(activeEvalTemplate);
@@ -10584,10 +10685,13 @@ function applyAnalysisClinicalDrafts(analysis, caseId = selected, { isReanalyze 
 
   if (soapEl && !soapEl.value.trim() && soapText) {
     soapEl.value = soapText;
+    syncUnverifiedReviewBanner('eval-unverified-banner', soapText, analysis.groundingValidation);
     if (tpl) {
       activeEvalTemplate = tpl;
       updateEvalTemplateButtons(activeEvalTemplate);
     }
+  } else if (soapEl) {
+    syncUnverifiedReviewBanner('eval-unverified-banner', soapEl.value, analysis.groundingValidation);
   }
   if (summaryEl && !summaryEl.value.trim() && summaryText) {
     summaryEl.value = summaryText;
@@ -14319,7 +14423,7 @@ async function loadVaultModules() {
   if (!vaultModules) {
     const [adapters, engine, qr, crypto] = await Promise.all([
       import('/vault-adapters.js?v=20261229-w21'),
-      import('/pharmacy-vault.js?v=20261230-w24'),
+      import('/pharmacy-vault.js?v=20261230-gif1'),
       import('/relay/v1/qr.js'),
       import('/relay/v1/vault-crypto.js'),
     ]);
@@ -15000,6 +15104,7 @@ async function handleVaultLock(reason = 'manual') {
   vaccController?.reset?.();
   extraToolsController?.reset?.();
   labChatController?.reset?.();
+  aiAssistantController?.reset?.();
   if ($('chat-badge')) {
     $('chat-badge').hidden = true;
     $('chat-badge').textContent = '0';
@@ -15030,6 +15135,7 @@ async function handleVaultLock(reason = 'manual') {
   if ($('workspace-mode-badge')) $('workspace-mode-badge').hidden = true;
   if ($('vault-sync-pill')) $('vault-sync-pill').hidden = true;
   if ($('vault-sync-refresh')) $('vault-sync-refresh').hidden = true;
+  if ($('signout')) $('signout').hidden = true;
   if ($('vault-active-staff-btn')) $('vault-active-staff-btn').hidden = true;
   const staffDlg = $('vault-staff-dialog');
   if (staffDlg?.open) {
@@ -19015,9 +19121,24 @@ function bindDashboardOnce() {
       meta: selectedCase.caseCode || selectedCase.reason || '',
     }, { dueDate: dayKey(new Date()) });
   });
+  $('eval-assessment')?.addEventListener('input', () => {
+    syncUnverifiedReviewBanner('eval-unverified-banner', $('eval-assessment')?.value ?? '');
+  });
+  $('followup-act-note')?.addEventListener('input', () => {
+    syncUnverifiedReviewBanner('followup-unverified-banner', $('followup-act-note')?.value ?? '');
+  });
   onClick('copy-patient-summary-btn', () => {
     const summary = ($('intervention-patient-summary')?.value ?? '').trim();
     if (!summary) return text('intervention-message', 'Aucun résumé patient à copier.');
+    if (UNVERIFIED_TRACE_MARKER_RE.test(summary)) {
+      UNVERIFIED_TRACE_MARKER_RE.lastIndex = 0;
+      return text(
+        'intervention-message',
+        isDashEn()
+          ? 'Copy blocked: verify and remove [UNVERIFIED — NOT IN MCP TRACE] markers before sharing with the patient.'
+          : 'Copie bloquée : vérifiez et retirez les mentions [NON VÉRIFIÉ — HORS TRACE] avant de remettre au patient.',
+      );
+    }
     return copyText(summary, 'intervention-message', 'Résumé patient copié.');
   });
   onClick('copy-ai-btn', () => copyText(
@@ -20397,9 +20518,6 @@ function bindDashboardOnce() {
     text('byok-global-message', 'Toutes les clés locales ont été effacées. Retour au mode public.');
   });
 
-  onClick('remote-switch-pharmacy', () => {
-    void disconnectRemoteAndSwitchPharmacy($('remote-switch-pharmacy'));
-  });
   onClick('vault-remote-switch-pharmacy', () => {
     void disconnectRemoteAndSwitchPharmacy($('vault-remote-switch-pharmacy'));
   });
@@ -20478,7 +20596,6 @@ async function launchDashboard(pharmacy) {
   syncSettingsAdminGate();
   syncIncomingAlertsUi();
   if ($('signout')) $('signout').hidden = false;
-  if ($('remote-switch-pharmacy')) $('remote-switch-pharmacy').hidden = !isRemoteVault;
   setSettingsTab(activeSettingsTab);
 
   populatePharmacyProfile(pharmacy);

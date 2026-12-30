@@ -24,10 +24,12 @@
   ],
   "framework": "chronic-guideline",
   "verificationStatus": "community-proposed",
-  "effectiveDate": "2026-12-08",
+  "effectiveDate": "2026-12-30",
+  "verifiedCurrentAt": "2026-12-30",
+  "officialUpdateStatus": "active-latest-edition",
   "summary": {
-    "fr": "Synthèse bilingue sur la MPOC adulte : confirmation spirométrique (VEMS/CVF post-bronchodilatateur < 0,70, nuances LLN/GLI), grades GOLD 1–4, groupes ABE, symptômes (CAT, mMRC) et risque d’exacerbation. Couvre la bronchodilatation de longue durée, les règles d’ajout et de retrait des corticostéroïdes inhalés (éosinophiles, pneumonies), la trithérapie inhalée, le roflumilast, l’azithromycine, la théophylline, le traitement des EAMPOC (corticoïdes, antibiotiques, VNI, cible SpO2 88–92 %), la cessation tabagique, la réadaptation, la vaccination, l’oxygénothérapie et les populations particulières.",
-    "en": "Bilingual reference on adult COPD: spirometric confirmation (post-bronchodilator FEV1/FVC < 0.70, LLN/GLI nuances), GOLD grades 1–4, ABE groups, symptom burden (CAT, mMRC), and exacerbation risk. Covers long-acting bronchodilation, rules for starting and withdrawing inhaled corticosteroids (eosinophils, pneumonia), single-inhaler triple therapy, roflumilast, azithromycin, theophylline, AECOPD management (systemic steroids, antibiotics, NIV, SpO2 target 88–92%), smoking cessation, pulmonary rehabilitation, vaccination, long-term oxygen, and special populations."
+    "fr": "Synthèse bilingue sur la MPOC adulte : confirmation spirométrique (VEMS/CVF post-BD < 0,70), grades GOLD 1–4, groupes ABE (GOLD 2026 : Groupe E abaissé à >= 1 exacerbation modérée ou sévère/12 mois et CAAT >= 10 vs SCT 2023 : haut risque >= 2 modérées ou >= 1 sévère), bronchodilatation, trithérapie inhalée, roflumilast, azithromycine, EAMPOC (cible SpO2 88–92 %), cessation tabagique, réadaptation et vaccination (VRS/influenza/pneumocoque).",
+    "en": "Bilingual reference on adult COPD: spirometric confirmation (post-BD FEV1/FVC < 0.70), GOLD grades 1–4, ABE groups (GOLD 2026: Group E lowered to >= 1 moderate or severe exacerbation in 12 months and CAAT >= 10 vs CTS 2023: high risk >= 2 moderate or >= 1 severe), bronchodilation, single-inhaler triple therapy, roflumilast, azithromycin, AECOPD (SpO2 88–92%), smoking cessation, pulmonary rehabilitation, and RSV/influenza/pneumococcal vaccination."
   },
   "keywords": [
     "mpoc",
@@ -73,9 +75,12 @@
     "vaccination",
     "piq",
     "gold",
+    "gold 2026",
+    "gold group e",
     "cts",
     "sct",
     "cat",
+    "caat",
     "mmrc",
     "éosinophiles",
     "eosinophils",
@@ -97,9 +102,9 @@
   },
   "provenance": {
     "curationMode": "automatically curated; not human verified",
-    "cleanRoomBasis": "Original bilingual prose written from primary literature and public agency guidance. Scope was informed only by the general topics of a third-party COPD toolkit; no sentence, table, sequence, or branding from that document was reproduced. Content reconstructed from the 2023 CTS pharmacotherapy guideline, GOLD 2025, ERS/ATS exacerbation and NIV statements, NICE NG115, INESSS PMN/GUO documents, PIQ (MSSS), Health Canada DPD, and landmark trials each cited individually.",
+    "cleanRoomBasis": "Original bilingual prose written from primary literature and public agency guidance. Scope was informed only by the general topics of a third-party COPD toolkit; no sentence, table, sequence, or branding from that document was reproduced. Content reconstructed from the 2023 CTS pharmacotherapy guideline, GOLD 2026 Report (6th major revision), ERS/ATS exacerbation and NIV statements, NICE NG115, INESSS PMN/GUO documents, PIQ (MSSS), Health Canada DPD, and landmark trials each cited individually.",
     "humanVerification": "unverified",
-    "lastReviewedAt": "2026-12-08",
+    "lastReviewedAt": "2026-12-30",
     "reconstructedFromPrimarySources": true
   },
   "citations": [
@@ -113,9 +118,9 @@
     {
       "id": "gold-2025",
       "authority": "Global Initiative for Chronic Obstructive Lung Disease",
-      "title": "Global Strategy for the Diagnosis, Management, and Prevention of Chronic Obstructive Pulmonary Disease — 2025 Report",
-      "url": "https://goldcopd.org/2025-gold-report/",
-      "publishedDate": "2024-11-13"
+      "title": "Global Strategy for the Diagnosis, Management, and Prevention of Chronic Obstructive Pulmonary Disease — 2026 Report (6th Major Revision)",
+      "url": "https://goldcopd.org/2026-gold-report-and-pocket-guide/",
+      "publishedDate": "2026-01-01"
     },
     {
       "id": "nice-ng115",
@@ -458,16 +463,16 @@
       "id": "groupes-abe",
       "category": "classification-symptomes-risque",
       "title": {
-        "fr": "Groupes ABE : symptômes et antécédents d’exacerbation",
-        "en": "ABE groups: symptoms and exacerbation history"
+        "fr": "Groupes ABE (GOLD 2026 vs SCT 2023) : symptômes et antécédents d’exacerbation",
+        "en": "ABE groups (GOLD 2026 vs CTS 2023): symptoms and exacerbation history"
       },
       "criteria": {
-        "fr": "Groupe A : peu de symptômes (CAT < 10 ou mMRC 0–1) et aucune exacerbation modérée ou sévère dans l’année. Groupe B : symptômes plus marqués (CAT >= 10 ou mMRC >= 2) sans exacerbation. Groupe E : au moins deux exacerbations modérées, ou au moins une exacerbation ayant mené à l’urgence ou à l’hospitalisation.",
-        "en": "Group A: few symptoms (CAT < 10 or mMRC 0–1) and no moderate or severe exacerbation in the past year. Group B: more symptoms (CAT >= 10 or mMRC >= 2) without exacerbations. Group E: at least two moderate exacerbations, or at least one leading to the emergency department or hospitalization."
+        "fr": "GOLD 2026 (6e révision majeure) : Groupe A = CAAT < 10 et mMRC 0–1 avec strictement 0 exacerbation; Groupe B = CAAT >= 10 ou mMRC >= 2 avec strictement 0 exacerbation; Groupe E abaissé à >= 1 exacerbation modérée ou sévère dans les 12 derniers mois. SCT 2023 (référence canadienne active) : haut risque = >= 2 exacerbations modérées ou >= 1 exacerbation sévère/hospitalisée -> trithérapie AMPA+BALA+CSI quel que soit le taux d’éosinophiles.",
+        "en": "GOLD 2026 (6th major revision): Group A = CAAT < 10 and mMRC 0–1 with strictly 0 exacerbations; Group B = CAAT >= 10 or mMRC >= 2 with strictly 0 exacerbations; Group E lowered to >= 1 moderate or severe exacerbation in the past 12 months. CTS 2023 (active Canadian primary reference): high exacerbation risk = >= 2 moderate or >= 1 severe/hospitalized exacerbation -> triple therapy LAMA+LABA+ICS regardless of eosinophils."
       },
       "clinicalNotes": {
-        "fr": "Le groupe E remplace les anciens groupes C et D. Compter les exacerbations traitées par corticostéroïdes oraux, antibiotiques ou visite à l’urgence, et les consigner annuellement au dossier.",
-        "en": "Group E replaces the former C and D groups. Count exacerbations treated with oral corticosteroids, antibiotics, or an emergency visit, and record the annual tally in the chart."
+        "fr": "GOLD 2026 harmonise également les recommandations vaccinales VRS et influenza; documenter le nombre annuel exact d’exacerbations (corticoïdes oraux, antibiotiques, urgence/hospitalisation) pour appliquer à la fois le seuil SCT 2023 et la révision GOLD 2026.",
+        "en": "GOLD 2026 also aligns RSV and influenza vaccination recommendations; record the exact 12-month count of moderate/severe exacerbations (oral steroids, antibiotics, ED/hospitalization) to bridge CTS 2023 and GOLD 2026."
       },
       "citationRef": "gold-2025"
     },
@@ -475,12 +480,12 @@
       "id": "symptomes-cat-mmrc",
       "category": "evaluation-symptomes",
       "title": {
-        "fr": "Mesure standardisée des symptômes : CAT et mMRC",
-        "en": "Standardized symptom measurement: CAT and mMRC"
+        "fr": "Mesure standardisée des symptômes : CAAT (ex-CAT) et mMRC",
+        "en": "Standardized symptom measurement: CAAT (formerly CAT) and mMRC"
       },
       "criteria": {
-        "fr": "Utiliser le questionnaire CAT (huit items, score 0 à 40) et l’échelle de dyspnée mMRC (0 à 4). Un CAT de 10 ou plus, ou un mMRC de 2 ou plus, correspond à un fardeau symptomatique élevé justifiant une évaluation thérapeutique.",
-        "en": "Use the CAT questionnaire (eight items, score 0–40) and the mMRC dyspnea scale (0–4). A CAT of 10 or more, or an mMRC of 2 or more, indicates a high symptom burden that warrants therapeutic review."
+        "fr": "GOLD 2026 renomme le questionnaire CAT en CAAT (Chronic Airways Assessment Test, 8 items, score 0 à 40), utilisé avec l’échelle de dyspnée mMRC (0 à 4). Un CAAT >= 10 ou un mMRC >= 2 correspond à un fardeau symptomatique élevé justifiant une évaluation thérapeutique.",
+        "en": "GOLD 2026 renames CAT to CAAT (Chronic Airways Assessment Test, 8 items, score 0–40), used alongside the mMRC dyspnea scale (0–4). A CAAT >= 10 or mMRC >= 2 indicates a high symptom burden warranting therapeutic review."
       },
       "clinicalNotes": {
         "fr": "Ces outils sont sensibles au changement et facilitent la décision partagée. Les répéter avant et après chaque modification majeure; un score stable avec une consommation croissante de bronchodilatateur de secours signale une dégradation.",

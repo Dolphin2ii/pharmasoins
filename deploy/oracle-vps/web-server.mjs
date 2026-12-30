@@ -25,10 +25,12 @@ import { onRequest as onMcp } from '../../functions/mcp.js';
 import { onRequest as onStatus } from '../../functions/status.js';
 import { onRequest as onStatusJson } from '../../functions/status.json.js';
 import { onRequest as onDirectLink } from '../../functions/api/direct-link.js';
+import { onRequest as onChatGif } from '../../functions/api/chat/gif.js';
 import { onRequest as onEmailReceipt } from '../../functions/api/email-receipt.js';
 import { onRequest as onFeedback } from '../../functions/api/feedback.js';
 import { onRequest as onAiAnalyze } from '../../functions/api/ai/analyze.js';
 import { onRequest as onAiAssist } from '../../functions/api/ai/assist.js';
+import { onRequest as onAiChat } from '../../functions/api/ai/chat.js';
 import { onRequest as onAiQuestions } from '../../functions/api/ai/questions.js';
 import { onRequest as onAiStatus } from '../../functions/api/ai/status.js';
 import { onRequest as onAiTest } from '../../functions/api/ai/test.js';
@@ -450,6 +452,7 @@ export function createPharmasoinsWebServer({
     if (pathname === '/api/ai/questions') return onAiQuestions(ctx);
     if (pathname === '/api/ai/analyze') return onAiAnalyze(ctx);
     if (pathname === '/api/ai/assist') return onAiAssist(ctx);
+    if (pathname === '/api/ai/chat') return onAiChat(ctx);
     if (pathname === '/api/ai/translate') return onAiTranslate(ctx);
     if (pathname === '/api/ai/test') return onAiTest(ctx);
 
@@ -459,6 +462,7 @@ export function createPharmasoinsWebServer({
     if (pathname === '/api/places/search') return onPlacesSearch(ctx);
     if (pathname === '/api/places/detail') return onPlacesDetail(ctx);
     if (pathname === '/api/direct-link') return onDirectLink(ctx);
+    if (pathname === '/api/chat/gif') return onChatGif(ctx);
     if (pathname === '/api/email-receipt') return onEmailReceipt(ctx);
     if (pathname === '/api/telnyx/fax-webhook') return onTelnyxFaxWebhook(ctx);
     if (pathname === '/api/usage/beacon') return onUsageBeacon(ctx);

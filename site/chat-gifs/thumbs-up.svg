@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" width="240" height="180" role="img" aria-label="Super">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#065f46"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+  </defs>
+  <rect width="240" height="180" rx="16" fill="url(#bg)"/>
+  <circle cx="120" cy="76" r="44" fill="#10b981" opacity="0.25">
+    <animate attributeName="r" values="42;50;42" dur="1.5s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0.35;0.1;0.35" dur="1.5s" repeatCount="indefinite"/>
+  </circle>
+  <g transform="translate(120 78)">
+    <g>
+      <animateTransform attributeName="transform" type="rotate" values="-8;8;-8" dur="1.3s" repeatCount="indefinite"/>
+      <rect x="-32" y="-4" width="16" height="34" rx="4" fill="#a7f3d0"/>
+      <path d="M-14 -4 L-4 -30 C-1 -36 8 -34 8 -26 L6 -10 L26 -10 C32 -10 35 -4 33 2 L28 22 C26 28 21 30 14 30 L-14 30 Z" fill="#ecfdf5" stroke="#064e3b" stroke-width="2.5" stroke-linejoin="round"/>
+    </g>
+  </g>
+  <text x="120" y="152" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="23" font-weight="800" fill="#ecfdf5" letter-spacing="1.2">SUPER !</text>
+</svg>

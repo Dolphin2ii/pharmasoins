@@ -9,7 +9,9 @@
   "category": "chronic-care",
   "clinicalDomains": ["pneumologie", "allergie", "pediatrie"],
   "verificationStatus": "community-proposed",
-  "effectiveDate": "2026-12-07",
+  "effectiveDate": "2026-12-30",
+  "verifiedCurrentAt": "2026-12-30",
+  "officialUpdateStatus": "active-latest-edition",
   "summary": {
     "fr": "Démarche structurée pour évaluer la maîtrise de l’asthme selon les critères SCT/GINA, repérer les signes d’exacerbation grave nécessitant le 911, éliminer la monothérapie par BACA ou sa surutilisation (>= 2 inhalateurs/an), optimiser le traitement par CSI ou budésonide-formotérol et actualiser le plan d’action écrit.",
     "en": "Structured pathway to evaluate asthma control per CTS/GINA criteria, triage severe exacerbations requiring 911, eliminate SABA monotherapy or overuse (>= 2 canisters/year), optimize ICS or budesonide-formoterol therapy, and update the written asthma action plan."
@@ -28,9 +30,9 @@
   },
   "provenance": {
     "curationMode": "automatically curated; not human verified",
-    "cleanRoomBasis": "Authored clean-room from Canadian Thoracic Society (CTS) asthma guidelines, INESSS clinical asthma management tool (2023), Health Canada DPD respiratory monographs, and OPQ Bill 67 practice framework.",
+    "cleanRoomBasis": "Authored clean-room from Canadian Thoracic Society (CTS) asthma guidelines (including Sept 14, 2026 Severe Asthma guideline), GINA 2026 Strategy Report (May 2026), INESSS clinical asthma management tool (2023), Health Canada DPD respiratory monographs, and OPQ Bill 67 practice framework.",
     "humanVerification": "unverified",
-    "lastReviewedAt": "2026-12-07"
+    "lastReviewedAt": "2026-12-30"
   },
   "regulatoryEligibility": {
     "framework": "chronic-adjustment",
@@ -97,6 +99,20 @@
       "title": "Canadian Thoracic Society Asthma Guidelines & Focused Mild Asthma Update",
       "url": "https://cts-sct.ca/guidelines",
       "publishedDate": "2021-08-01"
+    },
+    {
+      "id": "cts-severe-asthma-2026",
+      "authority": "Société canadienne de thoracologie (CTS)",
+      "title": "CTS Guideline for the Management of Severe Asthma in Children, Adolescents and Adults (Sept 14, 2026)",
+      "url": "https://cts-sct.ca/guideline-library/",
+      "publishedDate": "2026-09-14"
+    },
+    {
+      "id": "gina-2026",
+      "authority": "Global Initiative for Asthma (GINA)",
+      "title": "GINA 2026 Global Strategy for Asthma Management and Prevention (May 2026)",
+      "url": "https://ginasthma.org/wp-content/uploads/2026/05/GINA-2026-Strategy-Report-WMS.pdf",
+      "publishedDate": "2026-05-01"
     },
     {
       "id": "inesss-asthme",

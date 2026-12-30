@@ -3298,7 +3298,7 @@ async function fetchClinicalEvidenceIndex({ graphId, language = "fr", request = 
   const rows = await runSwmQuery(
     `PREFIX ps: <${PHARMASOINS_ONTOLOGY}>
 PREFIX dcterms: <http://purl.org/dc/terms/>
-SELECT ?item ?id ?sourceId ?sourceType ?scope ?publishedDate ?retrievedAt ?ttlDays ?licence ?sourceQuote
+SELECT ?item ?id ?sourceId ?sourceType ?scope ?publishedDate ?retrievedAt ?verifiedCurrentAt ?officialUpdateStatus ?ttlDays ?licence ?sourceQuote
 WHERE {
   ?item a ps:ClinicalEvidenceItem ;
     dcterms:identifier ?id .
@@ -3307,6 +3307,8 @@ WHERE {
   OPTIONAL { ?item ps:clinicalScope ?scope }
   OPTIONAL { ?item ps:publishedDate ?publishedDate }
   OPTIONAL { ?item ps:retrievedAt ?retrievedAt }
+  OPTIONAL { ?item ps:verifiedCurrentAt ?verifiedCurrentAt }
+  OPTIONAL { ?item ps:officialUpdateStatus ?officialUpdateStatus }
   OPTIONAL { ?item ps:ttlDays ?ttlDays }
   OPTIONAL { ?item ps:licence ?licence }
   OPTIONAL { ?item ps:sourceQuote ?sourceQuote }
@@ -3323,6 +3325,8 @@ WHERE {
     if (!rec) {
       const ttlRaw = Number(decodeBinding(row.ttlDays));
       const retrievedAt = sanitizeSwmText(decodeBinding(row.retrievedAt), 20) || "";
+      const verifiedCurrentAt = sanitizeSwmText(decodeBinding(row.verifiedCurrentAt), 20) || "";
+      const officialUpdateStatus = sanitizeSwmText(decodeBinding(row.officialUpdateStatus), 60) || "";
       const ttlDays = Number.isFinite(ttlRaw) && ttlRaw > 0 ? ttlRaw : 180;
       rec = {
         id,
@@ -3332,8 +3336,10 @@ WHERE {
         clinicalScope: sanitizeSwmText(decodeBinding(row.scope), 80) || "",
         publishedDate: sanitizeSwmText(decodeBinding(row.publishedDate), 20) || "",
         retrievedAt,
+        ...(verifiedCurrentAt ? { verifiedCurrentAt } : {}),
+        ...(officialUpdateStatus ? { officialUpdateStatus } : {}),
         ttlDays,
-        stale: isEvidenceStale(retrievedAt, ttlDays),
+        stale: isEvidenceStale(verifiedCurrentAt || retrievedAt, ttlDays),
         licence: sanitizeSwmText(decodeBinding(row.licence), 140) || "",
         ...(row.sourceQuote ? { sourceQuote: sanitizeSwmText(decodeBinding(row.sourceQuote), 240) || "" } : {}),
         conditions: [],
@@ -3530,6 +3536,8 @@ SELECT ?item WHERE {
         case `${PHARMASOINS_ONTOLOGY}relatedBillingActId`: { const v = sanitizeSwmText(decodeBinding(row.o), 120); if (v && !item.relatedBillingActIds.includes(v)) item.relatedBillingActIds.push(v); break; }
         case `${PHARMASOINS_ONTOLOGY}publishedDate`: item.publishedDate = sanitizeSwmText(decodeBinding(row.o), 20) || item.publishedDate; break;
         case `${PHARMASOINS_ONTOLOGY}retrievedAt`: item.retrievedAt = sanitizeSwmText(decodeBinding(row.o), 20) || item.retrievedAt; break;
+        case `${PHARMASOINS_ONTOLOGY}verifiedCurrentAt`: item.verifiedCurrentAt = sanitizeSwmText(decodeBinding(row.o), 20) || item.verifiedCurrentAt; break;
+        case `${PHARMASOINS_ONTOLOGY}officialUpdateStatus`: item.officialUpdateStatus = sanitizeSwmText(decodeBinding(row.o), 60) || item.officialUpdateStatus; break;
         case `${PHARMASOINS_ONTOLOGY}ttlDays`: { const n = Number(decodeBinding(row.o)); if (Number.isFinite(n) && n > 0) item.ttlDays = n; break; }
         case `${PHARMASOINS_ONTOLOGY}licence`: item.licence = sanitizeSwmText(decodeBinding(row.o), 140) || item.licence; break;
         case `${PHARMASOINS_ONTOLOGY}sourceQuote`: item.sourceQuote = sanitizeSwmText(decodeBinding(row.o), 240) || item.sourceQuote; break;
@@ -3545,7 +3553,7 @@ SELECT ?item WHERE {
   }
 
   if (!found) return null;
-  item.stale = isEvidenceStale(item.retrievedAt, item.ttlDays);
+  item.stale = isEvidenceStale(item.verifiedCurrentAt || item.retrievedAt, item.ttlDays);
   const sortedTakeaways = [...takeaways.entries()].sort((a, b) => {
     const ai = Number(a[0].split("/").pop());
     const bi = Number(b[0].split("/").pop());
@@ -8419,8 +8427,27 @@ export async function searchClinicalKnowledge({
       : Promise.resolve([]),
   ]);
 
-  const { rankedProtocols, detailedProtocols } = protocolResult;
+  const { rankedProtocols: rawRankedProtocols, detailedProtocols: rawDetailedProtocols } = protocolResult;
   const { matchedRenalHepaticDosing, matchedSickDayRules } = rhResult;
+
+  // Tighten vector-only fallback floor when matchedTerms.length === 0 (especially when a direct DIN/recall
+  // or lexical protocol already matched) so unrelated cosine neighbors (e.g., score 22-23) do not pollute results.
+  const hasLexicalProtocol = rawRankedProtocols.some((p) => Array.isArray(p?.matchedTerms) && p.matchedTerms.length > 0);
+  const hasDirectSafetyOrDinHit = matchedSafetyAlerts.some((a) => Number(a?.score || 0) >= 15)
+    || (/\b\d{8}\b/.test(combinedSearchText) && (matchedSafetyAlerts.length > 0 || drugReferences.length > 0));
+  const vectorOnlyProtocolFloor = hasDirectSafetyOrDinHit || hasLexicalProtocol ? 52 : 35;
+  const keepProtocol = (p) => {
+    if (!hasExpanded) return true;
+    if (!Array.isArray(p?.matchedTerms) || p.matchedTerms.length > 0) return true;
+    return Number(p?.score || 0) >= vectorOnlyProtocolFloor;
+  };
+  const rankedProtocols = rawRankedProtocols.filter(keepProtocol);
+  const detailedProtocols = rawDetailedProtocols.filter(keepProtocol);
+  const filteredGuidelines = detailedGuidelines.filter((g) => {
+    if (!hasExpanded) return true;
+    if (!Array.isArray(g?.matchedTerms) || g.matchedTerms.length > 0) return true;
+    return Number(g?.score || 0) >= vectorOnlyProtocolFloor;
+  });
 
   let matchedLabRequisitions = [];
   if (hasBase && lrIndex) {
@@ -8536,7 +8563,7 @@ export async function searchClinicalKnowledge({
     allergiesProvidedNotChecked: cleanAllergies.slice(0, 12),
     allergiesScreeningPerformed: false,
     matchedProtocols: detailedProtocols.length ? detailedProtocols : rankedProtocols.slice(0, safeDetailLimit),
-    matchedGuidelines: detailedGuidelines,
+    matchedGuidelines: filteredGuidelines,
     matchedDecisionTrees: detailedDecisionTrees,
     matchedBillingActs: billingActs,
     matchedClinicalEvidence: clinicalEvidenceItems,

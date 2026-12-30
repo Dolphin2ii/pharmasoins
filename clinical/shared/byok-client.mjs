@@ -1523,6 +1523,7 @@ export async function callLocalByok({
   systemInstruction,
   promptText,
   messages,
+  model = '',
   temperature = 0.1,
   maxTokens = 4096,
   jsonMode = true,
@@ -1539,7 +1540,7 @@ export async function callLocalByok({
       message: 'Le préréglage local accepte uniquement http://localhost:<port>/v1 ou http://127.0.0.1:<port>/v1.',
     };
   }
-  const targetModel = str(normalized.localModel);
+  const targetModel = str(model) || str(normalized.localModel);
   if (!targetModel) {
     return {
       ok: false,
@@ -1597,6 +1598,9 @@ export async function callLocalByok({
     const text = typeof choice?.message?.content === 'string'
       ? choice.message.content
       : (typeof choice?.text === 'string' ? choice.text : '');
+    const reasoning = typeof choice?.message?.reasoning_content === 'string'
+      ? choice.message.reasoning_content.trim()
+      : '';
     let parsed = null;
     if (jsonMode && text) {
       try { parsed = JSON.parse(stripThinkingAndFences(text)); } catch { parsed = null; }
@@ -1608,6 +1612,7 @@ export async function callLocalByok({
       provider: 'local-byok',
       model: str(envelope?.model) || targetModel,
       text,
+      reasoning,
       data: jsonMode ? parsed : null,
       usage: envelope?.usage ?? null,
       localOffline: true,

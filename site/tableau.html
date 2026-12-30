@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/tokens.css?v=20261228-w5">
   <link rel="stylesheet" href="/intake.css?v=20261228-w20">
-  <link rel="stylesheet" href="/tableau.css?v=20261230-w24">
+  <link rel="stylesheet" href="/tableau.css?v=20261230-ai1">
   <link rel="stylesheet" href="/vaccination.css?v=20261228-w12">
   <script src="/theme.js?v=20261225-audit1"></script>
 </head>
@@ -39,6 +39,7 @@
       <button type="button" id="workspace-mode-badge" class="workspace-mode-badge is-public" aria-live="polite" title="Ouvrir l’assistant de mise en service" hidden>Démo</button>
       <span id="vault-sync-pill" class="sync-pill is-synced" role="status" aria-live="polite" hidden><span class="sync-dot" aria-hidden="true"></span><span id="vault-sync-text">Synchronisé</span></span>
       <button type="button" id="vault-sync-refresh" class="ghost small-button" title="Actualiser les demandes maintenant" hidden>Actualiser</button>
+      <button id="signout" type="button" class="ghost small-button" hidden>Se déconnecter</button>
     </div>
     <p id="closed" hidden>Connectez-vous pour accéder au tableau.</p>
     <p id="signin-link" hidden><a href="/connexion">Se connecter</a></p>
@@ -230,6 +231,7 @@
             <button type="button" class="tab" data-panel="settings" aria-pressed="false">Paramètres</button>
             <button type="button" class="tab" data-panel="chat" aria-pressed="false">Clavardage <span id="chat-sticky-dots" class="chat-sticky-dots" hidden aria-hidden="true"></span><span id="chat-badge" class="tab-badge" hidden>0</span></button>
             <button type="button" class="tab" data-panel="agenda" aria-pressed="false">Agenda d’équipe <span id="agenda-badge" class="tab-badge" hidden>0</span></button>
+            <button type="button" class="tab" data-panel="assistant" aria-pressed="false">Assistant IA</button>
           </nav>
           <button type="button" id="view-tabs-next" class="view-tabs-arrow is-next" aria-label="Onglets suivants" hidden>›</button>
         </div>
@@ -237,8 +239,6 @@
           <button id="toolbox-open" type="button" class="secondary compact-btn">Boîte à outils</button>
           <button id="vault-active-staff-btn" type="button" class="secondary compact-btn staff-user-chip" hidden>Choisir un utilisateur</button>
           <button id="vault-lock" type="button" class="secondary compact-btn" hidden>Verrouiller</button>
-          <button id="signout" type="button" class="secondary compact-btn">Se déconnecter</button>
-          <button id="remote-switch-pharmacy" type="button" class="ghost compact-btn" hidden>Changer de pharmacie</button>
         </div>
       </div>
 
@@ -886,6 +886,7 @@
                           <button type="button" id="eval-tpl-append" class="secondary compact-btn">Ajouter</button>
                           <button type="button" id="eval-tpl-cancel" class="ghost compact-btn">Annuler</button>
                         </div>
+                        <div id="eval-unverified-banner" class="unverified-trace-banner" role="alert" hidden></div>
                         <textarea id="eval-assessment" rows="10"></textarea>
                       </div>
 
@@ -1633,6 +1634,8 @@
       <section id="tools-panel" hidden></section>
 
       <section id="chat-panel" class="dashboard-card chat-workspace" aria-labelledby="chat-panel-title" hidden></section>
+
+      <section id="assistant-panel" class="dashboard-card assistant-workspace" aria-labelledby="assistant-panel-title" hidden></section>
 
       <section id="settings-panel" class="dashboard-card settings-workspace" hidden>
         <div id="settings-admin-gate" class="settings-admin-gate" hidden>
@@ -3540,6 +3543,7 @@
               <button type="button" id="followup-act-copy-erp" class="secondary compact-btn">Copier note</button>
             </div>
           </div>
+          <div id="followup-unverified-banner" class="unverified-trace-banner" role="alert" hidden></div>
           <textarea id="followup-act-note" rows="9" placeholder="La note SOAP générée apparaîtra ici — ou rédigez directement votre note finale…"></textarea>
           <div id="followup-act-ai-refs" class="followup-ai-refs" hidden></div>
         </div>
@@ -4093,7 +4097,7 @@
 
   <div id="info-tip-popover" class="info-tip-popover" role="tooltip" hidden></div>
 
-  <script type="module" src="/tableau.js?v=20261230-w24"></script>
+  <script type="module" src="/tableau.js?v=20261230-ai1"></script>
   <script type="module" src="/site-lang.js?v=20261228-w17"></script>
 </body>
 </html>

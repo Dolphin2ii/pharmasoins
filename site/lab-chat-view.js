@@ -17,6 +17,21 @@ import {
   shiftIsoDate,
   summarizeAgendaByDate,
 } from './lab-chat-agenda-utils.js?v=20261228-w16';
+import {
+  CHAT_FONT_FAMILY_OPTIONS,
+  CHAT_FONT_SIZE_OPTIONS,
+  CHAT_TONE_OPTIONS,
+  EMOJI_CATEGORIES,
+  QUICK_REACTIONS,
+  applyInlineWrap,
+  applyListFormat,
+  buildFormattedMessageNode,
+  formatClasses,
+  insertAtCursor,
+  normalizeFormatClient,
+  rememberRecentEmoji,
+  searchEmojis,
+} from './lab-chat-rich.js?v=20261230-w25';
 
 const ROLE_LABELS_FR = Object.freeze({
   pharmacist: 'Pharmacien',
@@ -163,6 +178,20 @@ export function mountLabChatView(container, options = {}) {
   let composeUrgent = false;
   let composeAssignee = 'comptoir';
   let composeDueDate = '';
+  let composeFormat = { fontSize: 'md', fontFamily: 'sans', tone: '' };
+  let pendingGif = null;
+  let emojiPopoverOpen = false;
+  let emojiCategory = 'pharmacy';
+  let emojiSearch = '';
+  let emojiTarget = { mode: 'composer', msgId: '' };
+  let gifPopoverOpen = false;
+  let gifSearch = '';
+  let gifItems = [];
+  let gifLoading = false;
+  let gifState = 'idle'; // 'idle' | 'ready' | 'unconfigured' | 'error'
+  let gifProvider = '';
+  let gifFetchSeq = 0;
+  let gifDebounceTimer = null;
   let schedulePopoverMsgId = '';
   let chatEditMsgId = '';
   let chatConfirmDeleteId = '';
@@ -526,6 +555,9 @@ export function mountLabChatView(container, options = {}) {
     pinnedBar.id = 'chat-pinned-bar';
     pinnedBar.hidden = true;
 
+    const messagesStage = el('div', 'chat-messages-stage');
+    messagesStage.id = 'chat-messages-stage';
+
     const messagesList = el('div', 'chat-messages-list');
     messagesList.id = 'chat-messages-list';
     messagesList.setAttribute('role', 'log');
@@ -534,6 +566,14 @@ export function mountLabChatView(container, options = {}) {
     const emptyState = el('p', 'small muted chat-empty-state', en ? 'No messages in this tab yet.' : 'Aucun message dans cet onglet pour le moment.');
     emptyState.id = 'chat-empty-state';
     emptyState.hidden = true;
+
+    const scrollBottomBtn = el('button', 'secondary compact-btn chat-scroll-bottom-btn', en ? '↓ Scroll to bottom' : '↓ Aller en bas');
+    scrollBottomBtn.type = 'button';
+    scrollBottomBtn.id = 'chat-scroll-bottom-btn';
+    scrollBottomBtn.hidden = true;
+    scrollBottomBtn.setAttribute('aria-label', en ? 'Scroll to newest messages' : 'Aller aux messages les plus récents');
+
+    messagesStage.append(messagesList, emptyState, scrollBottomBtn);
 
     const archivedNotice = el('div', 'chat-archived-notice');
     archivedNotice.id = 'chat-archived-notice';
@@ -549,8 +589,149 @@ export function mountLabChatView(container, options = {}) {
     pendingStrip.id = 'chat-pending-links';
     pendingStrip.hidden = true;
 
+    const pendingGifStrip = el('div', 'chat-pending-gif');
+    pendingGifStrip.id = 'chat-pending-gif';
+    pendingGifStrip.hidden = true;
+
+    // Emoji picker popover (shared for composer insertion & message reactions)
+    const emojiPopover = el('div', 'chat-popover chat-emoji-popover');
+    emojiPopover.id = 'chat-emoji-popover';
+    emojiPopover.hidden = true;
+    emojiPopover.setAttribute('role', 'dialog');
+    emojiPopover.setAttribute('aria-label', en ? 'Emoji picker' : 'Sélecteur d’émojis');
+    const emojiPopHead = el('div', 'chat-popover-head');
+    const emojiSearchInput = el('input', 'chat-popover-search');
+    emojiSearchInput.type = 'search';
+    emojiSearchInput.id = 'chat-emoji-search';
+    emojiSearchInput.autocomplete = 'off';
+    emojiSearchInput.placeholder = en ? 'Search emojis…' : 'Rechercher un émoji…';
+    const emojiCloseBtn = el('button', 'ghost compact-btn chat-popover-close', '×');
+    emojiCloseBtn.type = 'button';
+    emojiCloseBtn.id = 'chat-emoji-close';
+    emojiCloseBtn.setAttribute('aria-label', en ? 'Close' : 'Fermer');
+    emojiPopHead.append(emojiSearchInput, emojiCloseBtn);
+    const emojiCatRow = el('div', 'chat-emoji-cats');
+    emojiCatRow.id = 'chat-emoji-cats';
+    emojiCatRow.setAttribute('role', 'tablist');
+    for (const cat of EMOJI_CATEGORIES) {
+      const cBtn = el('button', 'ghost compact-btn chat-emoji-cat-btn', cat.icon);
+      cBtn.type = 'button';
+      cBtn.dataset.emojiCat = cat.id;
+      cBtn.title = en ? cat.en : cat.fr;
+      cBtn.setAttribute('aria-label', en ? cat.en : cat.fr);
+      cBtn.setAttribute('aria-pressed', String(cat.id === emojiCategory));
+      emojiCatRow.append(cBtn);
+    }
+    const emojiGrid = el('div', 'chat-emoji-grid');
+    emojiGrid.id = 'chat-emoji-grid';
+    emojiPopover.append(emojiPopHead, emojiCatRow, emojiGrid);
+
+    // GIF picker popover
+    const gifPopover = el('div', 'chat-popover chat-gif-popover');
+    gifPopover.id = 'chat-gif-popover';
+    gifPopover.hidden = true;
+    gifPopover.setAttribute('role', 'dialog');
+    gifPopover.setAttribute('aria-label', en ? 'GIF picker' : 'Sélecteur de GIF');
+    const gifPopHead = el('div', 'chat-popover-head');
+    const gifSearchInput = el('input', 'chat-popover-search');
+    gifSearchInput.type = 'search';
+    gifSearchInput.id = 'chat-gif-search';
+    gifSearchInput.autocomplete = 'off';
+    gifSearchInput.placeholder = en ? 'Search GIFs…' : 'Rechercher un GIF…';
+    const gifCloseBtn = el('button', 'ghost compact-btn chat-popover-close', '×');
+    gifCloseBtn.type = 'button';
+    gifCloseBtn.id = 'chat-gif-close';
+    gifCloseBtn.setAttribute('aria-label', en ? 'Close' : 'Fermer');
+    gifPopHead.append(gifSearchInput, gifCloseBtn);
+    const gifSubbar = el('div', 'chat-gif-subbar small muted');
+    gifSubbar.id = 'chat-gif-subbar';
+    const gifBody = el('div', 'chat-gif-body');
+    gifBody.id = 'chat-gif-body';
+    gifPopover.append(gifPopHead, gifSubbar, gifBody);
+
+    const composerDock = el('div', 'chat-composer-dock');
+    composerDock.id = 'chat-composer-dock';
+
     const composerForm = el('form', 'chat-composer-form');
     composerForm.id = 'chat-composer-form';
+
+    // Compact formatting + emoji/GIF toolbar directly above message textarea
+    const fmtBar = el('div', 'chat-format-toolbar');
+    fmtBar.id = 'chat-format-toolbar';
+    fmtBar.setAttribute('role', 'toolbar');
+    fmtBar.setAttribute('aria-label', en ? 'Text formatting' : 'Mise en forme du texte');
+
+    const fmtStyleGroup = el('div', 'chat-fmt-group');
+    const fmtButtons = [
+      { id: 'chat-fmt-bold', cmd: 'bold', label: 'B', cls: 'is-bold', fr: 'Gras (Ctrl+B)', en: 'Bold (Ctrl+B)' },
+      { id: 'chat-fmt-italic', cmd: 'italic', label: 'I', cls: 'is-italic', fr: 'Italique (Ctrl+I)', en: 'Italic (Ctrl+I)' },
+      { id: 'chat-fmt-underline', cmd: 'underline', label: 'U', cls: 'is-underline', fr: 'Souligné (Ctrl+U)', en: 'Underline (Ctrl+U)' },
+      { id: 'chat-fmt-strike', cmd: 'strike', label: 'S', cls: 'is-strike', fr: 'Barré (Ctrl+Maj+X)', en: 'Strikethrough (Ctrl+Shift+X)' },
+      { id: 'chat-fmt-ul', cmd: 'ul', label: '•≡', cls: '', fr: 'Liste à puces', en: 'Bulleted list' },
+      { id: 'chat-fmt-ol', cmd: 'ol', label: '1.', cls: '', fr: 'Liste numérotée', en: 'Numbered list' },
+    ];
+    for (const def of fmtButtons) {
+      const btn = el('button', `ghost compact-btn chat-fmt-btn ${def.cls}`.trim(), def.label);
+      btn.type = 'button';
+      btn.id = def.id;
+      btn.dataset.fmtCmd = def.cmd;
+      btn.title = en ? def.en : def.fr;
+      btn.setAttribute('aria-label', en ? def.en : def.fr);
+      fmtStyleGroup.append(btn);
+    }
+
+    const fmtFontGroup = el('div', 'chat-fmt-group chat-fmt-selects');
+    const fontSizeSel = el('select', 'chat-fmt-select');
+    fontSizeSel.id = 'chat-fmt-size';
+    fontSizeSel.setAttribute('aria-label', en ? 'Font size' : 'Taille du texte');
+    fontSizeSel.title = en ? 'Font size' : 'Taille du texte';
+    for (const optDef of CHAT_FONT_SIZE_OPTIONS) {
+      const opt = el('option', '', en ? optDef.en : optDef.fr);
+      opt.value = optDef.value;
+      if (optDef.value === 'md') opt.selected = true;
+      fontSizeSel.append(opt);
+    }
+
+    const fontFamilySel = el('select', 'chat-fmt-select');
+    fontFamilySel.id = 'chat-fmt-family';
+    fontFamilySel.setAttribute('aria-label', en ? 'Font family' : 'Police');
+    fontFamilySel.title = en ? 'Font family' : 'Police';
+    for (const optDef of CHAT_FONT_FAMILY_OPTIONS) {
+      const opt = el('option', '', en ? optDef.en : optDef.fr);
+      opt.value = optDef.value;
+      if (optDef.value === 'sans') opt.selected = true;
+      fontFamilySel.append(opt);
+    }
+
+    const toneSel = el('select', 'chat-fmt-select chat-fmt-tone-select');
+    toneSel.id = 'chat-fmt-tone';
+    toneSel.setAttribute('aria-label', en ? 'Text color or highlight' : 'Couleur ou surlignage');
+    toneSel.title = en ? 'Text color or highlight' : 'Couleur ou surlignage';
+    for (const optDef of CHAT_TONE_OPTIONS) {
+      const opt = el('option', '', en ? optDef.en : optDef.fr);
+      opt.value = optDef.value;
+      toneSel.append(opt);
+    }
+    fmtFontGroup.append(fontSizeSel, fontFamilySel, toneSel);
+
+    const fmtMediaGroup = el('div', 'chat-fmt-group chat-fmt-media-group');
+    const emojiToggleBtn = el('button', 'ghost compact-btn chat-media-btn', '😊');
+    emojiToggleBtn.type = 'button';
+    emojiToggleBtn.id = 'chat-emoji-toggle';
+    emojiToggleBtn.title = en ? 'Insert emoji' : 'Insérer un émoji';
+    emojiToggleBtn.setAttribute('aria-label', en ? 'Insert emoji' : 'Insérer un émoji');
+    emojiToggleBtn.setAttribute('aria-expanded', 'false');
+
+    const gifToggleBtn = el('button', 'ghost compact-btn chat-media-btn chat-gif-btn', 'GIF');
+    gifToggleBtn.type = 'button';
+    gifToggleBtn.id = 'chat-gif-toggle';
+    gifToggleBtn.title = en ? 'Insert GIF' : 'Insérer un GIF';
+    gifToggleBtn.setAttribute('aria-label', en ? 'Insert GIF' : 'Insérer un GIF');
+    gifToggleBtn.setAttribute('aria-expanded', 'false');
+
+    fmtMediaGroup.append(emojiToggleBtn, gifToggleBtn);
+    fmtBar.append(fmtStyleGroup, fmtFontGroup, fmtMediaGroup);
+
     const composerInput = el('textarea', 'chat-composer-input');
     composerInput.id = 'chat-composer-input';
     composerInput.rows = 2;
@@ -595,18 +776,24 @@ export function mountLabChatView(container, options = {}) {
     sendBtn.type = 'submit';
     sendBtn.id = 'chat-send-btn';
     composerBar.append(attachBtn, taskToggleBtn, assigneeSelect, composerDueWrap, urgentToggleBtn, statusLine, sendBtn);
-    composerForm.append(composerInput, composerBar);
+    composerForm.append(fmtBar, composerInput, composerBar);
+
+    composerDock.append(
+      emojiPopover,
+      gifPopover,
+      archivedNotice,
+      pendingStrip,
+      pendingGifStrip,
+      composerForm,
+    );
 
     main.append(
       threadHead,
       renameForm,
       stickiesBar,
       pinnedBar,
-      messagesList,
-      emptyState,
-      archivedNotice,
-      pendingStrip,
-      composerForm,
+      messagesStage,
+      composerDock,
     );
     layout.append(sidebar, main);
 
@@ -858,6 +1045,7 @@ export function mountLabChatView(container, options = {}) {
     t('chat-sticky-cancel', 'Annuler', 'Cancel');
     t('chat-link-picker-close', 'Fermer', 'Close');
     t('chat-send-btn', 'Envoyer', 'Send');
+    t('chat-scroll-bottom-btn', '↓ Aller en bas', '↓ Scroll to bottom');
     t('chat-agenda-today-btn', 'Aujourd’hui', 'Today');
     t('chat-agenda-view-day', 'Jour', 'Day');
     t('chat-agenda-view-week', 'Semaine', 'Week');
@@ -895,6 +1083,55 @@ export function mountLabChatView(container, options = {}) {
     if (lpSearch) lpSearch.placeholder = en ? 'Search local records…' : 'Rechercher un dossier local…';
     const agSearch = q('chat-agenda-search');
     if (agSearch) agSearch.placeholder = en ? 'Search notes, author, patient…' : 'Rechercher une note, un auteur, un dossier…';
+
+    const emojiSearchEl = q('chat-emoji-search');
+    if (emojiSearchEl) emojiSearchEl.placeholder = en ? 'Search emojis…' : 'Rechercher un émoji…';
+    const gifSearchEl = q('chat-gif-search');
+    if (gifSearchEl) gifSearchEl.placeholder = en ? 'Search GIFs…' : 'Rechercher un GIF…';
+    const fmtTip = (id, fr, enStr) => {
+      const n = q(id);
+      if (!n) return;
+      const txt = en ? enStr : fr;
+      n.title = txt;
+      n.setAttribute('aria-label', txt);
+    };
+    fmtTip('chat-fmt-bold', 'Gras (Ctrl+B)', 'Bold (Ctrl+B)');
+    fmtTip('chat-fmt-italic', 'Italique (Ctrl+I)', 'Italic (Ctrl+I)');
+    fmtTip('chat-fmt-underline', 'Souligné (Ctrl+U)', 'Underline (Ctrl+U)');
+    fmtTip('chat-fmt-strike', 'Barré (Ctrl+Maj+X)', 'Strikethrough (Ctrl+Shift+X)');
+    fmtTip('chat-fmt-ul', 'Liste à puces', 'Bulleted list');
+    fmtTip('chat-fmt-ol', 'Liste numérotée', 'Numbered list');
+    fmtTip('chat-fmt-size', 'Taille du texte', 'Font size');
+    fmtTip('chat-fmt-family', 'Police', 'Font family');
+    fmtTip('chat-fmt-tone', 'Couleur ou surlignage', 'Text color or highlight');
+    fmtTip('chat-emoji-toggle', 'Insérer un émoji', 'Insert emoji');
+    fmtTip('chat-gif-toggle', 'Insérer un GIF', 'Insert GIF');
+    const sizeSel = q('chat-fmt-size');
+    if (sizeSel) {
+      CHAT_FONT_SIZE_OPTIONS.forEach((optDef, idx) => {
+        if (sizeSel.options[idx]) sizeSel.options[idx].textContent = en ? optDef.en : optDef.fr;
+      });
+    }
+    const famSel = q('chat-fmt-family');
+    if (famSel) {
+      CHAT_FONT_FAMILY_OPTIONS.forEach((optDef, idx) => {
+        if (famSel.options[idx]) famSel.options[idx].textContent = en ? optDef.en : optDef.fr;
+      });
+    }
+    const toneSel = q('chat-fmt-tone');
+    if (toneSel) {
+      CHAT_TONE_OPTIONS.forEach((optDef, idx) => {
+        if (toneSel.options[idx]) toneSel.options[idx].textContent = en ? optDef.en : optDef.fr;
+      });
+    }
+    for (const cBtn of container.querySelectorAll('.chat-emoji-cat-btn')) {
+      const cat = EMOJI_CATEGORIES.find((c) => c.id === cBtn.dataset.emojiCat);
+      if (cat) {
+        const lbl = en ? cat.en : cat.fr;
+        cBtn.title = lbl;
+        cBtn.setAttribute('aria-label', lbl);
+      }
+    }
     const hasSession = Boolean(resolveActiveSender());
     const comp = q('chat-composer-input');
     if (comp) {
@@ -1174,9 +1411,316 @@ export function mountLabChatView(container, options = {}) {
     });
   }
 
-  function scrollMessagesToBottom() {
+  function updateScrollBottomButton() {
     const list = q('chat-messages-list');
-    if (list) list.scrollTop = list.scrollHeight;
+    const btn = q('chat-scroll-bottom-btn');
+    if (!list || !btn) return;
+    if (list.hidden) {
+      btn.hidden = true;
+      return;
+    }
+    const distanceFromBottom = list.scrollHeight - list.scrollTop - list.clientHeight;
+    btn.hidden = distanceFromBottom <= 96;
+  }
+
+  function scrollMessagesToBottom({ smooth = false } = {}) {
+    const list = q('chat-messages-list');
+    if (!list) return;
+    const snap = () => {
+      if (smooth && typeof list.scrollTo === 'function') {
+        try {
+          list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
+        } catch {
+          list.scrollTop = list.scrollHeight;
+        }
+      } else {
+        list.scrollTop = list.scrollHeight;
+      }
+      updateScrollBottomButton();
+    };
+    snap();
+    if (typeof globalThis.requestAnimationFrame === 'function') {
+      globalThis.requestAnimationFrame(snap);
+    }
+  }
+
+  function syncComposerFormatUi() {
+    const fmt = normalizeFormatClient(composeFormat);
+    composeFormat = fmt;
+    const sizeSel = q('chat-fmt-size');
+    const famSel = q('chat-fmt-family');
+    const toneSel = q('chat-fmt-tone');
+    if (sizeSel && sizeSel.value !== fmt.fontSize) sizeSel.value = fmt.fontSize;
+    if (famSel && famSel.value !== fmt.fontFamily) famSel.value = fmt.fontFamily;
+    if (toneSel && toneSel.value !== fmt.tone) toneSel.value = fmt.tone;
+    const input = q('chat-composer-input');
+    if (input) {
+      input.className = ['chat-composer-input', ...formatClasses(fmt)].join(' ');
+    }
+  }
+
+  function closeMediaPopovers() {
+    emojiPopoverOpen = false;
+    gifPopoverOpen = false;
+    renderEmojiPopover();
+    renderGifPopover();
+  }
+
+  function renderPendingGif() {
+    const strip = q('chat-pending-gif');
+    if (!strip) return;
+    if (!pendingGif) {
+      strip.hidden = true;
+      strip.replaceChildren();
+      return;
+    }
+    const en = isEn();
+    strip.hidden = false;
+    const thumb = el('img', 'chat-pending-gif-thumb');
+    thumb.src = pendingGif.previewUrl || pendingGif.url;
+    thumb.alt = pendingGif.title || 'GIF';
+    thumb.loading = 'lazy';
+    thumb.decoding = 'async';
+    const meta = el('div', 'chat-pending-gif-meta');
+    meta.append(
+      el('strong', 'small', pendingGif.title || 'GIF'),
+      el('span', 'small muted', en ? 'Ready to send — add an optional caption or send now' : 'Prêt à envoyer — ajoutez un texte ou envoyez maintenant'),
+    );
+    const actions = el('div', 'chat-pending-gif-actions');
+    const sendNowBtn = el('button', 'primary compact-btn', en ? 'Send GIF' : 'Envoyer le GIF');
+    sendNowBtn.type = 'button';
+    sendNowBtn.id = 'chat-pending-gif-send';
+    sendNowBtn.addEventListener('click', () => { void sendMessage(); });
+    const removeBtn = el('button', 'ghost compact-btn', '×');
+    removeBtn.type = 'button';
+    removeBtn.id = 'chat-pending-gif-remove';
+    removeBtn.setAttribute('aria-label', en ? 'Remove GIF' : 'Retirer le GIF');
+    removeBtn.addEventListener('click', () => {
+      pendingGif = null;
+      renderPendingGif();
+    });
+    actions.append(sendNowBtn, removeBtn);
+    strip.replaceChildren(thumb, meta, actions);
+  }
+
+  function renderEmojiPopover() {
+    const pop = q('chat-emoji-popover');
+    const toggleBtn = q('chat-emoji-toggle');
+    if (toggleBtn) toggleBtn.setAttribute('aria-expanded', String(emojiPopoverOpen && emojiTarget.mode === 'composer'));
+    if (!pop) return;
+    pop.hidden = !emojiPopoverOpen;
+    if (!emojiPopoverOpen) return;
+    const en = isEn();
+    for (const cBtn of pop.querySelectorAll('.chat-emoji-cat-btn')) {
+      cBtn.setAttribute('aria-pressed', String(!emojiSearch.trim() && cBtn.dataset.emojiCat === emojiCategory));
+    }
+    const grid = q('chat-emoji-grid');
+    if (!grid) return;
+    const results = searchEmojis(emojiSearch, emojiCategory);
+    if (!results.length) {
+      grid.replaceChildren(el('p', 'small muted chat-popover-empty', en ? 'No matching emojis.' : 'Aucun émoji correspondant.'));
+      return;
+    }
+    const buttons = results.map((item) => {
+      const btn = el('button', 'chat-emoji-btn', item.emoji);
+      btn.type = 'button';
+      btn.dataset.emoji = item.emoji;
+      const tip = en ? item.en : item.fr;
+      btn.title = tip;
+      btn.setAttribute('aria-label', `${item.emoji} ${tip}`);
+      btn.addEventListener('click', () => {
+        rememberRecentEmoji(item.emoji);
+        if (emojiTarget.mode === 'reaction' && emojiTarget.msgId) {
+          const targetMsgId = emojiTarget.msgId;
+          emojiPopoverOpen = false;
+          renderEmojiPopover();
+          void toggleReaction(targetMsgId, item.emoji);
+        } else {
+          const input = q('chat-composer-input');
+          insertAtCursor(input, item.emoji);
+          emojiPopoverOpen = false;
+          renderEmojiPopover();
+        }
+      });
+      return btn;
+    });
+    grid.replaceChildren(...buttons);
+  }
+
+  async function fetchGifs(query = '') {
+    const seq = ++gifFetchSeq;
+    gifLoading = true;
+    renderGifPopover();
+    try {
+      const params = new URLSearchParams({ limit: '24', lang: isEn() ? 'en' : 'fr' });
+      if (query.trim()) params.set('q', query.trim());
+      const res = await fetch(`/api/chat/gif?${params.toString()}`, {
+        headers: { accept: 'application/json' },
+      });
+      const data = await res.json().catch(() => null);
+      if (seq !== gifFetchSeq) return;
+      gifLoading = false;
+      if (data && data.configured === false) {
+        gifState = 'unconfigured';
+        gifItems = Array.isArray(data.items) ? data.items : [];
+        gifProvider = data.provider || 'builtin';
+      } else if (res.ok && data?.ok) {
+        gifState = 'ready';
+        gifItems = Array.isArray(data.items) ? data.items : [];
+        gifProvider = data.provider || '';
+      } else {
+        gifState = 'error';
+        gifItems = [];
+      }
+      renderGifPopover();
+    } catch {
+      if (seq !== gifFetchSeq) return;
+      gifLoading = false;
+      gifState = 'error';
+      gifItems = [];
+      renderGifPopover();
+    }
+  }
+
+  function renderGifPopover() {
+    const pop = q('chat-gif-popover');
+    const toggleBtn = q('chat-gif-toggle');
+    if (toggleBtn) toggleBtn.setAttribute('aria-expanded', String(gifPopoverOpen));
+    if (!pop) return;
+    pop.hidden = !gifPopoverOpen;
+    if (!gifPopoverOpen) return;
+    const en = isEn();
+    const subbar = q('chat-gif-subbar');
+    const body = q('chat-gif-body');
+    if (!body) return;
+
+    if (subbar) {
+      if (gifState === 'unconfigured') {
+        subbar.textContent = gifSearch.trim()
+          ? (en ? 'Built-in GIFs · Results' : 'GIFs intégrés · Résultats')
+          : (en ? 'Built-in animated GIFs' : 'GIFs animés intégrés');
+      } else if (gifSearch.trim()) {
+        const prov = gifProvider ? ` · ${gifProvider.toUpperCase()}` : '';
+        subbar.textContent = `${en ? 'Results' : 'Résultats'}${prov}`;
+      } else {
+        const prov = gifProvider ? ` · ${gifProvider.toUpperCase()}` : '';
+        subbar.textContent = `${en ? 'Trending GIFs' : 'GIFs tendances'}${prov}`;
+      }
+    }
+
+    if (gifLoading) {
+      const skelGrid = el('div', 'chat-gif-grid');
+      for (let i = 0; i < 6; i += 1) {
+        const sk = el('div', 'chat-gif-skeleton');
+        sk.setAttribute('aria-hidden', 'true');
+        skelGrid.append(sk);
+      }
+      body.replaceChildren(skelGrid);
+      return;
+    }
+
+    if (gifState === 'error') {
+      const box = el('div', 'chat-gif-fallback');
+      box.append(
+        el('p', 'small muted', en ? 'Unable to load GIFs right now.' : 'Impossible de charger les GIFs pour le moment.'),
+      );
+      const retry = el('button', 'secondary compact-btn', en ? 'Retry' : 'Réessayer');
+      retry.type = 'button';
+      retry.addEventListener('click', () => { void fetchGifs(gifSearch); });
+      box.append(retry);
+      body.replaceChildren(box);
+      return;
+    }
+
+    const buildGrid = () => {
+      const grid = el('div', 'chat-gif-grid');
+      grid.setAttribute('role', 'listbox');
+      grid.setAttribute('aria-label', en ? 'GIF results' : 'Résultats GIF');
+      const tiles = gifItems.map((item, idx) => {
+        const btn = el('button', 'chat-gif-tile');
+        btn.type = 'button';
+        btn.dataset.gifIndex = String(idx);
+        btn.title = item.title || 'GIF';
+        btn.setAttribute('aria-label', item.title || 'GIF');
+        const img = el('img', 'chat-gif-tile-img');
+        img.src = item.previewUrl || item.url;
+        img.alt = item.title || 'GIF';
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        btn.append(img);
+        btn.addEventListener('click', () => {
+          pendingGif = {
+            id: item.id || '',
+            title: item.title || 'GIF',
+            url: item.url,
+            previewUrl: item.previewUrl || item.url,
+            width: item.width || 0,
+            height: item.height || 0,
+            provider: item.provider || gifProvider || 'builtin',
+          };
+          gifPopoverOpen = false;
+          renderGifPopover();
+          renderPendingGif();
+          q('chat-composer-input')?.focus?.();
+        });
+        return btn;
+      });
+      grid.replaceChildren(...tiles);
+      return grid;
+    };
+
+    if (gifState === 'unconfigured') {
+      const nodes = [];
+      if (gifItems.length > 0) {
+        nodes.push(buildGrid());
+      } else {
+        nodes.push(el('p', 'small muted chat-popover-empty', en
+          ? 'No built-in GIF matches this search.'
+          : 'Aucun GIF intégré ne correspond à cette recherche.'));
+      }
+      const hint = el('div', 'chat-gif-fallback is-compact');
+      hint.append(
+        el('p', 'small muted', en
+          ? 'Optional: set GIPHY_API_KEY or KLIPY_API_KEY on the server to unlock full internet GIF search.'
+          : 'Optionnel : ajoutez GIPHY_API_KEY ou KLIPY_API_KEY côté serveur pour activer la recherche complète GIPHY / KLIPY.'),
+      );
+      nodes.push(hint);
+      body.replaceChildren(...nodes);
+      return;
+    }
+
+    if (!gifItems.length) {
+      body.replaceChildren(el('p', 'small muted chat-popover-empty', en ? 'No GIFs found for this search.' : 'Aucun GIF trouvé pour cette recherche.'));
+      return;
+    }
+
+    body.replaceChildren(buildGrid());
+  }
+
+  function applyFormattingShortcut(textarea, ev) {
+    if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return false;
+    const key = String(ev.key || '').toLowerCase();
+    if (key === 'b' && !ev.shiftKey) {
+      ev.preventDefault();
+      applyInlineWrap(textarea, '**');
+      return true;
+    }
+    if (key === 'i' && !ev.shiftKey) {
+      ev.preventDefault();
+      applyInlineWrap(textarea, '*');
+      return true;
+    }
+    if (key === 'u' && !ev.shiftKey) {
+      ev.preventDefault();
+      applyInlineWrap(textarea, '__');
+      return true;
+    }
+    if (key === 'x' && ev.shiftKey) {
+      ev.preventDefault();
+      applyInlineWrap(textarea, '~~');
+      return true;
+    }
+    return false;
   }
 
   function renderStickies() {
@@ -1873,6 +2417,7 @@ export function mountLabChatView(container, options = {}) {
 
     const discussionsPane = q('chat-discussions-pane');
     const agendaPane = q('chat-agenda-pane');
+    container.dataset.workspaceMode = workspaceMode;
     if (discussionsPane) discussionsPane.hidden = workspaceMode !== 'chat';
     if (agendaPane) agendaPane.hidden = workspaceMode !== 'agenda';
 
@@ -1881,6 +2426,10 @@ export function mountLabChatView(container, options = {}) {
     renderTabs(unread);
     renderStickies();
     syncComposerModeUi();
+    syncComposerFormatUi();
+    renderPendingGif();
+    renderEmojiPopover();
+    renderGifPopover();
 
     const tab = currentTab();
     const titleEl = q('chat-active-tab-title');
@@ -2001,6 +2550,35 @@ export function mountLabChatView(container, options = {}) {
           head.append(el('span', 'chat-edited-tag small muted', en ? '(edited)' : '(modifié)'));
         }
         article.append(head);
+        if (!tab.archived) {
+          const quickBar = el('div', 'chat-quick-react-bar');
+          quickBar.setAttribute('role', 'group');
+          quickBar.setAttribute('aria-label', en ? 'Quick reactions' : 'Réactions rapides');
+          for (const emoji of QUICK_REACTIONS) {
+            const qBtn = el('button', 'chat-quick-react-btn', emoji);
+            qBtn.type = 'button';
+            qBtn.dataset.quickEmoji = emoji;
+            qBtn.title = en ? `React with ${emoji}` : `Réagir avec ${emoji}`;
+            qBtn.setAttribute('aria-label', en ? `React with ${emoji}` : `Réagir avec ${emoji}`);
+            qBtn.addEventListener('click', () => { void toggleReaction(m.id, emoji); });
+            quickBar.append(qBtn);
+          }
+          const moreReactBtn = el('button', 'chat-quick-react-btn chat-quick-react-more', '+');
+          moreReactBtn.type = 'button';
+          moreReactBtn.title = en ? 'More reactions' : 'Plus de réactions';
+          moreReactBtn.setAttribute('aria-label', en ? 'More reactions' : 'Plus de réactions');
+          moreReactBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            gifPopoverOpen = false;
+            emojiTarget = { mode: 'reaction', msgId: m.id };
+            emojiPopoverOpen = true;
+            renderGifPopover();
+            renderEmojiPopover();
+            q('chat-emoji-search')?.focus?.();
+          });
+          quickBar.append(moreReactBtn);
+          article.append(quickBar);
+        }
         if (chatEditMsgId === m.id && own && !tab.archived) {
           const editForm = el('form', 'chat-msg-edit-form');
           const editTa = el('textarea', 'chat-msg-edit-input');
@@ -2008,6 +2586,9 @@ export function mountLabChatView(container, options = {}) {
           editTa.maxLength = 2000;
           editTa.value = m.text || '';
           editTa.setAttribute('aria-label', en ? 'Edit message' : 'Modifier le message');
+          editTa.addEventListener('keydown', (ev) => {
+            applyFormattingShortcut(editTa, ev);
+          });
           const editActions = el('div', 'chat-msg-edit-actions');
           const saveBtn = el('button', 'primary compact-btn chat-msg-edit-save', en ? 'Save' : 'Enregistrer');
           saveBtn.type = 'submit';
@@ -2028,7 +2609,17 @@ export function mountLabChatView(container, options = {}) {
           });
           article.append(editForm);
         } else if (m.text) {
-          article.append(el('p', 'chat-message-text', m.text));
+          article.append(buildFormattedMessageNode(document, m.text, m.format));
+        }
+        if (m.gif && m.gif.url) {
+          const gifFigure = el('figure', 'chat-message-gif');
+          const gifImg = el('img', 'chat-message-gif-img');
+          gifImg.src = m.gif.url;
+          gifImg.alt = m.gif.title || 'GIF';
+          gifImg.loading = 'lazy';
+          gifImg.decoding = 'async';
+          gifFigure.append(gifImg);
+          article.append(gifFigure);
         }
         if (Array.isArray(m.links) && m.links.length > 0) {
           const linksWrap = el('div', 'chat-message-links');
@@ -2036,6 +2627,34 @@ export function mountLabChatView(container, options = {}) {
             linksWrap.append(makeLinkCard(link, { showPinBtn: !tab.archived }));
           }
           article.append(linksWrap);
+        }
+        if (Array.isArray(m.reactions) && m.reactions.length > 0) {
+          const reactRow = el('div', 'chat-reactions-row');
+          const actorKey = String(activeVaultActor?.id || activeVaultActor?.name || '').trim().toLowerCase();
+          const actorNameLow = String(activeVaultActor?.name || '').trim().toLowerCase();
+          for (const entry of m.reactions) {
+            if (!entry?.emoji || !Array.isArray(entry.users) || entry.users.length === 0) continue;
+            const reactedByMe = Boolean(actorNameLow) && entry.users.some(
+              (u) => (u.key && u.key.toLowerCase() === actorKey) || (u.name && u.name.toLowerCase() === actorNameLow),
+            );
+            const names = entry.users.map((u) => u.name).filter(Boolean).join(', ');
+            const pill = el('button', `chat-reaction-pill${reactedByMe ? ' is-mine' : ''}`);
+            pill.type = 'button';
+            pill.dataset.reactionEmoji = entry.emoji;
+            pill.setAttribute('aria-pressed', String(reactedByMe));
+            pill.title = names || entry.emoji;
+            pill.setAttribute('aria-label', `${entry.emoji} (${entry.users.length})${names ? ` — ${names}` : ''}`);
+            pill.disabled = Boolean(tab.archived);
+            pill.append(
+              el('span', 'chat-reaction-emoji', entry.emoji),
+              el('span', 'chat-reaction-count', String(entry.users.length)),
+            );
+            if (!tab.archived) {
+              pill.addEventListener('click', () => { void toggleReaction(m.id, entry.emoji); });
+            }
+            reactRow.append(pill);
+          }
+          if (reactRow.childNodes.length > 0) article.append(reactRow);
         }
         if (!tab.archived) {
           const actionBar = el('div', 'chat-task-actions');
@@ -2152,8 +2771,18 @@ export function mountLabChatView(container, options = {}) {
         }
         return article;
       });
+      const prevScrollTop = messagesList.scrollTop;
+      const wasNearBottom = (messagesList.scrollHeight - messagesList.scrollTop - messagesList.clientHeight) <= 96;
       messagesList.replaceChildren(...nodes);
       messagesList.hidden = msgs.length === 0;
+      if (msgs.length > 0) {
+        if (wasNearBottom) {
+          messagesList.scrollTop = messagesList.scrollHeight;
+        } else {
+          messagesList.scrollTop = prevScrollTop;
+        }
+      }
+      updateScrollBottomButton();
     }
     if (emptyState) {
       emptyState.hidden = msgs.length > 0;
@@ -2271,6 +2900,21 @@ export function mountLabChatView(container, options = {}) {
     }
   }
 
+  async function toggleReaction(msgId, emoji) {
+    const sender = requireSessionActor();
+    if (!sender) return;
+    const reply = await options.api?.('pharmacy-chat-message-react', {
+      id: msgId,
+      emoji,
+      userKey: sender.id || sender.name,
+      userName: sender.name,
+    });
+    if (reply?.ok) {
+      chatState = reply.chat;
+      render();
+    }
+  }
+
   async function sendMessage() {
     const en = isEn();
     const tab = currentTab();
@@ -2279,8 +2923,8 @@ export function mountLabChatView(container, options = {}) {
     if (!sender) return;
     const input = q('chat-composer-input');
     const textVal = input?.value?.trim?.() ?? '';
-    if (!textVal && pendingLinks.length === 0) {
-      setStatus(en ? 'Write a message or link a record first.' : 'Écrivez un message ou liez un dossier.');
+    if (!textVal && pendingLinks.length === 0 && !pendingGif) {
+      setStatus(en ? 'Write a message, add a GIF, or link a record first.' : 'Écrivez un message, ajoutez un GIF ou liez un dossier.');
       input?.focus?.();
       return;
     }
@@ -2289,6 +2933,8 @@ export function mountLabChatView(container, options = {}) {
     try {
       ensureLocalScope();
       const dueDateVal = composeIsTask && isValidIsoDate(composeDueDate) ? composeDueDate : '';
+      const fmt = normalizeFormatClient(composeFormat);
+      const hasFormat = fmt.fontSize !== 'md' || fmt.fontFamily !== 'sans' || Boolean(fmt.tone);
       const reply = await options.api?.('pharmacy-chat-message-add', {
         tabId: tab.id,
         senderName: sender.name,
@@ -2296,6 +2942,8 @@ export function mountLabChatView(container, options = {}) {
         senderStaffId: sender.id,
         senderSessionId: localSessionId,
         text: textVal,
+        ...(hasFormat ? { format: fmt } : {}),
+        ...(pendingGif ? { gif: pendingGif } : {}),
         links: pendingLinks,
         isTask: composeIsTask || Boolean(dueDateVal),
         assigneeRole: composeIsTask ? composeAssignee : '',
@@ -2310,10 +2958,14 @@ export function mountLabChatView(container, options = {}) {
       if (reply.message?.createdAt) markTabRead(tab.id, reply.message.createdAt);
       if (input) input.value = '';
       pendingLinks = [];
+      pendingGif = null;
       linkPickerOpen = false;
+      emojiPopoverOpen = false;
+      gifPopoverOpen = false;
       composeIsTask = false;
       composeUrgent = false;
       composeDueDate = '';
+      composeFormat = { fontSize: 'md', fontFamily: 'sans', tone: '' };
       setStatus('');
       render();
       scrollMessagesToBottom();
@@ -2596,7 +3248,170 @@ export function mountLabChatView(container, options = {}) {
       q('chat-composer-input')?.focus?.();
     });
 
+    q('chat-messages-list')?.addEventListener('scroll', () => {
+      updateScrollBottomButton();
+    });
+
+    q('chat-scroll-bottom-btn')?.addEventListener('click', () => {
+      scrollMessagesToBottom({ smooth: true });
+    });
+
+    for (const btn of container.querySelectorAll('.chat-fmt-btn')) {
+      btn.addEventListener('click', () => {
+        const input = q('chat-composer-input');
+        const cmd = btn.dataset.fmtCmd;
+        if (cmd === 'bold') applyInlineWrap(input, '**');
+        else if (cmd === 'italic') applyInlineWrap(input, '*');
+        else if (cmd === 'underline') applyInlineWrap(input, '__');
+        else if (cmd === 'strike') applyInlineWrap(input, '~~');
+        else if (cmd === 'ul') applyListFormat(input, 'bullet');
+        else if (cmd === 'ol') applyListFormat(input, 'ordered');
+      });
+    }
+
+    q('chat-fmt-size')?.addEventListener('change', (ev) => {
+      composeFormat = { ...composeFormat, fontSize: ev.target?.value || 'md' };
+      syncComposerFormatUi();
+      q('chat-composer-input')?.focus?.();
+    });
+
+    q('chat-fmt-family')?.addEventListener('change', (ev) => {
+      composeFormat = { ...composeFormat, fontFamily: ev.target?.value || 'sans' };
+      syncComposerFormatUi();
+      q('chat-composer-input')?.focus?.();
+    });
+
+    q('chat-fmt-tone')?.addEventListener('change', (ev) => {
+      composeFormat = { ...composeFormat, tone: ev.target?.value || '' };
+      syncComposerFormatUi();
+      q('chat-composer-input')?.focus?.();
+    });
+
+    q('chat-emoji-toggle')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const opening = !(emojiPopoverOpen && emojiTarget.mode === 'composer');
+      gifPopoverOpen = false;
+      emojiTarget = { mode: 'composer', msgId: '' };
+      emojiPopoverOpen = opening;
+      renderGifPopover();
+      renderEmojiPopover();
+      if (opening) q('chat-emoji-search')?.focus?.();
+    });
+
+    q('chat-emoji-close')?.addEventListener('click', () => {
+      emojiPopoverOpen = false;
+      renderEmojiPopover();
+    });
+
+    q('chat-emoji-search')?.addEventListener('input', (ev) => {
+      emojiSearch = ev.target?.value ?? '';
+      renderEmojiPopover();
+    });
+
+    q('chat-emoji-popover')?.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        emojiPopoverOpen = false;
+        renderEmojiPopover();
+        q('chat-composer-input')?.focus?.();
+      }
+    });
+
+    for (const cBtn of container.querySelectorAll('.chat-emoji-cat-btn')) {
+      cBtn.addEventListener('click', () => {
+        emojiCategory = cBtn.dataset.emojiCat || 'pharmacy';
+        emojiSearch = '';
+        const sIn = q('chat-emoji-search');
+        if (sIn) sIn.value = '';
+        renderEmojiPopover();
+      });
+    }
+
+    q('chat-gif-toggle')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const opening = !gifPopoverOpen;
+      emojiPopoverOpen = false;
+      gifPopoverOpen = opening;
+      renderEmojiPopover();
+      renderGifPopover();
+      if (opening) {
+        q('chat-gif-search')?.focus?.();
+        if (gifState === 'idle') void fetchGifs(gifSearch);
+      }
+    });
+
+    q('chat-gif-close')?.addEventListener('click', () => {
+      gifPopoverOpen = false;
+      renderGifPopover();
+    });
+
+    q('chat-gif-search')?.addEventListener('input', (ev) => {
+      gifSearch = ev.target?.value ?? '';
+      if (gifDebounceTimer) clearTimeout(gifDebounceTimer);
+      gifDebounceTimer = setTimeout(() => {
+        void fetchGifs(gifSearch);
+      }, 280);
+    });
+
+    q('chat-gif-popover')?.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        gifPopoverOpen = false;
+        renderGifPopover();
+        q('chat-composer-input')?.focus?.();
+        return;
+      }
+      if (['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(ev.key)) {
+        const tiles = Array.from(q('chat-gif-body')?.querySelectorAll?.('.chat-gif-tile') ?? []);
+        if (!tiles.length) return;
+        const activeIdx = tiles.indexOf(document.activeElement);
+        if (document.activeElement === q('chat-gif-search') && ev.key === 'ArrowDown') {
+          ev.preventDefault();
+          tiles[0]?.focus?.();
+          return;
+        }
+        if (activeIdx >= 0) {
+          ev.preventDefault();
+          const cols = 3;
+          let nextIdx = activeIdx;
+          if (ev.key === 'ArrowRight') nextIdx = Math.min(tiles.length - 1, activeIdx + 1);
+          else if (ev.key === 'ArrowLeft') nextIdx = Math.max(0, activeIdx - 1);
+          else if (ev.key === 'ArrowDown') nextIdx = Math.min(tiles.length - 1, activeIdx + cols);
+          else if (ev.key === 'ArrowUp') nextIdx = activeIdx - cols;
+          if (nextIdx < 0) q('chat-gif-search')?.focus?.();
+          else tiles[nextIdx]?.focus?.();
+        }
+      }
+    });
+
+    document.addEventListener('click', (ev) => {
+      if (!emojiPopoverOpen && !gifPopoverOpen) return;
+      const target = ev.target;
+      if (emojiPopoverOpen) {
+        const pop = q('chat-emoji-popover');
+        const toggle = q('chat-emoji-toggle');
+        if (pop && !pop.contains(target) && toggle !== target && !toggle?.contains?.(target)) {
+          emojiPopoverOpen = false;
+          renderEmojiPopover();
+        }
+      }
+      if (gifPopoverOpen) {
+        const pop = q('chat-gif-popover');
+        const toggle = q('chat-gif-toggle');
+        if (pop && !pop.contains(target) && toggle !== target && !toggle?.contains?.(target)) {
+          gifPopoverOpen = false;
+          renderGifPopover();
+        }
+      }
+    });
+
     q('chat-composer-input')?.addEventListener('keydown', (ev) => {
+      if (applyFormattingShortcut(ev.currentTarget, ev)) return;
+      if (ev.key === 'Escape' && (emojiPopoverOpen || gifPopoverOpen)) {
+        ev.preventDefault();
+        closeMediaPopovers();
+        return;
+      }
       if (ev.key === 'Enter' && !ev.shiftKey) {
         ev.preventDefault();
         void sendMessage();
@@ -2836,6 +3651,22 @@ export function mountLabChatView(container, options = {}) {
     composeUrgent = false;
     composeAssignee = 'comptoir';
     composeDueDate = '';
+    composeFormat = { fontSize: 'md', fontFamily: 'sans', tone: '' };
+    pendingGif = null;
+    emojiPopoverOpen = false;
+    emojiCategory = 'pharmacy';
+    emojiSearch = '';
+    emojiTarget = { mode: 'composer', msgId: '' };
+    gifPopoverOpen = false;
+    gifSearch = '';
+    gifItems = [];
+    gifLoading = false;
+    gifState = 'idle';
+    gifProvider = '';
+    if (gifDebounceTimer) {
+      clearTimeout(gifDebounceTimer);
+      gifDebounceTimer = null;
+    }
     schedulePopoverMsgId = '';
     chatEditMsgId = '';
     chatConfirmDeleteId = '';

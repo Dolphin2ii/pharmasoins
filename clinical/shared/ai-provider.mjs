@@ -14,6 +14,7 @@ import {
   CQL_DEFAULT_XHIGH_EFFORT,
   CQL_DEFAULT_LIGHT_EFFORT,
   CQL_DEFAULT_TIMEOUT_MS,
+  CQL_DEFAULT_DEEP_TIMEOUT_MS,
   CQL_DEFAULT_MAX_TOKENS_COMPLEX,
   CQL_DEFAULT_MAX_TOKENS_LIGHT,
   ALLOWED_CQL_MODELS,
@@ -44,6 +45,7 @@ export {
   CQL_DEFAULT_XHIGH_EFFORT,
   CQL_DEFAULT_LIGHT_EFFORT,
   CQL_DEFAULT_TIMEOUT_MS,
+  CQL_DEFAULT_DEEP_TIMEOUT_MS,
   CQL_DEFAULT_MAX_TOKENS_COMPLEX,
   CQL_DEFAULT_MAX_TOKENS_LIGHT,
   ALLOWED_CQL_MODELS,
@@ -411,6 +413,8 @@ function buildProviderAiMeta({
   region = CQL_REGION,
   proxyRegion = CQL_PROXY_REGION,
   primaryProvider = AI_DEFAULT_PROVIDER,
+  fallbackUsed = false,
+  fallbackReason = null,
   reasoningEffort,
   cqlReasoningEffort,
   reasoningReasons,
@@ -433,8 +437,8 @@ function buildProviderAiMeta({
     modelUsed: model,
     regionUsed: region,
     ...(primaryProvider ? { primaryProvider } : {}),
-    fallbackUsed: false,
-    fallbackReason: null,
+    fallbackUsed: Boolean(fallbackUsed),
+    fallbackReason: fallbackReason || null,
     stateless: true,
     noTraining: true,
     zdrGuaranteed: true,
@@ -674,22 +678,24 @@ export async function invokeClinicalAi({
     userPreference,
     multiFactorSevere,
   });
-  const budgetMs = Math.max(50, Number(timeoutMs) || cfg.requestTimeoutMs);
+  const isDeepModelCall = routing.model === CQL_DEFAULT_DEEP_MODEL && routing.model !== cfg.complexModel;
+  const defaultBudgetMs = isDeepModelCall ? (cfg.deepTimeoutMs || CQL_DEFAULT_DEEP_TIMEOUT_MS) : cfg.requestTimeoutMs;
+  const budgetMs = Math.max(50, Number(timeoutMs) || defaultBudgetMs);
   const promptCacheKey = await deriveZeroPhiPromptCacheKey(safeTask, routing.model, messages, cfg.cacheScopeSalt);
 
-  const callAttempt = async ({ msgs, maxTok }) => {
+  const callAttempt = async ({ msgs, maxTok, overrideModel = null, overrideEffort = null, overrideCacheKey = null, overrideTimeoutMs = null }) => {
     try {
       return await invokeCqlChatCompletion({
         env,
         messages: msgs,
-        model: routing.model,
-        reasoningEffort: routing.reasoningEffort,
+        model: overrideModel || routing.model,
+        reasoningEffort: overrideEffort || routing.reasoningEffort,
         temperature: routing.temperature,
         maxTokens: maxTok,
         jsonMode,
         tools,
-        ...(promptCacheKey ? { promptCacheKey } : {}),
-        timeoutMs: budgetMs,
+        ...((overrideCacheKey ?? promptCacheKey) ? { promptCacheKey: overrideCacheKey ?? promptCacheKey } : {}),
+        timeoutMs: overrideTimeoutMs || budgetMs,
         fetchImpl,
       });
     } catch {
@@ -705,6 +711,33 @@ export async function invokeClinicalAi({
   };
 
   let res = await callAttempt({ msgs: messages, maxTok: routing.maxTokens });
+  let effectiveModel = routing.model;
+  let effectiveEffort = routing.reasoningEffort;
+  let internalFallbackUsed = false;
+  let internalFallbackReason = null;
+
+  // Clean CQL-internal timeout recovery: if DeepSeek-V4.1-Flash-1214 times out (504/CQL_TIMEOUT),
+  // fall back within direct.api.cql.ca to Digby-Dart-1 at xhigh (zero external provider egress).
+  if (!res?.ok && isDeepModelCall && (res?.status === 504 || res?.error === 'CQL_TIMEOUT')) {
+    const fbModel = cfg.complexModel || CQL_DEFAULT_COMPLEX_MODEL;
+    const fbEffort = cfg.xhighEffort || CQL_DEFAULT_XHIGH_EFFORT;
+    const fbCacheKey = await deriveZeroPhiPromptCacheKey(safeTask, fbModel, messages, cfg.cacheScopeSalt);
+    const fbRes = await callAttempt({
+      msgs: messages,
+      maxTok: routing.maxTokens,
+      overrideModel: fbModel,
+      overrideEffort: fbEffort,
+      overrideCacheKey: fbCacheKey,
+      overrideTimeoutMs: cfg.requestTimeoutMs,
+    });
+    if (fbRes?.ok) {
+      res = fbRes;
+      effectiveModel = fbModel;
+      effectiveEffort = fbEffort;
+      internalFallbackUsed = true;
+      internalFallbackReason = 'deep-model-timeout-to-digby-xhigh';
+    }
+  }
 
   if (res?.ok) {
     let data = jsonMode ? parseJsonObject(res.text) : { text: stripThinkingAndFences(res.text) };
@@ -749,7 +782,7 @@ export async function invokeClinicalAi({
     }
 
     const activeProvider = 'cql';
-    const activeModel = String(res.model || routing.model);
+    const activeModel = String(res.model || effectiveModel);
     const activeRegion = CQL_REGION;
 
     if (typeof env?.__recordUsage === 'function' && tokenUsage) {
@@ -777,8 +810,10 @@ export async function invokeClinicalAi({
         region: activeRegion,
         proxyRegion: CQL_PROXY_REGION,
         primaryProvider: AI_DEFAULT_PROVIDER,
+        fallbackUsed: internalFallbackUsed,
+        fallbackReason: internalFallbackReason,
         reasoningEffort: effort,
-        cqlReasoningEffort: routing.reasoningEffort,
+        cqlReasoningEffort: effectiveEffort,
         reasoningReasons,
         latencyMs: totalLatencyMs,
         task: safeTask,

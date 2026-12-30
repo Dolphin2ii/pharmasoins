@@ -594,7 +594,143 @@ const CHAT_TASK_STATUSES = new Set(['todo', 'doing', 'done']);
 const CHAT_SHIFT_SLOTS = new Set(['am', 'pm', 'evening']);
 const CHAT_DUE_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const CHAT_STICKY_COLORS = new Set(['amber', 'blue', 'teal', 'rose']);
+const CHAT_FONT_SIZES = new Set(['sm', 'md', 'lg']);
+const CHAT_FONT_FAMILIES = new Set(['sans', 'serif', 'mono']);
+const CHAT_TEXT_TONES = new Set(['', 'blue', 'amber', 'emerald', 'rose', 'highlight-amber', 'highlight-blue']);
+const CHAT_GIF_PROVIDERS = new Set(['giphy', 'klipy', 'tenor', 'builtin']);
+const CHAT_GIF_BUILTIN_PATH_RE = /^\/chat-gifs\/[a-z0-9-]{2,40}\.svg$/;
+const CHAT_GIF_ALLOWED_HOSTS = new Set([
+  'media.giphy.com', 'media0.giphy.com', 'media1.giphy.com', 'media2.giphy.com', 'media3.giphy.com', 'media4.giphy.com',
+  'i.giphy.com', 'static.klipy.com', 'media.klipy.com', 'media.tenor.com', 'c.tenor.com',
+]);
+const MAX_CHAT_REACTIONS_PER_MSG = 12;
+const MAX_CHAT_REACTION_USERS = 50;
 const memoryChatStorage = new Map();
+
+function normalizeChatFormat(raw) {
+  if (!isObj(raw)) return null;
+  const fontSizeRaw = cleanStr(raw.fontSize, 8).toLowerCase();
+  const fontSize = CHAT_FONT_SIZES.has(fontSizeRaw) ? fontSizeRaw : 'md';
+  const fontFamilyRaw = cleanStr(raw.fontFamily, 12).toLowerCase();
+  const fontFamily = CHAT_FONT_FAMILIES.has(fontFamilyRaw) ? fontFamilyRaw : 'sans';
+  const toneRaw = cleanStr(raw.tone, 24).toLowerCase();
+  const tone = CHAT_TEXT_TONES.has(toneRaw) ? toneRaw : '';
+  if (fontSize === 'md' && fontFamily === 'sans' && !tone) return null;
+  return { fontSize, fontFamily, tone };
+}
+
+function normalizeChatGifUrl(raw) {
+  const val = cleanStr(raw, 600);
+  if (!val) return '';
+  if (CHAT_GIF_BUILTIN_PATH_RE.test(val)) return val;
+  let candidate = val;
+  if (val.startsWith('/api/chat/gif?')) {
+    try {
+      const parsed = new URL(val, 'https://pharmasoins.invalid');
+      const media = parsed.searchParams.get('media') || '';
+      if (!media) return '';
+      candidate = media;
+    } catch {
+      return '';
+    }
+  }
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== 'https:') return '';
+    const host = parsed.hostname.toLowerCase();
+    if (!CHAT_GIF_ALLOWED_HOSTS.has(host)) return '';
+    if (parsed.username || parsed.password || parsed.port) return '';
+    const safeRemote = parsed.toString();
+    if (safeRemote.length > 512) return '';
+    return `/api/chat/gif?media=${encodeURIComponent(safeRemote)}`;
+  } catch {
+    return '';
+  }
+}
+
+function normalizeChatGif(raw) {
+  if (!isObj(raw)) return null;
+  const url = normalizeChatGifUrl(raw.url || raw.previewUrl);
+  if (!url) return null;
+  const previewUrl = normalizeChatGifUrl(raw.previewUrl) || url;
+  const providerRaw = cleanStr(raw.provider, 16).toLowerCase();
+  const widthNum = Number(raw.width);
+  const heightNum = Number(raw.height);
+  return {
+    id: cleanStr(raw.id, 80),
+    title: cleanStr(raw.title, 160),
+    url,
+    previewUrl,
+    width: Number.isFinite(widthNum) && widthNum > 0 && widthNum <= 2000 ? Math.round(widthNum) : 0,
+    height: Number.isFinite(heightNum) && heightNum > 0 && heightNum <= 2000 ? Math.round(heightNum) : 0,
+    provider: CHAT_GIF_PROVIDERS.has(providerRaw) ? providerRaw : 'giphy',
+  };
+}
+
+function normalizeChatReactionEmoji(raw) {
+  const val = cleanStr(raw, 16);
+  if (!val || /[\s<>'"`&]/.test(val)) return '';
+  return val;
+}
+
+function normalizeChatReactions(raw) {
+  if (!Array.isArray(raw)) return [];
+  const byEmoji = new Map();
+  for (const item of raw) {
+    if (!isObj(item)) continue;
+    const emoji = normalizeChatReactionEmoji(item.emoji);
+    if (!emoji) continue;
+    const usersRaw = Array.isArray(item.users) ? item.users : [];
+    const seenKeys = new Map();
+    for (const u of usersRaw) {
+      if (typeof u === 'string') {
+        const name = cleanStr(u, 120);
+        if (!name) continue;
+        const key = name.toLowerCase();
+        if (!seenKeys.has(key)) seenKeys.set(key, { key, name });
+      } else if (isObj(u)) {
+        const name = cleanStr(u.name, 120);
+        if (!name) continue;
+        const key = cleanStr(u.key || u.id, 64).toLowerCase() || name.toLowerCase();
+        if (!seenKeys.has(key)) seenKeys.set(key, { key, name });
+      }
+      if (seenKeys.size >= MAX_CHAT_REACTION_USERS) break;
+    }
+    if (seenKeys.size === 0) continue;
+    if (!byEmoji.has(emoji) && byEmoji.size >= MAX_CHAT_REACTIONS_PER_MSG) continue;
+    const existing = byEmoji.get(emoji) || new Map();
+    for (const [k, v] of seenKeys) {
+      if (existing.size < MAX_CHAT_REACTION_USERS) existing.set(k, v);
+    }
+    byEmoji.set(emoji, existing);
+  }
+  return [...byEmoji.entries()].map(([emoji, usersMap]) => ({
+    emoji,
+    users: [...usersMap.values()],
+  }));
+}
+
+function toggleChatReactionList(reactions, { emoji, userKey, userName } = {}) {
+  const cleanEmoji = normalizeChatReactionEmoji(emoji);
+  const cleanName = cleanStr(userName, 120);
+  const cleanKey = cleanStr(userKey, 64).toLowerCase() || cleanName.toLowerCase();
+  const base = normalizeChatReactions(reactions);
+  if (!cleanEmoji || !cleanName || !cleanKey) return base;
+  const idx = base.findIndex((r) => r.emoji === cleanEmoji);
+  if (idx >= 0) {
+    const entry = base[idx];
+    const hasUser = entry.users.some((u) => u.key === cleanKey || u.name.toLowerCase() === cleanName.toLowerCase());
+    if (hasUser) {
+      const nextUsers = entry.users.filter((u) => u.key !== cleanKey && u.name.toLowerCase() !== cleanName.toLowerCase());
+      if (nextUsers.length === 0) return base.filter((_, i) => i !== idx);
+      return base.map((r, i) => (i === idx ? { emoji: r.emoji, users: nextUsers } : r));
+    }
+    if (entry.users.length >= MAX_CHAT_REACTION_USERS) return base;
+    return base.map((r, i) => (i === idx ? { emoji: r.emoji, users: [...r.users, { key: cleanKey, name: cleanName }] } : r));
+  }
+  if (base.length >= MAX_CHAT_REACTIONS_PER_MSG) return base;
+  return [...base, { emoji: cleanEmoji, users: [{ key: cleanKey, name: cleanName }] }];
+}
 
 function normalizeChatDueDate(raw) {
   const val = cleanStr(raw, 16);
@@ -669,7 +805,10 @@ function normalizeChatMessage(raw) {
       if (links.length >= MAX_CHAT_LINKS_PER_MSG) break;
     }
   }
-  if (!text && links.length === 0) return null;
+  const format = normalizeChatFormat(raw.format);
+  const gif = normalizeChatGif(raw.gif);
+  const reactions = normalizeChatReactions(raw.reactions);
+  if (!text && links.length === 0 && !gif) return null;
   const assigneeRaw = cleanStr(raw.assigneeRole, 24).toLowerCase();
   const assigneeRole = CHAT_ASSIGNEE_ROLES.has(assigneeRaw) ? assigneeRaw : '';
   const dueDate = normalizeChatDueDate(raw.dueDate);
@@ -689,6 +828,9 @@ function normalizeChatMessage(raw) {
     senderSessionId: cleanStr(raw.senderSessionId, 64),
     senderDeviceId: cleanStr(raw.senderDeviceId, 48),
     text,
+    ...(format ? { format } : {}),
+    ...(gif ? { gif } : {}),
+    reactions,
     links,
     urgent: Boolean(raw.urgent),
     assigneeRole,
@@ -2851,9 +2993,11 @@ export class PharmacyVault {
             const nextDueDate = Object.hasOwn(p, 'dueDate') ? normalizeChatDueDate(p.dueDate) : (prev.dueDate || '');
             const nextShiftSlot = Object.hasOwn(p, 'shiftSlot') ? p.shiftSlot : (prev.shiftSlot || '');
             const nextText = Object.hasOwn(p, 'text') && cleanMultiline(p.text, 2000) ? p.text : prev.text;
+            const nextFormat = Object.hasOwn(p, 'format') ? normalizeChatFormat(p.format) : prev.format;
             const merged = normalizeChatMessage({
               ...prev,
               text: nextText,
+              format: nextFormat,
               isTask: nextIsTask,
               taskStatus: nextStatus,
               urgent: Object.hasOwn(p, 'urgent') ? Boolean(p.urgent) : prev.urgent,
@@ -2871,6 +3015,27 @@ export class PharmacyVault {
             if (merged) this.chat.messages[idx] = merged;
             this.chat.updatedAt = Math.max(this.chat.updatedAt || 0, nextUpdated);
           }
+        }
+        break;
+      }
+      case 'chat.message.react': {
+        const msgId = cleanStr(p.id, 64);
+        const idx = this.chat.messages.findIndex((m) => m.id === msgId);
+        if (idx >= 0) {
+          const prev = this.chat.messages[idx];
+          const nextUpdated = Number(p.updatedAt) || Number(event.ts) || 0;
+          const nextReactions = toggleChatReactionList(prev.reactions, {
+            emoji: p.emoji,
+            userKey: p.userKey,
+            userName: p.userName,
+          });
+          const merged = normalizeChatMessage({
+            ...prev,
+            reactions: nextReactions,
+            updatedAt: Math.max(prev.updatedAt || prev.createdAt || 0, nextUpdated),
+          });
+          if (merged) this.chat.messages[idx] = merged;
+          this.chat.updatedAt = Math.max(this.chat.updatedAt || 0, nextUpdated);
         }
         break;
       }
@@ -6375,6 +6540,8 @@ export class PharmacyVault {
         senderSessionId: body.senderSessionId,
         senderDeviceId: this.deviceId,
         text: body.text,
+        format: body.format,
+        gif: body.gif,
         links: body.links,
         urgent: Boolean(body.urgent),
         assigneeRole: body.assigneeRole,
@@ -6412,6 +6579,7 @@ export class PharmacyVault {
       const patch = {
         id: msgId,
         ...(Object.hasOwn(body, 'text') ? { text: cleanMultiline(body.text, 2000) } : {}),
+        ...(Object.hasOwn(body, 'format') ? { format: normalizeChatFormat(body.format) } : {}),
         isTask: nextIsTask,
         taskStatus: resolvedStatus,
         urgent: Object.hasOwn(body, 'urgent') ? Boolean(body.urgent) : existing.urgent,
@@ -6429,6 +6597,28 @@ export class PharmacyVault {
         updatedAt: nowTs,
       };
       await this.appendEvent('chat.message.update', msgId, patch);
+      const saved = this.chat.messages.find((m) => m.id === msgId) ?? existing;
+      return { ok: true, message: clone(saved), chat: clone(this.chat) };
+    }
+
+    if (action === 'pharmacy-chat-message-react') {
+      const msgId = cleanStr(body.id, 64);
+      const existing = this.chat.messages.find((m) => m.id === msgId);
+      if (!existing) return { ok: false, code: 'chat-message-not-found' };
+      const emoji = normalizeChatReactionEmoji(body.emoji);
+      if (!emoji) return { ok: false, code: 'chat-reaction-invalid' };
+      const activeActor = this.currentActorMeta?.() ?? null;
+      const userName = cleanStr(activeActor?.name || body.userName, 120);
+      if (!userName) return { ok: false, code: 'chat-sender-required' };
+      const userKey = cleanStr(activeActor?.id || body.userKey || userName, 64).toLowerCase();
+      const nowTs = Math.max(Date.now(), (existing.updatedAt || existing.createdAt || 0) + 1);
+      await this.appendEvent('chat.message.react', msgId, {
+        id: msgId,
+        emoji,
+        userKey,
+        userName,
+        updatedAt: nowTs,
+      });
       const saved = this.chat.messages.find((m) => m.id === msgId) ?? existing;
       return { ok: true, message: clone(saved), chat: clone(this.chat) };
     }

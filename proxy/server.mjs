@@ -19,6 +19,7 @@ import {
   testAiConnection,
   translateClinicalSummary,
 } from '../clinical/shared/ai-clinical.mjs';
+import { chatClinicalAssistant } from '../clinical/shared/ai-chat.mjs';
 import {
   assertValidCqlConfig,
   CQL_PROXY_REGION,
@@ -572,6 +573,7 @@ export function createProxyServer(env = process.env, {
       || pathname === '/api/ai/questions'
       || pathname === '/api/ai/analyze'
       || pathname === '/api/ai/assist'
+      || pathname === '/api/ai/chat'
       || pathname === '/api/ai/translate';
 
     if (!isAiPost) {
@@ -716,6 +718,9 @@ export function createProxyServer(env = process.env, {
       } else if (pathname === '/api/ai/assist') {
         loggedTask = String(body?.mode || 'assist').trim().toLowerCase().slice(0, 32);
         result = await assistConsultation(body, { env: reqEnv, reasoningMode, fetchImpl });
+      } else if (pathname === '/api/ai/chat') {
+        loggedTask = 'chat';
+        result = await chatClinicalAssistant(body, { env: reqEnv, fetchImpl });
       } else {
         loggedTask = 'translate';
         const { payload, error } = buildTranslatePayload(body);
@@ -744,7 +749,9 @@ export function createProxyServer(env = process.env, {
         && ['body-invalid', 'locale-invalid', 'payload-invalid'].includes(result?.code);
       const isAssistBadReq = pathname === '/api/ai/assist'
         && ['mode-invalid', 'body-invalid', 'payload-invalid'].includes(result?.code);
-      const respStatus = (isTranslateBadReq || isAssistBadReq) ? 400 : 200;
+      const isChatBadReq = pathname === '/api/ai/chat'
+        && ['body-invalid', 'messages-invalid', 'pii-detected'].includes(result?.code);
+      const respStatus = (isTranslateBadReq || isAssistBadReq || isChatBadReq) ? 400 : 200;
       finish(respStatus, result);
     } catch {
       finish(500, { ok: false, code: 'proxy-internal-error' });

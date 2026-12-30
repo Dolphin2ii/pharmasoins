@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" width="240" height="180" role="img" aria-label="En route">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4338ca"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+  </defs>
+  <rect width="240" height="180" rx="16" fill="url(#bg)"/>
+  <g stroke="#93c5fd" stroke-width="3" stroke-linecap="round">
+    <line x1="36" y1="58" x2="68" y2="58">
+      <animate attributeName="x1" values="24;48;24" dur="0.9s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0.3;1;0.3" dur="0.9s" repeatCount="indefinite"/>
+    </line>
+    <line x1="28" y1="80" x2="72" y2="80">
+      <animate attributeName="x1" values="18;44;18" dur="0.8s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="1;0.3;1" dur="0.8s" repeatCount="indefinite"/>
+    </line>
+    <line x1="42" y1="100" x2="70" y2="100">
+      <animate attributeName="x1" values="30;52;30" dur="1s" repeatCount="indefinite"/>
+    </line>
+  </g>
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="-6 0;10 0;-6 0" dur="1.1s" repeatCount="indefinite"/>
+    <path d="M88 64 H136 V48 L174 78 L136 108 V92 H88 Z" fill="#ffffff"/>
+  </g>
+  <text x="120" y="152" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="800" fill="#ffffff" letter-spacing="1.2">EN ROUTE !</text>
+</svg>

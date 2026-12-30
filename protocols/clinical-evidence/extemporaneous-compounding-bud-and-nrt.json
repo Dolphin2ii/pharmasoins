@@ -157,17 +157,19 @@
       "relatedBillingActIds": [
         "opinion-pharmaceutique"
       ],
-      "publishedDate": "2014-01-01",
-      "retrievedAt": "2026-12-24",
+      "publishedDate": "2026-07-01",
+      "retrievedAt": "2026-12-30",
+      "verifiedCurrentAt": "2026-12-30",
+      "officialUpdateStatus": "active-latest-edition",
       "ttlDays": 365,
       "licence": "Clean-room clinical synthesis; OPQ cite-only provenance",
       "citations": [
         {
           "id": "opq-norme-2012-01",
           "authority": "Ordre des pharmaciens du Québec (OPQ)",
-          "title": "Norme 2012.01 — Préparations magistrales non stériles en pharmacie",
-          "url": "https://www.opq.org/materiel-documentation/norme-2012-01-preparations-magistrales-non-steriles-en-pharmacie/",
-          "publishedDate": "2012-01-01"
+          "title": "Norme 2012.01 — Préparations magistrales non stériles en pharmacie (mise à jour de l'algorithme décisionnel juillet 2026)",
+          "url": "https://www.opq.org/documentation/norme-2012-01-preparation-magistrales-non-steriles-en-pharmacie/",
+          "publishedDate": "2026-07-01"
         },
         {
           "id": "opq-norme-2014-01",

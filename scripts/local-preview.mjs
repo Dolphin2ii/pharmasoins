@@ -19,9 +19,11 @@ import { onRequest as pagesDonateCheckout } from '../functions/api/donate/checko
 import { onRequest as pagesEmailReceipt } from '../functions/api/email-receipt.js';
 import { onRequest as pagesFeedback } from '../functions/api/feedback.js';
 import { onRequest as pagesDirectLink } from '../functions/api/direct-link.js';
+import { onRequest as pagesChatGif } from '../functions/api/chat/gif.js';
 import { onRequest as pagesAiQuestions } from '../functions/api/ai/questions.js';
 import { onRequest as pagesAiAnalyze } from '../functions/api/ai/analyze.js';
 import { onRequest as pagesAiAssist } from '../functions/api/ai/assist.js';
+import { onRequest as pagesAiChat } from '../functions/api/ai/chat.js';
 import { onRequest as pagesAiTranslate } from '../functions/api/ai/translate.js';
 import { onRequest as pagesAiStatus } from '../functions/api/ai/status.js';
 import { onRequest as pagesAiTest } from '../functions/api/ai/test.js';
@@ -463,6 +465,13 @@ async function serve({ replace = false } = {}) {
     console.log('AI: local deterministic protocols (set CQL_API_KEY for direct CQL Canada ZDR)');
   }
   console.log(
+    (process.env.GIPHY_API_KEY || process.env.VITE_GIPHY_API_KEY || process.env.NEXT_PUBLIC_GIPHY_API_KEY || '').trim()
+      ? 'GIFs: live (GIPHY key loaded)'
+      : (process.env.KLIPY_API_KEY || process.env.VITE_KLIPY_API_KEY || process.env.NEXT_PUBLIC_KLIPY_API_KEY || '').trim()
+        ? 'GIFs: live (KLIPY key loaded)'
+        : 'GIFs: built-in animated reactions (set GIPHY_API_KEY or KLIPY_API_KEY for full search)',
+  );
+  console.log(
     donateEnv.STRIPE_SECRET_KEY.trim().length >= 10
       ? 'Stripe: checkout API (secret key loaded)'
       : (donateEnv.STRIPE_DONATE_ONE_TIME_LINK || donateEnv.STRIPE_DONATE_MONTHLY_5 || donateEnv.STRIPE_DONATE_MONTHLY_10 || donateEnv.STRIPE_DONATE_MONTHLY_25 || donateEnv.STRIPE_DONATE_MONTHLY_50)
@@ -629,7 +638,7 @@ async function serve({ replace = false } = {}) {
         return await send(response, result, request.method);
       }
       if (pathname === '/api/ai/questions' || pathname === '/api/ai/analyze' || pathname === '/api/ai/assist'
-        || pathname === '/api/ai/translate' || pathname === '/api/ai/status' || pathname === '/api/ai/test') {
+        || pathname === '/api/ai/chat' || pathname === '/api/ai/translate' || pathname === '/api/ai/status' || pathname === '/api/ai/test') {
         const aiHeaders = new Headers();
         for (const [name, value] of Object.entries(request.headers)) {
           if (value !== undefined && name !== 'host') aiHeaders.set(name, value);
@@ -643,14 +652,40 @@ async function serve({ replace = false } = {}) {
           ? pagesAiQuestions
           : pathname === '/api/ai/assist'
             ? pagesAiAssist
-            : pathname === '/api/ai/translate'
-              ? pagesAiTranslate
-              : pathname === '/api/ai/status'
-                ? pagesAiStatus
-                : pathname === '/api/ai/test'
-                  ? pagesAiTest
-                  : pagesAiAnalyze;
+            : pathname === '/api/ai/chat'
+              ? pagesAiChat
+              : pathname === '/api/ai/translate'
+                ? pagesAiTranslate
+                : pathname === '/api/ai/status'
+                  ? pagesAiStatus
+                  : pathname === '/api/ai/test'
+                    ? pagesAiTest
+                    : pagesAiAnalyze;
         return await send(response, await aiHandler({ request: aiRequest, env: aiEnv }), request.method);
+      }
+      if (pathname === '/api/chat/gif') {
+        const gifHeaders = new Headers();
+        for (const [name, value] of Object.entries(request.headers)) {
+          if (value !== undefined && name !== 'host') {
+            gifHeaders.set(name, Array.isArray(value) ? value.join(', ') : value);
+          }
+        }
+        const gifRequest = new Request(ORIGIN + url.pathname + url.search, {
+          method: request.method,
+          headers: gifHeaders,
+        });
+        const gifEnv = {
+          GIPHY_API_KEY: process.env.GIPHY_API_KEY || '',
+          VITE_GIPHY_API_KEY: process.env.VITE_GIPHY_API_KEY || '',
+          NEXT_PUBLIC_GIPHY_API_KEY: process.env.NEXT_PUBLIC_GIPHY_API_KEY || '',
+          KLIPY_API_KEY: process.env.KLIPY_API_KEY || '',
+          VITE_KLIPY_API_KEY: process.env.VITE_KLIPY_API_KEY || '',
+          NEXT_PUBLIC_KLIPY_API_KEY: process.env.NEXT_PUBLIC_KLIPY_API_KEY || '',
+          TENOR_API_KEY: process.env.TENOR_API_KEY || '',
+          VITE_TENOR_API_KEY: process.env.VITE_TENOR_API_KEY || '',
+          NEXT_PUBLIC_TENOR_API_KEY: process.env.NEXT_PUBLIC_TENOR_API_KEY || '',
+        };
+        return await send(response, await pagesChatGif({ request: gifRequest, env: gifEnv }), request.method);
       }
       if (pathname === '/api/places/search' || pathname === '/api/places/detail') {
         const placesHeaders = new Headers();

@@ -12,7 +12,9 @@
     "maladies-chroniques"
   ],
   "verificationStatus": "community-proposed",
-  "effectiveDate": "2026-12-23",
+  "effectiveDate": "2026-12-30",
+  "verifiedCurrentAt": "2026-12-30",
+  "officialUpdateStatus": "active-latest-edition",
   "summary": {
     "fr": "Démarche bilingue pour l’adulte avec TDM unipolaire confirmé : dépister risque suicidaire (911 / 988 / 1-866-APPELLE / Info-Social 811 option 2), manie/psychose et syndrome sérotoninergique ; suivre PHQ-9 (2–4 et 6–8 sem), plafonds QT (citalopram 20 mg, escitalopram 10 mg), sevrage fluoxétine 5 sem avant IMAO et décroissance hyperbolique. Pointeur Règle 32 (KM) sans adjudication RAMQ.",
     "en": "Bilingual pathway for adults with confirmed unipolar MDD: screen suicide risk (911 / 988 / 1-866-APPELLE / Info-Social 811 option 2), mania/psychosis, and serotonin syndrome; track PHQ-9 (2–4 and 6–8 wk), QT caps (citalopram 20 mg, escitalopram 10 mg), 5-wk fluoxetine-to-MAOI washout, and hyperbolic taper. Rule 32 (KM) pointer only; no RAMQ adjudication."
@@ -31,9 +33,9 @@
   },
   "provenance": {
     "curationMode": "automatically curated; not human verified",
-    "cleanRoomBasis": "Clean-room original bilingual protocol referencing CANMAT 2023 MDD guidelines (via www.canmat.org cite-only), Health Canada DPD/safety warnings, OPQ Bill 67 framework, and US-Gov-Public-Domain NIH/NIMH depression overview. Zero cite-only verbatim quotes, zero RAMQ adjudication claims.",
+    "cleanRoomBasis": "Clean-room original bilingual protocol referencing CANMAT 2023 MDD guidelines and CANMAT 2024 Perinatal Mood, Anxiety, and Related Disorders (Can J Psychiatry 2025), Health Canada DPD/safety warnings, OPQ Bill 67 framework, and US-Gov-Public-Domain NIH/NIMH depression overview.",
     "humanVerification": "unverified",
-    "lastReviewedAt": "2026-12-23"
+    "lastReviewedAt": "2026-12-30"
   },
   "regulatoryEligibility": {
     "framework": "chronic-adjustment",
@@ -100,6 +102,13 @@
       "title": "CANMAT Clinical Guidelines for Major Depressive Disorder (2023/2024)",
       "url": "https://www.canmat.org/",
       "publishedDate": "2024-01-01"
+    },
+    {
+      "id": "canmat-perinatal-2024",
+      "authority": "CANMAT / Can J Psychiatry",
+      "title": "CANMAT 2024 Guidelines for Perinatal Mood, Anxiety, and Related Disorders (Can J Psychiatry 2025)",
+      "url": "https://www.canmat.org/",
+      "publishedDate": "2025-01-01"
     },
     {
       "id": "nimh-depression",

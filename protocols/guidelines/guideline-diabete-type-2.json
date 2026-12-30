@@ -24,7 +24,9 @@
   ],
   "framework": "chronic-guideline",
   "verificationStatus": "community-proposed",
-  "effectiveDate": "2026-12-08",
+  "effectiveDate": "2026-12-30",
+  "verifiedCurrentAt": "2026-12-30",
+  "officialUpdateStatus": "active-latest-edition",
   "summary": {
     "fr": "Synthèse bilingue du diabète de type 2 adulte : dépistage et seuils diagnostiques, limites de l’HbA1c, cibles individualisées et temps dans la cible, metformine, iSGLT2 et agonistes du GLP-1 selon le profil cardiorénal, insulines et algorithmes de titration, hypoglycémie, acidocétose et état hyperosmolaire, règles des jours de maladie, grossesse, aînés fragiles, MRC, conduite automobile et couverture RAMQ.",
     "en": "Bilingual adult type 2 diabetes synthesis: screening and diagnostic thresholds, A1C pitfalls, individualized targets and time in range, metformin, SGLT2 inhibitors and GLP-1 receptor agonists by cardiorenal profile, insulins with titration algorithms, hypoglycemia, DKA and HHS, sick-day rules, pregnancy, frailty, CKD, driving, and Quebec drug coverage."
@@ -91,12 +93,19 @@
   },
   "provenance": {
     "curationMode": "automatically curated; not human verified",
-    "cleanRoomBasis": "Reconstructed clean-room in original bilingual prose from primary literature and Canadian regulators. The third-party « Boîte à outils – ajustement des antidiabétiques » PDF was consulted only to map clinical scope; no text, table, sequence, or branding was reproduced. Sources include ADA Standards of Care 2025, Diabetes Canada 2018/2020, KDIGO 2022, CCS 2021, Hypertension Canada 2020, landmark trials (UKPDS 34, EMPA-REG, CANVAS, DECLARE, CREDENCE, DAPA-CKD, EMPA-KIDNEY, LEADER, SUSTAIN-6, REWIND, SURPASS-2, FIDELIO-DKD, DiRECT), INESSS, Health Canada DPD, and LactMed.",
+    "cleanRoomBasis": "Reconstructed clean-room in original bilingual prose from primary literature and Canadian regulators. Sources include Diabetes Canada 2025 Quick Reference Guide / GRADE CPG updates, Diabetes Canada 2018/2020, ADA Standards of Care 2025, KDIGO 2022, CCS 2021, Hypertension Canada 2020, landmark trials (UKPDS 34, EMPA-REG, CANVAS, DECLARE, CREDENCE, DAPA-CKD, EMPA-KIDNEY, LEADER, SUSTAIN-6, REWIND, SURPASS-2, FIDELIO-DKD, DiRECT), INESSS, Health Canada DPD, and LactMed.",
     "humanVerification": "unverified",
-    "lastReviewedAt": "2026-12-08",
+    "lastReviewedAt": "2026-12-30",
     "reconstructedFromPrimarySources": true
   },
   "citations": [
+    {
+      "id": "dc-cpg-qrg-2025",
+      "authority": "Diabetes Canada",
+      "title": "Diabetes Canada 2025 Quick Reference Guide & GRADE Clinical Practice Guidelines Updates",
+      "url": "https://www.diabetes.ca/for-professionals/full-guidelines",
+      "publishedDate": "2025-10-01"
+    },
     {
       "id": "dc-cpg-diagnosis-2018",
       "authority": "Diabetes Canada / Can J Diabetes",
