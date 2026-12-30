@@ -2485,6 +2485,8 @@ let extraToolsModulePromise = null;
 let extraToolsController = null;
 let labChatModulePromise = null;
 let labChatController = null;
+let aiAssistantModulePromise = null;
+let aiAssistantController = null;
 let clinicalDocsModulePromise = null;
 let clinicalDocsController = null;
 let lastKnownUrgentChatCount = null;
@@ -2807,6 +2809,74 @@ async function ensureLabChatMounted() {
     });
   }
   return labChatController;
+}
+
+async function ensureAiAssistantMounted() {
+  if (aiAssistantController) return aiAssistantController;
+  const host = $('assistant-panel');
+  if (!host || typeof globalThis.location?.protocol !== 'string' || !globalThis.location.protocol.startsWith('http')) {
+    return null;
+  }
+  if (!aiAssistantModulePromise) aiAssistantModulePromise = import('/ai-assistant-view.js?v=20261230-ai1');
+  const mod = await aiAssistantModulePromise;
+  if (!aiAssistantController && mod?.mountAiAssistantView) {
+    aiAssistantController = mod.mountAiAssistantView(host, {
+      api,
+      getByokConfig: () => getByokState(),
+      callCqlByok,
+      callLocalByok,
+      fetchAiWithTimeout,
+      getActiveStaffActor: () => activeVault?.getActiveStaffActor?.() ?? null,
+      onRequireStaffActor: async () => {
+        if (activeVault?.getActiveStaffActor?.()?.name) return true;
+        openStaffSelectorDialog();
+        return false;
+      },
+      getVaultSnapshot: async () => {
+        if (!activeVault || activeVault.locked) {
+          return { cases: [], followUps: [], vaccinations: null, chat: null };
+        }
+        const fullCases = activeVault?.cases instanceof Map
+          ? [...activeVault.cases.values()]
+          : [];
+        const [casesRes, fuRes, chatRes, vaxRes] = await Promise.all([
+          fullCases.length ? Promise.resolve({ cases: fullCases }) : api('pharmacy-cases', {}).catch(() => null),
+          api('pharmacy-followups', {}).catch(() => null),
+          api('pharmacy-chat-get', {}).catch(() => null),
+          api('pharmacy-vaccination-bootstrap', {}).catch(() => null),
+        ]);
+        return {
+          cases: fullCases.length ? fullCases : (Array.isArray(casesRes?.cases) ? casesRes.cases : (Array.isArray(allCases) ? allCases : [])),
+          followUps: Array.isArray(fuRes?.followUps) ? fuRes.followUps : (Array.isArray(allFollowUps) ? allFollowUps : []),
+          chat: chatRes?.chat ?? null,
+          vaccinations: vaxRes?.vaccination ?? vaxRes?.state ?? null,
+        };
+      },
+      onVaultMutated: async (touchedPanels = []) => {
+        if (touchedPanels.includes('schedule')) {
+          await loadFollowUps();
+          renderMonth();
+          renderSchedule();
+        }
+        if (touchedPanels.includes('cases')) {
+          await loadCases();
+          renderPatientsPanel();
+        }
+        if (touchedPanels.includes('chat')) {
+          await labChatController?.refresh?.({ markReadIfVisible: false });
+        }
+        if (touchedPanels.includes('vaccination')) {
+          await vaccController?.refresh?.();
+        }
+      },
+      onOpenLinkedRecord: openLinkedRecordFromChat,
+      onOpenAiSettings: () => {
+        activeSettingsTab = 'ai';
+        panel('settings');
+      },
+    });
+  }
+  return aiAssistantController;
 }
 
 function sendDesktopUrgentChatNotification() {
@@ -3254,7 +3324,7 @@ async function openLinkedRecordFromChat(link) {
 
 function panel(name, { sync = true } = {}) {
   const domPanel = name === 'agenda' ? 'chat' : name;
-  for (const id of ['schedule', 'cases', 'vaccination', 'history', 'tools', 'settings', 'patients', 'chat']) {
+  for (const id of ['schedule', 'cases', 'vaccination', 'history', 'tools', 'settings', 'patients', 'chat', 'assistant']) {
     const node = $(`${id}-panel`);
     if (node) node.hidden = id !== domPanel;
   }
@@ -3309,6 +3379,11 @@ function panel(name, { sync = true } = {}) {
     const targetMode = name === 'agenda' ? 'agenda' : 'chat';
     void ensureLabChatMounted().then((ctrl) => {
       if ($('chat-panel') && !$('chat-panel').hidden) void ctrl?.activate?.(targetMode);
+    });
+  }
+  if (name === 'assistant') {
+    void ensureAiAssistantMounted().then((ctrl) => {
+      if ($('assistant-panel') && !$('assistant-panel').hidden) void ctrl?.activate?.();
     });
   }
   if (name === 'vaccination') {
@@ -15029,6 +15104,7 @@ async function handleVaultLock(reason = 'manual') {
   vaccController?.reset?.();
   extraToolsController?.reset?.();
   labChatController?.reset?.();
+  aiAssistantController?.reset?.();
   if ($('chat-badge')) {
     $('chat-badge').hidden = true;
     $('chat-badge').textContent = '0';

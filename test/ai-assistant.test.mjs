@@ -1,0 +1,428 @@
+// Automated unit, privacy, compliance & security audit tests for the Pharmasoins AI Assistant tab.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+import { createVaultPrivacySession, scrubHardPii } from '../site/ai-assistant-privacy.js';
+import {
+  buildAssistantSystemPrompt,
+  buildOfflineAssistantReply,
+  executeApprovedActions,
+  isLikelyClinicalQuestion,
+  parseAndValidateActionPlan,
+} from '../site/ai-assistant-tools.js';
+import { renderAssistantMarkdown } from '../site/ai-assistant-view.js';
+import { chatClinicalAssistant } from '../clinical/shared/ai-chat.mjs';
+import { onRequest as onAiChat } from '../functions/api/ai/chat.js';
+import * as vaultCrypto from '../clinical/shared/vault-crypto.mjs';
+import { PharmacyVault } from '../site/pharmacy-vault.js';
+import { MemoryVaultAdapter, createSharedMemoryStore } from '../site/vault-adapters.js';
+
+function makeFixtureVaultData() {
+  return {
+    todayIso: '2026-12-30',
+    cases: [
+      {
+        id: 'case-1',
+        caseCode: 'PS-TEST-001',
+        status: 'new',
+        urgency: 'urgent',
+        category: 'consultation',
+        approach: 'counter',
+        form: {
+          identity: {
+            firstName: 'Chantal',
+            lastName: 'Pelletier-Démo',
+            ramq: 'PELC85541201',
+            phone: '514-555-0199',
+            email: 'chantal@exemple.example',
+            dob: '1985-04-12',
+            address: '123, rue des Érables, Montréal H2X 1Y4',
+          },
+          answers: {
+            reason: 'Cystite simple chez Chantal Pelletier, brûlure mictionnelle 24 h',
+            allergies: 'Sulfamides (rash)',
+            medications: 'Lévothyroxine 75 mcg',
+          },
+        },
+        clinical: {},
+        notes: [],
+      },
+    ],
+    followUps: [
+      {
+        id: 'fu-1',
+        caseId: 'case-1',
+        status: 'pending',
+        dueOn: '2026-12-27',
+        urgency: 'urgent',
+        actType: 'suivi-clinique',
+        patientFirstName: 'Chantal',
+        patientLastName: 'Pelletier-Démo',
+        patientPhone: '514-555-0199',
+        patientRamq: 'PELC85541201',
+        note: 'Vérifier résolution symptômes cystite pour Chantal Pelletier (514-555-0199)',
+      },
+      {
+        id: 'fu-2',
+        caseId: null,
+        status: 'pending',
+        dueOn: '2026-12-30',
+        urgency: 'non-urgent',
+        actType: 'rni',
+        patientFirstName: 'Gilles',
+        patientLastName: 'Fortin-Démo',
+        patientPhone: '514-555-0144',
+        patientRamq: 'FORG58031412',
+        note: 'Contrôle RNI post-amiodarone',
+      },
+    ],
+    vaccinations: {
+      appointments: [
+        {
+          id: 'vax-1',
+          patientName: 'Gilles Fortin-Démo',
+          phone: '514-555-0144',
+          date: '2026-12-30',
+          time: '10:30',
+          status: 'planned',
+          vaccines: ['Fluad'],
+        },
+      ],
+      waitingList: [],
+    },
+    chat: {
+      tabs: [{ id: 'lab-general', title: 'Laboratoire', archived: false }],
+      messages: [
+        {
+          id: 'msg-1',
+          tabId: 'lab-general',
+          dueDate: '2026-12-30',
+          shiftSlot: 'am',
+          urgent: true,
+          isTask: true,
+          taskStatus: 'todo',
+          text: 'Rappeler Gilles Fortin au 514-555-0144 pour RNI',
+        },
+      ],
+      stickies: [{ id: 'st-1', color: 'amber', text: 'Rupture amoxicilline 500 mg' }],
+    },
+  };
+}
+
+test('Zero-PHI pseudonymization strips real names, RAMQ, phones, emails, DOBs & addresses from outbound context and prompts', () => {
+  const fixture = makeFixtureVaultData();
+  const session = createVaultPrivacySession(fixture);
+
+  // Serialized outbound system prompt must contain ZERO real patient PII.
+  const sysPrompt = buildAssistantSystemPrompt(session, { language: 'fr' });
+  for (const forbidden of [
+    'Chantal',
+    'Pelletier',
+    'Gilles',
+    'Fortin',
+    'PELC85541201',
+    'FORG58031412',
+    '514-555-0199',
+    '514-555-0144',
+    'chantal@exemple.example',
+    '1985-04-12',
+    'rue des Érables',
+    'H2X 1Y4',
+  ]) {
+    assert.equal(sysPrompt.includes(forbidden), false, `Outbound system prompt leaked "${forbidden}"`);
+  }
+  assert.match(sysPrompt, /\[P-01\]/);
+  assert.match(sysPrompt, /CASE-1/);
+  assert.match(sysPrompt, /FU-1/);
+
+  // User typing real names + known RAMQ + unknown RAMQ + phone gets pseudonymized/scrubbed locally BEFORE sending.
+  const userScrub = session.scrubPrompt('Déplace le suivi de Chantal Pelletier (PELC85541201, AUTR99010101, 514-555-0199) à demain');
+  assert.equal(userScrub.text.includes('Chantal'), false);
+  assert.equal(userScrub.text.includes('Pelletier'), false);
+  assert.equal(userScrub.text.includes('PELC85541201'), false);
+  assert.equal(userScrub.text.includes('AUTR99010101'), false);
+  assert.equal(userScrub.text.includes('514-555-0199'), false);
+  assert.match(userScrub.text, /\[P-01\]/);
+  assert.match(userScrub.text, /\[REDACTED_NAM\]/);
+  assert.match(userScrub.text, /\[REDACTED_PHONE\]/);
+  assert.ok(userScrub.redactionCount >= 4);
+
+  // Even standalone unique first name is pseudonymized before outbound transmission.
+  const firstOnly = session.scrubPrompt('Est-ce que Chantal a rappelé ?');
+  assert.equal(firstOnly.text.includes('Chantal'), false);
+  assert.match(firstOnly.text, /\[P-01\]/);
+
+  // Local display rehydration restores real display names purely inside the browser UI.
+  const rehydrated = session.rehydrateDisplayText('Le suivi FU-1 de [P-01] est en retard.');
+  assert.match(rehydrated, /Chantal Pelletier-Démo/);
+
+  // Hard PII utility also catches NAS, postal code, and DOB.
+  const hard = scrubHardPii('DDN 1980-05-11, NAS 123-456-789, H3A 1B9');
+  assert.match(hard.text, /\[REDACTED_DATE\]/);
+  assert.match(hard.text, /\[REDACTED_SIN\]/);
+  assert.match(hard.text, /\[REDACTED_POSTAL\]/);
+});
+
+test('Action validator blocks destructive/unauthorized actions and stages valid bulk reschedules & mutations cleanly', async () => {
+  const store = createSharedMemoryStore();
+  const adapter = new MemoryVaultAdapter(store, 'Poste Assistant');
+  const modules = { crypto: vaultCrypto, qr: { encodeQrPayload: () => '' } };
+  const { vault } = await PharmacyVault.create({
+    adapter,
+    pharmacy: { name: 'Pharmacie Assistant Test' },
+    passphrase: 'TestPass1234!Assistant',
+    iterations: 310_000,
+    modules,
+    deviceId: 'ws-asst-a',
+    idleTimeoutMs: 0,
+  });
+
+  // Seed one case and one overdue follow-up inside the real encrypted vault.
+  await vault.appendEvent('case.upsert', 'case-a1', {
+    case: {
+      id: 'case-a1',
+      caseCode: 'PS-ASST-0001',
+      status: 'new',
+      urgency: 'urgent',
+      approach: 'counter',
+      form: {
+        identity: { firstName: 'Chantal', lastName: 'Pelletier-Démo', phone: '514-555-0199' },
+        answers: { reason: 'Cystite simple' },
+      },
+      clinical: {},
+      notes: [],
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    },
+  });
+  const fuCreate = await vault.dispatch('pharmacy-followup-create-by-case', {
+    id: 'case-a1',
+    firstDueOn: '2026-12-27',
+    urgency: 'urgent',
+    actType: 'suivi-clinique',
+    note: 'Contrôle symptômes J+3',
+  });
+  assert.equal(fuCreate.ok, true);
+  const fuId = fuCreate.followUps[0].id;
+
+  const fuList = (await vault.dispatch('pharmacy-followups', {})).followUps;
+  const chatState = (await vault.dispatch('pharmacy-chat-get', {})).chat;
+  const session = createVaultPrivacySession({
+    cases: [...vault.cases.values()],
+    followUps: fuList,
+    chat: chatState,
+    todayIso: '2026-12-30',
+  });
+
+  const modelOutput = [
+    'Voici le plan proposé pour [P-01] :',
+    '```pharmasoins-actions',
+    JSON.stringify({
+      summary: 'Reporter suivi en retard et ajouter note',
+      actions: [
+        { type: 'followup.bulk_reschedule', filter: 'overdue', targetDate: '2026-12-31' },
+        { type: 'consultation.add_note', caseAlias: 'CASE-1', text: 'Appeler [P-01] demain matin.' },
+        { type: 'consultation.draft_soap', caseAlias: 'CASE-1', soapDraft: 'S: Dysurie. P: Vérifier allergie sulfa.' },
+        { type: 'agenda.add', dueDate: '2026-12-31', shiftSlot: 'am', urgent: true, text: 'Vérifier suivi [P-01]' },
+        { type: 'consultation.delete', caseAlias: 'CASE-1' },
+        { type: 'sms.send', to: '514-555-0199', text: 'Bonjour' },
+      ],
+    }),
+    '```',
+  ].join('\n');
+
+  const { displayMarkdown, plan, rejected } = parseAndValidateActionPlan(modelOutput, session, { language: 'fr' });
+  assert.equal(displayMarkdown.includes('pharmasoins-actions'), false);
+  assert.equal(rejected.length, 2, 'destructive delete and sms.send must be rejected');
+  assert.ok(plan && plan.actions.length === 4);
+  assert.match(plan.actions[0].label, /Chantal Pelletier-Démo/);
+  assert.match(plan.actions[0].detail, /2026-12-27 → 2026-12-31/);
+
+  // Uncheck the 4th action (agenda.add) to prove pharmacist checkbox control is respected.
+  plan.actions[3].checked = false;
+
+  const exec = await executeApprovedActions(plan.actions, {
+    api: (action, payload) => vault.dispatch(action, payload),
+    activeActor: { name: 'Marie-Claude Lavoie', role: 'pharmacist' },
+  });
+  assert.equal(exec.appliedCount, 3);
+  assert.equal(exec.failedCount, 0);
+
+  const updatedFu = vault.followUps.get(fuId);
+  assert.equal(updatedFu.dueOn, '2026-12-31');
+  const updatedCase = vault.cases.get('case-a1');
+  assert.equal(updatedCase.notes.length, 1);
+  assert.match(updatedCase.notes[0].text, /Marie-Claude Lavoie/);
+  assert.match(updatedCase.notes[0].text, /Chantal Pelletier-Démo/);
+  assert.equal(updatedCase.clinical?.documentation?.requiresPharmacistReview, true);
+  assert.match(updatedCase.clinical?.documentation?.soapDraft || '', /Dysurie/);
+  assert.equal(vault.chat.messages.length, 0, 'unchecked agenda action must not have executed');
+
+  // Offline deterministic fallback also stages valid bulk reschedules.
+  const offline = buildOfflineAssistantReply('Reporte mes suivis en retard', session, { language: 'fr' });
+  assert.equal(offline.offline, true);
+  const offlinePlan = parseAndValidateActionPlan(offline.text, session, { language: 'fr' });
+  assert.equal(offlinePlan.plan?.actions?.length, 1);
+});
+
+test('/api/ai/chat validates model/reasoningEffort, rejects direct PII & cross-origin, and routes to CQL Canada', async () => {
+  // 1. Unconfigured local server returns graceful cql-not-configured.
+  const unconf = await chatClinicalAssistant(
+    { messages: [{ role: 'user', content: 'Résume mes suivis.' }], model: 'Digby-Dart-1', reasoningEffort: 'low' },
+    { env: {} },
+  );
+  assert.equal(unconf.ok, false);
+  assert.equal(unconf.configured, false);
+  assert.equal(unconf.code, 'cql-not-configured');
+
+  // 2. Direct PII in message payload is hard-rejected (Loi 25 / LRSSS defense-in-depth).
+  const piiRes = await onAiChat({
+    request: new Request('https://pharmasoins.ca/api/ai/chat', {
+      method: 'POST',
+      headers: { origin: 'https://pharmasoins.ca', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        messages: [{ role: 'user', content: 'Patient NAM PELC85541201, tél 514-555-0199' }],
+      }),
+    }),
+    env: { CQL_API_KEY: 'cql-test-key' },
+  });
+  assert.equal(piiRes.status, 400);
+  const piiJson = await piiRes.json();
+  assert.equal(piiJson.code, 'pii-detected');
+
+  // 3. Valid model + reasoningEffort override forwarded to direct.api.cql.ca.
+  let seenBody = null;
+  const okRes = await onAiChat({
+    request: new Request('https://pharmasoins.ca/api/ai/chat', {
+      method: 'POST',
+      headers: { origin: 'https://pharmasoins.ca', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: 'DeepSeek-V4.1-Flash-1214',
+        reasoningEffort: 'xhigh',
+        language: 'fr',
+        includeClinicalRag: false,
+        messages: [
+          { role: 'system', content: 'Contexte pseudonymisé [P-01].' },
+          { role: 'user', content: 'Quels suivis sont urgents ?' },
+        ],
+      }),
+    }),
+    env: { CQL_API_KEY: 'cql-test-key' },
+    fetchImpl: async (url, init) => {
+      assert.equal(String(url), 'https://direct.api.cql.ca/v1/chat/completions');
+      seenBody = JSON.parse(init.body);
+      return new Response(JSON.stringify({
+        model: 'DeepSeek-V4.1-Flash-1214',
+        choices: [{ message: { content: 'Le suivi FU-1 de [P-01] est prioritaire.' } }],
+        usage: { prompt_tokens: 120, completion_tokens: 24, total_tokens: 144 },
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    },
+  });
+  assert.equal(okRes.status, 200);
+  const okJson = await okRes.json();
+  assert.equal(okJson.ok, true);
+  assert.equal(okJson.model, 'DeepSeek-V4.1-Flash-1214');
+  assert.equal(okJson.reasoningEffort, 'xhigh');
+  assert.equal(seenBody.model, 'DeepSeek-V4.1-Flash-1214');
+  assert.equal(seenBody.reasoning_effort, 'xhigh');
+
+  // 4. Security guards: reject cross-origin, GET, legacy BYOK headers, and vision images.
+  const crossRes = await onAiChat({
+    request: new Request('https://pharmasoins.ca/api/ai/chat', {
+      method: 'POST',
+      headers: { origin: 'https://evil.example', 'content-type': 'application/json' },
+      body: JSON.stringify({ messages: [{ role: 'user', content: 'hi' }] }),
+    }),
+    env: {},
+  });
+  assert.equal(crossRes.status, 403);
+
+  const getRes = await onAiChat({
+    request: new Request('https://pharmasoins.ca/api/ai/chat', { method: 'GET' }),
+    env: {},
+  });
+  assert.equal(getRes.status, 405);
+
+  const imgRes = await onAiChat({
+    request: new Request('https://pharmasoins.ca/api/ai/chat', {
+      method: 'POST',
+      headers: { origin: 'https://pharmasoins.ca', 'content-type': 'application/json' },
+      body: JSON.stringify({ messages: [{ role: 'user', content: 'hi' }], images: ['data:image/png;base64,AA=='] }),
+    }),
+    env: {},
+  });
+  assert.equal(imgRes.status, 403);
+
+  // 5. Mounted in all 4 server runtimes.
+  for (const rel of [
+    'proxy/server.mjs',
+    'deploy/oracle-vps/web-server.mjs',
+    'scripts/local-preview.mjs',
+    'scripts/pharmacy-vault-server.mjs',
+  ]) {
+    const src = await fs.readFile(path.resolve(rel), 'utf8');
+    assert.match(src, /\/api\/ai\/chat/, `${rel} must mount /api/ai/chat`);
+  }
+});
+
+test('Pure-DOM Markdown renderer neutralizes XSS and assistant JS modules keep zero innerHTML / inline styles', async () => {
+  function makeStubDoc() {
+    class StubEl {
+      constructor(tag, text = '') {
+        this.tagName = tag;
+        this.className = '';
+        this.children = [];
+        this.textContent = text;
+      }
+      append(...nodes) {
+        for (const n of nodes) this.children.push(n);
+      }
+    }
+    return {
+      createElement: (tag) => new StubEl(tag.toUpperCase()),
+      createTextNode: (t) => new StubEl('#TEXT', String(t)),
+    };
+  }
+  function findTags(node, tag, acc = []) {
+    if (node.tagName === tag) acc.push(node);
+    for (const c of node.children) findTags(c, tag, acc);
+    return acc;
+  }
+  function collectText(node) {
+    if (node.tagName === '#TEXT' || node.children.length === 0) return node.textContent;
+    return node.children.map(collectText).join('');
+  }
+
+  const doc = makeStubDoc();
+  const md = [
+    '### Résumé clinique',
+    '> Vérifier au DSQ · 911 / 811',
+    '| Patient | État |',
+    '| --- | --- |',
+    '| **Chantal** | `Urgent` |',
+    '- <script>alert(1)</script> et <img src=x onerror=alert(1)>',
+  ].join('\n');
+  const root = renderAssistantMarkdown(doc, md);
+  assert.equal(findTags(root, 'H4').length, 1);
+  assert.equal(findTags(root, 'BLOCKQUOTE').length, 1);
+  assert.equal(findTags(root, 'TABLE').length, 1);
+  assert.equal(findTags(root, 'STRONG').length, 1);
+  assert.equal(findTags(root, 'CODE').length, 1);
+  assert.equal(findTags(root, 'SCRIPT').length, 0);
+  assert.equal(findTags(root, 'IMG').length, 0);
+  assert.match(collectText(root), /<script>alert\(1\)<\/script>/);
+  assert.equal(isLikelyClinicalQuestion('Ajustement apixaban si ClCr 28 mL/min?'), true);
+  assert.equal(isLikelyClinicalQuestion('Bonjour'), false);
+
+  for (const rel of [
+    'site/ai-assistant-privacy.js',
+    'site/ai-assistant-tools.js',
+    'site/ai-assistant-view.js',
+  ]) {
+    const src = await fs.readFile(path.resolve(rel), 'utf8');
+    assert.equal(/\.(innerHTML|outerHTML|insertAdjacentHTML)\b/.test(src), false, `${rel} must not use innerHTML`);
+    assert.equal(/\.style\./.test(src), false, `${rel} must not mutate inline styles`);
+  }
+});

@@ -281,6 +281,7 @@ export const SITE_PAGE_EN = Object.freeze({
       settings: 'Settings',
       chat: 'Chat',
       agenda: 'Team agenda',
+      assistant: 'AI Assistant',
     },
     settingsTabs: {
       pharmacy: 'Pharmacy',

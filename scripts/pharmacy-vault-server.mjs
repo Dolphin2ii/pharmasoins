@@ -25,6 +25,7 @@ import { placesEnabled, placesSearch, placesDetail } from '../cloudflare/worker/
 import { onRequest as pagesDirectLink } from '../functions/api/direct-link.js';
 import { onRequest as pagesChatGif } from '../functions/api/chat/gif.js';
 import { onRequest as pagesAiTranslate } from '../functions/api/ai/translate.js';
+import { onRequest as pagesAiChat } from '../functions/api/ai/chat.js';
 import { createFsRemoteVaultStore, handleRemoteVaultRequest } from '../cloudflare/worker/remote-vault-core.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -603,6 +604,38 @@ export async function startVaultServer(rawOptions = {}) {
       setSecurityHeaders(res, outHeaders);
       res.writeHead(webRes.status);
       res.end(Buffer.from(await webRes.arrayBuffer()));
+      return;
+    }
+
+    if (pathname === '/api/ai/chat') {
+      const chatHeaders = buildCleanProxyHeaders(req);
+      const hasBody = !['GET', 'HEAD'].includes(req.method || 'GET');
+      if (hasBody && !isValidSameOrigin(req, scheme, rawHost)) {
+        return sendJson(res, 403, { ok: false, code: 'origin-refused' });
+      }
+      let rawBody;
+      if (hasBody) {
+        try {
+          rawBody = await readRawBody(req, 256 * 1024);
+        } catch (err) {
+          return sendJson(res, err?.message === 'payload-too-large' ? 413 : 400, {
+            ok: false,
+            code: err?.message === 'payload-too-large' ? 'body-too-large' : 'request-invalid',
+          });
+        }
+      }
+      const chatReq = new Request(`${scheme}://${rawHost}${reqUrl.pathname}${reqUrl.search}`, {
+        method: req.method,
+        headers: chatHeaders,
+        body: hasBody ? rawBody : undefined,
+      });
+      const webRes = await pagesAiChat({ request: chatReq, env: aiEnv });
+      const outHeaders = Object.fromEntries(webRes.headers);
+      delete outHeaders['content-length'];
+      delete outHeaders['strict-transport-security'];
+      setSecurityHeaders(res, outHeaders);
+      res.writeHead(webRes.status);
+      res.end(req.method === 'HEAD' ? undefined : Buffer.from(await webRes.arrayBuffer()));
       return;
     }
 

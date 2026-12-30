@@ -23,6 +23,7 @@ import { onRequest as pagesChatGif } from '../functions/api/chat/gif.js';
 import { onRequest as pagesAiQuestions } from '../functions/api/ai/questions.js';
 import { onRequest as pagesAiAnalyze } from '../functions/api/ai/analyze.js';
 import { onRequest as pagesAiAssist } from '../functions/api/ai/assist.js';
+import { onRequest as pagesAiChat } from '../functions/api/ai/chat.js';
 import { onRequest as pagesAiTranslate } from '../functions/api/ai/translate.js';
 import { onRequest as pagesAiStatus } from '../functions/api/ai/status.js';
 import { onRequest as pagesAiTest } from '../functions/api/ai/test.js';
@@ -637,7 +638,7 @@ async function serve({ replace = false } = {}) {
         return await send(response, result, request.method);
       }
       if (pathname === '/api/ai/questions' || pathname === '/api/ai/analyze' || pathname === '/api/ai/assist'
-        || pathname === '/api/ai/translate' || pathname === '/api/ai/status' || pathname === '/api/ai/test') {
+        || pathname === '/api/ai/chat' || pathname === '/api/ai/translate' || pathname === '/api/ai/status' || pathname === '/api/ai/test') {
         const aiHeaders = new Headers();
         for (const [name, value] of Object.entries(request.headers)) {
           if (value !== undefined && name !== 'host') aiHeaders.set(name, value);
@@ -651,13 +652,15 @@ async function serve({ replace = false } = {}) {
           ? pagesAiQuestions
           : pathname === '/api/ai/assist'
             ? pagesAiAssist
-            : pathname === '/api/ai/translate'
-              ? pagesAiTranslate
-              : pathname === '/api/ai/status'
-                ? pagesAiStatus
-                : pathname === '/api/ai/test'
-                  ? pagesAiTest
-                  : pagesAiAnalyze;
+            : pathname === '/api/ai/chat'
+              ? pagesAiChat
+              : pathname === '/api/ai/translate'
+                ? pagesAiTranslate
+                : pathname === '/api/ai/status'
+                  ? pagesAiStatus
+                  : pathname === '/api/ai/test'
+                    ? pagesAiTest
+                    : pagesAiAnalyze;
         return await send(response, await aiHandler({ request: aiRequest, env: aiEnv }), request.method);
       }
       if (pathname === '/api/chat/gif') {

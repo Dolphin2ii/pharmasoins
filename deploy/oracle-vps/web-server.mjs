@@ -30,6 +30,7 @@ import { onRequest as onEmailReceipt } from '../../functions/api/email-receipt.j
 import { onRequest as onFeedback } from '../../functions/api/feedback.js';
 import { onRequest as onAiAnalyze } from '../../functions/api/ai/analyze.js';
 import { onRequest as onAiAssist } from '../../functions/api/ai/assist.js';
+import { onRequest as onAiChat } from '../../functions/api/ai/chat.js';
 import { onRequest as onAiQuestions } from '../../functions/api/ai/questions.js';
 import { onRequest as onAiStatus } from '../../functions/api/ai/status.js';
 import { onRequest as onAiTest } from '../../functions/api/ai/test.js';
@@ -451,6 +452,7 @@ export function createPharmasoinsWebServer({
     if (pathname === '/api/ai/questions') return onAiQuestions(ctx);
     if (pathname === '/api/ai/analyze') return onAiAnalyze(ctx);
     if (pathname === '/api/ai/assist') return onAiAssist(ctx);
+    if (pathname === '/api/ai/chat') return onAiChat(ctx);
     if (pathname === '/api/ai/translate') return onAiTranslate(ctx);
     if (pathname === '/api/ai/test') return onAiTest(ctx);
 
