@@ -38,6 +38,12 @@ export const EVIDENCE_CLINICAL_SCOPES = Object.freeze([
   'regulatory-scope',
 ]);
 
+export const OFFICIAL_UPDATE_STATUSES = Object.freeze([
+  'active-latest-edition',
+  'superseded-pending-update',
+  'historical-reference',
+]);
+
 export const FORBIDDEN_BASE_DOMAINS = Object.freeze([
   'reclamacie.com',
   'appsq.org',
@@ -272,6 +278,12 @@ export function validateClinicalEvidencePack(doc) {
       if (typeof item.retrievedAt !== 'string' || !DATE_RE.test(item.retrievedAt)) {
         errors.push(`${p}.retrievedAt: must match YYYY-MM-DD`);
       }
+      if (item.verifiedCurrentAt !== undefined && (typeof item.verifiedCurrentAt !== 'string' || !DATE_RE.test(item.verifiedCurrentAt))) {
+        errors.push(`${p}.verifiedCurrentAt: must match YYYY-MM-DD`);
+      }
+      if (item.officialUpdateStatus !== undefined && !OFFICIAL_UPDATE_STATUSES.includes(item.officialUpdateStatus)) {
+        errors.push(`${p}.officialUpdateStatus: invalid value`);
+      }
       if (!Number.isInteger(item.ttlDays) || item.ttlDays < 30 || item.ttlDays > 730) {
         errors.push(`${p}.ttlDays: must be an integer 30..730`);
       }
@@ -309,6 +321,13 @@ export function validateClinicalEvidencePack(doc) {
             errors.push(`${cp}.url: must be a valid https:// URL`);
           } else if (isForbiddenHostUrl(c.url)) {
             errors.push(`${cp}.url: forbidden host "${c.url}"`);
+          }
+          if (c.urlEn !== undefined) {
+            if (typeof c.urlEn !== 'string' || !HTTPS_URL_RE.test(c.urlEn)) {
+              errors.push(`${cp}.urlEn: must be a valid https:// URL`);
+            } else if (isForbiddenHostUrl(c.urlEn)) {
+              errors.push(`${cp}.urlEn: forbidden host "${c.urlEn}"`);
+            }
           }
           if (typeof c.publishedDate !== 'string' || !DATE_RE.test(c.publishedDate)) {
             errors.push(`${cp}.publishedDate: must match YYYY-MM-DD`);

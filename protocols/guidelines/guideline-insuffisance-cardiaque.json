@@ -23,10 +23,12 @@
   ],
   "framework": "chronic-guideline",
   "verificationStatus": "community-proposed",
-  "effectiveDate": "2026-12-22",
+  "effectiveDate": "2026-12-30",
+  "verifiedCurrentAt": "2026-12-30",
+  "officialUpdateStatus": "active-latest-edition",
   "summary": {
-    "fr": "Synthèse bilingue originale pour la pharmacie communautaire québécoise : 4 piliers GDMT de l’ICFEr (FEVG <= 40 %), période de sevrage de 36 h IECA vers ARNI, suivi par NT-proBNP, diurétiques de l’anse et alerte pondérale (>= 2 kg/48 h), fer IV vs oral, médicaments aggravants, seuils K+/SCr, bémol SADMANS et pointeur Règle 32 (KN) sans adjudication RAMQ.",
-    "en": "Original bilingual synthesis for Quebec community pharmacy: 4-pillar HFrEF GDMT (LVEF <= 40%), 36-h ACEi-to-ARNI washout, NT-proBNP monitoring, loop diuretics and weight alerts (>= 2 kg/48 h), IV vs oral iron, HF-worsening drugs, K+/SCr tolerances, SADMANS HF caveat, and Rule 32 (KN) pointer without RAMQ adjudication."
+    "fr": "Synthèse bilingue originale pour la pharmacie communautaire québécoise : 4 piliers GDMT de l’ICFEr (FEVG <= 40 %), recommandations fortes CCS/CHFS 2025 d’iSGLT2 ET d’ARM (stéroïdien ou finérénone) en ICFEnr (FEVG > 40 %), sevrage de 36 h IECA->ARNI, suivi NT-proBNP, diurétiques et alerte pondérale (>= 2 kg/48 h), fer IV, seuils K+/SCr (contrôle <= 1 sem. sous ARM), bémol SADMANS et pointeur Règle 32 (KN).",
+    "en": "Original bilingual synthesis for Quebec community pharmacy: 4-pillar HFrEF GDMT (LVEF <= 40%), CCS/CHFS 2025 Strong Recommendations for both SGLT2i AND MRAs (steroidal or finerenone) in HFnrEF (LVEF > 40%), 36-h ACEi-to-ARNI washout, NT-proBNP, loop diuretics and weight alerts (>= 2 kg/48 h), IV iron, K+/SCr monitoring (within 1 week of MRA start/change), SADMANS caveat, and Rule 32 (KN) pointer."
   },
   "keywords": [
     "insuffisance cardiaque",
@@ -35,7 +37,10 @@
     "icfer",
     "hfmref",
     "hfpef",
+    "hfnref",
     "icfep",
+    "icfenr",
+    "finerenone",
     "gdmt",
     "sacubitril-valsartan",
     "arni",
@@ -73,12 +78,19 @@
   },
   "provenance": {
     "curationMode": "automatically curated; not human verified",
-    "cleanRoomBasis": "Clean-room original bilingual reconstruction from primary peer-reviewed citations via PubMed/Europe PMC metadata (CCS/CHFS 2021 HF Update, PARADIGM-HF, STRONG-HF, DELIVER, EMPEROR-Preserved, IRONMAN, AFFIRM-AHF, COMET, FINEARTS-HF), open Health Canada DPD/safety metadata, and US-Gov-Public-Domain NIH/NHLBI overview. Zero ccs.ca scraping, zero cite-only verbatim quotes, zero RAMQ adjudication claims.",
+    "cleanRoomBasis": "Clean-room original bilingual reconstruction from primary peer-reviewed citations (CCS/CHFS 2025 HFnrEF LVEF > 40% Update, CCS/CHFS 2021 HF Update, PARADIGM-HF, STRONG-HF, DELIVER, EMPEROR-Preserved, FINEARTS-HF, IRONMAN, AFFIRM-AHF, COMET), open Health Canada DPD metadata, and NIH/NHLBI overview. Zero ccs.ca scraping, zero cite-only verbatim quotes, zero RAMQ adjudication claims.",
     "humanVerification": "unverified",
-    "lastReviewedAt": "2026-12-22",
+    "lastReviewedAt": "2026-12-30",
     "reconstructedFromPrimarySources": true
   },
   "citations": [
+    {
+      "id": "ccs-chfs-2025-hfnref",
+      "authority": "CCS / CHFS / Can J Cardiol",
+      "title": "CCS/CHFS 2025 Guideline Update for Pharmacologic Management of Heart Failure With Nonreduced Ejection Fraction (LVEF > 40%) (Can J Cardiol 2025;41:1857–1874)",
+      "url": "https://doi.org/10.1016/j.cjca.2025.07.027",
+      "publishedDate": "2025-10-01"
+    },
     {
       "id": "ccs-chfs-2021",
       "authority": "CCS / CHFS / Can J Cardiol",
@@ -191,6 +203,26 @@
         "en": "Major additive mortality and HF hospitalization reduction (CCS/CHFS 2021; STRONG-HF). Documentation support only — does not replace prescriber judgment."
       },
       "citationRef": "ccs-chfs-2021"
+    },
+    {
+      "id": "hfnref-sglt2-mra-foundation",
+      "population": {
+        "fr": "Adulte ICFEnr symptomatique (ICFEfm 41–49 % et ICFEp >= 50 %, FEVG > 40 %)",
+        "en": "Symptomatic adult HFnrEF (HFmrEF 41–49% and HFpEF >= 50%, LVEF > 40%)"
+      },
+      "parameter": {
+        "fr": "Bi-piliers iSGLT2 + ARM (CCS/CHFS 2025)",
+        "en": "Dual SGLT2i + MRA foundation (CCS/CHFS 2025)"
+      },
+      "targetRange": {
+        "fr": "Recommandations fortes (données de haute qualité) pour iSGLT2 (dapa/empa) ET ARM (stéroïdien ou finérénone non stéroïdien) afin de réduire les hospitalisations IC, avec diurétique de l’anse pour la congestion.",
+        "en": "Strong Recommendations (High-Quality Evidence) for both SGLT2i (dapa/empa) AND MRAs (steroidal or non-steroidal finerenone) to reduce HF hospitalization, alongside loop diuretics for congestion."
+      },
+      "rationale": {
+        "fr": "Mise à jour CCS/CHFS 2025 (Can J Cardiol 2025;41:1857–1874) élargissant le socle ICFEnr au-delà de l’iSGLT2 seul; contrôler créatinine et K+ dans la semaine suivant l’amorce ou tout changement de dose d’ARM.",
+        "en": "CCS/CHFS 2025 update (Can J Cardiol 2025;41:1857–1874) expands HFnrEF foundational therapy beyond SGLT2i alone; check serum creatinine and K+ within 1 week of MRA start or dose change."
+      },
+      "citationRef": "ccs-chfs-2025-hfnref"
     },
     {
       "id": "hf-weight-alert",
@@ -331,49 +363,49 @@
     {
       "id": "hf-mra",
       "drugClass": {
-        "fr": "Pilier 3 — Antagoniste des récepteurs minéralocorticoïdes (ARM)",
-        "en": "Pillar 3 — Mineralocorticoid receptor antagonist (MRA)"
+        "fr": "Pilier 3 — Antagoniste des récepteurs minéralocorticoïdes (ARM : ICFEr et ICFEnr > 40 %)",
+        "en": "Pillar 3 — Mineralocorticoid receptor antagonist (MRA: HFrEF and HFnrEF > 40%)"
       },
-      "medicationInn": "spironolactone / eplerenone",
-      "brandExamplesCanada": ["Aldactone", "Inspra"],
+      "medicationInn": "spironolactone / eplerenone / finerenone",
+      "brandExamplesCanada": ["Aldactone", "Inspra", "Kerendia"],
       "therapyRole": "first-line",
       "startingDose": {
-        "fr": "Spironolactone 12,5–25 mg OD ou éplérénone 25 mg OD si K+ <= 5,0 mmol/L et DFGe >= 30.",
-        "en": "Spironolactone 12.5–25 mg OD or eplerenone 25 mg OD if K+ <= 5.0 mmol/L and eGFR >= 30."
+        "fr": "Spironolactone 12,5–25 mg OD, éplérénone 25 mg OD ou finérénone (ICFEnr, selon DFGe/K+) si K+ <= 5,0 mmol/L et DFGe admissible.",
+        "en": "Spironolactone 12.5–25 mg OD, eplerenone 25 mg OD, or finerenone (HFnrEF, by eGFR/K+) if K+ <= 5.0 mmol/L and eligible eGFR."
       },
       "maintenanceAndMaxDose": {
-        "fr": "Spironolactone ou éplérénone 50 mg OD.",
-        "en": "Spironolactone or eplerenone 50 mg OD."
+        "fr": "Spironolactone ou éplérénone 50 mg OD ; finérénone 20–40 mg OD selon protocole ICFEnr/monographie.",
+        "en": "Spironolactone or eplerenone 50 mg OD; finerenone 20–40 mg OD per HFnrEF evidence/monograph."
       },
       "titrationGuidance": {
-        "fr": "Contrôler K+ et créatinine 1 à 2 semaines après amorce ou hausse.",
-        "en": "Recheck K+ and SCr 1 to 2 weeks after start or dose increase."
+        "fr": "Contrôler créatinine sérique et K+ dans la semaine (<= 1 semaine) suivant l’amorce ou tout changement de dose d’ARM, puis aux 3 mois / individualisé une fois stable (CCS/CHFS 2025).",
+        "en": "Check serum creatinine and K+ within 1 week of MRA initiation or dose change, then q3 months / individualized once stable (CCS/CHFS 2025)."
       },
       "renalAdjustment": {
-        "fr": "Éviter/CI si DFGe < 30 mL/min/1,73 m² sans co-gestion néphrologique.",
-        "en": "Avoid/CI if eGFR < 30 mL/min/1.73 m² without nephrology co-management."
+        "fr": "Éviter/CI si DFGe < 30 mL/min/1,73 m² (ou < 25 pour finérénone) sans co-gestion néphrologique.",
+        "en": "Avoid/CI if eGFR < 30 mL/min/1.73 m² (or < 25 for finerenone) without nephrology co-management."
       },
       "hepaticAdjustment": {
-        "fr": "Spironolactone : prudence en cirrhose décompensée.",
-        "en": "Spironolactone: caution in decompensated cirrhosis."
+        "fr": "Spironolactone : prudence en cirrhose décompensée ; finérénone : éviter Child-Pugh C.",
+        "en": "Spironolactone: caution in decompensated cirrhosis; finerenone: avoid Child-Pugh C."
       },
       "contraindications": {
-        "fr": "K+ > 5,0–5,5 mmol/L, anurie ; éplérénone CI avec inhibiteurs puissants CYP3A4 (Paxlovid, clarithromycine).",
-        "en": "K+ > 5.0–5.5 mmol/L, anuria; eplerenone CI with strong CYP3A4i (Paxlovid, clarithromycin)."
+        "fr": "K+ > 5,0–5,5 mmol/L, anurie ; éplérénone et finérénone CI avec inhibiteurs puissants CYP3A4 (Paxlovid, clarithromycine).",
+        "en": "K+ > 5.0–5.5 mmol/L, anuria; eplerenone and finerenone CI with strong CYP3A4i (Paxlovid, clarithromycin)."
       },
       "adverseEffects": {
-        "fr": "Hyperkaliémie, gynécomastie (moindre sous éplérénone).",
-        "en": "Hyperkalemia, gynecomastia (less with eplerenone)."
+        "fr": "Hyperkaliémie, hausse transitoire créatinine, gynécomastie (moindre sous éplérénone/finérénone).",
+        "en": "Hyperkalemia, transient SCr rise, gynecomastia (less with eplerenone/finerenone)."
       },
       "canadianAvailabilityAndCoverage": {
-        "fr": "Disponibles au Canada ; note : finérénone a des données émergentes en ICFEfm/ICFEp (FINEARTS-HF), distinctes de son étiquette canadienne MRC-DT2.",
-        "en": "Marketed in Canada; note: finerenone has emerging HFmrEF/HFpEF data (FINEARTS-HF), distinct from its Health Canada DKD label."
+        "fr": "CCS/CHFS 2025 recommande fortement les ARM (stéroïdiens ou finérénone non stéroïdien) en ICFEnr (FEVG > 40 %); vérifier le statut d’indication Santé Canada/RAMQ pour finérénone.",
+        "en": "CCS/CHFS 2025 issues a Strong Recommendation for MRAs (steroidal or non-steroidal finerenone) in HFnrEF (LVEF > 40%); verify active Health Canada/RAMQ indication status for finerenone."
       },
       "clinicalPearls": {
-        "fr": "Substituer par éplérénone en cas de gynécomastie douloureuse sous spironolactone.",
-        "en": "Switch to eplerenone if painful gynecomastia develops on spironolactone."
+        "fr": "Substituer par éplérénone (ou ARM non stéroïdien selon contexte) en cas de gynécomastie douloureuse sous spironolactone ; ne jamais associer deux ARM.",
+        "en": "Switch to eplerenone (or non-steroidal MRA per context) for painful gynecomastia on spironolactone; never combine two MRAs."
       },
-      "citationRef": "ccs-chfs-2021"
+      "citationRef": "ccs-chfs-2025-hfnref"
     },
     {
       "id": "hf-sglt2i",
@@ -627,14 +659,14 @@
         "en": "k, creatinine, dfge, BP, HR, and dry weight; add na after metolazone."
       },
       "interval": {
-        "fr": "1–2 semaines après tout ajout/hausse (3–5 jours après métolazone) ; puis aux 3–6 mois si stable.",
-        "en": "1–2 weeks after any start/increase (3–5 days after metolazone); then q3–6 months once stable."
+        "fr": "Dans la semaine (<= 1 sem.) après amorce/changement de dose d’ARM (puis q3 mois / individualisé si stable) ; 1–2 semaines après tout autre ajout/hausse (3–5 jours après métolazone).",
+        "en": "Within 1 week of MRA start or dose change (then q3 months / individualized once stable); 1–2 weeks after other GDMT start/increase (3–5 days after metolazone)."
       },
       "actionThresholds": {
         "fr": "Alerter/suspendre si K+ >= 5,5 mmol/L (911 si >= 6,0), hausse SCr > 30 %, TAS < 90, FC < 50 ou gain >= 2 kg/48 h.",
         "en": "Alert/hold if K+ >= 5.5 mmol/L (911 if >= 6.0), SCr rise > 30%, SBP < 90, HR < 50, or weight gain >= 2 kg/48 h."
       },
-      "citationRef": "strong-hf-2022"
+      "citationRef": "ccs-chfs-2025-hfnref"
     }
   ],
   "specialPopulations": [

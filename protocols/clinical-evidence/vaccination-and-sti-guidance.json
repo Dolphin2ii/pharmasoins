@@ -344,7 +344,9 @@
         "administration-vaccination-pharmacien"
       ],
       "publishedDate": "2018-09-28",
-      "retrievedAt": "2026-12-09",
+      "retrievedAt": "2026-12-30",
+      "verifiedCurrentAt": "2026-12-30",
+      "officialUpdateStatus": "active-latest-edition",
       "ttlDays": 730,
       "licence": "MSSS Québec – contenu public, mention de la source",
       "sourceQuote": "Administrer 0,01 ml/kg (maximum 0,5 ml) d'adrénaline 1:1 000 par voie IM.",
@@ -352,9 +354,9 @@
         {
           "id": "piq-anaphylaxie",
           "authority": "Ministère de la Santé et des Services sociaux du Québec",
-          "title": "PIQ – Protocole d'intervention dans le cas d'anaphylaxie en milieu non hospitalier",
+          "title": "PIQ – Protocole d'intervention dans le cas d'anaphylaxie en milieu non hospitalier (vérifié actif sur PIQ Web — édition nov. 2026)",
           "url": "https://msss.gouv.qc.ca/professionnels/vaccination/piq-urgences-liees-a-la-vaccination/protocole-d-intervention-dans-le-cas-d-anaphylaxie-en-milieu-non-hospitalier/",
-          "publishedDate": "2018-09-28"
+          "publishedDate": "2026-11-26"
         },
         {
           "id": "piq-urgences",

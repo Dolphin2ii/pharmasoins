@@ -1196,6 +1196,10 @@
         {
           "fr": "Avec diagnostic : cadre des maladies chroniques, en concertation.",
           "en": "With a diagnosis: chronic-disease framework, coordinated care."
+        },
+        {
+          "fr": "Repère clinique (Obésité Canada août 2025) : sémaglutide 2,4 mg / tirzépatide selon comorbidités, adiposité centrale en plus de l’IMC, et recommandation contre les préparations magistrales amaigrissantes.",
+          "en": "Clinical cross-reference (Obesity Canada Aug 2025): semaglutide 2.4 mg / tirzepatide guided by comorbidities, central adiposity alongside BMI, and consensus against compounded weight-loss drugs."
         }
       ],
       "relatedActivityIds": [

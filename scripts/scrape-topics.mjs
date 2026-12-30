@@ -316,18 +316,25 @@ export async function scrapeTopics({
         try {
           const seeds = [
             { url: 'https://www.opq.org/documentation/', rx: /^\/wp-content\/uploads\/[^?#]+\.pdf$/i },
-            { url: 'https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/', rx: /^\/(?:wp-content\/uploads\/[^?#]+\.pdf|materiel-documentation\/[^?#]+\/)$/i },
+            { url: 'https://www.opq.org/materiel-documentation/guide-exercice-activites-prof-pharm/', rx: /^\/(?:wp-content\/uploads\/[^?#]+\.pdf|materiel-documentation\/[^?#]+\/)$/i },
             { url: 'https://www.opq.org/presse/', rx: /^\/presse\/[^/?#]+\/$/i },
           ];
           const found = [];
           const seen = new Set();
+          let okSeeds = 0;
           for (const seed of seeds) {
             await pace(seed.url);
-            const html = await fetchBounded(seed.url, { fetchImpl, robotsImpl, headers: botHeaders });
-            for (const link of extractSameHostLinks(html, seed.url, { pathRegex: seed.rx, limit: 10 })) {
-              if (!seen.has(link.url)) { seen.add(link.url); found.push(link); }
+            try {
+              const html = await fetchBounded(seed.url, { fetchImpl, robotsImpl, headers: botHeaders });
+              okSeeds++;
+              for (const link of extractSameHostLinks(html, seed.url, { pathRegex: seed.rx, limit: 10 })) {
+                if (!seen.has(link.url)) { seen.add(link.url); found.push(link); }
+              }
+            } catch {
+              // Tolerate single-seed failure when other OPQ catalog seeds succeed
             }
           }
+          if (okSeeds === 0) throw new Error('All OPQ catalog seeds failed');
           const stats = await publishCatalogItems({
             items: found.slice(0, 25),
             sourceKey: 'opq',

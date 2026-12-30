@@ -9,7 +9,9 @@
   "category": "prevention-prophylaxis",
   "clinicalDomains": ["infectiologie", "prevention", "dermatologie", "pediatrie"],
   "verificationStatus": "community-proposed",
-  "effectiveDate": "2026-12-07",
+  "effectiveDate": "2026-12-30",
+  "verifiedCurrentAt": "2026-12-30",
+  "officialUpdateStatus": "active-latest-edition",
   "summary": {
     "fr": "Démarche structurée pour évaluer une piqûre de tique à pattes noires (Ixodes scapularis), dépister les signes d’infection active ou disséminée (cardite, neuroborréliose, érythème migrant), vérifier les 5 critères INESSS/MSSS de prophylaxie post-exposition (PPE) et prescrire la doxycycline en dose unique ou assurer une surveillance de 30 jours.",
     "en": "Structured pathway to evaluate a blacklegged tick (Ixodes scapularis) bite, screen for active or disseminated Lyme disease (carditis, neuroborreliosis, erythema migrans), verify all 5 INESSS/MSSS post-exposure prophylaxis (PEP) criteria, and prescribe single-dose doxycycline or initiate 30-day clinical monitoring."
@@ -28,9 +30,9 @@
   },
   "provenance": {
     "curationMode": "automatically curated; not human verified",
-    "cleanRoomBasis": "Authored clean-room from INESSS Lyme PEP national medical protocol, MSSS post-tick-bite risk guidance, INSPQ Lyme surveillance resources, and OPQ Bill 67 practice guide (2026-10-14).",
+    "cleanRoomBasis": "Authored clean-room from active INESSS Lyme PEP national medical protocol (2019), INESSS/LSPQ 2025-05-27 two-tier serology diagnostic update, annual MSSS/INSPQ endemic municipality maps, and OPQ Bill 67 practice guide (2026-10-14).",
     "humanVerification": "unverified",
-    "lastReviewedAt": "2026-12-08"
+    "lastReviewedAt": "2026-12-30"
   },
   "regulatoryEligibility": {
     "framework": "PL31",
@@ -94,31 +96,31 @@
     ],
     "physicianCommunicationRequired": true,
     "regulatoryNotes": {
-      "fr": "Réconciliation PL 31 -> PL 67 (Décret 1340-2026 art. 2(3) et Règle 31 pour prescription préventive d’annexe I; Décret 1341-2026 en vigueur le 2026-12-09; Guide OPQ 2026-10-14) : vérifier la liste à jour des municipalités visées par la PPE publiée par le MSSS/INSPQ.",
-      "en": "Bill 31 -> Bill 67 reconciliation (Order 1340-2026 s. 2(3) and Rule 31 preventive Schedule I prescribing; Order 1341-2026 effective 2026-12-09; OPQ Guide 2026-10-14): verify current MSSS/INSPQ PEP-eligible municipalities and active RAMQ/AQPP rules."
+      "fr": "Réconciliation PL 31 -> PL 67 (Décret 1340-2026 art. 2(3), Règle 31; Décret 1341-2026 en vigueur 2026-12-09) : le PMN INESSS de PPE par doxycycline (2019) demeure actif et distinct de la mise à jour diagnostique sérologique en deux volets INESSS/LSPQ (2025-05-27); vérifier la cartographie annuelle des municipalités endémiques MSSS/INSPQ.",
+      "en": "Bill 31 -> Bill 67 reconciliation (Order 1340-2026 s. 2(3), Rule 31; Order 1341-2026 effective 2026-12-09): the active INESSS Lyme PEP PMN (2019) is distinct from the 2025-05-27 INESSS/LSPQ two-tier serology diagnostic update; always verify annual MSSS/INSPQ endemic municipality maps."
     }
   },
   "citations": [
     {
       "id": "inesss-pmn-lyme",
       "authority": "INESSS",
-      "title": "Protocole médical national — Prophylaxie post-exposition (PPE) de la maladie de Lyme",
+      "title": "Protocole médical national — Prophylaxie post-exposition (PPE) de la maladie de Lyme (PMN actif 2019; distinct de la mise à jour sérologie en deux volets INESSS/LSPQ 2025-05-27)",
       "url": "https://www.inesss.qc.ca/thematiques/medicaments/protocoles-medicaux-nationaux-et-ordonnances-associees/maladie-de-lyme-ppe.html",
-      "publishedDate": "2025-08-26"
+      "publishedDate": "2019-05-28"
     },
     {
       "id": "msss-lyme-ppe",
       "authority": "MSSS / Québec.ca",
-      "title": "Maladie de Lyme — Information aux professionnels et prophylaxie post-exposition",
+      "title": "Maladie de Lyme — Information aux professionnels, prophylaxie post-exposition et sérologie diagnostique (INESSS/LSPQ 2025-05-27)",
       "url": "https://www.quebec.ca/sante/problemes-de-sante/a-z/maladie-de-lyme/professionnels/a-propos",
-      "publishedDate": "2025-05-01"
+      "publishedDate": "2025-05-27"
     },
     {
       "id": "inspq-lyme",
       "authority": "INSPQ",
-      "title": "Maladie de Lyme — Surveillance, cartographie des zones à risque et prévention",
+      "title": "Maladie de Lyme — Surveillance et cartographie annuelle des municipalités à risque (mise à jour annuelle)",
       "url": "https://www.inspq.qc.ca/zoonoses/maladie-de-lyme",
-      "publishedDate": "2025-05-01"
+      "publishedDate": "2025-05-27"
     },
     {
       "id": "opq-pl67",

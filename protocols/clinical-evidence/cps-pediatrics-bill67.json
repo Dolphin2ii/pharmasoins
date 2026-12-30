@@ -14,14 +14,14 @@
     "fr": "Aide documentaire seulement. Ce contenu est une synthèse originale non vérifiée par un humain et ne remplace ni le jugement clinique ni les sources officielles. Un pharmacien doit vérifier chaque seuil, dose et critère avant toute décision. En cas d'urgence vitale, composez le 911. Pour des conseils de santé non urgents, appelez Info-Santé 811.",
     "en": "Documentation aid only. This is an original, non-human-verified summary and does not replace clinical judgement or official sources. A pharmacist must verify every threshold, dose, and criterion before any decision. For a life-threatening emergency, call 911. For non-urgent health advice, call Info-Santé 811."
   },
-  "effectiveDate": "2026-12-09",
+  "effectiveDate": "2026-12-30",
   "verificationStatus": "community-proposed",
   "provenance": {
     "curationMode": "automatically curated; not human verified",
     "humanVerification": "unverified",
-    "cleanRoomBasis": "Original bilingual summaries written from public French CPS/SCP position statements and practice points retrieved on 2026-12-09. No third-party text is reproduced beyond short attributed quotations. Retired, inpatient, neonatal, and rare-disease statements were excluded.",
-    "lastReviewedAt": "2026-12-09",
-    "sourceAuthority": "Canadian Paediatric Society (CPS) / Société canadienne de pédiatrie (SCP)",
+    "cleanRoomBasis": "Original bilingual summaries written from public French CPS/SCP statements plus 2026 NACI/Canadian Immunization Guide and MSSS Québec COVID-19 vaccine guidance verified through 2026-12-30. No third-party text is reproduced beyond short attributed quotations.",
+    "lastReviewedAt": "2026-12-30",
+    "sourceAuthority": "Canadian Paediatric Society (CPS/SCP), PHAC/NACI (CIG), and MSSS Québec",
     "sourceUrls": [
       "https://cps.ca/fr/documents/position/otite-moyenne-aigue",
       "https://cps.ca/fr/documents/position/la-pharyngite-a-streptocoque",
@@ -34,7 +34,8 @@
       "https://cps.ca/fr/documents/position/gestion-des-antimicrobiens",
       "https://cps.ca/fr/documents/position/prise-en-charge-des-infections-urinaires",
       "https://cps.ca/fr/documents/position/les-opioides-par-voie-orale-en-remplacement-de-la-codeine-pour-controler-la-douleur-chez-les-enfants",
-      "https://cps.ca/fr/documents/position/les-vaccins-contre-la-covid-19-pour-les-enfants-et-les-adolescents",
+      "https://www.canada.ca/en/public-health/services/publications/healthy-living/canadian-immunization-guide-part-4-active-vaccines/page-26-covid-19-vaccine.html",
+      "https://publications.msss.gouv.qc.ca/msss/fichiers/2026/26-278-09W.pdf",
       "https://cps.ca/fr/documents/position/les-parents-qui-hesitent-a-faire-vacciner-leurs-enfants",
       "https://cps.ca/fr/documents/position/la-prise-en-charge-des-graves-penuries-de-medicaments"
     ]
@@ -863,49 +864,48 @@
     },
     {
       "id": "cps-vaccin-covid-19-enfants",
-      "sourceId": "cps-vaccin-covid-19-enfants",
+      "sourceId": "naci-msss-covid-19-pediatrics",
       "sourceType": "immunization-guidance",
       "clinicalScope": "vaccination",
       "title": {
-        "fr": "Vaccin contre la COVID-19 chez l'enfant : séries et signaux cardiaques",
-        "en": "COVID-19 vaccine in children: series and cardiac signals"
+        "fr": "Vaccin contre la COVID-19 chez l'enfant et l'adolescent (2026–2027, souche XFG) : CCNI/GCI et MSSS Québec",
+        "en": "COVID-19 vaccine in children and adolescents (2026–2027, XFG strain): NACI/CIG and MSSS Québec"
       },
       "summary": {
-        "fr": "Un vaccin à ARNm contre la COVID-19 contenant le variant XBB.1.5 est recommandé chez l'enfant. De 5 ans et plus, une seule dose suffit pour une série primaire chez l'immunocompétent; deux doses sont recommandées en cas d'immunodépression modérée à grave. De 6 mois à 4 ans, la série comprend deux doses de Moderna ou trois doses de Pfizer chez l'immunocompétent, avec une dose supplémentaire si immunodéprimé. Il ne faut pas donner d'acétaminophène ou d'ibuprofène de façon prophylactique avant la vaccination, mais ces médicaments peuvent soulager douleur ou fièvre ensuite. Une douleur thoracique, une dyspnée, des palpitations ou une syncope dans les 6 semaines exigent une évaluation médicale immédiate.",
-        "en": "A COVID-19 mRNA vaccine containing the XBB.1.5 variant is recommended in children. From age 5, one dose completes the primary series in immunocompetent children; two doses are recommended with moderate-to-severe immunodeficiency. From 6 months to 4 years, the series is two Moderna doses or three Pfizer doses in immunocompetent children, with an additional dose if immunocompromised. Do not give acetaminophen or ibuprofen prophylactically before vaccination, but these may relieve pain or fever afterwards. Chest pain, dyspnoea, palpitations, or syncope within 6 weeks require immediate medical assessment."
+        "fr": "Pour la saison automne–hiver 2026–2027, le CCNI (juin 2026 / Guide canadien d'immunisation mis à jour oct.–déc. 2026) et le MSSS Québec (sept. 2026) emploient les vaccins adaptés à la souche XFG : ARNm (Comirnaty, Spikevax dès 6 mois) et sous-unitaire protéique (Nuvaxovid dès 12 ans). Au Québec, la gratuité 2026–2027 vise les groupes ciblés à haut risque, incluant les enfants >= 6 mois atteints de maladies chroniques à risque élevé ou immunodéprimés; les autres enfants >= 6 mois peuvent être vaccinés au privé selon les indications autorisées. Ne pas administrer d'antipyrétique en prophylaxie; toute douleur thoracique, dyspnée, palpitation ou syncope dans les 6 semaines exige une évaluation médicale immédiate.",
+        "en": "For Fall–Winter 2026–2027, NACI (June 2026 / Canadian Immunization Guide updated Oct–Dec 2026) and MSSS Québec (Sept 2026) use XFG-adapted vaccines: mRNA (Comirnaty, Spikevax from 6 months) and protein subunit (Nuvaxovid from age 12). In Québec, 2026–2027 public funding covers targeted high-risk groups, including children >= 6 months with high-risk chronic conditions or immunocompromise; other children >= 6 months remain eligible privately per authorized indications. Avoid prophylactic antipyretics; chest pain, dyspnea, palpitations, or syncope within 6 weeks require immediate medical assessment."
       },
       "clinicalTakeaways": [
         {
-          "fr": "5 ans et plus, immunocompétent : une dose de vaccin ARNm XBB.1.5 pour la série primaire.",
-          "en": "Age 5 and over, immunocompetent: one XBB.1.5 mRNA vaccine dose for the primary series."
+          "fr": "Souche 2026–2027 = XFG : vaccins ARNm (Comirnaty/Spikevax dès 6 mois) ou vaccin protéique sous-unitaire (Nuvaxovid dès 12 ans); vérifier le calendrier actif du GCI/PIQ selon l'âge et le statut immunitaire.",
+          "en": "Fall–Winter 2026–2027 strain = XFG: mRNA vaccines (Comirnaty/Spikevax from 6 months) or protein subunit vaccine (Nuvaxovid from age 12); verify age- and immunocompromise-specific schedules in CIG/PIQ."
         },
         {
-          "fr": "Immunodépression modérée à grave : deux doses à 4-8 semaines d'intervalle chez les 5 ans et plus.",
-          "en": "Moderate-to-severe immunodeficiency: two doses 4-8 weeks apart from age 5."
+          "fr": "Gratuité publique au Québec en 2026–2027 réservée aux groupes ciblés à risque (incluant enfants >= 6 mois immunodéprimés ou avec condition médicale à haut risque); accès privé autorisé pour les autres >= 6 mois.",
+          "en": "Québec public funding in 2026–2027 targets high-risk groups (including children >= 6 months with immunocompromise or high-risk underlying medical conditions); authorized privately for other children >= 6 months."
         },
         {
-          "fr": "6 mois à 4 ans : deux doses de Moderna ou trois doses de Pfizer; dose supplémentaire si immunodéprimé.",
-          "en": "6 months to 4 years: two Moderna doses or three Pfizer doses; an additional dose if immunocompromised."
+          "fr": "Immunodépression modérée à sévère : série primaire et doses semestrielles/additionnelles selon les intervalles du CCNI/GCI et du PIQ.",
+          "en": "Moderate-to-severe immunocompromise: follow NACI/CIG and PIQ primary series and additional-dose intervals."
         },
         {
-          "fr": "Pas d'antipyrétique prophylactique avant la vaccination; usage possible après pour douleur ou fièvre.",
-          "en": "No prophylactic antipyretic before vaccination; use afterwards for pain or fever if needed."
+          "fr": "Pas d'acétaminophène ni d'ibuprofène prophylactique avant la vaccination; usage possible ensuite pour douleur ou fièvre.",
+          "en": "No prophylactic acetaminophen or ibuprofen before vaccination; use afterwards for pain or fever if needed."
         },
         {
-          "fr": "Signes à surveiller : douleur thoracique, dyspnée, palpitations ou syncope dans les 6 semaines.",
-          "en": "Watch for chest pain, dyspnoea, palpitations, or syncope within 6 weeks."
-        },
-        {
-          "fr": "Référer immédiatement si ces signes apparaissent; anaphylaxie antérieure : avis allergologique avant revaccination.",
-          "en": "Refer immediately if these signs occur; prior anaphylaxis: allergy assessment before revaccination."
+          "fr": "Surveiller myocardite/péricardite (douleur thoracique, dyspnée, palpitations, syncope dans les 6 semaines) et référer immédiatement (911 si détresse); avis allergologique après anaphylaxie antérieure.",
+          "en": "Monitor for myocarditis/pericarditis (chest pain, dyspnea, palpitations, syncope within 6 weeks) and refer immediately (911 if distress); allergy consultation after prior anaphylaxis."
         }
       ],
       "conditions": [
         "vaccination contre la COVID-19",
-        "prévention de la COVID-19 chez l'enfant"
+        "prévention de la COVID-19 chez l'enfant",
+        "covid-19 XFG 2026-2027"
       ],
       "medications": [
-        "vaccin ARNm XBB.1.5",
+        "Comirnaty XFG",
+        "Spikevax XFG",
+        "Nuvaxovid XFG",
         "acétaminophène",
         "ibuprofène"
       ],
@@ -915,18 +915,27 @@
         "prescription-preventive",
         "opinion-pharmaceutique"
       ],
-      "publishedDate": "2023-12-20",
-      "retrievedAt": "2026-12-09",
-      "ttlDays": 365,
-      "licence": "Résumé original d'un document de principes SCP (usage personnel)",
+      "publishedDate": "2026-12-02",
+      "retrievedAt": "2026-12-30",
+      "verifiedCurrentAt": "2026-12-30",
+      "officialUpdateStatus": "active-latest-edition",
+      "ttlDays": 120,
+      "licence": "OGL-Canada v2.0 / MSSS Québec public documentation",
       "sourceQuote": null,
       "citations": [
         {
-          "id": "cps-covid-2023",
-          "authority": "Société canadienne de pédiatrie (SCP) / Canadian Paediatric Society (CPS)",
-          "title": "Les vaccins contre la COVID-19 pour les enfants et les adolescents",
-          "url": "https://cps.ca/fr/documents/position/les-vaccins-contre-la-covid-19-pour-les-enfants-et-les-adolescents",
-          "publishedDate": "2023-12-20"
+          "id": "naci-cig-covid-2026",
+          "authority": "PHAC / NACI — Canadian Immunization Guide",
+          "title": "Canadian Immunization Guide, Part 4: COVID-19 Vaccines (NACI June 2026 guidance; chapter updated Oct–Dec 2026, XFG formulation)",
+          "url": "https://www.canada.ca/en/public-health/services/publications/healthy-living/canadian-immunization-guide-part-4-active-vaccines/page-26-covid-19-vaccine.html",
+          "publishedDate": "2026-12-02"
+        },
+        {
+          "id": "msss-covid-qa-2026",
+          "authority": "Ministère de la Santé et des Services sociaux du Québec (MSSS)",
+          "title": "Questions et réponses sur la campagne de vaccination contre la COVID-19 — Saison 2026–2027 (septembre 2026)",
+          "url": "https://publications.msss.gouv.qc.ca/msss/fichiers/2026/26-278-09W.pdf",
+          "publishedDate": "2026-09-01"
         }
       ]
     },

@@ -9,7 +9,9 @@
   "category": "chronic-care",
   "clinicalDomains": ["sante-mentale", "neurodeveloppement", "pediatrie"],
   "verificationStatus": "community-proposed",
-  "effectiveDate": "2026-12-07",
+  "effectiveDate": "2026-12-30",
+  "verifiedCurrentAt": "2026-12-30",
+  "officialUpdateStatus": "active-latest-edition",
   "summary": {
     "fr": "Démarche clinique pour sécuriser le suivi et l’ajustement du TDAH chez l’enfant (>= 6 ans), l’adolescent et l’adulte selon CADDRA : triage des urgences psychiatriques et cardiaques (911), dépistage des contre-indications, surveillance de la TA/FC et de la croissance pédiatrique, choix entre stimulants longue action et non-stimulants (atomoxétine, guanfacine XR) et suivi aux 2–4 semaines.",
     "en": "Clinical pathway for safe ADHD therapy adjustment and monitoring in children (>= 6 years), adolescents, and adults per CADDRA: triage of psychiatric and cardiac emergencies (911), contraindication screening, BP/HR and pediatric growth monitoring, long-acting stimulants vs non-stimulants (atomoxetine, guanfacine XR), and 2–4 week titration review."
@@ -28,9 +30,9 @@
   },
   "provenance": {
     "curationMode": "automatically curated; not human verified",
-    "cleanRoomBasis": "Authored clean-room from CADDRA Canadian ADHD Practice Guidelines (4.1e ed.), Health Canada DPD monographs (stimulants, atomoxetine, guanfacine XR), and OPQ Bill 67 practice framework.",
+    "cleanRoomBasis": "Authored clean-room from CADDRA Canadian ADHD Practice Guidelines (4.1e ed., 2020), CADDRA Guide to ADHD Pharmacological Treatments in Canada (May 2026), Health Canada DPD monographs (stimulants, atomoxetine, guanfacine XR), and OPQ Bill 67 practice framework.",
     "humanVerification": "unverified",
-    "lastReviewedAt": "2026-12-07"
+    "lastReviewedAt": "2026-12-30"
   },
   "regulatoryEligibility": {
     "framework": "chronic-adjustment",
@@ -94,17 +96,24 @@
     ],
     "physicianCommunicationRequired": true,
     "regulatoryNotes": {
-      "fr": "Le Règlement sur les substances désignées (DORS/2025-242) et les décrets québécois 1340-2026/1341-2026 (2026-12-09) encadrent l’extension et l’adaptation des stimulants déjà prescrits; aucune amorce de novo de stimulant sans ordonnance médicale.",
-      "en": "Federal Controlled Substances Regulations (SOR/2025-242) and Québec Orders 1340-2026/1341-2026 (2026-12-09) permit extending/adapting previously prescribed stimulants within authorized limits; de novo stimulant initiation requires a practitioner prescription."
+      "fr": "DORS/2025-242 et décrets 1340-2026/1341-2026 encadrent l’adaptation des stimulants déjà prescrits (aucune amorce de novo). Repères CADDRA mai 2026 : vérifier doses maximales canadiennes, non-interchangeabilité entre Quillivant ER suspension et comprimés à croquer, comprimés à croquer Vyvanse, et statut hors indication au Canada de Vyvanse 70 mg.",
+      "en": "SOR/2025-242 and Orders 1340-2026/1341-2026 govern adapting previously prescribed stimulants (no de novo initiation). CADDRA May 2026 notes: verify Canadian max doses, non-interchangeability of Quillivant ER suspension vs. chewable tablets, Vyvanse chewables, and that Vyvanse 70 mg is off-label in Canada."
     }
   },
   "citations": [
     {
       "id": "caddra-adhd",
       "authority": "CADDRA",
-      "title": "Lignes directrices canadiennes sur le TDAH (4.1e éd.) et Guide des traitements pharmacologiques",
+      "title": "Lignes directrices canadiennes sur le TDAH (4.1e éd., 2020)",
       "url": "https://www.caddra.ca/",
       "publishedDate": "2020-01-01"
+    },
+    {
+      "id": "caddra-pharm-2026",
+      "authority": "CADDRA",
+      "title": "CADDRA Guide to ADHD Pharmacological Treatments in Canada (May 2026)",
+      "url": "https://www.caddra.ca/wp-content/uploads/CADDRA_ADHD-Medication-Chart_EN_FINAL.pdf",
+      "publishedDate": "2026-05-01"
     },
     {
       "id": "opq-pl67",

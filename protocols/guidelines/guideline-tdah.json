@@ -19,7 +19,9 @@
   ],
   "framework": "chronic-guideline",
   "verificationStatus": "community-proposed",
-  "effectiveDate": "2026-12-23",
+  "effectiveDate": "2026-12-30",
+  "verifiedCurrentAt": "2026-12-30",
+  "officialUpdateStatus": "active-latest-edition",
   "summary": {
     "fr": "Guide clinique compagnon CADDRA (sans duplication de chronic-tdah.json) : frontière légale fédérale LRCDAS Annexe I (AUCUNE amorce de novo par le pharmacien !), profils PK canadiens (Biphentin 40/60, Foquest 20/80 16 h, Concerta 22/78, Adderall XR SEULEMENT au Canada !), non-stimulants (atomoxétine, guanfacine XR sevrage), suivi cardiaque/TA/FC/croissance/tics.",
     "en": "CADDRA companion clinical guide (zero duplication of chronic-tdah.json): federal CDSA Schedule I legal boundary (NO de novo pharmacist initiation!), Canadian PK profiles (Biphentin 40/60, Foquest 20/80 16 h, Concerta 22/78, Adderall XR ONLY in Canada!), non-stimulants (atomoxetine, guanfacine XR taper), and cardiac/BP/HR/growth/tic monitoring."
@@ -56,18 +58,25 @@
   },
   "provenance": {
     "curationMode": "automatically curated; not human verified",
-    "cleanRoomBasis": "Clean-room original bilingual companion synthesized from CADDRA Canadian ADHD framework (cite-only www.caddra.ca; zero SNAP-IV PDF fetches), Health Canada DPD/CDSA pages (OGL-Canada-2.0), and US-Gov-Public-Domain NIH/NIMH ADHD overview. Zero cite-only verbatim quotes.",
+    "cleanRoomBasis": "Clean-room original bilingual companion synthesized from CADDRA 4.1 (2020) and CADDRA Guide to ADHD Pharmacological Treatments in Canada (May 2026), Health Canada DPD/CDSA pages (OGL-Canada-2.0), and US-Gov-Public-Domain NIH/NIMH ADHD overview. Zero cite-only verbatim quotes.",
     "humanVerification": "unverified",
-    "lastReviewedAt": "2026-12-23",
+    "lastReviewedAt": "2026-12-30",
     "reconstructedFromPrimarySources": true
   },
   "citations": [
     {
       "id": "caddra",
       "authority": "CADDRA",
-      "title": "Canadian ADHD Practice Guidelines (4.1e ed.)",
+      "title": "Canadian ADHD Practice Guidelines (4.1e ed., 2020)",
       "url": "https://www.caddra.ca/",
       "publishedDate": "2020-01-01"
+    },
+    {
+      "id": "caddra-pharm-2026",
+      "authority": "CADDRA",
+      "title": "CADDRA Guide to ADHD Pharmacological Treatments in Canada (May 2026)",
+      "url": "https://www.caddra.ca/wp-content/uploads/CADDRA_ADHD-Medication-Chart_EN_FINAL.pdf",
+      "publishedDate": "2026-05-01"
     },
     {
       "id": "nimh-adhd",
@@ -135,8 +144,8 @@
         "en": "MPH: Biphentin (40/60, ~10–12 h, Canada), Foquest (20/80, ~16 h, Canada), Concerta (22/78 OROS, ~10–12 h — flag non-OROS generic variance!). Amphetamines: Vyvanse (~12–14 h; also BED 50–70 mg!), Adderall XR (XR ONLY in Canada, NO US IR!), Dexedrine."
       },
       "maintenanceAndMaxDose": {
-        "fr": "Selon réponse fonctionnelle, effets indésirables et suivi chronique (chronic-tdah).",
-        "en": "Per functional response, tolerability, and chronic-tdah monitoring."
+        "fr": "Selon réponse, tolérance et doses maximales canadiennes (CADDRA mai 2026) : Vyvanse 70 mg est hors indication au Canada (max monographie TDAH 60 mg, sauf hyperphagie boulimique); comprimés à croquer Vyvanse offerts.",
+        "en": "Per response, tolerability, and Canadian max doses (CADDRA May 2026): Vyvanse 70 mg is off-label for ADHD in Canada (Health Canada ADHD monograph cap 60 mg; chewable Vyvanse available)."
       },
       "titrationGuidance": {
         "fr": "Référence complète aux opérations PL 67 dans chronic-tdah.json.",
@@ -159,8 +168,8 @@
         "en": "Insomnia, decreased appetite/weight, rebound, tics, irritability, BP/HR rise, diversion."
       },
       "canadianAvailabilityAndCoverage": {
-        "fr": "Dexméthylphénidate (Focalin) et viloxazine (Qelbree) NON commercialisés au Canada.",
-        "en": "Dexmethylphenidate (Focalin) and viloxazine (Qelbree) NOT marketed in Canada."
+        "fr": "Dexméthylphénidate (Focalin) et viloxazine (Qelbree) NON commercialisés au Canada. CADDRA mai 2026 : Quillivant ER suspension orale et comprimés à croquer ne sont PAS interchangeables.",
+        "en": "Dexmethylphenidate (Focalin) and viloxazine (Qelbree) NOT marketed in Canada. CADDRA May 2026: Quillivant ER oral suspension and chewable tablets are NOT interchangeable."
       },
       "clinicalPearls": {
         "fr": "Mort subite cardiaque < 40 ans en famille ou syncope à l’effort -> cardiologie AVANT de débuter.",

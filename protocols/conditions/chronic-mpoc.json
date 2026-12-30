@@ -9,10 +9,12 @@
   "category": "chronic-care",
   "clinicalDomains": ["pneumologie", "geriatrie", "immunisation"],
   "verificationStatus": "community-proposed",
-  "effectiveDate": "2026-12-07",
+  "effectiveDate": "2026-12-30",
+  "verifiedCurrentAt": "2026-12-30",
+  "officialUpdateStatus": "active-latest-edition",
   "summary": {
-    "fr": "Démarche structurée pour évaluer la dyspnée sur l’échelle mMRC (0 à 4) et le risque d’exacerbation aiguë de MPOC (EAMPOC), repérer les signes de défaillance respiratoire nécessitant le 911, optimiser la bronchodilatation (AMPA/BALA, double thérapie ou trithérapie selon le risque d’EAMPOC SCT 2023; éosinophiles selon GOLD), éviter les CSI en monothérapie, revoir les vaccins du PIQ et remettre un plan d’action.",
-    "en": "Structured pathway to grade dyspnea via the mMRC scale (0–4) and AECOPD risk, triage respiratory failure requiring 911, optimize bronchodilation (LAMA/LABA, dual therapy, or triple therapy by 2023 CTS risk/dyspnea; eosinophils per GOLD), eliminate ICS monotherapy, review PIQ vaccines, and provide an AECOPD action plan."
+    "fr": "Démarche structurée pour évaluer la dyspnée (mMRC 0–4 / CAAT) et le risque d’EAMPOC, trier les urgences respiratoires (911), optimiser la bronchodilatation ou la trithérapie selon SCT 2023 (>= 2 modérées ou >= 1 hospitalisation) tout en documentant la révision GOLD 2026 (Groupe E abaissé à >= 1 exacerbation modérée ou sévère/12 mois), éviter les CSI en monothérapie, revoir les vaccins PIQ (VRS/grippe/pneumocoque) et remettre un plan d’action.",
+    "en": "Structured pathway to grade dyspnea (mMRC 0–4 / CAAT) and AECOPD risk, triage respiratory failure (911), optimize bronchodilation or triple therapy per 2023 CTS (>= 2 moderate or >= 1 hospitalized exacerbation) while noting GOLD 2026 (Group E lowered to >= 1 moderate or severe exacerbation in 12 months), eliminate ICS monotherapy, align PIQ vaccines (RSV/influenza/pneumococcal), and provide an AECOPD action plan."
   },
   "emergencyRouting": {
     "emergencyNumber": "911",
@@ -28,9 +30,9 @@
   },
   "provenance": {
     "curationMode": "automatically curated; not human verified",
-    "cleanRoomBasis": "Authored clean-room from 2023 Canadian Thoracic Society (CTS) Stable COPD Pharmacotherapy Guidelines, INSPQ Protocole d'immunisation du Québec (PIQ), Health Canada DPD monographs, and OPQ Bill 67 framework.",
+    "cleanRoomBasis": "Authored clean-room from 2023 Canadian Thoracic Society (CTS) Stable COPD Pharmacotherapy Guidelines, GOLD 2026 Report (6th major revision), INSPQ Protocole d'immunisation du Québec (PIQ), Health Canada DPD monographs, and OPQ Bill 67 framework.",
     "humanVerification": "unverified",
-    "lastReviewedAt": "2026-12-07"
+    "lastReviewedAt": "2026-12-30"
   },
   "regulatoryEligibility": {
     "framework": "chronic-adjustment",
@@ -109,9 +111,9 @@
     {
       "id": "gold-copd",
       "authority": "GOLD",
-      "title": "Global Strategy for the Diagnosis, Management, and Prevention of COPD",
-      "url": "https://goldcopd.org/",
-      "publishedDate": "2025-01-01"
+      "title": "Global Strategy for the Diagnosis, Management, and Prevention of COPD — 2026 Report (6th Major Revision)",
+      "url": "https://goldcopd.org/2026-gold-report-and-pocket-guide/",
+      "publishedDate": "2026-01-01"
     },
     {
       "id": "inspq-piq",
@@ -404,20 +406,20 @@
           "id": "low-aecopd-risk",
           "minScore": 0,
           "maxScore": 0,
-          "label": { "fr": "Faible risque d’exacerbation (0–1 modérée, 0 hospitalisation)", "en": "Low exacerbation risk (0–1 moderate, 0 hospitalized)" },
+          "label": { "fr": "Faible risque SCT 2023 (0–1 modérée, 0 hospitalisation) — noter GOLD 2026 Groupe E dès >= 1 modérée", "en": "2023 CTS low risk (0–1 moderate, 0 hospitalized) — note GOLD 2026 Group E at >= 1 moderate" },
           "recommendation": {
-            "fr": "Cibler AMPA/BALA (mMRC 0–1) ou AMPA+BALA (mMRC >= 2) sans CSI systématique.",
-            "en": "Target LAMA/LABA (mMRC 0–1) or LAMA+LABA (mMRC >= 2) without routine ICS."
+            "fr": "SCT 2023 (référence canadienne) : AMPA/BALA (mMRC 0–1) ou AMPA+BALA (mMRC >= 2) sans CSI systématique. Nuance GOLD 2026 : Groupe E abaissé à >= 1 exacerbation modérée ou sévère/12 mois (Groupes A/B = 0 exacerbation; CAAT >= 10 ou mMRC >= 2).",
+            "en": "2023 CTS (Canadian primary reference): LAMA/LABA (mMRC 0–1) or LAMA+LABA (mMRC >= 2) without routine ICS. GOLD 2026 nuance: Group E lowered to >= 1 moderate or severe exacerbation in 12 months (Groups A/B = 0 exacerbations; CAAT >= 10 or mMRC >= 2)."
           }
         },
         {
           "id": "high-aecopd-risk",
           "minScore": 1,
           "maxScore": 2,
-          "label": { "fr": "Haut risque d’exacerbation (>= 2 modérées ou >= 1 hospitalisation)", "en": "High exacerbation risk (>= 2 moderate or >= 1 hospitalized)" },
+          "label": { "fr": "Haut risque d’exacerbation SCT 2023 (>= 2 modérées ou >= 1 hospitalisation) / GOLD 2026 Groupe E", "en": "2023 CTS high exacerbation risk (>= 2 moderate or >= 1 hospitalized) / GOLD 2026 Group E" },
           "recommendation": {
-            "fr": "La SCT 2023 recommande la trithérapie AMPA+BALA+CSI (surtout si mMRC >= 2) quel que soit le taux d’éosinophiles; GOLD privilégie >= 300 cellules/µL et met en garde si < 100.",
-            "en": "2023 CTS favors single-inhaler LAMA+LABA+ICS triple therapy (especially with mMRC >= 2) regardless of eosinophils; GOLD uses >= 300 cells/µL as supportive and < 100 as low ICS response."
+            "fr": "SCT 2023 recommande la trithérapie AMPA+BALA+CSI (surtout si mMRC >= 2) quel que soit le taux d’éosinophiles; GOLD 2026 classe en Groupe E dès >= 1 exacerbation modérée ou sévère/12 mois (CAAT >= 10 ou mMRC >= 2; éosinophiles >= 300 appuient le CSI).",
+            "en": "2023 CTS favors single-inhaler LAMA+LABA+ICS triple therapy (especially with mMRC >= 2) regardless of eosinophils; GOLD 2026 lowers Group E to >= 1 moderate or severe exacerbation/12 months (CAAT >= 10 or mMRC >= 2; eosinophils >= 300 support ICS)."
           }
         }
       ]

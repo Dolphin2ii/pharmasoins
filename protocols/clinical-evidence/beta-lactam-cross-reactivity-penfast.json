@@ -161,17 +161,19 @@
         "substitution-therapeutique",
         "probleme-sante-courant-evaluation"
       ],
-      "publishedDate": "2017-06-01",
-      "retrievedAt": "2026-12-24",
+      "publishedDate": "2025-10-02",
+      "retrievedAt": "2026-12-30",
+      "verifiedCurrentAt": "2026-12-30",
+      "officialUpdateStatus": "active-latest-edition",
       "ttlDays": 365,
       "licence": "Clean-room clinical synthesis; INESSS cite-only provenance",
       "citations": [
         {
           "id": "inesss-allergie-penicillines",
           "authority": "INESSS Québec",
-          "title": "Allergie aux pénicillines — Outils d'aide à la décision clinique pour optimiser l'usage des bêta-lactamines",
+          "title": "Allergie aux pénicillines — Outils d'aide à la décision clinique pour optimiser l'usage des bêta-lactamines (publié 2025-08-26, mis à jour 2025-10-02; Outil_allergies_penicillines_vfinale.pdf)",
           "url": "https://www.inesss.qc.ca/publications/repertoire-des-publications/publication/allergie-aux-penicillines.html",
-          "publishedDate": "2017-06-01"
+          "publishedDate": "2025-10-02"
         },
         {
           "id": "csaci-allergy-portal",

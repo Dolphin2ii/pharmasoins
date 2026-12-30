@@ -9,7 +9,9 @@
   "category": "chronic-care",
   "clinicalDomains": ["cardiologie", "nephrologie", "maladies-chroniques"],
   "verificationStatus": "community-proposed",
-  "effectiveDate": "2026-12-22",
+  "effectiveDate": "2026-12-30",
+  "verifiedCurrentAt": "2026-12-30",
+  "officialUpdateStatus": "active-latest-edition",
   "summary": {
     "fr": "Démarche structurée pour les adultes avec insuffisance cardiaque confirmée : écarter urgence aiguë/choc (911), NYHA IV, K+ >= 5,5 mmol/L, hausse SCr > 30 %, grossesse/allaitement et < 18 ans ; optimiser les 4 piliers ICFEr (sevrage 36 h IECA->ARNI), surveiller le poids (>= 2 kg/48 h), K+/DFGe et le bémol SADMANS. Pointeur Règle 32 (KN) sans adjudication RAMQ.",
     "en": "Structured pathway for adults with confirmed heart failure: rule out acute decompensation/shock (911), NYHA IV, K+ >= 5.5 mmol/L, SCr rise > 30%, pregnancy/lactation, and age < 18; optimize 4-pillar HFrEF GDMT (36-h ACEi->ARNI washout), track weight (>= 2 kg/48 h), K+/eGFR, and SADMANS HF caveat. Rule 32 (KN) pointer only; no RAMQ adjudication."
@@ -28,9 +30,9 @@
   },
   "provenance": {
     "curationMode": "automatically curated; not human verified",
-    "cleanRoomBasis": "Clean-room original bilingual protocol from CCS/CHFS 2021 HF Update (PMID 33827756), STRONG-HF (PMID 36356631), PARADIGM-HF (PMID 25176015), OPQ Bill 67 guide, and NIH/NHLBI public-domain overview. No RAMQ payability claims.",
+    "cleanRoomBasis": "Clean-room original bilingual protocol from CCS/CHFS 2021 HF Update (PMID 33827756), CCS/CHFS 2025 HFnrEF (LVEF > 40%) Guideline Update (Can J Cardiol 2025;41:1857-1874), STRONG-HF (PMID 36356631), PARADIGM-HF (PMID 25176015), OPQ Bill 67 guide, and NIH/NHLBI overview. No RAMQ payability claims.",
     "humanVerification": "unverified",
-    "lastReviewedAt": "2026-12-22"
+    "lastReviewedAt": "2026-12-30"
   },
   "regulatoryEligibility": {
     "framework": "chronic-adjustment",
@@ -99,6 +101,13 @@
     }
   },
   "citations": [
+    {
+      "id": "ccs-chfs-2025-hfnref",
+      "authority": "CCS / CHFS",
+      "title": "CCS/CHFS 2025 Guideline Update for Pharmacologic Management of Heart Failure With Nonreduced Ejection Fraction (LVEF > 40%) (Can J Cardiol 2025;41:1857–1874)",
+      "url": "https://doi.org/10.1016/j.cjca.2025.07.027",
+      "publishedDate": "2025-10-01"
+    },
     {
       "id": "ccs-chfs-2021",
       "authority": "CCS / CHFS",
@@ -395,11 +404,11 @@
       "outcome": "test-then-treat",
       "label": { "fr": "Documenter la FEVG avant d’ajuster les piliers", "en": "Document LVEF phenotype before adjusting pillars" },
       "rationale": {
-        "fr": "Le choix entre quadrithérapie ICFEr et iSGLT2 seul (ICFEp) exige la FEVG échocardiographique.",
-        "en": "Selecting 4-pillar HFrEF therapy versus HFpEF SGLT2i requires documented echocardiographic LVEF."
+        "fr": "Le choix entre quadrithérapie ICFEr (<= 40 %) et bi-piliers iSGLT2 + ARM (ICFEnr / ICFEfm / ICFEp > 40 %, CCS/CHFS 2025) exige la FEVG échocardiographique.",
+        "en": "Selecting 4-pillar HFrEF therapy (<= 40%) versus dual SGLT2i + MRA foundation (HFnrEF / HFmrEF / HFpEF > 40%, CCS/CHFS 2025) requires documented echocardiographic LVEF."
       },
       "when": { "all": [{ "questionId": "lvef_phenotype", "equals": "unknown" }] },
-      "citationRef": "ccs-chfs-2021"
+      "citationRef": "ccs-chfs-2025-hfnref"
     },
     {
       "id": "hf-adjust-gdmt-hfref",
@@ -423,10 +432,10 @@
       "id": "hf-adjust-sglt2-hfpef",
       "priority": 60,
       "outcome": "adjust-therapy",
-      "label": { "fr": "Optimiser l’iSGLT2 (ICFEfm / ICFEp stable)", "en": "Optimize SGLT2i (stable HFmrEF / HFpEF)" },
+      "label": { "fr": "Optimiser iSGLT2 ET ARM (ICFEnr : ICFEfm / ICFEp stable, FEVG > 40 %)", "en": "Optimize SGLT2i AND MRA (stable HFnrEF: HFmrEF / HFpEF, LVEF > 40%)" },
       "rationale": {
-        "fr": "Dapagliflozine ou empagliflozine 10 mg OD dès DFGe >= 20 (exclure canagliflozine pour l’indication IC).",
-        "en": "Dapagliflozin or empagliflozin 10 mg OD from eGFR >= 20 (exclude canagliflozin for HF indication)."
+        "fr": "CCS/CHFS 2025 (recommandations fortes, données de haute qualité) : iSGLT2 (dapa/empa 10 mg OD dès DFGe >= 20) ET ARM (stéroïdien ou finérénone non stéroïdien si K+/DFGe admissibles) pour réduire les hospitalisations IC, avec diurétique de l’anse si congestion.",
+        "en": "CCS/CHFS 2025 (Strong Recommendations, High-Quality Evidence): both SGLT2i (dapa/empa 10 mg OD from eGFR >= 20) AND MRA (steroidal or non-steroidal finerenone if K+/eGFR eligible) reduce HF hospitalization, alongside loop diuretics for congestion."
       },
       "when": {
         "all": [
@@ -438,7 +447,7 @@
           { "questionId": "lvef_phenotype", "equals": "hfpef-ge50" }
         ]
       },
-      "citationRef": "ccs-chfs-2021"
+      "citationRef": "ccs-chfs-2025-hfnref"
     },
     {
       "id": "hf-fallback-observe",
@@ -492,18 +501,18 @@
       "id": "hf-mra-pillar",
       "line": "first-line",
       "population": "adult",
-      "medicationInn": "Spironolactone (or Eplerenone)",
+      "medicationInn": "Spironolactone (or Eplerenone / Finerenone)",
       "route": "PO",
       "regimen": {
-        "fr": "Spironolactone 12,5–25 -> 50 mg OD ou éplérénone 25 -> 50 mg OD (si K+ <= 5,0 mmol/L et DFGe >= 30).",
-        "en": "Spironolactone 12.5–25 -> 50 mg OD or eplerenone 25 -> 50 mg OD (if K+ <= 5.0 mmol/L and eGFR >= 30)."
+        "fr": "ICFEr : spironolactone 12,5–25 -> 50 mg OD ou éplérénone 25 -> 50 mg OD. ICFEnr (FEVG > 40 %, CCS/CHFS 2025) : ARM stéroïdien ou non stéroïdien (finérénone) fortement recommandé avec iSGLT2 si K+/DFGe admissibles.",
+        "en": "HFrEF: spironolactone 12.5–25 -> 50 mg OD or eplerenone 25 -> 50 mg OD. HFnrEF (LVEF > 40%, CCS/CHFS 2025): steroidal or non-steroidal MRA (finerenone) strongly recommended alongside SGLT2i when K+/eGFR eligible."
       },
       "duration": { "fr": "Traitement chronique", "en": "Chronic maintenance" },
       "cautions": {
-        "fr": "Contrôler K+/SCr à 1–2 semaines ; éplérénone CI avec inhibiteurs puissants CYP3A4.",
-        "en": "Check K+/SCr in 1–2 weeks; eplerenone CI with strong CYP3A4 inhibitors."
+        "fr": "Contrôler créatinine sérique et K+ dans la semaine (<= 1 semaine) suivant l’amorce ou tout changement de dose d’ARM, puis aux 3 mois / individualisé une fois stable ; éplérénone et finérénone CI avec inhibiteurs puissants CYP3A4.",
+        "en": "Check serum creatinine and K+ within 1 week of MRA initiation or dose change, then q3 months / individualized once stable; eplerenone and finerenone CI with strong CYP3A4 inhibitors."
       },
-      "citationRef": "ccs-chfs-2021"
+      "citationRef": "ccs-chfs-2025-hfnref"
     },
     {
       "id": "hf-sglt2-pillar",
@@ -544,16 +553,16 @@
   "followUpPlan": [
     {
       "id": "hf-panel-gdmt-1-2wk",
-      "timeframe": { "fr": "1 à 2 semaines après tout ajout ou hausse (3–5 jours après métolazone)", "en": "1 to 2 weeks after any start/increase (3–5 days after metolazone)" },
+      "timeframe": { "fr": "Dans la semaine (<= 1 sem.) après amorce/changement de dose d’ARM ; 1 à 2 semaines après tout autre pilier GDMT (3–5 jours après métolazone)", "en": "Within 1 week of MRA initiation or dose change; 1 to 2 weeks after other GDMT start/increase (3–5 days after metolazone)" },
       "criteria": {
-        "fr": "Panneau HF GDMT : K+, créatinine/DFGe, Na+ (si diurétique), PA, FC et poids sec ; ferritine/TSAT si carence suspectée.",
-        "en": "HF GDMT Panel: K+, SCr/eGFR, Na+ (if diuretic), BP, HR, and dry weight; ferritin/TSAT if iron deficiency suspected."
+        "fr": "Panneau HF GDMT : créatinine sérique/DFGe, K+, Na+ (si diurétique), PA, FC et poids sec ; puis aux 3 mois / individualisé une fois stable sous ARM.",
+        "en": "HF GDMT Panel: serum creatinine/eGFR, K+, Na+ (if diuretic), BP, HR, and dry weight; then q3 months / individualized once stable on MRA."
       },
       "actionIfNotImproved": {
         "fr": "Suspendre/réduire si K+ >= 5,5 (911 si >= 6,0), hausse SCr > 30 %, TAS < 90, FC < 50 ou gain >= 2 kg/48 h.",
         "en": "Hold/reduce if K+ >= 5.5 (911 if >= 6.0), SCr rise > 30%, SBP < 90, HR < 50, or weight gain >= 2 kg/48 h."
       },
-      "citationRef": "strong-hf-2022"
+      "citationRef": "ccs-chfs-2025-hfnref"
     },
     {
       "id": "hf-stable-3-6mo",

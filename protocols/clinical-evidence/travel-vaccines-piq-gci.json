@@ -95,7 +95,9 @@
         "administration-vaccination-pharmacien"
       ],
       "publishedDate": "2019-09-27",
-      "retrievedAt": "2026-12-09",
+      "retrievedAt": "2026-12-30",
+      "verifiedCurrentAt": "2026-12-30",
+      "officialUpdateStatus": "active-latest-edition",
       "ttlDays": 365,
       "licence": "MSSS Québec – contenu public, mention de la source",
       "sourceQuote": "Il y a lieu pour le voyageur à l’étranger de consulter un professionnel de la santé ou une clinique santé-voyage idéalement 2 ou 3 mois avant son départ afin d’avoir suffisamment de temps pour terminer les calendriers de vaccination.",
@@ -103,9 +105,9 @@
         {
           "id": "piq-voyageurs",
           "authority": "Ministère de la Santé et des Services sociaux du Québec",
-          "title": "PIQ – Vaccination des voyageurs",
+          "title": "PIQ – Vaccination des voyageurs (vérifié actif sur PIQ Web — édition nov. 2026)",
           "url": "https://msss.gouv.qc.ca/professionnels/vaccination/piq-vaccinologie-pratique/vaccination-des-voyageurs/",
-          "publishedDate": "2019-09-27"
+          "publishedDate": "2026-11-26"
         }
       ]
     },
@@ -565,7 +567,9 @@
         "administration-vaccination-autre-employe"
       ],
       "publishedDate": "2018-11-02",
-      "retrievedAt": "2026-12-09",
+      "retrievedAt": "2026-12-30",
+      "verifiedCurrentAt": "2026-12-30",
+      "officialUpdateStatus": "active-latest-edition",
       "ttlDays": 365,
       "licence": "MSSS Québec – contenu public, mention de la source",
       "sourceQuote": "L’administration de 1 dose de vaccin entraîne une séroconversion chez au moins 60 % des vaccinés après 1 semaine et chez 93 % des vaccinés après 1 mois.",
@@ -573,9 +577,9 @@
         {
           "id": "piq-typh-i",
           "authority": "Ministère de la Santé et des Services sociaux du Québec",
-          "title": "PIQ – Typh-I : vaccin injectable contre la typhoïde",
+          "title": "PIQ – Typh-I : vaccin injectable contre la typhoïde (vérifié actif sur PIQ Web — édition nov. 2026)",
           "url": "https://msss.gouv.qc.ca/professionnels/vaccination/piq-vaccins/typh-i-vaccin-injectable-contre-la-typhoide/",
-          "publishedDate": "2018-11-02"
+          "publishedDate": "2026-11-26"
         },
         {
           "id": "gci-typhoid",
@@ -1016,7 +1020,9 @@
         "administration-vaccination-autre-employe"
       ],
       "publishedDate": "2018-11-02",
-      "retrievedAt": "2026-12-09",
+      "retrievedAt": "2026-12-30",
+      "verifiedCurrentAt": "2026-12-30",
+      "officialUpdateStatus": "active-latest-edition",
       "ttlDays": 365,
       "licence": "MSSS Québec – contenu public, mention de la source",
       "sourceQuote": "Vacciner les voyageurs âgés de 2 mois et plus qui séjourneront plus de 1 mois au total, durant la période de transmission, en milieu rural dans une région où la maladie est endémique.",
@@ -1024,9 +1030,9 @@
         {
           "id": "piq-ej",
           "authority": "Ministère de la Santé et des Services sociaux du Québec",
-          "title": "PIQ – EJ : vaccin contre l'encéphalite japonaise",
+          "title": "PIQ – EJ : vaccin contre l'encéphalite japonaise (vérifié actif sur PIQ Web — édition nov. 2026)",
           "url": "https://msss.gouv.qc.ca/professionnels/vaccination/piq-vaccins/encephalite-japonaise-ej/",
-          "publishedDate": "2018-11-02"
+          "publishedDate": "2026-11-26"
         },
         {
           "id": "gci-je",

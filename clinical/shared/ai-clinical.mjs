@@ -1359,33 +1359,66 @@ function computeClinicalSignals(scrubbed, topic) {
           : 'Enfant de moins de 3 ans — exclu du protocole pharyngite en pharmacie (INESSS / PL 67) ; évaluation médicale requise.',
       );
     } else {
-      let centor = 0;
+      let historySubtotal = 0;
       const qaMap = new Map(scrubbed.dynamicQa.map((q) => [q.id, fold(q.answer)]));
       const hasYes = (id) => ['oui', 'yes'].includes(qaMap.get(id) ?? '');
-      if (hasYes('throat_fever')) centor += 1;
-      if (qaMap.get('throat_cough') === 'non' || qaMap.get('throat_cough') === 'no') centor += 1;
-      if (hasYes('throat_nodes')) centor += 1;
-      if (hasYes('throat_exudate')) centor += 1;
+      const hasNo = (id) => ['non', 'no'].includes(qaMap.get(id) ?? '');
+      if (hasYes('throat_fever')) historySubtotal += 1;
+      if (hasNo('throat_cough')) historySubtotal += 1;
       let ageAdj = 0;
       if (ageBounds !== null) {
         // Coarse 5-year bands: apply the McIsaac adjustment only when the whole band falls in it.
         if (ageBounds.lo >= 3 && ageBounds.hi <= 14) ageAdj = 1;
         else if (ageBounds.lo >= 45) ageAdj = -1;
       }
-      const mcisaac = centor + ageAdj;
-      const finalScore = ageBounds !== null ? mcisaac : centor;
+      historySubtotal += ageAdj;
+
+      const nodesExamined = hasYes('throat_nodes') || hasNo('throat_nodes');
+      const exudateExamined = hasYes('throat_exudate') || hasNo('throat_exudate');
+      const examIncomplete = !nodesExamined || !exudateExamined;
+      const examPts = (hasYes('throat_nodes') ? 1 : 0) + (hasYes('throat_exudate') ? 1 : 0);
       const scoreName = ageBounds !== null ? 'Score de McIsaac (Centor ajusté âge)' : 'Score de Centor (critères cliniques)';
-      scores.push({
-        id: 'centor_mcisaac',
-        name: scoreName,
-        label: scoreName,
-        score: finalScore,
-        max: ageBounds !== null ? 5 : 4,
-        value: String(finalScore),
-        interpretation: finalScore <= 2
-          ? 'Risque faible (≤ 2) — test rapide (RADT) habituellement non indiqué sauf exposition symptomatique étroite à un cas SGA confirmé.'
-          : 'Score modéré à élevé (≥ 3) — test rapide antigénique (RADT) indiqué avant toute antibiothérapie selon le protocole INESSS.',
-      });
+
+      if (examIncomplete) {
+        const minPossible = historySubtotal + examPts;
+        const maxPossible = historySubtotal + (nodesExamined ? (hasYes('throat_nodes') ? 1 : 0) : 1) + (exudateExamined ? (hasYes('throat_exudate') ? 1 : 0) : 1);
+        const needsPhysicalExam = maxPossible >= 3;
+        scores.push({
+          id: 'centor_mcisaac',
+          name: scoreName,
+          label: scoreName,
+          score: minPossible,
+          minPossible,
+          maxPossible,
+          max: ageBounds !== null ? 5 : 4,
+          physicalExamRequired: needsPhysicalExam,
+          value: needsPhysicalExam ? `${minPossible}–${maxPossible}` : `≤ ${maxPossible}`,
+          interpretation: needsPhysicalExam
+            ? 'Examen physique en personne requis (amygdales, ganglions cervicaux antérieurs, signes de scarlatine) avant d’écarter un score ≥ 3 — ne pas mettre à 0 les critères non examinés (INESSS PMN #888054).'
+            : 'Sous-total anamnestique ≤ 0 (score maximal possible ≤ 2) — faible probabilité SGA en l’absence de scarlatine, contact SGA ou grossesse (INESSS PMN #888054).',
+        });
+        if (needsPhysicalExam) {
+          redFlagsPresent.push(
+            scrubbed.locale === 'en'
+              ? 'In-person physical exam required (tonsillar inspection, anterior cervical node palpation, scarlet fever check) before ruling out Modified Centor ≥ 3 (INESSS PMN #888054).'
+              : 'Examen physique en personne requis (amygdales, ganglions cervicaux antérieurs, scarlatine) avant d’écarter un score de Centor modifié ≥ 3 (INESSS PMN #888054).',
+          );
+        }
+      } else {
+        const finalScore = historySubtotal + examPts;
+        scores.push({
+          id: 'centor_mcisaac',
+          name: scoreName,
+          label: scoreName,
+          score: finalScore,
+          max: ageBounds !== null ? 5 : 4,
+          physicalExamRequired: false,
+          value: String(finalScore),
+          interpretation: finalScore <= 2
+            ? 'Risque faible (≤ 2) — test rapide (RADT) habituellement non indiqué sauf exposition symptomatique étroite à un cas SGA confirmé, scarlatine ou grossesse (consultation médicale requise si grossesse, PMN #888054).'
+            : 'Score modéré à élevé (≥ 3) — test rapide antigénique (RADT) indiqué avant toute antibiothérapie selon le protocole INESSS PMN #888054.',
+        });
+      }
     }
   }
 

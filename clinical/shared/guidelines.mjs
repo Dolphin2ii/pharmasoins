@@ -16,6 +16,7 @@ const PHONE_RE = /\b(?:\+?1[-.\s]?)?(?:\(?\d{3}\)?[-.\s]?)\d{3}[-.\s]\d{4}\b/;
 const FRAMEWORKS = new Set(['chronic-guideline', 'PL67', 'chronic-adjustment', 'general']);
 const STATUSES = new Set(['draft-template', 'community-proposed', 'pharmacist-verified']);
 const CURATION_MODES = new Set(['automatically curated; not human verified', 'pharmacist-verified']);
+const OFFICIAL_UPDATE_STATUSES = new Set(['active-latest-edition', 'superseded-pending-update', 'historical-reference']);
 const THERAPY_ROLES = new Set([
   'first-line',
   'second-line',
@@ -189,9 +190,21 @@ export function validateClinicalGuideline(guideline) {
     if (typeof prov.lastReviewedAt !== 'string' || !DATE_RE.test(prov.lastReviewedAt)) {
       errors.push('provenance.lastReviewedAt: must match YYYY-MM-DD');
     }
+    if (prov.verifiedCurrentAt !== undefined && (typeof prov.verifiedCurrentAt !== 'string' || !DATE_RE.test(prov.verifiedCurrentAt))) {
+      errors.push('provenance.verifiedCurrentAt: must match YYYY-MM-DD');
+    }
+    if (prov.officialUpdateStatus !== undefined && !OFFICIAL_UPDATE_STATUSES.has(prov.officialUpdateStatus)) {
+      errors.push('provenance.officialUpdateStatus: invalid value');
+    }
     if (prov.reconstructedFromPrimarySources !== true) {
       errors.push('provenance.reconstructedFromPrimarySources: must be true');
     }
+  }
+  if (guideline.verifiedCurrentAt !== undefined && (typeof guideline.verifiedCurrentAt !== 'string' || !DATE_RE.test(guideline.verifiedCurrentAt))) {
+    errors.push('verifiedCurrentAt: must match YYYY-MM-DD');
+  }
+  if (guideline.officialUpdateStatus !== undefined && !OFFICIAL_UPDATE_STATUSES.has(guideline.officialUpdateStatus)) {
+    errors.push('officialUpdateStatus: invalid value');
   }
 
   const citationIds = new Set();
@@ -215,6 +228,9 @@ export function validateClinicalGuideline(guideline) {
       validateNonEmptyString(c.title, `${p}.title`, errors, 3, 320);
       if (typeof c.url !== 'string' || !HTTPS_URL_RE.test(c.url)) {
         errors.push(`${p}.url: must be a valid https:// URL`);
+      }
+      if (c.urlEn !== undefined && (typeof c.urlEn !== 'string' || !HTTPS_URL_RE.test(c.urlEn))) {
+        errors.push(`${p}.urlEn: must be a valid https:// URL`);
       }
       if (typeof c.publishedDate !== 'string' || !DATE_RE.test(c.publishedDate)) {
         errors.push(`${p}.publishedDate: must match YYYY-MM-DD`);

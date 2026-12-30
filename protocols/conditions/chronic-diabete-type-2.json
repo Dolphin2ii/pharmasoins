@@ -9,7 +9,9 @@
   "category": "chronic-care",
   "clinicalDomains": ["endocrinologie", "cardiologie", "nephrologie", "maladies-chroniques"],
   "verificationStatus": "community-proposed",
-  "effectiveDate": "2026-12-07",
+  "effectiveDate": "2026-12-30",
+  "verifiedCurrentAt": "2026-12-30",
+  "officialUpdateStatus": "active-latest-edition",
   "summary": {
     "fr": "Démarche clinique pour ajuster la pharmacothérapie du diabète de type 2 chez l’adulte, repérer les urgences (acidocétose, SHH, hypoglycémie < 2,8 mmol/L), exclure < 18 ans et DFGe < 30, prioriser l’organoprotection (iSGLT2, AR-GLP1, finérénone), appliquer les seuils de DFGe, la pause préopératoire >= 3 j des iSGLT2 et la règle SADMANS.",
     "en": "Clinical pathway for adult type 2 diabetes therapy adjustment, metabolic emergency triage (DKA/HHS, severe hypoglycemia < 2.8 mmol/L), exclusions (< 18y, eGFR < 30), cardiorenal protection (SGLT2i, GLP-1 RA, finerenone), eGFR dosing cutoffs, >= 3-day pre-op SGLT2i hold, and SADMANS sick-day holds."
@@ -28,9 +30,9 @@
   },
   "provenance": {
     "curationMode": "automatically curated; not human verified",
-    "cleanRoomBasis": "Authored clean-room from Diabetes Canada Clinical Practice Guidelines (2024 glycemic and 2025 CKD updates), INESSS national protocol framework, and OPQ Bill 67 practice standards.",
+    "cleanRoomBasis": "Authored clean-room from Diabetes Canada 2025 Quick Reference Guide / GRADE Clinical Practice Guideline updates (glycemic and CKD), INESSS national protocol framework, and OPQ Bill 67 practice standards.",
     "humanVerification": "unverified",
-    "lastReviewedAt": "2026-12-07"
+    "lastReviewedAt": "2026-12-30"
   },
   "regulatoryEligibility": {
     "framework": "chronic-adjustment",
@@ -118,9 +120,9 @@
     {
       "id": "diabetes-canada-cpg",
       "authority": "Diabetes Canada",
-      "title": "Clinical Practice Guidelines — Pharmacologic Glycemic Management of Type 2 Diabetes in Adults & CKD Updates",
-      "url": "https://guidelines.diabetes.ca",
-      "publishedDate": "2024-10-01"
+      "title": "Diabetes Canada 2025 Quick Reference Guide & GRADE Clinical Practice Guidelines Updates (Type 2 Diabetes & CKD)",
+      "url": "https://www.diabetes.ca/for-professionals/full-guidelines",
+      "publishedDate": "2025-10-01"
     },
     {
       "id": "inesss-pmn",

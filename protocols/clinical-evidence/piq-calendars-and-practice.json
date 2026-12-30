@@ -1035,7 +1035,9 @@
         "administration-vaccination-autre-employe"
       ],
       "publishedDate": "2018-11-02",
-      "retrievedAt": "2026-12-10",
+      "retrievedAt": "2026-12-30",
+      "verifiedCurrentAt": "2026-12-30",
+      "officialUpdateStatus": "active-latest-edition",
       "ttlDays": 180,
       "licence": "MSSS — Protocole d'immunisation du Québec",
       "sourceQuote": "Cet outil interactif permet de connaître la conduite à tenir pour la prophylaxie antitétanique dans le traitement des plaies en répondant à des questions simples.",
@@ -1043,9 +1045,9 @@
         {
           "id": "piq-aide-tetanos",
           "authority": "Ministère de la Santé, de la Prévention et des Aînés du Québec",
-          "title": "PIQ — Aide à la décision pour la prophylaxie antitétanique",
+          "title": "PIQ — Aide à la décision pour la prophylaxie antitétanique (vérifié actif sur PIQ Web — édition nov. 2026)",
           "url": "https://msss.gouv.qc.ca/professionnels/vaccination/piq-vaccins/aide-a-la-decision-pour-la-prophylaxie-antitetanique/",
-          "publishedDate": "2018-11-02"
+          "publishedDate": "2026-11-26"
         }
       ]
     },
@@ -1095,7 +1097,9 @@
         "administration-vaccination-autre-employe"
       ],
       "publishedDate": "2018-06-21",
-      "retrievedAt": "2026-12-10",
+      "retrievedAt": "2026-12-30",
+      "verifiedCurrentAt": "2026-12-30",
+      "officialUpdateStatus": "active-latest-edition",
       "ttlDays": 180,
       "licence": "MSSS — Protocole d'immunisation du Québec",
       "sourceQuote": "Cet outil interactif permet de connaître la conduite à tenir pour la prophylaxie postexposition contre la rage en répondant à des questions simples.",
@@ -1103,9 +1107,9 @@
         {
           "id": "piq-aide-rage",
           "authority": "Ministère de la Santé, de la Prévention et des Aînés du Québec",
-          "title": "PIQ — Aide à la décision et à la gestion d'une PPE contre la rage",
+          "title": "PIQ — Aide à la décision et à la gestion d'une PPE contre la rage (vérifié actif sur PIQ Web — édition nov. 2026)",
           "url": "https://msss.gouv.qc.ca/professionnels/vaccination/piq-vaccins/aide-a-la-decision-et-a-la-gestion-d-une-ppe-contre-la-rage/",
-          "publishedDate": "2018-06-21"
+          "publishedDate": "2026-11-26"
         }
       ]
     },
