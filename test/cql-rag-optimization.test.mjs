@@ -31,7 +31,7 @@ import {
   CAPQ_NUMBER,
   validateGroundedClinicalOutput,
 } from '../clinical/shared/clinical-output-validator.mjs';
-import { generateFollowUpSoapDraft } from '../clinical/shared/ai-workflow-assist.mjs';
+import { coerceSoapDraftToString, generateFollowUpSoapDraft } from '../clinical/shared/ai-workflow-assist.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -383,4 +383,19 @@ test('vector-only zero-term protocol noise is dropped on direct recall match and
   // Panel formNumbers ('CHUM-106620') survive both promptBlock compaction and mcpTrace allowlist
   assert.ok(res.mcpTrace.labCodes.includes('CHUM-106620'));
   assert.deepEqual(res.promptBlock.labRequisitions[0].formNumbers, ['CHUM-106620']);
+});
+
+test('coerceSoapDraftToString converts structured JSON object soapDraft cleanly without turning into [object Object]', () => {
+  const txt = coerceSoapDraftToString({
+    S: ['Vomissements 24 h', 'Déshydratation'],
+    O: 'DFGe 38 mL/min, Créatinine 158 µmol/L',
+    A: ['SADMANS indiqué'],
+    P: ['Requête OPTiLAB CHUM-106620 (créatinine, électrolytes)', 'Urgence 911 / Info-Santé 811'],
+  });
+  assert.doesNotMatch(txt, /\[object Object\]/);
+  assert.match(txt, /^S — Subjectif :/m);
+  assert.match(txt, /^O — Objectif :/m);
+  assert.match(txt, /^A — Analyse :/m);
+  assert.match(txt, /^P — Plan d’intervention :/m);
+  assert.match(txt, /CHUM-106620/);
 });

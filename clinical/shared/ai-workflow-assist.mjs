@@ -318,6 +318,55 @@ export function buildAnalysisDraftDefaults({
   return { template, fallbackSoap, fallbackActType, fallbackPatientSummary, fallbackFollowUp };
 }
 
+export function coerceSoapDraftToString(raw) {
+  if (typeof raw === 'string') return raw;
+  if (Array.isArray(raw)) {
+    return raw.map((item) => coerceSoapDraftToString(item)).filter(Boolean).join('\n');
+  }
+  if (!isObj(raw)) return '';
+  const CANON_KEY_MAP = {
+    s: 'S — Subjectif :',
+    subjectif: 'S — Subjectif :',
+    subjective: 'S — Subjectif :',
+    o: 'O — Objectif :',
+    objectif: 'O — Objectif :',
+    objective: 'O — Objectif :',
+    a: 'A — Analyse :',
+    analyse: 'A — Analyse :',
+    analysis: 'A — Analyse :',
+    assessment: 'A — Analyse :',
+    p: 'P — Plan d’intervention :',
+    plan: 'P — Plan d’intervention :',
+    i: 'I — Intervention :',
+    intervention: 'I — Intervention :',
+    e: 'E — Évaluation :',
+    evaluation: 'E — Évaluation :',
+    r: 'R — Révision / Suivi :',
+    revision: 'R — Révision / Suivi :',
+    suivi: 'R — Révision / Suivi :',
+  };
+  const blocks = [];
+  for (const [k, v] of Object.entries(raw)) {
+    if (v === null || v === undefined || v === '') continue;
+    const keyClean = String(k).trim();
+    const mappedHeader = CANON_KEY_MAP[fold(keyClean).replace(/[^a-z]/g, '')] || (keyClean.endsWith(':') ? keyClean : `${keyClean} :`);
+    let body = '';
+    if (Array.isArray(v)) {
+      body = v.map((item) => {
+        const line = typeof item === 'string' ? item.trim() : coerceSoapDraftToString(item).trim();
+        if (!line) return '';
+        return /^[-•*]/.test(line) ? line : `- ${line}`;
+      }).filter(Boolean).join('\n');
+    } else if (isObj(v)) {
+      body = coerceSoapDraftToString(v);
+    } else {
+      body = String(v).trim();
+    }
+    if (body) blocks.push(`${mappedHeader}\n${body}`);
+  }
+  return blocks.join('\n\n');
+}
+
 export function normalizeUnifiedAnalysisDrafts({
   aiReply,
   scrubbed,
@@ -335,8 +384,9 @@ export function normalizeUnifiedAnalysisDrafts({
   const existingFormatted = existingSoapNote
     ? formatStructuredClinicalNote(cleanMultiline(scrubMultilineText(existingSoapNote, 4000, bannedTokens), 4000), template)
     : '';
+  const coercedSoap = coerceSoapDraftToString(aiReply?.soapDraft ?? aiReply?.text ?? '');
   const rawSoap = cleanMultiline(
-    scrubMultilineText(aiReply?.soapDraft ?? aiReply?.text ?? '', 4000, bannedTokens),
+    scrubMultilineText(coercedSoap, 4000, bannedTokens),
     4000,
   );
   let soapDraft = rawSoap ? formatStructuredClinicalNote(rawSoap, template) : '';
