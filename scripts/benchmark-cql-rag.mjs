@@ -275,6 +275,8 @@ async function runOptimizedArm({ label, model, effort, envBase }) {
   let unverifiedTotal = 0;
   let totalCost = 0;
   let mcpCalls = 0;
+  let liveCqlCalls = 0;
+  let lastFail = '';
   let warmPromptTok = 0;
   let warmCachedTok = 0;
   const parityOutputs = {};
@@ -306,6 +308,8 @@ async function runOptimizedArm({ label, model, effort, envBase }) {
     const ms = Date.now() - started;
     latencies.push(ms);
     if (res?.knowledgeMeta) mcpCalls += 1;
+    if (res?.source === 'cql') liveCqlCalls += 1;
+    else lastFail = res?.aiMeta?.lastFailureCode || res?.aiUnavailable?.error || res?.source || 'local';
 
     const blob = [
       res?.soapDraft || '',
@@ -334,6 +338,8 @@ async function runOptimizedArm({ label, model, effort, envBase }) {
 
   return {
     arm: label,
+    liveCqlCalls,
+    ...(lastFail ? { lastFail } : {}),
     recallPct: Math.round((recallHits / VIGNETTES.length) * 100),
     parity: parityOutputs['j-parity-fr'] && parityOutputs['j-parity-en'] ? 'PASS' : 'DIFF',
     unverifiedIds: unverifiedTotal,
@@ -370,15 +376,24 @@ async function main() {
   });
   console.log(`MCP live connectivity: ${mcpProbe ? `OK (${mcpProbe.knowledgeMeta?.transport})` : 'UNAVAILABLE (local fallback)'}`);
 
-  // Run the 5 arms concurrently (vignettes within each arm run strictly sequentially so warm KV prefix cache hits are accurate).
-  const armSpecs = [
-    () => runBaselineArm(envBase).then((r) => { console.log(`[done] ${r.arm}: recall=${r.recallPct}% cache=${r.cacheHitPct}% p50=${r.p50Ms}ms`); return r; }),
-    () => runOptimizedArm({ label: 'Optimized Digby-Dart-1 (low)', model: 'Digby-Dart-1', effort: 'low', envBase }).then((r) => { console.log(`[done] ${r.arm}: recall=${r.recallPct}% cache=${r.cacheHitPct}% p50=${r.p50Ms}ms`); return r; }),
-    () => runOptimizedArm({ label: 'Optimized Digby-Dart-1 (high)', model: 'Digby-Dart-1', effort: 'high', envBase }).then((r) => { console.log(`[done] ${r.arm}: recall=${r.recallPct}% cache=${r.cacheHitPct}% p50=${r.p50Ms}ms`); return r; }),
-    () => runOptimizedArm({ label: 'Optimized Digby-Dart-1 (xhigh)', model: 'Digby-Dart-1', effort: 'xhigh', envBase }).then((r) => { console.log(`[done] ${r.arm}: recall=${r.recallPct}% cache=${r.cacheHitPct}% p50=${r.p50Ms}ms`); return r; }),
-    () => runOptimizedArm({ label: 'Optimized DeepSeek-V4.1-Flash-1214 (low)', model: 'DeepSeek-V4.1-Flash-1214', effort: 'low', envBase }).then((r) => { console.log(`[done] ${r.arm}: recall=${r.recallPct}% cache=${r.cacheHitPct}% p50=${r.p50Ms}ms`); return r; }),
-  ];
-  const results = await Promise.all(armSpecs.map((fn) => fn()));
+  const armsArg = process.argv.find((a) => a.startsWith('--arms='));
+  const wanted = armsArg ? new Set(armsArg.slice(7).split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)) : null;
+
+  const allArms = [
+    { key: 'baseline', run: () => runBaselineArm(envBase) },
+    { key: 'low', run: () => runOptimizedArm({ label: 'Optimized Digby-Dart-1 (low)', model: 'Digby-Dart-1', effort: 'low', envBase }) },
+    { key: 'high', run: () => runOptimizedArm({ label: 'Optimized Digby-Dart-1 (high)', model: 'Digby-Dart-1', effort: 'high', envBase }) },
+    { key: 'xhigh', run: () => runOptimizedArm({ label: 'Optimized Digby-Dart-1 (xhigh)', model: 'Digby-Dart-1', effort: 'xhigh', envBase }) },
+    { key: 'deepseek', run: () => runOptimizedArm({ label: 'Optimized DeepSeek-V4.1-Flash-1214 (low)', model: 'DeepSeek-V4.1-Flash-1214', effort: 'low', envBase }) },
+  ].filter((a) => !wanted || wanted.has(a.key));
+
+  // Run selected arms sequentially (avoids CQL per-key concurrency 429s and guarantees accurate warm KV cache hits).
+  const results = [];
+  for (const arm of allArms) {
+    const r = await arm.run();
+    console.log(`[done] ${r.arm}: live=${r.liveCqlCalls ?? VIGNETTES.length}/${VIGNETTES.length} recall=${r.recallPct}% cache=${r.cacheHitPct}% p50=${r.p50Ms}ms cad100=$${r.cadPer100.toFixed(4)}${r.lastFail ? ` lastFail=${r.lastFail}` : ''}`);
+    results.push(r);
+  }
 
   console.log('\n=== BENCHMARK RESULTS (11 synthetic FR/EN Quebec vignettes, 0 PHI) ===');
   console.log('| Arm | Recall | FR/EN Parity | Unverified IDs | Avg MCP Calls | Tool Loops | Warm Cache Hit | Median ms | p95 ms | Est. CAD / 100 |');
