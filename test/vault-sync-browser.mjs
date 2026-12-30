@@ -3008,7 +3008,60 @@ try {
   await expandBtn.click();
   assert.equal(await expandBtn.getAttribute('aria-expanded'), 'false');
 
+  // Complete Claire LongNote follow-up with outcome "Intervention effectuée":
+  // verify Horaire shows ONE green completed outcome pill (no duplicate "Complété"), blue-dot "Suivi clinique" pill
+  // (no "Consultation" or redundant "Suivi · Suivi clinique"), AND "+ Nouveau suivi" button that opens the extra follow-up box.
+  await longRow.locator('button', { hasText: 'Traiter' }).click();
+  await ws2.locator('#followup-action-dialog[open]').waitFor({ state: 'visible' });
+  await ws2.locator('#followup-act-complete').click();
+  await ws2.locator('#followup-action-dialog[open]').waitFor({ state: 'detached' });
+  const doneLongRow = ws2.locator('#schedule-list li[data-status="completed"]', { hasText: 'Claire LongNote' });
+  await doneLongRow.waitFor({ state: 'visible' });
+  const doneMetaText = await doneLongRow.locator('.slot-meta').innerText();
+  assert.match(doneMetaText, /Intervention effectuée/);
+  assert.doesNotMatch(doneMetaText, /\bComplété\b/, 'completed follow-up with outcome must not duplicate Complété + outcome');
+  assert.match(doneMetaText, /Suivi clinique/);
+  assert.doesNotMatch(doneMetaText, /\bConsultation\b/, 'follow-up blue-dot pill must display act type instead of Consultation');
+  assert.doesNotMatch(doneMetaText, /Suivi · Suivi clinique/, 'redundant Suivi · Suivi clinique suffix must be removed');
+  await doneLongRow.locator('button', { hasText: '+ Nouveau suivi' }).click();
+  await ws2.locator('#followup-action-dialog[open]').waitFor({ state: 'visible' });
+  assert.equal(await ws2.locator('#followup-act-add-next').isChecked(), true, '+ Nouveau suivi pre-checks add-next');
+  assert.equal(await ws2.locator('#followup-act-next-box').isVisible(), true, '+ Nouveau suivi expands next follow-up box');
+  await ws2.locator('#followup-act-save').click();
+  await ws2.locator('#followup-action-dialog[open]').waitFor({ state: 'detached' });
+
   await ws2.locator('button[data-panel="chat"]').click();
+
+  // Clavardage own-message inline Edit + 2-step Delete confirmation + Rich Labo/Avis MD document cross-link jump.
+  await ws2.locator('#chat-attach-toggle').click();
+  await ws2.locator('#chat-link-picker').waitFor({ state: 'visible' });
+  await ws2.locator('#chat-link-results .chat-link-doc-btn[data-doc-link-kind="lab-req"]').first().click();
+  await ws2.locator('#chat-pending-links').waitFor({ state: 'visible' });
+  await ws2.locator('#chat-composer-input').fill('Imprimer bilan rénal pour suivi');
+  await ws2.locator('#chat-send-btn').click();
+  const ownMsg = ws2.locator('#chat-messages-list .chat-message', { hasText: 'Imprimer bilan rénal pour suivi' });
+  await ownMsg.waitFor({ state: 'visible' });
+  await ownMsg.locator('.chat-msg-edit-btn').click();
+  await ws2.locator('#chat-messages-list .chat-msg-edit-input').fill('Imprimer bilan rénal (SCr + DFGe) urgent');
+  await ws2.locator('#chat-messages-list .chat-msg-edit-save').click();
+  const editedMsg = ws2.locator('#chat-messages-list .chat-message', { hasText: 'Imprimer bilan rénal (SCr + DFGe) urgent' });
+  await editedMsg.waitFor({ state: 'visible' });
+  assert.match(await editedMsg.locator('.chat-edited-tag').innerText(), /modifié/i);
+
+  // Click the attached Labo à imprimer chip -> jumps straight to the linked record and opens #clinical-docs-dialog on Lab tab.
+  await editedMsg.locator('.chat-link-open[data-record-kind="lab-req"]').click();
+  await ws2.locator('#clinical-docs-dialog[open]').waitFor({ state: 'visible' });
+  assert.equal(await ws2.locator('#cdoc-pane-lab').isVisible(), true, 'lab-req chip must auto-open Lab requisition tab');
+  await ws2.locator('#cdoc-close').click();
+  await ws2.locator('#clinical-docs-dialog[open]').waitFor({ state: 'detached' });
+
+  // Delete own message via 2-step confirmation.
+  await ws2.locator('button[data-panel="chat"]').click();
+  const editedMsgBack = ws2.locator('#chat-messages-list .chat-message', { hasText: 'Imprimer bilan rénal (SCr + DFGe) urgent' });
+  await editedMsgBack.locator('.chat-msg-delete-btn').click();
+  await editedMsgBack.locator('.chat-msg-delete-confirm').waitFor({ state: 'visible' });
+  await editedMsgBack.locator('.chat-msg-delete-confirm-yes').click();
+  await editedMsgBack.waitFor({ state: 'detached' });
 
   // Click Consultation link -> opens #case-detail.
   await ws2.locator('#chat-messages-list .chat-link-open[data-record-kind="consultation"]').first().click();

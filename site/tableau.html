@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/tokens.css?v=20261228-w5">
   <link rel="stylesheet" href="/intake.css?v=20261228-w20">
-  <link rel="stylesheet" href="/tableau.css?v=20261229-w21">
+  <link rel="stylesheet" href="/tableau.css?v=20261230-w24">
   <link rel="stylesheet" href="/vaccination.css?v=20261228-w12">
   <script src="/theme.js?v=20261225-audit1"></script>
 </head>
@@ -570,6 +570,7 @@
                 <span id="case-detail-collapse-icon" class="case-detail-collapse-icon" aria-hidden="true">▾</span>
               </div>
               <div class="case-detail-context-actions">
+                <button type="button" id="case-agenda-link-btn" class="ghost compact-btn">+ Agenda</button>
                 <button type="button" id="case-ping-team-btn" class="ghost compact-btn">Équipe</button>
                 <button type="button" id="case-urgent-toggle" class="urgent-toggle-btn" aria-pressed="false">Urgent</button>
                 <span id="case-elapsed-timer" class="case-elapsed-timer" aria-live="off" data-stopped="false">00:00</span>
@@ -3494,6 +3495,7 @@
         <button type="button" id="followup-act-doctor-btn" class="secondary compact-btn">Avis médecin</button>
         <button type="button" id="followup-act-lab-btn" class="secondary compact-btn">Requête labo</button>
         <button type="button" id="followup-act-plan-btn" class="secondary compact-btn">Plan patient</button>
+        <button type="button" id="followup-act-agenda-btn" class="ghost compact-btn">+ Agenda</button>
         <button type="button" id="followup-act-ping-btn" class="ghost compact-btn">Équipe</button>
         <button type="button" id="followup-act-open-case" class="secondary compact-btn">Ouvrir en consultation</button>
       </div>
@@ -4091,7 +4093,7 @@
 
   <div id="info-tip-popover" class="info-tip-popover" role="tooltip" hidden></div>
 
-  <script type="module" src="/tableau.js?v=20261229-w21"></script>
+  <script type="module" src="/tableau.js?v=20261230-w24"></script>
   <script type="module" src="/site-lang.js?v=20261228-w17"></script>
 </body>
 </html>

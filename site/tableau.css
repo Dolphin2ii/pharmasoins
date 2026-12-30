@@ -15912,3 +15912,95 @@ body.consultation-dashboard #history-panel .history-search-field input[type="sea
     color: #ccfbf1;
   }
 }
+
+/* ---- Rich Agenda / Clavardage Document Links & Own-Message Edit/Delete ---- */
+.chat-link-doc-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.chat-link-doc-btn {
+  font-size: 0.76rem;
+  padding: 0.18rem 0.5rem;
+  border: 1px solid var(--ps-line);
+}
+.chat-link-card.is-lab-req .chat-link-kind {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+.chat-link-card.is-avis-md .chat-link-kind {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+}
+.chat-link-card.is-patient-plan .chat-link-kind {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
+.chat-link-card.is-doc .chat-link-kind {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+.chat-edited-tag {
+  font-style: italic;
+  margin-left: 0.25rem;
+}
+.chat-msg-edit-form {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0.35rem 0 0.25rem;
+}
+.chat-msg-edit-input {
+  width: 100%;
+  min-height: 3.4rem;
+  padding: 0.48rem 0.6rem;
+  border: 1px solid var(--ps-blue-600);
+  border-radius: 8px;
+  background: var(--ps-surface);
+  color: var(--ps-ink);
+  font: inherit;
+  resize: vertical;
+}
+.chat-msg-edit-actions,
+.chat-msg-delete-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.chat-msg-delete-confirm {
+  margin-top: 0.35rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+}
+:root[data-theme="dark"] .chat-link-card.is-lab-req .chat-link-kind {
+  background: #172554;
+  color: #bfdbfe;
+  border-color: #3b82f6;
+}
+:root[data-theme="dark"] .chat-link-card.is-avis-md .chat-link-kind {
+  background: #422006;
+  color: #fde68a;
+  border-color: #f59e0b;
+}
+:root[data-theme="dark"] .chat-link-card.is-patient-plan .chat-link-kind {
+  background: #064e3b;
+  color: #a7f3d0;
+  border-color: #10b981;
+}
+:root[data-theme="dark"] .chat-link-card.is-doc .chat-link-kind {
+  background: #1e293b;
+  color: #e2e8f0;
+  border-color: #475569;
+}
+:root[data-theme="dark"] .chat-msg-delete-confirm {
+  border-color: #f87171;
+  background: #331619;
+  color: #fecaca;
+}

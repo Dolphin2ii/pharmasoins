@@ -230,7 +230,13 @@ export function mountClinicalDocsModal(dialogEl, options = {}) {
     const docAiBtn = el('button', 'ghost', 'Affiner (IA)');
     docAiBtn.type = 'button';
     docAiBtn.id = 'cdoc-md-ai';
-    docActions.append(docPrintBtn, docCopyBtn, docAiBtn);
+    const docAgendaBtn = el('button', 'secondary compact-btn', '+ Agenda');
+    docAgendaBtn.type = 'button';
+    docAgendaBtn.id = 'cdoc-md-agenda';
+    const docChatBtn = el('button', 'ghost compact-btn', 'Clavardage');
+    docChatBtn.type = 'button';
+    docChatBtn.id = 'cdoc-md-chat';
+    docActions.append(docPrintBtn, docCopyBtn, docAiBtn, docAgendaBtn, docChatBtn);
 
     paneDoc.append(typeChips, docPrescriberGrid, docSubj, docBodyWrap, docFu, docChecksRow, docActions);
 
@@ -308,7 +314,13 @@ export function mountClinicalDocsModal(dialogEl, options = {}) {
     const labCopyBtn = el('button', 'secondary', 'Copier la liste');
     labCopyBtn.type = 'button';
     labCopyBtn.id = 'cdoc-lab-copy';
-    labActions.append(labPrintBtn, labCopyBtn);
+    const labAgendaBtn = el('button', 'secondary compact-btn', '+ Agenda');
+    labAgendaBtn.type = 'button';
+    labAgendaBtn.id = 'cdoc-lab-agenda';
+    const labChatBtn = el('button', 'ghost compact-btn', 'Clavardage');
+    labChatBtn.type = 'button';
+    labChatBtn.id = 'cdoc-lab-chat';
+    labActions.append(labPrintBtn, labCopyBtn, labAgendaBtn, labChatBtn);
 
     paneLab.append(labTopBar, labMetaRow, labGrid, labOtherIn, labActions);
 
@@ -345,7 +357,13 @@ export function mountClinicalDocsModal(dialogEl, options = {}) {
     const patAiBtn = el('button', 'ghost', 'Simplifier (IA)');
     patAiBtn.type = 'button';
     patAiBtn.id = 'cdoc-plan-ai';
-    patActions.append(patPrintBtn, patCopyBtn, patAiBtn);
+    const patAgendaBtn = el('button', 'secondary compact-btn', '+ Agenda');
+    patAgendaBtn.type = 'button';
+    patAgendaBtn.id = 'cdoc-plan-agenda';
+    const patChatBtn = el('button', 'ghost compact-btn', 'Clavardage');
+    patChatBtn.type = 'button';
+    patChatBtn.id = 'cdoc-plan-chat';
+    patActions.append(patPrintBtn, patCopyBtn, patAiBtn, patAgendaBtn, patChatBtn);
 
     panePat.append(patTitleIn, patSummaryTa, patHowTa, patExpectTa, patRedTa, patNextIn, patActions);
 
@@ -400,13 +418,19 @@ export function mountClinicalDocsModal(dialogEl, options = {}) {
     mapText('cdoc-md-print', 'Imprimer / PDF', 'Print / PDF');
     mapText('cdoc-md-copy', 'Copier texte', 'Copy text');
     mapText('cdoc-md-ai', 'Affiner (IA)', 'Refine (AI)');
+    mapText('cdoc-md-agenda', '+ Agenda', '+ Agenda');
+    mapText('cdoc-md-chat', 'Clavardage', 'Team chat');
     mapText('cdoc-lab-ai', 'Suggérer (IA)', 'Suggest (AI)');
     mapText('cdoc-lab-clear', 'Effacer', 'Clear');
     mapText('cdoc-lab-print', 'Imprimer / PDF (Requête)', 'Print / PDF (Requisition)');
     mapText('cdoc-lab-copy', 'Copier la liste', 'Copy list');
+    mapText('cdoc-lab-agenda', '+ Agenda', '+ Agenda');
+    mapText('cdoc-lab-chat', 'Clavardage', 'Team chat');
     mapText('cdoc-plan-print', 'Imprimer / PDF', 'Print / PDF');
     mapText('cdoc-plan-copy', 'Copier texte simple', 'Copy plain text');
     mapText('cdoc-plan-ai', 'Simplifier (IA)', 'Simplify (AI)');
+    mapText('cdoc-plan-agenda', '+ Agenda', '+ Agenda');
+    mapText('cdoc-plan-chat', 'Clavardage', 'Team chat');
   }
 
   function setActiveTab(tab) {
@@ -947,6 +971,83 @@ export function mountClinicalDocsModal(dialogEl, options = {}) {
       const ok = await copyText(formatPatientActionPlainText(plan, meta, isEn() ? 'en' : 'fr'));
       setStatus(ok ? (isEn() ? 'Plain-language plan copied.' : 'Plan patient copié.') : (isEn() ? 'Copy failed.' : 'Copie impossible.'));
     });
+    const shareDocToTeam = (docTab, target) => {
+      if (typeof options.onShareToTeam !== 'function') return;
+      const en = isEn();
+      const meta = readMetaFromInputs();
+      const patientLabel = meta.patientName || currentCtx.patientName || (en ? 'Patient' : 'Patient');
+      const sourceKind = currentCtx.source === 'followup' ? 'followup' : 'consultation';
+      const recordId = sourceKind === 'followup' ? (currentCtx.followupId || currentCtx.caseId || '') : (currentCtx.caseId || currentCtx.followupId || '');
+      const caseId = currentCtx.caseId || '';
+      if (docTab === 'doctor') {
+        const doc = readDoctorFromInputs();
+        const faxBit = doc.prescriberFax ? ` (${en ? 'fax' : 'téléc.'} ${doc.prescriberFax})` : '';
+        const prescBit = doc.prescriberName ? ` — ${doc.prescriberName}` : '';
+        const subjBit = doc.subject ? ` : ${doc.subject}` : '';
+        const defaultText = en
+          ? `Fax MD notice${prescBit}${faxBit}${subjBit}`
+          : `Télécopier avis MD${prescBit}${faxBit}${subjBit}`;
+        const linkMeta = [doc.subject || (en ? 'MD notice' : 'Avis MD'), doc.prescriberFax ? `Fax ${doc.prescriberFax}` : ''].filter(Boolean).join(' · ');
+        dialogEl.close();
+        void options.onShareToTeam({
+          target,
+          kind: 'avis-md',
+          subKind: sourceKind,
+          recordId,
+          caseId,
+          label: patientLabel,
+          meta: linkMeta,
+          defaultText,
+        });
+        return;
+      }
+      if (docTab === 'lab') {
+        const selected = syncLabCount();
+        const other = q('cdoc-lab-other')?.value?.trim() || '';
+        const codes = selected.map((id) => LAB_TEST_MAP.get(id)?.code || id).slice(0, 6);
+        if (other) codes.push(other.slice(0, 40));
+        const codesStr = codes.join(', ');
+        const defaultText = en
+          ? `Print lab requisition${codesStr ? ` (${codesStr})` : ''}`
+          : `Imprimer requête labo${codesStr ? ` (${codesStr})` : ''}`;
+        const linkMeta = [codesStr || (en ? 'Lab requisition' : 'Requête labo'), q('cdoc-lab-date')?.value?.trim() || ''].filter(Boolean).join(' · ');
+        dialogEl.close();
+        void options.onShareToTeam({
+          target,
+          kind: 'lab-req',
+          subKind: sourceKind,
+          recordId,
+          caseId,
+          label: patientLabel,
+          meta: linkMeta,
+          defaultText,
+        });
+        return;
+      }
+      const plan = readPlanFromInputs();
+      const titleBit = plan.title ? ` — ${plan.title}` : '';
+      const defaultText = en
+        ? `Hand out patient action plan${titleBit}`
+        : `Remettre plan d’action patient${titleBit}`;
+      dialogEl.close();
+      void options.onShareToTeam({
+        target,
+        kind: 'patient-plan',
+        subKind: sourceKind,
+        recordId,
+        caseId,
+        label: patientLabel,
+        meta: plan.title || (en ? 'Patient plan' : 'Plan patient'),
+        defaultText,
+      });
+    };
+
+    q('cdoc-md-agenda')?.addEventListener('click', () => shareDocToTeam('doctor', 'agenda'));
+    q('cdoc-md-chat')?.addEventListener('click', () => shareDocToTeam('doctor', 'chat'));
+    q('cdoc-lab-agenda')?.addEventListener('click', () => shareDocToTeam('lab', 'agenda'));
+    q('cdoc-lab-chat')?.addEventListener('click', () => shareDocToTeam('lab', 'chat'));
+    q('cdoc-plan-agenda')?.addEventListener('click', () => shareDocToTeam('patient', 'agenda'));
+    q('cdoc-plan-chat')?.addEventListener('click', () => shareDocToTeam('patient', 'chat'));
     q('cdoc-plan-ai')?.addEventListener('click', () => { void runAiAssist('patient'); });
   }
 

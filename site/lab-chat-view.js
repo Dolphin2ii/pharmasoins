@@ -40,12 +40,20 @@ const KIND_LABELS_FR = Object.freeze({
   consultation: 'Consultation',
   followup: 'Suivi',
   vaccination: 'Vaccination',
+  'lab-req': 'Labo à imprimer',
+  'avis-md': 'Avis MD à faxer',
+  'patient-plan': 'Plan patient',
+  doc: 'Document clinique',
 });
 
 const KIND_LABELS_EN = Object.freeze({
   consultation: 'Consultation',
   followup: 'Follow-up',
   vaccination: 'Vaccination',
+  'lab-req': 'Lab req to print',
+  'avis-md': 'MD notice to fax',
+  'patient-plan': 'Patient plan',
+  doc: 'Clinical doc',
 });
 
 const ASSIGNEE_LABELS_FR = Object.freeze({
@@ -156,6 +164,8 @@ export function mountLabChatView(container, options = {}) {
   let composeAssignee = 'comptoir';
   let composeDueDate = '';
   let schedulePopoverMsgId = '';
+  let chatEditMsgId = '';
+  let chatConfirmDeleteId = '';
 
   // Team agenda ("Agenda d'équipe") state
   const initToday = localIsoDate();
@@ -317,6 +327,8 @@ export function mountLabChatView(container, options = {}) {
     workspaceMode = 'agenda';
     linkPickerOpen = false;
     schedulePopoverMsgId = '';
+    chatEditMsgId = '';
+    chatConfirmDeleteId = '';
     agendaEditMsgId = '';
     agendaConfirmDeleteId = '';
     if (isValidIsoDate(iso)) selectAgendaDate(iso);
@@ -1068,6 +1080,18 @@ export function mountLabChatView(container, options = {}) {
       host.replaceChildren(el('p', 'small muted', en ? 'No matching local records.' : 'Aucun dossier local correspondant.'));
       return;
     }
+    const attachPendingLink = (linkItem) => {
+      const list = activePendingLinks();
+      const k = linkKey(linkItem);
+      if (list.some((p) => linkKey(p) === k)) return;
+      if (list.length >= 5) {
+        setStatus(en ? 'Maximum 5 linked records per note.' : 'Maximum de 5 dossiers liés par note.');
+        return;
+      }
+      setActivePendingLinks([...list, linkItem]);
+      renderPendingLinks();
+      setStatus('');
+    };
     const rows = filtered.slice(0, 40).map((item) => {
       const row = el('div', 'chat-link-result-row');
       const info = el('div', 'chat-link-result-info');
@@ -1079,19 +1103,32 @@ export function mountLabChatView(container, options = {}) {
       const actions = el('div', 'chat-link-result-actions');
       const attach = el('button', 'secondary compact-btn', en ? 'Attach' : 'Joindre');
       attach.type = 'button';
-      attach.addEventListener('click', () => {
-        const list = activePendingLinks();
-        const k = linkKey(item);
-        if (list.some((p) => linkKey(p) === k)) return;
-        if (list.length >= 5) {
-          setStatus(en ? 'Maximum 5 linked records per note.' : 'Maximum de 5 dossiers liés par note.');
-          return;
-        }
-        setActivePendingLinks([...list, item]);
-        renderPendingLinks();
-        setStatus('');
-      });
+      attach.addEventListener('click', () => attachPendingLink(item));
       actions.append(attach);
+      if (item.kind === 'consultation' || item.kind === 'followup') {
+        const makeDocLink = (docKind) => ({
+          kind: docKind,
+          subKind: item.kind,
+          recordId: item.recordId,
+          caseId: item.caseId || (item.kind === 'consultation' ? item.recordId : ''),
+          label: item.label,
+          meta: item.meta || '',
+        });
+        const docShortcuts = [
+          { kind: 'lab-req', label: en ? 'Lab req' : 'Labo à imprimer' },
+          { kind: 'avis-md', label: en ? 'MD notice' : 'Avis MD à faxer' },
+          { kind: 'patient-plan', label: en ? 'Patient plan' : 'Plan patient' },
+        ];
+        const docGroup = el('div', 'chat-link-doc-actions');
+        for (const sc of docShortcuts) {
+          const dBtn = el('button', 'ghost compact-btn chat-link-doc-btn', sc.label);
+          dBtn.type = 'button';
+          dBtn.dataset.docLinkKind = sc.kind;
+          dBtn.addEventListener('click', () => attachPendingLink(makeDocLink(sc.kind)));
+          docGroup.append(dBtn);
+        }
+        actions.append(docGroup);
+      }
       if (workspaceMode === 'chat') {
         const pin = el('button', 'secondary compact-btn', en ? 'Pin' : 'Épingler');
         pin.type = 'button';
@@ -1920,9 +1957,15 @@ export function mountLabChatView(container, options = {}) {
       if (msgFilter === 'urgent') return Boolean(m.urgent);
       return true;
     });
+    const isOwnChatMessage = (m) => {
+      const actorName = String(activeVaultActor?.name ?? '').trim().toLowerCase();
+      const msgSender = String(m?.senderName ?? '').trim().toLowerCase();
+      if (actorName && msgSender && actorName === msgSender) return true;
+      return Boolean(m?.senderSessionId && localSessionId && m.senderSessionId === localSessionId);
+    };
     if (messagesList) {
       const nodes = msgs.map((m) => {
-        const own = Boolean(m.senderSessionId && localSessionId && m.senderSessionId === localSessionId);
+        const own = isOwnChatMessage(m);
         const cls = [
           'chat-message',
           own ? 'is-own-session' : '',
@@ -1954,8 +1997,37 @@ export function mountLabChatView(container, options = {}) {
           head.append(dueBtn);
         }
         head.append(el('time', 'chat-message-time small muted', formatMessageTime(m.createdAt)));
+        if (m.updatedAt && m.createdAt && m.updatedAt > m.createdAt) {
+          head.append(el('span', 'chat-edited-tag small muted', en ? '(edited)' : '(modifié)'));
+        }
         article.append(head);
-        if (m.text) {
+        if (chatEditMsgId === m.id && own && !tab.archived) {
+          const editForm = el('form', 'chat-msg-edit-form');
+          const editTa = el('textarea', 'chat-msg-edit-input');
+          editTa.rows = 2;
+          editTa.maxLength = 2000;
+          editTa.value = m.text || '';
+          editTa.setAttribute('aria-label', en ? 'Edit message' : 'Modifier le message');
+          const editActions = el('div', 'chat-msg-edit-actions');
+          const saveBtn = el('button', 'primary compact-btn chat-msg-edit-save', en ? 'Save' : 'Enregistrer');
+          saveBtn.type = 'submit';
+          const cancelBtn = el('button', 'ghost compact-btn chat-msg-edit-cancel', en ? 'Cancel' : 'Annuler');
+          cancelBtn.type = 'button';
+          cancelBtn.addEventListener('click', () => {
+            chatEditMsgId = '';
+            render();
+          });
+          editActions.append(saveBtn, cancelBtn);
+          editForm.append(editTa, editActions);
+          editForm.addEventListener('submit', (ev) => {
+            ev.preventDefault();
+            const nextText = editTa.value.trim();
+            if (!nextText) return;
+            chatEditMsgId = '';
+            void editChatMessageText(m.id, nextText);
+          });
+          article.append(editForm);
+        } else if (m.text) {
           article.append(el('p', 'chat-message-text', m.text));
         }
         if (Array.isArray(m.links) && m.links.length > 0) {
@@ -1997,7 +2069,47 @@ export function mountLabChatView(container, options = {}) {
             render();
           });
           actionBar.append(schedBtn);
+          if (own) {
+            const editBtn = el('button', 'ghost compact-btn chat-msg-edit-btn', en ? 'Edit' : 'Modifier');
+            editBtn.type = 'button';
+            editBtn.setAttribute('aria-expanded', String(chatEditMsgId === m.id));
+            editBtn.addEventListener('click', () => {
+              chatConfirmDeleteId = '';
+              chatEditMsgId = chatEditMsgId === m.id ? '' : m.id;
+              render();
+              if (chatEditMsgId === m.id) {
+                messagesList.querySelector(`[data-message-id="${m.id}"] .chat-msg-edit-input`)?.focus?.();
+              }
+            });
+            const delBtn = el('button', 'ghost compact-btn danger-subtle chat-msg-delete-btn', en ? 'Delete' : 'Supprimer');
+            delBtn.type = 'button';
+            delBtn.addEventListener('click', () => {
+              chatEditMsgId = '';
+              chatConfirmDeleteId = chatConfirmDeleteId === m.id ? '' : m.id;
+              render();
+            });
+            actionBar.append(editBtn, delBtn);
+          }
           article.append(actionBar);
+
+          if (own && chatConfirmDeleteId === m.id) {
+            const confirmRow = el('div', 'chat-msg-delete-confirm');
+            confirmRow.append(el('span', 'small', en ? 'Delete this message?' : 'Supprimer ce message ?'));
+            const yesBtn = el('button', 'danger compact-btn chat-msg-delete-confirm-yes', en ? 'Delete' : 'Supprimer');
+            yesBtn.type = 'button';
+            yesBtn.addEventListener('click', () => {
+              chatConfirmDeleteId = '';
+              void deleteChatMessage(m.id);
+            });
+            const noBtn = el('button', 'ghost compact-btn chat-msg-delete-confirm-no', en ? 'Cancel' : 'Annuler');
+            noBtn.type = 'button';
+            noBtn.addEventListener('click', () => {
+              chatConfirmDeleteId = '';
+              render();
+            });
+            confirmRow.append(yesBtn, noBtn);
+            article.append(confirmRow);
+          }
 
           if (schedulePopoverMsgId === m.id) {
             const schedForm = el('form', 'chat-agenda-move-row');
@@ -2133,6 +2245,17 @@ export function mountLabChatView(container, options = {}) {
       ...(urgent !== undefined ? { urgent: Boolean(urgent) } : {}),
     };
     const reply = await options.api?.('pharmacy-chat-message-update', payload);
+    if (reply?.ok) {
+      chatState = reply.chat;
+      render();
+    }
+  }
+
+  async function editChatMessageText(msgId, nextText) {
+    if (!requireSessionActor()) return;
+    const clean = String(nextText ?? '').trim();
+    if (!clean) return;
+    const reply = await options.api?.('pharmacy-chat-message-update', { id: msgId, text: clean });
     if (reply?.ok) {
       chatState = reply.chat;
       render();
@@ -2714,6 +2837,8 @@ export function mountLabChatView(container, options = {}) {
     composeAssignee = 'comptoir';
     composeDueDate = '';
     schedulePopoverMsgId = '';
+    chatEditMsgId = '';
+    chatConfirmDeleteId = '';
     agendaEditMsgId = '';
     agendaConfirmDeleteId = '';
     agendaView = 'day';

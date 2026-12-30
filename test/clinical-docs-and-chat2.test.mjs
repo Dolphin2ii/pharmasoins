@@ -36,7 +36,11 @@ import {
   startOfWeekIso,
   summarizeAgendaByDate,
 } from '../site/lab-chat-agenda-utils.js';
-import { assistConsultation } from '../clinical/shared/ai-workflow-assist.mjs';
+import {
+  assistConsultation,
+  formatNaturalPatientRef,
+  replaceBracketedPatientTokens,
+} from '../clinical/shared/ai-workflow-assist.mjs';
 
 test('clinical-docs catalog integrity (departments, 38 tests, 13 quick panels, 6 notice types)', () => {
   assert.equal(LAB_DEPARTMENTS.length, 6);
@@ -752,6 +756,8 @@ test('assistConsultation mode followup-soap scrubs PII, includes de-identified p
   assert.match(res.soapNote, /Objectif/);
   assert.match(res.soapNote, /Analyse/);
   assert.match(res.soapNote, /Plan/);
+  assert.doesNotMatch(res.soapNote, /\[Patient\]/i, 'bracketed [Patient] must be replaced naturally');
+  assert.match(res.soapNote, /Patiente/, 'female patient should be referenced as Patiente');
   const serializedOutbound = JSON.stringify(outboundBodies);
   assert.doesNotMatch(serializedOutbound, /514-555-0199|TREJ36051201/);
   assert.match(serializedOutbound, /85-89 ans/);
@@ -874,4 +880,107 @@ test('PharmacyVault admin role, Users tab, Agenda delete confirmation, and Horai
 
   const caddyfile = await fs.readFile(path.resolve('deploy/oracle-vps/Caddyfile.full'), 'utf8');
   assert.match(caddyfile, /@professionnel_entry[\s\S]*direct\.api\.cql\.ca[\s\S]*api\.telnyx\.com/);
+});
+
+test('Natural Patient/Patiente + approx. age, MCP mode knowledge for BYOK SOAPs, and rich document cross-links + own-message edit/delete', async () => {
+  assert.equal(formatNaturalPatientRef({ sex: 'female', ageBand: '55-59', locale: 'fr' }), 'Patiente (55–59 ans)');
+  assert.equal(formatNaturalPatientRef({ sex: 'male', ageBand: '60-64 ans', locale: 'fr' }), 'Patient (60–64 ans)');
+  assert.equal(formatNaturalPatientRef({ sex: 'female', ageBand: '55-59', locale: 'en' }), 'Female patient (55–59 yrs)');
+
+  const replacedFr = replaceBracketedPatientTokens(
+    'NOTE — [Patient]\nSuivi chez le [Patient] : consignes remises au [Patient], évolution favorable du [Patient].',
+    { sex: 'female', ageBand: '55-59 ans', locale: 'fr' },
+  );
+  assert.doesNotMatch(replacedFr, /\[Patient\]/i);
+  assert.match(replacedFr, /NOTE — Patiente \(55–59 ans\)/);
+  assert.match(replacedFr, /chez la patiente/);
+  assert.match(replacedFr, /à la patiente/);
+  assert.match(replacedFr, /de la patiente/);
+
+  // mode: 'knowledge' returns de-identified Pharmasoins MCP bundle without calling CQL LLM.
+  const knowledgeRes = await assistConsultation({
+    mode: 'knowledge',
+    locale: 'fr',
+    task: 'followup-soap',
+    reason: 'Suivi diabète type 2 et IRC DFGe 41 sous metformine et insuline glargine',
+    ageBand: '85-89 ans',
+    sex: 'female',
+  }, { env: {} });
+  assert.equal(knowledgeRes.ok, true);
+  assert.equal(knowledgeRes.documentationOnly, true);
+  assert.equal(knowledgeRes.patientRef, 'Patiente (85–89 ans)');
+  assert.ok(Array.isArray(knowledgeRes.references));
+
+  // PharmacyVault accepts rich document link kinds, purges them on deleteCase (Law 25 art. 23), and persists edited/deleted chat messages.
+  const store = createSharedMemoryStore();
+  const adapter = new MemoryVaultAdapter(store, 'Poste Links');
+  const modules = { crypto: vaultCrypto, metrics: clinicalMetrics, definitions: { fr: standaloneDefinition('fr') } };
+  const { vault } = await PharmacyVault.create({
+    adapter,
+    pharmacy: { name: 'Pharmacie CrossLink', phone: '514-555-0101' },
+    passphrase: 'TestPass1234!Cross',
+    iterations: 310_000,
+    modules,
+    deviceId: 'ws-link-a',
+    idleTimeoutMs: 0,
+  });
+  const pharmActor = await vault.upsertStaffMember({ name: 'Dr Alex Gagnon', role: 'pharmacist', initials: 'AG' });
+  await vault.selectStaffMember(pharmActor.id);
+  const createdCaseRes = await vault.dispatch('pharmacy-case-create', {
+    category: 'consultation',
+    reason: 'Ajustement metformine + bilan rénal',
+    firstName: 'Claire',
+    lastName: 'TestLink',
+    phone: '514-555-0122',
+  });
+  assert.equal(createdCaseRes.ok, true);
+  const createdCaseId = createdCaseRes.case?.id || createdCaseRes.item?.id || createdCaseRes.id;
+  assert.ok(createdCaseId, 'expected created case id');
+  const msgAdd = await vault.dispatch('pharmacy-chat-message-add', {
+    tabId: 'lab-general',
+    text: 'Imprimer requête labo (SCr, DFGe) et faxer avis MD',
+    senderSessionId: 'sess-alex',
+    links: [
+      { kind: 'lab-req', subKind: 'consultation', recordId: createdCaseId, caseId: createdCaseId, label: 'Claire TestLink', meta: 'SCr, DFGe' },
+      { kind: 'avis-md', subKind: 'consultation', recordId: createdCaseId, caseId: createdCaseId, label: 'Claire TestLink', meta: 'Fax 514-555-0199' },
+      { kind: 'patient-plan', subKind: 'consultation', recordId: createdCaseId, caseId: createdCaseId, label: 'Claire TestLink', meta: 'Plan patient' },
+    ],
+  });
+  assert.equal(msgAdd.ok, true);
+  assert.equal(msgAdd.message.links.length, 3);
+  assert.deepEqual(msgAdd.message.links.map((l) => l.kind), ['lab-req', 'avis-md', 'patient-plan']);
+
+  // Edit own message text.
+  const msgEdit = await vault.dispatch('pharmacy-chat-message-update', {
+    id: msgAdd.message.id,
+    text: 'Requête labo imprimée + avis MD télécopié',
+  });
+  assert.equal(msgEdit.ok, true);
+  assert.equal(msgEdit.message.text, 'Requête labo imprimée + avis MD télécopié');
+  assert.ok(msgEdit.message.updatedAt >= msgAdd.message.createdAt);
+
+  // Law 25 art. 23: deleting the linked case purges all lab-req / avis-md / patient-plan links referencing it.
+  const delCaseRes = await vault.dispatch('pharmacy-case-delete', { id: createdCaseId });
+  assert.equal(delCaseRes.ok, true);
+  const afterDeleteMsg = vault.chat.messages.find((m) => m.id === msgAdd.message.id);
+  assert.equal(afterDeleteMsg.links.length, 0, 'deleted case must purge lab-req, avis-md, and patient-plan chat links');
+
+  // Delete message.
+  const msgDel = await vault.dispatch('pharmacy-chat-message-delete', { id: msgAdd.message.id });
+  assert.equal(msgDel.ok, true);
+  assert.equal(vault.chat.messages.some((m) => m.id === msgAdd.message.id), false);
+
+  // Static guards for BYOK MCP grounding, Clavardage own-message edit/delete, and Clinical Docs Agenda/Chat sharing.
+  const tableauJs = await fs.readFile(path.resolve('site/tableau.js'), 'utf8');
+  assert.match(tableauJs, /fetchMcpKnowledgeForByok/);
+  assert.match(tableauJs, /focusAddNext/);
+  assert.match(tableauJs, /onShareToTeam/);
+  const chatJs = await fs.readFile(path.resolve('site/lab-chat-view.js'), 'utf8');
+  assert.match(chatJs, /chat-msg-edit-btn/);
+  assert.match(chatJs, /chat-msg-delete-confirm/);
+  assert.match(chatJs, /data-doc-link-kind|docLinkKind/);
+  const docsJs = await fs.readFile(path.resolve('site/clinical-docs-view.js'), 'utf8');
+  assert.match(docsJs, /cdoc-md-agenda/);
+  assert.match(docsJs, /cdoc-lab-agenda/);
+  assert.match(docsJs, /cdoc-plan-agenda/);
 });

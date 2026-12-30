@@ -1692,11 +1692,123 @@ function syncCapturePrivacyUi() {
 }
 
 const AI_SELF_HOSTED_JSON_RULES =
-  'Réponds uniquement par un objet JSON valide, sans texte hors JSON ni balise Markdown, en français clinique du Québec. N’inclus aucun identifiant direct (nom, DDN, NAM/RAMQ, adresse, téléphone, courriel) : ils sont déjà retirés et doivent rester sur l’appareil.';
+  'Réponds uniquement par un objet JSON valide, sans texte hors JSON ni balise Markdown, en français clinique du Québec. N’inclus aucun identifiant direct (nom, DDN exacte, NAM/RAMQ, adresse, téléphone, courriel) : ils sont déjà retirés et doivent rester sur l’appareil. Utilise la référence naturelle `patientRef` (ex. « Patiente (55–59 ans) » ou « Patient », JAMAIS « [Patient] » entre crochets) et ne mentionne jamais d’outils ou de bases de connaissances internes.';
+
+function formatApproxAgeClient(ageBand, en = false) {
+  const raw = String(ageBand ?? '').trim().replace(/\s*[-–]\s*/g, '–');
+  if (!raw) return '';
+  if (/^\d{1,2}–\d{1,3}$/.test(raw) || /^\d{1,2}\+$/.test(raw)) {
+    return en ? `${raw} yrs` : `${raw} ans`;
+  }
+  return en ? raw.replace(/\bans\b/gi, 'yrs') : raw.replace(/\b(?:yrs?|years?)\b/gi, 'ans');
+}
+
+function formatNaturalPatientRefClient({ sex = '', ageBand = '', en = false, includeAge = true } = {}) {
+  const sx = String(sex ?? '').trim().toLowerCase();
+  const isFemale = sx === 'female' || sx === 'f' || sx === 'femme';
+  const isMale = sx === 'male' || sx === 'm' || sx === 'h' || sx === 'homme';
+  const ageText = includeAge ? formatApproxAgeClient(ageBand, en) : '';
+  if (en) {
+    const noun = isFemale ? 'Female patient' : (isMale ? 'Male patient' : 'Patient');
+    return ageText ? `${noun} (${ageText})` : noun;
+  }
+  const noun = isFemale ? 'Patiente' : 'Patient';
+  return ageText ? `${noun} (${ageText})` : noun;
+}
+
+function replaceBracketedPatientTokensClient(value, { sex = '', ageBand = '', en = false } = {}) {
+  const raw = String(value ?? '');
+  if (!raw) return '';
+  const sx = String(sex ?? '').trim().toLowerCase();
+  const isFemale = sx === 'female' || sx === 'f' || sx === 'femme';
+  const headerRef = formatNaturalPatientRefClient({ sex, ageBand, en, includeAge: true });
+  const capNoun = en ? 'Patient' : (isFemale ? 'Patiente' : 'Patient');
+  const lowNoun = en ? 'patient' : (isFemale ? 'patiente' : 'patient');
+  const TOKEN_RE = /\[\s*(?:patient(?:e)?|nom(?:_patient)?|patient_name)\s*\]/gi;
+  let out = raw.replace(
+    /^(.*?(?:—|-|:)\s*)\[\s*(?:patient(?:e)?|nom(?:_patient)?|patient_name)\s*\](.*)$/im,
+    (_full, before, after) => {
+      const hasAgeAlready = Boolean(ageBand) && /\b\d{1,2}\s*[-–]\s*\d{1,3}|\b\d{1,2}\+/.test(after);
+      return `${before}${hasAgeAlready ? capNoun : headerRef}${after}`;
+    },
+  );
+  if (!en && isFemale) {
+    out = out
+      .replace(/\bchez\s+le\s+\[\s*(?:patient(?:e)?|nom(?:_patient)?|patient_name)\s*\]/gi, 'chez la patiente')
+      .replace(/\bdu\s+\[\s*(?:patient(?:e)?|nom(?:_patient)?|patient_name)\s*\]/gi, 'de la patiente')
+      .replace(/\bau\s+\[\s*(?:patient(?:e)?|nom(?:_patient)?|patient_name)\s*\]/gi, 'à la patiente')
+      .replace(/\ble\s+\[\s*(?:patient(?:e)?|nom(?:_patient)?|patient_name)\s*\]/gi, 'la patiente')
+      .replace(/\b(?:la|de\s+la|à\s+la|chez\s+la)\s+\[\s*(?:patient(?:e)?|nom(?:_patient)?|patient_name)\s*\]/gi, (m) => m.replace(TOKEN_RE, 'patiente'));
+  } else if (!en) {
+    out = out.replace(
+      /\b(le|la|du|de\s+la|au|à\s+la|chez\s+le|chez\s+la)\s+\[\s*(?:patient(?:e)?|nom(?:_patient)?|patient_name)\s*\]/gi,
+      (_, art) => `${art} ${lowNoun}`,
+    );
+  } else {
+    out = out.replace(
+      /\b(the|for\s+the|with\s+the|to\s+the)\s+\[\s*(?:patient(?:e)?|nom(?:_patient)?|patient_name)\s*\]/gi,
+      (_, art) => `${art} ${lowNoun}`,
+    );
+  }
+  return out.replace(TOKEN_RE, capNoun);
+}
+
+function casePatientTokenCtx(caseObj) {
+  const id = caseObj?.form?.identity ?? {};
+  const ans = caseObj?.form?.answers ?? {};
+  let ageBand = '';
+  if (id.dob) {
+    const yrs = calculateAge(id.dob);
+    if (Number.isFinite(yrs)) ageBand = ageToFiveYearBand(yrs);
+  }
+  let sex = '';
+  const rawSex = String(id.sex || ans.sex || '').trim().toLowerCase();
+  if (rawSex.startsWith('f')) sex = 'female';
+  else if (rawSex.startsWith('m') || rawSex.startsWith('h')) sex = 'male';
+  if ((!ageBand || !sex) && id.ramq) {
+    const derived = deriveRamq(id.ramq);
+    if (derived) {
+      if (!ageBand && derived.dob) {
+        const yrs = calculateAge(derived.dob);
+        if (Number.isFinite(yrs)) ageBand = ageToFiveYearBand(yrs);
+      }
+      if (!sex && derived.sex) {
+        const ds = String(derived.sex).toLowerCase();
+        if (ds.startsWith('f')) sex = 'female';
+        else if (ds.startsWith('m') || ds.startsWith('h')) sex = 'male';
+      }
+    }
+  }
+  return { sex, ageBand, en: isDashEn() };
+}
+
+async function fetchMcpKnowledgeForByok(queryInput, { signal } = {}) {
+  if (typeof fetch !== 'function' || globalThis.navigator?.onLine === false) return null;
+  if (typeof globalThis.location?.protocol === 'string' && !globalThis.location.protocol.startsWith('http')) return null;
+  try {
+    const pii = checkPublicModePiiGuard(queryInput, { quiet: true });
+    if (!pii.allowed) return null;
+    const resp = await fetchAiWithTimeout('/api/ai/assist', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      cache: 'no-store',
+      ...(signal ? { signal } : {}),
+      body: JSON.stringify({
+        mode: 'knowledge',
+        ...queryInput,
+      }),
+    }, { timeoutMs: 6000 });
+    if (!resp.ok) return null;
+    const data = await resp.json().catch(() => null);
+    return data?.ok ? data : null;
+  } catch {
+    return null;
+  }
+}
 
 function buildSelfHostedSystemInstruction(task) {
   if (task === 'analyze') {
-    return `Tu es un assistant documentaire clinique exécuté sur le serveur auto-hébergé de la pharmacie (aucun triage automatisé, aucun diagnostic, aucun plan de traitement automatisé). ${AI_SELF_HOSTED_JSON_RULES} Schéma attendu : {"decisionRapide":{"headline":"titre documentaire neutre","rationale":"synthèse factuelle concise","attentionPoints":["..."]},"soapDraft":"note SOAP complète","patientSummary":"ébauche en langage clair à réviser par le pharmacien","claimability":{"status":"potentially-claimable|verify-criteria|non-claimable","law":"PL 67|RAMQ|Hors entente","rule":"ex. Règle 30","title":"titre court de la règle","rationale":"1 à 2 phrases courtes expliquant la loi applicable et pourquoi l’acte est facturable, à vérifier ou non facturable","conditionsToVerify":["critère 1","critère 2"],"exclusions":["exclusion éventuelle"]},"relevantCalculators":["..."],"actType":"consultation|adaptation|prolongation|minor-ailment|otc-recommendation|referral|vaccination|other","followUpSuggestion":{"recommended":true,"firstDueInDays":7,"intervalDays":14,"plannedCount":1,"note":"..."}}. Aucune facturation RAMQ n’est décidée automatiquement : indique clairement le statut (potentially-claimable, verify-criteria ou non-claimable), la loi applicable (PL 67 / RAMQ) et les critères à vérifier.`;
+    return `Tu es un assistant documentaire clinique pour un pharmacien communautaire au Québec (aucun triage automatisé, aucun diagnostic autonome ; chaque proposition est une ébauche modifiable à valider par le pharmacien). ${AI_SELF_HOSTED_JSON_RULES} Lorsque \`dkgKnowledgeContext\` est fourni, appuie l’analyse et le plan d’intervention de \`soapDraft\` sur ces protocoles cliniques du Québec pour proposer une conduite thérapeutique et de suivi CONCRÈTE ET PRÉCISE (molécules de 1re/2e intention, posologies usuelles, ajustements rénaux/hépatiques, cibles thérapeutiques, analyses/délais de surveillance, interactions et drapeaux rouges) à valider par le pharmacien, sans jamais inventer de mesures patient absentes. Schéma attendu : {"decisionRapide":{"headline":"titre documentaire neutre","rationale":"synthèse factuelle concise","attentionPoints":["..."]},"soapDraft":"note SOAP structurée avec S — Subjectif :, O — Objectif :, A — Analyse :, P — Plan d’intervention :","patientSummary":"ébauche en langage clair à réviser par le pharmacien (incluant 811/911)","claimability":{"status":"potentially-claimable|verify-criteria|non-claimable","law":"PL 67|RAMQ|Hors entente","rule":"ex. Règle 30","title":"titre court de la règle","rationale":"1 à 2 phrases courtes expliquant la loi applicable et pourquoi l’acte est facturable, à vérifier ou non facturable","conditionsToVerify":["critère 1","critère 2"],"exclusions":["exclusion éventuelle"]},"relevantCalculators":["..."],"actType":"consultation|adaptation|prolongation|minor-ailment|otc-recommendation|referral|vaccination|other","followUpSuggestion":{"recommended":true,"firstDueInDays":7,"intervalDays":14,"plannedCount":1,"note":"..."}}. Aucune facturation RAMQ n’est décidée automatiquement : indique clairement le statut (potentially-claimable, verify-criteria ou non-claimable), la loi applicable (PL 67 / RAMQ) et les critères à vérifier.`;
   }
   if (task === 'translate') {
     return `Tu es un traducteur clinique. ${AI_SELF_HOSTED_JSON_RULES} Schéma attendu : {"translatedMotif":"...","subjectiveSummary":"...","translatedDynamicQa":[{"id":"...","question":"...","answer":"..."}],"translatedTexts":{"allergies":"...","intolerances":"...","onset":"...","location":"...","quality":"...","associated":"...","tried":"...","other":"...","product":"...","medsChangedDetails":"...","otcNaturalDetails":"...","smokingAmount":"...","vapingDetails":"...","alcoholDetails":"...","cannabisDetails":"...","otherPharmacyDetails":"..."}}. Conserve les dates cliniques et de voyage (départ, retour, labos, vaccins, début des symptômes), les destinations, les valeurs numériques et les unités, et ne traduis pas les noms de médicaments.`;
@@ -1707,7 +1819,7 @@ function buildSelfHostedSystemInstruction(task) {
   if (task === 'followup') {
     return `Tu planifies des suivis pharmaceutiques. ${AI_SELF_HOSTED_JSON_RULES} Schéma attendu : {"recommended":true,"firstDueInDays":7,"intervalDays":14,"plannedCount":1,"actType":"suivi-clinique|ajustement|labo|vaccination|autre","note":"...","rationale":"...","items":[{"firstDueInDays":7,"intervalDays":14,"plannedCount":1,"actType":"suivi-clinique","note":"..."}]}. Si aucun suivi n’est justifié, renvoie {"recommended":false,"rationale":"..."}.`;
   }
-  return `Tu rédiges la note clinique d’une consultation pharmaceutique au Québec. ${AI_SELF_HOSTED_JSON_RULES} Schéma attendu : {"text":"note clinique complète et structurée","template":"soap|soapier|dap|plan-de-soins|condition-mineure|ajustement","actType":"consultation|adaptation|prolongation|minor-ailment|otc-recommendation|referral|vaccination|other","patientSummary":"résumé en langage clair","finalizedNote":"note finale si demandée","rationale":"...","followUpSuggestion":{"recommended":true,"firstDueInDays":7,"intervalDays":14,"plannedCount":1,"note":"..."}}. Signale les données manquantes plutôt que d’inventer.`;
+  return `Tu rédiges la note clinique d’une consultation pharmaceutique au Québec (ébauche modifiable à valider par le pharmacien). ${AI_SELF_HOSTED_JSON_RULES} Lorsque \`dkgKnowledgeContext\` est fourni, appuie l’analyse et le plan d’intervention sur ces protocoles cliniques du Québec pour proposer un plan thérapeutique et de suivi CONCRET ET PRÉCIS (molécules, posologies, ajustements rénaux/hépatiques, cibles, labos/délais de surveillance, drapeaux rouges et critères Loi 67 / RAMQ) sans inventer de mesures patient absentes. Schéma attendu : {"text":"note clinique complète et structurée","template":"soap|soapier|dap|plan-de-soins|condition-mineure|ajustement","actType":"consultation|adaptation|prolongation|minor-ailment|otc-recommendation|referral|vaccination|other","patientSummary":"résumé en langage clair","finalizedNote":"note finale si demandée","rationale":"...","followUpSuggestion":{"recommended":true,"firstDueInDays":7,"intervalDays":14,"plannedCount":1,"note":"..."}}. Signale les données manquantes plutôt que d’inventer.`;
 }
 
 function selfHostedAiMeta(model) {
@@ -1893,13 +2005,27 @@ function normalizeSelfHostedReply(result, caseObj = null) {
     ...safeData
   } = data;
   const model = result?.model ?? '';
-  const textValue = typeof safeData.text === 'string' && safeData.text.trim()
+  const tokenCtx = typeof casePatientTokenCtx === 'function' ? casePatientTokenCtx(caseObj) : null;
+  const cleanPatTokens = (v) => (typeof replaceBracketedPatientTokensClient === 'function' && tokenCtx
+    ? replaceBracketedPatientTokensClient(v, tokenCtx)
+    : v);
+  const rawTextValue = typeof safeData.text === 'string' && safeData.text.trim()
     ? safeData.text
     : typeof safeData.finalizedNote === 'string' && safeData.finalizedNote.trim()
       ? safeData.finalizedNote
       : typeof safeData.soapDraft === 'string'
         ? safeData.soapDraft
         : '';
+  const textValue = cleanPatTokens(rawTextValue);
+  if (typeof safeData.soapDraft === 'string' && safeData.soapDraft.trim()) {
+    safeData.soapDraft = cleanPatTokens(safeData.soapDraft);
+  }
+  if (typeof safeData.finalizedNote === 'string' && safeData.finalizedNote.trim()) {
+    safeData.finalizedNote = cleanPatTokens(safeData.finalizedNote);
+  }
+  if (typeof safeData.finalNote === 'string' && safeData.finalNote.trim()) {
+    safeData.finalNote = cleanPatTokens(safeData.finalNote);
+  }
   const rawDecision = rawDecisionCandidate && typeof rawDecisionCandidate === 'object' && !Array.isArray(rawDecisionCandidate)
     ? rawDecisionCandidate
     : null;
@@ -2654,7 +2780,7 @@ async function ensureLabChatMounted() {
     return null;
   }
   await loadVaultModules();
-  if (!labChatModulePromise) labChatModulePromise = import('/lab-chat-view.js?v=20261228-w17');
+  if (!labChatModulePromise) labChatModulePromise = import('/lab-chat-view.js?v=20261230-w24');
   const mod = await labChatModulePromise;
   if (!labChatController && mod?.mountLabChatView) {
     labChatController = mod.mountLabChatView(host, {
@@ -2926,7 +3052,7 @@ async function ensureClinicalDocsMounted() {
   if (!dialogEl || typeof globalThis.location?.protocol !== 'string' || !globalThis.location.protocol.startsWith('http')) {
     return null;
   }
-  if (!clinicalDocsModulePromise) clinicalDocsModulePromise = import('/clinical-docs-view.js?v=20261228-w14');
+  if (!clinicalDocsModulePromise) clinicalDocsModulePromise = import('/clinical-docs-view.js?v=20261230-w24');
   const mod = await clinicalDocsModulePromise;
   if (!clinicalDocsController && mod?.mountClinicalDocsModal) {
     clinicalDocsController = mod.mountClinicalDocsModal(dialogEl, {
@@ -2950,6 +3076,23 @@ async function ensureClinicalDocsMounted() {
           purpose: entry.purpose || 'Communication au prescripteur',
           technicallyMinimized: false,
           notes: entry.actorName ? `Pharmacien(ne) : ${entry.actorName}` : '',
+        });
+      },
+      onShareToTeam: async (req) => {
+        if (!req || !req.recordId) return;
+        const link = {
+          kind: req.kind || 'doc',
+          subKind: req.subKind || 'consultation',
+          recordId: req.recordId,
+          caseId: req.caseId || '',
+          label: req.label || '',
+          meta: req.meta || '',
+        };
+        const isAgenda = req.target === 'agenda';
+        await pingTeamForRecord(link, {
+          dueDate: isAgenda ? dayKey(new Date()) : '',
+          text: req.defaultText || '',
+          isTask: true,
         });
       },
       onStatus: (msg) => result(msg),
@@ -3021,7 +3164,8 @@ function buildClinicalDocContextFromFollowUp(fu) {
 async function pingTeamForRecord(link, opts = {}) {
   const fuDlg = $('followup-action-dialog');
   if (fuDlg?.open) showModal(fuDlg, false);
-  panel('chat');
+  const targetPanel = opts?.dueDate ? 'agenda' : 'chat';
+  panel(targetPanel);
   const ctrl = await ensureLabChatMounted();
   if (!ctrl) return;
   await ctrl.composeForRecord?.(link, { isTask: true, assigneeRole: 'comptoir', ...opts });
@@ -3030,6 +3174,41 @@ async function pingTeamForRecord(link, opts = {}) {
 async function openLinkedRecordFromChat(link) {
   if (!link?.kind || !link?.recordId) return;
   const en = isDashEn();
+  const docTabByKind = {
+    'lab-req': 'lab',
+    'avis-md': 'doctor',
+    'patient-plan': 'patient',
+    doc: 'doctor',
+  };
+  if (Object.hasOwn(docTabByKind, link.kind)) {
+    const initialTab = docTabByKind[link.kind];
+    if (link.subKind === 'followup') {
+      if (!allFollowUps.some((f) => f.id === link.recordId)) await loadFollowUps();
+      const fu = allFollowUps.find((f) => f.id === link.recordId);
+      if (fu) {
+        if (fu.dueOn) selectedDay = fu.dueOn;
+        panel('schedule');
+        renderMonth();
+        renderSchedule();
+        openFollowUpActionDialog(fu);
+        const ctrl = await ensureClinicalDocsMounted();
+        ctrl?.open?.(buildClinicalDocContextFromFollowUp(fu), { initialTab });
+        return;
+      }
+    }
+    const targetCaseId = link.caseId || link.recordId;
+    panel('cases');
+    if (!allCases.some((c) => c.id === targetCaseId)) await loadCases();
+    const found = allCases.find((c) => c.id === targetCaseId);
+    if (!found) {
+      result(en ? 'Linked clinical document record is no longer available.' : 'Le dossier lié au document clinique n’est plus disponible.');
+      return;
+    }
+    await openCase(targetCaseId);
+    const ctrl = await ensureClinicalDocsMounted();
+    ctrl?.open?.(buildClinicalDocContextFromCase(selectedCase || found), { initialTab });
+    return;
+  }
   if (link.kind === 'consultation') {
     panel('cases');
     if (!allCases.some((c) => c.id === link.recordId)) await loadCases();
@@ -5115,26 +5294,35 @@ function renderSchedule() {
       title.textContent = fullName || fu.patientRamq || (fu.rxNumber ? `Rx ${fu.rxNumber}` : (fu.rxRef ? `${en ? 'Ref.' : 'Réf.'} ${fu.rxRef}` : (en ? 'Clinical follow-up' : 'Suivi clinique')));
       const meta = document.createElement('div');
       meta.className = 'slot-meta';
-      meta.append(makeUrgencyPill(fu.urgency, fu.status === 'completed'), document.createTextNode(' '));
-      meta.append(makeCategoryPill({ category: followUpCategory(fu) }), document.createTextNode(' '));
+      const outcomeText = followUpOutcomeLabel(fu.outcome);
+      if (fu.status === 'completed') {
+        const donePill = makeUrgencyPill(fu.urgency, true);
+        if (fu.outcome && outcomeText) {
+          donePill.textContent = outcomeText;
+        }
+        meta.append(donePill, document.createTextNode(' '));
+      } else {
+        meta.append(makeUrgencyPill(fu.urgency, false), document.createTextNode(' '));
+      }
+      const fuTypePill = el('span', 'cat-pill', `${actLabelText(fu.actType)}${occ}`);
+      fuTypePill.dataset.cat = followUpCategory(fu);
+      meta.append(fuTypePill, document.createTextNode(' '));
       if (isOverdue) {
         meta.append(el('span', 'followup-flag-pill is-overdue', en ? 'Overdue' : 'En retard'), document.createTextNode(' '));
       }
       if (isMissingRamq) {
         meta.append(el('span', 'followup-flag-pill is-missing-ramq', en ? 'No RAMQ' : 'Sans RAMQ'), document.createTextNode(' '));
       }
-      const outcomeText = followUpOutcomeLabel(fu.outcome);
-      if (fu.outcome && outcomeText) {
+      if (fu.status !== 'completed' && fu.outcome && outcomeText) {
         meta.append(el('span', 'followup-flag-pill is-outcome', outcomeText), document.createTextNode(' '));
       }
-      meta.append(document.createTextNode([
-        `${en ? 'Follow-up' : 'Suivi'}${occ}`,
-        actLabelText(fu.actType),
+      const trailingMeta = [
         fu.patientRamq && fullName ? `RAMQ ${fu.patientRamq}` : null,
         fu.rxNumber && (fullName || fu.patientRamq) ? `Rx ${fu.rxNumber}` : null,
         fu.rxRef && (fullName || fu.patientRamq || fu.rxNumber) ? `${en ? 'Ref.' : 'Réf.'} ${fu.rxRef}` : null,
         fu.initials ? `Init. ${fu.initials}` : null,
-      ].filter(Boolean).join(' · ')));
+      ].filter(Boolean).join(' · ');
+      if (trailingMeta) meta.append(document.createTextNode(trailingMeta));
       body.append(title, meta);
       const appendExpandableScheduleNote = (className, noteText) => {
         const clean = String(noteText ?? '').trim();
@@ -5208,6 +5396,7 @@ function renderSchedule() {
           }
         }));
       } else {
+        actions.append(makeSchedBtn(en ? '+ Follow-up' : '+ Nouveau suivi', 'is-primary-subtle', () => openFollowUpActionDialog(fu, { focusAddNext: true })));
         actions.append(makeSchedBtn(en ? 'Note / Follow-up' : 'Note / Suivi', 'is-ghost', () => openFollowUpActionDialog(fu)));
         if (fu.caseId) {
           actions.append(makeSchedBtn(en ? 'File' : 'Dossier', 'is-ghost', () => { panel('cases'); void openCase(fu.caseId); }));
@@ -6777,40 +6966,46 @@ async function callZeroPiiAssist(mode, extra = {}, caseObj = selectedCase, { sig
     : {};
   const base = caseObj ? buildZeroPiiCasePayloadForAi(caseObj, clar) : null;
   const selfHosted = getActiveSelfHostedConfig();
-  if (selfHosted) {
-    const result = await runSelfHostedAiJson(mode === 'followup' ? 'followup' : 'assist', {
+  const localByok = !selfHosted ? getActiveLocalByokConfig() : null;
+  const cqlByok = (!selfHosted && !localByok) ? getActiveCqlByokConfig() : null;
+  if (selfHosted || localByok || cqlByok) {
+    const wantsMcp = ['evaluation', 'intervention', 'documentation'].includes(mode);
+    const mcpKnowledge = wantsMcp
+      ? await fetchMcpKnowledgeForByok({
+          ...(base ?? {}),
+          task: mode,
+          metrics: metricsFor(caseObj),
+          ...safeExtra,
+        }, { signal })
+      : null;
+    const tokenCtx = casePatientTokenCtx(caseObj);
+    const patientRef = mcpKnowledge?.patientRef || formatNaturalPatientRefClient({ ...tokenCtx, includeAge: true });
+    const directPayload = {
       mode,
+      patientRef,
       case: base ?? {},
       metrics: metricsFor(caseObj),
       ...safeExtra,
-    }, { signal, maxTokens: mode === 'followup' ? 1536 : 3072 });
-    if (result.ok) return normalizeSelfHostedReply(result, caseObj);
+      ...(mcpKnowledge?.dkgKnowledgeContext ? { dkgKnowledgeContext: mcpKnowledge.dkgKnowledgeContext } : {}),
+      ...(mcpKnowledge?.bill67Context ? { bill67Context: mcpKnowledge.bill67Context } : {}),
+      ...(mcpKnowledge?.pl67DecisionTrees ? { pl67DecisionTrees: mcpKnowledge.pl67DecisionTrees } : {}),
+    };
+    const runner = selfHosted ? runSelfHostedAiJson : (localByok ? runLocalByokJson : runCqlByokJson);
+    const errCode = selfHosted ? 'self-hosted-unavailable' : (localByok ? 'local-byok-unavailable' : 'cql-byok-unavailable');
+    const result = await runner(mode === 'followup' ? 'followup' : 'assist', directPayload, {
+      signal,
+      maxTokens: mode === 'followup' ? 1536 : 3600,
+    });
+    if (result.ok) {
+      const normalized = normalizeSelfHostedReply(result, caseObj);
+      if (mcpKnowledge?.knowledgeMeta) normalized.knowledgeMeta = mcpKnowledge.knowledgeMeta;
+      if (mcpKnowledge?.references?.length && (!Array.isArray(normalized.references) || !normalized.references.length)) {
+        normalized.references = mcpKnowledge.references;
+      }
+      return normalized;
+    }
     lastAiFailureMessage = result.message || '';
-    return { ok: false, error: result.error || 'self-hosted-unavailable', message: result.message || '' };
-  }
-  const localByok = getActiveLocalByokConfig();
-  if (localByok) {
-    const result = await runLocalByokJson(mode === 'followup' ? 'followup' : 'assist', {
-      mode,
-      case: base ?? {},
-      metrics: metricsFor(caseObj),
-      ...safeExtra,
-    }, { signal, maxTokens: mode === 'followup' ? 1536 : 3072 });
-    if (result.ok) return normalizeSelfHostedReply(result, caseObj);
-    lastAiFailureMessage = result.message || '';
-    return { ok: false, error: result.error || 'local-byok-unavailable', message: result.message || '' };
-  }
-  const cqlByok = getActiveCqlByokConfig();
-  if (cqlByok) {
-    const result = await runCqlByokJson(mode === 'followup' ? 'followup' : 'assist', {
-      mode,
-      case: base ?? {},
-      metrics: metricsFor(caseObj),
-      ...safeExtra,
-    }, { signal, maxTokens: mode === 'followup' ? 1536 : 3072 });
-    if (result.ok) return normalizeSelfHostedReply(result, caseObj);
-    lastAiFailureMessage = result.message || '';
-    return { ok: false, error: result.error || 'cql-byok-unavailable', message: result.message || '' };
+    return { ok: false, error: result.error || errCode, message: result.message || '' };
   }
   const piiCheck = checkPublicModePiiGuard({ clar, base, safeExtra });
   if (!piiCheck.allowed) {
@@ -8018,14 +8213,27 @@ function setFollowUpActionOutcome(outcome) {
 }
 
 function buildFollowUpErpNote(fu, outcomeKey, noteText, initials) {
+  const en = isDashEn();
+  const { patientHistory } = collectDeidentifiedPatientHistoryForFollowUp(fu);
+  const patientRef = formatNaturalPatientRefClient({
+    sex: patientHistory?.sex,
+    ageBand: patientHistory?.ageBand,
+    en,
+    includeAge: true,
+  });
   const actLabel = ACT_LABELS[fu?.actType] ?? fu?.actType ?? 'Suivi clinique';
   const outLabel = FOLLOWUP_OUTCOME_LABELS[outcomeKey] ?? FOLLOWUP_OUTCOME_LABELS.intervention;
   const rxBits = [fu?.rxNumber ? `Rx ${fu.rxNumber}` : '', fu?.rxRef ? `Réf. ${fu.rxRef}` : ''].filter(Boolean).join(' · ');
+  const cleanedNote = replaceBracketedPatientTokensClient(noteText, {
+    sex: patientHistory?.sex,
+    ageBand: patientHistory?.ageBand,
+    en,
+  });
   return [
-    `SUIVI CLINIQUE PHARMACIE — [Patient] · ${dayKey(new Date())}`,
+    `SUIVI CLINIQUE PHARMACIE — ${patientRef} · ${dayKey(new Date())}`,
     `Acte : ${actLabel}${rxBits ? ` · ${rxBits}` : ''}`,
     `Résultat : ${outLabel}`,
-    noteText ? `Intervention / évolution :\n${noteText}` : 'Intervention / évolution : Évaluation et conseils effectués au dossier.',
+    cleanedNote ? `Intervention / évolution :\n${cleanedNote}` : 'Intervention / évolution : Évaluation et conseils effectués au dossier.',
     initials ? `Initiales : ${initials}` : '',
   ].filter(Boolean).join('\n');
 }
@@ -8125,6 +8333,20 @@ function collectDeidentifiedPatientHistoryForFollowUp(fu) {
       if (rawSex.startsWith('f')) sex = 'female';
       else if (rawSex.startsWith('m') || rawSex.startsWith('h')) sex = 'male';
     }
+    if ((!ageBand || !sex) && id.ramq) {
+      const derived = deriveRamq(id.ramq);
+      if (derived) {
+        if (!ageBand && derived.dob) {
+          const years = calculateAge(derived.dob);
+          if (Number.isFinite(years)) ageBand = ageToFiveYearBand(years);
+        }
+        if (!sex && derived.sex) {
+          const ds = String(derived.sex).toLowerCase();
+          if (ds.startsWith('f')) sex = 'female';
+          else if (ds.startsWith('m') || ds.startsWith('h')) sex = 'male';
+        }
+      }
+    }
     for (const a of [ans.allergies, clin.allergies].filter(Boolean)) {
       const clean = scrubFollowUpTextForAi(a, bannedTokens, 200);
       if (clean) allergiesSet.add(clean);
@@ -8167,6 +8389,21 @@ function collectDeidentifiedPatientHistoryForFollowUp(fu) {
         ].filter(Boolean).join(' ');
         const line = scrubFollowUpTextForAi(parts, bannedTokens, 100);
         if (line && vitalsOut.length < 6) vitalsOut.push(line);
+      }
+    }
+  }
+
+  if ((!ageBand || !sex) && fu?.patientRamq) {
+    const derived = deriveRamq(fu.patientRamq);
+    if (derived) {
+      if (!ageBand && derived.dob) {
+        const years = calculateAge(derived.dob);
+        if (Number.isFinite(years)) ageBand = ageToFiveYearBand(years);
+      }
+      if (!sex && derived.sex) {
+        const ds = String(derived.sex).toLowerCase();
+        if (ds.startsWith('f')) sex = 'female';
+        else if (ds.startsWith('m') || ds.startsWith('h')) sex = 'male';
       }
     }
   }
@@ -8277,10 +8514,17 @@ async function generateFollowUpSoapWithAi() {
     const safeOrigNote = scrubFollowUpTextForAi(origNote, bannedTokens, 4000);
     const safeExistingSoap = rawInput && existingSoap ? scrubFollowUpTextForAi(existingSoap, bannedTokens, 20_000) : '';
 
+    const patientRef = formatNaturalPatientRefClient({
+      sex: patientHistory?.sex,
+      ageBand: patientHistory?.ageBand,
+      en,
+      includeAge: true,
+    });
     const payload = {
       mode: 'followup-soap',
       locale: en ? 'en' : 'fr',
       template,
+      patientRef,
       rawNotes: safeRawNotes,
       existingSoap: safeExistingSoap,
       followUp: {
@@ -8296,8 +8540,8 @@ async function generateFollowUpSoapWithAi() {
     };
 
     const directSystemPrompt = en
-      ? `You are a Quebec clinical pharmacist documentation assistant. Convert the pharmacist's raw follow-up notes and de-identified patient history into a concise structured ${template.toUpperCase()} note in English. Use "[Patient]" strictly and never include identifiers. Reply in strict JSON: { "soapNote": string }.`
-      : `Tu es un assistant de documentation clinique pour pharmacien au Québec. Transforme les notes brutes de suivi et l’historique dépersonnalisé du patient en note clinique ${template.toUpperCase()} structurée et concise en français québécois. Utilise strictement « [Patient] » sans aucun identifiant. Réponds en JSON strict : { "soapNote": string }.`;
+      ? `You are a Quebec clinical pharmacist documentation assistant (documentationOnly=true). Convert the pharmacist's raw follow-up notes, de-identified patient history, and \`dkgKnowledgeContext\` into a concise, actionable, structured ${template.toUpperCase()} note in English. Use natural \`patientRef\` wording (e.g., "Female patient (55–59 yrs)" or "Patient", NEVER bracketed "[Patient]") and never include direct identifiers. When \`dkgKnowledgeContext\` is provided, ground the assessment and concrete treatment/titration/monitoring plan (exact drug options, dosing/renal-hepatic adjustments, therapeutic targets, specific lab/follow-up intervals, interactions, red flags, and Bill 67 / RAMQ documentation criteria) in those Quebec clinical protocols as an editable draft for pharmacist validation, without naming internal tools or inventing absent patient measurements. Reply in strict JSON: { "soapNote": string }.`
+      : `Tu es un assistant de documentation clinique pour pharmacien au Québec (documentationOnly=true). Transforme les notes brutes de suivi, l’historique dépersonnalisé et \`dkgKnowledgeContext\` en note clinique ${template.toUpperCase()} structurée, concrète et prête à copier-coller en français québécois. Utilise la formulation naturelle \`patientRef\` (ex. « Patiente (55–59 ans) » ou « Patient », JAMAIS « [Patient] » entre crochets) sans aucun identifiant direct. Lorsque \`dkgKnowledgeContext\` est fourni, appuie l’analyse et un PLAN DE TRAITEMENT / SUIVI CONCRET ET PRÉCIS (molécules, posologies, ajustements rénaux/hépatiques, cibles thérapeutiques, analyses/délais de surveillance, interactions, drapeaux rouges et critères Loi 67 / RAMQ) sur ces protocoles cliniques du Québec à titre d’ébauche modifiable par le pharmacien, sans mentionner d’outils internes ni inventer de mesures patient absentes. Réponds en JSON strict : { "soapNote": string }.`;
 
     let soapNote = '';
     let refs = [];
@@ -8307,49 +8551,71 @@ async function generateFollowUpSoapWithAi() {
     const localByok = !selfCfg ? getActiveLocalByokConfig() : null;
     const cqlByok = (!selfCfg && !localByok) ? getActiveCqlByokConfig() : null;
 
-    if (selfCfg) {
-      const res = await callSelfHostedOpenAi({
-        config: selfCfg,
-        systemInstruction: directSystemPrompt,
-        promptText: JSON.stringify(payload),
-        temperature: 0.15,
-        maxTokens: 2048,
+    if (selfCfg || localByok || cqlByok) {
+      const mcpKnowledge = await fetchMcpKnowledgeForByok({
+        locale: en ? 'en' : 'fr',
+        task: 'followup-soap',
+        reason: [actLabel, safeOrigNote, safeRawNotes.slice(0, 500)].filter(Boolean).join(' · ').slice(0, 600),
+        allergies: patientHistory.allergies,
+        intolerances: patientHistory.intolerances,
+        medications: (patientHistory.medications || []).join(', '),
+        conditions: (patientHistory.conditions || []).join(', '),
+        pharmacistClarification: safeRawNotes.slice(0, 1200),
+        ageBand: patientHistory.ageBand,
+        sex: patientHistory.sex,
       });
-      if (res?.ok) {
-        soapNote = String(res.data?.soapNote || res.text || '').trim();
-        modelBadge = `${selfCfg.model || 'Local'} · ${en ? 'Local server' : 'Serveur local'}`;
+      const directPayload = {
+        ...payload,
+        ...(mcpKnowledge?.dkgKnowledgeContext ? { dkgKnowledgeContext: mcpKnowledge.dkgKnowledgeContext } : {}),
+        ...(mcpKnowledge?.bill67Context ? { bill67Context: mcpKnowledge.bill67Context } : {}),
+      };
+      if (Array.isArray(mcpKnowledge?.references) && mcpKnowledge.references.length) {
+        refs = mcpKnowledge.references;
       }
-    } else if (localByok) {
-      const res = await callLocalByok({
-        config: localByok,
-        systemInstruction: directSystemPrompt,
-        promptText: JSON.stringify(payload),
-        temperature: 0.15,
-        maxTokens: 2048,
-        jsonMode: true,
-      });
-      if (res?.ok) {
-        soapNote = String(res.data?.soapNote || res.text || '').trim();
-        modelBadge = `${localByok.localAiModel || 'Local'} · ${en ? 'Local AI' : 'IA locale'}`;
-      }
-    } else if (cqlByok) {
-      const reasoningPref = getAiReasoning();
-      const model = reasoningPref === 'high' ? CQL_BYOK_PINNED_MODELS[1] : CQL_BYOK_PINNED_MODELS[0];
-      const res = await callCqlByok({
-        config: cqlByok,
-        systemInstruction: directSystemPrompt,
-        promptText: JSON.stringify(payload),
-        model,
-        reasoningEffort: reasoningPref === 'low' ? 'off' : 'low',
-        temperature: 0.15,
-        maxTokens: 2048,
-        jsonMode: true,
-      });
-      if (res?.sovereignUnavailable) showCql503Banner(res.message);
-      else if (res?.ok) hideCql503Banner();
-      if (res?.ok) {
-        soapNote = String(res.data?.soapNote || res.text || '').trim();
-        modelBadge = `${model} · CQL Canada`;
+      if (selfCfg) {
+        const res = await callSelfHostedOpenAi({
+          config: selfCfg,
+          systemInstruction: directSystemPrompt,
+          promptText: JSON.stringify(directPayload),
+          temperature: 0.15,
+          maxTokens: 2800,
+        });
+        if (res?.ok) {
+          soapNote = String(res.data?.soapNote || res.text || '').trim();
+          modelBadge = `${selfCfg.model || 'Local'} · ${en ? 'Local server' : 'Serveur local'}`;
+        }
+      } else if (localByok) {
+        const res = await callLocalByok({
+          config: localByok,
+          systemInstruction: directSystemPrompt,
+          promptText: JSON.stringify(directPayload),
+          temperature: 0.15,
+          maxTokens: 2800,
+          jsonMode: true,
+        });
+        if (res?.ok) {
+          soapNote = String(res.data?.soapNote || res.text || '').trim();
+          modelBadge = `${localByok.localAiModel || 'Local'} · ${en ? 'Local AI' : 'IA locale'}`;
+        }
+      } else if (cqlByok) {
+        const reasoningPref = getAiReasoning();
+        const model = reasoningPref === 'high' ? CQL_BYOK_PINNED_MODELS[1] : CQL_BYOK_PINNED_MODELS[0];
+        const res = await callCqlByok({
+          config: cqlByok,
+          systemInstruction: directSystemPrompt,
+          promptText: JSON.stringify(directPayload),
+          model,
+          reasoningEffort: reasoningPref === 'low' ? 'off' : 'low',
+          temperature: 0.15,
+          maxTokens: 2800,
+          jsonMode: true,
+        });
+        if (res?.sovereignUnavailable) showCql503Banner(res.message);
+        else if (res?.ok) hideCql503Banner();
+        if (res?.ok) {
+          soapNote = String(res.data?.soapNote || res.text || '').trim();
+          modelBadge = `${model} · CQL Canada`;
+        }
       }
     } else {
       // Scan only clinical free-text fields (exclude ISO schedule metadata dueOn/nextDueOn/date).
@@ -8396,6 +8662,11 @@ async function generateFollowUpSoapWithAi() {
       return;
     }
 
+    soapNote = replaceBracketedPatientTokensClient(soapNote, {
+      sex: patientHistory?.sex,
+      ageBand: patientHistory?.ageBand,
+      en,
+    });
     const outArea = $('followup-act-note');
     if (outArea) {
       outArea.value = soapNote;
@@ -8415,7 +8686,17 @@ async function generateFollowUpSoapWithAi() {
   }
 }
 
-function openFollowUpActionDialog(fu) {
+function syncFollowUpSaveButtonLabel() {
+  const saveBtn = $('followup-act-save');
+  if (!saveBtn) return;
+  const en = isDashEn();
+  const addNext = Boolean($('followup-act-add-next')?.checked);
+  saveBtn.textContent = addNext
+    ? (en ? 'Save & schedule follow-up' : 'Enregistrer & planifier le suivi')
+    : (en ? 'Save' : 'Enregistrer');
+}
+
+function openFollowUpActionDialog(fu, { focusAddNext = false } = {}) {
   const dialog = $('followup-action-dialog');
   if (!dialog || !fu) return;
   actingFollowUpId = fu.id;
@@ -8482,8 +8763,10 @@ function openFollowUpActionDialog(fu) {
     }
   }
   if ($('followup-act-initials')) $('followup-act-initials').value = fu.initials ?? '';
-  if ($('followup-act-add-next')) $('followup-act-add-next').checked = false;
-  if ($('followup-act-next-box')) $('followup-act-next-box').hidden = true;
+  const shouldOpenNext = Boolean(focusAddNext);
+  if ($('followup-act-add-next')) $('followup-act-add-next').checked = shouldOpenNext;
+  if ($('followup-act-next-box')) $('followup-act-next-box').hidden = !shouldOpenNext;
+  syncFollowUpSaveButtonLabel();
   if ($('followup-act-next-due')) {
     const defaultDays = Number(fu.intervalDays) > 0 && Number(fu.intervalDays) <= 90 ? Number(fu.intervalDays) : 14;
     $('followup-act-next-due').value = addIsoDays(dayKey(new Date()), defaultDays);
@@ -8506,7 +8789,12 @@ function openFollowUpActionDialog(fu) {
   if ($('followup-act-cancel')) $('followup-act-cancel').hidden = fu.status === 'cancelled';
   text('followup-act-message', '');
   showModal(dialog, true);
-  ($('followup-act-raw-notes') ?? $('followup-act-note'))?.focus?.({ preventScroll: true });
+  if (shouldOpenNext) {
+    $('followup-act-next-box')?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+    $('followup-act-next-due')?.focus?.({ preventScroll: true });
+  } else {
+    ($('followup-act-raw-notes') ?? $('followup-act-note'))?.focus?.({ preventScroll: true });
+  }
 }
 
 async function promoteFollowUpToConsultation(fu) {
@@ -10265,9 +10553,11 @@ function applyAnalysisClinicalDrafts(analysis, caseId = selected, { isReanalyze 
   const soapEl = $('eval-assessment');
   const summaryEl = $('intervention-patient-summary');
   const actEl = $('intervention-act');
-  const soapText = typeof analysis.soapDraft === 'string'
+  const tokenCtx = casePatientTokenCtx(selectedCase);
+  const rawSoapText = typeof analysis.soapDraft === 'string'
     ? analysis.soapDraft.trim()
     : formatEvaluationDraft(analysis.soapDraft).trim();
+  const soapText = replaceBracketedPatientTokensClient(rawSoapText, tokenCtx);
   const summaryText = String(analysis.patientSummary ?? '').trim();
   const tpl = analysis.template || analysis.soapDraft?.template;
 
@@ -10398,28 +10688,30 @@ async function requestAiAnalysisForSelected({ caseId = selected, openSeq = caseO
     }
   }
   try {
-    if (selfHosted) {
-      const result = await runSelfHostedAiJson('analyze', { ...basePayload, ...requestExtras }, { signal, maxTokens: 4096 });
+    if (selfHosted || localByok || cqlByok) {
+      const mcpKnowledge = await fetchMcpKnowledgeForByok({
+        ...basePayload,
+        task: 'analyze',
+        metrics: requestExtras.metrics,
+      }, { signal });
+      const tokenCtx = casePatientTokenCtx(targetCase);
+      const directPayload = {
+        ...basePayload,
+        ...requestExtras,
+        patientRef: mcpKnowledge?.patientRef || formatNaturalPatientRefClient({ ...tokenCtx, includeAge: true }),
+        ...(mcpKnowledge?.dkgKnowledgeContext ? { dkgKnowledgeContext: mcpKnowledge.dkgKnowledgeContext } : {}),
+        ...(mcpKnowledge?.bill67Context ? { bill67Context: mcpKnowledge.bill67Context } : {}),
+        ...(mcpKnowledge?.pl67DecisionTrees ? { pl67DecisionTrees: mcpKnowledge.pl67DecisionTrees } : {}),
+      };
+      const runner = selfHosted ? runSelfHostedAiJson : (localByok ? runLocalByokJson : runCqlByokJson);
+      const result = await runner('analyze', directPayload, { signal, maxTokens: 4096 });
       if (result.ok) {
         reply = normalizeSelfHostedReply(result, targetCase);
+        if (mcpKnowledge?.knowledgeMeta) reply.knowledgeMeta = mcpKnowledge.knowledgeMeta;
         if (!Array.isArray(reply.references) || !reply.references.length) {
-          reply.references = await pickClientCatalogReferences(targetCase, reply);
-        }
-      } else lastAiFailureMessage = result.message || '';
-    } else if (localByok) {
-      const result = await runLocalByokJson('analyze', { ...basePayload, ...requestExtras }, { signal, maxTokens: 4096 });
-      if (result.ok) {
-        reply = normalizeSelfHostedReply(result, targetCase);
-        if (!Array.isArray(reply.references) || !reply.references.length) {
-          reply.references = await pickClientCatalogReferences(targetCase, reply);
-        }
-      } else lastAiFailureMessage = result.message || '';
-    } else if (cqlByok) {
-      const result = await runCqlByokJson('analyze', { ...basePayload, ...requestExtras }, { signal, maxTokens: 4096 });
-      if (result.ok) {
-        reply = normalizeSelfHostedReply(result, targetCase);
-        if (!Array.isArray(reply.references) || !reply.references.length) {
-          reply.references = await pickClientCatalogReferences(targetCase, reply);
+          reply.references = (Array.isArray(mcpKnowledge?.references) && mcpKnowledge.references.length)
+            ? mcpKnowledge.references
+            : await pickClientCatalogReferences(targetCase, reply);
         }
       } else lastAiFailureMessage = result.message || '';
     } else if (!activeVault) {
@@ -14027,7 +14319,7 @@ async function loadVaultModules() {
   if (!vaultModules) {
     const [adapters, engine, qr, crypto] = await Promise.all([
       import('/vault-adapters.js?v=20261229-w21'),
-      import('/pharmacy-vault.js?v=20261229-w21'),
+      import('/pharmacy-vault.js?v=20261230-w24'),
       import('/relay/v1/qr.js'),
       import('/relay/v1/vault-crypto.js'),
     ]);
@@ -16928,6 +17220,7 @@ function bindDashboardOnce() {
   }
   $('followup-act-add-next')?.addEventListener('change', () => {
     if ($('followup-act-next-box')) $('followup-act-next-box').hidden = !$('followup-act-add-next')?.checked;
+    syncFollowUpSaveButtonLabel();
   });
   for (const btn of document.querySelectorAll?.('#followup-act-next-box button[data-delay-days]') ?? []) {
     btn.addEventListener('click', () => {
@@ -16982,9 +17275,23 @@ function bindDashboardOnce() {
     await pingTeamForRecord({
       kind: 'followup',
       recordId: fu.id,
+      caseId: fu.caseId || '',
       label,
-      subtitle: [ACT_LABELS[fu.actType] ?? fu.actType, fu.dueOn].filter(Boolean).join(' · '),
+      meta: [ACT_LABELS[fu.actType] ?? fu.actType, fu.dueOn].filter(Boolean).join(' · '),
     });
+  });
+  onClick('followup-act-agenda-btn', async () => {
+    const fu = allFollowUps.find((item) => item.id === actingFollowUpId);
+    if (!fu) return;
+    const label = `${fu.patientFirstName ?? ''} ${fu.patientLastName ?? ''}`.trim()
+      || (fu.rxNumber ? `Rx ${fu.rxNumber}` : 'Suivi clinique');
+    await pingTeamForRecord({
+      kind: 'followup',
+      recordId: fu.id,
+      caseId: fu.caseId || '',
+      label,
+      meta: [ACT_LABELS[fu.actType] ?? fu.actType, fu.dueOn].filter(Boolean).join(' · '),
+    }, { dueDate: dayKey(new Date()) });
   });
   onClick('followup-act-open-case', async () => {
     const fu = allFollowUps.find((item) => item.id === actingFollowUpId);
@@ -18691,9 +18998,22 @@ function bindDashboardOnce() {
     await pingTeamForRecord({
       kind: 'consultation',
       recordId: selectedCase.id,
+      caseId: selectedCase.id,
       label,
-      subtitle: selectedCase.caseCode || selectedCase.reason || '',
+      meta: selectedCase.caseCode || selectedCase.reason || '',
     });
+  });
+  onClick('case-agenda-link-btn', async () => {
+    if (!selectedCase) return;
+    const id = selectedCase.form?.identity ?? {};
+    const label = `${id.firstName ?? ''} ${id.lastName ?? ''}`.trim() || selectedCase.caseCode || 'Consultation';
+    await pingTeamForRecord({
+      kind: 'consultation',
+      recordId: selectedCase.id,
+      caseId: selectedCase.id,
+      label,
+      meta: selectedCase.caseCode || selectedCase.reason || '',
+    }, { dueDate: dayKey(new Date()) });
   });
   onClick('copy-patient-summary-btn', () => {
     const summary = ($('intervention-patient-summary')?.value ?? '').trim();

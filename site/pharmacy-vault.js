@@ -587,7 +587,7 @@ const MAX_CHAT_MESSAGES = 2000;
 const MAX_CHAT_STICKIES = 30;
 const MAX_CHAT_LINKS_PER_MSG = 5;
 const MAX_LOCAL_CHAT_SENDERS = 12;
-const CHAT_LINK_KINDS = new Set(['consultation', 'followup', 'vaccination']);
+const CHAT_LINK_KINDS = new Set(['consultation', 'followup', 'vaccination', 'lab-req', 'avis-md', 'patient-plan', 'doc']);
 const CHAT_ROLES = new Set(['pharmacist', 'atp', 'intern', 'resident', 'student', 'admin']);
 const CHAT_ASSIGNEE_ROLES = new Set(['comptoir', 'atp', 'pharmacist']);
 const CHAT_TASK_STATUSES = new Set(['todo', 'doing', 'done']);
@@ -2917,9 +2917,15 @@ export class PharmacyVault {
     const isDeletedLink = (link) => {
       if (!link || typeof link !== 'object') return false;
       const rid = String(link.recordId ?? '').trim();
+      const cid = String(link.caseId ?? '').trim();
+      if (cid && caseIds?.has(cid)) return true;
       if (!rid) return false;
       if (link.kind === 'consultation' && caseIds?.has(rid)) return true;
       if (link.kind === 'followup' && followUpIds?.has(rid)) return true;
+      if (link.kind === 'lab-req' || link.kind === 'avis-md' || link.kind === 'patient-plan' || link.kind === 'doc') {
+        if (link.subKind === 'followup' && followUpIds?.has(rid)) return true;
+        if (caseIds?.has(rid) || followUpIds?.has(rid)) return true;
+      }
       return false;
     };
     let touched = false;
