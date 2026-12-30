@@ -356,6 +356,9 @@ async function main() {
     CQL_API_KEY: apiKey,
     CQL_BASE_URL: process.env.CQL_BASE_URL || 'https://direct.api.cql.ca/v1',
     PHARMASOINS_MCP_ORIGIN: process.env.PHARMASOINS_MCP_ORIGIN || process.env.MCP_ORIGIN || 'http://127.0.0.1:27133',
+    ...(process.env.AIPHARM_READER_TOKEN ? { AIPHARM_READER_TOKEN: process.env.AIPHARM_READER_TOKEN } : {}),
+    ...(process.env.DKG_API_URL ? { DKG_API_URL: process.env.DKG_API_URL } : {}),
+    ...(process.env.DKG_API_TOKEN ? { DKG_API_TOKEN: process.env.DKG_API_TOKEN } : {}),
   };
 
   // Sanity-check live MCP connectivity first
